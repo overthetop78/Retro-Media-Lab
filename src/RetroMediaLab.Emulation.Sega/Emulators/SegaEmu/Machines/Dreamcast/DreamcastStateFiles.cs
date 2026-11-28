@@ -37,15 +37,33 @@ internal static partial class DreamcastStateFiles
         }
     }
 
+    internal static byte[] Capture()
+    {
+        using var counter = new DreamcastStateWriter();
+        DreamcastStateSerializer.Serialize(counter);
+        byte[] state = GC.AllocateUninitializedArray<byte>(checked((int)counter.Size));
+        int written;
+        using (var stateWriter = new DreamcastStateWriter(state.AsMemory(), state.Length, false))
+        {
+            DreamcastStateSerializer.Serialize(stateWriter);
+            written = checked((int)stateWriter.Size);
+        }
+        if (written != state.Length)
+            Array.Resize(ref state, written);
+        return state;
+    }
+
+    internal static void Restore(DreamcastEmulator machine, ReadOnlyMemory<byte> data)
+    {
+        using var state = new DreamcastStateDeserializer(data);
+        machine.LoadState(state);
+    }
+
     internal static partial void Save(int index, ReadOnlySpan<byte> pngData)
     {
         if (!CanSave())
             return;
-        using var counter = new DreamcastStateWriter();
-        DreamcastStateSerializer.Serialize(counter);
-        byte[] state = GC.AllocateUninitializedArray<byte>(checked((int)counter.Size));
-        using (var stateWriter = new DreamcastStateWriter(state.AsMemory(), state.Length, false))
-            DreamcastStateSerializer.Serialize(stateWriter);
+        byte[] state = Capture();
 
         string path = GetPath(index);
         string stagingPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -86,8 +104,7 @@ internal static partial class DreamcastStateFiles
             MD5.HashData(reader.BaseStream).CopyTo(DreamcastSettings.Network.Md5.SaveState, 0);
             reader.BaseStream.Position = payloadPosition;
         }
-        using var state = new DreamcastStateDeserializer(ReadState(reader));
-        DreamcastEmulator.Instance.LoadState(state);
+        Restore(DreamcastEmulator.Instance, ReadState(reader));
     }
 
     internal static partial long GetCreationDate(int index)

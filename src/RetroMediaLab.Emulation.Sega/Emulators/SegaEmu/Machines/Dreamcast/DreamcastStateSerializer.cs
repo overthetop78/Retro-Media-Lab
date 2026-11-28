@@ -31,11 +31,17 @@ internal static partial class DreamcastStateSerializer
         DreamcastNetwork.SerializeModem(writer);
         Sh4Machine.SerializeTimerAndMmu(writer);
         GdRomMedia.Serialize(writer);
-        DreamcastHost.RequireArcadeDevices().SerializeSystem(writer);
+        HollyFirmware.SerializeBoardSerialIds(writer);
+        bool console = Sh4Machine.Platform.IsConsole;
+        if (console)
+            DreamcastConsoleState.SerializeSystemPeripherals(writer);
+        else
+            DreamcastHost.RequireArcadeDevices().SerializeSystemPeripherals(writer);
         writer.Write(DreamcastOptions.Broadcast.Value);
         writer.Write(DreamcastOptions.Cable.Value);
         writer.Write(DreamcastOptions.Region.Value);
-        DreamcastHost.RequireArcadeDevices().SerializeCartridge(writer);
+        if (!console)
+            DreamcastHost.RequireArcadeDevices().SerializeCartridge(writer);
         DreamcastReios.Serialize(writer);
         writer.Write(0u);
         Debug.WriteLine($"Saved {(uint)serializer.Size} bytes");
@@ -61,7 +67,15 @@ internal static partial class DreamcastStateSerializer
         DreamcastNetwork.DeserializeModem(reader, version);
         Sh4Machine.DeserializeTimerAndMmu(reader, version);
         GdRomMedia.Deserialize(reader, version >= (int)DreamcastStateVersion.V46);
-        DreamcastHost.RequireArcadeDevices().DeserializeSystem(reader, version);
+        deserializer.Skip(16 * sizeof(uint) + 2 * 69, DreamcastStateVersion.V40);
+        if (version >= (int)DreamcastStateVersion.V40)
+            HollyFirmware.DeserializeBoardSerialIds(reader);
+        deserializer.Skip(5 * sizeof(uint), DreamcastStateVersion.V36);
+        bool console = Sh4Machine.Platform.IsConsole;
+        if (console)
+            DreamcastConsoleState.DeserializeSystemPeripherals(deserializer);
+        else
+            DreamcastHost.RequireArcadeDevices().DeserializeSystemPeripherals(reader, version);
 
         int broadcast = reader.ReadInt32();
         int cable = reader.ReadInt32();
@@ -72,7 +86,8 @@ internal static partial class DreamcastStateSerializer
         DreamcastOptions.Cable.Value = cable;
         DreamcastOptions.Region.Value = region;
 
-        DreamcastHost.RequireArcadeDevices().DeserializeCartridge(reader, version);
+        if (!console)
+            DreamcastHost.RequireArcadeDevices().DeserializeCartridge(reader, version);
         DreamcastReios.Deserialize(reader, version);
         if (version >= (int)DreamcastStateVersion.V50)
         {

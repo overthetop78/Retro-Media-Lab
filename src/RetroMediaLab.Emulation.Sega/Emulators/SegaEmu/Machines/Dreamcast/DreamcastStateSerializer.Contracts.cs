@@ -148,14 +148,14 @@ internal sealed class DreamcastStateBuffer : Stream
     }
 
     public override bool CanRead => _reading;
-    public override bool CanSeek => false;
+    public override bool CanSeek => true;
     public override bool CanWrite => !_reading;
     public override long Length => _reading ? _limit : _size;
 
     public override long Position
     {
         get => _size;
-        set => throw new NotSupportedException();
+        set => Seek(value, SeekOrigin.Begin);
     }
 
     public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
@@ -204,7 +204,23 @@ internal sealed class DreamcastStateBuffer : Stream
 
     public override void Flush() { }
 
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        long basis = origin switch
+        {
+            SeekOrigin.Begin => 0,
+            SeekOrigin.Current => _size,
+            SeekOrigin.End => Length,
+            _ => throw new ArgumentOutOfRangeException(nameof(origin)),
+        };
+        long position = checked(basis + offset);
+        if (position < _size || position > _limit)
+            throw new IOException("Invalid savestate position.");
+        if (position > _size && _output is { } output)
+            output.Span.Slice((int)_size, checked((int)(position - _size))).Clear();
+        _size = position;
+        return _size;
+    }
 
     public override void SetLength(long value) => throw new NotSupportedException();
 }

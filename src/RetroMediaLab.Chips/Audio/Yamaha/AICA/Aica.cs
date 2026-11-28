@@ -70,6 +70,7 @@ internal static unsafe partial class Aica
 
     internal static readonly AicaTimer[] Timers = [new(), new(), new()];
     private static int _schedulerId = -1;
+    internal static int SchedulerId => _schedulerId;
     private const int AicaTick = 4535;
 
     private static int AicaUpdate(int tag, int cycles, int jitter, nint argument)

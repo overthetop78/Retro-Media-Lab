@@ -31,6 +31,8 @@ internal static unsafe partial class AicaInterface
     private static int _dmaSchedulerId = -1;
     private static uint _realTimeClock;
     private static int _rtcSchedulerId = -1;
+    internal static int DmaSchedulerId => _dmaSchedulerId;
+    internal static int RtcSchedulerId => _rtcSchedulerId;
 
     internal static partial uint GetRtcNow()
     {

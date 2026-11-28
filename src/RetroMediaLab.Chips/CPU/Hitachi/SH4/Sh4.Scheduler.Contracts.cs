@@ -1,3 +1,8 @@
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.Controllers.Sega.GdRom;
+using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal delegate int Sh4SchedulerCallback(int tag, int scheduledCycles, int jitter, nint argument);
@@ -7,7 +12,10 @@ internal sealed partial class Sh4Scheduler
     internal const int MainClock = 200_000_000;
     internal const int TimeSlice = 448;
 
-    internal Sh4SchedulerSaveSlots SaveSlots { get; set; }
+    private static Sh4SchedulerSaveSlots SaveSlots => new(
+        Aica.SchedulerId, AicaInterface.RtcSchedulerId, GdRomInterface.SchedulerId,
+        MapleInterface.SchedulerId, AicaInterface.DmaSchedulerId,
+        PvrScanGenerator.RenderEndScheduleId, PvrScanGenerator.VblankScheduleId);
 
     internal static uint CyclesForTransfer(uint size, uint unitsPerSecond)
         => (uint)((ulong)MainClock * size / unitsPerSecond);

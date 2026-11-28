@@ -5,6 +5,7 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast;
+using RetroMediaLab.Chips.Dreamcast.Holly;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Chips.Memory.Flash;
 
@@ -421,9 +422,9 @@ internal sealed partial class DreamcastEmulator
             return;
         }
 
+        DreamcastConsoleState.ResetDma();
         Sh4Execution.BindMachine(
-            static value => DreamcastHost.RequireArcadeDevices().WriteBoardId(value),
-            static () => DreamcastHost.RequireArcadeDevices().ReadBoardId(), GetSh4Executor,
+            HollyFirmware.WriteBoardId, HollyFirmware.ReadBoardId, GetSh4Executor,
             static () => DreamcastSettings.Aica.MuteAudio,
             static () => DreamcastSettings.Input.FastForwardMode,
             RequestReset, RestartCpu, DreamcastHost.Exit, DreamcastReios.Trap);

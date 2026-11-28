@@ -164,6 +164,7 @@ internal sealed partial class HollySystemBus
         Registers.Initialize();
         HollyInterruptController.Init();
         GdRomInterface.RegInit();
+        NaomiSerialIds.Initialize();
         HollyArcadeDevices.Find(Sh4DreamcastRuntime.Platform.System)?.InitRegisters();
         PvrSystemBusRegisters.Init();
         MapleInterface.Init();
@@ -191,7 +192,11 @@ internal sealed partial class HollySystemBus
         if (Sh4DreamcastRuntime.Platform.IsConsole)
             GdRomInterface.RegReset(hard);
         else
+        {
             HollyArcadeDevices.Require(Sh4DreamcastRuntime.Platform.System).ResetRegisters(hard);
+            if (hard)
+                NaomiSerialIds.Reset();
+        }
         PvrSystemBusRegisters.Reset(hard);
         MapleInterface.Reset(hard);
         AicaInterface.SbReset(hard);

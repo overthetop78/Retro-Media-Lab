@@ -9,6 +9,8 @@ using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.Controllers.Sega.CD;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
+using RetroMediaLab.Chips.Dreamcast;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
@@ -54,8 +56,10 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public string CoreSha256 { get; private set; } = "";
     public IReadOnlySet<string> SupportedContentExtensions { get; } = CoreConstants.Definition.Extensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
     public bool SupportsPointerCapture => true;
-    public bool SupportsSaveStates => _system is not null and not Sf7000Machine
-        && _system is not Sc3000Machine { HasBasicCartridge: true } && _sc3000Tape is null;
+    public bool SupportsSaveStates => _dreamcast is not null
+        ? DreamcastStateFiles.CanSave()
+        : _system is not null and not Sf7000Machine
+            && _system is not Sc3000Machine { HasBasicCartridge: true } && _sc3000Tape is null;
     internal EmulationTapeState TapeState => (_system as Sc3000Machine)?.Cassette.State ?? EmulationTapeState.Empty;
     internal IReadOnlySet<EmulationTapeCommand> TapeCommands =>
         (_system as Sc3000Machine)?.Cassette.Commands ?? Sc3000Cassette.EmptyCommands;
@@ -567,6 +571,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public byte[] SaveState()
     {
         if (!SupportsSaveStates) throw new NotSupportedException();
+        if (_dreamcast is not null)
+            return DreamcastStateFiles.Capture();
         byte[] bytes = new byte[_system!.StateSize];
         int length = _system.SaveState(bytes);
         if (length != bytes.Length) Array.Resize(ref bytes, length);
@@ -575,7 +581,14 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public void LoadState(ReadOnlySpan<byte> state)
     {
         if (!SupportsSaveStates) throw new NotSupportedException();
-        if (_system!.LoadState(state.ToArray()) == 0) throw MachineExceptions.SavedStateIncompatible();
+        if (_dreamcast is { } dreamcast)
+        {
+            if (DreamcastSettings.RaHardcoreMode)
+                throw new NotSupportedException();
+            DreamcastStateFiles.Restore(dreamcast, state.ToArray());
+        }
+        else if (_system!.LoadState(state.ToArray()) == 0)
+            throw MachineExceptions.SavedStateIncompatible();
         ClearAudio();
     }
     public DiskStatus GetDiskStatus() => new(_disks.Count, _diskIndex, _ejected,

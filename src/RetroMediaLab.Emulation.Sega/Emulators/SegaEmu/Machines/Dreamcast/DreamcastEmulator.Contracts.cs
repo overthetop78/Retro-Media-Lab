@@ -151,16 +151,14 @@ internal static class DreamcastHost
 
 internal unsafe interface IDreamcastArcadeDevices
 {
-    void WriteBoardId(ushort value);
-    ushort ReadBoardId();
     Sh4PlatformSystem GetPlatform(string filename);
     void LoadRom(string path, string filename, DreamcastLoadProgress? progress);
     void LoadBios(string? path);
     void ConfigureEeprom();
     bool NetworkSupported { get; }
     IDreamcastArcadeCartridge? Cartridge { get; }
-    void SerializeSystem(BinaryWriter writer);
-    void DeserializeSystem(BinaryReader reader, int version);
+    void SerializeSystemPeripherals(BinaryWriter writer);
+    void DeserializeSystemPeripherals(BinaryReader reader, int version);
     void SerializeCartridge(BinaryWriter writer);
     void DeserializeCartridge(BinaryReader reader, int version);
 }
