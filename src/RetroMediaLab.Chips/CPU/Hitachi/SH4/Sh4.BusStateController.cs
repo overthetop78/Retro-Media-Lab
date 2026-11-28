@@ -21,6 +21,8 @@ internal sealed partial class Sh4BusStateController
 
     internal uint PortAData { set => SetValue(Pdtra, value); }
 
+    internal uint PortAControl { set => SetValue(Pctra, value); }
+
     private void WritePortAArcade(uint address, ushort data)
     {
         SetValue(Pdtra, data);

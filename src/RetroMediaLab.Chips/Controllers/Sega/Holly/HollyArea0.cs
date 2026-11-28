@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Memory.Flash;
 
 namespace RetroMediaLab.Chips.Dreamcast.Holly;
 

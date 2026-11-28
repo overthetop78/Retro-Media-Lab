@@ -76,7 +76,7 @@ internal readonly record struct Sh4MmuControl(uint Value)
 }
 
 internal sealed partial class Sh4Mmu(
-    Sh4Context context, Sh4AddressSpace memory, Sh4CacheAndTlbController registers, Sh4Debugger debugger)
+    Sh4Context context, Sh4AddressSpace memory, Sh4Debugger debugger)
 {
 #if SH4_STRICT_MODE
     private static readonly bool FastMmu = false;
@@ -88,7 +88,7 @@ internal sealed partial class Sh4Mmu(
 
     private readonly Sh4Context _context = context;
     private readonly Sh4AddressSpace _memory = memory;
-    private readonly Sh4CacheAndTlbController _registers = registers;
+    private Sh4CacheAndTlbController _registers => _memory.CacheRegisters;
     private readonly Sh4Debugger _debugger = debugger;
 
     internal bool Enabled => _mmuOn;

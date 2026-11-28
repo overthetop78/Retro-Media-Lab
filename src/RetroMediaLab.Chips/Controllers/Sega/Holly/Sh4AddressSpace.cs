@@ -375,6 +375,7 @@ internal sealed unsafe partial class Sh4AddressSpace
             PvrElan.Ram = (byte*)(_ramBase + 0x0A000000);
         }
 
+        BindRecompilerContext();
         AicaInterface.RamRegion.Zero();
         PvrMemory.Vram.Zero();
         MainRam.Zero();
@@ -386,6 +387,8 @@ internal sealed unsafe partial class Sh4AddressSpace
 
     internal void ReleaseAddressSpace()
     {
+        Sh4Context.ExchangeActive(null);
+        RecompilerContext.BindNativeAddress(0);
         if (_ramBase != 0)
         {
             Sh4VirtualMemory.Destroy();

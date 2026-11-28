@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -25,8 +26,10 @@ internal sealed partial class Sh4AddressSpace
     private void InitializeArea1Map()
     {
         _area1Video32 = RegisterHandler(
-            Video.Read32BitPort<byte>, Video.Read32BitPort<ushort>, Video.Read32BitPort<uint>,
-            Video.Write32BitPort<byte>, Video.Write32BitPort<ushort>, Video.Write32BitPort<uint>);
+            PvrMemory.Read32<byte>, PvrMemory.Read32<ushort>, PvrMemory.Read32<uint>,
+            static (address, value) => PvrMemory.Write32(address, value, internalWrite: false),
+            static (address, value) => PvrMemory.Write32(address, value, internalWrite: false),
+            static (address, value) => PvrMemory.Write32(address, value, internalWrite: false));
     }
 
     private void MapArea1(uint region)
@@ -51,19 +54,19 @@ internal sealed partial class Sh4AddressSpace
     private void InitializeArea4Map()
     {
         _area4Lower = RegisterHandler(
-            address => Video.ReadArea4<byte>(address, false),
-            address => Video.ReadArea4<ushort>(address, false),
-            address => Video.ReadArea4<uint>(address, false),
-            (address, data) => Video.WriteArea4<byte>(address, data, false),
-            (address, data) => Video.WriteArea4<ushort>(address, data, false),
-            (address, data) => Video.WriteArea4<uint>(address, data, false));
+            address => PvrMemory.ReadArea4<byte>(address, false),
+            address => PvrMemory.ReadArea4<ushort>(address, false),
+            address => PvrMemory.ReadArea4<uint>(address, false),
+            (address, data) => PvrMemory.WriteArea4<byte>(address, data, false),
+            (address, data) => PvrMemory.WriteArea4<ushort>(address, data, false),
+            (address, data) => PvrMemory.WriteArea4<uint>(address, data, false));
         _area4Upper = RegisterHandler(
-            address => Video.ReadArea4<byte>(address, true),
-            address => Video.ReadArea4<ushort>(address, true),
-            address => Video.ReadArea4<uint>(address, true),
-            (address, data) => Video.WriteArea4<byte>(address, data, true),
-            (address, data) => Video.WriteArea4<ushort>(address, data, true),
-            (address, data) => Video.WriteArea4<uint>(address, data, true));
+            address => PvrMemory.ReadArea4<byte>(address, true),
+            address => PvrMemory.ReadArea4<ushort>(address, true),
+            address => PvrMemory.ReadArea4<uint>(address, true),
+            (address, data) => PvrMemory.WriteArea4<byte>(address, data, true),
+            (address, data) => PvrMemory.WriteArea4<ushort>(address, data, true),
+            (address, data) => PvrMemory.WriteArea4<uint>(address, data, true));
     }
 
     private void MapArea4(uint region)

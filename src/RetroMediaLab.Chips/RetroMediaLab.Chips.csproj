@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RetroMediaLab.Chips.Tests" />
+    <InternalsVisibleTo Include="retromedialab.emulation.sega" />
   </ItemGroup>
 </Project>

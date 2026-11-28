@@ -13,8 +13,8 @@ internal static partial class AicaInterface
 
     internal static uint RamSize => Sh4DreamcastRuntime.Platform.AramSize;
     internal static uint RamMask => Sh4DreamcastRuntime.Platform.AramMask;
-    internal static bool MuteAudio => Sh4DreamcastRuntime.Settings.Aica.MuteAudio;
-    internal static bool FastForwardMode => Sh4DreamcastRuntime.Settings.Input.FastForwardMode;
+    internal static bool MuteAudio => Sh4DreamcastRuntime.MuteAudio;
+    internal static bool FastForwardMode => Sh4DreamcastRuntime.FastForwardMode;
 
     internal static partial uint GetRtcNow();
     internal static partial T ReadRtcRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T>;

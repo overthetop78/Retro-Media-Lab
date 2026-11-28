@@ -14,7 +14,7 @@ public static unsafe class GdRomMedia
     private const int DataSectorSize = 2048;
     private const int RawSectorSize = 2352;
 
-    private sealed record MountedDisc(
+    internal sealed record MountedDisc(
         object Owner, GdRomMediaTrack[] Tracks,
         Func<int, Memory<byte>, bool> ReadData,
         Func<int, Memory<byte>, bool> ReadAudio,
@@ -49,12 +49,28 @@ public static unsafe class GdRomMedia
 
     internal static void TermDrive() => Interlocked.Exchange(ref _disc, null);
 
-    internal static GdRomDiscType GetDiscType() =>
-        Volatile.Read(ref _disc) is null ? GdRomDiscType.NoDisk : GdRomDiscType.GdRom;
+    internal static MountedDisc? CurrentDisc => Volatile.Read(ref _disc);
 
-    internal static uint ReadSector(byte* destination, uint fad, uint count, uint sectorSize, bool stopOnMiss = false)
+    internal static bool IsLoaded() => CurrentDisc is not null;
+
+    internal static GdRomDiscType GetDiscType() =>
+        CurrentDisc is null ? GdRomDiscType.NoDisk : GdRomDiscType.GdRom;
+
+    internal static uint GetBaseFad(MountedDisc disc, GdRomDiscType type)
     {
-        MountedDisc? disc = Volatile.Read(ref _disc);
+        if (type == GdRomDiscType.GdRom)
+            return 45150;
+
+        int lastSession = disc.Tracks.Max(track => track.Session);
+        return disc.Tracks.First(track => track.Session == lastSession).StartFad;
+    }
+
+    internal static uint ReadSector(byte* destination, uint fad, uint count, uint sectorSize, bool stopOnMiss = false) =>
+        ReadSector(CurrentDisc, destination, fad, count, sectorSize, stopOnMiss);
+
+    internal static uint ReadSector(
+        MountedDisc? disc, byte* destination, uint fad, uint count, uint sectorSize, bool stopOnMiss = false)
+    {
         int size = checked((int)sectorSize);
         if (disc is null)
         {
@@ -196,6 +212,20 @@ public static unsafe class GdRomMedia
         }
         elapsed = 0;
         return 0xaa;
+    }
+
+    internal static bool GetTrack(uint trackNumber, ref uint startFad, ref uint endFad)
+    {
+        MountedDisc? disc = CurrentDisc;
+        if (trackNumber == 0 || disc is null || trackNumber > disc.Tracks.Length)
+            return false;
+
+        GdRomMediaTrack track = disc.Tracks[(int)trackNumber - 1];
+        startFad = track.StartFad;
+        endFad = track.EndFadExclusive != 0
+            ? track.EndFadExclusive - 1
+            : (trackNumber == disc.Tracks.Length ? GdRomEndFad : disc.Tracks[(int)trackNumber].StartFad) - 1;
+        return true;
     }
 
     internal static void GetTrackAdrAndControl(uint trackNumber, out byte adr, out byte control)

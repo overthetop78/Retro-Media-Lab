@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using RetroMediaLab.Chips.Dreamcast.Holly;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using static RetroMediaLab.Chips.Dreamcast.Holly.HollySystemBus;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -11,18 +14,20 @@ internal sealed partial class Sh4DmaRegisters
 
     internal uint Channel2Control => Registers[11];
 
+    internal uint DmaOperation { set => SetValue(OperationAddress, value); }
+
     private static readonly Sh4InterruptId[] ChannelInterrupts =
     [
         Sh4InterruptId.DmacDmte0, Sh4InterruptId.DmacDmte1,
         Sh4InterruptId.DmacDmte2, Sh4InterruptId.DmacDmte3
     ];
 
-    internal void StartChannel2()
+    internal unsafe void StartChannel2()
     {
         uint operation = Registers[16];
         uint source = Registers[8] & 0x1FFFFFE0;
-        uint destination = _systemBus.Channel2Destination & 0x01FFFFE0;
-        uint length = _systemBus.Channel2Length;
+        uint destination = SB_C2DSTAT & 0x01FFFFE0;
+        uint length = SB_C2DLEN;
 
         if ((operation & OperationMask) != 0x8201)
         {
@@ -32,32 +37,32 @@ internal sealed partial class Sh4DmaRegisters
 
         if (source >> 26 != 3)
         {
-            Trace.TraceWarning($"DMAC: invalid source address {Registers[8]:x} dest {_systemBus.Channel2Destination:x} len {_systemBus.Channel2Length:x}");
+            Trace.TraceWarning($"DMAC: invalid source address {Registers[8]:x} dest {SB_C2DSTAT:x} len {SB_C2DLEN:x}");
             Registers[16] |= AddressError;
-            _systemBus.RaiseChannel2DmaInterrupt();
+            HollyInterruptController.RaiseInterrupt(HollyInterruptId.Ch2Dma);
             return;
         }
 
-        Debug.WriteLine($">> DMAC: Ch2 DMA SRC={source:X} DST={_systemBus.Channel2Destination:X} LEN={_systemBus.Channel2Length:X}");
+        Debug.WriteLine($">> DMAC: Ch2 DMA SRC={source:X} DST={SB_C2DSTAT:X} LEN={SB_C2DLEN:X}");
         if ((destination & 0x01000000) == 0)
         {
             uint offset = source & _memory.RamMask;
             if (offset + length > _memory.RamSize)
             {
                 uint firstLength = _memory.RamSize - offset;
-                _systemBus.WriteTileAccelerator(destination, _memory.GetMemory(source, firstLength), firstLength / BurstBytes);
+                PvrMemory.TaWrite(destination, (Sh4StoreQueueBuffer*)_memory.GetMemoryPointer(source, firstLength), firstLength / BurstBytes);
                 length -= firstLength;
                 source += firstLength;
             }
 
-            _systemBus.WriteTileAccelerator(destination, _memory.GetMemory(source, length), length / BurstBytes);
+            PvrMemory.TaWrite(destination, (Sh4StoreQueueBuffer*)_memory.GetMemoryPointer(source, length), length / BurstBytes);
             source += length;
         }
         else
         {
-            bool use64BitPath = ((_systemBus.Channel2Destination & 0x02000000) != 0
-                ? _systemBus.TextureMemoryMode1
-                : _systemBus.TextureMemoryMode0) == 0;
+            bool use64BitPath = ((SB_C2DSTAT & 0x02000000) != 0
+                ? SB_LMMODE1
+                : SB_LMMODE0) == 0;
 
             if (use64BitPath)
             {
@@ -81,21 +86,21 @@ internal sealed partial class Sh4DmaRegisters
                 destination = (destination & 0x00FFFFFF) | 0xA5000000;
                 while (length > 0)
                 {
-                    _systemBus.WriteVideoMemory32(destination, _memory.Read32WithoutMmu(source));
+                    PvrMemory.Write32(destination, _memory.Read32WithoutMmu(source), internalWrite: false);
                     length -= 4;
                     source += 4;
                     destination += 4;
                 }
             }
 
-            _systemBus.Channel2Destination = destination;
+            SB_C2DSTAT = destination;
         }
 
         Registers[11] |= TransferEnd;
         Registers[10] = 0;
-        _systemBus.Channel2Start = 0;
-        _systemBus.Channel2Length = 0;
-        _systemBus.RaiseChannel2DmaInterrupt();
+        SB_C2DST = 0;
+        SB_C2DLEN = 0;
+        HollyInterruptController.RaiseInterrupt(HollyInterruptId.Ch2Dma);
     }
 
     private void WriteChannelControl(int channel, uint value)

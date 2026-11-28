@@ -177,7 +177,7 @@ internal static unsafe partial class GdRomInterface
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 4)]
-    private struct SectorNumberRegister
+    internal struct SectorNumberRegister
     {
         [FieldOffset(0)] internal uint Raw;
         [FieldOffset(0)] internal byte Full;
@@ -285,7 +285,7 @@ internal static unsafe partial class GdRomInterface
         }
     }
 
-    private enum CddaStatus
+    internal enum CddaStatus
     {
         NoInfo,
         Playing,
@@ -294,7 +294,7 @@ internal static unsafe partial class GdRomInterface
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 4)]
-    private struct CddaAddress
+    internal struct CddaAddress
     {
         [FieldOffset(0)] internal uint Fad;
         [FieldOffset(0)] internal byte B0;
@@ -303,7 +303,7 @@ internal static unsafe partial class GdRomInterface
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Cdda
+    internal struct Cdda
     {
         internal CddaStatus Status;
         internal uint Repeats;
@@ -321,7 +321,7 @@ internal static unsafe partial class GdRomInterface
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private struct DriveHardwareInfo
+    internal struct DriveHardwareInfo
     {
         internal fixed byte Reserved0[2];
         internal byte Speed;
@@ -336,10 +336,14 @@ internal static unsafe partial class GdRomInterface
         internal fixed byte SystemDate[6];
     }
 
-    private const uint GD_BUSY = 0x00;
-    private const uint GD_PAUSE = 0x01;
-    private const uint GD_STANDBY = 0x02;
-    private const uint GD_PLAY = 0x03;
+    internal static ref Cdda HleCdda => ref _cdda;
+    internal static ref SectorNumberRegister HleSectorNumber => ref _sectorNumber;
+    internal static ref DriveHardwareInfo HleHardware => ref _hardware;
+
+    internal const uint GD_BUSY = 0x00;
+    internal const uint GD_PAUSE = 0x01;
+    internal const uint GD_STANDBY = 0x02;
+    internal const uint GD_PLAY = 0x03;
     private const uint GD_SEEK = 0x04;
     private const uint GD_SCAN = 0x05;
     private const uint GD_OPEN = 0x06;

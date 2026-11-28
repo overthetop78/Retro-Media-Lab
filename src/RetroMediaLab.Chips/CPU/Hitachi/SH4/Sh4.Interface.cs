@@ -265,7 +265,9 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
         return context;
     }
 
-    internal nuint NativeAddress { get; } = nativeAddress;
+    internal nuint NativeAddress { get; private set; } = nativeAddress;
+
+    internal void BindNativeAddress(nuint address) => NativeAddress = address;
     internal nuint RecompilerControlBlock => NativeAddress + Sh4ContextLayout.Size - Sh4ContextLayout.ControlBlockSize;
     internal nuint StoreQueueBufferEnd => NativeAddress + Sh4ContextLayout.Size;
 

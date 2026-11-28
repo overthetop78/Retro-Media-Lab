@@ -189,3 +189,13 @@ internal partial class Sh4Interpreter
     internal static Sh4Executor GetSh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger debugger) =>
         new Sh4Interpreter(addressSpace, debugger);
 }
+
+internal abstract partial class Sh4Executor
+{
+    internal static partial Sh4Executor GetSh4Interpreter()
+    {
+        var interpreter = new Sh4Interpreter(Sh4DreamcastRuntime.AddressSpace, Sh4DreamcastRuntime.Debugger);
+        Sh4Interpreter.Instance = interpreter;
+        return interpreter;
+    }
+}

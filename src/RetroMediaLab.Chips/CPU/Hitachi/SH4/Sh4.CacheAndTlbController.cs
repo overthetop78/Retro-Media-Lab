@@ -50,7 +50,7 @@ internal sealed partial class Sh4CacheAndTlbController
         if (changed)
         {
             _mmu.SetState();
-            _executor.ResetCache();
+            _resetCodeCache();
         }
     }
 
