@@ -28,6 +28,7 @@ L’inventaire liste 300 fichiers Flycast, 318 fichiers Hollycast et 294 fichier
 - **Aucune** signale l’absence de traduction directe identifiée. Un lien dans la colonne « Fichier converti » repère alors un équivalent fonctionnel.
 - Pour le GD-ROM, le port couvre le contrôleur matériel Dreamcast autonome. L’accesseur propre à Libretro est hors périmètre. [GdRomMedia.cs](../../src/RetroMediaLab.Chips/Controllers/Sega/GdRom/GdRomMedia.cs) relie les commandes du contrôleur à [GdRomDisc.cs](../../src/RetroMediaLab.MediaEngine/Images/Reading/Optical/GdRomDisc.cs) dans MediaEngine. Les lecteurs d’images de `core/imgread` restent des références d’inventaire.
 - Le port Maple couvre les neuf fichiers de `core/hw/maple`. Les services externes de configuration, d’entrée, de stockage et de communication restent référencés à leurs points d’appel. SegaEmu utilise encore le chemin machine existant.
+- Le BBA couvre le pont GAPS/PCI et le RTL8139C. Le transport hôte `net::modbba` reste une dépendance du bloc modem et réseau. Le minuteur QEMU optionnel suit la branche conditionnelle `RTL8139_TIMER` de la source.
 - Pour Hollycast, le classement Flycast est repris uniquement lorsque le chemin et l’identifiant Git du contenu coïncident. Les fichiers modifiés ou propres au fork restent à vérifier. Pour nullDC, les liens C# renseignés désignent des équivalents par rôle.
 
 ## Mentions de provenance
@@ -44,6 +45,9 @@ Les fichiers suivants portent l’identifiant SPDX `GPL-2.0-or-later`. Les menti
 - `Arm7Di.Interpreter.cs` · Copyright (C) 1999–2003 Forgotten et Copyright (C) 2004 Forgotten and the VBA development team.
 
 - `MapleJvs.cs` · Copyright 2020 flyinghead. GNU GPL version 2 ou ultérieure.
+
+- `BroadbandAdapter.cs` et `BroadbandAdapter.Contracts.cs` · Copyright 2021 flyinghead. Le gestionnaire PCI de `bba.cpp` reprend du code QEMU de Fabrice Bellard (2004), sous licence MIT.
+- `Rtl8139Controller.cs` et `Rtl8139Controller.Contracts.cs` · Copyright 2004 Fabrice Bellard et contributeurs QEMU. GNU GPL version 2 ou ultérieure.
 
 ## Remplacements établis
 
@@ -335,10 +339,10 @@ Le fichier C# contient la traduction du gestionnaire de blocs natifs, notamment 
 | Flycast | Flash et NVRAM | [`core/hw/flashrom/nvmem.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/flashrom/nvmem.h) | [DreamcastFlash.cs](../../src/RetroMediaLab.Chips/Memory/Flash/DreamcastFlash.cs) | Partielle |
 | Flycast | Flash et NVRAM | [`core/hw/flashrom/x76f100.cpp`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/flashrom/x76f100.cpp) | — | Aucune |
 | Flycast | Flash et NVRAM | [`core/hw/flashrom/x76f100.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/flashrom/x76f100.h) | — | Aucune |
-| Flycast | BBA | [`core/hw/bba/bba.cpp`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/bba.cpp) | — | Aucune |
-| Flycast | BBA | [`core/hw/bba/bba.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/bba.h) | — | Aucune |
-| Flycast | BBA | [`core/hw/bba/rtl8139c.cpp`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/rtl8139c.cpp) | — | Aucune |
-| Flycast | BBA | [`core/hw/bba/rtl8139c.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/rtl8139c.h) | — | Aucune |
+| Flycast | BBA | [`core/hw/bba/bba.cpp`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/bba.cpp) | [BroadbandAdapter.cs](../../src/RetroMediaLab.Chips/Controllers/Sega/Bba/BroadbandAdapter.cs) | Totale, Vérifié |
+| Flycast | BBA | [`core/hw/bba/bba.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/bba.h) | [BroadbandAdapter.Contracts.cs](../../src/RetroMediaLab.Chips/Controllers/Sega/Bba/BroadbandAdapter.Contracts.cs) | Totale, Vérifié |
+| Flycast | BBA | [`core/hw/bba/rtl8139c.cpp`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/rtl8139c.cpp) | [Rtl8139Controller.cs](../../src/RetroMediaLab.Chips/Controllers/Sega/Bba/Rtl8139Controller.cs) | Totale, Vérifié |
+| Flycast | BBA | [`core/hw/bba/rtl8139c.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/bba/rtl8139c.h) | [Rtl8139Controller.Contracts.cs](../../src/RetroMediaLab.Chips/Controllers/Sega/Bba/Rtl8139Controller.Contracts.cs) | Totale, Vérifié |
 | Flycast | Modem / extension | [`core/hw/modem/internal.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/modem/internal.h) | — | Aucune |
 | Flycast | Modem / extension | [`core/hw/modem/modem_regs.h`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/modem/modem_regs.h) | — | Aucune |
 | Flycast | Modem / extension | [`core/hw/modem/modem.cpp`](https://github.com/flyinghead/flycast/blob/12a7f18b81c0c7dc2e52c29b6615c7fe0d496ee5/core/hw/modem/modem.cpp) | — | Aucune |
