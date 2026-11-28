@@ -7,6 +7,15 @@ using System.Runtime.CompilerServices;
 
 namespace RetroMediaLab.Chips.Controllers.Sega;
 
+public interface ISaturnVdp2Video
+{
+    void StartVdp2Draw(SaturnVdp2 vdp2);
+    void DrawVdp2Screens(SaturnVdp2 vdp2, SaturnVdp1 vdp1);
+    void EndVdp2Draw(SaturnVdp2 vdp2, SaturnVdp1 vdp1);
+    void DisplayVdp2Off();
+    void PutExternalBackgroundPixel(int priority, int x, int y, uint pixel);
+}
+
 public struct SaturnVdp2Registers
 {
     public struct WordPair

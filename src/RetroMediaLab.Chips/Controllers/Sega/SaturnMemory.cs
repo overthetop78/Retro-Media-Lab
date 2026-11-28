@@ -230,7 +230,7 @@ public sealed class SaturnMemory
         }
 
         private SaturnSh2Cache? _cache;
-        private SaturnBios? _bios;
+        private Func<SaturnSh2State, Sh2MemoryMap, bool, bool>? _bios;
         private bool _biosIsSlave;
         internal SaturnSh7034? Sh1 { get; init; }
         internal SaturnMemory InstructionMemory { get; set; } = null!;
@@ -268,14 +268,14 @@ public sealed class SaturnMemory
 
         internal bool CacheEmulationEnabled => core.CacheEmulationEnabled;
 
-        public void SetEmulatedBios(SaturnBios bios, bool isSlave)
+        public void SetEmulatedBios(Func<SaturnSh2State, Sh2MemoryMap, bool, bool> bios, bool isSlave)
         {
             _bios = bios;
             _biosIsSlave = isSlave;
         }
 
         internal bool HandleBiosFunction(SaturnSh2State state) =>
-            _bios?.HandleFunction(state, this, _biosIsSlave) == true;
+            _bios?.Invoke(state, this, _biosIsSlave) == true;
 
         public void ExecuteSh2Peripherals(uint cycles)
         {

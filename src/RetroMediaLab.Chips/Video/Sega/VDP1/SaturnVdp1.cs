@@ -20,8 +20,8 @@ public sealed class SaturnVdp1(ISaturnVdp1Video video, Action sendDrawEnd)
     public ref SaturnVdp1Registers Registers => ref _registers;
     public byte[] Ram => _ram;
     public bool DisplayEnabled => _displayToggle;
-    internal bool ManualFrameBufferChange { get; set; }
-    internal bool ManualFrameBufferErase { get; set; }
+    public bool ManualFrameBufferChange { get; set; }
+    public bool ManualFrameBufferErase { get; set; }
 
     public byte RamReadByte(uint address) => T1ReadByte(_ram, address & 0x7FFFF);
     public ushort RamReadWord(uint address) => T1ReadWord(_ram, address & 0x7FFFF);

@@ -9,12 +9,14 @@ using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnVideoShared;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnVideoSharedTypes;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.SaturnVideoShared;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.SaturnVideoSharedTypes;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+using RetroMediaLab.Chips.Controllers.Sega;
 
-public sealed unsafe class SaturnVideoSoftware : ISaturnVdp1Video, IDisposable
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
+
+public sealed unsafe class SaturnVideoSoftware : ISaturnVdp1Video, ISaturnVdp2Video, IDisposable
 {
     private byte[] _backFrameBuffer = new byte[0x40000];
     private byte[] _frontFrameBuffer = new byte[0x40000];
@@ -1887,7 +1889,7 @@ public sealed unsafe class SaturnVideoSoftware : ISaturnVdp1Video, IDisposable
         _titan.Erase(_vdp2Interlace);
     }
 
-    internal void PutExternalBackgroundPixel(int priority, int x, int y, uint pixel) =>
+    public void PutExternalBackgroundPixel(int priority, int x, int y, uint pixel) =>
         _titan.PutPixel(priority, x, y, pixel, 0, SaturnTitanLayer.Nbg1, false, SaturnTitanShadow.None);
 
     public void SetNumLayerThreads(int count) => _numLayerThreads = count;
@@ -1998,7 +2000,7 @@ public sealed unsafe class SaturnVideoSoftware : ISaturnVdp1Video, IDisposable
         return true;
     }
 
-    internal void DrawVdp2Screens(SaturnVdp2 vdp2, SaturnVdp1 vdp1)
+    public void DrawVdp2Screens(SaturnVdp2 vdp2, SaturnVdp1 vdp1)
     {
         Span<int> drawPriorityZero = stackalloc int[6];
         Span<int> layerPriority = stackalloc int[6];

@@ -6,27 +6,27 @@ using System.IO;
 
 namespace RetroMediaLab.Chips.Controllers.Sega;
 
-internal static class SaturnMemoryAccess
+public static class SaturnMemoryAccess
 {
-    internal static byte T1ReadByte(ReadOnlySpan<byte> memory, uint address) => memory[(int)address];
-    internal static ushort T1ReadWord(ReadOnlySpan<byte> memory, uint address) =>
+    public static byte T1ReadByte(ReadOnlySpan<byte> memory, uint address) => memory[(int)address];
+    public static ushort T1ReadWord(ReadOnlySpan<byte> memory, uint address) =>
         BinaryPrimitives.ReadUInt16BigEndian(memory[(int)address..]);
-    internal static uint T1ReadLong(ReadOnlySpan<byte> memory, uint address) =>
+    public static uint T1ReadLong(ReadOnlySpan<byte> memory, uint address) =>
         BinaryPrimitives.ReadUInt32BigEndian(memory[(int)address..]);
 
-    internal static void T1WriteByte(Span<byte> memory, uint address, byte value) => memory[(int)address] = value;
-    internal static void T1WriteWord(Span<byte> memory, uint address, ushort value) =>
+    public static void T1WriteByte(Span<byte> memory, uint address, byte value) => memory[(int)address] = value;
+    public static void T1WriteWord(Span<byte> memory, uint address, ushort value) =>
         BinaryPrimitives.WriteUInt16BigEndian(memory[(int)address..], value);
-    internal static void T1WriteLong(Span<byte> memory, uint address, uint value) =>
+    public static void T1WriteLong(Span<byte> memory, uint address, uint value) =>
         BinaryPrimitives.WriteUInt32BigEndian(memory[(int)address..], value);
 
     internal static byte T2ReadByte(ReadOnlySpan<byte> memory, uint address) =>
         memory[(int)(BitConverter.IsLittleEndian ? address ^ 1 : address)];
 
-    internal static ushort T2ReadWord(ReadOnlySpan<byte> memory, uint address) =>
+    public static ushort T2ReadWord(ReadOnlySpan<byte> memory, uint address) =>
         BitConverter.ToUInt16(memory[(int)address..]);
 
-    internal static uint T2ReadLong(ReadOnlySpan<byte> memory, uint address)
+    public static uint T2ReadLong(ReadOnlySpan<byte> memory, uint address)
     {
         uint value = BitConverter.ToUInt32(memory[(int)address..]);
         return BitConverter.IsLittleEndian ? (value << 16) | (value >> 16) : value;

@@ -11,7 +11,7 @@ public sealed class SaturnVdp2
 {
     public sealed record Connections(
         Func<int> LineCount,
-        SaturnVideoSoftware Video,
+        ISaturnVdp2Video Video,
         SaturnVdp1 Vdp1,
         Action SendVBlankIn,
         Action SendHBlankIn,
@@ -34,18 +34,18 @@ public sealed class SaturnVdp2
     }
 
     public ref SaturnVdp2Registers Registers => ref _registers;
-    internal ReadOnlySpan<byte> Ram => _ram;
-    internal ReadOnlySpan<byte> ColorRam => _colorRam;
+    public ReadOnlySpan<byte> Ram => _ram;
+    public ReadOnlySpan<byte> ColorRam => _colorRam;
     internal Span<byte> DmaRam => _ram;
     internal Span<byte> DmaColorRam => _colorRam;
-    internal bool OddFrame => _oddFrame;
+    public bool OddFrame => _oddFrame;
     public ReadOnlySpan<SaturnVdp2Registers> Lines => _lines;
     public ReadOnlySpan<SaturnVdp2CellScrollData> CellScrollData => _cellScrollData;
     public int ColorMode { get; private set; }
     public int VBlankLineCount { get; private set; }
     public int DisplayToggle { get; private set; }
 
-    internal static ReadOnlySpan<SaturnVdp2Registers> RestoreRegisters(int line, ReadOnlySpan<SaturnVdp2Registers> lines)
+    public static ReadOnlySpan<SaturnVdp2Registers> RestoreRegisters(int line, ReadOnlySpan<SaturnVdp2Registers> lines)
     {
         return (uint)line < (uint)lines.Length ? lines.Slice(line, 1) : default;
     }

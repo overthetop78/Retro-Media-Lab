@@ -948,9 +948,9 @@ public sealed class SaturnCartridge<TSh2>
         return true;
     }
 
-    internal byte CartridgeId => _cartridgeId;
+    public byte CartridgeId => _cartridgeId;
 
-    internal void FormatBackup()
+    public void FormatBackup()
     {
         if (_cartridgeId is >= 0x21 and <= 0x24)
             SaturnMemory.FormatBackupRam(_backupRam);

@@ -3,7 +3,7 @@
 
 using PortData = RetroMediaLab.Chips.Controllers.Sega.SaturnSmpcState.PortData;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 public sealed class SaturnPeripheral
 {

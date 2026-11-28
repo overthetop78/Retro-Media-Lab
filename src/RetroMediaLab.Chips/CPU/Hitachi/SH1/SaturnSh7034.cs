@@ -1556,7 +1556,7 @@ public sealed class SaturnSh7034(SaturnMemory memory, SaturnYgr ygr, Action<int,
         TickDma(channelIndex);
     }
 
-    internal void AssertTioca(int channel)
+    public void AssertTioca(int channel)
     {
         ref TimerChannel timer = ref _itu.Channels[channel];
         if ((timer.Tior & 7) == 5)
@@ -1577,7 +1577,7 @@ public sealed class SaturnSh7034(SaturnMemory memory, SaturnYgr ygr, Action<int,
         }
     }
 
-    internal void AssertTiocb(int channel)
+    public void AssertTiocb(int channel)
     {
         ref TimerChannel timer = ref _itu.Channels[channel];
         if (((timer.Tior >> 4) & 7) == 5)

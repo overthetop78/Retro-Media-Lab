@@ -4,9 +4,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 using System.Diagnostics;
+using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 public sealed class SaturnMpegCard(Action<int>? assertTioca = null, Action<int>? assertTiocb = null)
 {
@@ -119,7 +120,7 @@ public sealed class SaturnMpegCard(Action<int>? assertTioca = null, Action<int>?
         0xFE00, 0xFC00, 0xF800, 0xF000, 0xE000, 0xC000, 0x8000, 0xFFFF
     ];
 
-    private void Render(in SaturnVdp2Registers registers, SaturnVideoSoftware video)
+    private void Render(in SaturnVdp2Registers registers, ISaturnVdp2Video video)
     {
         int priority = (registers.PRINA >> 8) & 7;
         int windowX = (_registers.WindowOffsetX - 0x96) >> 1;
@@ -160,14 +161,14 @@ public sealed class SaturnMpegCard(Action<int>? assertTioca = null, Action<int>?
         }
     }
 
-    public void SetVideoInterrupt(in SaturnVdp2Registers registers, SaturnVideoSoftware video)
+    public void SetVideoInterrupt(in SaturnVdp2Registers registers, ISaturnVdp2Video video)
     {
         assertTiocb?.Invoke(2);
         if ((registers.EXTEN & 1) != 0)
             Render(registers, video);
     }
 
-    public void SetAllInterrupts(in SaturnVdp2Registers registers, SaturnVideoSoftware video)
+    public void SetAllInterrupts(in SaturnVdp2Registers registers, ISaturnVdp2Video video)
     {
         SetAudioDataTransferInterrupt();
         SetVideoDataTransferInterrupt();

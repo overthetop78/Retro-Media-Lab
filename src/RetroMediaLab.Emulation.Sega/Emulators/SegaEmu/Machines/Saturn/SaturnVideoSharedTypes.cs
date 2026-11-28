@@ -3,7 +3,9 @@
 
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+using RetroMediaLab.Chips.Controllers.Sega;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 internal static class SaturnVideoSharedTypes
 {

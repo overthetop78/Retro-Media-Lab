@@ -206,8 +206,8 @@ internal sealed class SaturnMachine : IDisposable
             if (_emulateBios)
             {
                 _biosEmulator = new SaturnBios(_memory, memory.Cartridge, Smpc, connections.FlushBackups);
-                _masterMemory.SetEmulatedBios(_biosEmulator, isSlave: false);
-                _slaveMemory.SetEmulatedBios(_biosEmulator, isSlave: true);
+                _masterMemory.SetEmulatedBios(_biosEmulator.HandleFunction, isSlave: false);
+                _slaveMemory.SetEmulatedBios(_biosEmulator.HandleFunction, isSlave: true);
             }
 
             Reset();

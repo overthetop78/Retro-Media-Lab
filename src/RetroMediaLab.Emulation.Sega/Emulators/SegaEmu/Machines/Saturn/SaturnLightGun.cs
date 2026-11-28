@@ -2,7 +2,7 @@
 // Light pulse and bus logic translated from Mednafen ss/input/gun.cpp.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 internal sealed class SaturnLightGun
 {

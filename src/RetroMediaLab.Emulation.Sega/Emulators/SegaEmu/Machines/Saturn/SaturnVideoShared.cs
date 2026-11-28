@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnVideoSharedTypes;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.SaturnVideoSharedTypes;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+using RetroMediaLab.Chips.Controllers.Sega;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 internal static class SaturnVideoShared
 {

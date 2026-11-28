@@ -20,6 +20,8 @@ public sealed class SaturnSh2State
     internal uint NumberOfInterrupts;
     internal uint Delay;
     internal uint Cycles;
+
+    public void AddCycles(uint cycles) => Cycles += cycles;
     internal bool IsIdle;
     internal ushort Instruction;
 

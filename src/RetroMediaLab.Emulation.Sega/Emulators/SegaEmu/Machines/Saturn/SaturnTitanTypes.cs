@@ -2,7 +2,9 @@
 // Translated from Yabause titan/titan.h.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+using RetroMediaLab.Chips.Controllers.Sega;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 internal enum SaturnTitanLayer
 {

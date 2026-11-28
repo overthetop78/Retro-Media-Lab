@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
+using RetroMediaLab.Chips.Controllers.Sega;
 using MemoryMap = RetroMediaLab.Chips.Controllers.Sega.SaturnMemory.Sh2MemoryMap;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 public sealed class SaturnBios(
     SaturnMemory mainMemory, SaturnCartridge<SaturnSh2Core> cartridge, SaturnSmpc smpc, Action flushBackups)
@@ -106,12 +107,12 @@ public sealed class SaturnBios(
         if (sh.R[5] == 0)
         {
             memory.Write32(address, 0x06000610);
-            sh.Cycles += 8;
+            sh.AddCycles(8);
         }
         else
         {
             memory.Write32(address, sh.R[5]);
-            sh.Cycles += 9;
+            sh.AddCycles(9);
         }
         sh.PC = sh.PR;
     }
@@ -119,7 +120,7 @@ public sealed class SaturnBios(
     private static void GetScuInterrupt(SaturnSh2State sh, MemoryMap memory)
     {
         sh.R[0] = memory.Read32(0x06000900 + (sh.R[4] << 2));
-        sh.Cycles += 5;
+        sh.AddCycles(5);
         sh.PC = sh.PR;
     }
 
@@ -129,12 +130,12 @@ public sealed class SaturnBios(
         if (sh.R[5] == 0)
         {
             memory.Write32(address, _interruptList[isSlave ? 1 : 0][sh.R[4]]);
-            sh.Cycles += 8;
+            sh.AddCycles(8);
         }
         else
         {
             memory.Write32(address, sh.R[5]);
-            sh.Cycles += 9;
+            sh.AddCycles(9);
         }
         sh.PC = sh.PR;
     }
@@ -142,7 +143,7 @@ public sealed class SaturnBios(
     private static void GetSh2Interrupt(SaturnSh2State sh, MemoryMap memory)
     {
         sh.R[0] = memory.Read32(sh.VBR + (sh.R[4] << 2));
-        sh.Cycles += 5;
+        sh.AddCycles(5);
         sh.PC = sh.PR;
     }
 
@@ -156,7 +157,7 @@ public sealed class SaturnBios(
 
         if ((sh.R[4] & 0x8000) == 0)
             memory.Write32(0x25FE00A8, 1);
-        sh.Cycles += 17;
+        sh.AddCycles(17);
         sh.PC = sh.PR;
     }
 
@@ -172,7 +173,7 @@ public sealed class SaturnBios(
 
         if ((sh.R[4] & 0x8000) == 0)
             memory.Write32(0x25FE00A8, 1);
-        sh.Cycles += 20;
+        sh.AddCycles(20);
         sh.PC = sh.PR;
     }
 
@@ -192,14 +193,14 @@ public sealed class SaturnBios(
         byte value = memory.Read8(address);
         sh.R[0] = value == 0 ? 1u : 0u;
         memory.Write8(address, (byte)(value | 0x80));
-        sh.Cycles += 11;
+        sh.AddCycles(11);
         sh.PC = sh.PR;
     }
 
     private static void ClearSemaphore(SaturnSh2State sh, MemoryMap memory)
     {
         memory.Write8(0x06000B00 + sh.R[4], 0);
-        sh.Cycles += 5;
+        sh.AddCycles(5);
         sh.PC = sh.PR;
     }
 
@@ -251,7 +252,7 @@ public sealed class SaturnBios(
             else
                 _scuMaskList[i] &= 0x0000FFFF;
         }
-        sh.Cycles += 186;
+        sh.AddCycles(186);
         sh.PC = sh.PR;
     }
 
@@ -924,7 +925,7 @@ public sealed class SaturnBios(
         memory.Write32(0x25FE00A0, memory.Read32(0x06000348) | _scuMaskList[vector - 0x40]);
         sh.PR = 0x00000480;
         sh.PC = memory.Read32(0x06000900 + (vector << 2));
-        sh.Cycles += 33;
+        sh.AddCycles(33);
     }
 
     private static void HandleScuInterruptReturn(SaturnSh2State sh, MemoryMap memory)
@@ -954,7 +955,7 @@ public sealed class SaturnBios(
         sh.R[15] += 4;
         sh.SR.All = memory.Read32(sh.R[15]) & 0x000003F3;
         sh.R[15] += 4;
-        sh.Cycles += 24;
+        sh.AddCycles(24);
     }
 
     public bool HandleFunction(SaturnSh2State sh, MemoryMap memory, bool isSlave)
