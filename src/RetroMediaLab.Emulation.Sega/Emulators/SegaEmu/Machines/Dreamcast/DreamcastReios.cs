@@ -24,26 +24,25 @@ internal static unsafe partial class DreamcastReios
     private const uint SystemInfoIdAddress = 0x8c001010;
     private const uint FontTableAddress = 0xa0100020;
 
-    private static DreamcastMemoryChip _flashRom = null!;
+    private static DreamcastFirmwareFlash _flashRom;
     private static uint _baseFad = 45150;
     private static bool _descramble;
     private static uint _bootSectors;
-    private static Sh4Context Context => Sh4Context.Active;
+    private static Sh4FirmwareContext Context => Sh4FirmwareContext.Active;
 
     private static void PreInit()
     {
-        var disc = GdRomMedia.CurrentDisc;
+        var disc = GdRomMedia.GetMountedDisc();
         if (disc is not null)
         {
-            GdRomDiscType type = GdRomMedia.GetDiscType();
-            _baseFad = GdRomMedia.GetBaseFad(disc, type);
-            _descramble = type != GdRomDiscType.GdRom;
+            _baseFad = disc.BaseFad;
+            _descramble = !disc.IsGdRom;
         }
     }
 
     private static bool LocateBootFile(string bootFileName)
     {
-        var disc = GdRomMedia.CurrentDisc;
+        var disc = GdRomMedia.GetMountedDisc();
         if (disc is null)
         {
             Debug.WriteLine("No disk loaded");
@@ -102,14 +101,8 @@ internal static unsafe partial class DreamcastReios
             data[(int)i] = Context.AddressSpace.Read8WithoutMmu(0x0021a056 + i);
         for (uint i = 0; i < 5; i++)
             data[8 + (int)i] = Context.AddressSpace.Read8WithoutMmu(0x0021a000 + i);
-        var syscfg = new DreamcastFlashSystemConfiguration();
-        int result = ((DreamcastFlashChip)_flashRom).ReadBlock(
-            DreamcastFlashChip.UserPartition, DreamcastFlashChip.UserSystemConfiguration, ref syscfg);
-        if (result == 0)
+        if (!_flashRom.TryReadSystemSettings(data[16..]))
             Debug.WriteLine("Can't read system settings from flash");
-        else
-            MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(in syscfg, 1))
-                .Slice(sizeof(ushort), 8).CopyTo(data[16..]);
         data.CopyTo(Context.AddressSpace.GetMemory(0x8c000068, 24));
         return true;
     }
@@ -199,9 +192,9 @@ internal static unsafe partial class DreamcastReios
                 uint partition = r[4];
                 uint destination = r[5];
                 Debug.WriteLine($"reios_sys_flashrom: FLASHROM_INFO part {partition} dest {destination:x8}");
-                if (partition < DreamcastFlashChip.PartitionCount)
+                if (partition < DreamcastFirmwareFlash.PartitionCount)
                 {
-                    ((DreamcastFlashChip)_flashRom).GetPartitionInfo((int)partition, out int offset, out int size);
+                    _flashRom.GetPartitionInfo((int)partition, out int offset, out int size);
                     Context.WriteMemory32(destination, (uint)offset);
                     Context.WriteMemory32(destination + 4, (uint)size);
                     r[0] = 0;
@@ -237,9 +230,9 @@ internal static unsafe partial class DreamcastReios
                 uint offset = r[4];
                 Debug.WriteLine($"reios_sys_flashrom: FLASHROM_DELETE offs {offset:x}");
                 bool found = false;
-                for (int partition = 0; partition < DreamcastFlashChip.PartitionCount; partition++)
+                for (int partition = 0; partition < DreamcastFirmwareFlash.PartitionCount; partition++)
                 {
-                    ((DreamcastFlashChip)_flashRom).GetPartitionInfo(partition, out int partitionOffset, out int size);
+                    _flashRom.GetPartitionInfo(partition, out int partitionOffset, out int size);
                     if (offset == (uint)partitionOffset)
                     {
                         found = true;
@@ -262,10 +255,10 @@ internal static unsafe partial class DreamcastReios
         switch (r[4])
         {
             case 0:
-                HollySystemBus.SB_GDSTARD = 0xc010000 + _bootSectors * 2048;
-                HollySystemBus.SB_IML2NRM = 0;
+                HollyFirmware.SetGdRomDmaStartAddress(0xc010000 + _bootSectors * 2048);
+                HollyFirmware.SetLevel2NormalInterruptMask(0);
                 r[0] = 0xc0bebc;
-                PvrRegisters.VO_BORDER_COL.full = r[0];
+                PvrMachineLink.SetBorderColor(r[0]);
                 break;
             case 1:
                 Debug.WriteLine("SYS_MISC 1");
@@ -325,16 +318,13 @@ internal static unsafe partial class DreamcastReios
             checksum += *current++;
         }
 
-        AicaInterface.WriteAicaRegister(Aica.SCIEB_addr, (ushort)0x48);
-        AicaInterface.WriteAicaRegister(Aica.SCILV0_addr, (byte)0x18);
-        AicaInterface.WriteAicaRegister(Aica.SCILV1_addr, (byte)0x50);
-        AicaInterface.WriteAicaRegister(Aica.SCILV2_addr, (byte)0x08);
-        Sh4DreamcastRuntime.Dma.DmaOperation = 0x8201;
+        AicaMachine.WriteInterruptConfiguration(0x48, 0x18, 0x50, 0x08);
+        Sh4Machine.WriteDmaOperation(0x8201);
         if (DreamcastOptions.Broadcast.Value == 1)
-            Sh4DreamcastRuntime.BusState.PortAData = 4;
-        Sh4DreamcastRuntime.BusState.PortAControl = 0x000a03f0;
+            Sh4Machine.WritePortAData(4);
+        Sh4Machine.WritePortAControl(0x000a03f0);
 
-        Sh4Context context = Context;
+        Sh4FirmwareContext context = Context;
         context.Registers[15] = 0x8d000000;
         context.Gbr = 0x8c000000;
         context.Ssr = 0x40000001;
@@ -346,16 +336,12 @@ internal static unsafe partial class DreamcastReios
         context.Fpul = 0;
         context.ProgramCounter = bootAddress;
 
-        context.StatusRegister.Status = 0x400000f0;
-        context.StatusRegister.T = true;
-        context.OldStatusRegister.Status = 0x400000f0;
-        context.Fpscr.Full = 0x00040001;
-        context.OldFpscr.Full = 0x00040001;
+        context.SetBootStatus(0x400000f0, true, 0x00040001);
     }
 
     private static void SetupNaomi(uint bootAddress)
     {
-        Sh4Context context = Context;
+        Sh4FirmwareContext context = Context;
         Span<uint> r = context.Registers;
         r[0] = 0x0c021000;
         r[1] = 0x0c01f820;
@@ -382,11 +368,7 @@ internal static unsafe partial class DreamcastReios
         context.ProcedureRegister = 0xac0195ee;
         context.Fpul = 0x000001e0;
         context.ProgramCounter = bootAddress;
-        context.StatusRegister.Status = 0x60000000;
-        context.StatusRegister.T = true;
-        context.OldStatusRegister.Status = 0x60000000;
-        context.Fpscr.Full = 0x00040001;
-        context.OldFpscr.Full = 0x00040001;
+        context.SetBootStatus(0x60000000, true, 0x00040001);
     }
 
     private static void Boot()
@@ -411,7 +393,7 @@ internal static unsafe partial class DreamcastReios
                 throw new DreamcastException(Sh4HostNotifications.Translate("Failed to open ELF %s").Replace("%s", path, StringComparison.Ordinal));
             SetupState(0x8c010000);
         }
-        else if (DreamcastSettings.Platform.IsConsole)
+        else if (Sh4Machine.Platform.IsConsole)
         {
             ReadOnlySpan<byte> filename = IpMetadata.BootFileName;
             int terminator = filename.IndexOf((byte)0);
@@ -424,7 +406,7 @@ internal static unsafe partial class DreamcastReios
         }
         else
         {
-            Sh4HostRuntime.Verify(DreamcastSettings.Platform.IsNaomi);
+            Sh4Machine.Verify(Sh4Machine.Platform.IsNaomi);
             var cartridge = DreamcastHost.RequireArcadeDevices().Cartridge;
             if (cartridge is null)
             {
@@ -438,7 +420,7 @@ internal static unsafe partial class DreamcastReios
 
             uint size = *sizePointer;
             dataSize = 1;
-            if (size > DreamcastSettings.Platform.RamSize || cartridge.GetPointer(size - 1, ref dataSize) == null)
+            if (size > Sh4Machine.Platform.RamSize || cartridge.GetPointer(size - 1, ref dataSize) == null)
                 throw new DreamcastException(Sh4HostNotifications.Translate("Invalid cart size"));
 
             dataSize = size;
@@ -460,9 +442,9 @@ internal static unsafe partial class DreamcastReios
         [SyscallAddress(BiosEntryPointGd2)] = DreamcastGdRomHle.Op,
     };
 
-    internal static partial void Trap(Sh4Context context, uint opcode)
+    internal static partial void Trap(Sh4FirmwareTrapContext context, uint opcode)
     {
-        Sh4HostRuntime.Verify(opcode == Opcode);
+        Sh4Machine.Verify(opcode == Opcode);
         uint pc = context.ProgramCounter - 2;
         uint mapped = SyscallAddress(pc);
         if (!Hooks.TryGetValue(mapped, out Action? hook))
@@ -476,14 +458,14 @@ internal static unsafe partial class DreamcastReios
             context.ProgramCounter = context.ProcedureRegister;
     }
 
-    internal static partial void SetFlash(DreamcastMemoryChip flash) => _flashRom = flash;
+    internal static partial void SetFlash(DreamcastFirmwareFlash flash) => _flashRom = flash;
 
     internal static partial void Reset(Span<byte> rom)
     {
-        int biosSize = (int)DreamcastSettings.Platform.BiosSize;
+        int biosSize = (int)Sh4Machine.Platform.BiosSize;
         rom[..biosSize].Clear();
-        new Span<byte>(Context.AddressSpace.GetWritableMemoryPointer(0x8c000000, DreamcastSettings.Platform.RamSize),
-            (int)DreamcastSettings.Platform.RamSize).Clear();
+        new Span<byte>(Context.AddressSpace.GetWritableMemoryPointer(0x8c000000, Sh4Machine.Platform.RamSize),
+            (int)Sh4Machine.Platform.RamSize).Clear();
 
         BinaryPrimitives.WriteUInt16LittleEndian(rom, Opcode);
         BinaryPrimitives.WriteUInt32LittleEndian(rom[0x44c..], 0xe303d463);

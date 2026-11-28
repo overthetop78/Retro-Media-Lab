@@ -21,9 +21,9 @@ internal static class DreamcastHostStorage
         _systemDirectory = systemDirectory;
         _contentDirectory = contentDirectory;
         _saveDirectory = saveDirectory;
-        Sh4Platform.SetUserDataDirectory(saveDirectory);
-        MapleHostStorage.Configure(systemDirectory, contentDirectory);
-        PvrRuntime.ConfigureAssetStorage(systemDirectory, contentDirectory);
+        Sh4Machine.SetUserDataDirectory(saveDirectory);
+        MapleMachine.ConfigureStorage(systemDirectory, contentDirectory);
+        PvrMachineLink.ConfigureAssetStorage(systemDirectory, contentDirectory);
     }
 
     internal static FileInfo GetFileInfo(string path)

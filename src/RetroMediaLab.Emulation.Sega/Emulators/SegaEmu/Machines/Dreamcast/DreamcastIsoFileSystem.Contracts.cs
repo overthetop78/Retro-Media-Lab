@@ -4,7 +4,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed unsafe partial class DreamcastIsoFileSystem
 {
-    private readonly GdRomMedia.MountedDisc _disc;
+    private readonly GdRomMedia.DiscReader _disc;
     private readonly uint _baseFad;
 
     internal partial Directory GetRoot();

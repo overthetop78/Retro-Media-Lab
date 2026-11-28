@@ -21,7 +21,7 @@ internal static unsafe partial class GdRomInterface
     internal static partial void Deserialize(BinaryReader reader, int version);
 }
 
-internal enum GdRomDiscType
+public enum GdRomDiscType
 {
     CdDA = 0x00,
     CdRom = 0x10,

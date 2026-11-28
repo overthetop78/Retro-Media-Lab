@@ -61,7 +61,7 @@ public static unsafe class GdRomMedia
             GdRomInterface.SetDisc();
     }
 
-    internal static void SetLidOpen(bool open)
+    public static void SetLidOpen(bool open)
     {
         CancelDiscSwap();
         Volatile.Write(ref _nullDriveDiscType, (int)(open ? GdRomDiscType.Open : GdRomDiscType.NoDisk));
@@ -75,17 +75,17 @@ public static unsafe class GdRomMedia
         Volatile.Write(ref _nullDriveDiscType, (int)GdRomDiscType.NoDisk);
     }
 
-    internal static void Init() =>
+    public static void Init() =>
         _swapSchedulerId = Sh4DreamcastRuntime.Scheduler.Register(0, FinishDiscSwap);
 
-    internal static void Term()
+    public static void Term()
     {
         TermDrive();
         Sh4DreamcastRuntime.Scheduler.Unregister(_swapSchedulerId);
         _swapSchedulerId = -1;
     }
 
-    internal static void BeginDiscSwap()
+    public static void BeginDiscSwap()
     {
         GdRomInterface.SetDiscSwapBusy();
         Sh4DreamcastRuntime.Scheduler.Request(_swapSchedulerId, Sh4Scheduler.MainClock);
@@ -108,21 +108,45 @@ public static unsafe class GdRomMedia
 
     internal static MountedDisc? CurrentDisc => Volatile.Read(ref _disc);
 
-    internal static bool IsLoaded() => CurrentDisc is not null;
+    public static DiscReader? GetMountedDisc()
+    {
+        MountedDisc? disc = CurrentDisc;
+        return disc is null ? null : new DiscReader(disc, GetDiscType());
+    }
 
-    internal static GdRomDiscType GetDiscType() =>
+    public sealed class DiscReader
+    {
+        private readonly MountedDisc _disc;
+
+        internal DiscReader(MountedDisc disc, GdRomDiscType type)
+        {
+            _disc = disc;
+            BaseFad = GetBaseFad(disc, type);
+            IsGdRom = type == GdRomDiscType.GdRom;
+        }
+
+        public uint BaseFad { get; }
+        public bool IsGdRom { get; }
+
+        public uint ReadSectors(byte* destination, uint fad, uint count, uint sectorSize) =>
+            ReadSector(_disc, destination, fad, count, sectorSize);
+    }
+
+    public static bool IsLoaded() => CurrentDisc is not null;
+
+    public static GdRomDiscType GetDiscType() =>
         CurrentDisc is not null && (_swapSchedulerId < 0 || !Sh4DreamcastRuntime.Scheduler.IsScheduled(_swapSchedulerId))
             ? GdRomDiscType.GdRom
             : (GdRomDiscType)Volatile.Read(ref _nullDriveDiscType);
 
-    internal static void Serialize(BinaryWriter writer)
+    public static void Serialize(BinaryWriter writer)
     {
         writer.Write(Volatile.Read(ref _nullDriveDiscType));
         writer.Write(Subchannel);
         Sh4DreamcastRuntime.Scheduler.Serialize(writer, _swapSchedulerId);
     }
 
-    internal static void Deserialize(BinaryReader reader, bool hasSwapTimer)
+    public static void Deserialize(BinaryReader reader, bool hasSwapTimer)
     {
         Volatile.Write(ref _nullDriveDiscType, reader.ReadInt32());
         reader.BaseStream.ReadExactly(Subchannel);
@@ -141,7 +165,7 @@ public static unsafe class GdRomMedia
         return disc.Tracks.First(track => track.Session == lastSession).StartFad;
     }
 
-    internal static uint ReadSector(byte* destination, uint fad, uint count, uint sectorSize, bool stopOnMiss = false) =>
+    public static uint ReadSector(byte* destination, uint fad, uint count, uint sectorSize, bool stopOnMiss = false) =>
         ReadSector(CurrentDisc, destination, fad, count, sectorSize, stopOnMiss);
 
     internal static uint ReadSector(
@@ -222,7 +246,7 @@ public static unsafe class GdRomMedia
         return true;
     }
 
-    internal static void GetToc(uint* toc, int area)
+    public static void GetToc(uint* toc, int area)
     {
         Span<uint> entries = new(toc, 102);
         entries.Fill(uint.MaxValue);
@@ -279,7 +303,7 @@ public static unsafe class GdRomMedia
         info[5] = (byte)fad;
     }
 
-    internal static uint GetTrackNumber(uint fad, out uint elapsed)
+    public static uint GetTrackNumber(uint fad, out uint elapsed)
     {
         MountedDisc? disc = Volatile.Read(ref _disc);
         if (disc is not null)
@@ -297,7 +321,7 @@ public static unsafe class GdRomMedia
         return 0xaa;
     }
 
-    internal static bool GetTrack(uint trackNumber, ref uint startFad, ref uint endFad)
+    public static bool GetTrack(uint trackNumber, ref uint startFad, ref uint endFad)
     {
         MountedDisc? disc = CurrentDisc;
         if (trackNumber == 0 || disc is null || trackNumber > disc.Tracks.Length)
@@ -311,7 +335,7 @@ public static unsafe class GdRomMedia
         return true;
     }
 
-    internal static void GetTrackAdrAndControl(uint trackNumber, out byte adr, out byte control)
+    public static void GetTrackAdrAndControl(uint trackNumber, out byte adr, out byte control)
     {
         MountedDisc? disc = Volatile.Read(ref _disc);
         if (disc is null || trackNumber == 0 || trackNumber > disc.Tracks.Length)

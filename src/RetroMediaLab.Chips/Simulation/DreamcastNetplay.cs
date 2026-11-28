@@ -10,7 +10,7 @@ internal interface IDreamcastNetplaySession
     void EndOfFrame();
 }
 
-internal static class Ggpo
+public static class Ggpo
 {
     private static Action<MapleInputState[]>? _updateLocalInput;
     private static IDreamcastNetplaySession? _session;
@@ -21,7 +21,7 @@ internal static class Ggpo
         _session = session;
     }
 
-    internal static bool Active() => _session is { Active: true };
+    public static bool Active() => _session is { Active: true };
 
     internal static void GetInput(MapleInputState[] input)
     {
@@ -31,9 +31,9 @@ internal static class Ggpo
             _updateLocalInput?.Invoke(input);
     }
 
-    internal static bool NextFrame() => _session is not { Active: true } session || session.NextFrame();
+    public static bool NextFrame() => _session is not { Active: true } session || session.NextFrame();
 
-    internal static void EndOfFrame()
+    public static void EndOfFrame()
     {
         if (_session is { Active: true } session)
             session.EndOfFrame();

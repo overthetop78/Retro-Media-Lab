@@ -58,9 +58,9 @@ internal static class DreamcastOptions
         }
     }
 
-    internal static readonly Option<bool> DynarecEnabled = new(true, value => Sh4DreamcastRuntime.Configuration.DynarecEnabled = value);
-    internal static readonly Option<int> Sh4Clock = new(200, value => Sh4DreamcastRuntime.Configuration.Sh4Clock = value);
-    internal static readonly Option<int> Cable = new(3, value => Sh4DreamcastRuntime.Configuration.Cable = value);
+    internal static readonly Option<bool> DynarecEnabled = new(true, value => Sh4Machine.SetDynarecEnabled(value));
+    internal static readonly Option<int> Sh4Clock = new(200, value => Sh4Machine.SetClock(value));
+    internal static readonly Option<int> Cable = new(3, value => Sh4Machine.SetCable(value));
     internal static readonly Option<int> Region = new(1);
     internal static readonly Option<int> Broadcast = new(0);
     internal static readonly Option<int> Language = new(1);
@@ -82,10 +82,10 @@ internal static class DreamcastOptions
     internal static readonly Option<bool> GDBWaitForConnection = new(false);
     internal static readonly Option<bool> UseReios = new(false);
     internal static readonly Option<bool> RamMod32MB = new(false);
-    internal static readonly Option<bool> EmulateBba = new(false, value => Sh4Configuration.EmulateBba = value);
+    internal static readonly Option<bool> EmulateBba = new(false, DreamcastNetwork.SetBroadbandAdapterEnabled);
     internal static readonly Option<bool> GGPOEnable = new(false, value => DreamcastSettings.Network.GgpoEnabled = value);
-    internal static readonly Option<int> MultiboardSlaves = new(1, value => MapleSettings.MultiboardSlaves = value);
-    internal static readonly Option<bool> UseDCNet = new(true, value => ModemBbaNetwork.UseDcNet = value);
+    internal static readonly Option<int> MultiboardSlaves = new(1, MapleMachine.SetMultiboardSlaves);
+    internal static readonly Option<bool> UseDCNet = new(true, DreamcastNetwork.SetDcNetEnabled);
     internal static readonly Option<string> DCNetServer = new(string.Empty);
     internal static readonly Option<string> IspUsername = new(string.Empty);
     internal static readonly Option<bool> UsePhysicalVmuMemory = new(false);

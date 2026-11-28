@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.IO;
+using RetroMediaLab.MediaEngine.Interfaces;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.MediaEngine.Images.Models.Optical;
@@ -69,6 +71,96 @@ public sealed class Iso9660FileSystemBoundaryTests
         Assert.Equal(ExplorerFileCategory.Text, presentation.Category);
         Assert.Equal(ExplorerIconCategory.Text, presentation.IconCategory);
         Assert.Equal("Explorer.Type.Text", presentation.TypeResourceKey);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(45000)]
+    public async Task ReadsAndExportsGdRomFileFromAnotherHighDensityTrack(uint extentBase)
+    {
+        const int sectorSize = 2048;
+        const int highDensityStart = 45000;
+        const int fileTrackOffset = 1200;
+        var catalog = new byte[24 * sectorSize];
+        var descriptor = catalog.AsSpan(16 * sectorSize, sectorSize);
+        descriptor[0] = 1;
+        "CD001"u8.CopyTo(descriptor[1..]);
+        descriptor[6] = 1;
+        "HIGH DENSITY"u8.CopyTo(descriptor[40..]);
+        WriteBothEndian32(descriptor[80..], extentBase + fileTrackOffset + 1);
+        WriteBothEndian16(descriptor[128..], sectorSize);
+        WriteRecord(descriptor[156..], extentBase + 20, sectorSize, 2, [0]);
+        var directory = catalog.AsSpan(20 * sectorSize, sectorSize);
+        WriteRecord(directory, extentBase + 20, sectorSize, 2, [0]);
+        WriteRecord(directory[34..], extentBase + 21, sectorSize, 2, "GAME"u8);
+        var subDirectory = catalog.AsSpan(21 * sectorSize, sectorSize);
+        WriteRecord(subDirectory, extentBase + 21, sectorSize, 2, [0]);
+        WriteRecord(subDirectory[34..], extentBase + 20, sectorSize, 2, [1]);
+        WriteRecord(subDirectory[68..], extentBase + fileTrackOffset, 4, 0, "DATA.BIN;1"u8);
+
+        var fileSector = new byte[sectorSize];
+        "SEGA"u8.CopyTo(fileSector);
+        var track3 = new OpticalTrackDescriptor(2, 3, OpticalTrackMode.Mode1Data2048, highDensityStart, 24,
+            sectorSize, 0, sectorSize, new MemoryRandomAccessData(catalog), 0);
+        var track5 = new OpticalTrackDescriptor(2, 5, OpticalTrackMode.Mode1Data2048, highDensityStart + fileTrackOffset, 1,
+            sectorSize, 0, sectorSize, new MemoryRandomAccessData(fileSector), 0);
+        var representation = new OpticalMediaImageRepresentation(catalog.Length + fileSector.Length, [track3, track5]);
+        var volume = new MediaVolumeDescriptor(highDensityStart * sectorSize, catalog.Length, "optical-track", sessionNumber: 2, trackNumber: 3);
+        var document = new MediaImageDocument(new MediaSourceDescriptor("memory.gdi", []),
+            RetroMediaLab.MediaEngine.Constants.OpticalImageFormatIds.Gdi, MediaKind.Optical, representation, [volume], [], new Dictionary<string, string>());
+
+        var reader = new Iso9660FileSystemReader();
+        Assert.True(reader.CanRead(document, volume));
+        var entry = Assert.Single(Assert.Single(reader.Read(document, volume).Entries).Children);
+        Assert.Equal("DATA.BIN", entry.Name);
+        Assert.Equal("SEGA", Encoding.ASCII.GetString(entry.Content!.ToArray()));
+
+        var converter = new RetroMediaLab.MediaEngine.Images.Conversion.Optical.GdRomIsoRepresentationConverter();
+        const string isoFormat = RetroMediaLab.MediaEngine.Constants.OpticalImageFormatIds.Iso;
+        Assert.True(converter.CanConvert(document, isoFormat, MediaRepresentationKind.OpticalTracks));
+        var destinations = RetroMediaLab.MediaEngine.MediaEngineComposition.CreateDefault().ConversionService.GetAvailableDestinations(document);
+        Assert.Contains(destinations, destination => destination.FormatId == isoFormat && destination.Extension == ".iso");
+        var exported = await converter.ConvertAsync(document, isoFormat, MediaRepresentationKind.OpticalTracks, new Dictionary<string, string>());
+        Assert.Single(exported.Losses);
+        var capture = new IsoCapture();
+        var writer = new RetroMediaLab.MediaEngine.Images.Formats.Optical.Iso.IsoWriter(capture);
+        Assert.True(writer.CanWrite(exported.Document, isoFormat, ".iso"));
+        Assert.Equal("exported.iso", Assert.Single(await writer.WriteAsync(exported.Document, "exported.iso", isoFormat)));
+
+        var outputTrack = new OpticalTrackDescriptor(1, 1, OpticalTrackMode.Mode1Data2048, 0,
+            capture.Bytes.Length / sectorSize, sectorSize, 0, sectorSize, new MemoryRandomAccessData(capture.Bytes), 0);
+        var outputVolume = new MediaVolumeDescriptor(0, outputTrack.DataSource.Length, "optical-track", sessionNumber: 1, trackNumber: 1);
+        var output = new MediaImageDocument(exported.Document.Source, isoFormat, MediaKind.Optical,
+            new OpticalMediaImageRepresentation(capture.Bytes.Length, [outputTrack]), [outputVolume], [], new Dictionary<string, string>());
+        var outputCatalog = reader.Read(output, outputVolume);
+        Assert.Equal("HIGH DENSITY", outputCatalog.Name);
+        var outputDirectory = Assert.Single(outputCatalog.Entries);
+        Assert.Equal("GAME", outputDirectory.Name);
+        var outputFile = Assert.Single(outputDirectory.Children);
+        Assert.Equal("DATA.BIN", outputFile.Name);
+        Assert.Equal("SEGA", Encoding.ASCII.GetString(outputFile.Content!.ToArray()));
+
+        var primary = await outputTrack.ReadUserDataAsync(16);
+        var tableLittle = await outputTrack.ReadUserDataAsync(BinaryPrimitives.ReadUInt32LittleEndian(primary.AsSpan(140)));
+        var tableBig = await outputTrack.ReadUserDataAsync(BinaryPrimitives.ReadUInt32BigEndian(primary.AsSpan(148)));
+        Assert.Equal(22u, BinaryPrimitives.ReadUInt32LittleEndian(primary.AsSpan(132)));
+        Assert.Equal("GAME", Encoding.ASCII.GetString(tableLittle.AsSpan(18, 4)));
+        Assert.Equal("GAME", Encoding.ASCII.GetString(tableBig.AsSpan(18, 4)));
+        Assert.Equal(1, BinaryPrimitives.ReadUInt16BigEndian(tableBig.AsSpan(16)));
+        Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(tableLittle.AsSpan(12)),
+            BinaryPrimitives.ReadUInt32BigEndian(tableBig.AsSpan(12)));
+    }
+
+    private sealed class IsoCapture : IAtomicImageFileWriter
+    {
+        public byte[] Bytes { get; private set; } = [];
+
+        public async Task WriteAsync(string path, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken = default)
+        {
+            using var stream = new MemoryStream();
+            await write(stream, cancellationToken);
+            Bytes = stream.ToArray();
+        }
     }
 
     private static void WriteRecord(Span<byte> destination, uint extent, uint length, byte flags, ReadOnlySpan<byte> name)

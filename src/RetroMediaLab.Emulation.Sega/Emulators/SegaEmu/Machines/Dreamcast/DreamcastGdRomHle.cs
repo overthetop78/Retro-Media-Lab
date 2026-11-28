@@ -73,8 +73,8 @@ internal static unsafe partial class DreamcastGdRomHle
 
     private static State _state = new();
     private static int _schedulerId = -1;
-    private static Sh4Context Context => Sh4Context.Active;
-    private static Sh4AddressSpace AddressSpace => Context.AddressSpace;
+    private static Sh4FirmwareContext Context => Sh4FirmwareContext.Active;
+    private static Sh4FirmwareMemory AddressSpace => Context.AddressSpace;
 
     private static int GetGdRomTicks()
     {
@@ -93,7 +93,7 @@ internal static unsafe partial class DreamcastGdRomHle
         if (_state.MultiReadCount == 0)
         {
             _state.Result[3] = (uint)Wait.GDC_WAIT_INTERNAL;
-            GdRomInterface.HleSectorNumber.Status = GdRomInterface.GD_STANDBY;
+            GdRomFirmware.DriveStatus = GdRomFirmware.DriveStandby;
             _state.Status = ReturnValue.GDC_COMPLETE;
         }
         _state.Result[2] = (_state.MultiReadTotal - _state.MultiReadCount) * 2048;
@@ -103,20 +103,20 @@ internal static unsafe partial class DreamcastGdRomHle
     internal static void Init()
     {
         if (_schedulerId == -1)
-            _schedulerId = Context.Scheduler.Register(0, SchedulerCallback);
+            _schedulerId = Context.RegisterTimer(0, SchedulerCallback);
     }
 
     internal static void Serialize(BinaryWriter writer)
     {
         _state.Serialize(writer);
-        Context.Scheduler.Serialize(writer, _schedulerId);
+        Context.SerializeTimer(writer, _schedulerId);
     }
 
     internal static void Deserialize(BinaryReader reader, int version)
     {
         _state.Deserialize(reader);
         if (version >= 849)
-            Context.Scheduler.Deserialize(reader, _schedulerId);
+            Context.DeserializeTimer(reader, _schedulerId);
     }
 
     internal static partial void Reset() => _state = new State();
@@ -124,7 +124,7 @@ internal static unsafe partial class DreamcastGdRomHle
     internal static void Term()
     {
         if (_schedulerId != -1)
-            Context.Scheduler.Unregister(_schedulerId);
+            Context.UnregisterTimer(_schedulerId);
         _schedulerId = -1;
     }
 
@@ -146,7 +146,7 @@ internal static unsafe partial class DreamcastGdRomHle
         GdRomMedia.GetToc(toc, (int)area);
         for (int i = 0; i < 102; i++)
             toc[i] = BinaryPrimitives.ReverseEndianness(toc[i]);
-        if (!Context.Mmu.Enabled)
+        if (!Context.MmuEnabled)
         {
             byte* pointer = AddressSpace.GetWritableMemoryPointer(destination, 408);
             if (pointer != null)
@@ -162,7 +162,7 @@ internal static unsafe partial class DreamcastGdRomHle
     private static void ReadSectors(uint address, uint sector, uint count, bool virtualAddress)
     {
         _state.CurrentSector = unchecked(sector + count - 1);
-        if (!virtualAddress || !Context.Mmu.Enabled)
+        if (!virtualAddress || !Context.MmuEnabled)
         {
             byte* pointer = AddressSpace.GetWritableMemoryPointer(address, count * 2048);
             if (pointer != null)
@@ -206,7 +206,7 @@ internal static unsafe partial class DreamcastGdRomHle
         _state.MultiReadOffset = buffer;
         _state.MultiReadCount = sectors;
         _state.MultiReadTotal = sectors;
-        Context.Scheduler.Request(_schedulerId, GetGdRomTicks());
+        Context.RequestTimer(_schedulerId, GetGdRomTicks());
         _state.Result[2] = 0;
         _state.Result[3] = 0;
     }
@@ -228,19 +228,19 @@ internal static unsafe partial class DreamcastGdRomHle
         uint size = _state.Params[1];
         uint destination = _state.Params[2];
         Debug.WriteLine($"GDROM: GETSCD format {format:x} size {size:x} dest {destination:x8}");
-        if (GdRomInterface.SenseAsc != 0)
+        if (GdRomFirmware.SenseAsc != 0)
         {
             _state.Status = ReturnValue.GDC_ERR;
-            _state.Result[0] = (uint)GdRomInterface.SenseKey;
-            _state.Result[1] = (uint)(GdRomInterface.SenseAsc | (GdRomInterface.SenseAscq << 8));
+            _state.Result[0] = (uint)GdRomFirmware.SenseKey;
+            _state.Result[1] = (uint)(GdRomFirmware.SenseAsc | (GdRomFirmware.SenseAscq << 8));
             _state.Result[2] = 0x18;
             _state.Result[3] = 0;
-            GdRomInterface.SenseKey = 0;
-            GdRomInterface.SenseAsc = 0;
-            GdRomInterface.SenseAscq = 0;
+            GdRomFirmware.SenseKey = 0;
+            GdRomFirmware.SenseAsc = 0;
+            GdRomFirmware.SenseAscq = 0;
             return;
         }
-        if (GdRomInterface.HleSectorNumber.Status != GdRomInterface.GD_BUSY
+        if (GdRomFirmware.DriveStatus != GdRomFirmware.DriveBusy
             && GdRomMedia.GetDiscType() is GdRomDiscType.Open or GdRomDiscType.NoDisk)
         {
             _state.Status = ReturnValue.GDC_ERR;
@@ -250,12 +250,12 @@ internal static unsafe partial class DreamcastGdRomHle
             _state.Result[3] = 0;
             return;
         }
-        if (GdRomInterface.HleCdda.Status == GdRomInterface.CddaStatus.Playing)
-            _state.CurrentSector = GdRomInterface.HleCdda.CurrentAddress.Fad;
+        if (GdRomFirmware.Audio.Status == GdRomFirmware.AudioStatus.Playing)
+            _state.CurrentSector = GdRomFirmware.Audio.CurrentFad;
         byte* subcode = stackalloc byte[100];
-        GdRomInterface.GetSubcode(format, _state.CurrentSector, subcode);
-        Sh4HostRuntime.Verify(subcode[3] == size);
-        if (!Context.Mmu.Enabled && AddressSpace.GetWritableMemoryPointer(destination, size) is var pointer && pointer != null)
+        GdRomFirmware.GetSubcode(format, _state.CurrentSector, subcode);
+        Sh4Machine.Verify(subcode[3] == size);
+        if (!Context.MmuEnabled && AddressSpace.GetWritableMemoryPointer(destination, size) is var pointer && pointer != null)
             Buffer.MemoryCopy(subcode, pointer, size, size);
         else
             for (uint i = 0; i < size; i++)
@@ -312,7 +312,7 @@ internal static unsafe partial class DreamcastGdRomHle
                 }
                 if (_state.MultiReadOffset >= 2048)
                 {
-                    Sh4HostRuntime.Verify(_state.MultiReadOffset == 2048);
+                    Sh4Machine.Verify(_state.MultiReadOffset == 2048);
                     _state.MultiReadSector++;
                     _state.MultiReadOffset = 0;
                     break;
@@ -336,7 +336,7 @@ internal static unsafe partial class DreamcastGdRomHle
             _state.DmaTransferEnded = true;
             if (_state.MultiReadCount == 0)
                 _state.Status = ReturnValue.GDC_COMPLETE;
-            HollyInterruptController.RaiseInterrupt(HollyInterruptId.GdromDma);
+            HollyFirmware.RaiseGdRomDmaInterrupt();
         }
     }
 
@@ -344,9 +344,8 @@ internal static unsafe partial class DreamcastGdRomHle
 
     private static void ExecuteCommand(Command command)
     {
-        ref var cdda = ref GdRomInterface.HleCdda;
-        ref var sectorNumber = ref GdRomInterface.HleSectorNumber;
-        ref var hardware = ref GdRomInterface.HleHardware;
+        var cdda = GdRomFirmware.Audio;
+        var hardware = GdRomFirmware.Hardware;
         switch (command)
         {
             case Command.GDCC_GETTOC:
@@ -362,43 +361,43 @@ internal static unsafe partial class DreamcastGdRomHle
                 Debug.WriteLine("GDROM: CMD INIT");
                 _state.MultiCallback = 0;
                 _state.MultiReadCount = 0;
-                cdda.Status = GdRomInterface.CddaStatus.NoInfo;
+                cdda.Status = GdRomFirmware.AudioStatus.NoInfo;
                 break;
             case Command.GDCC_PIOREAD:
                 ReadPio();
-                sectorNumber.Status = GdRomInterface.GD_PAUSE;
-                cdda.Status = GdRomInterface.CddaStatus.NoInfo;
+                GdRomFirmware.DriveStatus = GdRomFirmware.DrivePaused;
+                cdda.Status = GdRomFirmware.AudioStatus.NoInfo;
                 break;
             case Command.GDCC_DMAREAD:
-                cdda.Status = GdRomInterface.CddaStatus.NoInfo;
+                cdda.Status = GdRomFirmware.AudioStatus.NoInfo;
                 if (_state.MultiReadCount == 0)
                     ReadDma();
                 return;
             case Command.GDCC_PLAY2:
-                cdda.StartAddress.Fad = _state.Params[0] & 0xffffff;
-                cdda.EndAddress.Fad = _state.Params[1] & 0xffffff;
+                cdda.StartFad = _state.Params[0] & 0xffffff;
+                cdda.EndFad = _state.Params[1] & 0xffffff;
                 cdda.Repeats = _state.Params[2];
-                Debug.WriteLine($"GDROM: CMD PLAYSEC from {cdda.StartAddress.Fad} to {cdda.EndAddress.Fad} repeats {cdda.Repeats}");
-                cdda.Status = GdRomInterface.CddaStatus.Playing;
-                cdda.CurrentAddress.Fad = cdda.StartAddress.Fad;
-                sectorNumber.Status = GdRomInterface.GD_PLAY;
+                Debug.WriteLine($"GDROM: CMD PLAYSEC from {cdda.StartFad} to {cdda.EndFad} repeats {cdda.Repeats}");
+                cdda.Status = GdRomFirmware.AudioStatus.Playing;
+                cdda.CurrentFad = cdda.StartFad;
+                GdRomFirmware.DriveStatus = GdRomFirmware.DrivePlaying;
                 break;
             case Command.GDCC_RELEASE:
                 Debug.WriteLine("GDROM: CMD RELEASE");
-                if (cdda.Status == GdRomInterface.CddaStatus.Paused)
-                    cdda.Status = GdRomInterface.CddaStatus.Playing;
-                sectorNumber.Status = GdRomInterface.GD_PLAY;
+                if (cdda.Status == GdRomFirmware.AudioStatus.Paused)
+                    cdda.Status = GdRomFirmware.AudioStatus.Playing;
+                GdRomFirmware.DriveStatus = GdRomFirmware.DrivePlaying;
                 break;
             case Command.GDCC_STOP:
                 Debug.WriteLine("GDROM: CMD STOP");
-                cdda.Status = GdRomInterface.CddaStatus.NoInfo;
-                sectorNumber.Status = GdRomInterface.GD_STANDBY;
+                cdda.Status = GdRomFirmware.AudioStatus.NoInfo;
+                GdRomFirmware.DriveStatus = GdRomFirmware.DriveStandby;
                 break;
             case Command.GDCC_SEEK:
                 Debug.WriteLine("GDROM: CMD SEEK");
-                cdda.CurrentAddress.Fad = cdda.StartAddress.Fad = _state.Params[0] & 0xffffff;
-                cdda.Status = GdRomInterface.CddaStatus.Paused;
-                sectorNumber.Status = GdRomInterface.GD_PAUSE;
+                cdda.CurrentFad = cdda.StartFad = _state.Params[0] & 0xffffff;
+                cdda.Status = GdRomFirmware.AudioStatus.Paused;
+                GdRomFirmware.DriveStatus = GdRomFirmware.DrivePaused;
                 break;
             case Command.GDCC_PLAY:
                 if (GdRomMedia.GetDiscType() != GdRomDiscType.Open && GdRomMedia.GetDiscType() != GdRomDiscType.NoDisk)
@@ -406,8 +405,8 @@ internal static unsafe partial class DreamcastGdRomHle
                     uint firstTrack = _state.Params[0];
                     uint lastTrack = _state.Params[1];
                     cdda.Repeats = _state.Params[2];
-                    uint start = cdda.StartAddress.Fad;
-                    uint end = cdda.EndAddress.Fad;
+                    uint start = cdda.StartFad;
+                    uint end = cdda.EndFad;
                     if (firstTrack == lastTrack)
                         GdRomMedia.GetTrack(firstTrack, ref start, ref end);
                     else
@@ -416,25 +415,25 @@ internal static unsafe partial class DreamcastGdRomHle
                         GdRomMedia.GetTrack(firstTrack, ref start, ref unused);
                         GdRomMedia.GetTrack(lastTrack, ref unused, ref end);
                     }
-                    cdda.StartAddress.Fad = start;
-                    cdda.EndAddress.Fad = end;
+                    cdda.StartFad = start;
+                    cdda.EndFad = end;
                     Debug.WriteLine($"GDROM: CMD PLAY first_track {firstTrack:x} last_track {lastTrack:x} repeats {cdda.Repeats:x} start_fad {start:x} end_fad {end:x}");
-                    cdda.Status = GdRomInterface.CddaStatus.Playing;
-                    cdda.CurrentAddress.Fad = cdda.StartAddress.Fad;
-                    sectorNumber.Status = GdRomInterface.GD_PLAY;
+                    cdda.Status = GdRomFirmware.AudioStatus.Playing;
+                    cdda.CurrentFad = cdda.StartFad;
+                    GdRomFirmware.DriveStatus = GdRomFirmware.DrivePlaying;
                 }
                 else
                 {
                     _state.Status = ReturnValue.GDC_ERR;
-                    cdda.Status = GdRomInterface.CddaStatus.NoInfo;
-                    sectorNumber.Status = GdRomInterface.GD_STANDBY;
+                    cdda.Status = GdRomFirmware.AudioStatus.NoInfo;
+                    GdRomFirmware.DriveStatus = GdRomFirmware.DriveStandby;
                 }
                 break;
             case Command.GDCC_PAUSE:
                 Debug.WriteLine("GDROM: CMD PAUSE");
-                if (cdda.Status == GdRomInterface.CddaStatus.Playing)
-                    cdda.Status = GdRomInterface.CddaStatus.Paused;
-                sectorNumber.Status = GdRomInterface.GD_PAUSE;
+                if (cdda.Status == GdRomFirmware.AudioStatus.Playing)
+                    cdda.Status = GdRomFirmware.AudioStatus.Paused;
+                GdRomFirmware.DriveStatus = GdRomFirmware.DrivePaused;
                 break;
             case Command.GDCC_DMA_READ_REQ:
             {
@@ -496,9 +495,9 @@ internal static unsafe partial class DreamcastGdRomHle
                 uint dst3 = _state.Params[3];
                 Debug.WriteLine($"GDROM: GDCC_REQ_STAT dst0={dst0:x8} dst1={dst1:x8} dst2={dst2:x8} dst3={dst3:x8}");
                 Context.WriteMemory32(dst0, (cdda.Repeats << 8) |
-                    (sectorNumber.Status == GdRomInterface.GD_STANDBY ? GdRomInterface.GD_PAUSE : sectorNumber.Status));
-                uint fad = cdda.Status is GdRomInterface.CddaStatus.Paused or GdRomInterface.CddaStatus.Playing
-                    ? cdda.CurrentAddress.Fad : _state.CurrentSector;
+                    (GdRomFirmware.DriveStatus == GdRomFirmware.DriveStandby ? GdRomFirmware.DrivePaused : GdRomFirmware.DriveStatus));
+                uint fad = cdda.Status is GdRomFirmware.AudioStatus.Paused or GdRomFirmware.AudioStatus.Playing
+                    ? cdda.CurrentFad : _state.CurrentSector;
                 uint track = GdRomMedia.GetTrackNumber(fad, out _);
                 Context.WriteMemory32(dst1, track);
                 GdRomMedia.GetTrackAdrAndControl(track, out byte adr, out byte control);
@@ -564,7 +563,7 @@ internal static unsafe partial class DreamcastGdRomHle
                             {
                                 _state.Params[i] = r[5] == 0 ? 0 : Context.ReadMemory32(r[5] + i * 4);
                             }
-                            catch (Sh4InstructionException)
+                            catch (Exception exception) when (Sh4Machine.IsInstructionException(exception))
                             {
                                 _state.Params[i] = 0;
                             }
@@ -586,7 +585,7 @@ internal static unsafe partial class DreamcastGdRomHle
                         Context.WriteMemory32(r[5] + 8, _state.Result[2]);
                         Context.WriteMemory32(r[5] + 12, _state.Result[3]);
                     }
-                    catch (Sh4InstructionException)
+                    catch (Exception exception) when (Sh4Machine.IsInstructionException(exception))
                     {
                     }
                     if (_state.Status is ReturnValue.GDC_OK or ReturnValue.GDC_BUSY)
@@ -629,8 +628,8 @@ internal static unsafe partial class DreamcastGdRomHle
                 {
                     DriveStatus status;
                     GdRomDiscType discType;
-                    uint sectorStatus = GdRomInterface.HleSectorNumber.Status;
-                    if (sectorStatus == GdRomInterface.GD_BUSY)
+                    uint sectorStatus = GdRomFirmware.DriveStatus;
+                    if (sectorStatus == GdRomFirmware.DriveBusy)
                     {
                         status = DriveStatus.GD_STAT_BUSY;
                         discType = 0;
@@ -649,7 +648,7 @@ internal static unsafe partial class DreamcastGdRomHle
                                 discType = 0;
                                 break;
                             default:
-                                status = _state.Status == ReturnValue.GDC_CONTINUE || sectorStatus == GdRomInterface.GD_PLAY
+                                status = _state.Status == ReturnValue.GDC_CONTINUE || sectorStatus == GdRomFirmware.DrivePlaying
                                     ? DriveStatus.GD_STAT_PLAY : DriveStatus.GD_STAT_PAUSE;
                                 if (DreamcastReios.IpMetadata.IsGdRom())
                                     discType = GdRomDiscType.GdRom;
@@ -694,7 +693,7 @@ internal static unsafe partial class DreamcastGdRomHle
                         Context.ProgramCounter = _state.MultiCallback;
                         _state.DmaTransferEnded = false;
                     }
-                    HollyInterruptController.CancelInterrupt(HollyInterruptId.GdromDma);
+                    HollyFirmware.ClearGdRomDmaInterrupt();
                     break;
                 case EntryPoint.GDROM_REQ_DMA_TRANS:
                     _state.Params[0] = Context.ReadMemory32(r[5]);

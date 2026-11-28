@@ -18,7 +18,7 @@ internal static partial class DreamcastStateFiles
     internal static partial bool CanSave() => DreamcastSettings.Content.Path.Length != 0
         && !DreamcastSettings.Network.Online
         && !DreamcastSettings.Naomi.Multiboard
-        && !MapleLink.AnyStorageEnabled();
+        && !MapleMachine.AnyStorageEnabled();
 
     internal static void SaveAutomatic(bool stopRestart)
     {
@@ -117,7 +117,7 @@ internal static partial class DreamcastStateFiles
         string basename = Path.GetFileNameWithoutExtension(DreamcastSettings.Content.FileName);
         string slot = index > 0 ? "_" + Math.Min(index, 99).ToString(CultureInfo.InvariantCulture) : string.Empty;
         string extension = index switch { -1 => ".state.net", -2 => ".state.tmp", _ => ".state" };
-        return Sh4Platform.GetWritableDataPath(basename + slot + extension);
+        return Sh4Machine.GetWritableDataPath(basename + slot + extension);
     }
 
     private static bool ReadHeader(BinaryReader reader, out long creationTime, out uint pngSize)

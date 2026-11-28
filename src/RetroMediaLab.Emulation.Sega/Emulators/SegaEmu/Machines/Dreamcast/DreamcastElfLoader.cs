@@ -66,7 +66,7 @@ internal static unsafe partial class DreamcastElfLoader
             }
             if (memorySize == 0)
                 continue;
-            byte* pointer = Sh4Context.Active.AddressSpace.GetMemoryPointer((uint)destination, (uint)memorySize);
+            byte* pointer = Sh4FirmwareContext.Active.AddressSpace.GetMemoryPointer((uint)destination, (uint)memorySize);
             if (pointer == null)
             {
                 Debug.WriteLine($"Invalid load address or size for section {i}: {destination:x8} size {memorySize:x}");

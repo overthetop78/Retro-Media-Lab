@@ -389,23 +389,95 @@ public sealed class AmstradCpcMediaFormatTests
             var descriptorPath = Path.Combine(directory, "game.gdi");
             var trackOnePath = Path.Combine(directory, "track01.bin");
             var trackTwoPath = Path.Combine(directory, "track02.raw");
+            var trackThreePath = Path.Combine(directory, "track03.bin");
             var outputPath = Path.Combine(directory, "roundtrip.gdi");
             await File.WriteAllBytesAsync(trackOnePath, Enumerable.Repeat((byte)0x11, 100 * 2048).ToArray());
             await File.WriteAllBytesAsync(trackTwoPath, Enumerable.Repeat((byte)0x22, 2 * 2352).ToArray());
-            await File.WriteAllTextAsync(descriptorPath, "2\n1 0 4 2048 \"track01.bin\" 0\n2 100 0 2352 \"track02.raw\" 0\n");
+            await File.WriteAllBytesAsync(trackThreePath, Enumerable.Repeat((byte)0x33, 20 * 2048).ToArray());
+            await File.WriteAllTextAsync(descriptorPath, "3\n1 0 4 2048 \"track01.bin\" 0\n2 100 0 2352 \"track02.raw\" 0\n3 45000 4 2048 \"track03.bin\" 0\n");
 
             var document = await ReadAsync(new GdiReader(), descriptorPath);
             Assert.Equal(OpticalImageFormatIds.Gdi, document.FormatId);
             var optical = Assert.IsType<RetroMediaLab.MediaEngine.Images.Models.Optical.OpticalMediaImageRepresentation>(document.Representation);
-            Assert.Equal(2, optical.Tracks!.Count);
+            Assert.Equal(3, optical.Tracks!.Count);
             Assert.Equal(100, optical.Tracks[0].SectorCount);
             Assert.Equal(OpticalTrackMode.Audio, optical.Tracks[1].Mode);
             Assert.Equal(2, optical.Tracks[1].SectorCount);
 
+            Assert.Equal(2, optical.Tracks[2].SessionNumber);
+            Assert.Equal(45000, optical.Tracks[2].FirstSector);
+            using (var disc = await RetroMediaLab.MediaEngine.Images.Reading.Optical.GdRomDisc.OpenAsync(descriptorPath))
+            {
+                var buffer = new byte[2048];
+                await disc.ReadDataSectorAsync(45150, buffer);
+                Assert.All(buffer, value => Assert.Equal(0x33, value));
+                Assert.Throws<ArgumentOutOfRangeException>(() => { _ = disc.ReadDataSectorAsync(30000, buffer); });
+            }
+
             await new GdiWriter().WriteAsync(document, outputPath, OpticalImageFormatIds.Gdi);
             var roundtrip = await ReadAsync(new GdiReader(), outputPath);
             var roundtripOptical = Assert.IsType<RetroMediaLab.MediaEngine.Images.Models.Optical.OpticalMediaImageRepresentation>(roundtrip.Representation);
-            Assert.Equal(optical.Tracks.Select(track => (track.TrackNumber, track.FirstSector, track.SectorCount, track.Mode)), roundtripOptical.Tracks!.Select(track => (track.TrackNumber, track.FirstSector, track.SectorCount, track.Mode)));
+            Assert.Equal(optical.Tracks.Select(track => (track.SessionNumber, track.TrackNumber, track.FirstSector, track.SectorCount, track.Mode)), roundtripOptical.Tracks!.Select(track => (track.SessionNumber, track.TrackNumber, track.FirstSector, track.SectorCount, track.Mode)));
+
+            var chdPath = Path.Combine(directory, "source.chd");
+            var exportedPath = Path.Combine(directory, "exported.gdi");
+            await File.WriteAllBytesAsync(chdPath, CreateGdRomChd());
+            var chd = await ReadAsync(new RetroMediaLab.MediaEngine.Images.Formats.Optical.Chd.ChdOpticalReader(), chdPath);
+            var chdOptical = Assert.IsType<RetroMediaLab.MediaEngine.Images.Models.Optical.OpticalMediaImageRepresentation>(chd.Representation);
+            Assert.Equal(2, chdOptical.Tracks![1].SectorCount);
+            Assert.Equal(45000, chdOptical.Tracks[2].FirstSector);
+            Assert.Equal(2, chdOptical.Tracks[2].SessionNumber);
+            await new GdiWriter().WriteAsync(chd, exportedPath, OpticalImageFormatIds.Gdi);
+            using (var disc = await RetroMediaLab.MediaEngine.Images.Reading.Optical.GdRomDisc.OpenAsync(exportedPath))
+            {
+                var buffer = new byte[2048];
+                await disc.ReadDataSectorAsync(45150, buffer);
+                Assert.All(buffer, value => Assert.Equal(0x33, value));
+            }
+            var audio = await File.ReadAllBytesAsync(Path.Combine(directory, "exported.track02.bin"));
+            Assert.Equal(0x22, audio[0]);
+            Assert.Equal(0x11, audio[1]);
+
+            var cuePath = Path.Combine(directory, "redump.cue");
+            var cueAudio = new byte[152 * 2352];
+            cueAudio.AsSpan(0, 150 * 2352).Fill(0x44);
+            cueAudio.AsSpan(150 * 2352).Fill(0x22);
+            await File.WriteAllBytesAsync(Path.Combine(directory, "cue-audio.bin"), cueAudio);
+            await File.WriteAllTextAsync(cuePath, """
+                REM SINGLE-DENSITY AREA
+                FILE "track01.bin" BINARY
+                  TRACK 01 MODE1/2048
+                    INDEX 01 00:00:00
+                FILE "cue-audio.bin" BINARY
+                  TRACK 02 AUDIO
+                    INDEX 00 00:00:00
+                    INDEX 01 00:02:00
+                REM HIGH-DENSITY AREA
+                FILE "track03.bin" BINARY
+                  TRACK 03 MODE1/2048
+                    INDEX 01 00:00:00
+                """);
+            var cue = await ReadAsync(new RetroMediaLab.MediaEngine.Images.Formats.Optical.BinCue.BinCueReader(), cuePath);
+            var cueOptical = Assert.IsType<RetroMediaLab.MediaEngine.Images.Models.Optical.OpticalMediaImageRepresentation>(cue.Representation);
+            Assert.Equal(new long[] { 0, 250, 45000 }, cueOptical.Tracks!.Select(track => track.FirstSector));
+            Assert.Equal(150, cueOptical.Tracks![1].StoredPregapSectors);
+            var storedSector = new byte[2352];
+            await new RetroMediaLab.MediaEngine.Images.Reading.Optical.OpticalSectorReader().ReadStoredSectorAsync(cueOptical.Tracks[1], -1, storedSector);
+            Assert.All(storedSector, value => Assert.Equal(0x44, value));
+
+            var cueGdiPath = Path.Combine(directory, "cue.gdi");
+            var conversion = await MediaEngineComposition.CreateDefault().ConversionService.ConvertAsync(
+                new MediaConversionRequest(cue, cueGdiPath, OpticalImageFormatIds.Gdi));
+            Assert.Single(conversion.Losses);
+            Assert.Equal(4, conversion.ProducedFiles.Count);
+            Assert.All(await File.ReadAllBytesAsync(Path.Combine(directory, "cue.track02.bin")), value => Assert.Equal(0x22, value));
+            using (var disc = await RetroMediaLab.MediaEngine.Images.Reading.Optical.GdRomDisc.OpenAsync(cueGdiPath))
+            {
+                Assert.Equal(250, disc.Tracks[1].FirstSector);
+                var buffer = new byte[2048];
+                await disc.ReadDataSectorAsync(45150, buffer);
+                Assert.All(buffer, value => Assert.Equal(0x33, value));
+            }
             Assert.Contains(DiskImageFileExtensions.Gdi, MediaRecognitionComposition.CreateDefault().SupportedExtensions);
             Assert.Contains(MediaImageWriterIds.OpticalGdi, MediaWritingComposition.CreateDefault().Writers.Select(writer => writer.Id));
         }
@@ -413,6 +485,49 @@ public sealed class AmstradCpcMediaFormatTests
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
+    }
+
+
+    private static byte[] CreateGdRomChd()
+    {
+        const int frameSize = 2448;
+        const int framesPerHunk = 4;
+        const int hunkSize = framesPerHunk * frameSize;
+        const int storedFrames = 45020;
+        const int headerSize = 124;
+        const int metadataOffset = headerSize + storedFrames / framesPerHunk * sizeof(uint);
+        var image = new byte[7 * hunkSize];
+        "MComprHD"u8.CopyTo(image);
+        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(8), headerSize);
+        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(12), 5);
+        BinaryPrimitives.WriteUInt64BigEndian(image.AsSpan(32), (ulong)storedFrames * frameSize);
+        BinaryPrimitives.WriteUInt64BigEndian(image.AsSpan(40), headerSize);
+        BinaryPrimitives.WriteUInt64BigEndian(image.AsSpan(48), metadataOffset);
+        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(56), hunkSize);
+        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(60), frameSize);
+        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(headerSize + 100 / framesPerHunk * sizeof(uint)), 5);
+        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(headerSize + 45000 / framesPerHunk * sizeof(uint)), 6);
+        image[5 * hunkSize] = 0x11;
+        image[5 * hunkSize + 1] = 0x22;
+        image.AsSpan(6 * hunkSize, 2048).Fill(0x33);
+
+        string[] records = [
+            "TRACK:1 TYPE:MODE1 SUBTYPE:NONE FRAMES:100 PAD:0 PREGAP:0 PGTYPE:NONE PGSUB:NONE POSTGAP:0",
+            "TRACK:2 TYPE:AUDIO SUBTYPE:NONE FRAMES:44900 PAD:44898 PREGAP:0 PGTYPE:NONE PGSUB:NONE POSTGAP:0",
+            "TRACK:3 TYPE:MODE1 SUBTYPE:NONE FRAMES:20 PAD:0 PREGAP:0 PGTYPE:NONE PGSUB:NONE POSTGAP:0"
+        ];
+        int offset = metadataOffset;
+        for (int index = 0; index < records.Length; index++)
+        {
+            var payload = System.Text.Encoding.ASCII.GetBytes(records[index] + "\0");
+            int next = offset + 16 + payload.Length;
+            "CHGD"u8.CopyTo(image.AsSpan(offset));
+            BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(offset + 4), (uint)payload.Length);
+            BinaryPrimitives.WriteUInt64BigEndian(image.AsSpan(offset + 8), index == records.Length - 1 ? 0 : (ulong)next);
+            payload.CopyTo(image.AsSpan(offset + 16));
+            offset = next;
+        }
+        return image;
     }
 
     [Fact]

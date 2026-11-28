@@ -10,17 +10,17 @@ internal sealed unsafe partial class DreamcastIsoFileSystem
     private static uint DecodeIso733(ReadOnlySpan<byte> value) =>
         BinaryPrimitives.ReadUInt32BigEndian(value[4..]);
 
-    internal DreamcastIsoFileSystem(GdRomMedia.MountedDisc disc)
+    internal DreamcastIsoFileSystem(GdRomMedia.DiscReader disc)
     {
         _disc = disc;
-        _baseFad = GdRomMedia.GetBaseFad(disc, GdRomMedia.GetDiscType());
+        _baseFad = disc.BaseFad;
     }
 
     internal partial Directory GetRoot()
     {
         Span<byte> data = stackalloc byte[2048];
         fixed (byte* pointer = data)
-            GdRomMedia.ReadSector(_disc, pointer, _baseFad + 16, 1, 2048);
+            _disc.ReadSectors(pointer, _baseFad + 16, 1, 2048);
 
         Directory root = new(this);
         if (data[0] == 1 && data.Slice(1, 5).SequenceEqual("CD001"u8) && data[6] == 1)
@@ -33,7 +33,7 @@ internal sealed unsafe partial class DreamcastIsoFileSystem
 
             Debug.WriteLine($"iso9660 root directory FAD: {150 + lba}, len: {length}");
             fixed (byte* pointer = root.Data)
-                GdRomMedia.ReadSector(_disc, pointer, 150 + lba, length / 2048, 2048);
+                _disc.ReadSectors(pointer, 150 + lba, length / 2048, 2048);
         }
         else
         {
@@ -52,7 +52,7 @@ internal sealed unsafe partial class DreamcastIsoFileSystem
             {
                 Data = new byte[Length];
                 fixed (byte* pointer = Data)
-                    GdRomMedia.ReadSector(FileSystem._disc, pointer, StartFad, Length / 2048, 2048);
+                    FileSystem._disc.ReadSectors(pointer, StartFad, Length / 2048, 2048);
             }
         }
 
@@ -115,13 +115,13 @@ internal sealed unsafe partial class DreamcastIsoFileSystem
             uint size = Math.Min((uint)buffer.Length, unchecked(Length - offset));
             uint sectors = size / 2048;
             fixed (byte* pointer = buffer)
-                GdRomMedia.ReadSector(FileSystem._disc, pointer, StartFad + offset / 2048, sectors, 2048);
+                FileSystem._disc.ReadSectors(pointer, StartFad + offset / 2048, sectors, 2048);
             size -= sectors * 2048;
             if (size > 0)
             {
                 Span<byte> temp = stackalloc byte[2048];
                 fixed (byte* pointer = temp)
-                    GdRomMedia.ReadSector(FileSystem._disc, pointer, StartFad + offset / 2048 + sectors, 1, 2048);
+                    FileSystem._disc.ReadSectors(pointer, StartFad + offset / 2048 + sectors, 1, 2048);
                 temp[..(int)size].CopyTo(buffer[(int)(sectors * 2048)..]);
             }
             return sectors * 2048 + size;

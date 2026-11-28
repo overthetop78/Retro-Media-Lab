@@ -22,16 +22,16 @@ internal enum DreamcastKeyboardLayout
     Ko
 }
 
-internal static class DreamcastSettings
+public static class DreamcastSettings
 {
     internal static Sh4Platform Platform => Sh4DreamcastRuntime.Platform;
     internal static DisplaySettings Display { get; } = new();
-    internal static SoundSettings Aica { get; } = new();
-    internal static ContentSettings Content { get; } = new();
-    internal static InputSettings Input { get; } = new();
-    internal static NetworkSettings Network { get; } = new();
-    internal static ArcadeSettings Naomi { get; } = new();
-    internal static bool RaHardcoreMode { get; set; }
+    public static SoundSettings Aica { get; } = new();
+    public static ContentSettings Content { get; } = new();
+    public static InputSettings Input { get; } = new();
+    public static NetworkSettings Network { get; } = new();
+    public static ArcadeSettings Naomi { get; } = new();
+    public static bool RaHardcoreMode { get; set; }
 
     internal sealed class DisplaySettings
     {
@@ -43,19 +43,19 @@ internal static class DreamcastSettings
         internal float UiScale { get; set; } = 1f;
     }
 
-    internal sealed class SoundSettings
+    public sealed class SoundSettings
     {
-        internal bool MuteAudio { get; set; }
+        public bool MuteAudio { get; set; }
     }
 
-    internal sealed class ContentSettings
+    public sealed class ContentSettings
     {
-        internal string Path { get; set; } = string.Empty;
-        internal string GameId { get; set; } = string.Empty;
-        internal string FileName { get; set; } = string.Empty;
-        internal string Title { get; set; } = string.Empty;
+        public string Path { get; set; } = string.Empty;
+        public string GameId { get; set; } = string.Empty;
+        public string FileName { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
 
-        internal void Reset()
+        public void Reset()
         {
             Path = string.Empty;
             GameId = string.Empty;
@@ -64,36 +64,36 @@ internal static class DreamcastSettings
         }
     }
 
-    internal sealed class InputSettings
+    public sealed class InputSettings
     {
         internal DreamcastKeyboardLayout KeyboardLanguage { get; set; } = DreamcastKeyboardLayout.Us;
-        internal bool FastForwardMode { get; set; }
+        public bool FastForwardMode { get; set; }
         internal bool LightGunGame { get; set; }
         internal bool KeyboardGame { get; set; }
         internal bool MouseGame { get; set; }
         internal bool FourPlayerGames { get; set; }
     }
 
-    internal sealed class NetworkSettings
+    public sealed class NetworkSettings
     {
-        internal bool Online { get; set; }
-        internal bool GgpoEnabled { get; set; }
-        internal NetworkDigests Md5 { get; } = new();
+        public bool Online { get; set; }
+        public bool GgpoEnabled { get; set; }
+        public NetworkDigests Md5 { get; } = new();
         internal byte[] EepromDigest => Md5.Eeprom;
         internal byte[] VmuDigest => Md5.Vmu;
     }
 
-    internal sealed class NetworkDigests
+    public sealed class NetworkDigests
     {
         internal byte[] Game { get; } = new byte[16];
-        internal byte[] Bios { get; } = new byte[16];
-        internal byte[] SaveState { get; } = new byte[16];
-        internal byte[] NvMemory { get; } = new byte[16];
-        internal byte[] NvMemory2 { get; } = new byte[16];
+        public byte[] Bios { get; } = new byte[16];
+        public byte[] SaveState { get; } = new byte[16];
+        public byte[] NvMemory { get; } = new byte[16];
+        public byte[] NvMemory2 { get; } = new byte[16];
         internal byte[] Eeprom { get; } = new byte[16];
         internal byte[] Vmu { get; } = new byte[16];
 
-        internal void Clear()
+        public void Clear()
         {
             Array.Clear(Game);
             Array.Clear(Bios);
@@ -105,10 +105,10 @@ internal static class DreamcastSettings
         }
     }
 
-    internal sealed class ArcadeSettings
+    public sealed class ArcadeSettings
     {
-        internal bool Multiboard { get; set; }
-        internal bool Slave { get; set; }
-        internal int DrivingSimSlave { get; set; }
+        public bool Multiboard { get; set; }
+        public bool Slave { get; set; }
+        public int DrivingSimSlave { get; set; }
     }
 }

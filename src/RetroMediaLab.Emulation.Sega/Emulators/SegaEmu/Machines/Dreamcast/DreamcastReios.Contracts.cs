@@ -10,9 +10,9 @@ internal static unsafe partial class DreamcastReios
     internal static partial void Serialize(BinaryWriter writer);
     internal static partial void Deserialize(BinaryReader reader, int version);
     internal static partial void Term();
-    internal static partial void SetFlash(DreamcastMemoryChip flash);
+    internal static partial void SetFlash(DreamcastFirmwareFlash flash);
     internal static partial void Reset(Span<byte> rom);
-    internal static partial void Trap(Sh4Context context, uint opcode);
+    internal static partial void Trap(Sh4FirmwareTrapContext context, uint opcode);
     internal static partial void DiskId();
 
     internal sealed class IpMeta

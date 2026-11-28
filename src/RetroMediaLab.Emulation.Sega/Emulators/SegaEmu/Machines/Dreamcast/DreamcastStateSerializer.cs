@@ -3,10 +3,9 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Controllers.Sega.Bba;
+using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.Controllers.Sega.GdRom;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
-using RetroMediaLab.Chips.Controllers.Sega.Modem;
 using RetroMediaLab.Chips.Dreamcast.Holly;
 using RetroMediaLab.Chips.Memory.Flash;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -19,18 +18,18 @@ internal static partial class DreamcastStateSerializer
     internal static partial void Serialize(DreamcastStateWriter serializer)
     {
         BinaryWriter writer = serializer.Writer;
-        AicaInterface.Serialize(writer, serializer.Rollback);
-        HollySystemBus.Serialize(writer);
-        DreamcastNvMemory.Serialize(writer);
-        GdRomInterface.Serialize(writer);
-        MapleConfiguration.SerializeDevices(writer);
-        PvrCore.Serialize(writer, serializer.Rollback, serializer.DryRun);
-        Sh4DreamcastRuntime.AddressSpace.SerializeRegisters(writer, serializer.Rollback);
+        AicaMachine.Serialize(writer, serializer.Rollback);
+        HollyFirmware.Serialize(writer);
+        DreamcastFirmwareStorage.Serialize(writer);
+        GdRomFirmware.Serialize(writer);
+        MapleMachine.SerializeDevices(writer);
+        PvrMachineLink.Serialize(writer, serializer.Rollback, serializer.DryRun);
+        Sh4Machine.SerializeRegisters(writer, serializer.Rollback);
         writer.Write(DreamcastOptions.EmulateBba.Value);
         if (DreamcastOptions.EmulateBba.Value)
-            BroadbandAdapter.Serialize(writer);
-        DreamcastModem.Serialize(writer);
-        Sh4DreamcastRuntime.AddressSpace.SerializeTimerAndMmu(writer);
+            DreamcastNetwork.SerializeBroadbandAdapter(writer);
+        DreamcastNetwork.SerializeModem(writer);
+        Sh4Machine.SerializeTimerAndMmu(writer);
         GdRomMedia.Serialize(writer);
         DreamcastHost.RequireArcadeDevices().SerializeSystem(writer);
         writer.Write(DreamcastOptions.Broadcast.Value);
@@ -48,19 +47,19 @@ internal static partial class DreamcastStateSerializer
         int version = (int)deserializer.Version;
         Debug.WriteLine($"Loading state version {version}");
 
-        AicaInterface.Deserialize(reader, version, deserializer.Rollback);
-        HollySystemBus.Deserialize(reader, version);
-        DreamcastNvMemory.Deserialize(reader);
-        GdRomInterface.Deserialize(reader, version);
-        MapleConfiguration.DeserializeDevices(reader, version, deserializer.Rollback);
-        PvrCore.Deserialize(reader, version, deserializer.Rollback);
-        Sh4DreamcastRuntime.AddressSpace.DeserializeRegisters(reader, version, deserializer.Rollback);
+        AicaMachine.Deserialize(reader, version, deserializer.Rollback);
+        HollyFirmware.Deserialize(reader, version);
+        DreamcastFirmwareStorage.Deserialize(reader);
+        GdRomFirmware.Deserialize(reader, version);
+        MapleMachine.DeserializeDevices(reader, version, deserializer.Rollback);
+        PvrMachineLink.Deserialize(reader, version, deserializer.Rollback);
+        Sh4Machine.DeserializeRegisters(reader, version, deserializer.Rollback);
         DreamcastOptions.EmulateBba.Value = reader.ReadBoolean();
-        BroadbandAdapter.Reset(true);
+        DreamcastNetwork.ResetBroadbandAdapter(true);
         if (DreamcastOptions.EmulateBba.Value)
-            BroadbandAdapter.Deserialize(reader, version);
-        DreamcastModem.Deserialize(reader, version);
-        Sh4DreamcastRuntime.AddressSpace.DeserializeTimerAndMmu(reader, version);
+            DreamcastNetwork.DeserializeBroadbandAdapter(reader, version);
+        DreamcastNetwork.DeserializeModem(reader, version);
+        Sh4Machine.DeserializeTimerAndMmu(reader, version);
         GdRomMedia.Deserialize(reader, version >= (int)DreamcastStateVersion.V46);
         DreamcastHost.RequireArcadeDevices().DeserializeSystem(reader, version);
 
@@ -82,7 +81,7 @@ internal static partial class DreamcastStateSerializer
                 throw new EndOfStreamException();
             reader.BaseStream.Seek(achievementsSize, SeekOrigin.Current);
         }
-        Sh4DreamcastRuntime.Scheduler.RecomputeNext();
+        Sh4Machine.RecomputeNextEvent();
         Debug.WriteLine($"Loaded {(uint)deserializer.Size} bytes");
     }
 }
@@ -98,10 +97,10 @@ internal sealed partial class DreamcastStateDeserializer
         if (Version > DreamcastStateVersion.Current)
             throw new DreamcastStateException("Version too recent");
 
-        if (Version >= DreamcastStateVersion.V42 && DreamcastSettings.Platform.IsConsole)
+        if (Version >= DreamcastStateVersion.V42 && Sh4Machine.Platform.IsConsole)
         {
             uint ramSize = Reader.ReadUInt32();
-            if (ramSize != DreamcastSettings.Platform.RamSize)
+            if (ramSize != Sh4Machine.Platform.RamSize)
                 throw new DreamcastStateException("Selected RAM Size doesn't match Save State");
         }
     }
@@ -143,7 +142,7 @@ internal sealed partial class DreamcastStateWriter
         : this(data, limit, rollback, true)
     {
         Writer.Write((int)DreamcastStateVersion.Current);
-        if (DreamcastSettings.Platform.IsConsole)
-            Writer.Write((uint)DreamcastSettings.Platform.RamSize);
+        if (Sh4Machine.Platform.IsConsole)
+            Writer.Write((uint)Sh4Machine.Platform.RamSize);
     }
 }

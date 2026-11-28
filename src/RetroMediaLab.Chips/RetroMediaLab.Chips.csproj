@@ -12,7 +12,9 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RetroMediaLab.Chips.Tests" />
-    <InternalsVisibleTo Include="retromedialab.emulation.sega" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('Controllers/Sega/PicoTcpService.cs')">
+    <Compile Remove="Controllers/Sega/PicoTcpService.Contracts.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Glslang.NET" Version="1.2.0" />

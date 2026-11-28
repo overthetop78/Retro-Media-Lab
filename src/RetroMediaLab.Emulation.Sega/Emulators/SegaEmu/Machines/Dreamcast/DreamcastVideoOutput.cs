@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Dreamcast;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -8,38 +6,16 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 internal sealed class DreamcastVideoOutput : IDisposable
 {
     private readonly List<byte> _rgb = [];
-    private bool _initialized;
+    private readonly PvrDx11FrameOutput _output = new();
 
-    internal double VerticalRefreshRate => PvrScanGenerator.VerticalRefreshRate;
+    internal double VerticalRefreshRate => _output.VerticalRefreshRate;
 
-    internal void Initialize()
-    {
-        DreamcastSettings.Display.Width = 640;
-        DreamcastSettings.Display.Height = 480;
-        PvrConfiguration.RendererType = PvrRenderType.DirectX11;
-        PvrDx11Context.Create(0);
-        bool ready = false;
-        try
-        {
-            PvrRenderer.Backend = PvrDx11Renderer.Create();
-            if (!PvrRenderer.Init())
-                throw new PvrRendererException("Direct3D 11 initialization failed");
-            _initialized = true;
-            ready = true;
-        }
-        finally
-        {
-            if (!ready)
-                ReleaseRenderer();
-        }
-    }
+    internal void Initialize() => _output.Initialize(640, 480);
 
     internal VideoFrame? Capture(long sequence, TimeSpan timestamp)
     {
         _rgb.Clear();
-        int width = 0;
-        int height = 0;
-        if (PvrRenderer.Backend?.GetLastFrame(_rgb, ref width, ref height) != true)
+        if (!_output.TryCopyLastFrame(_rgb, out int width, out int height))
             return null;
 
         int pitch = checked(width * sizeof(uint));
@@ -55,23 +31,5 @@ internal sealed class DreamcastVideoOutput : IDisposable
         return new VideoFrame(pixels, width, height, pitch, EmulationPixelFormat.Xrgb8888, (float)width / height, sequence, timestamp);
     }
 
-    public void Dispose()
-    {
-        if (!_initialized)
-            return;
-        _initialized = false;
-        ReleaseRenderer();
-    }
-
-    private static void ReleaseRenderer()
-    {
-        try
-        {
-            PvrRenderer.Term();
-        }
-        finally
-        {
-            PvrGraphicsContext.Term();
-        }
-    }
+    public void Dispose() => _output.Dispose();
 }

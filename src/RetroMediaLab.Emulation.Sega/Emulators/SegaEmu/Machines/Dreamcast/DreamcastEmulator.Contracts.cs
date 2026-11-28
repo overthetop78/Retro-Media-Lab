@@ -96,8 +96,8 @@ internal sealed partial class DreamcastEmulator
     private uint _stepRangeTo;
     private bool _stopRequested;
     private readonly object _mutex = new();
-    private Sh4Executor? _interpreter;
-    private Sh4Executor? _recompiler;
+    private Sh4Execution? _interpreter;
+    private Sh4Execution? _recompiler;
     private readonly DreamcastThreadRunner _runner = new();
 
     internal partial void Init();
@@ -117,7 +117,7 @@ internal sealed partial class DreamcastEmulator
     internal partial void LoadState(DreamcastStateDeserializer reader);
     internal partial void InsertGdRom(string path);
     internal partial void OpenGdRom();
-    internal partial Sh4Executor GetSh4Executor();
+    internal partial Sh4Execution GetSh4Executor();
     internal partial void Reset(bool hard);
     private partial bool CheckStatus(bool wait = false);
     private partial void RunInternal();

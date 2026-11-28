@@ -18,7 +18,7 @@ internal static partial class DreamcastDescrambler
 
     private static void LoadChunk(ref ReadOnlySpan<byte> source, Span<byte> destination, int size)
     {
-        Sh4HostRuntime.Verify(size <= MaxChunk);
+        Sh4Machine.Verify(size <= MaxChunk);
         size /= 32;
         for (int i = 0; i < size; i++)
             Indices[i] = i;

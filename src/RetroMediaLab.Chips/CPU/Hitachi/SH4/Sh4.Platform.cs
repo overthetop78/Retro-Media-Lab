@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-internal enum Sh4PlatformSystem
+public enum Sh4PlatformSystem
 {
     Dreamcast = 0,
     DevelopmentUnit = 1,

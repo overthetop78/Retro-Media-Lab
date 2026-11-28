@@ -1,21 +1,21 @@
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-internal static class AicaAudioOutput
+public static class AicaAudioOutput
 {
-    internal delegate void SubmitSamples(ReadOnlySpan<short> stereoSamples);
+    public delegate void SubmitSamples(ReadOnlySpan<short> stereoSamples);
 
     private const int FramesPerBlock = 512;
     private static readonly short[] Buffer = new short[FramesPerBlock * 2];
     private static int _writePosition;
     private static SubmitSamples? _submit;
 
-    internal static void Bind(SubmitSamples? submit)
+    public static void Bind(SubmitSamples? submit)
     {
         _submit = submit;
         Reset();
     }
 
-    internal static void Reset() => _writePosition = 0;
+    public static void Reset() => _writePosition = 0;
 
     internal static void WriteSample(short right, short left)
     {

@@ -36,7 +36,7 @@ internal sealed partial class ManagedCore
             _dreamcast = machine;
             DreamcastOptions.DCNetServer.Configure(GetOption("dcnet_server"));
             DreamcastOptions.EmulateBba.Configure(GetOption("emulate_bba") is "enabled" or "True");
-            ModemBbaNetwork.Configure(() => new DcNetService(machine.SetNetworkState, DreamcastOptions.DCNetServer.Value), null);
+            DreamcastNetwork.ConfigureDcNet(machine.SetNetworkState, () => DreamcastOptions.DCNetServer.Value);
             DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory);
             DreamcastOptions.DynarecEnabled.Configure(DreamcastUseDynarec);
             DreamcastOptions.ThreadedRendering.Configure(false);
@@ -45,7 +45,7 @@ internal sealed partial class ManagedCore
             AicaAudioOutput.Bind(CollectDreamcastAudio);
             _dreamcast.LoadGame(DreamcastDiscPath);
             if (OperatingSystem.IsWindows() && DreamcastUseDynarec)
-                _dreamcastFaultHandler = Sh4WindowsFaultHandler.InstallForEmbeddedMachine();
+                _dreamcastFaultHandler = Sh4Machine.InstallWindowsFaultHandler();
             _dreamcastVideo = new DreamcastVideoOutput();
             _dreamcastVideo.Initialize();
             _dreamcast.Start();
@@ -109,14 +109,14 @@ internal sealed partial class ManagedCore
                 AicaAudioOutput.Bind(null);
                 try
                 {
-                    ModemBbaNetwork.Configure(null, null);
+                    DreamcastNetwork.Release();
                 }
                 finally
                 {
                     try
                     {
                         if (_dreamcastFaultHandler != 0)
-                            Sh4WindowsFaultHandler.UninstallForEmbeddedMachine(_dreamcastFaultHandler);
+                            Sh4Machine.UninstallWindowsFaultHandler(_dreamcastFaultHandler);
                     }
                     finally
                     {
@@ -133,19 +133,16 @@ internal sealed partial class ManagedCore
         EmulationInputSnapshot input;
         lock (_inputGate)
             input = _pendingInput;
-        for (int port = 0; port < MapleConfiguration.InputState.Length; port++)
+        for (int port = 0; port < MapleMachine.PortCount; port++)
         {
             EmulationControllerState state = port < input.Controllers.Count
                 ? input.Controllers[port] : EmulationControllerState.Empty;
-            MapleInputState target = MapleConfiguration.InputState[port];
             uint buttons = state.Buttons;
             uint pressed = (buttons & 0xf8) | ((buttons & 1) << 2) | ((buttons & 2) << 9)
                 | ((buttons & 0x100) >> 7) | (buttons & 0x200);
-            target.Keys = ~pressed;
-            target.FullAxes[(int)PlainJoystickAxis.X1] = state.LeftX;
-            target.FullAxes[(int)PlainJoystickAxis.Y1] = state.LeftY;
-            target.HalfAxes[(int)PlainJoystickTrigger.L] = (ushort)(Math.Max(0, (int)state.LeftTrigger) * 2);
-            target.HalfAxes[(int)PlainJoystickTrigger.R] = (ushort)(Math.Max(0, (int)state.RightTrigger) * 2);
+            MapleMachine.SetControllerInput(port, ~pressed, state.LeftX, state.LeftY,
+                (ushort)(Math.Max(0, (int)state.LeftTrigger) * 2),
+                (ushort)(Math.Max(0, (int)state.RightTrigger) * 2));
         }
     }
 

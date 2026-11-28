@@ -1,9 +1,47 @@
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
+
+public static class PvrMachineLink
+{
+    public static void Bind(Action vblank, Func<Sh4Execution> getExecution) =>
+        PvrRuntime.BindMachine(vblank, () => getExecution().Executor);
+
+    public static void Init() => PvrCore.Init();
+    public static void Reset(bool hard) => PvrCore.Reset(hard);
+    public static void Term() => PvrCore.Term();
+    public static void CancelEmulationWait() => PvrRenderer.CancelEmulationWait();
+    public static bool SingleFrame(bool enabled) => PvrRenderer.SingleFrame(enabled);
+    public static void SetBorderColor(uint color) => PvrRegisters.VO_BORDER_COL.full = color;
+
+    public static void ConfigureAssetStorage(string systemDirectory, string contentDirectory) =>
+        PvrRuntime.ConfigureAssetStorage(systemDirectory, contentDirectory);
+
+    public static bool InitCustomTextures() => PvrCustomTexture.Instance.Init();
+    public static void TerminateCustomTextures() => PvrCustomTexture.Instance.Terminate();
+    public static bool HasPreloadedCustomTextures() => PvrCustomTexture.Instance.Preloaded();
+
+    public static void Serialize(BinaryWriter writer, bool rollback, bool dryRun) => PvrCore.Serialize(writer, rollback, dryRun);
+    public static void Deserialize(BinaryReader reader, int version, bool rollback) => PvrCore.Deserialize(reader, version, rollback);
+    public static void Broadcast(PvrMachineEvent kind) => PvrRuntime.Events.Broadcast((PvrEvent)kind);
+}
+
+public enum PvrMachineEvent
+{
+    Start = (int)PvrEvent.Start,
+    Pause = (int)PvrEvent.Pause,
+    Resume = (int)PvrEvent.Resume,
+    Terminate = (int)PvrEvent.Terminate,
+    LoadState = (int)PvrEvent.LoadState,
+    VBlank = (int)PvrEvent.VBlank,
+    Network = (int)PvrEvent.Network,
+    DiscChange = (int)PvrEvent.DiscChange,
+    LocaleChange = (int)PvrEvent.LocaleChange,
+}
 
 internal static partial class PvrRuntime
 {

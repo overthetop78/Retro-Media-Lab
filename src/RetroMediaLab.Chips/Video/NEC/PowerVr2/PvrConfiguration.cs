@@ -14,7 +14,7 @@ internal enum PvrRenderType
     DirectX11Oit = 6
 }
 
-internal static class PvrConfiguration
+public static class PvrConfiguration
 {
     internal const bool Clipping = true;
 
@@ -22,12 +22,12 @@ internal static class PvrConfiguration
     internal static bool UseMipmaps { get; set; } = true;
     internal static bool Widescreen { get; set; }
     internal static bool SuperWidescreen { get; set; }
-    internal static bool RenderToTextureBuffer { get; set; }
-    internal static bool TranslucentPolygonDepthMask { get; set; }
+    public static bool RenderToTextureBuffer { get; set; }
+    public static bool TranslucentPolygonDepthMask { get; set; }
     internal static bool ModifierVolumes { get; set; } = true;
     internal static int TextureUpscale { get; set; } = 1;
     internal static int MaxFilteredTextureSize { get; set; } = 256;
-    internal static float ExtraDepthScale { get; set; } = 1f;
+    public static float ExtraDepthScale { get; set; } = 1f;
     internal static bool CustomTextures { get; set; }
     internal static string[] TexturePaths { get; set; } = [];
     internal static string TextureDumpPath { get; set; } = string.Empty;
@@ -35,7 +35,7 @@ internal static class PvrConfiguration
     internal static bool DumpTextures { get; set; }
     internal static bool DumpUniqueTextures { get; set; }
     internal static bool DumpReplacedTextures { get; set; }
-    internal static int ScreenStretching { get; set; } = 100;
+    public static int ScreenStretching { get; set; } = 100;
     internal static bool Fog { get; set; } = true;
     internal static bool FloatVmus { get; set; }
     internal static bool Rotate90 { get; set; }
@@ -53,12 +53,12 @@ internal static class PvrConfiguration
     internal static long PixelBufferSize { get; set; } = 512L * 1024 * 1024;
     internal static int AnisotropicFiltering { get; set; } = 1;
     internal static int TextureFiltering { get; set; }
-    internal static bool ThreadedRendering { get; set; } = true;
-    internal static bool VblankPacing { get; set; }
+    public static bool ThreadedRendering { get; set; } = true;
+    public static bool VblankPacing { get; set; }
     internal static bool DupeFrames { get; set; }
-    internal static int PerPixelLayers { get; set; } = 32;
-    internal static bool NativeDepthInterpolation { get; set; }
-    internal static bool EmulateFramebuffer { get; set; }
+    public static int PerPixelLayers { get; set; } = 32;
+    public static bool NativeDepthInterpolation { get; set; }
+    public static bool EmulateFramebuffer { get; set; }
     internal static bool FixUpscaleBleedingEdge { get; set; } = true;
     internal static bool VideoRouting { get; set; }
     internal static bool VideoRoutingScale { get; set; }
