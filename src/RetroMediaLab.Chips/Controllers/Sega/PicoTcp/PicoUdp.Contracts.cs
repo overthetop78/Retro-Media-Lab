@@ -34,7 +34,6 @@ internal unsafe delegate int PicoUdpSetSocketOption(PicoSocket socket, int optio
 
 internal sealed unsafe partial class PicoUdp
 {
-    internal PicoProtocol Protocol { get; }
     internal partial ushort ChecksumIpv4(PicoFrame* frame);
 #if PICO_SUPPORT_IPV6
     internal partial ushort ChecksumIpv6(PicoFrame* frame);

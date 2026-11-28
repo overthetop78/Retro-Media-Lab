@@ -91,7 +91,11 @@ internal sealed partial class Sh4Mmu(
     private Sh4CacheAndTlbController _registers => _memory.CacheRegisters;
     private readonly Sh4Debugger _debugger = debugger;
 
-    internal bool Enabled => _mmuOn;
+    internal bool Enabled
+    {
+        get => _enabled[0] != 0;
+        private set => _enabled[0] = value ? (byte)1 : (byte)0;
+    }
     internal Sh4TlbEntry[] UnifiedTlb => _unifiedTlb;
     internal Sh4TlbEntry[] InstructionTlb => _instructionTlb;
     internal Sh4MmuControl Control => new(_registers.MmuControl);

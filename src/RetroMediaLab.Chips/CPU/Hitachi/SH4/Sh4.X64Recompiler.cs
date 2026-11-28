@@ -562,12 +562,27 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Address(Rax, Context.NativeAddress + Sh4ContextLayout.CpuRunning);
         Emitter.Load(Rax, 0, Rdx, Dword);
         Emitter.Test(Rdx, Rdx, Dword);
-        int endRunLoop = Emitter.ReserveShortJump(X64Condition.Zero);
+        int endRunLoop = Emitter.ReserveJump(X64Condition.Zero);
 
         int sliceLoop = Emitter.Position;
+        Address(Rdx, Context.Mmu.EnabledAddress);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rdx, 0, Byte);
+        int translate = Emitter.ReserveShortJump(X64Condition.NotZero);
+
+        Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
+        Emitter.Load(Rax, 0, Rax, Dword);
+        Emitter.Shift(X64Shift.Right, 1, Rax, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.And, Sh4ContextLayout.FpcbMask, Rax, Dword);
+        Address(Rdx, Context.RecompilerControlBlock);
+        Emitter.LoadIndexed(Rdx, Rax, 3, 0, Rax, Qword);
+        int dispatch = Emitter.ReserveShortJump();
+
+        Emitter.PatchShortJump(translate, Emitter.Position);
         Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
         Emitter.Load(Rax, 0, CallRegisters[0], Dword);
         Call(Sh4BlockManager.GetCodeByVirtualAddressEntry);
+
+        Emitter.PatchShortJump(dispatch, Emitter.Position);
         Emitter.CallRegister(Rax);
         Address(Rax, Context.NativeAddress + Sh4ContextLayout.CycleCounter);
         Emitter.Load(Rax, 0, Rcx, Dword);
@@ -578,7 +593,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Call(Sh4RecompilerDriver.UpdateSystemInterruptsEntry);
         Jump(ExecutableStart + (uint)runLoop);
 
-        Emitter.PatchShortJump(endRunLoop, Emitter.Position);
+        Emitter.PatchJump(endRunLoop, Emitter.Position);
         Emitter.ReleaseStack(StackAlignment);
         Emitter.Pop(R15);
         Emitter.Pop(R14);
@@ -895,7 +910,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         {
             Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
             Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, unchecked((int)block.VirtualAddress), Rax, 0, Dword);
-            Emitter.JumpRelativeAddress(WritableCode, failure, X64Condition.NotZero);
+            Emitter.JumpRelativeAddress(ExecutableStart, failure, X64Condition.NotZero);
         }
         if (!forceChecks)
             return;

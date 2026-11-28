@@ -176,6 +176,7 @@ internal sealed unsafe partial class PicoDeviceRegistry
         _inputNode = _outputNode = null;
 
         bool registered = false;
+        bool identityAllocated = false;
         bool initialized = false;
         try
         {
@@ -185,6 +186,7 @@ internal sealed unsafe partial class PicoDeviceRegistry
                 return -1;
             registered = true;
             device.Handle = GCHandle.Alloc(device);
+            identityAllocated = true;
 
             if (device.Mtu == 0)
                 device.Mtu = DefaultMtu;
@@ -216,9 +218,17 @@ internal sealed unsafe partial class PicoDeviceRegistry
         {
             if (!initialized)
             {
-                if (registered)
-                    Devices.Delete(device);
-                ReleaseStorage(device, true);
+                try
+                {
+                    if (registered)
+                        Devices.Delete(device);
+                    ReleaseStorage(device, true);
+                }
+                finally
+                {
+                    if (identityAllocated)
+                        device.Handle.Free();
+                }
             }
         }
     }

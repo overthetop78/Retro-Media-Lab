@@ -34,7 +34,7 @@ internal partial class Sh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger 
     internal Sh4Mmu Mmu => _addressSpace.Mmu;
     internal Sh4Scheduler Scheduler => _addressSpace.Scheduler;
     internal Sh4OpcodeDescriptor[] OpcodeTable => Sh4OpcodeTable.OpcodeDescriptors;
-    internal float Sh4Clock => Sh4Context.MainClock;
+    internal float Sh4Clock => _addressSpace.Configuration.Sh4Clock;
 
     private ushort ReadInstruction16(uint address) => _addressSpace.ReadGuestInstruction(address);
 

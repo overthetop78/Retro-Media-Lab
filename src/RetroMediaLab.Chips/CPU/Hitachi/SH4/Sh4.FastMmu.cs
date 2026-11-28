@@ -89,7 +89,7 @@ internal sealed partial class Sh4Mmu
                 && entry.VirtualPageNumber != 0x30000
                 && entry.Valid)
             {
-                _mmuOn = true;
+                Enabled = true;
                 Trace.TraceInformation("Enabling on-demand Full MMU support");
                 SetState();
             }

@@ -112,6 +112,22 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
 
     internal int Initialize()
     {
+        bool initialized = false;
+        try
+        {
+            int result = InitializeCore();
+            initialized = result == 0;
+            return result;
+        }
+        finally
+        {
+            if (!initialized)
+                Udp.UnbindProtocol();
+        }
+    }
+
+    private int InitializeCore()
+    {
 #if PICO_SUPPORT_ETH
         Protocols.Initialize(Ethernet.Protocol);
 #endif
@@ -135,7 +151,7 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
         Protocols.Initialize(_layers.GetTransport(2));
 #endif
 #if PICO_SUPPORT_UDP
-        Protocols.Initialize(Udp.Protocol);
+        Protocols.Initialize(Udp.BindProtocol());
 #endif
 #if PICO_SUPPORT_TCP
         Protocols.Initialize(_layers.GetTransport(6));
@@ -414,26 +430,33 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
 
     internal void Deinitialize()
     {
-#if PICO_SUPPORT_IPV4 && PICO_SUPPORT_ETH
-        _layers.DeinitializeArp();
-#endif
-        _layers.DeinitializeDhcpServer();
-
-        if (_timers is not null)
+        try
         {
-            CancelAllTimers();
-            _timers = null!;
-        }
+#if PICO_SUPPORT_IPV4 && PICO_SUPPORT_ETH
+            _layers.DeinitializeArp();
+#endif
+            _layers.DeinitializeDhcpServer();
+
+            if (_timers is not null)
+            {
+                CancelAllTimers();
+                _timers = null!;
+            }
 
 #if PICO_SUPPORT_DNS_CLIENT
-        _layers.DeinitializeDnsClient();
+            _layers.DeinitializeDnsClient();
 #endif
-        _layers.DeinitializePpp();
-        _layers.DeinitializeIcmp4();
-        _layers.DeinitializeFragments();
-        _layers.DeinitializeSockets();
-        _layers.DeinitializeTcp();
-        Protocols.Deinitialize();
+            _layers.DeinitializePpp();
+            _layers.DeinitializeIcmp4();
+            _layers.DeinitializeFragments();
+            _layers.DeinitializeSockets();
+            _layers.DeinitializeTcp();
+            Protocols.Deinitialize();
+        }
+        finally
+        {
+            Udp.UnbindProtocol();
+        }
     }
 
     internal void FeedRandom(uint value)
@@ -465,7 +488,7 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
             6 => _layers.GetTransport(protocol),
 #endif
 #if PICO_SUPPORT_UDP
-            17 => Udp.Protocol,
+            17 => PicoUdp.Protocol,
 #endif
 #if PICO_SUPPORT_ICMP6
             58 => _layers.GetTransport(protocol),

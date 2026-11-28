@@ -13,6 +13,9 @@ internal sealed unsafe partial class PicoUdp
     private const int Ipv6SourceOffset = 8;
     private const int Ipv6DestinationOffset = 24;
     private static readonly int FrameOverhead = sizeof(PicoFrame);
+    private static readonly PicoQueue Input = new();
+    private static readonly PicoQueue Output = new();
+    internal static readonly PicoProtocol Protocol = CreateProtocol();
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct Ipv4PseudoHeader
@@ -36,22 +39,37 @@ internal sealed unsafe partial class PicoUdp
     }
 #endif
 
+    private static IPicoUdpStack? _protocolStack;
     private readonly IPicoUdpStack _stack;
 
-    internal PicoUdp(IPicoUdpStack stack)
+    internal PicoUdp(IPicoUdpStack stack) => _stack = stack;
+
+    internal PicoProtocol BindProtocol()
     {
-        _stack = stack;
-        Protocol = new PicoProtocol
+        _protocolStack = _stack;
+        return Protocol;
+    }
+
+    internal void UnbindProtocol()
+    {
+        if (ReferenceEquals(_protocolStack, _stack))
+            _protocolStack = null;
+    }
+
+    private static PicoProtocol CreateProtocol()
+    {
+        var protocol = new PicoProtocol
         {
             Number = ProtocolNumber,
             Layer = PicoProtocolLayer.Transport,
-            ProcessInput = stack.ProcessTransportInput,
+            ProcessInput = static (self, frame) => _protocolStack!.ProcessTransportInput(self, frame),
             ProcessOutput = ProcessOutput,
             Push = Push,
-            Input = new PicoQueue(),
-            Output = new PicoQueue(),
+            Input = Input,
+            Output = Output,
         };
-        "udp"u8.CopyTo(Protocol.Name);
+        "udp"u8.CopyTo(protocol.Name);
+        return protocol;
     }
 
     internal partial ushort ChecksumIpv4(PicoFrame* frame)
@@ -102,9 +120,9 @@ internal sealed unsafe partial class PicoUdp
     }
 #endif
 
-    private int ProcessOutput(PicoProtocol self, PicoFrame* frame) => _stack.SendNetwork(frame);
+    private static int ProcessOutput(PicoProtocol self, PicoFrame* frame) => _protocolStack!.SendNetwork(frame);
 
-    private int Push(PicoProtocol self, PicoFrame* frame)
+    private static int Push(PicoProtocol self, PicoFrame* frame)
     {
         var header = (PicoUdpHeader*)frame->TransportHeader;
         var endpoint = (PicoRemoteEndpoint*)frame->Info;
@@ -113,10 +131,10 @@ internal sealed unsafe partial class PicoUdp
         {
             header->Transport.SourcePort = frame->LocalPort != 0
                 ? frame->LocalPort
-                : _stack.ResolveSocket(frame->Socket).LocalPort;
+                : _protocolStack!.ResolveSocket(frame->Socket).LocalPort;
             header->Transport.DestinationPort = endpoint != null
                 ? endpoint->Port
-                : _stack.ResolveSocket(frame->Socket).RemotePort;
+                : _protocolStack!.ResolveSocket(frame->Socket).RemotePort;
             header->Length = NetworkOrder(frame->TransportLength);
             header->Checksum = 0;
         }
