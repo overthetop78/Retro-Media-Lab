@@ -9,14 +9,14 @@ internal sealed unsafe class PvrDx9Driver : PvrImGuiDriver
 {
     internal PvrDx9Driver(IDirect3DDevice9 device)
     {
-        PvrImGuiDx9.Init(device);
+        PvrHostOverlay.Direct3D9?.Init(device);
     }
 
     public override void Dispose()
     {
         try
         {
-            PvrImGuiDx9.Shutdown();
+            PvrHostOverlay.Direct3D9?.Shutdown();
         }
         finally
         {
@@ -32,11 +32,11 @@ internal sealed unsafe class PvrDx9Driver : PvrImGuiDriver
         }
     }
 
-    internal override void NewFrame() => PvrImGuiDx9.NewFrame();
+    internal override void NewFrame() => PvrHostOverlay.Direct3D9?.NewFrame();
 
     internal override void RenderDrawData(nint drawData, bool guiOpen)
     {
-        PvrDx9Context.Instance.EndImGuiFrame();
+        PvrDx9Context.Instance.EndImGuiFrame(drawData);
         if (guiOpen)
             _frameRendered = true;
     }
@@ -63,7 +63,7 @@ internal sealed unsafe class PvrDx9Driver : PvrImGuiDriver
         texture.Resource?.Dispose();
         texture.Resource = null;
         var result = PvrDx9Context.Instance.Device.CreateTexture((uint)width, (uint)height, 1,
-            0, Format.A8R8G8B8, Pool.Managed, out texture.Resource, 0);
+            0, Format.A8R8G8B8, Pool.Managed, out texture.Resource);
         if (result.Failure || texture.Resource == null)
         {
             PvrRuntime.Log.Warn("CreateTexture failed ({0} x {1}): error {2:x}", width, height, result.Code);
@@ -72,10 +72,10 @@ internal sealed unsafe class PvrDx9Driver : PvrImGuiDriver
         }
 
         width *= 4;
-        texture.Resource.LockRect(0, out LockedRectangle rect, null, 0);
+        texture.Resource.LockRect(0, out LockedRectangle rect, LockFlags.None);
         try
         {
-            byte* destination = (byte*)rect.Bits;
+            byte* destination = (byte*)rect.DataPointer;
             byte* source = data;
             for (int y = 0; y < height; y++)
             {

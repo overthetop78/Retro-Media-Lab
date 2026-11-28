@@ -1,4 +1,6 @@
 using Vortice.Direct3D11;
+using RawRect = Vortice.RawRect;
+using Vortice.Direct3D;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 
@@ -45,7 +47,7 @@ internal sealed unsafe partial class PvrDx11Overlay
                     desc.Format = Format.R8G8B8A8_UNorm;
                     desc.MipLevels = 1;
 
-                    if (_device.CreateTexture2D(desc, null, out _vmuTextures[i]).Success)
+                    if (_device.CreateTexture2D(desc, out _vmuTextures[i]).Success)
                     {
                         ShaderResourceViewDescription viewDesc = default;
                         viewDesc.Format = desc.Format;
@@ -53,9 +55,9 @@ internal sealed unsafe partial class PvrDx11Overlay
                         viewDesc.Texture2D.MipLevels = desc.MipLevels;
                         _device.CreateShaderResourceView(_vmuTextures[i], viewDesc, out _vmuTextureViews[i]);
 
-                        for (int y = 0; y < 32; y++)
-                            fixed (uint* source = &PvrOsd.VmuLcdData[i, (31 - y) * 48])
-                                Buffer.MemoryCopy(source, data + y * 48, sizeof(uint) * 48, sizeof(uint) * 48);
+                        for (int row = 0; row < 32; row++)
+                            fixed (uint* source = &PvrOsd.VmuLcdData[i, (31 - row) * 48])
+                                Buffer.MemoryCopy(source, data + row * 48, sizeof(uint) * 48, sizeof(uint) * 48);
                         _deviceContext.UpdateSubresource(_vmuTextures[i], 0, null, (nint)data, 48 * 4, 48 * 4 * 32);
                         _vmuLastChanged[i] = PvrOsd.VmuLastChanged[i];
                     }
@@ -107,7 +109,7 @@ internal sealed unsafe partial class PvrDx11Overlay
                     desc.Format = Format.R8G8B8A8_UNorm;
                     desc.MipLevels = 1;
 
-                    if (_device.CreateTexture2D(desc, null, out _xhairTexture).Success)
+                    if (_device.CreateTexture2D(desc, out _xhairTexture).Success)
                     {
                         ShaderResourceViewDescription viewDesc = default;
                         viewDesc.Format = desc.Format;

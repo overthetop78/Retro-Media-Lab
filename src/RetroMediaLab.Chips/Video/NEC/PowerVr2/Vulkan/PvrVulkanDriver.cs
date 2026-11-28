@@ -19,7 +19,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
         }
         finally
         {
-            PvrImGuiVulkan.Shutdown();
+            PvrHostOverlay.Vulkan?.Shutdown();
             _justStarted = true;
         }
     }
@@ -28,7 +28,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
 
     internal override void NewFrame()
     {
-        PvrImGuiVulkan.NewFrame();
+        PvrHostOverlay.Vulkan?.NewFrame();
     }
 
     internal override void RenderDrawData(nint drawData, bool guiOpen)
@@ -51,7 +51,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
             {
                 CommandBuffer target = GetCommandBuffer();
                 using var scope = new PvrVulkanCommandBufferDebugScope(target, "ImGui", [0.26f, 0.59f, 0.98f, 0.31f]);
-                PvrImGuiVulkan.RenderDrawData(drawData, GetCommandBuffer());
+                PvrHostOverlay.Vulkan?.RenderDrawData(drawData, target);
             }
             _justStarted = false;
             if (!rendering || _newFrameStarted)
@@ -86,7 +86,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
 
     internal override nint UpdateTexture(string name, byte* data, int width, int height, bool nearestSampling)
     {
-        if (_justStarted)
+        if (_justStarted || PvrHostOverlay.Vulkan is not { } renderer)
             return 0;
         try
         {
@@ -120,7 +120,7 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
                     });
                     sampler = _linearSampler.Handle;
                 }
-                nint textureId = (nint)PvrImGuiVulkan.AddTexture(sampler, vkTexture.Texture.GetImageView(), ImageLayout.ShaderReadOnlyOptimal).Handle;
+                nint textureId = (nint)renderer.AddTexture(sampler, vkTexture.Texture.GetImageView(), ImageLayout.ShaderReadOnlyOptimal).Handle;
                 vkTexture.TextureId = textureId;
 
                 if (_textures.TryGetValue(name, out var previous))
@@ -147,7 +147,8 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
         if (_textures.TryGetValue(name, out var value))
         {
             PvrVulkanContext context = GetContext();
-            context.AddToFlight(new DescriptorSetDeleter(new DescriptorSet((ulong)value.TextureId)));
+            if (PvrHostOverlay.Vulkan is { } renderer)
+                context.AddToFlight(new DescriptorSetDeleter(renderer, new DescriptorSet((ulong)value.TextureId)));
             if (value.Texture != null)
             {
                 value.Texture.DeferDeleteResource(context);
@@ -157,9 +158,9 @@ internal sealed unsafe class PvrVulkanDriver : PvrImGuiDriver
         }
     }
 
-    private sealed class DescriptorSetDeleter(DescriptorSet set) : IPvrVulkanDeletable
+    private sealed class DescriptorSetDeleter(IPvrVulkanOverlayRenderer renderer, DescriptorSet set) : IPvrVulkanDeletable
     {
-        public void Dispose() => PvrImGuiVulkan.RemoveTexture(set);
+        public void Dispose() => renderer.RemoveTexture(set);
     }
 
     private struct VkTexture(PvrVulkanTexture texture, nint textureId = 0)

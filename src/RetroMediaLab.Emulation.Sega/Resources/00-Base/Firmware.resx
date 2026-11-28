@@ -8,4 +8,6 @@
   <data name="Emulation.Firmware.segaemu.12"><value>32X_G_BIOS.BIN (68000)</value></data>
   <data name="Emulation.Firmware.segaemu.13"><value>32X_M_BIOS.BIN (SH-2 M)</value></data>
   <data name="Emulation.Firmware.segaemu.14"><value>32X_S_BIOS.BIN (SH-2 S)</value></data>
+  <data name="Emulation.Firmware.segaemu.DreamcastBoot"><value>dc/dc_boot.bin (Dreamcast BIOS)</value></data>
+  <data name="Emulation.Firmware.segaemu.DreamcastFlash"><value>dc/dc_flash.bin (Dreamcast Flash ROM)</value></data>
 </root>

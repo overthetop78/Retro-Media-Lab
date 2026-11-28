@@ -2,8 +2,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Memory;
 using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Chips.Dreamcast.Holly;
 using static RetroMediaLab.Chips.Dreamcast.Holly.HollySystemBus;
 using static RetroMediaLab.Chips.Dreamcast.Holly.HollyInterruptId;
@@ -33,7 +35,7 @@ internal static unsafe partial class AicaInterface
     internal static partial uint GetRtcNow()
     {
         const int epoch = (20 * 365 + 5) * 24 * 60 * 60;
-        if (Sh4Configuration.GgpoEnabled)
+        if (DreamcastSettings.Network.GgpoEnabled)
             return epoch;
 
         long rawTime = NativeTime(null);
@@ -160,7 +162,9 @@ internal static unsafe partial class AicaInterface
     private static int DreamcastSecond(int tag, int cycles, int jitter, nint argument)
     {
         _realTimeClock++;
+#if DC_PROFILER
         Sh4DreamcastProfiler.Periodical();
+#endif
 #if !SH4_DYNAREC_NONE
         Sh4RecompilerDriver.Current.BlockManager.PeriodicalOneSecond();
 #endif
@@ -379,7 +383,7 @@ internal static unsafe partial class AicaInterface
 
     private static void WriteSbStag(uint address, uint data, uint stag, HollyInterruptId invalidAddressInterrupt, string logTag)
     {
-        ref uint stagReg = ref RawRegisters[(stag - SB_BASE) / 4];
+        ref uint stagReg = ref Registers.Registers[(int)((stag - SB_BASE) / 4)];
         stagReg = data & 0x1FFFFFE0;
 
         if (!CheckStag(data))
@@ -391,7 +395,7 @@ internal static unsafe partial class AicaInterface
 
     private static void WriteSbStar(uint address, uint data, uint star, HollyInterruptId invalidAddressInterrupt, string logTag)
     {
-        ref uint starReg = ref RawRegisters[(star - SB_BASE) / 4];
+        ref uint starReg = ref Registers.Registers[(int)((star - SB_BASE) / 4)];
         starReg = data & 0x1FFFFFE0;
 
         if (!CheckStar(data))
@@ -415,25 +419,25 @@ internal static unsafe partial class AicaInterface
     internal static partial void SbInit()
     {
         Registers.SetHandlers(SB_ADST_addr, ReadSbAdst, WriteSbAdst);
-        Registers.SetWriteHandler(SB_ADSTAR_addr, (a, d) => WriteSbStar(a, d, SB_ADSTAR_addr, AicaInvalidAddress, AicaTag));
-        Registers.SetWriteHandler(SB_ADSTAG_addr, (a, d) => WriteSbStag(a, d, SB_ADSTAG_addr, AicaInvalidAddress, AicaTag));
+        Registers.SetWriteHandler<uint>(SB_ADSTAR_addr, (a, d) => WriteSbStar(a, d, SB_ADSTAR_addr, AicaInvalidAddress, AicaTag));
+        Registers.SetWriteHandler<uint>(SB_ADSTAG_addr, (a, d) => WriteSbStag(a, d, SB_ADSTAG_addr, AicaInvalidAddress, AicaTag));
 
-        Registers.SetWriteHandler(SB_E1ST_addr, (a, d) => WriteDmaStart(a, d, SB_E1EN_addr, SB_E1ST_addr, SB_E1STAR_addr,
+        Registers.SetWriteHandler<uint>(SB_E1ST_addr, (a, d) => WriteDmaStart(a, d, SB_E1EN_addr, SB_E1ST_addr, SB_E1STAR_addr,
             SB_E1STAG_addr, SB_E1LEN_addr, SB_E1DIR_addr, ExtDma1, Ext1InvalidAddress, Ext1Overrun, Ext1Tag));
-        Registers.SetWriteHandler(SB_E1STAR_addr, (a, d) => WriteSbStar(a, d, SB_E1STAR_addr, Ext1InvalidAddress, Ext1Tag));
-        Registers.SetWriteHandler(SB_E1STAG_addr, (a, d) => WriteSbStag(a, d, SB_E1STAG_addr, Ext1InvalidAddress, Ext1Tag));
+        Registers.SetWriteHandler<uint>(SB_E1STAR_addr, (a, d) => WriteSbStar(a, d, SB_E1STAR_addr, Ext1InvalidAddress, Ext1Tag));
+        Registers.SetWriteHandler<uint>(SB_E1STAG_addr, (a, d) => WriteSbStag(a, d, SB_E1STAG_addr, Ext1InvalidAddress, Ext1Tag));
 
-        Registers.SetWriteHandler(SB_E2ST_addr, (a, d) => WriteDmaStart(a, d, SB_E2EN_addr, SB_E2ST_addr, SB_E2STAR_addr,
+        Registers.SetWriteHandler<uint>(SB_E2ST_addr, (a, d) => WriteDmaStart(a, d, SB_E2EN_addr, SB_E2ST_addr, SB_E2STAR_addr,
             SB_E2STAG_addr, SB_E2LEN_addr, SB_E2DIR_addr, ExtDma2, Ext2InvalidAddress, Ext2Overrun, Ext2Tag));
-        Registers.SetWriteHandler(SB_E2STAR_addr, (a, d) => WriteSbStar(a, d, SB_E2STAR_addr, Ext2InvalidAddress, Ext2Tag));
-        Registers.SetWriteHandler(SB_E2STAG_addr, (a, d) => WriteSbStag(a, d, SB_E2STAG_addr, Ext2InvalidAddress, Ext2Tag));
+        Registers.SetWriteHandler<uint>(SB_E2STAR_addr, (a, d) => WriteSbStar(a, d, SB_E2STAR_addr, Ext2InvalidAddress, Ext2Tag));
+        Registers.SetWriteHandler<uint>(SB_E2STAG_addr, (a, d) => WriteSbStag(a, d, SB_E2STAG_addr, Ext2InvalidAddress, Ext2Tag));
 
-        Registers.SetWriteHandler(SB_DDST_addr, (a, d) => WriteDmaStart(a, d, SB_DDEN_addr, SB_DDST_addr, SB_DDSTAR_addr,
+        Registers.SetWriteHandler<uint>(SB_DDST_addr, (a, d) => WriteDmaStart(a, d, SB_DDEN_addr, SB_DDST_addr, SB_DDSTAR_addr,
             SB_DDSTAG_addr, SB_DDLEN_addr, SB_DDDIR_addr, DevDma, DevInvalidAddress, DevOverrun, DdevTag));
-        Registers.SetWriteHandler(SB_DDSTAR_addr, (a, d) => WriteSbStar(a, d, SB_DDSTAR_addr, DevInvalidAddress, DdevTag));
-        Registers.SetWriteHandler(SB_DDSTAG_addr, (a, d) => WriteSbStag(a, d, SB_DDSTAG_addr, DevInvalidAddress, DdevTag));
+        Registers.SetWriteHandler<uint>(SB_DDSTAR_addr, (a, d) => WriteSbStar(a, d, SB_DDSTAR_addr, DevInvalidAddress, DdevTag));
+        Registers.SetWriteHandler<uint>(SB_DDSTAG_addr, (a, d) => WriteSbStag(a, d, SB_DDSTAG_addr, DevInvalidAddress, DdevTag));
 
-        Registers.SetWriteOnly(SB_G2APRO_addr, WriteSbG2Apro);
+        Registers.SetWriteOnly<uint>(SB_G2APRO_addr, WriteSbG2Apro);
         _dmaSchedulerId = Sh4DreamcastRuntime.Scheduler.Register(0, DmaEndScheduled);
     }
 

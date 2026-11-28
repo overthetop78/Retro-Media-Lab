@@ -503,6 +503,7 @@ internal sealed partial class Sh4AddressSpace
 
     private void InitializeMemoryMappedRegisters()
     {
+        Interrupts.AttachRegisters(InterruptRegisters, CacheRegisters);
         BusStateRegisters.Initialize();
         CacheRegisters.Initialize();
         ClockRegisters.Initialize();

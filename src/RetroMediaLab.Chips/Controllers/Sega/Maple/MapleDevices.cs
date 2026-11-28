@@ -8,6 +8,8 @@ using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDevices;
 using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType;
 
+using RetroMediaLab.Chips.Dreamcast;
+
 namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
 
 internal static partial class MapleDevices
@@ -318,7 +320,7 @@ internal partial class MapleSegaVmu : MapleBase
         bool decoded = false;
         try
         {
-            decodedSize = compressed.ReadAtLeast(FlashData, FlashData.Length, throwIfEndOfStream: false);
+            decodedSize = compressed.ReadAtLeast(FlashData, FlashData.Length, false);
             decoded = compressed.ReadByte() == -1;
         }
         catch (Exception error) when (error is IOException or InvalidDataException)
@@ -347,7 +349,7 @@ internal partial class MapleSegaVmu : MapleBase
                 int count = 0;
                 try
                 {
-                    count = input.ReadAtLeast(FlashData, FlashData.Length, throwIfEndOfStream: false);
+                    count = input.ReadAtLeast(FlashData, FlashData.Length, false);
                 }
                 catch (IOException)
                 {
@@ -755,6 +757,8 @@ internal sealed class MapleMicrophone : MapleBase
                         W32(MFID_4_Mic);
                         Span<byte> data = stackalloc byte[240 * 2];
                         uint samples = MapleAudioRecording.Record(data, 240);
+                        if ((samples & 1) != 0)
+                            data.Slice((int)(samples * 2), 2).Clear();
                         W8((_sampling ? 4u : 0u) | (_eightKhz ? 1u : 0u));
                         W8(_gain);
                         W8(0);
@@ -929,10 +933,10 @@ internal sealed class MapleKeyboard : MapleBase
                 W8((byte)MapleSettings.Input.KeyboardLanguage);
                 switch (MapleSettings.Input.KeyboardLanguage)
                 {
-                    case MapleKeyboardLayout.Jp:
+                    case DreamcastKeyboardLayout.Jp:
                         W8(2);
                         break;
-                    case MapleKeyboardLayout.Us:
+                    case DreamcastKeyboardLayout.Us:
                         W8(5);
                         break;
                     default:

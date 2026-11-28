@@ -1,6 +1,7 @@
 using Silk.NET.Vulkan;
+using Semaphore = Silk.NET.Vulkan.Semaphore;
 using Silk.NET.Vulkan.Extensions.KHR;
-using RenderPass = Silk.NET.Vulkan.RenderPass;
+using VkRenderPass = Silk.NET.Vulkan.RenderPass;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 
@@ -45,7 +46,7 @@ internal sealed unsafe partial class PvrVulkanContext : PvrGraphicsContext, IPvr
     internal PhysicalDevice GetPhysicalDevice() => _physicalDevice;
     internal PvrVulkanDevice GetDevice() => _device!;
     internal PipelineCache GetPipelineCache() => _pipelineCache!.Handle;
-    internal RenderPass GetRenderPass() => _renderPass!.Handle;
+    internal VkRenderPass GetRenderPass() => _renderPass!.Handle;
     internal CommandBuffer GetCurrentCommandBuffer() => _commandBuffers[GetCurrentImageIndex()].Handle;
     internal DescriptorPool GetDescriptorPool() => _descriptorPool!.Handle;
     internal Extent2D GetViewPort() => new((uint)PvrRuntime.DisplayWidth, (uint)PvrRuntime.DisplayHeight);
@@ -155,7 +156,7 @@ internal sealed unsafe partial class PvrVulkanContext : PvrGraphicsContext, IPvr
     private Queue _graphicsQueue;
     private Queue _presentQueue;
     private PvrVulkanOwned<DescriptorPool>? _descriptorPool;
-    private PvrVulkanOwned<RenderPass>? _renderPass;
+    private PvrVulkanOwned<VkRenderPass>? _renderPass;
     private Format _depthFormat = Format.Undefined;
     private readonly List<PvrVulkanOwned<CommandPool>> _commandPools = [];
     private readonly List<PvrVulkanOwned<CommandBuffer>> _commandBuffers = [];

@@ -1,4 +1,4 @@
-using RenderPass = Silk.NET.Vulkan.RenderPass;
+using VkRenderPass = Silk.NET.Vulkan.RenderPass;
 using Silk.NET.Vulkan;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
@@ -108,7 +108,7 @@ internal sealed unsafe partial class PvrVulkanQuadPipeline
         }
     }
 
-    internal void Init(PvrVulkanShaders shaderManager, RenderPass renderPass, int subpass)
+    internal void Init(PvrVulkanShaders shaderManager, VkRenderPass renderPass, int subpass)
     {
         _shaderManager = shaderManager;
         var device = GetContext().GetDevice();

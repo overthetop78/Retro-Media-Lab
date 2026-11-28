@@ -340,7 +340,7 @@ internal partial class Sh4Interpreter
         int n = GetN(opcode);
         if (!context.Fpscr.Pr)
         {
-            context.FloatingRegisters[n] = 1.f / MathF.Sqrt(context.FloatingRegisters[n]);
+            context.FloatingRegisters[n] = 1f / MathF.Sqrt(context.FloatingRegisters[n]);
             context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
         }
         else

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Dreamcast.Holly;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -89,11 +91,11 @@ internal static partial class PvrRenderer
             }
             else
             {
-                PvrRuntime.SetDefaultRoundingMode();
+                Sh4Context.SetDefaultRoundingMode();
                 while (_queue.Count != 0)
                     WaitAndExecute();
                 Execute(message);
-                PvrRuntime.RestoreHostRoundingMode();
+                Sh4DreamcastRuntime.Context.RestoreHostRoundingMode();
             }
         }
 
@@ -123,7 +125,9 @@ internal static partial class PvrRenderer
 
         private Message Dequeue(int timeoutMs = -1)
         {
+#if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
+#endif
 
             var message = new Message(MessageType.NoMessage, default);
             while (true)
@@ -171,7 +175,9 @@ internal static partial class PvrRenderer
 
         private static void Render()
         {
+#if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
+#endif
 
             TaContext? context = PowerVr2Ta.DequeueRender();
             if (context is null)
@@ -179,11 +185,13 @@ internal static partial class PvrRenderer
 
             PowerVr2Ta.SetTileClipping(context.Rend);
             PvrTransformMatrix.GetScaledFramebufferSize(context.Rend, out int width, out int height);
-            context.Rend.FramebufferWidth = width;
-            context.Rend.FramebufferHeight = height;
+            context.Rend.FramebufferWidth = (uint)width;
+            context.Rend.FramebufferHeight = (uint)height;
             bool renderToScreen = !context.Rend.IsRtt && !PvrConfiguration.EmulateFramebuffer;
             {
+#if FC_PROFILER
                 using var processProfile = PvrRuntime.Profiler.Scope("Renderer::Process");
+#endif
                 try
                 {
                     Backend!.Process(context);
@@ -201,7 +209,9 @@ internal static partial class PvrRenderer
                 RenderEnd.Set();
             AllowRollback();
             {
+#if FC_PROFILER
                 using var renderProfile = PvrRuntime.Profiler.Scope("Renderer::Render");
+#endif
                 try
                 {
                     Backend!.Render();
@@ -225,18 +235,22 @@ internal static partial class PvrRenderer
 
         private static void RenderFramebuffer(in PvrFramebufferInfo configuration)
         {
+#if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
+#endif
             Backend!.RenderFramebuffer(configuration);
         }
 
         private static void Present()
         {
+#if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
+#endif
 
             if (Backend!.Present())
             {
                 _presented = true;
-                if (!PvrConfiguration.ThreadedRendering && !PvrConfiguration.VblankPacing && !PvrRuntime.Ggpo.Active)
+                if (!PvrConfiguration.ThreadedRendering && !PvrConfiguration.VblankPacing && !RetroMediaLab.Chips.Dreamcast.Ggpo.Active())
                     PvrRuntime.Sh4Executor.Stop();
             }
         }
@@ -246,7 +260,9 @@ internal static partial class PvrRenderer
 
     internal static partial bool SingleFrame(in bool enabled)
     {
+#if FC_PROFILER
         using var profile = PvrRuntime.Profiler.Scope();
+#endif
 
         int timeout = PvrRegisters.SPG_CONTROL.IsPAL() ? 23 : 20;
         _presented = false;
@@ -519,7 +535,7 @@ internal static partial class PvrRenderer
             }
             else
                 context.Rend.ClearFramebuffer = false;
-            PvrRuntime.Ggpo.EndOfFrame();
+            RetroMediaLab.Chips.Dreamcast.Ggpo.EndOfFrame();
             IntervalDetector.Render();
             if (!PvrConfiguration.EmulateFramebuffer)
                 context.Rend.SwapInterval = IntervalDetector.SwapInterval();
@@ -539,17 +555,17 @@ internal static partial class PvrRenderer
 
     internal static partial int EndRender(int tag, int cycles, int jitter, nint argument)
     {
-        if (PvrRuntime.Platform.IsNaomi2())
+        if (PvrRuntime.Platform.IsNaomi2)
         {
-            PvrRuntime.RaiseInterruptBothClx(HollyInterrupt.RenderDone);
-            PvrRuntime.RaiseInterruptBothClx(HollyInterrupt.RenderDoneIsp);
-            PvrRuntime.RaiseInterruptBothClx(HollyInterrupt.RenderDoneVd);
+            HollyInterruptController.RaiseInterruptBothClx(HollyInterruptId.RenderDone);
+            HollyInterruptController.RaiseInterruptBothClx(HollyInterruptId.RenderDoneIsp);
+            HollyInterruptController.RaiseInterruptBothClx(HollyInterruptId.RenderDoneVd);
         }
         else
         {
-            PvrRuntime.RaiseInterrupt(HollyInterrupt.RenderDone);
-            PvrRuntime.RaiseInterrupt(HollyInterrupt.RenderDoneIsp);
-            PvrRuntime.RaiseInterrupt(HollyInterrupt.RenderDoneVd);
+            HollyInterruptController.RaiseInterrupt(HollyInterruptId.RenderDone);
+            HollyInterruptController.RaiseInterrupt(HollyInterruptId.RenderDoneIsp);
+            HollyInterruptController.RaiseInterrupt(HollyInterruptId.RenderDoneVd);
         }
         if (_renderPending && PvrConfiguration.ThreadedRendering)
             RenderEnd.Wait();

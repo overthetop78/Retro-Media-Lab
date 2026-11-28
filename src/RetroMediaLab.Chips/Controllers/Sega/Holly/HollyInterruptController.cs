@@ -227,36 +227,36 @@ internal static class HollyInterruptController
     {
         if (hard)
         {
-            Registers.SetWriteHandler(SB_ISTEXT_addr, WriteSbIstext);
-            Registers.SetWriteHandler(SB_ISTERR_addr, WriteSbIsterr);
+            Registers.SetWriteHandler<uint>(SB_ISTEXT_addr, WriteSbIstext);
+            Registers.SetWriteHandler<uint>(SB_ISTERR_addr, WriteSbIsterr);
 
             if (Sh4DreamcastRuntime.Platform.IsNaomi2)
             {
                 Registers.SetHandlers(SB_ISTNRM_addr, static address => ReadSbIstnrm(address, true),
                     static (address, data) => WriteSbIstnrm(address, data, true));
-                Registers.SetWriteHandler(SB_IML6NRM_addr, static (address, data) => WriteSbIML6NRM(address, data, true));
-                Registers.SetWriteHandler(SB_IML4NRM_addr, static (address, data) => WriteSbIML4NRM(address, data, true));
-                Registers.SetWriteHandler(SB_IML2NRM_addr, static (address, data) => WriteSbIML2NRM(address, data, true));
-                Registers.SetWriteHandler(SB_IML6EXT_addr, static (address, data) => WriteSbIML6EXT(address, data, true));
-                Registers.SetWriteHandler(SB_IML4EXT_addr, static (address, data) => WriteSbIML4EXT(address, data, true));
-                Registers.SetWriteHandler(SB_IML2EXT_addr, static (address, data) => WriteSbIML2EXT(address, data, true));
-                Registers.SetWriteHandler(SB_IML6ERR_addr, static (address, data) => WriteSbIML6ERR(address, data, true));
-                Registers.SetWriteHandler(SB_IML4ERR_addr, static (address, data) => WriteSbIML4ERR(address, data, true));
-                Registers.SetWriteHandler(SB_IML2ERR_addr, static (address, data) => WriteSbIML2ERR(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML6NRM_addr, static (address, data) => WriteSbIML6NRM(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML4NRM_addr, static (address, data) => WriteSbIML4NRM(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML2NRM_addr, static (address, data) => WriteSbIML2NRM(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML6EXT_addr, static (address, data) => WriteSbIML6EXT(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML4EXT_addr, static (address, data) => WriteSbIML4EXT(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML2EXT_addr, static (address, data) => WriteSbIML2EXT(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML6ERR_addr, static (address, data) => WriteSbIML6ERR(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML4ERR_addr, static (address, data) => WriteSbIML4ERR(address, data, true));
+                Registers.SetWriteHandler<uint>(SB_IML2ERR_addr, static (address, data) => WriteSbIML2ERR(address, data, true));
             }
             else
             {
                 Registers.SetHandlers(SB_ISTNRM_addr, static address => ReadSbIstnrm(address, false),
                     static (address, data) => WriteSbIstnrm(address, data, false));
-                Registers.SetWriteHandler(SB_IML6NRM_addr, static (address, data) => WriteSbIML6NRM(address, data, false));
-                Registers.SetWriteHandler(SB_IML4NRM_addr, static (address, data) => WriteSbIML4NRM(address, data, false));
-                Registers.SetWriteHandler(SB_IML2NRM_addr, static (address, data) => WriteSbIML2NRM(address, data, false));
-                Registers.SetWriteHandler(SB_IML6EXT_addr, static (address, data) => WriteSbIML6EXT(address, data, false));
-                Registers.SetWriteHandler(SB_IML4EXT_addr, static (address, data) => WriteSbIML4EXT(address, data, false));
-                Registers.SetWriteHandler(SB_IML2EXT_addr, static (address, data) => WriteSbIML2EXT(address, data, false));
-                Registers.SetWriteHandler(SB_IML6ERR_addr, static (address, data) => WriteSbIML6ERR(address, data, false));
-                Registers.SetWriteHandler(SB_IML4ERR_addr, static (address, data) => WriteSbIML4ERR(address, data, false));
-                Registers.SetWriteHandler(SB_IML2ERR_addr, static (address, data) => WriteSbIML2ERR(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML6NRM_addr, static (address, data) => WriteSbIML6NRM(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML4NRM_addr, static (address, data) => WriteSbIML4NRM(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML2NRM_addr, static (address, data) => WriteSbIML2NRM(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML6EXT_addr, static (address, data) => WriteSbIML6EXT(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML4EXT_addr, static (address, data) => WriteSbIML4EXT(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML2EXT_addr, static (address, data) => WriteSbIML2EXT(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML6ERR_addr, static (address, data) => WriteSbIML6ERR(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML4ERR_addr, static (address, data) => WriteSbIML4ERR(address, data, false));
+                Registers.SetWriteHandler<uint>(SB_IML2ERR_addr, static (address, data) => WriteSbIML2ERR(address, data, false));
             }
         }
     }

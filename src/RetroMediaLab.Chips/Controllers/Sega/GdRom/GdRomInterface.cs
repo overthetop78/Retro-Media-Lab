@@ -267,6 +267,14 @@ internal static unsafe partial class GdRomInterface
         _sectorNumber.DiscFormat = (uint)_discType >> 4;
     }
 
+    internal static void SetDiscSwapBusy()
+    {
+        SenseAsc = 4;
+        SenseAscq = 1;
+        SenseKey = 2;
+        _sectorNumber.Status = GD_BUSY;
+    }
+
     private static void ResetDrive()
     {
         SetDisc();
@@ -1120,8 +1128,8 @@ internal static unsafe partial class GdRomInterface
     {
         if (hard)
         {
-            Registers.SetWriteHandler(SB_GDST_addr, StartDma);
-            Registers.SetWriteHandler(SB_GDEN_addr, EnableDma);
+            Registers.SetWriteHandler<uint>(SB_GDST_addr, StartDma);
+            Registers.SetWriteHandler<uint>(SB_GDEN_addr, EnableDma);
             _hardware = default;
             fixed (DriveHardwareInfo* hardware = &_hardware)
             {

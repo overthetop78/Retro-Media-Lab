@@ -1,132 +1,172 @@
 using System.IO;
-using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
-using RetroMediaLab.MediaEngine.Images.Reading.Optical;
-using SegaEmuFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 
 internal sealed partial class ManagedCore
 {
-    private DreamcastMachine? _dreamcast;
-    private GdRomDisc? _dreamcastDisc;
-    private readonly DreamcastMapleController?[] _dreamcastControllers = new DreamcastMapleController?[4];
+    private DreamcastEmulator? _dreamcast;
+    private DreamcastVideoOutput? _dreamcastVideo;
+    private static int _dreamcastInUse;
+    private int _dreamcastAudioSamples;
+    private nint _dreamcastFaultHandler;
+
+    internal bool DreamcastUseDynarec { get; set; } = true;
 
     private bool IsDreamcast => _configuration?.Model == ModelConstants.Dreamcast;
 
     private static bool IsDreamcastDisc(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".gdi" or ".cue" or ".chd";
 
+    private string? DreamcastDiscPath => !_ejected && _diskIndex >= 0 ? _disks[_diskIndex] : null;
+
     private void StartDreamcast()
     {
-        DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory);
-        GdRomDisc? disc = null;
+        if (Interlocked.CompareExchange(ref _dreamcastInUse, 1, 0) != 0)
+            throw new InvalidOperationException(ErrorMessages.CoreNotInitialized());
+
+        bool ready = false;
         try
         {
-            if (!_ejected && _diskIndex >= 0)
-                disc = OpenDreamcastDisc(_disks[_diskIndex]);
-
-            byte[] flash = ReadDreamcastFirmware(SegaEmuFirmware.DreamcastFlashRom);
-            byte[] boot = ReadDreamcastFirmware(SegaEmuFirmware.DreamcastBootRom);
-            DreamcastMachine machine;
-            if (boot.Length != 0)
-            {
-                machine = new DreamcastMachine(boot, flash);
-                machine.MountDisc(disc);
-            }
-            else if (disc is not null)
-            {
-                machine = DreamcastMachine.CreateWithBootstrapFirmwareAsync(disc, flash, cancellationToken: _lifetime.Token)
-                    .GetAwaiter().GetResult();
-            }
-            else
-            {
-                throw new FileNotFoundException(ErrorMessages.ContentRefused(), SegaEmuFirmware.DreamcastBootRom);
-            }
-
-            DisposeDreamcast();
-            for (int port = 0; port < _dreamcastControllers.Length; port++)
-            {
-                PeripheralCategory? controller = _configuration?.Controllers?.ElementAtOrDefault(port);
-                _dreamcastControllers[port] = controller is PeripheralCategory.SegaDreamcastController ||
-                    port == 0 && (controller is null or PeripheralCategory.Automatic)
-                    ? new DreamcastMapleController() : null;
-                machine.AttachController(port, _dreamcastControllers[port]);
-            }
+            DreamcastEmulator machine = DreamcastEmulator.Instance;
             _dreamcast = machine;
-            _dreamcastDisc = disc;
-            disc = null;
+            DreamcastOptions.DCNetServer.Configure(GetOption("dcnet_server"));
+            DreamcastOptions.EmulateBba.Configure(GetOption("emulate_bba") is "enabled" or "True");
+            ModemBbaNetwork.Configure(() => new DcNetService(machine.SetNetworkState, DreamcastOptions.DCNetServer.Value), null);
+            DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory);
+            DreamcastOptions.DynarecEnabled.Configure(DreamcastUseDynarec);
+            DreamcastOptions.ThreadedRendering.Configure(false);
+            DreamcastOptions.VblankPacing.Configure(true);
+            DreamcastHost.RequestShutdown = _lifetime.Cancel;
+            AicaAudioOutput.Bind(CollectDreamcastAudio);
+            _dreamcast.LoadGame(DreamcastDiscPath);
+            if (OperatingSystem.IsWindows() && DreamcastUseDynarec)
+                _dreamcastFaultHandler = Sh4WindowsFaultHandler.InstallForEmbeddedMachine();
+            _dreamcastVideo = new DreamcastVideoOutput();
+            _dreamcastVideo.Initialize();
+            _dreamcast.Start();
+            ready = true;
         }
-        finally { disc?.Dispose(); }
+        finally
+        {
+            if (!ready)
+                DisposeDreamcast();
+        }
     }
 
-    private byte[] ReadDreamcastFirmware(string fileName)
+    private void ResetDreamcast(bool hard)
     {
-        string path = Path.Combine(_systemDirectory, fileName);
-        return File.Exists(path) ? File.ReadAllBytes(path) : [];
-    }
-
-    private GdRomDisc OpenDreamcastDisc(string path)
-    {
-        if (!IsDreamcastDisc(path))
-            throw new InvalidDataException(ErrorMessages.ContentRefused());
-        return GdRomDisc.OpenAsync(path, _lifetime.Token).GetAwaiter().GetResult();
+        DreamcastEmulator machine = _dreamcast!;
+        machine.Stop();
+        if (hard)
+        {
+            machine.UnloadGame();
+            machine.LoadGame(DreamcastDiscPath);
+        }
+        else
+        {
+            machine.Reset(false);
+            machine.RestartCpu();
+        }
+        LatestVideoFrame = null;
+        machine.Start();
     }
 
     private void ChangeDreamcastDisc(string? path)
     {
-        GdRomDisc? next = path is null ? null : OpenDreamcastDisc(path);
-        GdRomDisc? previous = _dreamcastDisc;
-        try
-        {
-            _dreamcast!.MountDisc(next);
-            _dreamcastDisc = next;
-            next = null;
-            previous?.Dispose();
-        }
-        finally { next?.Dispose(); }
+        if (path is null)
+            _dreamcast!.OpenGdRom();
+        else if (IsDreamcastDisc(path))
+            _dreamcast!.InsertGdRom(path);
+        else
+            throw new InvalidDataException(ErrorMessages.ContentRefused());
     }
 
     private void DisposeDreamcast()
     {
-        try { _dreamcast?.MountDisc(null); }
+        DreamcastEmulator? machine = _dreamcast;
+        if (machine is null)
+            return;
+        _dreamcast = null;
+        try
+        {
+            machine.Term();
+        }
         finally
         {
-            _dreamcast = null;
-            Array.Clear(_dreamcastControllers);
-            try { _dreamcastDisc?.Dispose(); }
-            finally { _dreamcastDisc = null; }
+            try
+            {
+                _dreamcastVideo?.Dispose();
+            }
+            finally
+            {
+                _dreamcastVideo = null;
+                DreamcastHost.RequestShutdown = null;
+                AicaAudioOutput.Bind(null);
+                try
+                {
+                    ModemBbaNetwork.Configure(null, null);
+                }
+                finally
+                {
+                    try
+                    {
+                        if (_dreamcastFaultHandler != 0)
+                            Sh4WindowsFaultHandler.UninstallForEmbeddedMachine(_dreamcastFaultHandler);
+                    }
+                    finally
+                    {
+                        _dreamcastFaultHandler = 0;
+                        Volatile.Write(ref _dreamcastInUse, 0);
+                    }
+                }
+            }
         }
     }
 
     private void PollDreamcastInput()
     {
         EmulationInputSnapshot input;
-        lock (_inputGate) input = _pendingInput;
-        for (int port = 0; port < _dreamcastControllers.Length; port++)
+        lock (_inputGate)
+            input = _pendingInput;
+        for (int port = 0; port < MapleConfiguration.InputState.Length; port++)
         {
-            if (_dreamcastControllers[port] is not { } pad)
-                continue;
             EmulationControllerState state = port < input.Controllers.Count
                 ? input.Controllers[port] : EmulationControllerState.Empty;
+            MapleInputState target = MapleConfiguration.InputState[port];
             uint buttons = state.Buttons;
-            pad.PressedButtons = (ushort)((buttons & 0xF8)
-                | ((buttons & 1) << 2) | ((buttons & 2) << 9)
-                | ((buttons & 0x100) >> 7) | (buttons & 0x200));
-            pad.AnalogX = (byte)((state.LeftX - short.MinValue) >> 8);
-            pad.AnalogY = (byte)((state.LeftY - short.MinValue) >> 8);
-            pad.LeftTrigger = (byte)(Math.Max(0, (int)state.LeftTrigger) >> 7);
-            pad.RightTrigger = (byte)(Math.Max(0, (int)state.RightTrigger) >> 7);
+            uint pressed = (buttons & 0xf8) | ((buttons & 1) << 2) | ((buttons & 2) << 9)
+                | ((buttons & 0x100) >> 7) | (buttons & 0x200);
+            target.Keys = ~pressed;
+            target.FullAxes[(int)PlainJoystickAxis.X1] = state.LeftX;
+            target.FullAxes[(int)PlainJoystickAxis.Y1] = state.LeftY;
+            target.HalfAxes[(int)PlainJoystickTrigger.L] = (ushort)(Math.Max(0, (int)state.LeftTrigger) * 2);
+            target.HalfAxes[(int)PlainJoystickTrigger.R] = (ushort)(Math.Max(0, (int)state.RightTrigger) * 2);
         }
     }
 
-    private void PublishDreamcastVideo(DreamcastMachine machine)
+    private int ExecuteDreamcastFrame(DreamcastEmulator machine)
     {
-        var (width, height) = machine.Video.FramebufferSize;
-        int pitch = width * sizeof(uint);
-        byte[] pixels = new byte[checked(pitch * height)];
-        machine.Video.CopyFramebuffer(MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()));
-        LatestVideoFrame = new(pixels, width, height, pitch, EmulationPixelFormat.Xrgb8888, 4f / 3f, _sequence, _timestamp);
+        PollDreamcastInput();
+        _dreamcastAudioSamples = 0;
+        machine.Render();
+        return _dreamcastAudioSamples / 2;
+    }
+
+    private void CollectDreamcastAudio(ReadOnlySpan<short> samples)
+    {
+        int sampleCount = Math.Min(samples.Length, _samples.Length - _dreamcastAudioSamples);
+        samples[..sampleCount].CopyTo(_samples.AsSpan(_dreamcastAudioSamples));
+        _dreamcastAudioSamples += sampleCount;
+    }
+
+    private void PublishDreamcastVideo()
+    {
+        if (_dreamcastVideo?.Capture(_sequence, _timestamp) is { } frame)
+            LatestVideoFrame = frame;
     }
 }

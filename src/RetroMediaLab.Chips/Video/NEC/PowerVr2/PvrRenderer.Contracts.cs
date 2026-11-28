@@ -77,7 +77,7 @@ internal static partial class PvrRenderer
     internal static partial bool Init();
     internal static partial void Term();
     internal static partial void Vblank();
-    internal static partial void StartRender();
+    internal static unsafe partial void StartRender();
     internal static partial int EndRender(int tag, int cycles, int jitter, nint argument);
     internal static partial void CancelEmulationWait();
     internal static partial bool SingleFrame(in bool enabled);

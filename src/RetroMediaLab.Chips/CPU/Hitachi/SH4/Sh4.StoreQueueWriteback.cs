@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -47,7 +48,8 @@ internal sealed unsafe partial class Sh4AddressSpace
 
     private void WriteTileAcceleratorStoreQueue(uint address, Sh4Context context)
     {
-        SystemBus.WriteTileAcceleratorStoreQueue(address, context.StoreQueues);
+        fixed (byte* queues = context.StoreQueues)
+            PvrMemory.TaWriteSq(address, (Sh4StoreQueueBuffer*)queues);
     }
 
     internal void SetStoreQueueWriteHandler()

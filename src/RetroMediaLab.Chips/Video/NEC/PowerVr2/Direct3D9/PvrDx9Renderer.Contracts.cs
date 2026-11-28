@@ -1,4 +1,5 @@
 using System;
+using RawRect = Vortice.RawRect;
 using SharpGen.Runtime;
 using Vortice.Direct3D9;
 using Vortice.Mathematics;
@@ -37,7 +38,7 @@ internal sealed class PvrDx9RenderStateCache
                 return Result.Ok;
             _renderState[(int)state] = value;
         }
-        return _device!.SetRenderState(state, value);
+        return PvrDx9ResourceCalls.TryInvoke(() => _device!.SetRenderState(state, unchecked((int)value)));
     }
 
     internal Result SetSamplerState(uint sampler, SamplerState type, uint value)
@@ -48,7 +49,7 @@ internal sealed class PvrDx9RenderStateCache
                 return Result.Ok;
             _sampler0State[(int)type] = value;
         }
-        return _device!.SetSamplerState(sampler, type, value);
+        return PvrDx9ResourceCalls.TryInvoke(() => _device!.SetSamplerState((int)sampler, type, unchecked((int)value)));
     }
 
     internal Result SetVertexShader(IDirect3DVertexShader9? shader)
@@ -75,7 +76,7 @@ internal sealed class PvrDx9RenderStateCache
                 return Result.Ok;
             _texture = texture;
         }
-        return _device!.SetTexture(stage, texture);
+        return PvrDx9ResourceCalls.TryInvoke(() => _device!.SetTexture((int)stage, texture));
     }
 }
 

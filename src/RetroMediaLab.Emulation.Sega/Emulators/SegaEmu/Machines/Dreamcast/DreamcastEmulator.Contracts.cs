@@ -1,3 +1,4 @@
+using System.IO;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -129,12 +130,44 @@ internal sealed partial class DreamcastEmulator
     internal void Run(Action action) => _runner.RunOnThread(action);
 }
 
-internal static partial class DreamcastHost
+internal static class DreamcastHost
 {
-    internal static partial void SaveSettings();
-    internal static partial int Init(string[] arguments);
-    internal static partial void Term();
-    internal static partial void Exit();
+    internal static Action? RequestShutdown { get; set; }
+    internal static IDreamcastArcadeDevices? ArcadeDevices { get; set; }
+    internal static Func<string, bool>? ResetCheats { get; set; }
+    internal static Action? BeginNetworkHandshake { get; set; }
+    internal static Action? EndNetworkHandshake { get; set; }
+    internal static Action? EndNetworkSession { get; set; }
+
+    internal static IDreamcastArcadeDevices RequireArcadeDevices() =>
+        ArcadeDevices ?? throw new NotSupportedException("Dreamcast arcade hardware is unavailable.");
+
+    internal static void Exit()
+    {
+        DreamcastEmulator.Instance.GetSh4Executor().Stop();
+        RequestShutdown?.Invoke();
+    }
+}
+
+internal unsafe interface IDreamcastArcadeDevices
+{
+    void WriteBoardId(ushort value);
+    ushort ReadBoardId();
+    Sh4PlatformSystem GetPlatform(string filename);
+    void LoadRom(string path, string filename, DreamcastLoadProgress? progress);
+    void LoadBios(string? path);
+    void ConfigureEeprom();
+    bool NetworkSupported { get; }
+    IDreamcastArcadeCartridge? Cartridge { get; }
+    void SerializeSystem(BinaryWriter writer);
+    void DeserializeSystem(BinaryReader reader, int version);
+    void SerializeCartridge(BinaryWriter writer);
+    void DeserializeCartridge(BinaryReader reader, int version);
+}
+
+internal unsafe interface IDreamcastArcadeCartridge
+{
+    byte* GetPointer(uint address, ref uint length);
 }
 
 internal static partial class DreamcastStateFiles

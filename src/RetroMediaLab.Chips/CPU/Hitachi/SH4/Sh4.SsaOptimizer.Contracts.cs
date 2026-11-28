@@ -19,7 +19,7 @@ internal sealed partial class Sh4SsaOptimizer(Sh4RuntimeBlockInfo block, Sh4Reco
     private readonly record struct RegisterValue(Sh4Register Register, uint Version) : IComparable<RegisterValue>
     {
         internal RegisterValue(Sh4ShilParameter operand, int index = 0)
-            : this(operand.Register + index, operand.GetVersion(index))
+            : this(operand.Register + index, (uint)operand.GetVersion(index))
         {
             Sh4HostRuntime.Verify(operand.IsRegister);
             Sh4HostRuntime.Verify(index >= 0 && index < operand.Count);

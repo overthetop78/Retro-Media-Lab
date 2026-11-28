@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -14,6 +16,84 @@ internal static unsafe class Sh4WindowsFaultHandler
 
     private static nint _vectoredHandler;
     private static delegate* unmanaged[Stdcall]<ExceptionPointers*, int> _previousExceptionHandler;
+    private static X64CodeBuffer? _embeddedFaultEntry;
+
+    internal static nint InstallForEmbeddedMachine()
+    {
+#if SH4_DYNAREC_NONE
+        return 0;
+#else
+        if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
+            throw new PlatformNotSupportedException();
+        Sh4CodeBuffer buffer = Sh4RecompilerDriver.Current.CodeBuffer;
+        nuint start = buffer.ToExecutable(buffer.WritableBase);
+        X64CodeBuffer entry = X64CodeBuffer.Create(BuildEmbeddedFaultEntry(start, start + Sh4CodeBuffer.FullSize));
+        bool installed = false;
+        try
+        {
+            var callback = (delegate* unmanaged[Stdcall]<ExceptionPointers*, int>)entry.DangerousGetHandle();
+            nint handler = AddVectoredExceptionHandler(1, callback);
+            if (handler == 0)
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            _embeddedFaultEntry = entry;
+            installed = true;
+            return handler;
+        }
+        finally
+        {
+            if (!installed)
+                entry.Dispose();
+        }
+#endif
+    }
+
+    internal static void UninstallForEmbeddedMachine(nint handler)
+    {
+        if (RemoveVectoredExceptionHandler(handler) == 0)
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        try
+        {
+            _embeddedFaultEntry?.Dispose();
+        }
+        finally
+        {
+            _embeddedFaultEntry = null;
+        }
+    }
+
+    private static byte[] BuildEmbeddedFaultEntry(nuint start, nuint end)
+    {
+        const X64Register exception = X64Register.Rcx;
+        const X64Register faultAddress = X64Register.Rax;
+        const X64Register bound = X64Register.Rdx;
+        const X64Width pointer = X64Width.Qword;
+        int instructionAddressOffset = (int)Marshal.OffsetOf<ExceptionRecord>(nameof(ExceptionRecord.ExceptionAddress));
+        var emitter = new X64Emitter();
+        emitter.Load(exception, 0, faultAddress, pointer);
+        emitter.Load(faultAddress, instructionAddressOffset, faultAddress, pointer);
+        emitter.MoveImmediate(unchecked((long)start), bound, pointer);
+        emitter.Binary(X64Arithmetic.Compare, bound, faultAddress, pointer);
+        int belowStart = emitter.ReserveShortJump(X64Condition.Carry);
+        emitter.MoveImmediate(unchecked((long)end), bound, pointer);
+        emitter.Binary(X64Arithmetic.Compare, bound, faultAddress, pointer);
+        int afterEnd = emitter.ReserveShortJump(X64Condition.NoCarry);
+        var callback = (delegate* unmanaged[Stdcall]<ExceptionPointers*, int>)&HandleEmbeddedFault;
+        emitter.MoveImmediate((long)(nint)callback, faultAddress, pointer);
+        emitter.JumpRegister(faultAddress);
+        emitter.PatchShortJump(belowStart, emitter.Position);
+        emitter.PatchShortJump(afterEnd, emitter.Position);
+        emitter.MoveImmediate(ContinueSearch, faultAddress, X64Width.Dword);
+        emitter.Return();
+        return emitter.ToArray();
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static int HandleEmbeddedFault(ExceptionPointers* exception)
+    {
+        if (exception->ExceptionRecord->Code != AccessViolation)
+            return ContinueSearch;
+        return TryHandleMemoryFault(exception, out _) ? ContinueExecution : ContinueSearch;
+    }
 
     private static string GetThreadName()
     {
@@ -106,34 +186,42 @@ internal static unsafe class Sh4WindowsFaultHandler
             return ContinueSearch;
         }
 
+        if (TryHandleMemoryFault(exception, out Sh4HostContext context))
+            return ContinueExecution;
+
         nuint address = exception->ExceptionRecord->Information[1];
-        if (Sh4MemoryWatch.WriteAccess(address))
-            return ContinueExecution;
-        if (Sh4BlockManager.HandleRamWriteAccess(address))
-            return ContinueExecution;
-        if (Sh4TextureCache.VramLockedWrite(address))
-            return ContinueExecution;
-#if !SH4_DYNAREC_NONE
-        if (Sh4RecompilerDriver.Current.AddressSpace.BlockManagerLockedWrite(address))
-            return ContinueExecution;
-#endif
-
-        Unsafe.SkipInit(out Sh4HostContext context);
-        ReadContext(exception, ref context);
-#if !SH4_DYNAREC_NONE
-        if (Sh4NativeBackend.Current!.Rewrite(ref context, address))
-        {
-            WriteContext(exception, ref context);
-            return ContinueExecution;
-        }
-#endif
-
         Trace.TraceError($"[GPF] Thread:{GetThreadName()} PC 0x{context.ProgramCounter:x} unhandled access to 0x{address:x}");
         if (_previousExceptionHandler != null)
             _previousExceptionHandler(exception);
 
         RaiseFailFastException(exception->ExceptionRecord, exception->ContextRecord, 0);
         return ContinueSearch;
+    }
+
+    private static bool TryHandleMemoryFault(ExceptionPointers* exception, out Sh4HostContext context)
+    {
+        Unsafe.SkipInit(out context);
+        nuint address = exception->ExceptionRecord->Information[1];
+        if (Sh4MemoryWatch.WriteAccess(address))
+            return true;
+        if (Sh4BlockManager.HandleRamWriteAccess(address))
+            return true;
+        if (PvrTextureCache.VramLockedWrite((byte*)address))
+            return true;
+#if !SH4_DYNAREC_NONE
+        if (Sh4RecompilerDriver.Current.AddressSpace.BlockManagerLockedWrite(address))
+            return true;
+#endif
+
+        ReadContext(exception, ref context);
+#if !SH4_DYNAREC_NONE
+        if (Sh4NativeBackend.Current is { } backend && backend.Rewrite(ref context, address))
+        {
+            WriteContext(exception, ref context);
+            return true;
+        }
+#endif
+        return false;
     }
 
     internal static void Install()

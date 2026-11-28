@@ -13,12 +13,17 @@ internal static class FirmwareConstants
     internal const string SaturnBiosFileName = global::RetroMediaLab.Emulation.Sega.Common.Machines.Common.Constants.FirmwareConstants.SaturnBiosFileName;
     internal const string SaturnSh1RomFileName = "saturn_sh1.bin";
     internal const string SaturnMpegRomFileName = "saturn_mpeg.bin";
+    internal const string DreamcastBootRom = "dc/dc_boot.bin";
+    internal const string DreamcastFlashRom = "dc/dc_flash.bin";
+    private static readonly IReadOnlySet<string> DreamcastMachines = new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Dreamcast };
     internal const string Sf7000Ipl = "sf7000.rom";
     internal const string MasterSystemAutoFile = "bios.sms";
     internal static IReadOnlyList<string> MasterSystemRegionalFiles { get; } = ["bios_U.sms", "bios_E.sms", "bios_J.sms"];
 
     internal static IReadOnlyList<FirmwareSlot> All { get; } =
     [
+        new("configuration.firmware.segaemu.dreamcast.boot", DreamcastBootRom, "Emulation.Firmware.segaemu.DreamcastBoot", false, DreamcastMachines),
+        new("configuration.firmware.segaemu.dreamcast.flash", DreamcastFlashRom, "Emulation.Firmware.segaemu.DreamcastFlash", false, DreamcastMachines),
         new("configuration.firmware.bluemsx.0", Sf7000Ipl, "Emulation.Firmware.bluemsx.0", true, new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Sf7000 }),
         new("configuration.firmware.segaemu.saturn", SaturnBiosFileName, "Emulation.Firmware.yabause.0", false, new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
         new("configuration.firmware.segaemu.saturn.sh1", SaturnSh1RomFileName, "Emulation.Firmware.SaturnSh1", false, new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),

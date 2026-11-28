@@ -20,7 +20,7 @@ internal sealed unsafe partial class PvrCustomTexture
             _texturesPath = PvrRuntime.GetTextureLoadPath(gameId);
             if (_texturesPath.Length != 0)
             {
-                _customTexturesAvailable = PvrRuntime.TextureStorage.Exists(_texturesPath);
+                _customTexturesAvailable = Directory.Exists(_texturesPath);
                 if (_customTexturesAvailable)
                     Trace.TraceInformation($"Found custom textures directory: {_texturesPath}");
             }
@@ -33,20 +33,21 @@ internal sealed unsafe partial class PvrCustomTexture
         internal override bool LoadMap()
         {
             _textureMap.Clear();
-            foreach (var item in PvrRuntime.TextureStorage.DirectoryTree(_texturesPath))
+            foreach (string path in Directory.EnumerateFiles(_texturesPath, "*", SearchOption.AllDirectories))
             {
-                string extension = PvrRuntime.GetFileExtension(item.Name);
+                string name = Path.GetFileName(path);
+                string extension = PvrRuntime.GetFileExtension(name);
                 if (extension != "jpg" && extension != "jpeg" && extension != "png")
                     continue;
-                int dotPosition = item.Name.LastIndexOf('.');
-                string basename = dotPosition < 0 ? item.Name : item.Name[..dotPosition];
+                int dotPosition = name.LastIndexOf('.');
+                string basename = dotPosition < 0 ? name : name[..dotPosition];
                 uint hash = ParseHexFileName(basename, out int length);
                 if (length < basename.Length)
                 {
                     Trace.TraceInformation($"Invalid hash {basename}");
                     continue;
                 }
-                _textureMap[hash] = item.Path;
+                _textureMap[hash] = path;
             }
             return _textureMap.Count != 0;
         }
@@ -75,12 +76,16 @@ internal sealed unsafe partial class PvrCustomTexture
             if (!_textureMap.TryGetValue(hash, out string? path))
                 return null;
 
-            using Stream? file = PvrRuntime.TextureStorage.OpenFile(path, "rb");
-            if (file is null)
+            try
+            {
+                using Stream file = File.OpenRead(path);
+                PvrTextureImageCodec.FlipVerticallyOnLoadThread(true);
+                return PvrTextureImageCodec.LoadFromFile(file, ref width, ref height, out _, 4);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
                 return null;
-
-            PvrTextureImageCodec.FlipVerticallyOnLoadThread(true);
-            return PvrTextureImageCodec.LoadFromFile(file, ref width, ref height, out _, 4);
+            }
         }
 
         internal override bool IsTextureReplaced(uint hash) => _textureMap.ContainsKey(hash);

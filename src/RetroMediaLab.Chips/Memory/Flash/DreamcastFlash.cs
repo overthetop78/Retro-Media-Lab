@@ -25,7 +25,7 @@ internal abstract partial class DreamcastMemoryChip
         try
         {
             Span<byte> data = Data[(int)WriteProtectSize..];
-            loaded = stream.ReadAtLeast(data, data.Length, throwIfEndOfStream: false) == data.Length;
+            loaded = stream.ReadAtLeast(data, data.Length, false) == data.Length;
         }
         finally
         {

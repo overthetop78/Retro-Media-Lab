@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Memory;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -114,7 +115,8 @@ internal sealed partial class Sh4AddressSpace
 
         SystemBus.InitializeArea0Map();
         InitializeArea1Map();
-        Elan.InitializeMemoryMap();
+        IPvrElan? elan = PvrElan.ForPlatform;
+        elan?.InitializeMemoryMap(this);
         InitializeArea3Map();
         InitializeArea4Map();
         InitializeArea5Map();
@@ -124,7 +126,7 @@ internal sealed partial class Sh4AddressSpace
         {
             SystemBus.MapArea0(i << 5);
             MapArea1(i << 5);
-            Elan.MapMemory(i << 5);
+            elan?.MapMemory(this, i << 5);
             MapArea3(i << 5);
             MapArea4(i << 5);
             MapArea5(i << 5);
@@ -176,6 +178,7 @@ internal sealed partial class Sh4AddressSpace
 
         if (destinationInMemory && sourceInMemory)
         {
+            PrepareManagedWrite((nuint)destinationPointer, size);
             NativeMemory.Copy(sourcePointer, destinationPointer, size);
         }
         else if (sourceInMemory)
@@ -196,6 +199,7 @@ internal sealed partial class Sh4AddressSpace
 
         if (destinationInMemory)
         {
+            PrepareManagedWrite((nuint)destinationPointer, size);
             NativeMemory.Copy(source, destinationPointer, size);
         }
         else
@@ -224,7 +228,7 @@ internal sealed partial class Sh4AddressSpace
 
     internal unsafe void WriteStoreQueueWithoutMmu(uint destination, ReadOnlySpan<byte> source)
     {
-        byte* destinationPointer = GetMemoryPointer(destination, Sh4ContextLayout.StoreQueueSize);
+        byte* destinationPointer = GetWritableMemoryPointer(destination, Sh4ContextLayout.StoreQueueSize);
         fixed (byte* sourcePointer = source)
         {
             if (destinationPointer != null)
@@ -237,6 +241,14 @@ internal sealed partial class Sh4AddressSpace
                     Write32WithoutMmu(destination + i, *(uint*)&sourcePointer[i]);
             }
         }
+    }
+
+    internal unsafe byte* GetWritableMemoryPointer(uint address, uint size)
+    {
+        byte* pointer = GetMemoryPointer(address, size);
+        if (pointer != null)
+            PrepareManagedWrite((nuint)pointer, size);
+        return pointer;
     }
 
     internal unsafe byte* GetMemoryPointer(uint address, uint size)

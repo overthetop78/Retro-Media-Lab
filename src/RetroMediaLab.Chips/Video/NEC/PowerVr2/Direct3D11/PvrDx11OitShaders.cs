@@ -1021,7 +1021,7 @@ void main(in MVPixel inpix)
     {
         using Blob? blob = CompileShader(source, function, "vs_5_0", defines);
         ID3D11VertexShader? shader = null;
-        if (blob != null && _device!.CreateVertexShader(blob.BufferPointer, blob.BufferSize, null, out shader).Failure)
+        if (blob != null && _device!.CreateVertexShader(blob, out shader).Failure)
             PvrRuntime.Log.Error("Vertex shader creation failed");
         return shader;
     }
@@ -1030,7 +1030,7 @@ void main(in MVPixel inpix)
     {
         using Blob? blob = CompileShader(source, function, "ps_5_0", defines);
         ID3D11PixelShader? shader = null;
-        if (blob != null && _device!.CreatePixelShader(blob.BufferPointer, blob.BufferSize, null, out shader).Failure)
+        if (blob != null && _device!.CreatePixelShader(blob, out shader).Failure)
             PvrRuntime.Log.Error("Pixel shader creation failed");
         return shader;
     }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using SharpGen.Runtime;
+using Vortice.D3DCompiler;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -34,14 +35,7 @@ internal sealed partial class PvrDx11Context
         }
         finally
         {
-            try
-            {
-                _compilerLibrary.Dispose();
-            }
-            finally
-            {
-                base.Dispose();
-            }
+            base.Dispose();
         }
     }
 
@@ -64,7 +58,7 @@ internal sealed partial class PvrDx11Context
                 if (factory6 is not null)
                 {
                     factory6.EnumAdapterByGpuPreference(0, GpuPreference.HighPerformance, out adapter);
-                    if (factory6.CheckFeatureSupport(Vortice.DXGI.Feature.PresentAllowTearing, out uint tearing).Success && tearing != 0)
+                    if (factory6.PresentAllowTearing)
                         _allowTearing = true;
                 }
             }
@@ -100,6 +94,30 @@ internal sealed partial class PvrDx11Context
         _adapterDescription = adapterDescription.Description;
         _adapterVersion = adapterDescription.Revision.ToString(CultureInfo.InvariantCulture);
         _vendorId = adapterDescription.VendorId;
+        if (Window != 0 && !CreateWindowSwapChain(selectedAdapter))
+            return false;
+
+        FeatureDataShaderCache cache = default;
+        if (Device.CheckFeatureSupport(Vortice.Direct3D11.Feature.ShaderCache, ref cache))
+        {
+            _hasShaderCache = (cache.SupportFlags & (uint)ShaderCacheSupportFlags.AutomaticDiskCache) != 0;
+            if (!_hasShaderCache)
+                Trace.TraceInformation("No system-provided shader cache");
+        }
+
+        ImGuiDriver = new PvrDx11Driver(Device, DeviceContext);
+        Resize();
+        _shaders.Init(Device, GetCompiler());
+        _overlay.Init(Device, DeviceContext, _shaders, _samplers);
+        bool success = CheckTextureSupport();
+        if (!success)
+            Term();
+        return success;
+    }
+
+    private bool CreateWindowSwapChain(IDXGIAdapter selectedAdapter)
+    {
+        Result result;
         using IDXGIFactory1 parentFactory = selectedAdapter.GetParent<IDXGIFactory1>();
         using IDXGIFactory2? factory2 = parentFactory.QueryInterfaceOrNull<IDXGIFactory2>();
 
@@ -115,7 +133,7 @@ internal sealed partial class PvrDx11Context
             if (_allowTearing)
                 description.Flags = SwapChainFlags.AllowTearing;
 
-            result = factory2.CreateSwapChainForHwnd(Device, Window, description, null, null, out _swapChain1);
+            result = factory2.CreateSwapChainForHwnd(Device, Window, description, out _swapChain1);
             if (result.Success)
                 _swapChain = _swapChain1!.QueryInterface<IDXGISwapChain>();
         }
@@ -150,22 +168,29 @@ internal sealed partial class PvrDx11Context
             return false;
         }
 
-        parentFactory.MakeWindowAssociation(Window, WindowAssociationFlags.IgnoreWindowChanges);
-        if (Device.CheckFeatureSupport(Vortice.Direct3D11.Feature.ShaderCache, out FeatureDataShaderCache cache).Success)
-        {
-            _hasShaderCache = (cache.SupportFlags & ShaderCacheSupportFlags.AutomaticDiskCache) != 0;
-            if (!_hasShaderCache)
-                Trace.TraceInformation("No system-provided shader cache");
-        }
+        parentFactory.MakeWindowAssociation(Window, WindowAssociationFlags.IgnoreAll);
+        return true;
+    }
 
-        ImGuiDriver = new PvrDx11Driver(Device, DeviceContext);
-        Resize();
-        _shaders.Init(Device, PvrDx11Native.D3DCompile);
-        _overlay.Init(Device, DeviceContext, _shaders, _samplers);
-        bool success = CheckTextureSupport();
-        if (!success)
-            Term();
-        return success;
+    private void ResizeOffscreen()
+    {
+        uint width = checked((uint)Math.Max(1, PvrRuntime.Display.Width));
+        uint height = checked((uint)Math.Max(1, PvrRuntime.Display.Height));
+        Texture2DDescription description = new()
+        {
+            Width = width, Height = height, MipLevels = 1, ArraySize = 1,
+            Format = Format.B8G8R8A8_UNorm, SampleDescription = new SampleDescription(1, 0),
+            Usage = ResourceUsage.Default, BindFlags = BindFlags.RenderTarget
+        };
+
+        Device.CreateTexture2D(description, out ID3D11Texture2D? texture).CheckError();
+        using (texture)
+        {
+            Device.CreateRenderTargetView(texture!, null, out ID3D11RenderTargetView? target).CheckError();
+            DeviceContext.OMSetRenderTargets(target, null);
+            _renderTargetView?.Dispose();
+            _renderTargetView = target;
+        }
     }
 
     private void Term()
@@ -216,7 +241,6 @@ internal sealed partial class PvrDx11Context
                             _deviceContext = null;
                             _device?.Dispose();
                             _device = null;
-                            _compiler = null;
                         }
                     }
                 }
@@ -229,6 +253,8 @@ internal sealed partial class PvrDx11Context
         if (!_frameRendered)
             return;
         _frameRendered = false;
+        if (Window == 0)
+            return;
         bool swapOnVSync = !PvrConfiguration.FastForwardMode && PvrConfiguration.VSync;
         Result result;
         if (_swapChain is null)
@@ -254,7 +280,7 @@ internal sealed partial class PvrDx11Context
         }
     }
 
-    internal void EndImGuiFrame()
+    internal void EndImGuiFrame(nint drawData)
     {
         if (_device is not null && _deviceContext is not null && _renderTargetView is not null)
         {
@@ -267,7 +293,8 @@ internal sealed partial class PvrDx11Context
                 if (PvrRenderer.Backend is not null)
                     PvrRenderer.Backend.RenderLastFrame();
             }
-            PvrImGuiDx11.RenderDrawData(PvrImGui.GetDrawData());
+            if (drawData != 0)
+                PvrHostOverlay.Direct3D11?.RenderDrawData(drawData);
         }
         _frameRendered = true;
     }
@@ -276,6 +303,11 @@ internal sealed partial class PvrDx11Context
     {
         if (_device is null)
             return;
+        if (Window == 0)
+        {
+            ResizeOffscreen();
+            return;
+        }
         if (_swapChain is not null)
         {
             DeviceContext.OMSetRenderTargets((ID3D11RenderTargetView?)null, null);
@@ -353,25 +385,13 @@ internal sealed partial class PvrDx11Context
         }
     }
 
-    internal PvrDx11ShaderCompiler GetCompiler()
-    {
-        if (_compiler is null)
-        {
-            if (!_compilerLibrary.Load("d3dcompiler_47.dll"))
-            {
-                if (!_compilerLibrary.Load("d3dcompiler_46.dll"))
-                {
-                    Trace.TraceWarning("Neither d3dcompiler_47.dll or d3dcompiler_46.dll can be loaded");
-                    return PvrDx11Native.D3DCompile;
-                }
-            }
+    internal PvrDx11ShaderCompiler GetCompiler() => CompileShader;
 
-            _compiler = _compilerLibrary.GetFunction<PvrDx11ShaderCompiler>("D3DCompile");
-            if (_compiler is null)
-                _compiler = PvrDx11Native.D3DCompile;
-        }
-        return _compiler;
-    }
+    private static unsafe Result CompileShader(nint sourceData, nuint sourceSize, string? sourceName,
+        ShaderMacro[]? defines, Include include, string entryPoint, string target,
+        ShaderFlags flags1, EffectFlags flags2, out Blob? code, out Blob? errorMessages) =>
+        Compiler.Compile((void*)sourceData, sourceSize, sourceName!, defines!, include, entryPoint, target,
+            flags1, flags2, out code, out errorMessages);
 
     private bool CheckTextureSupport()
     {
@@ -388,7 +408,7 @@ internal sealed partial class PvrDx11Context
         for (int i = 0; i < formats.Length; i++)
         {
             _supportedTextureFormats[(int)types[i]] = false;
-            Device.CheckFormatSupport(formats[i], out FormatSupport support);
+            FormatSupport support = Device.CheckFormatSupport(formats[i]);
             const FormatSupport required = FormatSupport.Texture2D | FormatSupport.ShaderSample;
             if ((support & required) != required)
             {

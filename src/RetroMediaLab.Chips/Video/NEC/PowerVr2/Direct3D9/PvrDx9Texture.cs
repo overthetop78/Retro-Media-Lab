@@ -47,7 +47,7 @@ internal sealed unsafe partial class PvrDx9Texture
         if (Texture != null)
         {
             if (Texture.GetLevelDesc(0, out SurfaceDescription description).Failure || description.Width != (uint)width
-                || description.Height != (uint)height || description.Format != format || Texture.GetLevelCount() != (uint)mipmapLevels)
+                || description.Height != (uint)height || description.Format != format || Texture.LevelCount != mipmapLevels)
             {
                 Texture.Dispose();
                 Texture = null;
@@ -67,10 +67,10 @@ internal sealed unsafe partial class PvrDx9Texture
                     usage = Usage.AutoGenerateMipMap;
                 }
 
-                PvrDx9Context.Instance.Device.CreateTexture((uint)width, (uint)height, levels, usage, format, Pool.Managed, out Texture, 0);
+                PvrDx9Context.Instance.Device.CreateTexture((uint)width, (uint)height, levels, usage, format, Pool.Managed, out Texture);
                 PvrRuntime.Verify(Texture != null);
             }
-            if (Texture!.LockRect((uint)(mipmapLevels - 1), out rect, null, 0).Success)
+            if (Texture!.LockRect((uint)(mipmapLevels - 1), out rect, LockFlags.None).Success)
                 break;
             Texture.GetLevelDesc(0, out SurfaceDescription description);
             if (description.Pool != Pool.Default)
@@ -88,11 +88,11 @@ internal sealed unsafe partial class PvrDx9Texture
                 if (w * bytesPerPixel == (uint)rect.Pitch)
                 {
                     uint size = w * bytesPerPixel * h;
-                    Buffer.MemoryCopy(tempTextureBuffer, (void*)rect.Bits, size, size);
+                    Buffer.MemoryCopy(tempTextureBuffer, (void*)rect.DataPointer, size, size);
                 }
                 else
                 {
-                    byte* dst = (byte*)rect.Bits;
+                    byte* dst = (byte*)rect.DataPointer;
                     byte* src = tempTextureBuffer;
                     for (uint line = 0; line < h; line++)
                     {
@@ -108,7 +108,7 @@ internal sealed unsafe partial class PvrDx9Texture
             }
             tempTextureBuffer += (1u << (2 * i)) * bytesPerPixel;
             if (i < mipmapLevels - 1)
-                if (Texture.LockRect((uint)(mipmapLevels - i - 2), out rect, null, 0).Failure)
+                if (Texture.LockRect((uint)(mipmapLevels - i - 2), out rect, LockFlags.None).Failure)
                     break;
         }
     }

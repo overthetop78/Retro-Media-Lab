@@ -7,7 +7,7 @@ internal sealed unsafe partial class PvrOpenGlDriver
 
     internal PvrOpenGlDriver()
     {
-        PvrImGuiOpenGl3.Init();
+        PvrHostOverlay.OpenGl?.Init();
     }
 
     public override void Dispose()
@@ -24,13 +24,13 @@ internal sealed unsafe partial class PvrOpenGlDriver
         finally
         {
             _textures.Clear();
-            PvrImGuiOpenGl3.Shutdown();
+            PvrHostOverlay.OpenGl?.Shutdown();
         }
     }
 
     internal override void NewFrame()
     {
-        PvrImGuiOpenGl3.NewFrame();
+        PvrHostOverlay.OpenGl?.NewFrame();
     }
 
     internal override void RenderDrawData(nint drawData, bool guiOpen)
@@ -43,7 +43,7 @@ internal sealed unsafe partial class PvrOpenGlDriver
             PvrGl.Clear(PvrGl.ColorBufferBit);
             PvrRenderer.Backend?.RenderLastFrame();
         }
-        PvrImGuiOpenGl3.RenderDrawData(drawData);
+        PvrHostOverlay.OpenGl?.RenderDrawData(drawData);
         if (guiOpen)
             _frameRendered = true;
     }

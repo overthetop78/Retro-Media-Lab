@@ -1,4 +1,5 @@
 using System;
+using RetroMediaLab.Chips.Controllers.Sega.Maple;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -43,8 +44,9 @@ internal static unsafe partial class PvrOsd
 
     internal static (float X, float Y) GetCrosshairPosition(int playerNum)
     {
-        float x = PvrRuntime.MouseXAbsolute[playerNum];
-        float y = PvrRuntime.MouseYAbsolute[playerNum];
+        MapleInputState.AbsoluteCoordinates aim = MapleConfiguration.InputState[playerNum].AbsolutePosition;
+        float x = aim.X;
+        float y = aim.Y;
         float width = 640f;
         float height = 480f;
         if (PvrConfiguration.Rotate90)

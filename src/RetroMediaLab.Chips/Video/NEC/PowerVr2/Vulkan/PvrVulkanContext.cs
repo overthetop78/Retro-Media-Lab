@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Semaphore = Silk.NET.Vulkan.Semaphore;
 using System.IO;
 using System.Runtime.InteropServices;
 using Silk.NET.Vulkan;
@@ -147,19 +148,18 @@ internal sealed unsafe partial class PvrVulkanContext
             vkDriver.Reset();
         }
 
-        var info = new PvrImGuiVulkanInitInfo
+        if (PvrHostOverlay.Vulkan is { } overlay)
         {
-            Instance = _instance!.Handle, PhysicalDevice = _physicalDevice, Device = _device!,
-            QueueFamily = _graphicsQueueIndex, Queue = _graphicsQueue, PipelineCache = _pipelineCache!.Handle,
-            DescriptorPool = _descriptorPool!.Handle, RenderPass = _renderPass!.Handle,
-            MinImageCount = 2, ImageCount = GetSwapChainSize()
-        };
+            Action<Result>? checkResult = null;
 #if VK_DEBUG
-        info.CheckVkResult = CheckImGuiResult;
+            checkResult = CheckImGuiResult;
 #endif
-        PvrImGuiVulkan.LoadFunctions(0, name => PvrVk.GetInstanceProcAddr(GetInstance(), name));
-        if (!PvrImGuiVulkan.Init(info))
-            throw new PvrRendererException("Vulkan ImGui initialization failed");
+            var info = new PvrVulkanOverlayInitInfo(
+                _instance!.Handle, _physicalDevice, _device!, _graphicsQueueIndex, _graphicsQueue,
+                _pipelineCache!.Handle, _descriptorPool!.Handle, _renderPass!.Handle, 2, GetSwapChainSize(), checkResult);
+            if (!overlay.Init(info, name => PvrVk.GetInstanceProcAddr(GetInstance(), name)))
+                throw new PvrRendererException("Vulkan ImGui initialization failed");
+        }
     }
 
     private bool InitDevice()
@@ -302,13 +302,12 @@ internal sealed unsafe partial class PvrVulkanContext
                 new(DescriptorType.InputAttachment, 100)
             };
             _descriptorPool = _device.CreateDescriptorPoolUnique(DescriptorPoolCreateFlags.FreeDescriptorSetBit, 40000, pools);
-            const string section = "validate";
-            const string key = "vkPipelineCache";
             string path = PvrRuntime.GetShaderCachePath("vulkan_pipeline.cache");
-            if (PvrConfiguration.LoadBool(section, key, false))
+            string validationPath = path + ".loading";
+            if (File.Exists(validationPath))
             {
                 File.Delete(path);
-                PvrConfiguration.SaveBool(section, key, false);
+                File.Delete(validationPath);
             }
             if (!File.Exists(path))
             {
@@ -317,7 +316,9 @@ internal sealed unsafe partial class PvrVulkanContext
             else
             {
                 byte[] bytes = File.ReadAllBytes(path);
-                PvrConfiguration.SaveBool(section, key, true);
+                using (File.Create(validationPath))
+                {
+                }
                 try
                 {
                     _pipelineCache = _device.CreatePipelineCacheUnique(bytes);
@@ -331,7 +332,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 }
                 finally
                 {
-                    PvrConfiguration.SaveBool(section, key, false);
+                    File.Delete(validationPath);
                 }
             }
             _allocator.Init(_physicalDevice, _device, _instance.Handle);
@@ -571,7 +572,8 @@ internal sealed unsafe partial class PvrVulkanContext
             return false;
         extensions.AddRange(PvrSdl.GetVulkanInstanceExtensions(Window));
 #else
-        PvrRuntime.CreateMainWindow();
+        if (Window == 0)
+            return false;
         extensions.Add("VK_KHR_win32_surface");
 #endif
         if (!InitInstance(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(extensions)))
@@ -692,7 +694,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 DoSwapAutomation();
                 PresentCurrentImage(useSwappy: true);
 #if !SWAPPY
-                if (_lastFrameView.Handle != 0 && IsValid() && !PvrRuntime.GuiIsOpen && _swapOnVSync && PvrConfiguration.DupeFrames)
+                if (_lastFrameView.Handle != 0 && IsValid() && PvrHostOverlay.Frontend is not { IsOpen: true } && _swapOnVSync && PvrConfiguration.DupeFrames)
                 {
                     int interval = _swapInterval * _gameSwapInterval;
                     for (int i = 1; i < interval && !_resized; i++)
@@ -807,7 +809,8 @@ internal sealed unsafe partial class PvrVulkanContext
             {
                 NewFrame();
                 CommandBuffer overlay = PrepareOverlay(PvrConfiguration.FloatVmus, true);
-                PvrRuntime.GuiDrawOsd();
+                IPvrOverlay? frontend = PvrHostOverlay.Frontend;
+                frontend?.DrawOsd();
                 if (_vendorId == VendorNvidia && image.Handle != 0)
                 {
                     var barrier = MakeImageBarrier(image, AccessFlags.ColorAttachmentWriteBit, AccessFlags.ShaderReadBit,
@@ -819,7 +822,8 @@ internal sealed unsafe partial class PvrVulkanContext
                 if (_lastFrameView.Handle != 0)
                     DrawFrame(imageView, extent, aspectRatio);
                 DrawOverlay(PvrRuntime.DisplayUiScale, PvrConfiguration.FloatVmus, true);
-                ImGuiDriver!.RenderDrawData(PvrRuntime.GetImGuiDrawData(), false);
+                if (frontend is not null)
+                    ImGuiDriver!.RenderDrawData(frontend.DrawData, false);
                 EndFrame(overlay);
                 ((PvrVulkanRenderer)PvrRenderer.Backend!).RenderVideoRouting();
             }
@@ -905,11 +909,18 @@ internal sealed unsafe partial class PvrVulkanContext
             }
             finally
             {
-                Reset(ref _device);
+                try
+                {
+                    Reset(ref _device);
 #if VK_DEBUG
-                Reset(ref _debugUtilsMessenger);
+                    Reset(ref _debugUtilsMessenger);
 #endif
-                Reset(ref _instance);
+                    Reset(ref _instance);
+                }
+                finally
+                {
+                    PvrVk.Release();
+                }
             }
         }
     }
@@ -1047,12 +1058,22 @@ internal sealed unsafe partial class PvrVulkanContext
         }
         finally
         {
-            if (!ready && _instance != null)
-                Term();
+            if (!ready)
+                Dispose();
         }
     }
 
-    public override void Dispose() => Term();
+    public override void Dispose()
+    {
+        try
+        {
+            Term();
+        }
+        finally
+        {
+            base.Dispose();
+        }
+    }
 
     internal bool GetLastFrame(List<byte> data, ref int width, ref int height)
     {

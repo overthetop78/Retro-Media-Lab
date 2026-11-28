@@ -1,59 +1,83 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Glslang.NET;
 using Silk.NET.Vulkan;
+using GlslangProgram = Glslang.NET.Program;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 
 internal static partial class PvrVulkanShaderCompiler
 {
+    [LibraryImport("glslang", EntryPoint = "glslang_initialize_process")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int InitializeProcess();
+
+    [LibraryImport("glslang", EntryPoint = "glslang_finalize_process")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial void FinalizeProcess();
+
     internal static void Init()
     {
-        if (_initCount++ == 0)
-        {
-            bool initialized = Glslang.InitializeProcess();
-            PvrRuntime.Verify(initialized);
-        }
+        if (_initCount == 0)
+            PvrRuntime.Verify(InitializeProcess() != 0);
+        _initCount++;
     }
 
     internal static void Term()
     {
-        if (--_initCount == 0)
-            Glslang.FinalizeProcess();
-        _initCount = Math.Max(_initCount, 0);
+        if (_initCount > 0 && --_initCount == 0)
+            FinalizeProcess();
     }
 
-    private static GlslangLanguage TranslateShaderStage(ShaderStageFlags stage)
+    private static ShaderStage TranslateShaderStage(ShaderStageFlags stage)
     {
         switch (stage)
         {
-            case ShaderStageFlags.VertexBit: return GlslangLanguage.Vertex;
-            case ShaderStageFlags.TessellationControlBit: return GlslangLanguage.TessControl;
-            case ShaderStageFlags.TessellationEvaluationBit: return GlslangLanguage.TessEvaluation;
-            case ShaderStageFlags.GeometryBit: return GlslangLanguage.Geometry;
-            case ShaderStageFlags.FragmentBit: return GlslangLanguage.Fragment;
-            case ShaderStageFlags.ComputeBit: return GlslangLanguage.Compute;
-            case ShaderStageFlags.RaygenBitNV: return GlslangLanguage.RayGenNV;
-            case ShaderStageFlags.AnyHitBitNV: return GlslangLanguage.AnyHitNV;
-            case ShaderStageFlags.ClosestHitBitNV: return GlslangLanguage.ClosestHitNV;
-            case ShaderStageFlags.MissBitNV: return GlslangLanguage.MissNV;
-            case ShaderStageFlags.IntersectionBitNV: return GlslangLanguage.IntersectNV;
-            case ShaderStageFlags.CallableBitNV: return GlslangLanguage.CallableNV;
-            case ShaderStageFlags.TaskBitNV: return GlslangLanguage.TaskNV;
-            case ShaderStageFlags.MeshBitNV: return GlslangLanguage.MeshNV;
+            case ShaderStageFlags.VertexBit: return ShaderStage.Vertex;
+            case ShaderStageFlags.TessellationControlBit: return ShaderStage.TessControl;
+            case ShaderStageFlags.TessellationEvaluationBit: return ShaderStage.TessEvaluation;
+            case ShaderStageFlags.GeometryBit: return ShaderStage.Geometry;
+            case ShaderStageFlags.FragmentBit: return ShaderStage.Fragment;
+            case ShaderStageFlags.ComputeBit: return ShaderStage.Compute;
+            case ShaderStageFlags.RaygenBitNV: return ShaderStage.Raygen;
+            case ShaderStageFlags.AnyHitBitNV: return ShaderStage.AnyHit;
+            case ShaderStageFlags.ClosestHitBitNV: return ShaderStage.ClosestHit;
+            case ShaderStageFlags.MissBitNV: return ShaderStage.Miss;
+            case ShaderStageFlags.IntersectionBitNV: return ShaderStage.Intersect;
+            case ShaderStageFlags.CallableBitNV: return ShaderStage.Callable;
+            case ShaderStageFlags.TaskBitNV: return ShaderStage.Task;
+            case ShaderStageFlags.MeshBitNV: return ShaderStage.Mesh;
             default:
                 PvrRuntime.Die("Unknown shader stage");
-                return GlslangLanguage.Vertex;
+                return ShaderStage.Vertex;
         }
     }
 
     private static bool GlslToSpv(ShaderStageFlags shaderType, string glslShader, List<uint> spvShader)
     {
-        GlslangLanguage stage = TranslateShaderStage(shaderType);
-        using var shader = new GlslangShader(stage);
-        shader.SetStrings([glslShader], 1);
-        const GlslangMessages messages = GlslangMessages.SpvRules | GlslangMessages.VulkanRules;
-        if (!shader.Parse(Glslang.GetDefaultResources(), 100, false, messages))
+        ShaderStage stage = TranslateShaderStage(shaderType);
+        const MessageType messages = MessageType.SpvRules | MessageType.VulkanRules;
+        using var shader = new Shader(new CompilationInput
+        {
+            language = SourceType.GLSL,
+            stage = stage,
+            client = ClientType.Vulkan,
+            clientVersion = TargetClientVersion.Vulkan_1_0,
+            targetLanguage = TargetLanguage.SPV,
+            targetLanguageVersion = TargetLanguageVersion.SPV_1_0,
+            code = glslShader,
+            entrypoint = "main",
+            sourceEntrypoint = "main",
+            defaultVersion = 100,
+            defaultProfile = ShaderProfile.None,
+            forwardCompatible = false,
+            messages = messages,
+            resourceLimits = ResourceLimits.DefaultResource
+        });
+        if (!shader.Parse())
         {
             PvrRuntime.Log.Error("{0}", shader.GetInfoLog());
-            PvrRuntime.Log.Error("{0}", shader.GetInfoDebugLog());
+            PvrRuntime.Log.Error("{0}", shader.GetDebugLog());
             return false;
         }
 
@@ -62,11 +86,16 @@ internal static partial class PvrVulkanShaderCompiler
         if (!program.Link(messages))
         {
             PvrRuntime.Log.Error("{0}", shader.GetInfoLog());
-            PvrRuntime.Log.Error("{0}", shader.GetInfoDebugLog());
+            PvrRuntime.Log.Error("{0}", shader.GetDebugLog());
             return false;
         }
 
-        Glslang.GlslangToSpv(program.GetIntermediate(stage), spvShader);
+        if (!program.GenerateSPIRV(out uint[] spirv, stage, null))
+        {
+            PvrRuntime.Log.Error("{0}", program.GetSPIRVMessages());
+            return false;
+        }
+        spvShader.AddRange(spirv);
         return true;
     }
 

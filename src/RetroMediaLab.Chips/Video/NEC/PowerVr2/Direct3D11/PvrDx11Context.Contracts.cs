@@ -43,8 +43,7 @@ internal sealed partial class PvrDx11Context : PvrGraphicsContext
     private readonly PvrDx11Samplers _samplers = new();
     private FeatureLevel _featureLevel;
     private readonly bool[] _supportedTextureFormats = new bool[5];
-    private readonly PvrWindowsLibrary _compilerLibrary = new();
-    private PvrDx11ShaderCompiler? _compiler;
+
     private int _gameSwapInterval = 1;
 
     private const uint Intel = 0x8086;

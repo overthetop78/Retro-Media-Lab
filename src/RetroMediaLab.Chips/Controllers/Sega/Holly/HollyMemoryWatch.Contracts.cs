@@ -1,4 +1,5 @@
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -133,7 +134,7 @@ internal static unsafe partial class Sh4MemoryWatch
 
     internal static bool WriteAccess(nuint address)
     {
-        if (!Sh4Configuration.GgpoEnabled)
+        if (!DreamcastSettings.Network.GgpoEnabled)
             return false;
         if (Ram.Hit(address))
         {
@@ -152,7 +153,7 @@ internal static unsafe partial class Sh4MemoryWatch
 
     internal static void Protect()
     {
-        if (!Sh4Configuration.GgpoEnabled)
+        if (!DreamcastSettings.Network.GgpoEnabled)
             return;
         Vram.Protect();
         Ram.Protect();

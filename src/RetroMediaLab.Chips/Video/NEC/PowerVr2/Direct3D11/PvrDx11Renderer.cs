@@ -3,6 +3,8 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
+using RawRect = Vortice.RawRect;
+using MapFlags = Vortice.Direct3D11.MapFlags;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 using static RetroMediaLab.Chips.Video.NEC.PowerVr2.PowerVr2Ta;
@@ -42,9 +44,9 @@ internal unsafe partial class PvrDx11Renderer
         Samplers = PvrDx11Context.Instance.Samplers;
         bool success = _shaders.GetVertexShader(true, true) != null;
         using (Blob? blob = _shaders.GetVertexShaderBlob())
-            success = success && Device.CreateInputLayout(MainLayout, new ReadOnlySpan<byte>((void*)blob!.BufferPointer, (int)blob.BufferSize), out MainInputLayout).Success;
+            success = success && Device.CreateInputLayout(MainLayout, blob!, out MainInputLayout).Success;
         using (Blob? blob = _shaders.GetMVVertexShaderBlob())
-            success = success && Device.CreateInputLayout(ModVolLayout, new ReadOnlySpan<byte>((void*)blob!.BufferPointer, (int)blob.BufferSize), out ModVolInputLayout).Success;
+            success = success && Device.CreateInputLayout(ModVolLayout, blob!, out ModVolInputLayout).Success;
 
         {
             BufferDescription desc = default;
@@ -85,7 +87,7 @@ internal unsafe partial class PvrDx11Renderer
             desc.BindFlags = BindFlags.ShaderResource;
             desc.Format = Format.B8G8R8A8_UNorm;
             desc.MipLevels = 1;
-            Device.CreateTexture2D(desc, null, out _paletteTexture);
+            Device.CreateTexture2D(desc, out _paletteTexture);
 
             ShaderResourceViewDescription viewDesc = default;
             viewDesc.Format = desc.Format;
@@ -104,7 +106,7 @@ internal unsafe partial class PvrDx11Renderer
             desc.BindFlags = BindFlags.ShaderResource;
             desc.Format = Format.A8_UNorm;
             desc.MipLevels = 1;
-            Device.CreateTexture2D(desc, null, out _fogTexture);
+            Device.CreateTexture2D(desc, out _fogTexture);
 
             ShaderResourceViewDescription viewDesc = default;
             viewDesc.Format = desc.Format;
@@ -123,7 +125,7 @@ internal unsafe partial class PvrDx11Renderer
             desc.BindFlags = BindFlags.ShaderResource;
             desc.Format = Format.B8G8R8A8_UNorm;
             desc.MipLevels = 1;
-            Device.CreateTexture2D(desc, null, out _whiteTexture);
+            Device.CreateTexture2D(desc, out _whiteTexture);
 
             ShaderResourceViewDescription viewDesc = default;
             viewDesc.Format = desc.Format;
@@ -222,7 +224,7 @@ internal unsafe partial class PvrDx11Renderer
         desc.SampleDescription.Count = 1;
         desc.Usage = ResourceUsage.Default;
         desc.BindFlags = BindFlags.DepthStencil | bindFlags;
-        var result = Device.CreateTexture2D(desc, null, out texture);
+        var result = Device.CreateTexture2D(desc, out texture);
         if (result.Failure)
             PvrRuntime.Log.Warn("Depth/stencil creation failed");
 
@@ -249,7 +251,7 @@ internal unsafe partial class PvrDx11Renderer
         desc.Format = Format.B8G8R8A8_UNorm;
         desc.MipLevels = 1;
 
-        var result = Device.CreateTexture2D(desc, null, out texture);
+        var result = Device.CreateTexture2D(desc, out texture);
         if (result.Failure)
         {
             PvrRuntime.Log.Warn("Framebuffer texture creation failed");
@@ -340,7 +342,7 @@ internal unsafe partial class PvrDx11Renderer
 
     protected void ResetContextState()
     {
-        DeviceContext.OMSetRenderTargetsAndUnorderedAccessViews(0, null, null, 0, 0, null, null);
+        DeviceContext.OMSetRenderTargetsAndUnorderedAccessViews(0, [], null, 0, 0, [], []);
         DeviceContext.PSSetShader(null);
         DeviceContext.GSSetShader(null);
         DeviceContext.HSSetShader(null);
@@ -355,7 +357,7 @@ internal unsafe partial class PvrDx11Renderer
         DeviceContext.PSSetShaderResources(0, nullView);
         DeviceContext.VSSetShaderResources(0, nullView);
         DeviceContext.SetPredication(null, false);
-        DeviceContext.SOSetTargets(0, null, null);
+        DeviceContext.SOSetTargets(0, [], []);
     }
 
     protected void ConfigVertexShader()
@@ -873,7 +875,7 @@ internal unsafe partial class PvrDx11Renderer
             desc.Format = Format.B8G8R8A8_UNorm;
             desc.MipLevels = 1;
 
-            var result = Device.CreateTexture2D(desc, null, out _dcfbTexture);
+            var result = Device.CreateTexture2D(desc, out _dcfbTexture);
             if (result.Failure)
                 PvrRuntime.Log.Warn("DC Framebuffer texture creation failed");
             ShaderResourceViewDescription viewDesc = default;
@@ -956,7 +958,7 @@ internal unsafe partial class PvrDx11Renderer
             desc.Format = Format.B8G8R8A8_UNorm;
             desc.CPUAccessFlags = CpuAccessFlags.Read;
 
-            var result = Device.CreateTexture2D(desc, null, out ID3D11Texture2D? stagingTex);
+            var result = Device.CreateTexture2D(desc, out ID3D11Texture2D? stagingTex);
             using (stagingTex)
             {
                 if (result.Failure)
@@ -1055,7 +1057,10 @@ internal unsafe partial class PvrDx11Renderer
         PvrDx11Context.Instance.SetOverlay(true);
         try
         {
-            PvrRuntime.Gui.DisplayOsd();
+            if (PvrHostOverlay.Frontend is { } frontend)
+                frontend.DrawOsd();
+            else
+                PvrDx11Context.Instance.EndImGuiFrame(0);
         }
         finally
         {
@@ -1112,7 +1117,7 @@ internal unsafe partial class PvrDx11Renderer
         desc.Format = Format.B8G8R8A8_UNorm;
         desc.CPUAccessFlags = CpuAccessFlags.Read;
 
-        var result = Device.CreateTexture2D(desc, null, out ID3D11Texture2D? stagingTex);
+        var result = Device.CreateTexture2D(desc, out ID3D11Texture2D? stagingTex);
         using (stagingTex)
         {
             if (result.Failure)
@@ -1201,7 +1206,7 @@ internal unsafe partial class PvrDx11Renderer
             desc.Format = Format.B8G8R8A8_UNorm;
             desc.CPUAccessFlags = CpuAccessFlags.Read;
 
-            var result = Device.CreateTexture2D(desc, null, out ID3D11Texture2D? stagingTex);
+            var result = Device.CreateTexture2D(desc, out ID3D11Texture2D? stagingTex);
             using (stagingTex)
             {
                 if (result.Failure)
@@ -1267,7 +1272,7 @@ internal unsafe partial class PvrDx11Renderer
                     Texture2DDescription srvDesc = backBufferDesc;
                     srvDesc.BindFlags = BindFlags.ShaderResource;
                     srvDesc.Usage = ResourceUsage.Default;
-                    Device.CreateTexture2D(srvDesc, null, out _vrStagingTexture);
+                    Device.CreateTexture2D(srvDesc, out _vrStagingTexture);
 
                     ShaderResourceViewDescription viewDesc = default;
                     viewDesc.Format = Format.B8G8R8A8_UNorm;

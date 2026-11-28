@@ -97,6 +97,7 @@ internal sealed partial class Sh4Context
         }
 #endif
 
+#if SH4_UNIX || SH4_APPLE || SH4_ANDROID || SH4_SWITCH || SH4_HAIKU || SH4_MINGW64
         switch (RuntimeInformation.ProcessArchitecture)
         {
             case Architecture.X86:
@@ -150,6 +151,9 @@ internal sealed partial class Sh4Context
             default:
                 throw new PlatformNotSupportedException("SetFloatStatusReg: Unsupported platform");
         }
+#else
+        throw new PlatformNotSupportedException("SetFloatStatusReg: Unsupported platform");
+#endif
     }
 
     [DllImport("ucrtbase.dll", EntryPoint = "_controlfp", CallingConvention = CallingConvention.Cdecl)]

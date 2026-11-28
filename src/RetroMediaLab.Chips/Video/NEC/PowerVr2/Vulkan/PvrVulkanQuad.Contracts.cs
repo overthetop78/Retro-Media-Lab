@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using Silk.NET.Vulkan;
-using RenderPass = Silk.NET.Vulkan.RenderPass;
+using VkRenderPass = Silk.NET.Vulkan.RenderPass;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 
@@ -87,7 +87,7 @@ internal sealed unsafe partial class PvrVulkanQuadPipeline(bool ignoreTexAlpha, 
         return _pipeline!.Handle;
     }
 
-    private RenderPass _renderPass;
+    private VkRenderPass _renderPass;
     private int _subpass;
     private PvrVulkanOwned<Pipeline>? _pipeline;
     private PvrVulkanOwned<Sampler>? _linearSampler;

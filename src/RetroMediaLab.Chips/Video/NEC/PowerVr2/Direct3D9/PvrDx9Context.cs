@@ -1,4 +1,5 @@
 using System;
+using RawRect = Vortice.RawRect;
 using System.Runtime.InteropServices;
 using Vortice.Direct3D9;
 using Vortice.Mathematics;
@@ -14,9 +15,9 @@ internal sealed partial class PvrDx9Context
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate nint Direct3DCreate9(uint sdkVersion);
 
-    [LibraryImport("user32.dll")]
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetClientRect(nint window, out RawRect rectangle);
+    private static extern bool GetClientRect(nint window, out RawRect rectangle);
 
     private PvrDx9Context(nint window, nint display) : base(window, display)
     {
@@ -95,7 +96,7 @@ internal sealed partial class PvrDx9Context
             _presentParameters.PresentationInterval = PresentInterval.Immediate;
 
         var result = _d3d.CreateDevice(0, DeviceType.Hardware, Window,
-            CreateFlags.HardwareVertexProcessing, ref _presentParameters, out _device);
+            CreateFlags.HardwareVertexProcessing, _presentParameters, out _device);
         if (result.Failure)
         {
             PvrRuntime.Log.Error("DirectX9 device creation failed: {0:x}", result.Code);
@@ -105,12 +106,9 @@ internal sealed partial class PvrDx9Context
         ImGuiDriver = new PvrDx9Driver(_device!);
         _overlay.Init(_device!);
 
-        _d3d.GetAdapterIdentifier(0, 0, out AdapterIdentifier adapter);
+        AdapterIdentifier adapter = _d3d.GetAdapterIdentifier(0);
         _driverName = adapter.Description;
-        long version = adapter.DriverVersion;
-        int high = (int)(version >> 32);
-        uint low = (uint)version;
-        _driverVersion = FormattableString.Invariant($"{high >> 16}.{(ushort)high}.{low >> 16}.{(ushort)low}");
+        _driverVersion = adapter.DriverVersion.ToString();
         _amd = adapter.VendorId == 0x1002 || adapter.VendorId == 0x1022;
         _deviceReady = true;
         return true;
@@ -161,11 +159,11 @@ internal sealed partial class PvrDx9Context
             return;
         }
 
-        var result = _device.Present(null, null, 0, 0);
+        var result = _device.Present();
         if (result.Code == DeviceLost)
         {
             _deviceReady = false;
-            result = _device.TestCooperativeLevel();
+            result = PvrDx9ResourceCalls.TryInvoke(_device.TestCooperativeLevel);
             if (result.Code == DeviceNotReset)
                 ResetDevice();
         }
@@ -190,7 +188,7 @@ internal sealed partial class PvrDx9Context
         }
     }
 
-    internal void EndImGuiFrame()
+    internal void EndImGuiFrame(nint drawData)
     {
         if (_deviceReady)
         {
@@ -200,16 +198,17 @@ internal sealed partial class PvrDx9Context
             _device.SetRenderState(RenderState.ScissorTestEnable, 0);
             if (!_overlayOnly)
             {
-                _device.Clear(0, null, ClearFlags.Target, 0xff000000u, 1f, 0);
+                _device.Clear(ClearFlags.Target, new Vortice.Mathematics.Color(0, 0, 0, 255), 1f, 0);
                 PvrRenderer.Backend?.RenderLastFrame();
             }
-            if (_device.BeginScene().Success)
+            if (PvrDx9ResourceCalls.TryInvoke(_device.BeginScene).Success)
             {
                 try
                 {
                     if (_overlayOnly)
                         _overlay.Draw((uint)PvrRuntime.Display.Width, (uint)PvrRuntime.Display.Height, PvrConfiguration.FloatVmus, true);
-                    PvrImGuiDx9.RenderDrawData(PvrImGui.GetDrawData());
+                    if (drawData != 0)
+                        PvrHostOverlay.Direct3D9?.RenderDrawData(drawData);
                 }
                 finally
                 {
@@ -241,8 +240,8 @@ internal sealed partial class PvrDx9Context
         var renderer = PvrRenderer.Backend as PvrDx9Renderer;
         renderer?.PreReset();
         _overlay.Term();
-        PvrImGuiDx9.InvalidateDeviceObjects();
-        var result = _device!.Reset(ref _presentParameters);
+        PvrHostOverlay.Direct3D9?.InvalidateDeviceObjects();
+        var result = _device!.ResetDevice(ref _presentParameters);
         if (result.Failure)
         {
             PvrRuntime.Log.Error("DX9 device reset failed: {0:x}", result.Code);
@@ -250,7 +249,7 @@ internal sealed partial class PvrDx9Context
             return;
         }
         _deviceReady = true;
-        PvrImGuiDx9.CreateDeviceObjects();
+        PvrHostOverlay.Direct3D9?.CreateDeviceObjects();
         _overlay.Init(_device);
         renderer?.PostReset();
     }

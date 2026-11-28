@@ -9,7 +9,7 @@ namespace RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 internal static unsafe partial class Arm7Di
 {
     private static readonly ulong[] RegisterStorage = GC.AllocateArray<ulong>((int)RN_ARM_REG_COUNT / 2, pinned: true);
-    internal static Span<Arm7RegisterPair> Reg => MemoryMarshal.Cast<ulong, Arm7RegisterPair>(RegisterStorage);
+    internal static Span<Arm7RegisterPair> Reg => MemoryMarshal.Cast<ulong, Arm7RegisterPair>(RegisterStorage.AsSpan());
     internal static ref uint ArmNextPC => ref Reg[(int)R15_ARM_NEXT].I;
 
     internal static uint* RegisterAddress

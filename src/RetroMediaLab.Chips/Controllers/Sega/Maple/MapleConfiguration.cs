@@ -63,7 +63,7 @@ internal sealed partial class MapleConfigMap
                     joystick.Keys &= ~mapping[i];
             }
 #endif
-            if (NaomiGameInputs.Current is { } game)
+            if (MapleArcadeDevices.Devices?.Inputs is { } game)
             {
                 for (int axis = 0; axis < (int)PlainJoystickAxis.Count; axis++)
                 {
@@ -74,7 +74,7 @@ internal sealed partial class MapleConfigMap
                         continue;
                     }
 
-                    if (definition.Type == NaomiAxisType.Full)
+                    if (definition.Type == MapleArcadeAxisType.Full)
                     {
                         joystick.Joy[axis] = definition.Axis switch
                         {
@@ -213,7 +213,7 @@ internal static partial class MapleConfiguration
         }
         if (MapleSettings.MultiboardSlaves <= 1
             && gameId is " DERBY OWNERS CLUB WE ---------" or " DERBY OWNERS CLUB ------------" or " DERBY OWNERS CLUB II-----------")
-            NaomiCardReader.DerbyInit();
+            MapleArcadeDevices.Require().InitializeDerbyCards();
     }
 
     private static void CreateAtomiswaveDevices()
@@ -221,7 +221,7 @@ internal static partial class MapleConfiguration
         string gameId = MapleSettings.Content.GameId;
         Create(SegaController, 0, 5);
         Create(SegaController, 1, 5);
-        if (NaomiGameInputs.Current is { } game && game.Axes[0].Name is not null)
+        if (MapleArcadeDevices.Devices?.Inputs is { } game && game.Axes[0].Name is not null)
         {
             Create(SegaController, 2, 5, 0);
             Create(SegaController, 3, 5, 1);
@@ -262,12 +262,14 @@ internal static partial class MapleConfiguration
 
         private void Update()
         {
-            bool button = (MapleMouse.Buttons[0] & 4) == 0;
-            if (button != _button || MapleMouse.AbsoluteX[0] != _x || MapleMouse.AbsoluteY[0] != _y)
+            MapleInputState input = InputState[0];
+            MapleInputState.AbsoluteCoordinates position = input.AbsolutePosition;
+            bool button = (input.MouseButtons & 4) == 0;
+            if (button != _button || position.X != _x || position.Y != _y)
             {
                 _button = button;
-                _x = MapleMouse.AbsoluteX[0];
-                _y = MapleMouse.AbsoluteY[0];
+                _x = position.X;
+                _y = position.Y;
                 _buffer.Enqueue((byte)(0x40 | (_button ? 1 : 0)));
                 _buffer.Enqueue((byte)((_x * 3000 / 640) & 0x3f));
                 _buffer.Enqueue((byte)(((_x * 3000 / 640) >> 6) & 0x3f));
@@ -372,17 +374,17 @@ internal static partial class MapleConfiguration
         MapleSettings.Input.FourPlayerGames = false;
         switch (MapleSettings.Platform.System)
         {
-            case MaplePlatformSystem.Dreamcast:
+            case Sh4PlatformSystem.Dreamcast:
                 CreateDreamcastDevices();
                 break;
-            case MaplePlatformSystem.Naomi:
-            case MaplePlatformSystem.Naomi2:
+            case Sh4PlatformSystem.Naomi:
+            case Sh4PlatformSystem.Naomi2:
                 CreateNaomiDevices();
                 break;
-            case MaplePlatformSystem.Atomiswave:
+            case Sh4PlatformSystem.Atomiswave:
                 CreateAtomiswaveDevices();
                 break;
-            case MaplePlatformSystem.SystemSp:
+            case Sh4PlatformSystem.SystemSp:
                 if (MapleSettings.Content.GameId == "INW PUPPY 2008 VER1.001")
                     MapleSettings.Input.LightGunGame = true;
                 return;

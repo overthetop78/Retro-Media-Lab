@@ -87,7 +87,7 @@ internal sealed unsafe class PvrDx11OitBuffers
         {
             NativeMemory.Fill(initialData, length, 0xff);
             SubresourceData data = new((nint)initialData, pitch, 0);
-            var result = _device!.CreateTexture2D(textureDescription, new ReadOnlySpan<SubresourceData>(&data, 1), out _abufferPointersTexture);
+            var result = _device!.CreateTexture2D(textureDescription, data, out _abufferPointersTexture);
             if (result.Failure)
             {
                 PvrRuntime.Warn($"A-buffer texture creation failed: {result.Code:x}");

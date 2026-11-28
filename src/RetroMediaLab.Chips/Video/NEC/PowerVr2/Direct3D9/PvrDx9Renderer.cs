@@ -1,4 +1,5 @@
 using System;
+using RawRect = Vortice.RawRect;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -12,6 +13,12 @@ namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D9;
 
 internal sealed unsafe partial class PvrDx9Renderer
 {
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "VertexShaderVersion_")]
+    private static extern ref int GetVertexShaderVersion(ref Capabilities capabilities);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "PixelShaderVersion_")]
+    private static extern ref int GetPixelShaderVersion(ref Capabilities capabilities);
+
     private static readonly uint[] DstBlendGl =
     [
         (uint)Blend.Zero, (uint)Blend.One, (uint)Blend.SourceColor, (uint)Blend.InverseSourceColor,
@@ -24,11 +31,11 @@ internal sealed unsafe partial class PvrDx9Renderer
         (uint)Blend.SourceAlpha, (uint)Blend.InverseSourceAlpha, (uint)Blend.DestinationAlpha, (uint)Blend.InverseDestinationAlpha
     ];
 
-    private static readonly uint[] CullMode = [(uint)Cull.None, (uint)Cull.None, (uint)Cull.CounterClockwise, (uint)Cull.Clockwise];
+    private static readonly uint[] CullMode = [(uint)Cull.None, (uint)Cull.None, (uint)Cull.Counterclockwise, (uint)Cull.Clockwise];
     private static readonly uint[] ZFunction =
     [
-        (uint)CompareFunction.Never, (uint)CompareFunction.Less, (uint)CompareFunction.Equal, (uint)CompareFunction.LessEqual,
-        (uint)CompareFunction.Greater, (uint)CompareFunction.NotEqual, (uint)CompareFunction.GreaterEqual, (uint)CompareFunction.Always
+        (uint)Compare.Never, (uint)Compare.Less, (uint)Compare.Equal, (uint)Compare.LessEqual,
+        (uint)Compare.Greater, (uint)Compare.NotEqual, (uint)Compare.GreaterEqual, (uint)Compare.Always
     ];
 
     private static readonly VertexElement[] MainVtxElement =
@@ -36,7 +43,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         new(0, 0, DeclarationType.Float3, DeclarationMethod.Default, DeclarationUsage.Position, 0),
         new(0, 12, DeclarationType.Color, DeclarationMethod.Default, DeclarationUsage.Color, 0),
         new(0, 16, DeclarationType.Color, DeclarationMethod.Default, DeclarationUsage.Color, 1),
-        new(0, 20, DeclarationType.Float2, DeclarationMethod.Default, DeclarationUsage.TexCoord, 0),
+        new(0, 20, DeclarationType.Float2, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 0),
         new(0xff, 0, DeclarationType.Unused, 0, 0, 0)
     ];
 
@@ -56,7 +63,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             while (currentSize < minSize)
                 currentSize *= 2;
         Reset(ref buffer);
-        return _device!.CreateVertexBuffer(currentSize, Usage.Dynamic | Usage.WriteOnly, 0, Pool.Default, out buffer, 0).Success;
+        return _device!.CreateVertexBuffer(currentSize, Usage.Dynamic | Usage.WriteOnly, (VertexFormat)0, Pool.Default, out buffer).Success;
     }
 
     private bool EnsureIndexBufferSize(ref IDirect3DIndexBuffer9? buffer, ref uint currentSize, uint minSize)
@@ -69,21 +76,23 @@ internal sealed unsafe partial class PvrDx9Renderer
             while (currentSize < minSize)
                 currentSize *= 2;
         Reset(ref buffer);
-        return _device!.CreateIndexBuffer(currentSize, Usage.Dynamic | Usage.WriteOnly, Format.Index32, Pool.Default, out buffer, 0).Success;
+        return _device!.CreateIndexBuffer(currentSize, Usage.Dynamic | Usage.WriteOnly, false, Pool.Default, out buffer).Success;
     }
 
     internal override bool Init()
     {
         IDirect3D9 d3d9 = PvrDx9Context.Instance.D3d;
-        d3d9.GetDeviceCaps(0, DeviceType.Hardware, out Caps caps);
-        if (caps.VertexShaderVersion < 0xfffe0100u)
+        Capabilities caps = d3d9.GetDeviceCaps(0, DeviceType.Hardware);
+        uint vertexShaderVersion = unchecked((uint)GetVertexShaderVersion(ref caps));
+        uint pixelShaderVersion = unchecked((uint)GetPixelShaderVersion(ref caps));
+        if (vertexShaderVersion < 0xfffe0100u)
         {
-            PvrRuntime.Log.Warn("Vertex shader version {0:x}", caps.VertexShaderVersion);
+            PvrRuntime.Log.Warn("Vertex shader version {0:x}", vertexShaderVersion);
             return false;
         }
-        if (caps.PixelShaderVersion < 0xffff0200u)
+        if (pixelShaderVersion < 0xffff0200u)
         {
-            PvrRuntime.Log.Warn("Pixel shader version {0:x}", caps.PixelShaderVersion);
+            PvrRuntime.Log.Warn("Pixel shader version {0:x}", pixelShaderVersion);
             return false;
         }
         _maxAnisotropy = (int)caps.MaxAnisotropy;
@@ -101,8 +110,8 @@ internal sealed unsafe partial class PvrDx9Renderer
 
         _shaders.Init(_device);
         success &= _shaders.GetVertexShader(true) != null;
-        success &= _device.CreateTexture(32, 32, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out _paletteTexture, 0).Success;
-        success &= _device.CreateTexture(128, 2, 1, Usage.Dynamic, Format.A8, Pool.Default, out _fogTexture, 0).Success;
+        success &= _device.CreateTexture(32, 32, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out _paletteTexture).Success;
+        success &= _device.CreateTexture(128, 2, 1, Usage.Dynamic, Format.A8, Pool.Default, out _fogTexture).Success;
         UpdateFogTable = true;
         if (!success)
         {
@@ -163,9 +172,9 @@ internal sealed unsafe partial class PvrDx9Renderer
         PvrRuntime.Verify(result);
         result = _device.CreateVertexDeclaration(ModVolVtxElement, out _modVolVtxDecl).Success;
         PvrRuntime.Verify(result);
-        result = _device.CreateTexture(32, 32, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out _paletteTexture, 0).Success;
+        result = _device.CreateTexture(32, 32, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out _paletteTexture).Success;
         PvrRuntime.Verify(result);
-        result = _device.CreateTexture(128, 2, 1, Usage.Dynamic, Format.A8, Pool.Default, out _fogTexture, 0).Success;
+        result = _device.CreateTexture(128, 2, 1, Usage.Dynamic, Format.A8, Pool.Default, out _fogTexture).Success;
         PvrRuntime.Verify(result);
         UpdateFogTable = true;
         UpdatePalette = true;
@@ -249,21 +258,21 @@ internal sealed unsafe partial class PvrDx9Renderer
         }
         if (_dcfbTexture == null)
         {
-            device.CreateTexture((uint)width, (uint)height, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out _dcfbTexture, 0);
+            device.CreateTexture((uint)width, (uint)height, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out _dcfbTexture);
             Reset(ref _dcfbSurface);
             _dcfbTexture!.GetSurfaceLevel(0, out _dcfbSurface);
         }
 
-        _dcfbTexture.LockRect(0, out LockedRectangle rect, null, 0);
+        _dcfbTexture.LockRect(0, out LockedRectangle rect, LockFlags.None);
         try
         {
             uint* source = pixels.Data(0, 0);
             int rowBytes = width * sizeof(uint);
             if (rect.Pitch == rowBytes)
-                Buffer.MemoryCopy(source, (void*)rect.Bits, rowBytes * height, rowBytes * height);
+                Buffer.MemoryCopy(source, (void*)rect.DataPointer, rowBytes * height, rowBytes * height);
             else
             {
-                byte* destination = (byte*)rect.Bits;
+                byte* destination = (byte*)rect.DataPointer;
                 for (int y = 0; y < height; y++)
                     Buffer.MemoryCopy(source + y * width, destination + y * rect.Pitch, rowBytes, rowBytes);
             }
@@ -279,7 +288,7 @@ internal sealed unsafe partial class PvrDx9Renderer
 
         uint color = 0xff000000u | ((uint)info.VideoBorderColor._red << 16) | ((uint)info.VideoBorderColor._green << 8)
             | (uint)info.VideoBorderColor._blue;
-        device.ColorFill(_framebufferSurface, null, color);
+        device.ColorFill(_framebufferSurface, null, unchecked((int)color));
         device.StretchRect(_dcfbSurface, null, _framebufferSurface, null, TextureFilter.Linear);
 
         _aspectRatio = PvrTransformMatrix.GetDcFramebufferAspectRatio();
@@ -446,8 +455,8 @@ internal sealed unsafe partial class PvrDx9Renderer
             _devCache.SetSamplerState(0, SamplerState.MipMapLodBias, BitConverter.SingleToUInt32Bits(-1f));
         }
 
-        _devCache.SetRenderState(RenderState.SrcBlend, SrcBlendGl[polygon.Tsp.SrcInstr]);
-        _devCache.SetRenderState(RenderState.DestBlend, DstBlendGl[polygon.Tsp.DstInstr]);
+        _devCache.SetRenderState(RenderState.SourceBlend, SrcBlendGl[polygon.Tsp.SrcInstr]);
+        _devCache.SetRenderState(RenderState.DestinationBlend, DstBlendGl[polygon.Tsp.DstInstr]);
         _devCache.SetRenderState(RenderState.CullMode, CullMode[polygon.Isp.CullMode]);
         if (type == ListType_Punch_Through || (type == ListType_Translucent && sortingEnabled))
             _devCache.SetRenderState(RenderState.ZFunc, ZFunction[6]);
@@ -506,7 +515,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             _devCache.SetRenderState(RenderState.ColorWriteEnable, 0);
             _devCache.SetRenderState(RenderState.AlphaBlendEnable, 0);
             _devCache.SetPixelShader(_shaders.GetModVolShader());
-            _devCache.SetRenderState(RenderState.ZFunc, (uint)CompareFunction.GreaterEqual);
+            _devCache.SetRenderState(RenderState.ZFunc, (uint)Compare.GreaterEqual);
             _devCache.SetRenderState(RenderState.ZWriteEnable, 1);
             _devCache.SetRenderState(RenderState.ScissorTestEnable, _scissorEnable ? 1u : 0u);
             if (_scissorEnable)
@@ -532,7 +541,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         {
             _devCache.SetRenderState(RenderState.ZEnable, 1);
             _devCache.SetRenderState(RenderState.StencilWriteMask, 2);
-            _devCache.SetRenderState(RenderState.StencilFunc, (uint)CompareFunction.Always);
+            _devCache.SetRenderState(RenderState.StencilFunc, (uint)Compare.Always);
             _devCache.SetRenderState(RenderState.StencilPass, (uint)StencilOperation.Invert);
             _devCache.SetRenderState(RenderState.StencilZFail, (uint)StencilOperation.Keep);
             _devCache.SetRenderState(RenderState.CullMode, CullMode[isp.CullMode]);
@@ -541,7 +550,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         {
             _devCache.SetRenderState(RenderState.ZEnable, 1);
             _devCache.SetRenderState(RenderState.StencilWriteMask, 2);
-            _devCache.SetRenderState(RenderState.StencilFunc, (uint)CompareFunction.Always);
+            _devCache.SetRenderState(RenderState.StencilFunc, (uint)Compare.Always);
             _devCache.SetRenderState(RenderState.StencilRef, 2);
             _devCache.SetRenderState(RenderState.StencilPass, (uint)StencilOperation.Replace);
             _devCache.SetRenderState(RenderState.StencilZFail, (uint)StencilOperation.Keep);
@@ -554,14 +563,14 @@ internal sealed unsafe partial class PvrDx9Renderer
             _devCache.SetRenderState(RenderState.StencilMask, 3);
             if (mode == ModifierVolumeMode.Inclusion)
             {
-                _devCache.SetRenderState(RenderState.StencilFunc, (uint)CompareFunction.LessEqual);
+                _devCache.SetRenderState(RenderState.StencilFunc, (uint)Compare.LessEqual);
                 _devCache.SetRenderState(RenderState.StencilRef, 1);
                 _devCache.SetRenderState(RenderState.StencilPass, (uint)StencilOperation.Replace);
                 _devCache.SetRenderState(RenderState.StencilFail, (uint)StencilOperation.Zero);
             }
             else
             {
-                _devCache.SetRenderState(RenderState.StencilFunc, (uint)CompareFunction.LessEqual);
+                _devCache.SetRenderState(RenderState.StencilFunc, (uint)Compare.LessEqual);
                 _devCache.SetRenderState(RenderState.StencilRef, 1);
                 _devCache.SetRenderState(RenderState.StencilPass, (uint)StencilOperation.Keep);
                 _devCache.SetRenderState(RenderState.StencilFail, (uint)StencilOperation.Zero);
@@ -575,9 +584,9 @@ internal sealed unsafe partial class PvrDx9Renderer
             return;
 
         IDirect3DDevice9 device = _device!;
-        device.SetVertexDeclaration(_modVolVtxDecl);
+        device.VertexDeclaration = _modVolVtxDecl;
         device.SetStreamSource(0, _modvolBuffer, 0, 3 * sizeof(float));
-        _devCache.SetRenderState(RenderState.ZFunc, (uint)CompareFunction.Greater);
+        _devCache.SetRenderState(RenderState.ZFunc, (uint)Compare.Greater);
         _devCache.SetRenderState(RenderState.AlphaBlendEnable, 0);
         _devCache.SetRenderState(RenderState.StencilEnable, 1);
         _devCache.SetRenderState(RenderState.ZWriteEnable, 0);
@@ -617,9 +626,9 @@ internal sealed unsafe partial class PvrDx9Renderer
         _devCache.SetRenderState(RenderState.ColorWriteEnable, 15);
         SetTileClip(0, ref clipRect);
         _devCache.SetRenderState(RenderState.AlphaBlendEnable, 1);
-        _devCache.SetRenderState(RenderState.SrcBlend, (uint)Blend.SourceAlpha);
-        _devCache.SetRenderState(RenderState.DestBlend, (uint)Blend.InverseSourceAlpha);
-        _devCache.SetRenderState(RenderState.StencilFunc, (uint)CompareFunction.Equal);
+        _devCache.SetRenderState(RenderState.SourceBlend, (uint)Blend.SourceAlpha);
+        _devCache.SetRenderState(RenderState.DestinationBlend, (uint)Blend.InverseSourceAlpha);
+        _devCache.SetRenderState(RenderState.StencilFunc, (uint)Compare.Equal);
         _devCache.SetRenderState(RenderState.StencilRef, 0x81);
         _devCache.SetRenderState(RenderState.StencilMask, 0x81);
         _devCache.SetRenderState(RenderState.StencilWriteMask, 3);
@@ -627,9 +636,9 @@ internal sealed unsafe partial class PvrDx9Renderer
         _devCache.SetRenderState(RenderState.StencilFail, (uint)StencilOperation.Zero);
         _devCache.SetRenderState(RenderState.ZEnable, 0);
 
-        device.SetVertexDeclaration(_mainVtxDecl);
+        device.VertexDeclaration = _mainVtxDecl;
         device.SetStreamSource(0, _vertexBuffer, 0, (uint)sizeof(TaVertex));
-        device.SetIndices(_indexBuffer);
+        device.Indices = _indexBuffer;
         device.DrawIndexedPrimitive(PrimitiveType.TriangleStrip, 0, 0, 4, 0, 2);
         _devCache.SetRenderState(RenderState.StencilEnable, 0);
         _devCache.SetRenderState(RenderState.ZEnable, 1);
@@ -651,7 +660,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             {
                 _devCache.SetRenderState(RenderState.StencilEnable, 1);
                 _devCache.SetRenderState(RenderState.StencilWriteMask, 0xff);
-                _devCache.SetRenderState(RenderState.StencilFunc, (uint)CompareFunction.Always);
+                _devCache.SetRenderState(RenderState.StencilFunc, (uint)Compare.Always);
                 _devCache.SetRenderState(RenderState.StencilPass, (uint)StencilOperation.Replace);
                 _devCache.SetRenderState(RenderState.StencilZFail, (uint)StencilOperation.Keep);
             }
@@ -663,7 +672,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             DrawList(_rendContext.GlobalParamOp, previous.OpCount, opaqueCount, ListType_Opaque, false);
 
             _devCache.SetRenderState(RenderState.AlphaTestEnable, 1);
-            _devCache.SetRenderState(RenderState.AlphaFunc, (uint)CompareFunction.GreaterEqual);
+            _devCache.SetRenderState(RenderState.AlphaFunc, (uint)Compare.GreaterEqual);
             _devCache.SetRenderState(RenderState.AlphaRef, PT_ALPHA_REF & 0xff);
             DrawList(_rendContext.GlobalParamPt, previous.PtCount, punchThroughCount, ListType_Punch_Through, false);
             _devCache.SetRenderState(RenderState.AlphaTestEnable, 0);
@@ -690,10 +699,7 @@ internal sealed unsafe partial class PvrDx9Renderer
     private void SetBaseScissor()
     {
         PvrRect scissor = _matrices.GetBaseScissor();
-        _scissorRect.Left = scissor.Origin.X;
-        _scissorRect.Top = scissor.Origin.Y;
-        _scissorRect.Right = scissor.BottomRight().X;
-        _scissorRect.Bottom = scissor.BottomRight().Y;
+        _scissorRect = new RawRect(scissor.Origin.X, scissor.Origin.Y, scissor.BottomRight().X, scissor.BottomRight().Y);
         if (_rendContext.IsRtt)
             _scissorEnable = true;
         else
@@ -722,7 +728,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             _rendContext.FbWCtrl.fb_packmode, _rendContext.FbWLineStride * 8, width, height, texAddress);
 
         Reset(ref _rttTexture);
-        device.CreateTexture(width, height, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out _rttTexture, 0);
+        device.CreateTexture(width, height, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out _rttTexture);
         Reset(ref _rttSurface);
         _rttTexture!.GetSurfaceLevel(0, out _rttSurface);
         device.SetRenderTarget(0, _rttSurface);
@@ -731,20 +737,20 @@ internal sealed unsafe partial class PvrDx9Renderer
         {
             if (_depthSurface != null)
             {
-                _depthSurface.GetDesc(out SurfaceDescription desc);
+                SurfaceDescription desc = _depthSurface.Description;
                 if (width > desc.Width || height > desc.Height)
                     Reset(ref _depthSurface);
             }
             if (_depthSurface == null)
             {
                 bool result = device.CreateDepthStencilSurface(Math.Max(width, _width), Math.Max(height, _height),
-                    Format.D24S8, MultisampleType.None, 0, true, out _depthSurface, 0).Success;
+                    Format.D24S8, MultisampleType.None, 0, true, out _depthSurface).Success;
                 PvrRuntime.Verify(result);
             }
         }
 
-        Viewport viewport = new() { X = 0, Y = 0, Width = width, Height = height, MinZ = 0f, MaxZ = 1f };
-        device.SetViewport(in viewport);
+        Vortice.Direct3D9.Viewport viewport = new() { X = 0, Y = 0, Width = (int)width, Height = (int)height, MinZ = 0f, MaxZ = 1f };
+        device.SetViewport(viewport);
         viewportWidth = (int)width;
         viewportHeight = (int)height;
     }
@@ -756,13 +762,13 @@ internal sealed unsafe partial class PvrDx9Renderer
         uint height = _rendContext.FramebufferHeight;
         if (PvrConfiguration.RenderToTextureBuffer)
         {
-            _rttSurface!.GetDesc(out SurfaceDescription desc);
+            SurfaceDescription desc = _rttSurface!.Description;
             bool result = device.CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format,
-                Pool.SystemMemory, out IDirect3DSurface9? offscreen, 0).Success;
+                Pool.SystemMemory, out IDirect3DSurface9? offscreen).Success;
             PvrRuntime.Verify(result);
             using (offscreen)
             {
-                result = device.GetRenderTargetData(_rttSurface, offscreen).Success;
+                result = PvrDx9ResourceCalls.TryInvoke(() => device.GetRenderTargetData(_rttSurface, offscreen)).Success;
                 PvrRuntime.Verify(result);
 
                 using var pixels = new PvrPixelBuffer<uint>();
@@ -776,11 +782,11 @@ internal sealed unsafe partial class PvrDx9Renderer
                     if ((uint)rect.Pitch == width * sizeof(uint))
                     {
                         uint size = width * height * sizeof(uint);
-                        Buffer.MemoryCopy((void*)rect.Bits, destination, size, size);
+                        Buffer.MemoryCopy((void*)rect.DataPointer, destination, size, size);
                     }
                     else
                     {
-                        byte* source = (byte*)rect.Bits;
+                        byte* source = (byte*)rect.DataPointer;
                         for (uint y = 0; y < height; y++)
                         {
                             Buffer.MemoryCopy(source, destination, width * sizeof(uint), width * sizeof(uint));
@@ -791,7 +797,7 @@ internal sealed unsafe partial class PvrDx9Renderer
                 }
                 finally
                 {
-                    result = offscreen.UnlockRect().Success;
+                    result = offscreen.Unlock().Success;
                     PvrRuntime.Verify(result);
                 }
 
@@ -835,16 +841,16 @@ internal sealed unsafe partial class PvrDx9Renderer
         {
             Resize((int)_rendContext.FramebufferWidth, (int)_rendContext.FramebufferHeight);
             if (_rendContext.ClearFramebuffer)
-                device.ColorFill(_framebufferSurface, null, GetBorderColor());
-            result = device.SetRenderTarget(0, _framebufferSurface).Success;
+                device.ColorFill(_framebufferSurface, null, unchecked((int)GetBorderColor()));
+            result = PvrDx9ResourceCalls.TryInvoke(() => device.SetRenderTarget(0, _framebufferSurface)).Success;
             PvrRuntime.Verify(result);
-            Viewport viewport = new() { X = 0, Y = 0, Width = _width, Height = _height, MinZ = 0f, MaxZ = 1f };
-            result = device.SetViewport(in viewport).Success;
+            Vortice.Direct3D9.Viewport viewport = new() { X = 0, Y = 0, Width = (int)_width, Height = (int)_height, MinZ = 0f, MaxZ = 1f };
+            result = device.SetViewport(viewport).Success;
             PvrRuntime.Verify(result);
             viewportWidth = (int)_width;
             viewportHeight = (int)_height;
         }
-        result = device.SetDepthStencilSurface(_depthSurface).Success;
+        result = PvrDx9ResourceCalls.TryInvoke(() => device.DepthStencilSurface = _depthSurface).Success;
         PvrRuntime.Verify(result);
         _matrices.CalcMatrices(_rendContext, (int)_rendContext.FramebufferWidth, (int)_rendContext.FramebufferHeight);
         Matrix4x4 normalMatrix = _matrices.GetNormalMatrix() * Matrix4x4.CreateTranslation(-1f / viewportWidth, 1f / viewportHeight, 0);
@@ -853,19 +859,19 @@ internal sealed unsafe partial class PvrDx9Renderer
 
         _devCache.Reset();
         _devCache.SetRenderState(RenderState.ScissorTestEnable, 0);
-        device.Clear(0, null, ClearFlags.Stencil | ClearFlags.ZBuffer, 0, 0f, 0);
+        device.Clear(ClearFlags.Stencil | ClearFlags.ZBuffer, new Color(0u), 0f, 0);
         PvrSorter.SetFirstProvokingVertex(_rendContext);
         _devCache.SetRenderState(RenderState.ClipPlaneEnable, 15);
         float* plane = stackalloc float[4] { 0, 0, 0, 1 };
         plane[0] = 1f;
-        device.SetClipPlane(0, plane);
+        device.SetClipPlane(0, *(Vector4*)plane);
         plane[0] = -1f;
-        device.SetClipPlane(1, plane);
+        device.SetClipPlane(1, *(Vector4*)plane);
         plane[0] = 0f;
         plane[1] = 1f;
-        device.SetClipPlane(2, plane);
+        device.SetClipPlane(2, *(Vector4*)plane);
         plane[1] = -1f;
-        device.SetClipPlane(3, plane);
+        device.SetClipPlane(3, *(Vector4*)plane);
 
         uint size = (uint)(_rendContext.Verts.Count * sizeof(TaVertex));
         result = EnsureVertexBufferSize(ref _vertexBuffer, ref _vertexBufferSize, size);
@@ -919,8 +925,8 @@ internal sealed unsafe partial class PvrDx9Renderer
 
         float* fogColVert = stackalloc float[4];
         float* fogColRam = stackalloc float[4];
-        FOG_COL_VERT.GetRGBColor(fogColVert);
-        FOG_COL_RAM.GetRGBColor(fogColRam);
+        FOG_COL_VERT.GetRGBColor(new Span<float>(fogColVert, 4));
+        FOG_COL_RAM.GetRGBColor(new Span<float>(fogColRam, 4));
         device.SetPixelShaderConstantF(1, fogColVert, 1);
         device.SetPixelShaderConstantF(2, fogColRam, 1);
 
@@ -956,9 +962,9 @@ internal sealed unsafe partial class PvrDx9Renderer
         }
 
         _devCache.SetRenderState(RenderState.ZEnable, 1);
-        device.SetVertexDeclaration(_mainVtxDecl);
+        device.VertexDeclaration = _mainVtxDecl;
         device.SetStreamSource(0, _vertexBuffer, 0, (uint)sizeof(TaVertex));
-        device.SetIndices(_indexBuffer);
+        device.Indices = _indexBuffer;
 
         _devCache.SetSamplerState(0, SamplerState.MinFilter, (uint)TextureFilter.Linear);
         _devCache.SetSamplerState(0, SamplerState.MagFilter, (uint)TextureFilter.Linear);
@@ -969,7 +975,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         _devCache.SetRenderState(RenderState.Clipping, 0);
         SetBaseScissor();
 
-        if (device.BeginScene().Failure)
+        if (PvrDx9ResourceCalls.TryInvoke(device.BeginScene).Failure)
         {
             PvrRuntime.Log.Warn("Render: BeginScene failed!");
             return false;
@@ -983,7 +989,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             device.EndScene();
         }
         _devCache.SetRenderState(RenderState.ClipPlaneEnable, 0);
-        result = device.SetRenderTarget(0, _backbuffer).Success;
+        result = PvrDx9ResourceCalls.TryInvoke(() => device.SetRenderTarget(0, _backbuffer)).Success;
         PvrRuntime.Verify(result);
 
         if (isRtt)
@@ -1014,7 +1020,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         _height = (uint)height;
         Reset(ref _framebufferTexture);
         Reset(ref _framebufferSurface);
-        var result = _device!.CreateTexture(_width, _height, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out _framebufferTexture, 0);
+        var result = _device!.CreateTexture(_width, _height, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out _framebufferTexture);
         if (result.Failure)
         {
             PvrRuntime.Log.Error("Framebuffer texture ({0} x {1}) creation failed: {2:x}", width, height, result.Code);
@@ -1024,7 +1030,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         PvrRuntime.Verify(success);
         Reset(ref _depthSurface);
         success = _device.CreateDepthStencilSurface(_width, _height, Format.D24S8,
-            MultisampleType.None, 0, true, out _depthSurface, 0).Success;
+            MultisampleType.None, 0, true, out _depthSurface).Success;
         PvrRuntime.Verify(success);
         _frameRendered = false;
         _frameRenderedOnce = false;
@@ -1034,7 +1040,7 @@ internal sealed unsafe partial class PvrDx9Renderer
     {
         IDirect3DDevice9 device = _device!;
         _devCache.SetRenderState(RenderState.ScissorTestEnable, 0);
-        device.ColorFill(_backbuffer, null, GetBorderColor());
+        device.ColorFill(_backbuffer, null, unchecked((int)GetBorderColor()));
 
         int dx = 0;
         int dy = 0;
@@ -1057,28 +1063,28 @@ internal sealed unsafe partial class PvrDx9Renderer
             device.SetRenderState(RenderState.ZEnable, 0);
             device.SetRenderState(RenderState.AlphaBlendEnable, 0);
             device.SetRenderState(RenderState.AlphaTestEnable, 0);
-            device.SetSamplerState(0, SamplerState.MinFilter, (uint)filter);
-            device.SetSamplerState(0, SamplerState.MagFilter, (uint)filter);
+            device.SetSamplerState(0, SamplerState.MinFilter, (int)filter);
+            device.SetSamplerState(0, SamplerState.MagFilter, (int)filter);
 
             Matrix4x4 identity = Matrix4x4.Identity;
             Matrix4x4 projection = Matrix4x4.CreateTranslation(-1f / displayWidth, 1f / displayHeight, 0);
             if (PvrConfiguration.Rotate90)
                 projection = Matrix4x4.CreateRotationZ(MathF.PI / 2f) * projection;
 
-            device.SetTransform(TransformState.World, in identity);
-            device.SetTransform(TransformState.View, in identity);
-            device.SetTransform(TransformState.Projection, in projection);
-            device.SetFVF(FlexibleVertexFormat.Xyz | FlexibleVertexFormat.Tex1);
-            Viewport viewport = new()
+            device.SetTransform(256, identity);
+            device.SetTransform(TransformState.View, identity);
+            device.SetTransform(TransformState.Projection, projection);
+            device.VertexFormat = VertexFormat.Position | VertexFormat.Texture1;
+            Vortice.Direct3D9.Viewport viewport = new()
             {
-                X = (uint)dx,
-                Y = (uint)dy,
-                Width = (uint)(displayWidth - dx * 2),
-                Height = (uint)(displayHeight - dy * 2),
+                X = dx,
+                Y = dy,
+                Width = (displayWidth - dx * 2),
+                Height = (displayHeight - dy * 2),
                 MinZ = 0,
                 MaxZ = 1
             };
-            bool result = device.SetViewport(in viewport).Success;
+            bool result = device.SetViewport(viewport).Success;
             PvrRuntime.Verify(result);
             float* coords = stackalloc float[20]
             {
@@ -1114,17 +1120,17 @@ internal sealed unsafe partial class PvrDx9Renderer
         if (!UpdatePalette)
             return;
         UpdatePalette = false;
-        bool result = _paletteTexture!.LockRect(0, out LockedRectangle rect, null, 0).Success;
+        bool result = _paletteTexture!.LockRect(0, out LockedRectangle rect, LockFlags.None).Success;
         PvrRuntime.Verify(result);
         try
         {
             fixed (uint* palette = PvrTextureConversion.Palette32Ram)
             {
                 if (rect.Pitch == 32 * sizeof(uint))
-                    Buffer.MemoryCopy(palette, (void*)rect.Bits, 32 * 32 * sizeof(uint), 32 * 32 * sizeof(uint));
+                    Buffer.MemoryCopy(palette, (void*)rect.DataPointer, 32 * 32 * sizeof(uint), 32 * 32 * sizeof(uint));
                 else
                 {
-                    byte* destination = (byte*)rect.Bits;
+                    byte* destination = (byte*)rect.DataPointer;
                     for (int y = 0; y < 32; y++)
                         Buffer.MemoryCopy(palette + y * 32, destination + y * rect.Pitch, 32 * sizeof(uint), 32 * sizeof(uint));
                 }
@@ -1135,8 +1141,8 @@ internal sealed unsafe partial class PvrDx9Renderer
             _paletteTexture.UnlockRect(0);
         }
         _device!.SetTexture(1, _paletteTexture);
-        _device.SetSamplerState(1, SamplerState.MinFilter, (uint)TextureFilter.Point);
-        _device.SetSamplerState(1, SamplerState.MagFilter, (uint)TextureFilter.Point);
+        _device.SetSamplerState(1, SamplerState.MinFilter, (int)TextureFilter.Point);
+        _device.SetSamplerState(1, SamplerState.MagFilter, (int)TextureFilter.Point);
     }
 
     private void UpdateFogTexture()
@@ -1146,15 +1152,15 @@ internal sealed unsafe partial class PvrDx9Renderer
         UpdateFogTable = false;
         byte* data = stackalloc byte[256];
         PvrTextureCache.MakeFogTexture(data);
-        bool result = _fogTexture!.LockRect(0, out LockedRectangle rect, null, 0).Success;
+        bool result = _fogTexture!.LockRect(0, out LockedRectangle rect, LockFlags.None).Success;
         PvrRuntime.Verify(result);
         try
         {
             if (rect.Pitch == 128)
-                Buffer.MemoryCopy(data, (void*)rect.Bits, 128 * 2, 128 * 2);
+                Buffer.MemoryCopy(data, (void*)rect.DataPointer, 128 * 2, 128 * 2);
             else
             {
-                byte* destination = (byte*)rect.Bits;
+                byte* destination = (byte*)rect.DataPointer;
                 for (int y = 0; y < 2; y++)
                     Buffer.MemoryCopy(data + y * 128, destination + y * rect.Pitch, 128, 128);
             }
@@ -1164,8 +1170,8 @@ internal sealed unsafe partial class PvrDx9Renderer
             _fogTexture.UnlockRect(0);
         }
         _device!.SetTexture(2, _fogTexture);
-        _device.SetSamplerState(2, SamplerState.MinFilter, (uint)TextureFilter.Linear);
-        _device.SetSamplerState(2, SamplerState.MagFilter, (uint)TextureFilter.Linear);
+        _device.SetSamplerState(2, SamplerState.MinFilter, (int)TextureFilter.Linear);
+        _device.SetSamplerState(2, SamplerState.MagFilter, (int)TextureFilter.Linear);
     }
 
     private static void DrawOSD()
@@ -1173,7 +1179,10 @@ internal sealed unsafe partial class PvrDx9Renderer
         PvrDx9Context.Instance.SetOverlay(true);
         try
         {
-            PvrRuntime.Gui.DisplayOsd();
+            if (PvrHostOverlay.Frontend is { } frontend)
+                frontend.DrawOsd();
+            else
+                PvrDx9Context.Instance.EndImGuiFrame(0);
         }
         finally
         {
@@ -1203,7 +1212,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             }
             if (_fbScaledTexture == null)
             {
-                device.CreateTexture(scaledWidth, scaledHeight, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out _fbScaledTexture, 0);
+                device.CreateTexture(scaledWidth, scaledHeight, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out _fbScaledTexture);
                 _fbScaledTexture!.GetSurfaceLevel(0, out _fbScaledSurface);
             }
             device.StretchRect(_framebufferSurface, null, _fbScaledSurface, null, TextureFilter.Linear);
@@ -1216,11 +1225,11 @@ internal sealed unsafe partial class PvrDx9Renderer
         uint lineStride = _rendContext.FbWLineStride * 8;
 
         bool result = device.CreateOffscreenPlainSurface(width, height, Format.A8R8G8B8,
-            Pool.SystemMemory, out IDirect3DSurface9? offscreen, 0).Success;
+            Pool.SystemMemory, out IDirect3DSurface9? offscreen).Success;
         PvrRuntime.Verify(result);
         using (offscreen)
         {
-            result = device.GetRenderTargetData(surface, offscreen).Success;
+            result = PvrDx9ResourceCalls.TryInvoke(() => device.GetRenderTargetData(surface, offscreen)).Success;
             PvrRuntime.Verify(result);
             using var pixels = new PvrPixelBuffer<uint>();
             pixels.Init(width, height);
@@ -1234,11 +1243,11 @@ internal sealed unsafe partial class PvrDx9Renderer
                 if ((uint)rect.Pitch == width * sizeof(uint))
                 {
                     uint size = width * height * sizeof(uint);
-                    Buffer.MemoryCopy((void*)rect.Bits, destination, size, size);
+                    Buffer.MemoryCopy((void*)rect.DataPointer, destination, size, size);
                 }
                 else
                 {
-                    byte* source = (byte*)rect.Bits;
+                    byte* source = (byte*)rect.DataPointer;
                     for (uint y = 0; y < height; y++)
                     {
                         Buffer.MemoryCopy(source, destination, width * sizeof(uint), width * sizeof(uint));
@@ -1249,7 +1258,7 @@ internal sealed unsafe partial class PvrDx9Renderer
             }
             finally
             {
-                result = offscreen.UnlockRect().Success;
+                result = offscreen.Unlock().Success;
                 PvrRuntime.Verify(result);
             }
             PvrTextureCache.WriteFramebuffer(width, height, (byte*)pixels.Data(), texAddress, _rendContext.FbWCtrl, lineStride, finalClip, 2, 1, 0, 3);
@@ -1285,7 +1294,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         Reset(ref _backbuffer);
         device.GetRenderTarget(0, out _backbuffer);
 
-        device.CreateTexture((uint)width, (uint)height, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out IDirect3DTexture9? target, 0);
+        device.CreateTexture((uint)width, (uint)height, 1, Usage.RenderTarget, Format.A8R8G8B8, Pool.Default, out IDirect3DTexture9? target);
         using (target)
         {
             target!.GetSurfaceLevel(0, out IDirect3DSurface9? surface);
@@ -1301,20 +1310,20 @@ internal sealed unsafe partial class PvrDx9Renderer
                     device.SetRenderState(RenderState.ZEnable, 0);
                     device.SetRenderState(RenderState.AlphaBlendEnable, 0);
                     device.SetRenderState(RenderState.AlphaTestEnable, 0);
-                    device.SetSamplerState(0, SamplerState.MinFilter, (uint)TextureFilter.Linear);
-                    device.SetSamplerState(0, SamplerState.MagFilter, (uint)TextureFilter.Linear);
+                    device.SetSamplerState(0, SamplerState.MinFilter, (int)TextureFilter.Linear);
+                    device.SetSamplerState(0, SamplerState.MagFilter, (int)TextureFilter.Linear);
 
                     Matrix4x4 identity = Matrix4x4.Identity;
                     Matrix4x4 projection = Matrix4x4.CreateTranslation(-1f / width, 1f / height, 0);
                     if (PvrConfiguration.Rotate90)
                         projection = Matrix4x4.CreateRotationZ(MathF.PI / 2f) * projection;
-                    device.SetTransform(TransformState.World, in identity);
-                    device.SetTransform(TransformState.View, in identity);
-                    device.SetTransform(TransformState.Projection, in projection);
+                    device.SetTransform(256, identity);
+                    device.SetTransform(TransformState.View, identity);
+                    device.SetTransform(TransformState.Projection, projection);
 
-                    device.SetFVF(FlexibleVertexFormat.Xyz | FlexibleVertexFormat.Tex1);
-                    Viewport viewport = new() { Width = (uint)width, Height = (uint)height, MaxZ = 1 };
-                    bool result = device.SetViewport(in viewport).Success;
+                    device.VertexFormat = VertexFormat.Position | VertexFormat.Texture1;
+                    Vortice.Direct3D9.Viewport viewport = new() { Width = width, Height = height, MaxZ = 1 };
+                    bool result = device.SetViewport(viewport).Success;
                     PvrRuntime.Verify(result);
                     float* coords = stackalloc float[20]
                     {
@@ -1327,11 +1336,11 @@ internal sealed unsafe partial class PvrDx9Renderer
                     device.DrawPrimitiveUP(PrimitiveType.TriangleStrip, 2, (nint)coords, sizeof(float) * 5);
 
                     result = device.CreateOffscreenPlainSurface((uint)width, (uint)height, Format.A8R8G8B8,
-                        Pool.SystemMemory, out IDirect3DSurface9? offscreen, 0).Success;
+                        Pool.SystemMemory, out IDirect3DSurface9? offscreen).Success;
                     PvrRuntime.Verify(result);
                     using (offscreen)
                     {
-                        result = device.GetRenderTargetData(surface, offscreen).Success;
+                        result = PvrDx9ResourceCalls.TryInvoke(() => device.GetRenderTargetData(surface, offscreen)).Success;
                         PvrRuntime.Verify(result);
                         var lockRect = new RawRect(0, 0, width, height);
                         result = offscreen!.LockRect(out LockedRectangle rect, lockRect, LockFlags.ReadOnly).Success;
@@ -1342,7 +1351,7 @@ internal sealed unsafe partial class PvrDx9Renderer
                             data.EnsureCapacity(width * height * 3);
                             for (int y = 0; y < height; y++)
                             {
-                                byte* source = (byte*)rect.Bits + y * rect.Pitch;
+                                byte* source = (byte*)rect.DataPointer + y * rect.Pitch;
                                 for (int x = 0; x < width; x++, source += 4)
                                 {
                                     data.Add(source[2]);

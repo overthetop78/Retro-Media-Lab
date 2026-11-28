@@ -752,7 +752,7 @@ internal unsafe partial class PvrOpenGlRenderer
             PvrGl.BlitFramebuffer((int)-gl.Ofbo.ShiftX, (int)-gl.Ofbo.ShiftY,
                 (int)(framebuffer.GetWidth() - gl.Ofbo.ShiftX), (int)(framebuffer.GetHeight() - gl.Ofbo.ShiftY),
                 dx, height - dy, width - dx, dy, PvrGl.ColorBufferBit,
-                PvrConfiguration.LinearInterpolation ? PvrGl.Linear : PvrGl.Nearest);
+                (uint)(PvrConfiguration.LinearInterpolation ? PvrGl.Linear : PvrGl.Nearest));
             PvrGl.BindFramebuffer(PvrGl.Framebuffer, gl.Ofbo.OriginalFbo);
         }
         return true;

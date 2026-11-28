@@ -13,7 +13,7 @@ internal static partial class PvrCore
         if (hard)
             PvrRenderer.Reset();
         PowerVr2Ta.TerminateContexts();
-        PvrElan.Reset(hard);
+        PvrElan.ForPlatform?.Reset(hard);
         if (hard)
         {
             PowerVr2Ta.ParseReset();
@@ -25,14 +25,14 @@ internal static partial class PvrCore
     internal static partial void Init()
     {
         PvrScanGenerator.Init();
-        PvrElan.Init();
+        PvrElan.ForPlatform?.Init();
     }
 
     internal static partial void Term()
     {
         PowerVr2Ta.TerminateContexts();
         PvrScanGenerator.Term();
-        PvrElan.Term();
+        PvrElan.Device?.Term();
     }
 
     internal static partial void Serialize(BinaryWriter writer, bool rollback, bool dryRun)
@@ -52,7 +52,7 @@ internal static partial class PvrCore
 
         if (!rollback)
             PvrMemory.Vram.Serialize(writer);
-        PvrElan.Serialize(writer, rollback);
+        PvrElan.ForPlatform?.Serialize(writer, rollback);
     }
 
     internal static partial void Deserialize(BinaryReader reader, int version, bool rollback)
@@ -76,7 +76,7 @@ internal static partial class PvrCore
 
         if (!rollback)
             PvrMemory.Vram.Deserialize(reader);
-        PvrElan.Deserialize(reader, version, rollback);
+        PvrElan.ForPlatform?.Deserialize(reader, version, rollback);
         PvrRegisters.PalNeedsUpdate = true;
     }
 }

@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>retromedialab.chips</AssemblyName>
+    <DefineConstants>$(DefineConstants);PICO_SUPPORT_ETH;PICO_SUPPORT_IPV4;PICO_SUPPORT_UDP</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(YAB_OPTIMIZED_DMA)' == 'true'">
     <DefineConstants>$(DefineConstants);OPTIMIZED_DMA</DefineConstants>
@@ -12,5 +13,18 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RetroMediaLab.Chips.Tests" />
     <InternalsVisibleTo Include="retromedialab.emulation.sega" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Glslang.NET" Version="1.2.0" />
+    <PackageReference Include="Silk.NET.OpenGL" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Vulkan.Extensions.KHR" Version="2.23.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D9" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.VulkanMemoryAllocator" Version="1.8.0" />
+    <PackageReference Include="XbrzSharp" Version="1.1.0" />
   </ItemGroup>
 </Project>

@@ -113,6 +113,20 @@ public sealed class GdRomDisc : IDisposable
         sector.Memory[..AudioSectorSize].CopyTo(destination);
     }
 
+    public ValueTask<byte[]?> ReadSubchannelAsync(int frameAddress, CancellationToken cancellationToken = default)
+    {
+        long lba = (long)frameAddress - FirstFrameAddress;
+        for (int index = 0; index < Tracks.Count; index++)
+        {
+            OpticalDiscTrack track = Tracks[index];
+            long relative = lba - track.FirstSector;
+            if (relative >= 0 && relative < track.SectorCount)
+                return _session.ReadSubchannelAsync(index, relative, cancellationToken);
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(frameAddress), "The frame address is outside GD-ROM tracks.");
+    }
+
     /// <summary>Reads the bootstrap and its executable from the high-density area.</summary>
     public async Task<(byte[] Bootstrap, string ExecutableName, byte[] Executable)> ReadBootImageAsync(
         int maximumExecutableBytes, CancellationToken cancellationToken = default)

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.Controllers.Sega.Modem;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Chips.Memory.Flash;
@@ -51,7 +52,7 @@ internal sealed unsafe partial class HollySystemBus
                 {
                     if (system == Sh4PlatformSystem.Dreamcast)
                         return T.CreateTruncating(GdRomInterface.ReadMem(address, size));
-                    return T.CreateTruncating(NaomiInterface.ReadMem(address, size));
+                    return T.CreateTruncating(HollyArcadeDevices.Require(system).ReadGdPort(address, size));
                 }
                 if (address >= 0x005f6800 && address <= 0x005f7cff)
                     return T.CreateTruncating(Read(physicalAddress));
@@ -69,11 +70,11 @@ internal sealed unsafe partial class HollySystemBus
                     if (system == Sh4PlatformSystem.Dreamcast)
                     {
                         if (!Sh4Configuration.EmulateBba)
-                            return T.CreateTruncating(ModemInterface.ReadMemArea0_006(address, size));
+                            return T.CreateTruncating(DreamcastModem.ReadMemArea0_006(address, size));
                         return T.Zero;
                     }
                     if (system == Sh4PlatformSystem.Atomiswave)
-                        return T.CreateTruncating(AtomiswaveInterface.ReadMemArea0_006(address, size));
+                        return T.CreateTruncating(HollyArcadeDevices.Require(system).ReadModemPort(address, size));
                 }
                 if (address >= 0x00700000 && address <= 0x00707fff)
                     return AicaInterface.ReadAicaRegister<T>(address);
@@ -89,9 +90,9 @@ internal sealed unsafe partial class HollySystemBus
 
             default:
                 if (system is Sh4PlatformSystem.Naomi or Sh4PlatformSystem.Naomi2)
-                    return T.CreateTruncating(NaomiInterface.ReadG2ExternalMem(address, size));
+                    return T.CreateTruncating(HollyArcadeDevices.Require(system).ReadExternalMemory(address, size));
                 if (system == Sh4PlatformSystem.SystemSp)
-                    return SystemSpInterface.ReadMemArea0<T>(address);
+                    return T.CreateTruncating(HollyArcadeDevices.Require(system).ReadExternalMemory(address, size));
                 if (Sh4Configuration.EmulateBba)
                     return T.CreateTruncating(BroadbandAdapter.ReadMem(address, size));
                 return T.Zero;
@@ -143,7 +144,7 @@ internal sealed unsafe partial class HollySystemBus
                     if (system == Sh4PlatformSystem.Dreamcast)
                         GdRomInterface.WriteMem(address, value, size);
                     else
-                        NaomiInterface.WriteMem(address, value, size);
+                        HollyArcadeDevices.Require(system).WriteGdPort(address, value, size);
                     return;
                 }
                 if (address >= 0x005f6800 && address <= 0x005f7cff)
@@ -164,12 +165,12 @@ internal sealed unsafe partial class HollySystemBus
                     if (system == Sh4PlatformSystem.Dreamcast)
                     {
                         if (!Sh4Configuration.EmulateBba)
-                            ModemInterface.WriteMemArea0_006(address, value, size);
+                            DreamcastModem.WriteMemArea0_006(address, value, size);
                         return;
                     }
                     if (system == Sh4PlatformSystem.Atomiswave)
                     {
-                        AtomiswaveInterface.WriteMemArea0_006(address, value, size);
+                        HollyArcadeDevices.Require(system).WriteModemPort(address, value, size);
                         return;
                     }
                 }
@@ -194,9 +195,9 @@ internal sealed unsafe partial class HollySystemBus
 
             default:
                 if (system is Sh4PlatformSystem.Naomi or Sh4PlatformSystem.Naomi2)
-                    NaomiInterface.WriteG2ExternalMem(address, value, size);
+                    HollyArcadeDevices.Require(system).WriteExternalMemory(address, value, size);
                 else if (system == Sh4PlatformSystem.SystemSp)
-                    SystemSpInterface.WriteMemArea0(address, data);
+                    HollyArcadeDevices.Require(system).WriteExternalMemory(address, value, size);
                 else if (Sh4Configuration.EmulateBba)
                     BroadbandAdapter.WriteMem(address, value, size);
                 return;

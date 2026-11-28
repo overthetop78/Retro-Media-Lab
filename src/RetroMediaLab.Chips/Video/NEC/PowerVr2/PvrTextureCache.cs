@@ -48,12 +48,26 @@ internal static unsafe partial class PvrTextureCache
         {
             List<PvrVramBlock?> list = _vramLocks![i];
             if (list.Count == 0 || list.TrueForAll(static item => item is null))
-                PvrRuntime.ProtectVram(i * PageSize, PageSize);
+                Sh4AddressSpace.ProtectVram(i * PageSize, PageSize);
             int slot = list.IndexOf(null);
             if (slot >= 0)
                 list[slot] = block;
             else
                 list.Add(block);
+        }
+    }
+
+    internal static void PrepareManagedWrite(uint offset, uint size)
+    {
+        if (!OperatingSystem.IsWindows() || _vramLocks is not { } locks || size == 0)
+            return;
+        uint start = offset & ~(PageSize - 1);
+        uint end = offset + size - 1;
+        for (uint page = start; page <= end; page += PageSize)
+        {
+            uint mapped = page & PvrMemory.VramMask;
+            if (locks[mapped / PageSize].Count != 0)
+                VramLockedWriteOffset(mapped);
         }
     }
 
@@ -79,14 +93,14 @@ internal static unsafe partial class PvrTextureCache
                 }
             }
             list.Clear();
-            PvrRuntime.UnprotectVram((uint)offset & ~(PageSize - 1), PageSize);
+            Sh4AddressSpace.UnprotectVram((uint)offset & ~(PageSize - 1), PageSize);
         }
         return true;
     }
 
     internal static partial bool VramLockedWrite(byte* address)
     {
-        uint offset = PvrRuntime.GetVramOffset(address);
+        uint offset = Sh4AddressSpace.GetVramOffset((nuint)address);
         if (offset == uint.MaxValue)
             return false;
         return VramLockedWriteOffset(offset);

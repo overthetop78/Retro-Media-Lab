@@ -10,6 +10,7 @@ internal sealed unsafe partial class Sh4AddressSpace
     internal bool VirtualMemoryEnabled => _ramBase != 0;
 
     internal uint PageSize => (uint)Environment.SystemPageSize;
+    internal uint PageMask => PageSize - 1;
 
     internal uint MaximumRamSize => 32 * 1024 * 1024;
 

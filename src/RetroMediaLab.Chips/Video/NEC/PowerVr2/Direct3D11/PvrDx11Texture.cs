@@ -78,7 +78,7 @@ internal sealed unsafe partial class PvrDx11Texture
                 mipmapLevels = 1;
             }
 
-            if (PvrDx11Context.Instance.Device.CreateTexture2D(description, default, out Texture).Success)
+            if (PvrDx11Context.Instance.Device.CreateTexture2D(description, out Texture).Success)
             {
                 ShaderResourceViewDescription viewDescription = default;
                 viewDescription.Format = description.Format;

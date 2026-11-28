@@ -18,7 +18,7 @@ internal static unsafe partial class Arm7DiRecompiler
     private static readonly X64Register[] X64CallRegisters = OperatingSystem.IsWindows()
         ? [Rcx, Rdx, R8, R9] : [Rdi, Rsi, Rdx, Rcx];
     private static readonly X64Register[] X64AllocationRegisters = OperatingSystem.IsWindows()
-        ? [Rbx, Rbp, Rdi, Rsi, R12, R13, R14, R15] : [Rbx, Rbp, R12, R13, R14, R15];
+        ? [Rbx, Rbp, Rdi, Rsi, R12, R13, R14] : [Rbx, Rbp, R12, R13, R14];
 
     private sealed class X64ArmRegAlloc(X64ArmCompiler assembler, IReadOnlyList<ArmOp> blockOperations)
         : ArmRegAlloc(X64AllocationRegisters.Length, blockOperations)
@@ -837,6 +837,7 @@ internal static unsafe partial class Arm7DiRecompiler
             }
             X64Unwinder.EndProlog((uint)_emitter.Position);
 
+            _emitter.Move(X64CallRegisters[0], R15, Qword);
             fixed (nuint* address = &_dispatchEntryPoints)
                 _emitter.StoreRipRelative(X64CallRegisters[1], _code, (nuint)address, Qword);
 
@@ -888,10 +889,10 @@ internal static unsafe partial class Arm7DiRecompiler
         }
 
         internal void LoadArmRegister(X64Register hostRegister, Arm7Register register) =>
-            _emitter.LoadRipRelative(_code, RegisterAddress(register), hostRegister, Dword);
+            _emitter.Load(R15, (int)register * sizeof(uint), hostRegister, Dword);
 
         internal void StoreArmRegister(X64Register hostRegister, Arm7Register register) =>
-            _emitter.StoreRipRelative(hostRegister, _code, RegisterAddress(register), Dword);
+            _emitter.Store(hostRegister, R15, (int)register * sizeof(uint), Dword);
 
         private void Move(X64Register destination, X64Register source) => _emitter.Move(source, destination, Dword);
 
@@ -924,25 +925,9 @@ internal static unsafe partial class Arm7DiRecompiler
             _emitter.Append([0xc4, (byte)vexMap, (byte)vexSource, 0xf2, (byte)modrm]);
         }
 
-        private void BinaryArmRegisterImmediate(X64Arithmetic operation, Arm7Register register, uint immediate)
-        {
-            int value = unchecked((int)immediate);
-            bool shortImmediate = value is >= sbyte.MinValue and <= sbyte.MaxValue;
-            Span<byte> code = stackalloc byte[10];
-            code[0] = shortImmediate ? (byte)0x83 : (byte)0x81;
-            code[1] = (byte)(((int)operation << 3) | 5);
-            int instructionSize = shortImmediate ? 7 : 10;
-            long displacement = unchecked((long)(RegisterAddress(register) - _code)) - _emitter.Position - instructionSize;
-            BinaryPrimitives.WriteInt32LittleEndian(code[2..], checked((int)displacement));
-            if (shortImmediate)
-                code[6] = unchecked((byte)value);
-            else
-                BinaryPrimitives.WriteInt32LittleEndian(code[6..], value);
-            _emitter.Append(code[..instructionSize]);
-        }
-
-        private static nuint RegisterAddress(Arm7Register register) =>
-            (nuint)(Arm7Di.RegisterAddress + (int)register);
+        private void BinaryArmRegisterImmediate(X64Arithmetic operation, Arm7Register register, uint immediate) =>
+            _emitter.BinaryMemoryImmediate(operation, unchecked((int)immediate), R15,
+                (int)register * sizeof(uint), Dword);
 
         private void Call(nuint target) => _emitter.CallRelativeAddress(_code, target);
 

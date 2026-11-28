@@ -436,7 +436,7 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
 
     private bool TranslateAddress(uint address, int size, bool write, ref uint outputAddress, Sh4RuntimeBlockInfo? block)
     {
-        if (Mmu.Enabled && Mmu.IsTranslated(address, size))
+        if (Mmu.Enabled && Mmu.IsTranslated(address, (uint)size))
         {
             if ((address & (uint)(size - 1)) != 0)
                 return false;

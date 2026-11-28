@@ -74,7 +74,7 @@ internal abstract unsafe partial class PvrVulkanBaseDrawer
         out ulong opaqueOffset, out ulong punchThroughOffset, out ulong translucentOffset,
         out ulong modVolOffset, out ulong trModVolOffset)
     {
-        const uint uniformSize = (uint)sizeof(PvrVulkanN2VertexShaderUniforms);
+        uint uniformSize = (uint)sizeof(PvrVulkanN2VertexShaderUniforms);
         int stride = (int)(uniformSize + PvrVulkanUtilities.Align(uniformSize, (uint)GetContext().GetUniformBufferAlignment()));
         RenderContext context = RendContext!;
         int items = context.GlobalParamOp.Count + context.GlobalParamPt.Count + context.GlobalParamTr.Count + context.GlobalParamMvo.Count;

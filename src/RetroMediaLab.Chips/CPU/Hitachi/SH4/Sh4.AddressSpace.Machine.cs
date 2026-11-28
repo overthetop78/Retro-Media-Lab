@@ -32,12 +32,10 @@ internal sealed unsafe partial class Sh4AddressSpace
     internal Sh4DmaRegisters DmaRegisters { get; }
     internal Sh4InterruptControllerRegisters InterruptRegisters { get; }
     internal Sh4RealTimeClockRegisters RealTimeClockRegisters { get; } = new();
-    internal Sh4SerialFifoRegisters SerialFifoRegisters { get; } = new();
-    internal Sh4SerialCommunicationRegisters SerialRegisters { get; } = new();
+
     internal Sh4TimerRegisters TimerRegisters { get; } = new();
     internal Sh4UserBreakRegisters UserBreakRegisters { get; } = new();
-    internal Sh4InstructionCache InstructionCache { get; } = new();
-    internal Sh4OperandCache OperandCache { get; } = new();
+
     internal HollySystemBus SystemBus { get; } = new();
 
     internal Sh4OpcodeDescriptor[] OpcodeTable => Sh4OpcodeTable.OpcodeDescriptors;

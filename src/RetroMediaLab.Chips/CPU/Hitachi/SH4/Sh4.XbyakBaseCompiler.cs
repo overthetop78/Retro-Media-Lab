@@ -21,7 +21,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         CodeBuffer = codeBuffer;
         WritableCode = writableCode;
         ArchX64 = archX64;
-        Emitter = new X64Emitter(codeBuffer.FreeSpace, writableCode);
+        Emitter = new X64Emitter();
     }
 
     protected Sh4Context Context { get; }

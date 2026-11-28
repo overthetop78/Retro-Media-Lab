@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Dreamcast;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
@@ -5,6 +6,7 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Controllers.Sega.Bba;
 using RetroMediaLab.Chips.Controllers.Sega.GdRom;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Chips.Controllers.Sega.Modem;
 using RetroMediaLab.Chips.Dreamcast.Holly;
 using RetroMediaLab.Chips.Memory.Flash;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -30,13 +32,13 @@ internal static partial class DreamcastStateSerializer
         DreamcastModem.Serialize(writer);
         Sh4DreamcastRuntime.AddressSpace.SerializeTimerAndMmu(writer);
         GdRomMedia.Serialize(writer);
-        NaomiSystem.Serialize(writer);
+        DreamcastHost.RequireArcadeDevices().SerializeSystem(writer);
         writer.Write(DreamcastOptions.Broadcast.Value);
         writer.Write(DreamcastOptions.Cable.Value);
         writer.Write(DreamcastOptions.Region.Value);
-        NaomiCartridge.Serialize(writer);
+        DreamcastHost.RequireArcadeDevices().SerializeCartridge(writer);
         DreamcastReios.Serialize(writer);
-        DreamcastAchievements.Serialize(writer);
+        writer.Write(0u);
         Debug.WriteLine($"Saved {(uint)serializer.Size} bytes");
     }
 
@@ -59,8 +61,8 @@ internal static partial class DreamcastStateSerializer
             BroadbandAdapter.Deserialize(reader, version);
         DreamcastModem.Deserialize(reader, version);
         Sh4DreamcastRuntime.AddressSpace.DeserializeTimerAndMmu(reader, version);
-        GdRomMedia.Deserialize(reader, version);
-        NaomiSystem.Deserialize(reader, version);
+        GdRomMedia.Deserialize(reader, version >= (int)DreamcastStateVersion.V46);
+        DreamcastHost.RequireArcadeDevices().DeserializeSystem(reader, version);
 
         int broadcast = reader.ReadInt32();
         int cable = reader.ReadInt32();
@@ -71,9 +73,15 @@ internal static partial class DreamcastStateSerializer
         DreamcastOptions.Cable.Value = cable;
         DreamcastOptions.Region.Value = region;
 
-        NaomiCartridge.Deserialize(reader, version);
+        DreamcastHost.RequireArcadeDevices().DeserializeCartridge(reader, version);
         DreamcastReios.Deserialize(reader, version);
-        DreamcastAchievements.Deserialize(reader, version);
+        if (version >= (int)DreamcastStateVersion.V50)
+        {
+            uint achievementsSize = reader.ReadUInt32();
+            if (achievementsSize > reader.BaseStream.Length - reader.BaseStream.Position)
+                throw new EndOfStreamException();
+            reader.BaseStream.Seek(achievementsSize, SeekOrigin.Current);
+        }
         Sh4DreamcastRuntime.Scheduler.RecomputeNext();
         Debug.WriteLine($"Loaded {(uint)deserializer.Size} bytes");
     }

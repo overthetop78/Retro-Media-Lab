@@ -459,8 +459,11 @@ PSO modifierVolume(float4 uv : TEXCOORD0)
             return null;
         try
         {
-            _device.CreateVertexShader((uint*)GetBufferPointer(buffer), out IDirect3DVertexShader9? shader);
-            return shader;
+            return _device.CreateVertexShader(GetShaderBytecode(buffer));
+        }
+        catch (SharpGen.Runtime.SharpGenException)
+        {
+            return null;
         }
         finally
         {
@@ -475,8 +478,11 @@ PSO modifierVolume(float4 uv : TEXCOORD0)
             return null;
         try
         {
-            _device.CreatePixelShader((uint*)GetBufferPointer(buffer), out IDirect3DPixelShader9? shader);
-            return shader;
+            return _device.CreatePixelShader(GetShaderBytecode(buffer));
+        }
+        catch (SharpGen.Runtime.SharpGenException)
+        {
+            return null;
         }
         finally
         {
@@ -543,5 +549,12 @@ PSO modifierVolume(float4 uv : TEXCOORD0)
     {
         nint* vtable = *(nint**)buffer;
         return ((delegate* unmanaged[Stdcall]<nint, nint>)vtable[3])(buffer);
+    }
+
+    private static ReadOnlySpan<byte> GetShaderBytecode(nint buffer)
+    {
+        nint* vtable = *(nint**)buffer;
+        uint size = ((delegate* unmanaged[Stdcall]<nint, uint>)vtable[4])(buffer);
+        return new ReadOnlySpan<byte>((void*)GetBufferPointer(buffer), checked((int)size));
     }
 }

@@ -1,3 +1,4 @@
+using VkRenderPass = Silk.NET.Vulkan.RenderPass;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -139,7 +140,7 @@ internal sealed unsafe class PvrVulkanDescriptorSetManager
 
 internal unsafe partial class PvrVulkanPipelineManager : IDisposable
 {
-    internal void Init(PvrVulkanShaders shaderManager, RenderPass renderPass)
+    internal void Init(PvrVulkanShaders shaderManager, VkRenderPass renderPass)
     {
         ShaderManager = shaderManager;
         if (_perFrameLayout == null)
@@ -215,7 +216,7 @@ internal unsafe partial class PvrVulkanPipelineManager : IDisposable
     internal PipelineLayout GetPipelineLayout() => _pipelineLayout!.Handle;
     internal DescriptorSetLayout GetPerFrameDSLayout() => _perFrameLayout!.Handle;
     internal DescriptorSetLayout GetPerPolyDSLayout() => _perPolyLayout!.Handle;
-    internal RenderPass GetRenderPass() => _renderPass;
+    internal VkRenderPass GetRenderPass() => _renderPass;
 
     private static ulong Hash(uint listType, bool sortTriangles, in PolyParam poly, int gpuPalette, bool dithering)
     {
@@ -277,7 +278,7 @@ internal unsafe partial class PvrVulkanPipelineManager : IDisposable
     private PvrVulkanOwned<DescriptorSetLayout>? _perPolyLayout;
 
     protected static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;
-    private RenderPass _renderPass;
+    private VkRenderPass _renderPass;
     protected PvrVulkanShaders? ShaderManager;
 
     public virtual void Dispose()
@@ -395,6 +396,6 @@ internal sealed unsafe class PvrVulkanRttPipelineManager : PvrVulkanPipelineMana
         }
     }
 
-    private PvrVulkanOwned<RenderPass>? _rttRenderPass;
+    private PvrVulkanOwned<VkRenderPass>? _rttRenderPass;
     private bool _renderToTextureBuffer;
 }

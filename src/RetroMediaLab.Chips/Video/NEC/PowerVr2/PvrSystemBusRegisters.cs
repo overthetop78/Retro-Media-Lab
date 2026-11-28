@@ -102,9 +102,9 @@ internal static unsafe partial class PvrSystemBusRegisters
 
     internal static partial void Init()
     {
-        Registers.SetWriteHandler(SB_PDST_addr, WriteSbPvrDmaStart);
-        Registers.SetWriteHandler(SB_C2DST_addr, WriteSbChannel2Start);
-        Registers.SetWriteHandler(SB_SDST_addr, WriteSbSortDmaStart);
+        Registers.SetWriteHandler<uint>(SB_PDST_addr, WriteSbPvrDmaStart);
+        Registers.SetWriteHandler<uint>(SB_C2DST_addr, WriteSbChannel2Start);
+        Registers.SetWriteHandler<uint>(SB_SDST_addr, WriteSbSortDmaStart);
     }
 
     internal static partial void Term()

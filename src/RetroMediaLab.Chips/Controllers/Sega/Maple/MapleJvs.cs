@@ -19,7 +19,7 @@ internal static partial class MapleDevices
 
     internal static string? GetCurrentGameButtonName(DreamcastKey key)
     {
-        if (NaomiGameInputs.Current is not { } game || key == DreamcastKey.None || key > DreamcastKey.LastBitmapButton)
+        if (MapleArcadeDevices.Devices?.Inputs is not { } game || key == DreamcastKey.None || key > DreamcastKey.LastBitmapButton)
             return null;
         int position = BitOperations.TrailingZeroCount((uint)key);
         if (position >= NaomiButtons.Length)
@@ -34,7 +34,7 @@ internal static partial class MapleDevices
 
     internal static string? GetCurrentGameAxisName(DreamcastKey axis)
     {
-        if (NaomiGameInputs.Current is not { } game || axis == DreamcastKey.None)
+        if (MapleArcadeDevices.Devices?.Inputs is not { } game || axis == DreamcastKey.None)
             return null;
         for (int i = 0; game.Axes[i].Name is not null; i++)
         {
@@ -191,7 +191,7 @@ internal abstract unsafe partial class JvsIoBoard
         Array.Clear(_p2Mapping);
         for (int i = 0; i < _currentMapping.Length; i++)
             _currentMapping[i] = 1u << i;
-        if (NaomiGameInputs.Current is not { } game)
+        if (MapleArcadeDevices.Devices?.Inputs is not { } game)
             return;
         for (int i = 0; i < game.Buttons.Length && game.Buttons[i].Source != 0; i++)
         {
@@ -1161,7 +1161,7 @@ internal sealed unsafe class MapleMieImpl : MapleMie
                 int count = 0;
                 try
                 {
-                    count = stream.ReadAtLeast(_eeprom, _eeprom.Length, throwIfEndOfStream: false);
+                    count = stream.ReadAtLeast(_eeprom, _eeprom.Length, false);
                 }
                 catch (IOException)
                 {
@@ -1171,7 +1171,7 @@ internal sealed unsafe class MapleMieImpl : MapleMie
             }
             Debug.WriteLine($"Loaded EEPROM from {path}");
         }
-        else if (NaomiCartridge.DefaultEeprom is { } defaults)
+        else if (MapleArcadeDevices.Devices?.DefaultEeprom is { } defaults)
         {
             Debug.WriteLine("Using default EEPROM file");
             defaults.AsSpan(0, _eeprom.Length).CopyTo(_eeprom);
@@ -1771,7 +1771,7 @@ internal abstract unsafe partial class JvsIoBoard
                                 for (; axis < input[i + 1]; axis++, playerAxis++)
                                 {
                                     ushort value;
-                                    if (NaomiGameInputs.Current is { } game)
+                                    if (MapleArcadeDevices.Devices?.Inputs is { } game)
                                     {
                                         if (playerAxis >= game.Axes.Length || game.Axes[playerAxis].Name is null)
                                         {
@@ -1781,7 +1781,7 @@ internal abstract unsafe partial class JvsIoBoard
                                         if (playerNumber < 4)
                                         {
                                             var definition = game.Axes[playerAxis];
-                                            if (definition.Type == NaomiAxisType.Half)
+                                            if (definition.Type == MapleArcadeAxisType.Half)
                                             {
                                                 ushort[] half = MapleConfiguration.InputState[playerNumber].HalfAxes;
                                                 value = definition.Axis switch
@@ -1873,7 +1873,7 @@ internal abstract unsafe partial class JvsIoBoard
                             case 0x74:
                                 int count = input[i + 1];
                                 for (int b = 0; b < count; b++)
-                                    NaomiPrinter.Print(input[i + 2 + b]);
+                                    MapleArcadeDevices.Require().Print(input[i + 2 + b]);
                                 i += count + 2;
                                 output[length++] = 1;
                                 output[length++] = 0xf;
@@ -2032,7 +2032,7 @@ internal sealed unsafe class MapleRfidReaderWriterImpl : MapleRfidReaderWriter
                 _cardInserted = false;
                 W32(GetStatus());
                 Debug.WriteLine($"RFID card {PlayerNumber} unlocked");
-                Sh4HostNotifications.Notify(MapleLocalization.Translate("Card ejected"), 2000);
+                Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("Card ejected"), 2000);
                 return 0xfe;
             case 0xb1:
                 W32(GetStatus());
@@ -2133,7 +2133,7 @@ internal sealed unsafe class MapleRfidReaderWriterImpl : MapleRfidReaderWriter
                 int count = 0;
                 try
                 {
-                    count = stream.ReadAtLeast(_cardData, _cardData.Length, throwIfEndOfStream: false);
+                    count = stream.ReadAtLeast(_cardData, _cardData.Length, false);
                 }
                 catch (IOException)
                 {

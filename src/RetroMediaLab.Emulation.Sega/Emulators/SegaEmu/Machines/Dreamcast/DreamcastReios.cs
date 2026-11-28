@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Dreamcast;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -50,7 +51,7 @@ internal static unsafe partial class DreamcastReios
         }
 
         PreInit();
-        GdRomMedia.ReadSector(Context.AddressSpace.GetMemoryPointer(0x8c008000, 0), _baseFad, 16, 2048);
+        GdRomMedia.ReadSector(Context.AddressSpace.GetWritableMemoryPointer(0x8c008000, 16 * 2048), _baseFad, 16, 2048);
 
         var iso = new DreamcastIsoFileSystem(disc);
         var root = iso.GetRoot();
@@ -71,12 +72,12 @@ internal static unsafe partial class DreamcastReios
         uint size = bootFile.Size;
         if (IpMetadata.WinCe == (byte)'1' && !_descramble)
         {
-            bootFile.Read(new Span<byte>(Context.AddressSpace.GetMemoryPointer(0x8ce01000, 2048), 2048));
+            bootFile.Read(new Span<byte>(Context.AddressSpace.GetWritableMemoryPointer(0x8ce01000, 2048), 2048));
             offset = 2048;
             size -= offset;
         }
         _bootSectors = size / 2048;
-        byte* destination = Context.AddressSpace.GetMemoryPointer(0x8c010000, size);
+        byte* destination = Context.AddressSpace.GetWritableMemoryPointer(0x8c010000, size);
         if (destination == null)
         {
             Debug.WriteLine($"Boot file too large: {size}");
@@ -271,10 +272,10 @@ internal static unsafe partial class DreamcastReios
                 if (GdRomMedia.IsLoaded())
                 {
                     Context.ProgramCounter = 0xa0000000;
-                    Sh4HostNotifications.Notify(DreamcastLocalization.Translate("Reboot to BIOS"), 5000);
+                    Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("Reboot to BIOS"), 5000);
                 }
                 else
-                    throw new DreamcastException(DreamcastLocalization.Translate("Reboot to BIOS"));
+                    throw new DreamcastException(Sh4HostNotifications.Translate("Reboot to BIOS"));
                 break;
             case 2:
             {
@@ -284,7 +285,7 @@ internal static unsafe partial class DreamcastReios
                 else
                 {
                     r[0] = 0;
-                    GdRomMedia.ReadSector(Context.AddressSpace.GetMemoryPointer(0x8c008100, 0), _baseFad, 7, 2048);
+                    GdRomMedia.ReadSector(Context.AddressSpace.GetWritableMemoryPointer(0x8c008100, 7 * 2048), _baseFad, 7, 2048);
                 }
                 break;
             }
@@ -394,7 +395,7 @@ internal static unsafe partial class DreamcastReios
         Debug.WriteLine("REIOS: Booting up");
         Debug.WriteLine("-----------------");
 
-        new Span<byte>(Context.AddressSpace.GetMemoryPointer(0x8c000000, 0), 64 * 1024).Fill(0xff);
+        new Span<byte>(Context.AddressSpace.GetWritableMemoryPointer(0x8c000000, 64 * 1024), 64 * 1024).Fill(0xff);
         SetupSyscall(0x8c001000, BiosSyscallSystem);
         SetupSyscall(0x8c001002, BiosSyscallFont);
         SetupSyscall(0x8c001004, BiosSyscallFlashRom);
@@ -407,7 +408,7 @@ internal static unsafe partial class DreamcastReios
         if (DreamcastHostStorage.GetFileExtension(path) == "elf")
         {
             if (!DreamcastElfLoader.LoadElf(path))
-                throw new DreamcastException(DreamcastLocalization.Translate("Failed to open ELF %s").Replace("%s", path, StringComparison.Ordinal));
+                throw new DreamcastException(Sh4HostNotifications.Translate("Failed to open ELF %s").Replace("%s", path, StringComparison.Ordinal));
             SetupState(0x8c010000);
         }
         else if (DreamcastSettings.Platform.IsConsole)
@@ -418,13 +419,13 @@ internal static unsafe partial class DreamcastReios
                 filename = filename[..terminator];
             string bootFile = Encoding.ASCII.GetString(filename);
             if (bootFile.Length == 0 || !LocateBootFile(bootFile))
-                throw new DreamcastException(DreamcastLocalization.Translate("Failed to locate bootfile %s").Replace("%s", bootFile, StringComparison.Ordinal));
+                throw new DreamcastException(Sh4HostNotifications.Translate("Failed to locate bootfile %s").Replace("%s", bootFile, StringComparison.Ordinal));
             SetupState(0xac008300);
         }
         else
         {
             Sh4HostRuntime.Verify(DreamcastSettings.Platform.IsNaomi);
-            var cartridge = NaomiCartridge.Current;
+            var cartridge = DreamcastHost.RequireArcadeDevices().Cartridge;
             if (cartridge is null)
             {
                 Debug.WriteLine("No cartridge loaded");
@@ -433,12 +434,12 @@ internal static unsafe partial class DreamcastReios
             uint dataSize = 4;
             uint* sizePointer = (uint*)cartridge.GetPointer(0x368, ref dataSize);
             if (sizePointer == null || dataSize != 4)
-                throw new DreamcastException(DreamcastLocalization.Translate("Naomi boot failure"));
+                throw new DreamcastException(Sh4HostNotifications.Translate("Naomi boot failure"));
 
             uint size = *sizePointer;
             dataSize = 1;
             if (size > DreamcastSettings.Platform.RamSize || cartridge.GetPointer(size - 1, ref dataSize) == null)
-                throw new DreamcastException(DreamcastLocalization.Translate("Invalid cart size"));
+                throw new DreamcastException(Sh4HostNotifications.Translate("Invalid cart size"));
 
             dataSize = size;
             Context.AddressSpace.WriteBlockWithoutMmu(0x0c020000, (uint*)cartridge.GetPointer(0, ref dataSize), size);
@@ -481,7 +482,7 @@ internal static unsafe partial class DreamcastReios
     {
         int biosSize = (int)DreamcastSettings.Platform.BiosSize;
         rom[..biosSize].Clear();
-        new Span<byte>(Context.AddressSpace.GetMemoryPointer(0x8c000000, 0),
+        new Span<byte>(Context.AddressSpace.GetWritableMemoryPointer(0x8c000000, DreamcastSettings.Platform.RamSize),
             (int)DreamcastSettings.Platform.RamSize).Clear();
 
         BinaryPrimitives.WriteUInt16LittleEndian(rom, Opcode);

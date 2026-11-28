@@ -7,4 +7,5 @@ internal sealed class Sh4Configuration
     internal int Cable { get; set; } = 3;
     internal static bool SerialConsole { get; set; }
     internal static bool SerialPty { get; set; }
+    internal static bool EmulateBba { get; set; }
 }

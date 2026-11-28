@@ -881,7 +881,7 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
         _state.Cpu.IsDelaySlot = false;
         _state.Cpu.Fpr64 = fpuConfiguration.Pr;
         _state.Cpu.Fsz64 = fpuConfiguration.Sz;
-        _state.Cpu.RoundToZero = fpuConfiguration.Rm == 1;
+        _state.Cpu.RoundToZero = fpuConfiguration.RoundingMode == 1;
         _state.NextOperation = Sh4NextDecoderOperation.Next;
         _state.BlockType = BET_SCL_Intr;
         _state.JumpAddress = NullAddress;

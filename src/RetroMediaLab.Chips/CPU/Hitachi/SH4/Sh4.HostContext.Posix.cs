@@ -1,3 +1,4 @@
+#if SH4_UNIX || SH4_APPLE || SH4_ANDROID || SH4_SWITCH || SH4_HAIKU
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -207,3 +208,4 @@ internal static unsafe class Sh4PosixHostContext
         CopyContext(ref host, signalContext, toSignal: true);
     }
 }
+#endif

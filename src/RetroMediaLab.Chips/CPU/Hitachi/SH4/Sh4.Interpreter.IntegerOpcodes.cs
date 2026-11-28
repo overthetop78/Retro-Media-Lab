@@ -1525,7 +1525,7 @@ internal partial class Sh4Interpreter
     internal partial void Execute_i0000_nnnn_0000_0010(Sh4Context context, uint opcode)
     {
         int n = GetN(opcode);
-        context.Registers[n] = context.StatusRegister.Full;
+        context.Registers[n] = context.StatusRegister.GetFull();
     }
 
     internal partial void Execute_i0000_nnnn_0110_1010(Sh4Context context, uint opcode)
@@ -1544,7 +1544,7 @@ internal partial class Sh4Interpreter
     internal partial void Execute_i0100_nnnn_0000_0011(Sh4Context context, uint opcode)
     {
         int n = GetN(opcode);
-        context.WriteMemory32(context.Registers[n] - 4, context.StatusRegister.Full);
+        context.WriteMemory32(context.Registers[n] - 4, context.StatusRegister.GetFull());
         context.Registers[n] -= 4;
     }
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
+using MapFlags = Vortice.Direct3D11.MapFlags;
 using Vortice.DXGI;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
@@ -42,7 +43,7 @@ internal sealed unsafe class PvrDx11Quad : IDisposable
             new("TEXCOORD", 0, Format.R32G32_Float, 2 * sizeof(float), 0, InputClassification.PerVertexData, 0)
         ];
         using var blob = shaders.GetQuadVertexShaderBlob();
-        if (device.CreateInputLayout(layout, new ReadOnlySpan<byte>((void*)blob.BufferPointer, (int)blob.BufferSize), out _inputLayout).Failure)
+        if (device.CreateInputLayout(layout, blob!, out _inputLayout).Failure)
             Trace.TraceWarning("Input layout creation failed");
 
         RasterizerDescription rasterizer = default;

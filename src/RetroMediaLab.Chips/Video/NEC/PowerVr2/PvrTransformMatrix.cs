@@ -121,7 +121,7 @@ internal sealed partial class PvrTransformMatrix
             && !IsClipped() && !PvrConfiguration.Rotate90 && !PvrConfiguration.EmulateFramebuffer;
         if (widescreen)
             return new PvrRect(new PvrInt2(0, 0),
-                new PvrInt2(_renderingContext.FramebufferWidth, _renderingContext.FramebufferHeight));
+                new PvrInt2(checked((int)_renderingContext.FramebufferWidth), checked((int)_renderingContext.FramebufferHeight)));
 
         Vector4 origin;
         Vector4 size;

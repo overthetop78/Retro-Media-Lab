@@ -45,7 +45,7 @@ internal static unsafe partial class PowerVr2Ta
             if (_renderCount % (PvrConfiguration.SkipFrame + 1) != 0)
                 skipFrame = true;
             else if (PvrConfiguration.ThreadedRendering && _renderQueue is not null
-                && (PvrConfiguration.AutoSkipFrame == 0 || (PvrConfiguration.AutoSkipFrame == 1 && PvrScanGenerator.Sh4FastEnough)))
+                && (PvrConfiguration.AutoSkipFrame == 0 || (PvrConfiguration.AutoSkipFrame == 1 && PvrScanGenerator.SH4FastEnough)))
             {
                 lock (FrameFinishedMutex)
                 {

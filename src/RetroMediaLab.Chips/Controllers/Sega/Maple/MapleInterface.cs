@@ -131,14 +131,14 @@ internal static unsafe partial class MapleInterface
         }
 #endif
 
-        Ggpo.GetInput(MapleConfiguration.InputState);
+        RetroMediaLab.Chips.Dreamcast.Ggpo.GetInput(MapleConfiguration.InputState);
         if (MapleSettings.Platform.IsNaomi)
         {
             for (int i = 0; i < MapleConfiguration.InputState.Length; i++)
             {
                 uint keys = MapleConfiguration.InputState[i].Keys;
-                if ((keys & (uint)DreamcastKey.InsertCard) == 0 && (LastKeys[i] & (uint)DreamcastKey.InsertCard) != 0)
-                    NaomiCardReader.InsertCard(i);
+                if ((keys & (uint)DreamcastKey.ButtonInsertCard) == 0 && (LastKeys[i] & (uint)DreamcastKey.ButtonInsertCard) != 0)
+                    MapleArcadeDevices.Require().InsertCard(i);
                 LastKeys[i] = keys;
             }
         }
@@ -289,7 +289,7 @@ internal static unsafe partial class MapleInterface
                     continue;
                 }
                 uint size = (uint)payload.Length * sizeof(uint);
-                uint* destination = (uint*)Sh4DreamcastRuntime.AddressSpace.GetMemoryPointer(address, size);
+                uint* destination = (uint*)Sh4DreamcastRuntime.AddressSpace.GetWritableMemoryPointer(address, size);
                 payload.AsSpan().CopyTo(new Span<uint>(destination, payload.Length));
             }
             SB_MDST = 0;

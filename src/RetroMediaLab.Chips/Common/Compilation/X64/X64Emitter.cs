@@ -17,6 +17,10 @@ internal enum X64Condition : byte
     Sign, NoSign, Parity, NoParity, Less, GreaterOrEqual, LessOrEqual, Greater
 }
 
+internal sealed class X64EmitterException(string message) : Exception(message)
+{
+}
+
 /// <summary>
 /// Managed port of the scalar encoding helpers in BlastEm gen_x86.c,
 /// tree ec73825ece2a134beb7825a5fd6fd21a398ff12e. Owns bytes, not executable memory.
@@ -254,12 +258,102 @@ internal sealed class X64Emitter
         uint displacement = unchecked((uint)checked((int)((long)targetOffset - (displacementOffset + 4))));
         for (int i = 0; i < 4; i++) _code[displacementOffset + i] = (byte)(displacement >> (i * 8));
     }
+
+    public int ReserveShortJump(X64Condition? condition = null)
+    {
+        if (condition is { } cc)
+            Condition(cc);
+        Byte(condition is { } shortCondition ? 0x70 | (int)shortCondition : 0xeb);
+        int displacementOffset = Position;
+        Byte(0);
+        return displacementOffset;
+    }
+
+    public void PatchShortJump(int displacementOffset, int targetOffset)
+    {
+        long displacement = (long)targetOffset - (displacementOffset + 1L);
+        _code[displacementOffset] = unchecked((byte)ShortDisplacement(displacement));
+    }
+
+    public void JumpShort(int targetOffset, X64Condition? condition = null)
+    {
+        if (condition is { } cc)
+            Condition(cc);
+        int displacement = ShortDisplacement((long)targetOffset - (Position + 2L));
+        Byte(condition is { } shortCondition ? 0x70 | (int)shortCondition : 0xeb);
+        Byte(displacement);
+    }
+
+    private static int ShortDisplacement(long displacement)
+    {
+        if (displacement is < sbyte.MinValue or > sbyte.MaxValue)
+            throw new X64EmitterException("label is too far");
+        return (int)displacement;
+    }
+
+    private static uint NearDisplacement(long displacement)
+    {
+        if (displacement is < int.MinValue or > int.MaxValue)
+            throw new X64EmitterException("offset is too big");
+        return unchecked((uint)displacement);
+    }
+
+    public void CallRelativeAddress(nuint codeStart, nuint target)
+    {
+        long displacement = unchecked((long)((ulong)target - (ulong)codeStart)) - Position;
+        uint offset = unchecked(NearDisplacement(displacement) - 5);
+        Byte(0xe8);
+        Integer(offset, 4);
+    }
+
+    public void JumpRelativeAddress(nuint codeStart, nuint target, X64Condition? condition = null)
+    {
+        if (condition is { } cc)
+            Condition(cc);
+
+        long displacement = unchecked((long)((ulong)target - (ulong)codeStart)) - Position;
+        uint encodedDisplacement = NearDisplacement(displacement);
+        if (displacement - 2 is >= sbyte.MinValue and <= sbyte.MaxValue)
+        {
+            Byte(condition is { } shortCondition ? 0x70 | (int)shortCondition : 0xeb);
+            Byte((int)(displacement - 2));
+            return;
+        }
+
+        uint offset = unchecked(encodedDisplacement - (condition is null ? 5u : 6u));
+        if (condition is { } nearCondition)
+        {
+            Byte(0x0f);
+            Byte(0x80 | (int)nearCondition);
+        }
+        else
+        {
+            Byte(0xe9);
+        }
+        Integer(offset, 4);
+    }
+
     public void CallRelative(int targetOffset)
     {
         int displacement = checked((int)((long)targetOffset - (Position + 5)));
         Byte(0xe8); Integer(unchecked((uint)displacement), 4);
     }
     public void CallRegister(X64Register target) => IndirectControl(target, 2);
+    public void CallMemory(X64Register @base, int displacement)
+    {
+        Prefix(X64Width.Dword, null, @base, memory: true);
+        Byte(0xff);
+        int encodedBase = Encoded(@base) & 7;
+        if (displacement != 0 || encodedBase == 5)
+        {
+            Memory(2, @base, displacement);
+            return;
+        }
+
+        Byte(0x10 | encodedBase);
+        if (encodedBase == 4)
+            Byte(0x24);
+    }
     public void JumpRegister(X64Register target) => IndirectControl(target, 4);
     private void IndirectControl(X64Register target, int operation)
     {
@@ -382,6 +476,155 @@ internal sealed class X64Emitter
         Prefix(width, source, @base, true, index); Byte(Sized(0x88, width));
         Indexed(Encoded(source), @base, index, scale, displacement);
     }
+
+    public void LoadExtendIndexed(X64Register @base, X64Register index, byte scale, int displacement,
+        X64Register destination, X64Width sourceWidth, X64Width destinationWidth, bool signed)
+    {
+        byte scaleBits = ScaleBits(scale);
+        Prefix(destinationWidth, destination, @base, memory: true, index);
+        Byte(0x0f);
+        Byte((signed ? 0xbe : 0xb6) | (sourceWidth == X64Width.Word ? 1 : 0));
+        int mode = displacement == 0 && (Encoded(@base) & 7) != 5 ? 0
+            : displacement is >= sbyte.MinValue and <= sbyte.MaxValue ? 1 : 2;
+        Byte((mode << 6) | ((Encoded(destination) & 7) << 3) | 4);
+        Byte((scaleBits << 6) | ((Encoded(index) & 7) << 3) | (Encoded(@base) & 7));
+        if (mode != 0)
+            Integer(unchecked((uint)displacement), mode == 1 ? 1 : 4);
+    }
+
+    public void LoadAbsoluteIndexed(uint address, X64Register index, byte scale,
+        X64Register destination, X64Width width)
+    {
+        byte scaleBits = ScaleBits(scale);
+        Prefix(width, destination, X64Register.Rax, memory: true, index);
+        Byte(Sized(0x8a, width));
+        Byte(((Encoded(destination) & 7) << 3) | 4);
+        Byte((scaleBits << 6) | ((Encoded(index) & 7) << 3) | 5);
+        Integer(address, 4);
+    }
+
+    private static byte ScaleBits(byte scale) => scale switch
+    {
+        1 => 0,
+        2 => 1,
+        4 => 2,
+        8 => 3,
+        _ => throw new X64EmitterException("bad scale")
+    };
+
+    public void LoadRipRelative(nuint codeStart, nuint address, X64Register destination, X64Width width)
+    {
+        Prefix(width, destination, X64Register.Rax, memory: true);
+        Byte(Sized(0x8a, width));
+        RipRelative(Encoded(destination), codeStart, address);
+    }
+
+    public void StoreRipRelative(X64Register source, nuint codeStart, nuint address, X64Width width)
+    {
+        Prefix(width, source, X64Register.Rax, memory: true);
+        Byte(Sized(0x88, width));
+        RipRelative(Encoded(source), codeStart, address);
+    }
+
+    private void RipRelative(int register, nuint codeStart, nuint address)
+    {
+        Byte(((register & 7) << 3) | 5);
+        long displacement = unchecked((long)((ulong)address - (ulong)codeStart)) - Position - 4;
+        Integer(NearDisplacement(displacement), 4);
+    }
+
+    public void LoadXmmDword(int target, X64Register @base, int displacement) =>
+        XmmDwordMemory(target, @base, displacement, 0x6e);
+
+    public void StoreXmmDword(int source, X64Register @base, int displacement) =>
+        XmmDwordMemory(source, @base, displacement, 0x7e);
+
+    private void XmmDwordMemory(int register, X64Register @base, int displacement, int opcode)
+    {
+        Byte(0x66);
+        Prefix(X64Width.Dword, (X64Register)register, @base, memory: true);
+        Byte(0x0f);
+        Byte(opcode);
+        VectorMemory(register, @base, displacement, 1);
+    }
+
+    public void LoadXmmDwordRipRelative(int target, nuint codeStart, nuint address) =>
+        XmmDwordRipRelative(target, codeStart, address, 0x6e);
+
+    public void StoreXmmDwordRipRelative(int source, nuint codeStart, nuint address) =>
+        XmmDwordRipRelative(source, codeStart, address, 0x7e);
+
+    private void XmmDwordRipRelative(int register, nuint codeStart, nuint address, int opcode)
+    {
+        Byte(0x66);
+        Prefix(X64Width.Dword, (X64Register)register, X64Register.Rax, memory: true);
+        Byte(0x0f);
+        Byte(opcode);
+        RipRelative(register, codeStart, address);
+    }
+
+    public void LoadAlignedPackedSingle(int target, X64Register @base, int displacement, int bits) =>
+        AlignedPackedSingle(target, @base, displacement, bits, 0x28);
+
+    public void StoreAlignedPackedSingle(int source, X64Register @base, int displacement, int bits) =>
+        AlignedPackedSingle(source, @base, displacement, bits, 0x29);
+
+    private void AlignedPackedSingle(int register, X64Register @base, int displacement, int bits, int opcode)
+    {
+        int rexR = (register & 8) << 4;
+        int rexB = ((int)@base & 8) << 2;
+        switch (bits)
+        {
+            case 128:
+                Prefix(X64Width.Dword, (X64Register)register, @base, memory: true);
+                Byte(0x0f);
+                break;
+            case 256 when rexB == 0:
+                Byte(0xc5);
+                Byte(0xfc ^ rexR);
+                break;
+            case 256:
+                Byte(0xc4);
+                Byte(0xe1 ^ rexR ^ rexB);
+                Byte(0x7c);
+                break;
+            case 512:
+                Byte(0x62);
+                Byte(0xf1 ^ rexR ^ rexB ^ (register & 16));
+                Byte(0x7c);
+                Byte(0x48);
+                break;
+            default:
+                throw new X64EmitterException("bad size of register");
+        }
+        Byte(opcode);
+        VectorMemory(register, @base, displacement, bits == 512 ? 64 : 1);
+    }
+
+    private void VectorMemory(int register, X64Register @base, int displacement, int disp8Scale)
+    {
+        int encodedBase = Encoded(@base) & 7;
+        int scaledDisplacement = displacement / disp8Scale;
+        int mode = displacement == 0 && encodedBase != 5 ? 0
+            : displacement % disp8Scale == 0 && scaledDisplacement is >= sbyte.MinValue and <= sbyte.MaxValue ? 1 : 2;
+        Byte((mode << 6) | ((register & 7) << 3) | encodedBase);
+        if (encodedBase == 4)
+            Byte(0x24);
+        if (mode == 1)
+            Byte(scaledDisplacement);
+        else if (mode == 2)
+            Integer(unchecked((uint)displacement), 4);
+    }
+
+    public void FusedMultiplyAdd231ScalarSingle(int destination, int left, int right)
+    {
+        Byte(0xc4);
+        Byte(0xe2 ^ ((destination & 8) << 4) ^ ((right & 8) << 2));
+        Byte(((~left & 15) << 3) | 1);
+        Byte(0xb9);
+        Byte(0xc0 | ((destination & 7) << 3) | (right & 7));
+    }
+
     private static void BitOperation(X64Bit operation, X64Width width)
     {
         Wide(width);

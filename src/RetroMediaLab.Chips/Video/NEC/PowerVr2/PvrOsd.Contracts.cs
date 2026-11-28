@@ -1,4 +1,5 @@
 using System;
+using RetroMediaLab.Chips.Controllers.Sega.Maple;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
 

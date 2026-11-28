@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Memory;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast.Holly;
 using static RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrRegisters;
@@ -95,6 +96,8 @@ internal static unsafe partial class PvrMemory
     private static void YuvConvertMacroBlock(byte* data)
     {
         TA_YUV_TEX_CNT++;
+        for (uint row = 0; row < 16; row++)
+            PvrTextureCache.PrepareManagedWrite(_yuvDest + row * _yuvXSize * 2, 32);
         YuvBlock384(data, VramPointer + _yuvDest);
         _yuvDest += 32;
 
@@ -214,7 +217,9 @@ internal static unsafe partial class PvrMemory
         if (vramAddress >= PvrRenderer.FramebufferWatchStart && vramAddress < PvrRenderer.FramebufferWatchEnd)
             PvrRenderer.FramebufferDirty = true;
 
-        *(T*)(VramPointer + Map32(address)) = data;
+        uint offset = Map32(address);
+        PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(T));
+        *(T*)(VramPointer + offset) = data;
     }
 
     internal static partial void TaWrite(uint address, Sh4StoreQueueBuffer* data, uint count)
@@ -244,7 +249,9 @@ internal static unsafe partial class PvrMemory
                 ? HollySystemBus.SB_LMMODE1 : HollySystemBus.SB_LMMODE0) == 0;
             if (path64Bit)
             {
-                var destination = (Sh4StoreQueueBuffer*)(VramPointer + (writeAddress & VramMask));
+                uint offset = writeAddress & VramMask;
+                PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(Sh4StoreQueueBuffer));
+                var destination = (Sh4StoreQueueBuffer*)(VramPointer + offset);
                 *destination = *queue;
             }
             else
@@ -283,6 +290,10 @@ internal static unsafe partial class PvrMemory
         if (access32)
             Write32(address, data);
         else
-            *(T*)(VramPointer + (address & VramMask)) = data;
+        {
+            uint offset = address & VramMask;
+            PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(T));
+            *(T*)(VramPointer + offset) = data;
+        }
     }
 }

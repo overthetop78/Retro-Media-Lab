@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast.Holly;
 
@@ -22,6 +23,9 @@ internal static unsafe partial class PvrScanGenerator
     private const int PixelClock = 27 * 1000 * 1000;
     private static uint _lineCycles;
     private static uint _frameCycles;
+    internal static double VerticalRefreshRate => _frameCycles == 0
+        ? 60
+        : (double)Sh4Scheduler.MainClock / _frameCycles;
     internal static int RenderEndScheduleId;
     internal static int VblankScheduleId;
 
@@ -116,7 +120,7 @@ internal static unsafe partial class PvrScanGenerator
 
             if (SPG_VBLANK_INT.vblank_out_interrupt_line_number == _currentScanline)
             {
-                MapleBus.Vblank();
+                MapleInterface.VBlank();
                 HollyInterruptController.RaiseInterrupt(HollyInterruptId.ScanInt2);
             }
 
@@ -154,7 +158,7 @@ internal static unsafe partial class PvrScanGenerator
 
                 PvrRenderer.Vblank();
 
-                ulong now = PvrPlatform.GetTimeMs();
+                ulong now = PvrRuntime.GetTimeMs();
                 _cpuTimeIndex = (_cpuTimeIndex + 1) % (uint)CpuCycles.Length;
                 if (CpuCycles[_cpuTimeIndex] != 0)
                 {
@@ -176,9 +180,9 @@ internal static unsafe partial class PvrScanGenerator
 
 #if DEBUG || DEBUGFAST
                 _vblankCount++;
-                if (PvrPlatform.GetTimeMs() - _lastFps >= 2000)
+                if (PvrRuntime.GetTimeMs() - _lastFps >= 2000)
                 {
-                    double seconds = ((double)PvrPlatform.GetTimeMs() - _lastFps) / 1000.0;
+                    double seconds = ((double)PvrRuntime.GetTimeMs() - _lastFps) / 1000.0;
                     double framesPerSecond = unchecked((uint)PvrRenderer.FrameCount - (uint)_lastFrameCount) / seconds;
                     double vblanksPerSecond = _vblankCount / seconds;
                     double cpuSpeed = vblanksPerSecond * _frameCycles;
@@ -209,7 +213,7 @@ internal static unsafe partial class PvrScanGenerator
                     Trace.TraceInformation($"SPG - {millisecondsPerDrawnFrame:F2} - {cpuSpeed * 100 / 200:F2} - V: {vblanksPerSecond:F2} ({vblanksPerSecond / fullRenderRate:F2}, {mode}{resolution}{fullVblanks:F2}) R: {framesPerSecond:F2}+{FrameSkip / seconds:F2}");
 
                     FrameSkip = 0;
-                    _lastFps = PvrPlatform.GetTimeMs();
+                    _lastFps = PvrRuntime.GetTimeMs();
                 }
 #endif
             }

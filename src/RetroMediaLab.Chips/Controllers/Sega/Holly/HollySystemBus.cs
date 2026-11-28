@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.Controllers.Sega.Modem;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using static RetroMediaLab.Chips.Dreamcast.Holly.HollySystemBus;
@@ -27,7 +28,7 @@ internal sealed partial class HollySystemBus
         [SB_TFREM_addr] = nameof(SB_TFREM),
         [SB_LMMODE0_addr] = nameof(SB_LMMODE0),
         [SB_LMMODE1_addr] = nameof(SB_LMMODE1),
-        [SB_FFST_addr] = nameof(SB_FFST),
+        [SB_FFST_addr] = "SB_FFST",
         [SB_SFRES_addr] = nameof(SB_SFRES),
         [SB_SBREV_addr] = nameof(SB_SBREV),
         [SB_RBSPLT_addr] = nameof(SB_RBSPLT),
@@ -163,11 +164,11 @@ internal sealed partial class HollySystemBus
         Registers.Initialize();
         HollyInterruptController.Init();
         GdRomInterface.RegInit();
-        NaomiInterface.RegInit();
+        HollyArcadeDevices.Find(Sh4DreamcastRuntime.Platform.System)?.InitRegisters();
         PvrSystemBusRegisters.Init();
         MapleInterface.Init();
         AicaInterface.SbInit();
-        ModemInterface.Init();
+        DreamcastModem.Init();
     }
 
     internal static void Reset(bool hard)
@@ -185,12 +186,12 @@ internal sealed partial class HollySystemBus
         SB_ISTNRM = 0;
         SB_ISTNRM1 = 0;
         BroadbandAdapter.Reset(hard);
-        ModemInterface.Reset();
+        DreamcastModem.Reset();
         HollyInterruptController.Reset(hard);
         if (Sh4DreamcastRuntime.Platform.IsConsole)
             GdRomInterface.RegReset(hard);
         else
-            NaomiInterface.RegReset(hard);
+            HollyArcadeDevices.Require(Sh4DreamcastRuntime.Platform.System).ResetRegisters(hard);
         PvrSystemBusRegisters.Reset(hard);
         MapleInterface.Reset(hard);
         AicaInterface.SbReset(hard);
@@ -199,12 +200,12 @@ internal sealed partial class HollySystemBus
     internal static void Term()
     {
         BroadbandAdapter.Term();
-        ModemInterface.Term();
+        DreamcastModem.Term();
         AicaInterface.SbTerm();
         MapleInterface.Term();
         PvrSystemBusRegisters.Term();
         GdRomInterface.RegTerm();
-        NaomiInterface.RegTerm();
+        HollyArcadeDevices.Find(Sh4DreamcastRuntime.Platform.System)?.TerminateRegisters();
         HollyInterruptController.Term();
         Registers.Terminate();
     }

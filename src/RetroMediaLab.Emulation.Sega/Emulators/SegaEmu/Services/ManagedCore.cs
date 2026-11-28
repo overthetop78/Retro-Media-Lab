@@ -72,10 +72,10 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public IReadOnlyList<CoreOption> Options => CoreConstants.Definition.Options;
     public IReadOnlyList<string> Diagnostics => [];
     public IReadOnlyDictionary<int, bool> LedStates => _leds;
-    public EmulationVideoStandard? Region => _saturn is { } saturn
+    public EmulationVideoStandard? Region => _dreamcast is not null ? null : _saturn is { } saturn
         ? saturn.IsPal ? EmulationVideoStandard.Pal : EmulationVideoStandard.Ntsc
         : _system is null ? null : _system.Video.vdp_pal != 0 ? EmulationVideoStandard.Pal : EmulationVideoStandard.Ntsc;
-    public long? ProcessorClockHz => _saturn?.ProcessorClockHz
+    public long? ProcessorClockHz => _dreamcast is not null ? 200_000_000 : _saturn?.ProcessorClockHz
         ?? (_system is { } system
             ? system.Has32X ? system.MasterClock * 3L / 7 : system.MasterClock / (SystemHardware.IsSixteenBit(system.Hardware) ? 7 : 15)
             : null);
@@ -84,7 +84,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public long AudioUnderrunCount => 0;
     public HostProcessState HostProcessState => HostProcessState.InProcess;
     public int? HostProcessId => null;
-    public double FramesPerSecond => _saturn is { } saturn ? saturn.IsPal ? 50 : 60 / 1.001 : _system?.NominalFrameRate ?? 60;
+    public double FramesPerSecond => _dreamcastVideo?.VerticalRefreshRate
+        ?? (_saturn is { } saturn ? saturn.IsPal ? 50 : 60 / 1.001 : _system?.NominalFrameRate ?? 60);
     public int SampleRate => 44100;
     public int DiskCount => _disks.Count;
     public int CurrentDiskIndex => _diskIndex;
@@ -134,7 +135,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
                         if (entry.Length != 0 && !entry.StartsWith('#')) _disks.Add(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, entry)));
                     }
                 }
-                else if (IsDisc(path) || (configuration.Model == ModelConstants.Saturn && IsSaturnDisc(path))) _disks.Add(path);
+                else if (IsDreamcast ? IsDreamcastDisc(path) : IsDisc(path) || (configuration.Model == ModelConstants.Saturn && IsSaturnDisc(path))) _disks.Add(path);
                 else cartridge ??= media;
             }
             if (_disks.Count != 0 && ModelConstants.IsMegaDriveFamily(configuration.Model)
@@ -143,7 +144,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 throw new InvalidDataException(ErrorMessages.MediaRefused());
             _diskIndex = _disks.Count == 0 ? -1 : 0;
             _contentPath = _masterSystemCartridge ?? _masterSystemSegaCard ?? cartridge?.Path ?? _disks.FirstOrDefault() ?? string.Empty;
-            if (_contentPath.Length != 0 && CoreConstants.Definition.PrepareContent is { } prepare)
+            if (!IsDreamcast && _contentPath.Length != 0 && CoreConstants.Definition.PrepareContent is { } prepare)
                 _contentPath = prepare(configuration, _contentPath, _contentDirectory);
             StartSystem();
             initialized = true;
@@ -153,6 +154,12 @@ internal sealed partial class ManagedCore : IEmulatorCore
 
     private void StartSystem(bool savePrevious = true)
     {
+        if (IsDreamcast)
+        {
+            StartDreamcast();
+            ClearAudio();
+            return;
+        }
         if (_configuration!.Model == ModelConstants.Saturn)
         {
             try { if (savePrevious) SavePersistent(); }
@@ -481,15 +488,19 @@ internal sealed partial class ManagedCore : IEmulatorCore
     }
     public void RunFrame()
     {
-        if (_saturn is null && _system is null)
+        if (_dreamcast is null && _saturn is null && _system is null)
             throw new InvalidOperationException(ErrorMessages.CoreNotInitialized());
         bool completed = false;
         try
         {
-            bool skipVideo = _saturn is null && ShouldSkipFrame();
+            bool skipVideo = _dreamcast is null && _saturn is null && ShouldSkipFrame();
             short[]? samples = null;
             int count;
-            if (_saturn is { } saturn)
+            if (_dreamcast is { } dreamcast)
+            {
+                count = ExecuteDreamcastFrame(dreamcast);
+            }
+            else if (_saturn is { } saturn)
             {
 #if !USE_SCSP2
                 _saturnAudioFrames = 0;
@@ -511,7 +522,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 count = _system!.RunFrame(_samples, skipVideo);
             _timestamp += TimeSpan.FromSeconds(1 / FramesPerSecond);
             _sequence++;
-            if (_saturn is { } currentSaturn) PublishSaturnVideo(currentSaturn.Video);
+            if (_dreamcast is not null) PublishDreamcastVideo();
+            else if (_saturn is { } currentSaturn) PublishSaturnVideo(currentSaturn.Video);
             else if (!skipVideo || LatestVideoFrame is null) PublishVideo(_system!);
             samples ??= _samples.AsSpan(0, count * 2).ToArray();
             AudioChunk chunk = new(samples, SampleRate, count, _sequence, _timestamp);
@@ -540,13 +552,15 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public void SetInput(EmulationInputSnapshot snapshot) { lock (_inputGate) _pendingInput = snapshot; }
     public void HardReset()
     {
-        if (_saturn is { } saturn) saturn.Reset();
+        if (_dreamcast is not null) ResetDreamcast(true);
+        else if (_saturn is { } saturn) saturn.Reset();
         else _system!.Reset();
         ClearAudio();
     }
     public void SoftReset()
     {
-        if (_saturn is { } saturn) saturn.ResetButton();
+        if (_dreamcast is not null) ResetDreamcast(false);
+        else if (_saturn is { } saturn) saturn.ResetButton();
         else _system!.Reset(false);
         ClearAudio();
     }
@@ -569,12 +583,13 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public void SelectDisk(int index)
     {
         if ((uint)index >= _disks.Count) throw new ArgumentOutOfRangeException(nameof(index));
-        _diskIndex = index;
         if (!_ejected) MountDisc(_disks[index]);
+        _diskIndex = index;
     }
     private void MountDisc(string path)
     {
-        if (_system is Sf7000Machine sf7000) sf7000.SetDisk(path);
+        if (_dreamcast is not null) ChangeDreamcastDisc(path);
+        else if (_system is Sf7000Machine sf7000) sf7000.SetDisk(path);
         else if (_saturn is { } saturn)
         {
             if (!IsSaturnDisc(path)) throw new InvalidDataException(ErrorMessages.ContentRefused());
@@ -636,6 +651,14 @@ internal sealed partial class ManagedCore : IEmulatorCore
             computer.Cassette.Insert(tape);
             _sc3000Tape = tape;
         }
+        else if (_dreamcast is not null)
+        {
+            MountDisc(media.Path);
+            int index = _disks.IndexOf(media.Path);
+            if (index < 0) { index = _disks.Count; _disks.Add(media.Path); }
+            _diskIndex = index;
+            _ejected = false;
+        }
         else if (IsDisc(media.Path) || (_saturn is not null && IsSaturnDisc(media.Path))
             || (_system is Sf7000Machine && (media.Category == MediaCategory.Floppy || IsSf7000Disk(media.Path))))
         {
@@ -667,7 +690,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
         }
         else if (slot.Category == EmulationMediaCategory.CompactDiscDrive)
         {
-            if (_saturn is { } saturn) saturn.ChangeDisc(null);
+            if (_dreamcast is not null) ChangeDreamcastDisc(null);
+            else if (_saturn is { } saturn) saturn.ChangeDisc(null);
             else _system!.UnmountDisc();
             _ejected = true;
         }
@@ -689,7 +713,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
         try { SavePersistent(); }
         finally
         {
-            try { DisposeSaturn(); }
+            try { try { DisposeDreamcast(); } finally { DisposeSaturn(); } }
             finally
             {
                 try { _system?.Dispose(); }

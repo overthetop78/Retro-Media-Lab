@@ -43,14 +43,12 @@ internal sealed unsafe partial class PvrVulkanMemoryAllocator
         VmaDeviceMemoryCallbacks callbacks = MemoryCallbacks;
         createInfo.DeviceMemoryCallbacks = &callbacks;
 #endif
-#if VMA_DYNAMIC_VULKAN_FUNCTIONS
         VmaVulkanFunctions functions = new()
         {
             GetInstanceProcAddr = PvrVk.GetInstanceProcAddrPointer,
             GetDeviceProcAddr = PvrVk.GetDeviceProcAddrPointer
         };
         createInfo.VulkanFunctions = &functions;
-#endif
         Result result = Vma.CreateAllocator(createInfo, out _allocator);
         PvrVk.ResultCheck(result, "vmaCreateAllocator failed");
     }

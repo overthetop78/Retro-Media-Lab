@@ -1,4 +1,5 @@
 using System;
+using RawRect = Vortice.RawRect;
 using System.Numerics;
 using Vortice.Direct3D9;
 using Vortice.Mathematics;
@@ -10,7 +11,7 @@ internal sealed unsafe partial class PvrDx9Overlay
     private void DrawQuad(in RawRect rect, uint color)
     {
         IDirect3DDevice9 device = _device!;
-        device.SetTextureStageState(0, TextureStageState.Constant, color);
+        device.SetTextureStageState(0, TextureStage.Constant, unchecked((int)color));
         Vertex* quad = stackalloc Vertex[4]
         {
             new(rect.Left, rect.Top, 0.5f, 0f, 0f),
@@ -44,16 +45,16 @@ internal sealed unsafe partial class PvrDx9Overlay
                 {
                     texture?.Dispose();
                     texture = null;
-                    device.CreateTexture(48, 32, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out texture, 0);
-                    if (texture!.LockRect(0, out LockedRectangle locked, null, 0).Success)
+                    device.CreateTexture(48, 32, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out texture);
+                    if (texture!.LockRect(0, out LockedRectangle locked, LockFlags.None).Success)
                     {
                         try
                         {
-                            byte* destination = (byte*)locked.Bits;
-                            for (int y = 0; y < 32; y++)
+                            byte* destination = (byte*)locked.DataPointer;
+                            for (int row = 0; row < 32; row++)
                             {
-                                fixed (uint* source = &PvrOsd.VmuLcdData[i, (31 - y) * 48])
-                                    Buffer.MemoryCopy(source, destination + y * locked.Pitch, 48 * 4, 48 * 4);
+                                fixed (uint* source = &PvrOsd.VmuLcdData[i, (31 - row) * 48])
+                                    Buffer.MemoryCopy(source, destination + row * locked.Pitch, 48 * 4, 48 * 4);
                             }
                         }
                         finally
@@ -99,20 +100,20 @@ internal sealed unsafe partial class PvrDx9Overlay
                 if (_xhairTexture == null)
                 {
                     ReadOnlySpan<uint> texData = PvrOsd.GetCrosshairTextureData();
-                    device.CreateTexture(16, 16, 1, 0, Format.A8R8G8B8, Pool.Managed, out _xhairTexture, 0);
-                    if (_xhairTexture!.LockRect(0, out LockedRectangle locked, null, 0).Success)
+                    device.CreateTexture(16, 16, 1, 0, Format.A8R8G8B8, Pool.Managed, out _xhairTexture);
+                    if (_xhairTexture!.LockRect(0, out LockedRectangle locked, LockFlags.None).Success)
                     {
                         try
                         {
                             fixed (uint* source = texData)
                             {
                                 if (locked.Pitch == 16 * sizeof(uint))
-                                    Buffer.MemoryCopy(source, (void*)locked.Bits, 16 * 16 * sizeof(uint), 16 * 16 * sizeof(uint));
+                                    Buffer.MemoryCopy(source, (void*)locked.DataPointer, 16 * 16 * sizeof(uint), 16 * 16 * sizeof(uint));
                                 else
                                 {
-                                    byte* destination = (byte*)locked.Bits;
-                                    for (int y = 0; y < 16; y++)
-                                        Buffer.MemoryCopy(source + y * 16, destination + y * locked.Pitch, 16 * sizeof(uint), 16 * sizeof(uint));
+                                    byte* destination = (byte*)locked.DataPointer;
+                                    for (int row = 0; row < 16; row++)
+                                        Buffer.MemoryCopy(source + row * 16, destination + row * locked.Pitch, 16 * sizeof(uint), 16 * sizeof(uint));
                                 }
                             }
                         }
@@ -142,27 +143,27 @@ internal sealed unsafe partial class PvrDx9Overlay
         device.SetRenderState(RenderState.ZEnable, 0);
         device.SetRenderState(RenderState.AlphaBlendEnable, 1);
         device.SetRenderState(RenderState.AlphaTestEnable, 0);
-        device.SetRenderState(RenderState.BlendOp, (uint)BlendOperation.Add);
-        device.SetRenderState(RenderState.SrcBlend, (uint)Blend.SourceAlpha);
-        device.SetRenderState(RenderState.DestBlend, (uint)Blend.InverseSourceAlpha);
+        device.SetRenderState(RenderState.BlendOperation, (int)BlendOperation.Add);
+        device.SetRenderState(RenderState.SourceBlend, (uint)Blend.SourceAlpha);
+        device.SetRenderState(RenderState.DestinationBlend, (uint)Blend.InverseSourceAlpha);
         device.SetRenderState(RenderState.SeparateAlphaBlendEnable, 0);
         device.SetRenderState(RenderState.ScissorTestEnable, 0);
         device.SetRenderState(RenderState.ShadeMode, (uint)ShadeMode.Gouraud);
-        device.SetTextureStageState(0, TextureStageState.ColorOp, (uint)TextureOperation.Modulate);
-        device.SetTextureStageState(0, TextureStageState.ColorArg1, (uint)TextureArgument.Texture);
-        device.SetTextureStageState(0, TextureStageState.ColorArg2, (uint)TextureArgument.Constant);
-        device.SetTextureStageState(0, TextureStageState.AlphaOp, (uint)TextureOperation.Modulate);
-        device.SetTextureStageState(0, TextureStageState.AlphaArg1, (uint)TextureArgument.Texture);
-        device.SetTextureStageState(0, TextureStageState.AlphaArg2, (uint)TextureArgument.Constant);
-        device.SetSamplerState(0, SamplerState.MinFilter, (uint)TextureFilter.Point);
-        device.SetSamplerState(0, SamplerState.MagFilter, (uint)TextureFilter.Point);
+        device.SetTextureStageState(0, TextureStage.ColorOperation, (int)TextureOperation.Modulate);
+        device.SetTextureStageState(0, TextureStage.ColorArg1, (int)TextureArgument.Texture);
+        device.SetTextureStageState(0, TextureStage.ColorArg2, (int)TextureArgument.Constant);
+        device.SetTextureStageState(0, TextureStage.AlphaOperation, (int)TextureOperation.Modulate);
+        device.SetTextureStageState(0, TextureStage.AlphaArg1, (int)TextureArgument.Texture);
+        device.SetTextureStageState(0, TextureStage.AlphaArg2, (int)TextureArgument.Constant);
+        device.SetSamplerState(0, SamplerState.MinFilter, (int)TextureFilter.Point);
+        device.SetSamplerState(0, SamplerState.MagFilter, (int)TextureFilter.Point);
 
         Matrix4x4 identity = Matrix4x4.Identity;
         Matrix4x4 projection = Matrix4x4.CreateScale(2f / displayWidth, -2f / displayHeight, 1f)
             * Matrix4x4.CreateTranslation(-1f - 1f / displayWidth, 1f + 1f / displayHeight, 0f);
-        device.SetTransform(TransformState.World, in identity);
-        device.SetTransform(TransformState.View, in identity);
-        device.SetTransform(TransformState.Projection, in projection);
-        device.SetFVF(FlexibleVertexFormat.Xyz | FlexibleVertexFormat.Tex1);
+        device.SetTransform(256, identity);
+        device.SetTransform(TransformState.View, identity);
+        device.SetTransform(TransformState.Projection, projection);
+        device.VertexFormat = VertexFormat.Position | VertexFormat.Texture1;
     }
 }

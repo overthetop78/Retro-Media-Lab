@@ -401,7 +401,9 @@ void main()
     {
         try
         {
+#if VIDEO_ROUTING
             PvrVideoRouting.TerminateGl();
+#endif
             Gl.QuadDrawer?.Dispose();
             Gl.QuadDrawer = null;
             fixed (uint* fog = &_fogTextureId, palette = &_paletteTextureId, dc = &Gl.Dcfb.Texture)
@@ -964,7 +966,7 @@ internal unsafe partial class PvrOpenGlRenderer
     protected void DrawOsd()
     {
         PvrGles.DrawVmusAndCrosshairs(Width, Height);
-        PvrRuntime.Gui.DisplayOsd();
+        PvrHostOverlay.Frontend?.DrawOsd();
     }
 
     internal override void Process(TaContext context)
@@ -1158,6 +1160,7 @@ internal unsafe partial class PvrOpenGlRenderer
 
     protected static void InitVideoRoutingFramebuffer()
     {
+#if VIDEO_ROUTING
         if (PvrConfiguration.VideoRouting)
         {
             int targetWidth = PvrConfiguration.VideoRoutingScale
@@ -1183,6 +1186,7 @@ internal unsafe partial class PvrOpenGlRenderer
                 gl.Routing.Framebuffer = new PvrGlFramebuffer(targetWidth, targetHeight, true, texture);
             }
         }
+#endif
     }
 
     internal override void Term()
@@ -1223,6 +1227,7 @@ internal unsafe partial class PvrOpenGlRenderer
 
     protected static void RenderVideoRouting()
     {
+#if VIDEO_ROUTING
         if (PvrConfiguration.VideoRouting)
         {
             PvrGlContext gl = PvrGles.Gl;
@@ -1240,5 +1245,6 @@ internal unsafe partial class PvrOpenGlRenderer
         {
             PvrVideoRouting.TerminateGl();
         }
+#endif
     }
 }

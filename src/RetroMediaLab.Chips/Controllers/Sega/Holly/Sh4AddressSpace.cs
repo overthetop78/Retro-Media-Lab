@@ -126,6 +126,7 @@ internal sealed unsafe partial class Sh4AddressSpace
             int shift = (int)(mapping & HandlerMax);
             address <<= shift;
             address >>= shift;
+            PrepareManagedWrite(pointer + address, (uint)sizeof(T));
             *(T*)(pointer + address) = value;
             return;
         }
@@ -153,6 +154,23 @@ internal sealed unsafe partial class Sh4AddressSpace
                 Sh4HostRuntime.Die("Invalid size");
                 break;
         }
+    }
+
+    private static void PrepareManagedWrite(nuint address, uint size)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        uint vramOffset = GetVramOffset(address);
+        if (vramOffset != uint.MaxValue)
+        {
+            PvrTextureCache.PrepareManagedWrite(vramOffset, size);
+            return;
+        }
+#if !SH4_DYNAREC_NONE
+        if (Sh4DreamcastRuntime.Configuration.DynarecEnabled)
+            Sh4RecompilerDriver.Current?.BlockManager.PrepareManagedWrite(address, size);
+#endif
     }
 
     internal byte Read8(uint address) => Read<byte>(address);
@@ -272,10 +290,14 @@ internal sealed unsafe partial class Sh4AddressSpace
     internal static void ResetBlockPointers()
     {
         uint size = (uint)(Sh4ContextLayout.FpcbSize * sizeof(nuint));
-        if (_ramBase != 0)
+        if (_ramBase != 0 && !OperatingSystem.IsWindows())
             Sh4VirtualMemory.ResetMemory(_recompilerControlBlock, size);
         else
+        {
+            if (_ramBase != 0)
+                Sh4VirtualMemory.AllocateOnDemandPage(_recompilerControlBlock, size);
             Sh4RecompilerDriver.FillAddressSpaceBlockPointers(new Sh4RecompilerControlBlock(_recompilerControlBlock).BlockPointers);
+        }
     }
 
     internal bool BlockManagerLockedWrite(nuint address)
@@ -344,7 +366,7 @@ internal sealed unsafe partial class Sh4AddressSpace
             MainRam.Allocate(ramSize);
             PvrMemory.Vram.Allocate(vramSize);
             AicaInterface.RamRegion.Allocate(aramSize);
-            PvrElan.Ram = (byte*)AllocatePages(eramSize);
+            PvrElan.Ram = eramSize == 0 ? null : (byte*)AllocatePages(eramSize);
         }
         else
         {
@@ -372,7 +394,7 @@ internal sealed unsafe partial class Sh4AddressSpace
             AicaInterface.RamRegion.SetRegion((byte*)(_ramBase + 0x20000000), aramSize);
             PvrMemory.Vram.SetRegion((byte*)(_ramBase + 0x04000000), vramSize);
             MainRam.SetRegion((byte*)(_ramBase + 0x0C000000), ramSize);
-            PvrElan.Ram = (byte*)(_ramBase + 0x0A000000);
+            PvrElan.Ram = eramSize == 0 ? null : (byte*)(_ramBase + 0x0A000000);
         }
 
         BindRecompilerContext();

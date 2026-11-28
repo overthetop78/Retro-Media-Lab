@@ -321,6 +321,7 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     internal ref uint TemporaryRegister => ref Data.TemporaryRegister;
     internal ref int CycleCounter => ref Data.CycleCounter;
     internal ref nuint StoreQueueWriter => ref Data.StoreQueueWriter;
+    internal delegate* managed<uint, Sh4Context, void> ManagedStoreQueueWriter { get; set; }
 
     internal Span<ulong> Raw => Data.Raw;
 
@@ -389,13 +390,7 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     internal void WriteMemory64(uint address, ulong value) => addressSpace.WriteGuest64(address, value);
 
     internal void SetStoreQueueWriteHandler() => addressSpace.SetStoreQueueWriteHandler();
-    internal void WriteStoreQueue(uint address)
-    {
-        if (RuntimeInformation.ProcessArchitecture == Architecture.X86)
-            ((delegate* unmanaged[Fastcall]<uint, nint, void>)StoreQueueWriter)(address, (nint)NativeAddress);
-        else
-            ((delegate* unmanaged<uint, nint, void>)StoreQueueWriter)(address, (nint)NativeAddress);
-    }
+    internal void WriteStoreQueue(uint address) => ManagedStoreQueueWriter(address, this);
     internal void RaiseException(uint pc, Sh4ExceptionEvent exception) => Interrupts.RaiseException(pc, exception);
 }
 

@@ -46,14 +46,14 @@ internal sealed unsafe class PvrDx11Driver : PvrImGuiDriver
 
     internal PvrDx11Driver(ID3D11Device device, ID3D11DeviceContext deviceContext)
     {
-        PvrImGuiDx11.Init(device, deviceContext);
+        PvrHostOverlay.Direct3D11?.Init(device, deviceContext);
     }
 
     public override void Dispose()
     {
         try
         {
-            PvrImGuiDx11.Shutdown();
+            PvrHostOverlay.Direct3D11?.Shutdown();
         }
         finally
         {
@@ -69,11 +69,11 @@ internal sealed unsafe class PvrDx11Driver : PvrImGuiDriver
         }
     }
 
-    internal override void NewFrame() => PvrImGuiDx11.NewFrame();
+    internal override void NewFrame() => PvrHostOverlay.Direct3D11?.NewFrame();
 
     internal override void RenderDrawData(nint drawData, bool guiOpen)
     {
-        PvrDx11Context.Instance.EndImGuiFrame();
+        PvrDx11Context.Instance.EndImGuiFrame(drawData);
         if (guiOpen)
             _frameRendered = true;
     }

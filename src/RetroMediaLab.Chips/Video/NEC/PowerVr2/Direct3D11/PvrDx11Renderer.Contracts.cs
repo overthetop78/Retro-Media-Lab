@@ -1,4 +1,5 @@
 using Vortice.Direct3D11;
+using RawRect = Vortice.RawRect;
 using Vortice.Mathematics;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;

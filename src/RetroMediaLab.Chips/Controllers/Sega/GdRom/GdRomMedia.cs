@@ -1,5 +1,8 @@
 using System.Buffers;
+using System.IO;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Dreamcast.Holly;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.GdRom;
 
@@ -18,14 +21,23 @@ public static unsafe class GdRomMedia
         object Owner, GdRomMediaTrack[] Tracks,
         Func<int, Memory<byte>, bool> ReadData,
         Func<int, Memory<byte>, bool> ReadAudio,
-        Func<int, Memory<byte>, bool> ReadRaw);
+        Func<int, Memory<byte>, bool> ReadRaw,
+        Func<int, byte[]?>? ReadSubchannel);
 
     private static MountedDisc? _disc;
+    private static int _nullDriveDiscType = (int)GdRomDiscType.NoDisk;
+    private static readonly byte[] Subchannel = new byte[96];
+    private static int _swapSchedulerId = -1;
 
     public static void Mount(
         object owner, IReadOnlyList<GdRomMediaTrack> tracks,
         Func<int, Memory<byte>, bool> readData, Func<int, Memory<byte>, bool> readAudio,
-        Func<int, Memory<byte>, bool> readRaw)
+        Func<int, Memory<byte>, bool> readRaw) => Mount(owner, tracks, readData, readAudio, readRaw, null);
+
+    public static void Mount(
+        object owner, IReadOnlyList<GdRomMediaTrack> tracks,
+        Func<int, Memory<byte>, bool> readData, Func<int, Memory<byte>, bool> readAudio,
+        Func<int, Memory<byte>, bool> readRaw, Func<int, byte[]?>? readSubchannel)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(tracks);
@@ -34,7 +46,9 @@ public static unsafe class GdRomMedia
         ArgumentNullException.ThrowIfNull(readRaw);
 
         GdRomMediaTrack[] ordered = tracks.OrderBy(track => track.Number).ToArray();
-        Volatile.Write(ref _disc, new MountedDisc(owner, ordered, readData, readAudio, readRaw));
+        CancelDiscSwap();
+        Volatile.Write(ref _nullDriveDiscType, (int)GdRomDiscType.NoDisk);
+        Volatile.Write(ref _disc, new MountedDisc(owner, ordered, readData, readAudio, readRaw, readSubchannel));
         GdRomInterface.SetDisc();
     }
 
@@ -47,14 +61,76 @@ public static unsafe class GdRomMedia
             GdRomInterface.SetDisc();
     }
 
-    internal static void TermDrive() => Interlocked.Exchange(ref _disc, null);
+    internal static void SetLidOpen(bool open)
+    {
+        CancelDiscSwap();
+        Volatile.Write(ref _nullDriveDiscType, (int)(open ? GdRomDiscType.Open : GdRomDiscType.NoDisk));
+        GdRomInterface.SetDisc();
+    }
+
+    internal static void TermDrive()
+    {
+        CancelDiscSwap();
+        Interlocked.Exchange(ref _disc, null);
+        Volatile.Write(ref _nullDriveDiscType, (int)GdRomDiscType.NoDisk);
+    }
+
+    internal static void Init() =>
+        _swapSchedulerId = Sh4DreamcastRuntime.Scheduler.Register(0, FinishDiscSwap);
+
+    internal static void Term()
+    {
+        TermDrive();
+        Sh4DreamcastRuntime.Scheduler.Unregister(_swapSchedulerId);
+        _swapSchedulerId = -1;
+    }
+
+    internal static void BeginDiscSwap()
+    {
+        GdRomInterface.SetDiscSwapBusy();
+        Sh4DreamcastRuntime.Scheduler.Request(_swapSchedulerId, Sh4Scheduler.MainClock);
+    }
+
+    private static void CancelDiscSwap()
+    {
+        if (_swapSchedulerId >= 0)
+            Sh4DreamcastRuntime.Scheduler.Request(_swapSchedulerId, -1);
+    }
+
+    private static int FinishDiscSwap(int tag, int cycles, int jitter, nint argument)
+    {
+        GdRomInterface.SenseAsc = IsLoaded() ? 0x28 : 0x29;
+        GdRomInterface.SenseAscq = 0;
+        GdRomInterface.SenseKey = 6;
+        GdRomInterface.SetDisc();
+        return 0;
+    }
 
     internal static MountedDisc? CurrentDisc => Volatile.Read(ref _disc);
 
     internal static bool IsLoaded() => CurrentDisc is not null;
 
     internal static GdRomDiscType GetDiscType() =>
-        CurrentDisc is null ? GdRomDiscType.NoDisk : GdRomDiscType.GdRom;
+        CurrentDisc is not null && (_swapSchedulerId < 0 || !Sh4DreamcastRuntime.Scheduler.IsScheduled(_swapSchedulerId))
+            ? GdRomDiscType.GdRom
+            : (GdRomDiscType)Volatile.Read(ref _nullDriveDiscType);
+
+    internal static void Serialize(BinaryWriter writer)
+    {
+        writer.Write(Volatile.Read(ref _nullDriveDiscType));
+        writer.Write(Subchannel);
+        Sh4DreamcastRuntime.Scheduler.Serialize(writer, _swapSchedulerId);
+    }
+
+    internal static void Deserialize(BinaryReader reader, bool hasSwapTimer)
+    {
+        Volatile.Write(ref _nullDriveDiscType, reader.ReadInt32());
+        reader.BaseStream.ReadExactly(Subchannel);
+        if (hasSwapTimer)
+            Sh4DreamcastRuntime.Scheduler.Deserialize(reader, _swapSchedulerId);
+        else
+            CancelDiscSwap();
+    }
 
     internal static uint GetBaseFad(MountedDisc disc, GdRomDiscType type)
     {
@@ -89,7 +165,14 @@ public static unsafe class GdRomMedia
                     return i;
                 Span<byte> output = new(destination, size);
                 if (!TryReadSector(disc, fad, output, scratch))
+                {
                     output.Clear();
+                    Array.Clear(Subchannel);
+                }
+                else if (disc.ReadSubchannel?.Invoke((int)fad) is { Length: 96 } subchannel)
+                    subchannel.CopyTo(Subchannel, 0);
+                else
+                    Array.Clear(Subchannel);
             }
             return count;
         }

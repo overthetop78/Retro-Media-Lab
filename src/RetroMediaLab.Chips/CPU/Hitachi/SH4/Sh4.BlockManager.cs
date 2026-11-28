@@ -42,9 +42,11 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
     public static uint UnprotectedBlocks { get; private set; }
     private uint PageSize => addressSpace.PageSize;
 
-    private nuint GetCode(uint address) => addressSpace.ReadFpcb((address >> 1) & FpcbMask);
+    private Span<nuint> BlockPointers => new Sh4RecompilerControlBlock(addressSpace.RecompilerControlBlock).BlockPointers;
 
-    private void SetCode(uint address, nuint code) => addressSpace.WriteFpcb((address >> 1) & FpcbMask, code);
+    private nuint GetCode(uint address) => BlockPointers[(int)((address >> 1) & FpcbMask)];
+
+    private void SetCode(uint address, nuint code) => BlockPointers[(int)((address >> 1) & FpcbMask)] = code;
 
     internal static unsafe nuint GetCodeByVirtualAddressEntry =>
         RuntimeInformation.ProcessArchitecture == Architecture.X86
@@ -76,8 +78,11 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
                     context.CycleCounter -= 100;
                     break;
                 case 0xFFFFFD05:
-                    if (driver.TryWriteMemoryImmediate(context.Registers[4], sizeof(ulong), out nuint pointer,
-                            out bool isRam, out _) && isRam)
+                    nuint pointer = 0;
+                    bool isRam = false;
+                    uint counterAddress = 0;
+                    if (driver.TryWriteMemoryImmediate(context.Registers[4], sizeof(ulong), ref pointer,
+                            ref isRam, ref counterAddress) && isRam)
                     {
                         *(ulong*)pointer = driver.Scheduler.Now64() >> 4;
                         context.Registers[0] = 1;
@@ -315,7 +320,7 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
     public void ResetCache()
     {
         driver.ResetNativeBackend();
-        addressSpace.ResetFpcb();
+        Sh4AddressSpace.ResetBlockPointers();
 
         foreach (var block in _blocks.Values)
         {
@@ -542,6 +547,22 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
         }
     }
 
+    internal void PrepareManagedWrite(nuint pointer, uint size)
+    {
+        if (size == 0 || _blocksPerPage.Length == 0)
+            return;
+        uint start = GetRamOffset(pointer);
+        if (start == uint.MaxValue)
+            return;
+        uint last = start + size - 1;
+        uint pageSize = addressSpace.PageSize;
+        for (uint address = start & ~(pageSize - 1); address <= last; address += pageSize)
+        {
+            if (_blocksPerPage[GetRamPage(address)].Count != 0)
+                RamWriteAccess(address);
+        }
+    }
+
     private int GetRamPage(uint address) => (int)((address & addressSpace.RamMask) / addressSpace.PageSize);
 
     public uint GetRamOffset(nuint pointer)
@@ -556,7 +577,7 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
         }
 #endif
 
-        nuint ramOffset = addressSpace.Untag(pointer) - addressSpace.Untag(addressSpace.RamBuffer);
+        nuint ramOffset = Sh4VirtualMemory.Untag(pointer) - Sh4VirtualMemory.Untag(addressSpace.RamBuffer);
         return ramOffset < addressSpace.RamSize ? (uint)ramOffset : uint.MaxValue;
     }
 

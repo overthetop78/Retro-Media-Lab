@@ -148,7 +148,7 @@ internal static unsafe partial class DreamcastGdRomHle
             toc[i] = BinaryPrimitives.ReverseEndianness(toc[i]);
         if (!Context.Mmu.Enabled)
         {
-            byte* pointer = AddressSpace.GetMemoryPointer(destination, 408);
+            byte* pointer = AddressSpace.GetWritableMemoryPointer(destination, 408);
             if (pointer != null)
             {
                 Buffer.MemoryCopy(toc, pointer, 408, 408);
@@ -164,7 +164,7 @@ internal static unsafe partial class DreamcastGdRomHle
         _state.CurrentSector = unchecked(sector + count - 1);
         if (!virtualAddress || !Context.Mmu.Enabled)
         {
-            byte* pointer = AddressSpace.GetMemoryPointer(address, count * 2048);
+            byte* pointer = AddressSpace.GetWritableMemoryPointer(address, count * 2048);
             if (pointer != null)
             {
                 GdRomMedia.ReadSector(pointer, sector, count, 2048);
@@ -255,8 +255,8 @@ internal static unsafe partial class DreamcastGdRomHle
         byte* subcode = stackalloc byte[100];
         GdRomInterface.GetSubcode(format, _state.CurrentSector, subcode);
         Sh4HostRuntime.Verify(subcode[3] == size);
-        if (!Context.Mmu.Enabled && AddressSpace.GetMemoryPointer(destination, size) != null)
-            Buffer.MemoryCopy(subcode, AddressSpace.GetMemoryPointer(destination, size), size, size);
+        if (!Context.Mmu.Enabled && AddressSpace.GetWritableMemoryPointer(destination, size) is var pointer && pointer != null)
+            Buffer.MemoryCopy(subcode, pointer, size, size);
         else
             for (uint i = 0; i < size; i++)
                 Context.WriteMemory8(destination++, subcode[i]);

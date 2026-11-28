@@ -279,12 +279,15 @@ internal sealed partial class Sh4SsaOptimizer
                         opcode.Source3.ReplaceValue(Sh4ShilParameterType.FMT_NULL, opcode.Source3.Immediate);
                     }
                     uint address = opcode.Source1.Immediate;
+                    nuint pointer = 0;
+                    bool isRam = false;
+                    uint physicalAddress = 0;
                     if (operation == shop_readm && _block.ReadOnly
                         && (address >> 12) >= (_block.VirtualAddress >> 12)
                         && (address >> 12) <= ((_block.VirtualAddress + _block.GuestCodeSize - 1) >> 12)
                         && opcode.Size <= 4
-                        && Driver.TryReadMemoryImmediate(address, (int)opcode.Size, out nuint pointer, out bool isRam,
-                            out _, _block) && isRam)
+                        && Driver.TryReadMemoryImmediate(address, (int)opcode.Size, ref pointer, ref isRam,
+                            ref physicalAddress, _block) && isRam)
                     {
                         uint value;
                         switch (opcode.Size)

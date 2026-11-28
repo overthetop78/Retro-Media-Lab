@@ -4,6 +4,8 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
+using RawRect = Vortice.RawRect;
+using MapFlags = Vortice.Direct3D11.MapFlags;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 using static RetroMediaLab.Chips.Video.NEC.PowerVr2.PowerVr2Ta;
@@ -58,14 +60,14 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
 
         _shaders.Init(Device, PvrDx11Context.Instance.GetCompiler());
         _buffers.Init(Device, DeviceContext);
-        _pixelBufferSize = PvrConfiguration.PixelBufferSize;
+        _pixelBufferSize = (ulong)PvrConfiguration.PixelBufferSize;
         using (Blob blob = _shaders.GetVertexShaderBlob()!)
         {
             Reset(ref _mainInputLayout);
-            success = Device.CreateInputLayout(OitMainLayout, new ReadOnlySpan<byte>((void*)blob.BufferPointer, (int)blob.BufferSize), out _mainInputLayout).Success && success;
+            success = Device.CreateInputLayout(OitMainLayout, blob!, out _mainInputLayout).Success && success;
         }
         using (Blob blob = _shaders.GetFinalVertexShaderBlob()!)
-            success = Device.CreateInputLayout([], new ReadOnlySpan<byte>((void*)blob.BufferPointer, (int)blob.BufferSize), out _finalInputLayout).Success && success;
+            success = Device.CreateInputLayout([], blob!, out _finalInputLayout).Success && success;
 
         desc.ByteWidth = (uint)((((sizeof(int) - 1) >> 4) + 1) << 4);
         desc.Usage = ResourceUsage.Dynamic;
@@ -450,7 +452,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
             if (RendContext.ClearFramebuffer)
             {
                 float* colors = stackalloc float[4];
-                VO_BORDER_COL.GetRGBColor(colors);
+                VO_BORDER_COL.GetRGBColor(new Span<float>(colors, 4));
                 colors[3] = 1f;
                 DeviceContext.ClearRenderTargetView(_opaqueRenderTarget, new Color4(colors[0], colors[1], colors[2], colors[3]));
             }
@@ -546,10 +548,10 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         bool isRtt = RendContext.IsRtt;
         if (!isRtt)
             Resize((int)RendContext.FramebufferWidth, (int)RendContext.FramebufferHeight);
-        if (_pixelBufferSize != PvrConfiguration.PixelBufferSize)
+        if (_pixelBufferSize != (ulong)PvrConfiguration.PixelBufferSize)
         {
             _buffers.Init(Device, DeviceContext);
-            _pixelBufferSize = PvrConfiguration.PixelBufferSize;
+            _pixelBufferSize = (ulong)PvrConfiguration.PixelBufferSize;
         }
 
         DeviceContext.PSSetShaderResource(0, null);

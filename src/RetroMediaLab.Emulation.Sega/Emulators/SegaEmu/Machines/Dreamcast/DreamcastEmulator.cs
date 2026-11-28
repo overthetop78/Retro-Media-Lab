@@ -4,6 +4,7 @@ using System.Text;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Chips.Memory.Flash;
 
@@ -89,7 +90,7 @@ internal sealed partial class DreamcastEmulator
                     || productId ==  "DR001")
             {
                 Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
-                DreamcastOptions.ExtraDepthScale.Override(100.f);
+                DreamcastOptions.ExtraDepthScale.Override(100f);
             }
             else if (productId == "T15110N"
                     || productId == "T15105D 50")
@@ -101,12 +102,12 @@ internal sealed partial class DreamcastEmulator
                     || productId == "T-8112D-50")
             {
                 Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
-                DreamcastOptions.ExtraDepthScale.Override(1000.f);
+                DreamcastOptions.ExtraDepthScale.Override(1000f);
             }
             else if (productId == "T1247M")
             {
                 Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
-                DreamcastOptions.ExtraDepthScale.Override(10000.f);
+                DreamcastOptions.ExtraDepthScale.Override(10000f);
             }
             ReadOnlySpan<byte> areas = DreamcastReios.IpMetadata.AreaSymbols;
             bool regionUsa = areas.Contains((byte)'U');
@@ -335,7 +336,7 @@ internal sealed partial class DreamcastEmulator
             if (productId == "CAPCOM VS SNK PRO  JAPAN")
             {
                 Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
-                DreamcastOptions.ExtraDepthScale.Override(10000.f);
+                DreamcastOptions.ExtraDepthScale.Override(10000f);
             }
             if (productId == "SEGA STRIKE FIGHTER IN JPN-SLAVE")
                 DreamcastSettings.Aica.MuteAudio = true;
@@ -346,7 +347,7 @@ internal sealed partial class DreamcastEmulator
     {
         if (hard)
         {
-            DreamcastNetworkHandshake.Term();
+            DreamcastHost.EndNetworkHandshake?.Invoke();
             Sh4MemoryWatch.Unprotect();
             Sh4MemoryWatch.Reset();
         }
@@ -364,7 +365,6 @@ internal sealed partial class DreamcastEmulator
         var platform = Sh4DreamcastRuntime.Platform;
         if (platform.VramSize != 0)
             Sh4AddressSpace.UnprotectVram(0, platform.VramSize);
-        PvrElan.RamSize = 0;
         switch (system)
         {
             case Sh4PlatformSystem.Dreamcast:
@@ -387,7 +387,6 @@ internal sealed partial class DreamcastEmulator
                 platform.AramSize = 8 * MiB;
                 platform.BiosSize = 2 * MiB;
                 platform.FlashSize = 32 * KiB;
-                PvrElan.RamSize = 32 * MiB;
                 break;
             case Sh4PlatformSystem.Atomiswave:
                 platform.RamSize = 16 * MiB;
@@ -416,28 +415,32 @@ internal sealed partial class DreamcastEmulator
 
     internal partial void Init()
     {
-        if (_state != State.Uninitialized)
+        if (_state is not (State.Uninitialized or State.Terminated))
         {
             Sh4HostRuntime.Verify(_state == State.Init);
             return;
         }
 
         Sh4DreamcastRuntime.BindMachine(
-            NaomiSystem.WriteBoardId, NaomiSystem.ReadBoardId, GetSh4Executor,
+            static value => DreamcastHost.RequireArcadeDevices().WriteBoardId(value),
+            static () => DreamcastHost.RequireArcadeDevices().ReadBoardId(), GetSh4Executor,
             static () => DreamcastSettings.Aica.MuteAudio,
             static () => DreamcastSettings.Input.FastForwardMode,
             RequestReset, RestartCpu, DreamcastHost.Exit, DreamcastReios.Trap);
+        PvrRuntime.BindMachine(VBlank, GetSh4Executor);
         DreamcastNvMemory.Bind(new(
             static () => new(
                 DreamcastOptions.Region.Value, DreamcastOptions.Language.Value, DreamcastOptions.Broadcast.Value,
                 DreamcastOptions.IspUsername.Value, DreamcastSettings.Content.FileName, DreamcastSettings.Content.GameId,
                 DreamcastOptions.MultiboardSlaves.Value, DreamcastSettings.Naomi.Slave,
-                DreamcastSettings.Naomi.DrivingSimSlave, DreamcastOptions.GGPOEnable.Value,
+                DreamcastSettings.Naomi.DrivingSimSlave != 0, DreamcastOptions.GGPOEnable.Value,
                 DreamcastSettings.Network.Md5.Bios, DreamcastSettings.Network.Md5.NvMemory,
                 DreamcastSettings.Network.Md5.NvMemory2),
             DreamcastHostStorage.FindFlash, DreamcastHostStorage.GetFlashSavePath,
             DreamcastHostStorage.GetArcadeFlashPath, DreamcastHostStorage.GetFileBasename, DreamcastResources.Load,
             DreamcastReios.SetFlash, DreamcastReios.Reset));
+        MapleLink.BindHost(static () => DreamcastOptions.UsePhysicalVmuMemory.Value, Run);
+        Sh4DreamcastRuntime.AddressSpace.ReserveAddressSpace();
         SetPlatform(Sh4PlatformSystem.Dreamcast);
         DreamcastDiscDrive.Init();
         PvrCore.Init();
@@ -477,7 +480,7 @@ internal sealed partial class DreamcastEmulator
         if (extension.Length == 0)
             return Sh4PlatformSystem.Dreamcast;
         if (extension is "zip" or "7z" or "bin" or "dat" or "lst")
-            return NaomiCartridge.GetPlatform(filename);
+            return DreamcastHost.RequireArcadeDevices().GetPlatform(filename);
         return Sh4PlatformSystem.Dreamcast;
     }
 
@@ -523,7 +526,7 @@ internal sealed partial class DreamcastEmulator
                 if (DreamcastSettings.Content.Path.Length == 0)
                 {
                     if (!DreamcastNvMemory.LoadFiles())
-                        throw new DreamcastException(string.Format(DreamcastLocalization.Translate("No BIOS file found in {0}"),
+                        throw new DreamcastException(string.Format(Sh4HostNotifications.Translate("No BIOS file found in {0}"),
                             DreamcastHostStorage.GetFlashSavePath("", "")));
                     DreamcastDiscDrive.InitDrive("");
                 }
@@ -540,14 +543,14 @@ internal sealed partial class DreamcastEmulator
                                 DreamcastNvMemory.LoadHle();
                                 Trace.TraceInformation("Did not load BIOS, using reios");
                                 if (!DreamcastOptions.UseReios.Value && DreamcastOptions.UseReios.IsReadOnly)
-                                    Sh4HostNotifications.Notify(DreamcastLocalization.Translate("This game requires a real BIOS"), 15000);
+                                    Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("This game requires a real BIOS"), 15000);
                             }
                         }
                         else
                         {
                             DreamcastSettings.Content.Path = string.Empty;
                             if (!DreamcastNvMemory.LoadFiles())
-                                throw new DreamcastException(DreamcastLocalization.Translate("This media cannot be loaded"));
+                                throw new DreamcastException(Sh4HostNotifications.Translate("This media cannot be loaded"));
                             DreamcastDiscDrive.InitDrive("");
                         }
                     }
@@ -565,31 +568,30 @@ internal sealed partial class DreamcastEmulator
             }
             else if (Sh4DreamcastRuntime.Platform.IsArcade)
             {
-                NaomiCartridge.LoadRom(DreamcastSettings.Content.Path, DreamcastSettings.Content.FileName, progress);
+                DreamcastHost.RequireArcadeDevices().LoadRom(DreamcastSettings.Content.Path, DreamcastSettings.Content.FileName, progress);
                 DreamcastNvMemory.LoadFiles();
                 LoadGameSpecificSettings();
-                NaomiCartridge.LoadBios(path);
+                DreamcastHost.RequireArcadeDevices().LoadBios(path);
             }
 
             MapleConfiguration.DestroyDevices();
             MapleConfiguration.CreateDevices();
             if (Sh4DreamcastRuntime.Platform.IsNaomi)
-                NaomiCartridge.ConfigureEeprom();
+                DreamcastHost.RequireArcadeDevices().ConfigureEeprom();
 
 #if USE_RACHIEVEMENTS
             if (DreamcastOptions.GGPOEnable.Value)
                 DreamcastOptions.EnableAchievements.Override(false);
             DreamcastSettings.RaHardcoreMode = DreamcastOptions.EnableAchievements.Value
-                && DreamcastOptions.AchievementsHardcoreMode.Value && !NaomiCartridge.NetworkSupported();
+                && DreamcastOptions.AchievementsHardcoreMode.Value && DreamcastHost.ArcadeDevices?.NetworkSupported != true;
 #endif
-            DreamcastCheats.Reset(DreamcastSettings.Content.GameId);
-            if (DreamcastCheats.IsWidescreen())
+            if (DreamcastHost.ResetCheats?.Invoke(DreamcastSettings.Content.GameId) == true)
             {
-                Sh4HostNotifications.Notify(DreamcastLocalization.Translate("Widescreen cheat activated"), 2000);
+                Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("Widescreen cheat activated"), 2000);
                 DreamcastOptions.ScreenStretching.Override(134);
             }
             LoadGameSpecificSettings();
-            DreamcastNetworkHandshake.Init();
+            DreamcastHost.BeginNetworkHandshake?.Invoke();
             DreamcastSettings.Input.FastForwardMode = false;
             DreamcastEvents.Broadcast(DreamcastEvent.Start);
             if (DreamcastSettings.Content.Path.Length != 0)
@@ -598,7 +600,7 @@ internal sealed partial class DreamcastEmulator
                 if (DreamcastOptions.GGPOEnable.Value)
                     DreamcastStateFiles.Load(-1);
                 else if (DreamcastOptions.AutoLoadState.Value
-                    && !NaomiCartridge.NetworkSupported() && !DreamcastSettings.Naomi.Multiboard)
+                    && DreamcastHost.ArcadeDevices?.NetworkSupported != true && !DreamcastSettings.Naomi.Multiboard)
                     DreamcastStateFiles.Load(DreamcastOptions.SavestateSlot.Value);
 #endif
             }
@@ -609,7 +611,7 @@ internal sealed partial class DreamcastEmulator
                     progress.Label = "Waiting for debugger...";
                 else
 #endif
-                    progress.Label = DreamcastLocalization.Translate("Starting...");
+                    progress.Label = Sh4HostNotifications.Translate("Starting...");
             }
             _state = State.Loaded;
         }
@@ -679,7 +681,7 @@ internal sealed partial class DreamcastEmulator
 #if !LIBRETRO
             if (_state == State.Loaded && DreamcastOptions.AutoSaveState.Value
                 && DreamcastSettings.Content.Path.Length != 0 && !DreamcastSettings.Naomi.Multiboard
-                && !DreamcastOptions.GGPOEnable.Value && !NaomiCartridge.NetworkSupported())
+                && !DreamcastOptions.GGPOEnable.Value && DreamcastHost.ArcadeDevices?.NetworkSupported != true)
                 DreamcastStateFiles.SaveAutomatic(false);
 #endif
             try
@@ -695,7 +697,7 @@ internal sealed partial class DreamcastEmulator
             DreamcastOptions.Load(false);
             DreamcastSettings.Content.Reset();
             Sh4DreamcastRuntime.Platform.System = Sh4PlatformSystem.Dreamcast;
-            PvrCustomTexture.Terminate();
+            PvrCustomTexture.Instance.Terminate();
             _state = State.Init;
             DreamcastEvents.Broadcast(DreamcastEvent.Terminate);
         }
@@ -719,13 +721,13 @@ internal sealed partial class DreamcastEmulator
                     try { recompiler.Terminate(); }
                     finally { _recompiler = null; }
                 }
-                PvrCustomTexture.Terminate();
+                PvrCustomTexture.Instance.Terminate();
                 DreamcastReios.Term();
                 AicaInterface.Term();
                 PvrCore.Term();
                 Sh4DreamcastRuntime.AddressSpace.TerminateMemory();
                 DreamcastDiscDrive.Term();
-                DreamcastIce.Term();
+                DreamcastHost.EndNetworkSession?.Invoke();
                 _state = State.Terminated;
             }
         }
@@ -747,7 +749,7 @@ internal sealed partial class DreamcastEmulator
         if (_state != State.Running)
             return;
         if (DreamcastOptions.GGPOEnable.Value)
-            DreamcastNetworkHandshake.Term();
+            DreamcastHost.EndNetworkHandshake?.Invoke();
 
         lock (_mutex)
         {
@@ -780,7 +782,7 @@ internal sealed partial class DreamcastEmulator
 #if ANDROID
             _stopRequested = true;
 #else
-            DreamcastAudio.Term();
+            AicaAudioOutput.Reset();
             DreamcastNvMemory.SaveFiles();
             DreamcastEvents.Broadcast(DreamcastEvent.Pause);
 #endif
@@ -791,7 +793,7 @@ internal sealed partial class DreamcastEmulator
     {
         _resetRequested = true;
         if (DreamcastOptions.GGPOEnable.Value)
-            DreamcastNetworkHandshake.Term();
+            DreamcastHost.EndNetworkHandshake?.Invoke();
         GetSh4Executor().Stop();
     }
 
@@ -799,7 +801,7 @@ internal sealed partial class DreamcastEmulator
     {
         if (Sh4DreamcastRuntime.Platform.IsConsole)
         {
-            DreamcastReios.DiscId();
+            DreamcastReios.DiskId();
             string gameId = Encoding.Latin1.GetString(DreamcastReios.IpMetadata.ProductNumber).TrimEnd();
             int terminator = gameId.IndexOf('\0');
             if (terminator >= 0)
@@ -811,7 +813,7 @@ internal sealed partial class DreamcastEmulator
 
         LoadSpecialSettings();
         DreamcastOptions.SetGameId(DreamcastSettings.Content.GameId);
-        PvrCustomTexture.Init();
+        PvrCustomTexture.Instance.Init();
         DreamcastOptions.Load(true);
 
         if (DreamcastOptions.GGPOEnable.Value || DreamcastSettings.RaHardcoreMode)
@@ -840,10 +842,10 @@ internal sealed partial class DreamcastEmulator
 
     internal partial void LoadState(DreamcastStateDeserializer reader)
     {
-        if (!PvrCustomTexture.Preloaded())
+        if (!PvrCustomTexture.Instance.Preloaded())
         {
-            PvrCustomTexture.Terminate();
-            PvrCustomTexture.Init();
+            PvrCustomTexture.Instance.Terminate();
+            PvrCustomTexture.Instance.Init();
         }
 #if ARM7_DYNAREC_JIT
         Arm7DiRecompiler.Flush();
@@ -915,7 +917,7 @@ internal sealed partial class DreamcastEmulator
         Sh4DreamcastRuntime.AddressSpace.SetMemoryHandlers();
         if (DreamcastOptions.GGPOEnable.Value && DreamcastOptions.ThreadedRendering.Value)
             DreamcastOptions.EmulateFramebuffer.Override(false);
-        DreamcastSerial.SetupPtyPipe();
+        Sh4SerialFifoPort.SetUpPtyPipe();
         Sh4MemoryWatch.Protect();
 
         if (DreamcastOptions.ThreadedRendering.Value)
@@ -930,7 +932,7 @@ internal sealed partial class DreamcastEmulator
         else
         {
             _stopRequested = false;
-            DreamcastAudio.Init();
+            AicaAudioOutput.Reset();
         }
 
         DreamcastEvents.Broadcast(DreamcastEvent.Resume);
@@ -939,7 +941,7 @@ internal sealed partial class DreamcastEmulator
     private void RunThread()
     {
         Thread.CurrentThread.Name ??= "SegaEmu-emu";
-        DreamcastAudio.Init();
+        AicaAudioOutput.Reset();
         try
         {
             while (_state == State.Running || _singleStep || _stepRangeTo != 0)
@@ -958,7 +960,7 @@ internal sealed partial class DreamcastEmulator
         }
         finally
         {
-            DreamcastAudio.Term();
+            AicaAudioOutput.Reset();
         }
     }
 
@@ -992,7 +994,7 @@ internal sealed partial class DreamcastEmulator
             if (_stopRequested)
             {
                 _stopRequested = false;
-                DreamcastAudio.Term();
+                AicaAudioOutput.Reset();
                 DreamcastNvMemory.SaveFiles();
                 DreamcastEvents.Broadcast(DreamcastEvent.Pause);
                 return false;
@@ -1053,7 +1055,7 @@ internal sealed partial class DreamcastEmulator
     {
         DreamcastOptions.Reset();
         DreamcastOptions.Load(false);
-        PvrCustomTexture.Terminate();
+        PvrCustomTexture.Instance.Terminate();
         if (DreamcastSettings.Content.Path.Length != 0)
         {
             var file = DreamcastHostStorage.GetFileInfo(DreamcastSettings.Content.Path);
@@ -1066,8 +1068,7 @@ internal sealed partial class DreamcastEmulator
             DreamcastSettings.Content.Title = BiosTitle;
         }
 
-        DreamcastCheats.Reset(DreamcastSettings.Content.GameId);
-        if (DreamcastCheats.IsWidescreen())
+        if (DreamcastHost.ResetCheats?.Invoke(DreamcastSettings.Content.GameId) == true)
             DreamcastOptions.ScreenStretching.Override(134);
         DreamcastEvents.Broadcast(DreamcastEvent.DiscChange);
     }
@@ -1091,6 +1092,21 @@ internal sealed partial class DreamcastEvents
 
     private partial void BroadcastInternal(DreamcastEvent kind)
     {
+        switch (kind)
+        {
+            case DreamcastEvent.Start:
+                MapleLink.Notify(MapleLinkEvent.Start);
+                break;
+            case DreamcastEvent.Terminate:
+                MapleLink.Notify(MapleLinkEvent.Terminate);
+                AicaAudioOutput.Reset();
+                break;
+            case DreamcastEvent.LoadState:
+                MapleLink.Notify(MapleLinkEvent.LoadState);
+                AicaAudioOutput.Reset();
+                break;
+        }
+        PvrRuntime.Events.Broadcast((PvrEvent)kind);
         foreach ((Callback callback, nint argument) in _callbacks[(int)kind])
             callback(kind, argument);
     }

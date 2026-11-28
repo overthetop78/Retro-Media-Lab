@@ -18,7 +18,7 @@ internal abstract partial class ModemV42BisBase
     {
         internal void Reset()
         {
-            for (ushort i = ReservedCodeWords; i < FirstCodeWord; i++)
+            for (uint i = ReservedCodeWords; i < FirstCodeWord; i++)
                 _nodes[i].Assign(Node.MakeRootNode((byte)(i - ReservedCodeWords)));
             for (uint i = FirstCodeWord; i < (uint)_nodes.Length; i++)
                 _nodes[i].Assign(new Node());

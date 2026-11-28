@@ -667,7 +667,7 @@ internal sealed unsafe partial class PvrDx11Shaders
         ID3D11VertexShader? shader = null;
         if (blob != null)
         {
-            if (_device!.CreateVertexShader(blob.BufferPointer, blob.BufferSize, null, out shader).Failure)
+            if (_device!.CreateVertexShader(blob, out shader).Failure)
                 PvrRuntime.Log.Error("Vertex shader creation failed");
         }
 
@@ -680,7 +680,7 @@ internal sealed unsafe partial class PvrDx11Shaders
         ID3D11PixelShader? shader = null;
         if (blob != null)
         {
-            if (_device!.CreatePixelShader(blob.BufferPointer, blob.BufferSize, null, out shader).Failure)
+            if (_device!.CreatePixelShader(blob, out shader).Failure)
                 PvrRuntime.Log.Error("Pixel shader creation failed");
         }
 
@@ -836,7 +836,7 @@ internal unsafe partial class PvrDx11CachedShaders
         if (!_shaderCache.TryGetValue(hash, out ShaderBlob item))
             return false;
 
-        Compiler.D3DCreateBlob(item.Size, out blob);
+        Compiler.CreateBlob(item.Size, out blob);
         item.Blob.AsSpan().CopyTo(new Span<byte>((void*)blob!.BufferPointer, (int)item.Size));
 
         return true;

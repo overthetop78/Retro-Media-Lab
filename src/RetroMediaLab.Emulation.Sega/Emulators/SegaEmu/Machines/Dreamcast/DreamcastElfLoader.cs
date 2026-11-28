@@ -33,7 +33,7 @@ internal static unsafe partial class DreamcastElfLoader
 
             bytes = GC.AllocateUninitializedArray<byte>((int)size);
             stream.Seek(0, SeekOrigin.Begin);
-            bytesRead = stream.ReadAtLeast(bytes, bytes.Length, throwIfEndOfStream: false);
+            bytesRead = stream.ReadAtLeast(bytes, bytes.Length, false);
         }
         finally
         {

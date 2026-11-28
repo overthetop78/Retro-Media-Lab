@@ -99,7 +99,7 @@ internal sealed unsafe partial class Sh4X86Compiler
                         Emitter.Move(Rcx, Rax, Dword);
                         Emitter.Shift(X64Shift.Right, 28, Rax, Dword);
                         Emitter.BinaryImmediate(X64Arithmetic.Compare, 0xE, Rax, Dword);
-                        int noStoreQueue = Emitter.ReserveShortJump(X64Condition.NotEqual);
+                        int noStoreQueue = Emitter.ReserveShortJump(X64Condition.NotZero);
                         Emitter.BinaryImmediate(X64Arithmetic.And, 0x3F, Rcx, Dword);
 
                         int storeQueue = unchecked((int)(Context.NativeAddress + Sh4ContextLayout.StoreQueueBuffer));

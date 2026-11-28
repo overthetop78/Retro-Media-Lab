@@ -358,7 +358,7 @@ internal static unsafe partial class PvrGl4
             cache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMinFilter, PvrGl.Nearest);
             cache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMagFilter, PvrGl.Nearest);
             cache.TexParameteri(PvrGl.Texture2D, DepthStencilTextureMode, i == 0 ? (int)StencilIndex : PvrGl.DepthComponent);
-            PvrGl.TexStorage2D(PvrGl.Texture2D, 1, PvrGles.Gl.Mali ? PvrGl.Depth24Stencil8 : PvrGl.Depth32fStencil8,
+            PvrGl.TexStorage2D(PvrGl.Texture2D, 1, (uint)(PvrGles.Gl.Mali ? PvrGl.Depth24Stencil8 : PvrGl.Depth32fStencil8),
                 width, height);
             PvrGl.FramebufferTexture2D(PvrGl.Framebuffer, PvrGl.DepthStencilAttachment, PvrGl.Texture2D, depthStencil, 0);
             PvrGles.Check();

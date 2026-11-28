@@ -1,11 +1,11 @@
 using Silk.NET.Vulkan;
-using RenderPass = Silk.NET.Vulkan.RenderPass;
+using VkRenderPass = Silk.NET.Vulkan.RenderPass;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 
 internal abstract unsafe partial class PvrVulkanRenderer
 {
-    protected bool BaseInit(RenderPass renderPass, int subpass = 0)
+    protected bool BaseInit(VkRenderPass renderPass, int subpass = 0)
     {
         TexCommandPool.Init();
         _fbCommandPool.Init();
@@ -319,7 +319,7 @@ internal sealed class PvrVulkanStandardRenderer : PvrVulkanRenderer
             }
             else
             {
-                Resize(RendContext.FramebufferWidth, RendContext.FramebufferHeight);
+                Resize(checked((int)RendContext.FramebufferWidth), checked((int)RendContext.FramebufferHeight));
                 drawer = _screenDrawer;
             }
             drawer.SetRendContext(RendContext);

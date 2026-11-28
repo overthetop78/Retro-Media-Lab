@@ -367,7 +367,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                     }
                     else if (rd != rs1)
                         MoveScalar(rd, rs1);
-                    if (Fma.IsSupported && !Sh4Configuration.GgpoEnabled)
+                    if (Fma.IsSupported && !RetroMediaLab.Chips.Dreamcast.DreamcastSettings.Network.GgpoEnabled)
                         Emitter.FusedMultiplyAdd231ScalarSingle(rd, rs2, rs3);
                     else
                     {
@@ -628,7 +628,8 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
             return false;
 
         nuint returnAddress = *(nuint*)context.StackPointer;
-        nuint callAddress = unchecked(returnAddress + (nuint)*(int*)(returnAddress - 4));
+        nint displacement = *(int*)(returnAddress - sizeof(int));
+        nuint callAddress = unchecked(returnAddress + (nuint)displacement);
         for (int size = 0; size < (int)Sh4X64Recompiler.MemorySize.Count; size++)
         {
             for (int operation = 0; operation < (int)Sh4X64Recompiler.MemoryOperation.Count; operation++)
