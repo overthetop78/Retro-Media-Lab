@@ -153,6 +153,96 @@ Les quatre exécutions sans disque se terminent avant la première trame, avec l
 
 Trois répétitions en Debug dynarec sur le même GDI ont donné **27,39 FPS**, **27,52 FPS** et **25,09 FPS**, avec 300 trames et 1 000 912 640 cycles émulés à chaque essai. Le processus a consommé respectivement 10,984 s, 10,938 s et 12,297 s de temps CPU cumulé. La baisse par rapport au relevé de 44,50 FPS se reproduit. Sa cause reste à isoler.
 
+### Boucle de dispatch x64
+
+La boucle conserve la lecture de l’état MMU avant chaque bloc. Quand la MMU est désactivée, le chargement dans la FPCB enchaîne directement sur l’appel du bloc. Le contrôle des cycles se fait en mémoire, avec la même borne de tranche et les mêmes appels d’interruption.
+
+Avec le commit `01bdd9d38` comme référence, le banc a mesuré 7,15 et 9,32 FPS en Debug puis 29,81 et 31,65 FPS en Release. L’essai Release avec la nouvelle boucle a mesuré 36,55 FPS. Ces passages ont eu lieu avec un jeu concurrent actif. Un relevé de deux secondes a compté 26,44 secondes CPU pour son processus. Le banc Release a consommé 7,16 et 7,38 secondes CPU avant la modification et 7,23 après. Ces relevés ne permettent pas d’attribuer un gain à la modification.
+
+Les cinq passages ont publié 300 trames et avancé de 1 000 912 640 cycles chacun. Les empreintes SHA-256 de la séquence de pixels concordent. Ce GDI couvre le chemin FPCB avec la MMU désactivée.
+
+### Comparaison Release après reprise
+
+Sonic Adventure (GDI Europe), Windows x64, Direct3D 11, dynarec, rendu multithread désactivé. Les deux binaires utilisent le même banc, une session neuve par passage et le démarrage HLE. Chaque mesure couvre 300 appels à `RunFrame()` après 90 appels de chauffe. Le calcul des empreintes est hors chronomètre. Le processus concurrent `tlou-i` était absent au contrôle avant la série.
+
+La référence est reconstruite à partir de `81b14bb72` avec les cinq fichiers SH-4 modifiés lors du relevé à 109,56 FPS, repris dans leur version enregistrée par `01bdd9d38`. Le binaire exact du relevé historique n’a pas été conservé. L’état actuel inclut les modifications locales de la boucle x64.
+
+| Ordre | Version | FPS | Durée | Temps CPU du processus |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Référence reconstruite | 114,97 | 2,609 s | 3,438 s |
+| 2 | Actuelle | 109,65 | 2,736 s | 3,781 s |
+| 3 | Actuelle | 117,16 | 2,561 s | 3,453 s |
+| 4 | Référence reconstruite | 98,57 | 3,043 s | 4,219 s |
+| 5 | Référence reconstruite | 107,11 | 2,801 s | 4,047 s |
+| 6 | Actuelle | 106,25 | 2,823 s | 3,969 s |
+
+Les six passages ont publié 300 images, avancé de 1 000 912 640 cycles et produit la même empreinte SHA-256 des images, `A2BDD29C8687F73ACD059666A3332EBC66988F89BFBC22BCED2107D40860FC4A`. Les médianes de 107,11 FPS pour la référence reconstruite et 109,65 FPS pour la version actuelle se situent dans des plages qui se recouvrent. La baisse Release ne se reproduit pas dans cette comparaison.
+
+### Comparaison Debug après reprise
+
+Même banc et mêmes réglages que la comparaison Release, avec les deux binaires compilés en Debug.
+
+| Ordre | Version | FPS | Durée | Temps CPU du processus |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Référence reconstruite | 46,50 | 6,452 s | 6,922 s |
+| 2 | Actuelle | 46,66 | 6,430 s | 7,047 s |
+| 3 | Actuelle | 47,18 | 6,359 s | 6,969 s |
+| 4 | Référence reconstruite | 46,35 | 6,473 s | 7,078 s |
+
+Les quatre passages ont publié 300 images, avancé de 1 000 912 640 cycles et produit la même empreinte SHA-256 que les passages Release. La baisse historique à 27,88 FPS ne se reproduit pas. La comparaison ne permet pas d’associer ce relevé historique à une modification précise du SH-4.
+
+### Démarrage sur le BIOS sans disque
+
+Les quatre configurations démarrent avec `dc_boot.bin` et `dc_flash.bin` depuis `%APPDATA%\Retro Media Lab\Emulation\Machines\sega\Firmware`. Le banc les passe via les champs de firmware SegaEmu. Chaque essai utilise une session neuve et mesure 300 appels à `RunFrame()` après 90 trames de chauffe, en Direct3D 11. Le calcul des empreintes est exclu du chronométrage.
+
+| Build | SH-4 | Images publiées | Durée | FPS publiées | Appels RunFrame/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Debug | Interpréteur | 252 | 108,161 s | 2,33 | 2,77 |
+| Debug | Dynarec | 300 | 7,768 s | 38,62 | 38,62 |
+| Release | Interpréteur | 252 | 13,436 s | 18,76 | 22,33 |
+| Release | Dynarec | 300 | 6,468 s | 46,38 | 46,38 |
+
+Chaque essai a avancé de 1 000 912 192 cycles émulés sur le passage chronométré. Les empreintes des images publiées correspondent entre Debug et Release pour un même moteur. L’interpréteur publie 252 nouvelles images pour 300 appels. Le débit est indiqué séparément pour éviter de compter les appels sans nouvelle image comme des images publiées. Ces mesures sur le BIOS n’établissent pas le débit de Sonic Adventure.
+
+### Comparaison des chemins de démarrage avant activation du rendu multithread
+
+Même version de SegaEmu et même machine hôte, après 90 appels de chauffe. Le chronomètre couvre 120 appels. Le démarrage HLE monte le GDI sans firmware externe. Les deux autres essais fournissent le BIOS réel. Les FPS comptent les nouvelles images. Le temps CPU cumulé inclut les autres fils du processus et le calcul des empreintes. Un relevé de 2,04 s pendant la série montre 23,89 s CPU pour le jeu actif sur le PC.
+
+| Build | SH-4 | Démarrage | Images publiées | FPS | Temps CPU |
+| --- | --- | --- | ---: | ---: | ---: |
+| Debug | Dynarec | HLE + GDI | 120 | 8,88 | 12,547 s |
+| Debug | Dynarec | BIOS sans disque | 120 | 32,26 | 2,703 s |
+| Debug | Dynarec | BIOS + GDI | 120 | 17,40 | 2,406 s |
+| Debug | Interpréteur | HLE + GDI | 120 | 1,32 | 32,906 s |
+| Debug | Interpréteur | BIOS sans disque | 72 | 0,81 | 32,672 s |
+| Debug | Interpréteur | BIOS + GDI | 72 | 0,95 | 32,281 s |
+| Release | Dynarec | HLE + GDI | 120 | 18,85 | 3,266 s |
+| Release | Dynarec | BIOS sans disque | 120 | 95,68 | 1,625 s |
+| Release | Dynarec | BIOS + GDI | 120 | 93,69 | 1,625 s |
+| Release | Interpréteur | HLE + GDI | 120 | 37,87 | 2,312 s |
+| Release | Interpréteur | BIOS sans disque | 72 | 12,29 | 4,016 s |
+| Release | Interpréteur | BIOS + GDI | 72 | 14,45 | 3,859 s |
+
+Chaque passage avance d’environ 400,36 millions de cycles émulés. Les deux démarrages sur BIOS réel en dynarec publient la même séquence d’images dans cette fenêtre, avec et sans GDI. En Debug, l’interpréteur consomme environ 32 à 33 s CPU dans les trois cas. La différence de débit publié tient en partie aux 48 appels sans nouvelle image sur le BIOS. La dispersion des durées murales sous charge empêche de conclure à une régression du code avec ces seules mesures.
+
+
+## BIOS réel avec et sans Sonic Adventure
+
+Relevé du 28 novembre 2026 sur le worktree actuel, avec SegaEmu sous Windows x64 et Direct3D 11. Les huit sessions utilisent `dc_boot.bin` et `dc_flash.bin`. Les essais avec disque montent le GDI de Sonic Adventure (Europe) sous `G:\Retro`. Chaque processus effectue 90 appels de chauffe, puis chronomètre 120 appels à `RunFrame()`. Les FPS comptent chaque nouveau numéro de séquence vidéo.
+
+| Build | SH‑4 | Disque | Images | Durée | FPS publiées | Appels/s |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Debug | Interpréteur | Aucun | 72 | 14,802 s | 4,86 | 8,11 |
+| Debug | Interpréteur | Sonic Adventure | 72 | 14,769 s | 4,88 | 8,13 |
+| Debug | Dynarec | Aucun | 120 | 1,144 s | 104,92 | 104,92 |
+| Debug | Dynarec | Sonic Adventure | 120 | 1,137 s | 105,56 | 105,56 |
+| Release | Interpréteur | Aucun | 72 | 1,533 s | 46,96 | 78,26 |
+| Release | Interpréteur | Sonic Adventure | 72 | 1,577 s | 45,64 | 76,07 |
+| Release | Dynarec | Aucun | 120 | 0,670 s | 179,06 | 179,06 |
+| Release | Dynarec | Sonic Adventure | 120 | 0,683 s | 175,74 | 175,74 |
+
+Les valeurs concernent la phase de démarrage avec le BIOS et le disque monté le cas échéant. La fenêtre mesurée ne valide pas le débit en jeu. Sur cette fenêtre, l’interpréteur publie 72 images distinctes pour 120 appels. Le banc n’a pas comparé les pixels ni les cycles entre moteurs.
+
 ## Raccordement
 
 Le démarrage avec le GDI a exercé le chargement par le lecteur GD-ROM, le firmware HLE, l’exécution SH-4 et le chemin de présentation Direct3D 11. L’archive de la police HLE est présente dans la DLL principale et son entrée `biosfont.bin` de 519 984 octets est lisible. Les écritures directes de Reios et du lecteur HLE passent par le chemin d’invalidation du cache de blocs SH-4.
