@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.Controllers.Sega.GdRom;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.Dreamcast.Holly;

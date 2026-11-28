@@ -37,7 +37,7 @@ internal static unsafe partial class AicaInterface
     internal static partial uint GetRtcNow()
     {
         const int epoch = (20 * 365 + 5) * 24 * 60 * 60;
-        if (DreamcastSettings.Network.GgpoEnabled)
+        if (Sh4Configuration.RollbackEnabled)
             return epoch;
 
         long rawTime = NativeTime(null);

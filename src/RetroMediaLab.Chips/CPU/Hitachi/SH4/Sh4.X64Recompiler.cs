@@ -367,7 +367,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                     }
                     else if (rd != rs1)
                         MoveScalar(rd, rs1);
-                    if (Fma.IsSupported && !RetroMediaLab.Chips.Dreamcast.DreamcastSettings.Network.GgpoEnabled)
+                    if (Fma.IsSupported && !Sh4Configuration.RollbackEnabled)
                         Emitter.FusedMultiplyAdd231ScalarSingle(rd, rs2, rs3);
                     else
                     {
@@ -567,7 +567,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         int sliceLoop = Emitter.Position;
         Address(Rdx, Context.Mmu.EnabledAddress);
         Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rdx, 0, Byte);
-        int translate = Emitter.ReserveShortJump(X64Condition.NotZero);
+        int translate = Emitter.ReserveJump(X64Condition.NotZero);
 
         Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
         Emitter.Load(Rax, 0, Rax, Dword);
@@ -575,23 +575,21 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Emitter.BinaryImmediate(X64Arithmetic.And, Sh4ContextLayout.FpcbMask, Rax, Dword);
         Address(Rdx, Context.RecompilerControlBlock);
         Emitter.LoadIndexed(Rdx, Rax, 3, 0, Rax, Qword);
-        int dispatch = Emitter.ReserveShortJump();
 
-        Emitter.PatchShortJump(translate, Emitter.Position);
+        int dispatch = Emitter.Position;
+        Emitter.CallRegister(Rax);
+        Address(Rax, Context.NativeAddress + Sh4ContextLayout.CycleCounter);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rax, 0, Dword);
+        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)sliceLoop, X64Condition.Greater);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Add, Sh4Scheduler.TimeSlice, Rax, 0, Dword);
+        Call(Sh4RecompilerDriver.UpdateSystemInterruptsEntry);
+        Jump(ExecutableStart + (uint)runLoop);
+
+        Emitter.PatchJump(translate, Emitter.Position);
         Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
         Emitter.Load(Rax, 0, CallRegisters[0], Dword);
         Call(Sh4BlockManager.GetCodeByVirtualAddressEntry);
-
-        Emitter.PatchShortJump(dispatch, Emitter.Position);
-        Emitter.CallRegister(Rax);
-        Address(Rax, Context.NativeAddress + Sh4ContextLayout.CycleCounter);
-        Emitter.Load(Rax, 0, Rcx, Dword);
-        Emitter.Test(Rcx, Rcx, Dword);
-        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)sliceLoop, X64Condition.Greater);
-        Emitter.BinaryImmediate(X64Arithmetic.Add, Sh4Scheduler.TimeSlice, Rcx, Dword);
-        Emitter.Store(Rcx, Rax, 0, Dword);
-        Call(Sh4RecompilerDriver.UpdateSystemInterruptsEntry);
-        Jump(ExecutableStart + (uint)runLoop);
+        Jump(ExecutableStart + (uint)dispatch);
 
         Emitter.PatchJump(endRunLoop, Emitter.Position);
         Emitter.ReleaseStack(StackAlignment);

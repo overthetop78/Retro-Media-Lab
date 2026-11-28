@@ -1182,7 +1182,7 @@ internal sealed unsafe class MapleMieImpl : MapleMie
             Array.Clear(_eeprom);
         }
         if (MapleSettings.GgpoEnabled)
-            System.Security.Cryptography.MD5.HashData(_eeprom, MapleSettings.Network.EepromDigest);
+            System.Security.Cryptography.MD5.HashData(_eeprom, MapleSettings.EepromDigest);
         Eeprom = _eeprom;
     }
 

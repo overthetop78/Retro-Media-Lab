@@ -2,6 +2,9 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal static class Sh4DreamcastRuntime
 {
+    internal static Func<(string Path, string GameId, string FileName)>? ReadContent { get; set; }
+    internal static (string Path, string GameId, string FileName) Content =>
+        ReadContent?.Invoke() ?? (string.Empty, string.Empty, string.Empty);
     private static Action<ushort> _writeBoardId = null!;
     private static Func<ushort> _readBoardId = null!;
     private static Func<Sh4Executor> _executor = null!;
@@ -22,7 +25,7 @@ internal static class Sh4DreamcastRuntime
     internal static Sh4BusStateController BusState => AddressSpace.BusStateRegisters;
     internal static Sh4Interpreter Interpreter => (Sh4Interpreter)_executor();
     internal static bool MuteAudio => _readMuteAudio();
-    internal static bool FastForwardMode => _readFastForward();
+    internal static bool FastForwardMode => _readFastForward?.Invoke() ?? false;
 
     internal static void BindMachine(
         Action<ushort> writeBoardId, Func<ushort> readBoardId, Func<Sh4Executor> executor,

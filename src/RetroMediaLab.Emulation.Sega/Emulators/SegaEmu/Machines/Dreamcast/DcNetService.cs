@@ -5,11 +5,10 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Threading.Channels;
-using RetroMediaLab.Chips.Controllers.Sega.Bba;
+using RetroMediaLab.Chips.Controllers.Sega.Modem;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DcNetService(Action<bool> setNetworkState, string server = "")
 {
@@ -31,15 +30,20 @@ internal sealed partial class DcNetService(Action<bool> setNetworkState, string 
     public partial bool Start()
     {
         setNetworkState(true);
+        StartThread();
+        return true;
+    }
+
+    private void StartThread()
+    {
         if (_worker is not null)
-            return true;
+            return;
 
         var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
-        bool ethernet = Sh4Configuration.EmulateBba;
+        bool ethernet = ModemBbaPort.BroadbandAdapterEnabled;
         bool powerSmash = ModemBbaNetwork.GameId is "HDR-0113" or "HDR-0091" or "HDR-0040" or "T34201M";
         _worker = Task.Run(() => RunAsync(ethernet, powerSmash, cancellation.Token));
-        return true;
     }
 
     public partial void Stop()
@@ -100,7 +104,7 @@ internal sealed partial class DcNetService(Action<bool> setNetworkState, string 
 
         SendBuffer? socket = Volatile.Read(ref _ethernetSocket);
         if (socket is null)
-            Start();
+            StartThread();
         else
             socket.Post(frame, ethernet: true);
     }
@@ -136,7 +140,7 @@ internal sealed partial class DcNetService(Action<bool> setNetworkState, string 
                 NetworkStream stream = client.GetStream();
                 using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 using var capture = new WiresharkCapture();
-                var sendBuffer = new SendBuffer(ethernet, capture);
+                using var sendBuffer = new SendBuffer(ethernet, capture);
                 if (ethernet)
                 {
                     sendBuffer.Post([(byte)'D', (byte)'C', (byte)'N', (byte)'E', (byte)'T', 1], ethernet: true);
@@ -239,7 +243,7 @@ internal sealed partial class DcNetService(Action<bool> setNetworkState, string 
             }
             await stream.ReadExactlyAsync(frame.AsMemory(0, frameLength), cancellation).ConfigureAwait(false);
             capture.Ethernet(frame.AsSpan(0, frameLength));
-            BroadbandAdapter.ReceiveFrame(frame.AsSpan(0, frameLength));
+            ModemBbaPort.ReceiveBroadbandFrame(frame.AsSpan(0, frameLength));
         }
     }
 
@@ -350,52 +354,80 @@ internal sealed partial class DcNetService(Action<bool> setNetworkState, string 
         internal int Count { get; set; }
     }
 
-    private sealed class SendBuffer(bool ethernet, WiresharkCapture capture)
+    private sealed class SendBuffer(bool ethernet, WiresharkCapture capture) : IDisposable
     {
-        private readonly Channel<byte[]> _frames = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
-        private readonly int _capacity = ethernet ? 1600 : 1542;
+        private readonly object _gate = new();
+        private readonly SemaphoreSlim _ready = new(0, 1);
+        private readonly byte[] _buffer = new byte[ethernet ? 1600 : 1542];
         private int _pending;
+        private bool _disposed;
 
         internal void Post(ReadOnlySpan<byte> data, bool ethernet)
         {
-            int size = data.Length + (ethernet ? 2 : 0);
-            if (Interlocked.Add(ref _pending, size) > _capacity)
+            lock (_gate)
             {
-                Interlocked.Add(ref _pending, -size);
-                Debug.WriteLine(ethernet ? "Dropped out frame. Increase send buffer size" : "PPP output buffer overflow");
-                return;
-            }
+                if (_disposed)
+                    return;
 
-            byte[] packet = new byte[size];
-            if (ethernet)
-            {
-                BinaryPrimitives.WriteUInt16LittleEndian(packet, (ushort)data.Length);
-                data.CopyTo(packet.AsSpan(2));
+                int prefix = ethernet ? sizeof(ushort) : 0;
+                int available = _buffer.Length - _pending;
+                if (data.Length > available - prefix)
+                {
+                    Debug.WriteLine(ethernet ? "Dropped out frame. Increase send buffer size" : "PPP output buffer overflow");
+                    return;
+                }
+
+                bool wasEmpty = _pending == 0;
+                if (ethernet)
+                {
+                    if (data.Length >= 32)
+                        capture.Ethernet(data);
+                    BinaryPrimitives.WriteUInt16LittleEndian(_buffer.AsSpan(_pending), (ushort)data.Length);
+                    _pending += prefix;
+                }
+                data.CopyTo(_buffer.AsSpan(_pending));
+                _pending += data.Length;
+                if (wasEmpty && _pending != 0)
+                    _ready.Release();
             }
-            else
-            {
-                data.CopyTo(packet);
-            }
-            _frames.Writer.TryWrite(packet);
         }
 
         internal async Task SendAsync(NetworkStream stream, CancellationToken cancellation)
         {
-            byte[] buffer = new byte[_capacity];
-            while (await _frames.Reader.WaitToReadAsync(cancellation).ConfigureAwait(false))
+            while (true)
             {
-                int size = 0;
-                while (_frames.Reader.TryRead(out byte[]? packet))
+                await _ready.WaitAsync(cancellation).ConfigureAwait(false);
+                bool hasPending;
+                do
                 {
-                    if (ethernet && packet.Length >= 34)
-                        capture.Ethernet(packet.AsSpan(2));
-                    packet.CopyTo(buffer, size);
-                    size += packet.Length;
+                    int size;
+                    lock (_gate)
+                    {
+                        size = _pending;
+                        if (!ethernet)
+                            capture.Ppp(_buffer.AsSpan(0, size), true);
+                    }
+                    await stream.WriteAsync(_buffer.AsMemory(0, size), cancellation).ConfigureAwait(false);
+                    lock (_gate)
+                    {
+                        _pending -= size;
+                        hasPending = _pending != 0;
+                        if (hasPending)
+                            _buffer.AsSpan(size, _pending).CopyTo(_buffer);
+                    }
                 }
-                if (!ethernet)
-                    capture.Ppp(buffer.AsSpan(0, size), true);
-                await stream.WriteAsync(buffer.AsMemory(0, size), cancellation).ConfigureAwait(false);
-                Interlocked.Add(ref _pending, -size);
+                while (hasPending);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_gate)
+            {
+                if (_disposed)
+                    return;
+                _disposed = true;
+                _ready.Dispose();
             }
         }
     }

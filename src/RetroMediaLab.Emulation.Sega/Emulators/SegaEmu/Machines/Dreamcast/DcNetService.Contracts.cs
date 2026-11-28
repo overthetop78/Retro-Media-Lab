@@ -1,6 +1,8 @@
-namespace RetroMediaLab.Chips.Controllers.Sega;
+using RetroMediaLab.Chips.Controllers.Sega.Modem;
 
-internal sealed partial class PicoTcpService : IModemBbaNetworkService
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DcNetService : IModemBbaNetworkService
 {
     public partial bool Start();
     public partial void Stop();

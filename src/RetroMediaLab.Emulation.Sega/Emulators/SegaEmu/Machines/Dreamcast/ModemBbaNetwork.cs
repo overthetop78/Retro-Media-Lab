@@ -1,6 +1,8 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Controllers.Sega.Modem;
 using RetroMediaLab.Chips.Dreamcast;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal static partial class ModemBbaNetwork
 {
@@ -25,24 +27,38 @@ internal static partial class ModemBbaNetwork
         if (_service is null || _usingDcNet != useDcNet)
         {
             ReleaseService();
-            _service = (useDcNet ? _createDcNet : _createPicoTcp)?.Invoke();
+            Func<IModemBbaNetworkService> create = (useDcNet ? _createDcNet : _createPicoTcp)
+                ?? throw new InvalidOperationException("Dreamcast network service is not configured.");
+            _service = create();
             _usingDcNet = useDcNet;
         }
-        return _service?.Start() ?? false;
+        return _service.Start();
     }
 
     internal static partial void Stop() => _service?.Stop();
 
-    internal static partial void WriteModem(byte value) => _service?.WriteModem(value);
+    internal static partial void WriteModem(byte value)
+    {
+        Sh4Machine.Verify(_service is not null);
+        _service!.WriteModem(value);
+    }
 
-    internal static partial int ReadModem() => _service?.ReadModem() ?? -1;
+    internal static partial int ReadModem()
+    {
+        Sh4Machine.Verify(_service is not null);
+        return _service!.ReadModem();
+    }
 
-    internal static partial int ModemAvailable() => _service?.ModemAvailable() ?? 0;
+    internal static partial int ModemAvailable()
+    {
+        Sh4Machine.Verify(_service is not null);
+        return _service!.ModemAvailable();
+    }
 
     internal static partial void ReceiveEthernetFrame(ReadOnlySpan<byte> frame)
     {
         Start();
-        _service?.ReceiveEthernetFrame(frame);
+        _service!.ReceiveEthernetFrame(frame);
     }
 
     private static void ReleaseService()

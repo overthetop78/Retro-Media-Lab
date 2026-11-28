@@ -250,7 +250,7 @@ internal static partial class PvrRenderer
             if (Backend!.Present())
             {
                 _presented = true;
-                if (!PvrConfiguration.ThreadedRendering && !PvrConfiguration.VblankPacing && !RetroMediaLab.Chips.Dreamcast.Ggpo.Active())
+                if (!PvrConfiguration.ThreadedRendering && !PvrConfiguration.VblankPacing && PvrConfiguration.IsFrameSyncActive?.Invoke() != true)
                     PvrRuntime.Sh4Executor.Stop();
             }
         }
@@ -535,7 +535,7 @@ internal static partial class PvrRenderer
             }
             else
                 context.Rend.ClearFramebuffer = false;
-            RetroMediaLab.Chips.Dreamcast.Ggpo.EndOfFrame();
+            PvrConfiguration.NotifyFrameEnd?.Invoke();
             IntervalDetector.Render();
             if (!PvrConfiguration.EmulateFramebuffer)
                 context.Rend.SwapInterval = IntervalDetector.SwapInterval();

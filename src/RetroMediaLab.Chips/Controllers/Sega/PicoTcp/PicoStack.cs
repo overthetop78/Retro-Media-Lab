@@ -86,6 +86,7 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
 #endif
 {
     private readonly IPicoStackLayers _layers;
+    internal ulong TimeMilliseconds() => _layers.TimeMilliseconds();
 
 #if DEBUG_PPP
     internal uint DiagnosticTimeMilliseconds => unchecked((uint)_layers.TimeMilliseconds());
@@ -257,7 +258,7 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
 
     internal void CancelTimer(uint id)
     {
-        if (id == 0)
+        if (id == 0 || _timers is null)
             return;
         for (int i = 1; i < _timers.Count; i++)
         {
@@ -474,8 +475,12 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
         return _randomSeed;
     }
 
-    internal int ReceiveTransport(PicoFrame* frame, byte protocol)
+    internal int ReceiveTransport(PicoFrame* frame, byte protocol) =>
+        ReceiveTransport(frame, protocol, out _);
+
+    internal int ReceiveTransport(PicoFrame* frame, byte protocol, out bool discarded)
     {
+        discarded = false;
         PicoProtocol? receiver = protocol switch
         {
 #if PICO_SUPPORT_ICMP4
@@ -501,6 +506,7 @@ internal sealed unsafe class PicoStack : IPicoDeviceStack, IPicoUdpStack
         Debug.WriteLine($"pkt: no such protocol ({protocol})");
         NotifyProtocolUnreachable(frame);
         PicoFrameOperations.Discard(frame);
+        discarded = true;
         return -1;
     }
 

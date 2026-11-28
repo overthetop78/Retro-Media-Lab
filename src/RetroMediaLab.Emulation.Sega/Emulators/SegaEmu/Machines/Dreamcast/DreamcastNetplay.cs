@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 
-namespace RetroMediaLab.Chips.Dreamcast;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal interface IDreamcastNetplaySession
 {
@@ -10,7 +10,7 @@ internal interface IDreamcastNetplaySession
     void EndOfFrame();
 }
 
-public static class Ggpo
+internal static class Ggpo
 {
     private static Action<MapleInputState[]>? _updateLocalInput;
     private static IDreamcastNetplaySession? _session;

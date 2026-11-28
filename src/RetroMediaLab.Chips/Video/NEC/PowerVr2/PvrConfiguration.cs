@@ -16,6 +16,15 @@ internal enum PvrRenderType
 
 public static class PvrConfiguration
 {
+    internal static Func<bool>? IsFrameSyncActive { get; private set; }
+    internal static Action? NotifyFrameEnd { get; private set; }
+
+    public static void BindFrameSynchronization(Func<bool>? isActive, Action? endFrame)
+    {
+        IsFrameSyncActive = isActive;
+        NotifyFrameEnd = endFrame;
+    }
+
     internal const bool Clipping = true;
 
     internal static PvrRenderType RendererType { get; set; } = PvrRenderType.DirectX11;

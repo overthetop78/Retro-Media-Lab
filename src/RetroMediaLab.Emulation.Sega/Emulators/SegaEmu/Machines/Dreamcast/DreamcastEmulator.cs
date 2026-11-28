@@ -521,6 +521,7 @@ internal sealed partial class DreamcastEmulator
             DreamcastOptions.Load(false);
             Reset(true);
             DreamcastSettings.Network.Md5.Clear();
+            MapleMachine.ClearDigests();
 
             if (Sh4Machine.Platform.IsConsole)
             {

@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast;
+using RetroMediaLab.Chips.Controllers.Sega.Maple;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -48,18 +49,27 @@ internal static partial class PvrRuntime
     private static Action _vblank = null!;
     private static Func<Sh4Executor> _getExecutor = null!;
 
-    internal static DreamcastSettings.DisplaySettings Display => DreamcastSettings.Display;
+    internal static DisplaySettings Display { get; } = new();
+    internal sealed class DisplaySettings
+    {
+        internal int Width { get; set; } = 640;
+        internal int Height { get; set; } = 480;
+        internal float PointScale { get; set; } = 1f;
+        internal float RefreshRate { get; set; }
+        internal float Dpi { get; set; } = 96f;
+        internal float UiScale { get; set; } = 1f;
+    }
     internal static int DisplayWidth { get => Display.Width; set => Display.Width = value; }
     internal static int DisplayHeight { get => Display.Height; set => Display.Height = value; }
     internal static float DisplayRefreshRate => Display.RefreshRate;
     internal static float DisplayUiScale => Display.UiScale;
-    internal static Sh4Platform Platform => DreamcastSettings.Platform;
+    internal static Sh4Platform Platform => Sh4DreamcastRuntime.Platform;
     internal static Sh4Scheduler Scheduler => Sh4DreamcastRuntime.Scheduler;
     internal static Sh4Executor Sh4Executor => _getExecutor();
-    internal static string ContentGameId => DreamcastSettings.Content.GameId;
-    internal static bool FastForwardMode => DreamcastSettings.Input.FastForwardMode;
-    internal static bool IsLightgunGame => DreamcastSettings.Input.LightGunGame;
-    internal static bool IsFourPlayerGame => DreamcastSettings.Input.FourPlayerGames;
+    internal static string ContentGameId => Sh4DreamcastRuntime.Content.GameId;
+    internal static bool FastForwardMode => Sh4DreamcastRuntime.FastForwardMode;
+    internal static bool IsLightgunGame => MapleSettings.Input.LightGunGame;
+    internal static bool IsFourPlayerGame => MapleSettings.Input.FourPlayerGames;
 
     internal static void BindMachine(Action vblank, Func<Sh4Executor> getExecutor)
     {

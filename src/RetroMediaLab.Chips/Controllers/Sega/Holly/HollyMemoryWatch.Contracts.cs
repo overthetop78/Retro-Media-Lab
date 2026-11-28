@@ -134,7 +134,7 @@ internal static unsafe partial class Sh4MemoryWatch
 
     internal static bool WriteAccess(nuint address)
     {
-        if (!DreamcastSettings.Network.GgpoEnabled)
+        if (!Sh4Configuration.RollbackEnabled)
             return false;
         if (Ram.Hit(address))
         {
@@ -153,7 +153,7 @@ internal static unsafe partial class Sh4MemoryWatch
 
     internal static void Protect()
     {
-        if (!DreamcastSettings.Network.GgpoEnabled)
+        if (!Sh4Configuration.RollbackEnabled)
             return;
         Vram.Protect();
         Ram.Protect();

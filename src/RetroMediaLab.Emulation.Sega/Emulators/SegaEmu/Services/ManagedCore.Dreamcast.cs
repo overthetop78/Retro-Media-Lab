@@ -1,8 +1,9 @@
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Dreamcast;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
@@ -34,6 +35,12 @@ internal sealed partial class ManagedCore
         {
             DreamcastEmulator machine = DreamcastEmulator.Instance;
             _dreamcast = machine;
+            Sh4Machine.BindContent(static () =>
+                (DreamcastSettings.Content.Path, DreamcastSettings.Content.GameId, DreamcastSettings.Content.FileName));
+            MapleMachine.BindInputRefresh(Ggpo.GetInput);
+            MapleMachine.BindArcadeSettings(static () =>
+                (DreamcastSettings.Naomi.Slave, DreamcastSettings.Naomi.DrivingSimSlave));
+            PvrConfiguration.BindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
             DreamcastOptions.DCNetServer.Configure(GetOption("dcnet_server"));
             DreamcastOptions.EmulateBba.Configure(GetOption("emulate_bba") is "enabled" or "True");
             DreamcastNetwork.ConfigureDcNet(machine.SetNetworkState, () => DreamcastOptions.DCNetServer.Value);
@@ -107,6 +114,10 @@ internal sealed partial class ManagedCore
                 _dreamcastVideo = null;
                 DreamcastHost.RequestShutdown = null;
                 AicaAudioOutput.Bind(null);
+                Sh4Machine.BindContent(null);
+                MapleMachine.BindInputRefresh(null);
+                MapleMachine.BindArcadeSettings(null);
+                PvrConfiguration.BindFrameSynchronization(null, null);
                 try
                 {
                     DreamcastNetwork.Release();

@@ -38,7 +38,7 @@ internal static partial class PvrRuntime
         if (Directory.Exists(writable))
             return writable;
 
-        string? gameParent = Path.GetDirectoryName(DreamcastSettings.Content.Path);
+        string? gameParent = Path.GetDirectoryName(Sh4DreamcastRuntime.Content.Path);
         foreach (string? directory in new[] { _systemDataDirectory, _contentDirectory, gameParent })
         {
             if (string.IsNullOrEmpty(directory))

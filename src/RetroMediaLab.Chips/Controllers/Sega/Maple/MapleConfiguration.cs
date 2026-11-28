@@ -363,7 +363,7 @@ internal static partial class MapleConfiguration
                     digest.AppendData(bytes.Span);
             }
         }
-        digest.GetHashAndReset().CopyTo(MapleSettings.Network.VmuDigest, 0);
+        digest.GetHashAndReset().CopyTo(MapleSettings.VmuDigest, 0);
     }
 
     internal static void CreateDevices()

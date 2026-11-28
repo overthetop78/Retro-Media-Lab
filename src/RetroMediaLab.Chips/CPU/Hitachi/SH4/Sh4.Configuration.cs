@@ -8,4 +8,5 @@ internal sealed class Sh4Configuration
     internal static bool SerialConsole { get; set; }
     internal static bool SerialPty { get; set; }
     internal static bool EmulateBba { get; set; }
+    internal static bool RollbackEnabled { get; set; }
 }

@@ -16,8 +16,8 @@ public sealed class PvrDx11FrameOutput : IDisposable
         bool ready = false;
         try
         {
-            DreamcastSettings.Display.Width = width;
-            DreamcastSettings.Display.Height = height;
+            PvrRuntime.Display.Width = width;
+            PvrRuntime.Display.Height = height;
             PvrConfiguration.RendererType = PvrRenderType.DirectX11;
             PvrDx11Context.Create(0);
             PvrRenderer.Backend = PvrDx11Renderer.Create();

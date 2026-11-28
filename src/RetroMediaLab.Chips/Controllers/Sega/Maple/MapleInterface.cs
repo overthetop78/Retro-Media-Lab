@@ -131,7 +131,7 @@ internal static unsafe partial class MapleInterface
         }
 #endif
 
-        RetroMediaLab.Chips.Dreamcast.Ggpo.GetInput(MapleConfiguration.InputState);
+        MapleMachine.RefreshInput?.Invoke(MapleConfiguration.InputState);
         if (MapleSettings.Platform.IsNaomi)
         {
             for (int i = 0; i < MapleConfiguration.InputState.Length; i++)

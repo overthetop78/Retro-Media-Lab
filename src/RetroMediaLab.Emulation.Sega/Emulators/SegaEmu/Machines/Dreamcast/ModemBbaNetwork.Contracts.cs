@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal static partial class ModemBbaNetwork
 {
@@ -8,14 +8,4 @@ internal static partial class ModemBbaNetwork
     internal static partial int ReadModem();
     internal static partial int ModemAvailable();
     internal static partial void ReceiveEthernetFrame(ReadOnlySpan<byte> frame);
-}
-
-internal interface IModemBbaNetworkService : IDisposable
-{
-    bool Start();
-    void Stop();
-    void WriteModem(byte value);
-    int ReadModem();
-    int ModemAvailable();
-    void ReceiveEthernetFrame(ReadOnlySpan<byte> frame);
 }

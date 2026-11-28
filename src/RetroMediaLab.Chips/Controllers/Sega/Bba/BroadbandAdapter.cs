@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
+using RetroMediaLab.Chips.Controllers.Sega.Modem;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast.Holly;
 
@@ -96,7 +97,7 @@ internal static unsafe partial class BroadbandAdapter
             {
                 try
                 {
-                    ModemBbaNetwork.Stop();
+                    ModemBbaPort.Transport?.Stop();
                 }
                 finally
                 {
@@ -219,7 +220,7 @@ internal static unsafe partial class BroadbandAdapter
                         {
                             Trace.TraceInformation("BBA: GAPS reset");
                             Rtl8139Controller.Reset(_device!);
-                            ModemBbaNetwork.Stop();
+                            ModemBbaPort.Transport?.Stop();
                         }
                         break;
                     case GapsDmaOffset:
@@ -241,7 +242,7 @@ internal static unsafe partial class BroadbandAdapter
 
     internal static nint SendPacket(Rtl8139State state, ReadOnlySpan<byte> packet)
     {
-        ModemBbaNetwork.ReceiveEthernetFrame(packet);
+        ModemBbaPort.Transport?.ReceiveEthernetFrame(packet);
         return packet.Length;
     }
 
@@ -285,7 +286,7 @@ internal static unsafe partial class BroadbandAdapter
         _dmaOffset = reader.ReadUInt32();
         _interruptPending = reader.ReadBoolean();
         if (Rtl8139Controller.Deserialize(_device, reader, version))
-            ModemBbaNetwork.Start();
+            ModemBbaPort.Transport?.Start();
     }
 
     internal static uint NetCrc32(ReadOnlySpan<byte> packet)

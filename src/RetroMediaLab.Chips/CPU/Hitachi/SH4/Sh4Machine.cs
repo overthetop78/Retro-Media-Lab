@@ -15,6 +15,9 @@ public static class Sh4Machine
     public static void SetDynarecEnabled(bool enabled) => Sh4DreamcastRuntime.Configuration.DynarecEnabled = enabled;
     public static void SetClock(int clock) => Sh4DreamcastRuntime.Configuration.Sh4Clock = clock;
     public static void SetCable(int cable) => Sh4DreamcastRuntime.Configuration.Cable = cable;
+    public static void SetRollbackEnabled(bool enabled) => Sh4Configuration.RollbackEnabled = enabled;
+    public static void BindContent(Func<(string Path, string GameId, string FileName)>? readContent) =>
+        Sh4DreamcastRuntime.ReadContent = readContent;
 
     public static bool ReserveAddressSpace() => Memory.ReserveAddressSpace();
     public static void ReleaseAddressSpace() => Memory.ReleaseAddressSpace();

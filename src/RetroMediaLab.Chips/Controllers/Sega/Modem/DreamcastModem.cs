@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Chips.Dreamcast.Holly;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.Modem;
@@ -95,13 +96,13 @@ internal static partial class DreamcastModem
 
     private sealed class NetIn : IModemInStream
     {
-        public int Read() => ModemBbaNetwork.ReadModem();
-        public int Available() => ModemBbaNetwork.ModemAvailable();
+        public int Read() => ModemBbaPort.Transport?.ReadModem() ?? -1;
+        public int Available() => ModemBbaPort.Transport?.ModemAvailable() ?? 0;
     }
 
     private sealed class NetOut : IModemOutStream
     {
-        public void Write(byte value) => ModemBbaNetwork.WriteModem(value);
+        public void Write(byte value) => ModemBbaPort.Transport?.WriteModem(value);
     }
 
     private static readonly NetIn NetworkIn = new();
@@ -411,7 +412,7 @@ internal static partial class DreamcastModem
                             DspRam[0x2e3] = 5;
                             if ((DspRam[0x6a3] & 1) == 1 && (DspRam[0x6a2] & 0x20) == 0x20)
                             {
-                                if (ModemBbaNetwork.GameId is "HDR-0113" or "HDR-0091")
+                                if (Sh4DreamcastRuntime.Content.GameId is "HDR-0113" or "HDR-0091")
                                     Registers.CONF = 0xce;
                                 else
                                 {
@@ -455,7 +456,7 @@ internal static partial class DreamcastModem
                             if (Registers.RTSDE != 0)
                                 SetStatusBit(0x0f, 1, true);
                             SetStatusBit(0x0f, 6, true);
-                            ModemBbaNetwork.Start();
+                            ModemBbaPort.Transport?.Start();
                             _connectState = ConnectState.Connected;
                         }
                         if (Registers.NSIE != 0)
@@ -515,7 +516,7 @@ internal static partial class DreamcastModem
 
     internal static partial void Reset()
     {
-        ModemBbaNetwork.Stop();
+        ModemBbaPort.Transport?.Stop();
     }
 
     internal static partial void Term()
@@ -612,7 +613,7 @@ internal static partial class DreamcastModem
             Array.Clear(Registers.Data);
             _state = ModemState.Reset;
             Debug.WriteLine("Modem reset start ...");
-            ModemBbaNetwork.Stop();
+            ModemBbaPort.Transport?.Stop();
         }
         else
         {

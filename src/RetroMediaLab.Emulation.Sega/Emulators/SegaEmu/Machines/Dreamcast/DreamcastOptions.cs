@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast;
@@ -83,7 +82,7 @@ internal static class DreamcastOptions
     internal static readonly Option<bool> UseReios = new(false);
     internal static readonly Option<bool> RamMod32MB = new(false);
     internal static readonly Option<bool> EmulateBba = new(false, DreamcastNetwork.SetBroadbandAdapterEnabled);
-    internal static readonly Option<bool> GGPOEnable = new(false, value => DreamcastSettings.Network.GgpoEnabled = value);
+    internal static readonly Option<bool> GGPOEnable = new(false, Sh4Machine.SetRollbackEnabled);
     internal static readonly Option<int> MultiboardSlaves = new(1, MapleMachine.SetMultiboardSlaves);
     internal static readonly Option<bool> UseDCNet = new(true, DreamcastNetwork.SetDcNetEnabled);
     internal static readonly Option<string> DCNetServer = new(string.Empty);

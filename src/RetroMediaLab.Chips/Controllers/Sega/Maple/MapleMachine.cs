@@ -4,6 +4,20 @@ namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
 
 public static class MapleMachine
 {
+    internal static Action<MapleInputState[]>? RefreshInput { get; private set; }
+
+    public static void BindInputRefresh(Action<MapleInputState[]>? refreshInput) =>
+        RefreshInput = refreshInput;
+
+    public static void BindArcadeSettings(Func<(bool Slave, int DrivingSimSlave)>? readSettings) =>
+        MapleSettings.ReadArcadeSettings = readSettings;
+
+    public static void ClearDigests()
+    {
+        Array.Clear(MapleSettings.EepromDigest);
+        Array.Clear(MapleSettings.VmuDigest);
+    }
+
     public static int PortCount => MapleConfiguration.InputState.Length;
 
     public static void SetControllerInput(int port, uint keys, short x, short y, ushort leftTrigger, ushort rightTrigger)

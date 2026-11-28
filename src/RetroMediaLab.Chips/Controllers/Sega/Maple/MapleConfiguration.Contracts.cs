@@ -66,7 +66,7 @@ internal sealed partial class MapleConfigMap(MapleDevice device)
     internal bool InvertMouseY;
 }
 
-internal sealed class MapleInputState
+public sealed class MapleInputState
 {
     internal struct AbsoluteCoordinates
     {

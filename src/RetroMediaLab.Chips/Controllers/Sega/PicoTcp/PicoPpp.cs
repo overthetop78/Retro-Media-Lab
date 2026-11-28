@@ -234,11 +234,11 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
     private const byte AtS3 = 0x0d;
     private const byte AtS4 = 0x0a;
     private const int MaxPacket = 2048;
-    private readonly byte[] _data = new byte[HeaderSize + ProtocolSlotSize + Mtu + FcsSize + 1];
-    private readonly byte[] _receive = new byte[MaxPacket];
-    private int _receiveLength;
-    private bool _controlEscape;
-    private bool _s3;
+    private static readonly byte[] Data = new byte[HeaderSize + ProtocolSlotSize + Mtu + FcsSize + 1];
+    private static readonly byte[] ReceiveBuffer = new byte[MaxPacket];
+    private static int _receiveLength;
+    private static bool _controlEscape;
+    private static bool _s3;
 
     private static bool MustEscape(PicoPppDevice device, byte value)
     {
@@ -392,26 +392,26 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
             return length;
 
         int index = 0;
-        _data[index++] = Flag;
+        Data[index++] = Flag;
         if ((ppp.PeerLcpOptions & (1 << AddressControlCompression)) == 0)
         {
-            _data[index++] = Address;
-            _data[index++] = Control;
+            Data[index++] = Address;
+            Data[index++] = Control;
         }
 
         const int fcsStart = 1;
         if ((ppp.PeerLcpOptions & (1 << ProtocolCompression)) == 0)
-            _data[index++] = 0;
-        _data[index++] = 0x21;
-        new ReadOnlySpan<byte>(buffer, length).CopyTo(_data.AsSpan(index));
+            Data[index++] = 0;
+        Data[index++] = 0x21;
+        new ReadOnlySpan<byte>(buffer, length).CopyTo(Data.AsSpan(index));
         index += length;
 
-        ushort fcs = FinishFcs(StartFcs(_data.AsSpan(fcsStart, index - fcsStart)));
-        _data[index++] = (byte)(fcs & 0xff);
-        _data[index++] = (byte)(fcs >> 8);
-        _data[index++] = Flag;
+        ushort fcs = FinishFcs(StartFcs(Data.AsSpan(fcsStart, index - fcsStart)));
+        Data[index++] = (byte)(fcs & 0xff);
+        Data[index++] = (byte)(fcs >> 8);
+        Data[index++] = Flag;
 
-        SerialSendEscape(ppp, _data.AsSpan(0, index));
+        SerialSendEscape(ppp, Data.AsSpan(0, index));
         return length;
     }
 
@@ -570,22 +570,22 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
 
         do
         {
-            if (_receiveLength == _receive.Length)
+            if (_receiveLength == ReceiveBuffer.Length)
             {
                 _receiveLength = 0;
                 _controlEscape = false;
             }
 
             int result;
-            fixed (byte* buffer = &_receive[_receiveLength])
+            fixed (byte* buffer = &ReceiveBuffer[_receiveLength])
                 result = read(device, buffer, 1);
             if (result <= 0)
                 break;
 
 #if DEBUG_PPP
-            Dump(stack, _receive.AsSpan(_receiveLength, 1), false);
+            Dump(stack, ReceiveBuffer.AsSpan(_receiveLength, 1), false);
 #endif
-            byte value = _receive[_receiveLength];
+            byte value = ReceiveBuffer[_receiveLength];
             if (ppp.ModemState == PicoPppModemState.Connected)
             {
                 if (value == Flag)
@@ -599,14 +599,14 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
 
                     if (_receiveLength > 1)
                     {
-                        ReceiveData(ppp, _receive.AsSpan(0, _receiveLength), stack, receiver);
+                        ReceiveData(ppp, ReceiveBuffer.AsSpan(0, _receiveLength), stack, receiver);
                         score--;
                         _receiveLength = 0;
                     }
                 }
                 else if (_controlEscape)
                 {
-                    _receive[_receiveLength++] ^= 0x20;
+                    ReceiveBuffer[_receiveLength++] ^= 0x20;
                     _controlEscape = false;
                 }
                 else if (value == Escape)
@@ -623,8 +623,8 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
                 _s3 = true;
                 if (_receiveLength > 0)
                 {
-                    _receive[_receiveLength] = 0;
-                    ReceiveModem(ppp, _receive.AsSpan(0, _receiveLength), receiver);
+                    ReceiveBuffer[_receiveLength] = 0;
+                    ReceiveModem(ppp, ReceiveBuffer.AsSpan(0, _receiveLength), receiver);
                     _receiveLength = 0;
                 }
             }
@@ -640,7 +640,7 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
                 _receiveLength++;
             }
         }
-        while (_receiveLength < _receive.Length && score > 0);
+        while (_receiveLength < ReceiveBuffer.Length && score > 0);
         return score;
     }
 
@@ -1684,7 +1684,7 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
     private readonly PicoStack _stack;
     private readonly IPicoPppNetwork _network;
     private readonly PicoStackTimer _timerCallback;
-    private int _deviceNumber;
+    private static int _deviceNumber;
 
     internal PicoPpp(PicoStack stack, IPicoPppNetwork network)
     {
@@ -1911,10 +1911,7 @@ internal sealed unsafe partial class PicoPpp : IPicoPppOperations
     public void Deinitialize()
     {
         _deviceNumber = 0;
-        Array.Clear(_receive);
-        _receiveLength = 0;
-        _controlEscape = false;
-        _s3 = false;
+        Array.Clear(ReceiveBuffer);
     }
 
     [Conditional("PPP_DEBUG")]

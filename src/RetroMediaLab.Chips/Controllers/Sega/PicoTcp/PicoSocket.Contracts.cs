@@ -13,6 +13,7 @@ internal delegate void PicoSocketWakeup(ushort events, PicoSocket socket);
 
 internal unsafe class PicoSocket
 {
+    internal GCHandle Handle;
     internal PicoProtocol? Protocol;
     internal PicoProtocol? Network;
     internal PicoAddress LocalAddress;
