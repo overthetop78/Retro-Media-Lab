@@ -23,7 +23,7 @@ Périmètre examiné le 29 novembre 2026. Le présentateur, le chargement des d�
 - [x] Modifier InputBindingRow.cs et AnalogBindingFunctions.cs pour écarter les rapprochements non prouvés.
 - [x] Modifier ce document pour consigner la seconde revue après le commit.
 
-La reconnexion en jeu après changement d'identifiant et l'isolement Direct3D 11 hors lanceur restent ouverts.
+Direct3D 11 hors lanceur reste ouvert.
 
 ## Deuxième revue statique après le commit 855479d66
 
@@ -34,4 +34,10 @@ La reconnexion en jeu après changement d'identifiant et l'isolement Direct3D 11
 - [x] Modifier DreamcastNetworkIdentity.cs pour contrôler les points de terminaison avant enregistrement.
 - [x] Modifier EthernetTunnel.cs pour interdire la reprise sur un flux potentiellement désynchronisé.
 - [x] Modifier ControllerBindingNames.cs, MachineInputController.cs, EmulationControllerState.cs et EmulationInputMappingFunctions.cs pour résoudre en jeu les identifiants connus par nom unique.
-- [ ] Consigner la nouvelle revue après le commit.
+- [x] Consigner la nouvelle revue après le commit.
+
+## Troisième revue statique après le commit 726578128
+
+- Le profil accepte deux adresses UDP de familles IP différentes. [Le moteur rejette cette combinaison au démarrage](../../../src/RetroMediaLab.Network/EmulationNetworks.cs#L90).
+- Le protocole des modules hors processus sérialise DeviceId uniquement. [Les anciens identifiants de manette sont perdus lors du transfert](../../../src/RetroMediaLab.Emulation/Functions/EmulationHostProtocolFunctions.cs#L126).
+- La résolution des alias balaie les identifiants mémorisés à chaque publication des entrées. Dès qu'un identifiant est absent, elle redemande la liste des périphériques connectés. [Le coût reste à mesurer](../../../src/RetroMediaLab.App/Services/Input/GameInput/ControllerBindingNames.cs#L19).
