@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>כתובת המחשב</value></data>
   <data name="Emulation.Network.Relay"><value>ממסר רשת</value></data>
   <data name="Emulation.Network.Endpoint"><value>נקודת חיבור</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC כתובת</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>שרת DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>שימוש בשימוש DHCP מתוך The Pathr</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>כתובת IPv4 ואורך תיקון</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP אורך תת-נט ואורך התיקון</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>הראשון הראשון DHCP כתובת</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>אחרון אחרון DHCP כתובת</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP הסתייגויות</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS שרת Server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT נמל קדימה</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>מרוחק TCP כתובת ונמל</value></data>
+  <data name="Emulation.Network.TcpListen"><value>מקומי TCP כתובת ונמל</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>מקומי UDP כתובת ונמל</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>מרוחק UDP כתובת ונמל</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>בחר כיצד המכשיר הגנוב מתחבר.קישורים של מתג פנימי חיקוי מכונות. NAT גשר מצטרף לרשת הפיזית. A Tunnel מתחבר לנקודת קצה מרחוק.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>היכנס אחד MAC כתובת וכתובת IPv4 אחת לכל קו, מופרדת על ידי חלל.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>הזן את הפרוטוקול, נמל מארח, כתובת IPv4 אורח, ונמל האורחים בכל שורה.טווח המארח והאורח חייב להיות אותו אורך.</value></data>
 </root>

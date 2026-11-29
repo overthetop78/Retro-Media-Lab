@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Koneen osoite</value></data>
   <data name="Emulation.Network.Relay"><value>Verkkovälitin</value></data>
   <data name="Emulation.Network.Endpoint"><value>Yhteyden päätepiste</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC osoite</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet- palvelin</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Käyttö DHCP reitittimestä</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Staattinen IPv4-osoite ja etuliitteen pituus</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP aliverkon ja etuliitteen pituus</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Ensimmäinen DHCP osoite</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Viimeinen DHCP osoite</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP Varaukset</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS palvelin</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT Sataman huolinta</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Etä TCP osoite ja satama</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Paikallinen TCP osoite ja satama</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Paikallinen UDP osoite ja satama</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Etä UDP osoite ja satama</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Valitse, miten emulgoitu laite yhdistää. Sisäinen kytkin linkit emuloitu koneita. NAT Silta liittyy fyysiseen verkkoon, tunneli yhdistää etäpäätetapahtumaan.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Anna yksi MAC osoite ja yksi IPv4-osoite riviä kohti, erotettuna tilalla.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Anna protokolla, isäntäportti, vieras IPv4-osoite ja vierasportti jokaisella rivillä. Isäntä- ja vierasalueiden on oltava samanpituisia.</value></data>
 </root>

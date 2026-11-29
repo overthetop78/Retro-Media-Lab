@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Maskinadress</value></data>
   <data name="Emulation.Network.Relay"><value>Nätverksrelä</value></data>
   <data name="Emulation.Network.Endpoint"><value>Anslutningspunkt</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC adress</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet-server</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Användning DHCP från routern</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statisk IPv4-adress och prefixlängd</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP Subnet och prefixlängd</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Först första första DHCP adress</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Sista DHCP adress</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP reservationer</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS Server server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT Port forwarding</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Fjärrkontroll TCP adress och port</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Lokalt TCP adress och port</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Lokalt UDP adress och port</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Fjärrkontroll UDP adress och port</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Välj hur den emulerade enheten ansluter. En interna switch länkar emulerade maskiner. NAT använder värdanslutningen. En bro går med i det fysiska nätverket. En tunnel länkar till en fjärrslutpunkt.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Ange en MAC adress och en IPv4-adress per rad, separerad av ett utrymme.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Ange protokollet, värdporten, gäst IPv4-adressen och gästporten på varje rad. Värd- och gästintervallen måste ha samma längd.</value></data>
 </root>

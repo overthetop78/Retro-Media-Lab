@@ -42,6 +42,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageDownload Include="Vortice.Direct3D11;Vortice.DXGI;Vortice.DirectX;Vortice.D3DCompiler" Version="[2.3.0]" />
+    <PackageDownload Include="Vortice.Mathematics" Version="[1.4.25]" />
+    <PackageDownload Include="SharpGen.Runtime;SharpGen.Runtime.COM" Version="[2.0.0-beta.13]" />
+    <VeldridPrivateLibrary Include="$(NuGetPackageRoot)vortice.direct3d11/2.3.0/lib/net6.0/Vortice.Direct3D11.dll" />
+    <VeldridPrivateLibrary Include="$(NuGetPackageRoot)vortice.dxgi/2.3.0/lib/net6.0/Vortice.DXGI.dll" />
+    <VeldridPrivateLibrary Include="$(NuGetPackageRoot)vortice.directx/2.3.0/lib/net6.0/Vortice.DirectX.dll" />
+    <VeldridPrivateLibrary Include="$(NuGetPackageRoot)vortice.d3dcompiler/2.3.0/lib/net6.0/Vortice.D3DCompiler.dll" />
+    <VeldridPrivateLibrary Include="$(NuGetPackageRoot)vortice.mathematics/1.4.25/lib/net6.0/Vortice.Mathematics.dll" />
+    <VeldridPrivateLibrary Include="$(NuGetPackageRoot)sharpgen.runtime/2.0.0-beta.13/lib/net6.0/SharpGen.Runtime.dll" />
+    <VeldridPrivateLibrary Include="$(NuGetPackageRoot)sharpgen.runtime.com/2.0.0-beta.13/lib/net6.0/SharpGen.Runtime.COM.dll" />
+    <Content Include="@(VeldridPrivateLibrary)" Link="lib/Veldrid/Dependencies/%(Filename)%(Extension)"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\DiskDefinitions\built-in.cfg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\RetroMediaLab.MediaEngine\Assets\MechanicalAudio\**\*" Link="Assets\MechanicalAudio\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

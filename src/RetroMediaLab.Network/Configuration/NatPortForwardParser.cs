@@ -5,12 +5,14 @@ namespace RetroMediaLab.Network.Configuration;
 
 public static class NatPortForwardParser
 {
-    public static IReadOnlyList<NatPortForward> Parse(string? text)
+    public static IReadOnlyList<NatPortForward> Parse(string? text, string? profile = null)
     {
         if (string.IsNullOrWhiteSpace(text))
             return [];
 
-        var forwards = new List<NatPortForward>();
+        var defaults = new List<NatPortForward>();
+        var forwards = defaults;
+        var profiles = new Dictionary<string, List<NatPortForward>>(StringComparer.OrdinalIgnoreCase);
         int lineNumber = 0;
         foreach (var line in text.Split('\n'))
         {
@@ -19,7 +21,20 @@ public static class NatPortForwardParser
                 continue;
             try
             {
-                string[] fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                string entry = line.Trim();
+                if (entry.StartsWith('['))
+                {
+                    if (!entry.EndsWith(']'))
+                        throw new FormatException("Expected a profile identifier in brackets.");
+                    string id = entry[1..^1].Trim();
+                    if (id.Length == 0 || id.Contains('[') || id.Contains(']'))
+                        throw new FormatException("Invalid profile identifier.");
+                    forwards = [];
+                    if (!profiles.TryAdd(id, forwards))
+                        throw new FormatException("Duplicate profile identifier.");
+                    continue;
+                }
+                string[] fields = entry.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 if (fields.Length != 4)
                     throw new FormatException("Expected protocol, host ports, guest address and guest ports.");
                 var protocols = fields[0].ToUpperInvariant() switch
@@ -41,7 +56,9 @@ public static class NatPortForwardParser
                 throw new FormatException($"Invalid NAT rule on line {lineNumber}. {error.Message}", error);
             }
         }
-        return forwards;
+        return !string.IsNullOrWhiteSpace(profile) && profiles.TryGetValue(profile.Trim(), out var selected)
+            ? selected
+            : defaults;
     }
 
     private static (ushort First, ushort Last) ReadRange(string value)

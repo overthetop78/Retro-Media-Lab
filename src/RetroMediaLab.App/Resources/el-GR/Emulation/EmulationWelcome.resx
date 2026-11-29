@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Διεύθυνση μηχανής</value></data>
   <data name="Emulation.Network.Relay"><value>Αναμεταδότης δικτύου</value></data>
   <data name="Emulation.Network.Endpoint"><value>Τελικό σημείο σύνδεσης</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC διεύθυνση</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Εξυπηρετητής DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Χρήση DHCP από το δρομολογητή</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Στατική διεύθυνση IPv4 και μήκος προθέματος</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP υποδίκτυο και μήκος προθέματος</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Πρώτο DHCP διεύθυνση</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Τελευταίο DHCP διεύθυνση</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP κρατήσεις</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS εξυπηρετητής</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT προώθηση θύρας</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Απομακρυσμένο TCP διεύθυνση και λιμένας</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Τοπικό TCP διεύθυνση και λιμένας</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Τοπικό UDP διεύθυνση και λιμένας</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Απομακρυσμένο UDP διεύθυνση και λιμένας</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Επιλέξτε πώς συνδέεται η εικονιζόμενη συσκευή. Ένας εσωτερικός διακόπτης συνδέει τις όμοιες μηχανές. NAT Η γέφυρα ενώνεται με το φυσικό δίκτυο, μια σήραγγα συνδέεται με ένα απομακρυσμένο σημείο.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Εισάγετε ένα MAC διεύθυνση και μία διεύθυνση IPv4 ανά γραμμή, χωρισμένη από ένα χώρο.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Εισάγετε το πρωτόκολλο, τη θύρα υποδοχής, τη διεύθυνση guest IPv4 και τη θύρα guest σε κάθε γραμμή. Ο οικοδεσπότης και τα πεδία guest πρέπει να έχουν το ίδιο μήκος.</value></data>
 </root>

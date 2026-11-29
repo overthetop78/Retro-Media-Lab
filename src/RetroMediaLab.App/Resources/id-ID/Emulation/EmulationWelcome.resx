@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Alamat mesin</value></data>
   <data name="Emulation.Network.Relay"><value>Relai jaringan</value></data>
   <data name="Emulation.Network.Endpoint"><value>Titik akhir koneksi</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC alamat</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Server DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Gunakan DHCP dari router</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Alamat IPv4 statik dan panjang awalan</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP panjang awalan dan subnet</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Pertama DHCP alamat</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Terakhir DHCP alamat</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP pemesanan</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT meneruskan port</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Jauh TCP alamat dan port</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Lokal TCP alamat dan port</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Lokal UDP alamat dan port</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Jauh UDP alamat dan port</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Pilih bagaimana perangkat yang teremulasi terhubung. NAT menggunakan koneksi host jembatan bergabung dengan jaringan fisik terowongan terhubung ke ujung ujung jauh</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Masukkan satu MAC alamat dan satu alamat IPv4 per baris, dipisahkan oleh spasi.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Masukkan protokol, host port, alamat IPv4 tamu, dan port tamu pada setiap baris. Host dan tamu harus memiliki panjang yang sama.</value></data>
 </root>

@@ -1,5 +1,7 @@
 using System.Net.NetworkInformation;
 using System.Security.Cryptography;
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Network;
 using RetroMediaLab.Network.Configuration;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 
@@ -7,7 +9,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal static class DreamcastNetworkIdentity
 {
-    internal const string MacLabel = "MAC";
+    internal const string MacLabel = "Emulation.Network.MacAddress";
 
     internal static string? Resolve(MachineConfiguration configuration)
     {
@@ -26,7 +28,7 @@ internal static class DreamcastNetworkIdentity
     {
         if (configuration.Model != ModelConstants.Dreamcast || configuration.EmulatorId != CoreConstants.Id)
             return configuration;
-        NatPortForwardParser.Parse(configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastNatForwardsKey));
+        ValidateActiveSettings(configuration);
         if (Resolve(configuration) is not { } mac)
             return configuration;
 
@@ -41,5 +43,56 @@ internal static class DreamcastNetworkIdentity
             [OptionConstants.DreamcastMacAddressKey] = BitConverter.ToString(bytes).Replace('-', ':')
         };
         return configuration with { Options = options };
+    }
+
+    private static void ValidateActiveSettings(MachineConfiguration configuration)
+    {
+        string? Read(string key) => configuration.Options?.GetValueOrDefault(key);
+        string? bba = Read(OptionConstants.EmulateBbaKey);
+        if (bba != EmulationSettingConstants.Enabled && !(bool.TryParse(bba, out bool enabled) && enabled))
+            return;
+
+        string? selection = Read(OptionConstants.DreamcastNetworkModeKey);
+        bool hasSwitch = !string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastEthernetSwitchKey));
+        bool tcpPeer = !string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastTcpPeerKey));
+        bool tcpListen = !string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastTcpListenKey));
+        bool adapter = !string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastBridgeAdapterKey));
+        bool automatic = string.IsNullOrWhiteSpace(selection);
+        bool udp = selection == OptionConstants.UdpTunnelMode;
+        if (!Enum.TryParse(selection, out EmulationNetworks.ConnectionMode mode) || !Enum.IsDefined(mode))
+        {
+            if (!automatic && !udp) throw new ArgumentException("Invalid Dreamcast Ethernet mode.", nameof(configuration));
+        }
+        if (!automatic && !udp && mode == EmulationNetworks.ConnectionMode.Disconnected) return;
+        if (!automatic && !hasSwitch)
+            throw new ArgumentException("The selected Ethernet mode requires a switch.", nameof(configuration));
+        if (mode == EmulationNetworks.ConnectionMode.Nat && string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastGatewayKey)))
+            throw new ArgumentException("NAT requires an IPv4 gateway.", nameof(configuration));
+        if (!udp && (automatic || mode == EmulationNetworks.ConnectionMode.Tunnel)
+            && (tcpPeer && tcpListen || automatic && adapter && (tcpPeer || tcpListen)))
+            throw new ArgumentException("Choose one Ethernet uplink per switch.", nameof(configuration));
+        if (!udp && mode == EmulationNetworks.ConnectionMode.Tunnel && !tcpPeer && !tcpListen)
+            throw new ArgumentException("The TCP tunnel requires an address.", nameof(configuration));
+        if (mode == EmulationNetworks.ConnectionMode.Bridge && !adapter)
+            throw new ArgumentException("The bridge requires a TAP adapter.", nameof(configuration));
+        if (!hasSwitch) return;
+
+        bool automaticLocal = string.IsNullOrWhiteSpace(selection)
+            && string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastBridgeAdapterKey))
+            && string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastTcpPeerKey))
+            && string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastTcpListenKey));
+        if (Read(OptionConstants.DreamcastBridgeDhcpKey) != EmulationSettingConstants.Enabled &&
+            (mode == EmulationNetworks.ConnectionMode.Bridge ||
+            string.IsNullOrWhiteSpace(selection) && !string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastBridgeAdapterKey))))
+            DreamcastNetwork.ParseBridgeIpv4(Read(OptionConstants.DreamcastBridgeIpv4Key) ?? string.Empty,
+                Read(OptionConstants.DreamcastBridgeGatewayKey) ?? string.Empty);
+        if (automaticLocal || mode == EmulationNetworks.ConnectionMode.Nat)
+            NatPortForwardParser.Parse(Read(OptionConstants.DreamcastNatForwardsKey));
+        if (automaticLocal || mode is EmulationNetworks.ConnectionMode.Nat or EmulationNetworks.ConnectionMode.Internal)
+        {
+            var reservations = DhcpReservationParser.Parse(Read(OptionConstants.DreamcastDhcpReservationsKey));
+            if (reservations.Count != 0 && string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastDhcpServerKey)))
+                throw new ArgumentException("Reservations require an internal DHCP server.", nameof(configuration));
+        }
     }
 }

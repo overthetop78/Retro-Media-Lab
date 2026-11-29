@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -59,6 +60,42 @@ public readonly struct DreamcastFirmwareFlash
 
     public void GetPartitionInfo(int partition, out int offset, out int size) =>
         ((DreamcastFlashChip)_chip).GetPartitionInfo(partition, out offset, out size);
+
+    public bool TryWriteBroadbandIpv4(uint address, uint mask, uint broadcast, uint gateway) =>
+        TryWriteBroadbandSettings(DreamcastFlashBbaBlock.StaticMethod,
+            (NetworkBytes(address), NetworkBytes(mask), NetworkBytes(broadcast), NetworkBytes(gateway)));
+
+    public bool TryWriteBroadbandDhcp() => TryWriteBroadbandSettings(DreamcastFlashBbaBlock.DhcpMethod, null);
+
+    private static uint NetworkBytes(uint value) => BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(value) : value;
+
+    private unsafe bool TryWriteBroadbandSettings(byte method, (uint Address, uint Mask, uint Broadcast, uint Gateway)? ipv4)
+    {
+        if (_chip is not DreamcastFlashChip flash)
+            return false;
+
+        const int partition = DreamcastFlashChip.UserPartition;
+        const int blockId = DreamcastFlashChip.UserBba;
+        DreamcastFlashBbaBlock block = default;
+        bool valid = flash.ReadBlock(partition, blockId, ref block) != 0
+            && new ReadOnlySpan<byte>(block.Sega, 4).SequenceEqual("SEGA"u8);
+        if (!valid)
+        {
+            block = default;
+            "SEGA"u8.CopyTo(new Span<byte>(block.Sega, 4));
+            block.Netmask = NetworkBytes(0xffffff00);
+        }
+        else if (block.Method == method && (ipv4 is null ||
+            ipv4.Value == (block.IpAddress, block.Netmask, block.Broadcast, block.Gateway)))
+        {
+            return true;
+        }
+
+        block.Method = method;
+        if (ipv4 is { } settings)
+            (block.IpAddress, block.Netmask, block.Broadcast, block.Gateway) = settings;
+        return flash.WriteBlock(partition, blockId, in block) == 1;
+    }
 
     public bool TryReadSystemSettings(Span<byte> destination)
     {

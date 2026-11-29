@@ -381,12 +381,11 @@ internal sealed class MachineVideoPresenter : IDisposable
 
     private void RequestCurrentFrame()
     {
-        if (_machine.Video.LatestFrame is not { } frame) return;
         var generation = Volatile.Read(ref _presentationGeneration);
         _view.Dispatcher.BeginInvoke(() =>
         {
             if (!_disposed && _presentationEnabled && generation == Volatile.Read(ref _presentationGeneration)
-                && ReferenceEquals(frame, _machine.Video.LatestFrame))
+                && _machine.Video.LatestFrame is { } frame)
                 QueueFrame(frame);
         }, DispatcherPriority.Loaded);
     }
@@ -575,6 +574,7 @@ internal sealed class MachineVideoPresenter : IDisposable
     {
         if (_disposed) return;
         SetRenderer(EmulationVideoRenderer.Wpf);
+        QueueFrame(_machine.Video.LatestFrame ?? frame);
     }
 
     private void FrameCompleted(VideoFrame frame)

@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>機器位址</value></data>
   <data name="Emulation.Network.Relay"><value>網路中繼</value></data>
   <data name="Emulation.Network.Endpoint"><value>連線端點</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC 地址</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet 服务器</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>使用 DHCP 从路由器中</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>静态 IPv4 地址和前缀长度</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP 子网和前缀长度</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>第一届 DHCP 地址</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>最后一个 DHCP 地址</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP 保留</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS 服务器</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT 端口转发</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>远程 TCP 地址和端口</value></data>
+  <data name="Emulation.Network.TcpListen"><value>当地 TCP 地址和端口</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>当地 UDP 地址和端口</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>远程 UDP 地址和端口</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>选择模拟设备的连接方式。 内部切换链接模拟机器 。 NAT 使用主机连接。一个桥连接物理网络。一个隧道连接到远程终点。</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>输入一个 MAC 每个行的地址和一个IPv4地址,用一个空格分隔。</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>输入协议,主机端口,宾站IPv4地址,以及每行的宾站端口。主机和宾站范围必须具有相同的长度 。</value></data>
 </root>

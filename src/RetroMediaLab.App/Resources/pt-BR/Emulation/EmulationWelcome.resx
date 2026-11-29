@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Endereço da máquina</value></data>
   <data name="Emulation.Network.Relay"><value>Retransmissor de rede</value></data>
   <data name="Emulation.Network.Endpoint"><value>Ponto de conexão</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC endereço</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Servidor DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Utilização DHCP do roteador</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Endereço IPv4 estático e comprimento do prefixo</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP comprimento da sub- rede e do prefixo</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Primeiro DHCP endereço</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Último DHCP endereço</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP reservas</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS servidor</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT encaminhamento de portas</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Remoto TCP endereço e porto</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Local TCP endereço e porto</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Local UDP endereço e porto</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Remoto UDP endereço e porto</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Escolha como o dispositivo emulado se conecta. Um switch interno liga máquinas emuladas. NAT usa a conexão da máquina. Uma ponte se junta à rede física. Um túnel se liga a um ponto de encontro remoto.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Digite um MAC endereço e um endereço IPv4 por linha, separados por um espaço.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Digite o protocolo, a porta de host, o endereço IPv4 convidado e a porta de guest em cada linha. Os intervalos host e guest devem ter o mesmo comprimento.</value></data>
 </root>

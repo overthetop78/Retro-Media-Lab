@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Gépcím</value></data>
   <data name="Emulation.Network.Relay"><value>Hálózati közvetítő</value></data>
   <data name="Emulation.Network.Endpoint"><value>Kapcsolódási végpont</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC cím</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet kiszolgáló</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Felhasználás DHCP a routertől</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statikus IPv4 cím és előtag hossza</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP alháló és előtag hossza</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Első DHCP cím</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Utolsó DHCP cím</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP Fenntartások</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS kiszolgáló</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT kikötői továbbítás</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Távoli TCP cím és kikötő</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Helyi TCP cím és kikötő</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Helyi UDP cím és kikötő</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Távoli UDP cím és kikötő</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Válassza ki, hogy az emulált eszköz hogyan kapcsolódik. Belső kapcsolókapcsolók emulált gépek. NAT A híd csatlakozik a fizikai hálózathoz, egy alagút csatlakozik egy távoli végponthoz.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Adja meg az egyiket MAC cím és egy IPv4 cím vonalanként, helyenként.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Adja meg a protokollt, a host portot, a vendég IPv4-címét és a vendég portját minden vonalon. A vendégtartománynak és a vendégtartománynak azonos hosszúnak kell lennie.</value></data>
 </root>

@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>ที่อยู่เครื่อง</value></data>
   <data name="Emulation.Network.Relay"><value>รีเลย์เครือข่าย</value></data>
   <data name="Emulation.Network.Endpoint"><value>ปลายทางการเชื่อมต่อ</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC ที่อยู่</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>เซิร์ฟเวอร์ DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>ใช้ DHCP จากผู้นําทาง</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>ที่อยู่ IPv4 และความยาวนําหน้า</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP ความยาวหน้า</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>อันแรก DHCP ที่อยู่</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>ท้ายสุด DHCP ที่อยู่</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP การจอง</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS เซิร์ฟเวอร์</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT พอร์ตส่งต่อ</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>ระยะไกล TCP ที่อยู่และพอร์ต</value></data>
+  <data name="Emulation.Network.TcpListen"><value>ภายใน TCP ที่อยู่และพอร์ต</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>ภายใน UDP ที่อยู่และพอร์ต</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>ระยะไกล UDP ที่อยู่และพอร์ต</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>เลือกวิธีเชื่อมต่ออุปกรณ์เลียนแบบ สวิตช์ภายในที่เชื่อมโยง NAT ใช้การเชื่อมต่อกับโฮสต์ สะพานเชื่อมเครือข่ายทางกายภาพ อุโมงค์ที่เชื่อมโยงไปยังปลายทางระยะไกล</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>เติมหนึ่ง MAC ที่อยู่และ IPv4 ที่อยู่ต่อบรรทัดแยกด้วยช่องว่าง</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>ป้อนโพรโทคอล, พอร์ตโฮสต์, ที่อยู่ IPv4 แขกรับเชิญ และพอร์ตรับเชิญในแต่ละบรรทัด โดยเครื่องโฮสต์และเครื่องรับเชิญจะมีความยาวเท่ากัน</value></data>
 </root>

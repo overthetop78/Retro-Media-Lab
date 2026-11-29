@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Địa chỉ máy</value></data>
   <data name="Emulation.Network.Relay"><value>Bộ chuyển tiếp mạng</value></data>
   <data name="Emulation.Network.Endpoint"><value>Điểm kết nối</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC địa chỉ</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Máy phục vụ Net DC</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Dùng DHCP từ bộ chỉ đường</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Địa chỉ IP4 và độ dài tiền tố tĩnh</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP Chiều dài mạng phụ và tiền tố</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Đầu DHCP địa chỉ</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Cuối DHCP địa chỉ</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP đặt chỗ</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS máy phục vụ</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT Cổng tới</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Từ xa TCP địa chỉ và cổng</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Cục bộ TCP địa chỉ và cổng</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Cục bộ UDP địa chỉ và cổng</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Từ xa UDP địa chỉ và cổng</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Chọn cách mà thiết bị mô phỏng kết nối. Một liên kết nội bộ mô phỏng máy tính. NAT sử dụng kết nối vật lý. Một cây cầu nối với mạng lưới vật lý. Một đường hầm dẫn tới một điểm kết nối từ xa.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Nhập 1 MAC địa chỉ và địa chỉ IPv4 trên mỗi dòng, cách nhau bởi một không gian.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Nhập giao thức, cổng chủ, địa chỉ IPv4 khách và cổng khách trên mỗi dòng. Các máy và khách phải có độ dài tương tự nhau.</value></data>
 </root>

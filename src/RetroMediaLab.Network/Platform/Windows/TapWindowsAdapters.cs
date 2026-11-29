@@ -1,5 +1,6 @@
 using System.Net.NetworkInformation;
 using System.Runtime.Versioning;
+using System.Security;
 using Microsoft.Win32;
 
 namespace RetroMediaLab.Network.Platform.Windows;
@@ -16,7 +17,14 @@ public static class TapWindowsAdapters
     {
         if (!OperatingSystem.IsWindows())
             return [];
-        return ListWindows();
+        try
+        {
+            return ListWindows();
+        }
+        catch (Exception error) when (error is SecurityException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     [SupportedOSPlatform("windows")]

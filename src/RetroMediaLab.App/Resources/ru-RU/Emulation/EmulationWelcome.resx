@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Адрес машины</value></data>
   <data name="Emulation.Network.Relay"><value>Сетевой ретранслятор</value></data>
   <data name="Emulation.Network.Endpoint"><value>Конечная точка подключения</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC адрес</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet сервер</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Использовать DHCP от роутера</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Статический IPv4 адрес и длина префикса</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP подсеть и длина префикса</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Первый DHCP адрес</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Последний DHCP адрес</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP оговорки</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS сервер</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT пересылка портов</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>удаленный TCP адрес и порт</value></data>
+  <data name="Emulation.Network.TcpListen"><value>местный TCP адрес и порт</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>местный UDP адрес и порт</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>удаленный UDP адрес и порт</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Выберите, как подключается эмулируемое устройство. Внутренний коммутатор связывает эмулируемые машины. NAT Использует соединение с хостом. Мост соединяется с физической сетью. Туннель соединяется с удаленной конечной точкой.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Введите один MAC адрес и один IPv4 адрес на строку, разделенные пространством.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Введите протокол, порт хоста, адрес гостевого IPv4 и порт гостя на каждой строке. Диапазоны хоста и гостя должны иметь одинаковую длину.</value></data>
 </root>

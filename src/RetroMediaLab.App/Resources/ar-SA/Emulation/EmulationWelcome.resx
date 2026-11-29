@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>عنوان الجهاز</value></data>
   <data name="Emulation.Network.Relay"><value>مرحل الشبكة</value></data>
   <data name="Emulation.Network.Endpoint"><value>نقطة الاتصال</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC العنوان</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>خادم الشبكة</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>الاستخدام DHCP من جهاز التحكم</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>العنوان الثابت IPv4 وطوله</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP الشبكة الفرعية وطول الفترة</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>أولا DHCP العنوان</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>آخر DHCP العنوان</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP التحفظات</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS خادم</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT موانئ</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>ريموت TCP العنوان والميناء</value></data>
+  <data name="Emulation.Network.TcpListen"><value>محلية TCP العنوان والميناء</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>محلية UDP العنوان والميناء</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>ريموت UDP العنوان والميناء</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>اختر كيف يتواصل الجهاز المُحتَزَم، مفتاح داخلي يربط الآلات المُحتَزَمة. NAT يستخدم الرابط المضيف، ويضم جسر الشبكة المادية، ووصل نفق إلى نقطة نهاية نائية.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>ادخلوا واحد MAC عنوان و عنوان واحد من IPv4 لكل خط، مفصولة عن طريق مساحة.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>أدخلوا البروتوكول، و المرفأ المضيف، و عنوان الضيف (آي بي 4) و مرفأ الضيوف على كل خط، يجب أن يكون لطائفة الضيوف و المضيف نفس الطول</value></data>
 </root>

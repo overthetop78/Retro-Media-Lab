@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Indirizzo della macchina</value></data>
   <data name="Emulation.Network.Relay"><value>Relè di rete</value></data>
   <data name="Emulation.Network.Endpoint"><value>Endpoint di connessione</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC indirizzo</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Server DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Uso DHCP dal router</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Indirizzo IPv4 statico e lunghezza prefisso</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP lunghezza del sottorete e del prefisso</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Primo DHCP indirizzo</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Ultimo DHCP indirizzo</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP prenotazioni</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT inoltro porta</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Telecomando TCP indirizzo e porta</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Locale locale TCP indirizzo e porta</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Locale locale UDP indirizzo e porta</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Telecomando UDP indirizzo e porta</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Scegli come si collega il dispositivo emulato. Un interruttore interno collega le macchine emulate. NAT Un ponte si unisce alla rete fisica, un tunnel collega un punto di estremità remoto.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Inserire uno MAC indirizzo e un indirizzo IPv4 per linea, separato da uno spazio.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Immettere il protocollo, la porta host, l'indirizzo IPv4 degli ospiti e la porta degli ospiti su ogni linea.</value></data>
 </root>

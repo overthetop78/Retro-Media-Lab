@@ -18,7 +18,9 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
     public override IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration, EmulatorManagementContext? context = null) =>
         base.DescribeSettings(configuration, context).Select(block => block with
         {
-            Fields = block.Fields.Select(field => field.Id == PointerConstants.PortKey(0) || field.Id == PointerConstants.PortKey(1)
+            Fields = block.Fields.Select(field => configuration.Model == ModelConstants.Dreamcast && OptionConstants.IsLegacyVideoOption(field.Id)
+                ? field with { IsVisible = false }
+                : field.Id == PointerConstants.PortKey(0) || field.Id == PointerConstants.PortKey(1)
                 ? field with { ControllerPortNumber = field.Id == PointerConstants.PortKey(0) ? 1 : 2,
                     AppliesToControllerIds = PointerConstants.ControllerIds, AutomaticValue = PointerConstants.Automatic }
                 : OptionConstants.HasDreamcastNetworkHelp(field.Id)
@@ -27,10 +29,13 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
                     ? field with { Choices = field.Choices?.Select(choice => choice.Id.Length == 0
                         ? choice with { DisplayResourceKey = "Emulation.Controller.Automatic", InvariantDisplayValue = null }
                         : choice).ToArray() }
-                : OptionConstants.PlaceDreamcastExpansion(field)).ToArray()
+                : configuration.Model == ModelConstants.Dreamcast
+                    && field.Id == OptionConstants.DreamcastRendererKey
+                    ? field with { VideoSection = EmulationVideoSettingsSection.Renderer }
+                : OptionConstants.PlaceDreamcastExpansion(field, configuration.Options)).ToArray()
         }).Select(block => configuration.Model == ModelConstants.Dreamcast && block.Tab == EmulationMachineTab.Ethernet
             ? block with { Fields = [.. block.Fields,
-                new(OptionConstants.DcNetServerKey, block.Tab, block.Id, "DCNet",
+                new(OptionConstants.DcNetServerKey, block.Tab, block.Id, OptionConstants.DcNetServerLabel,
                     EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DcNetServerKey),
                     RequiresRestart: true),
                 new(OptionConstants.DreamcastMacAddressKey, block.Tab, block.Id, DreamcastNetworkIdentity.MacLabel,
@@ -39,17 +44,52 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
                 new(OptionConstants.DreamcastEthernetSwitchKey, block.Tab, block.Id, "Emulation.Network.Value.Switch",
                     EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastEthernetSwitchKey),
                     RequiresRestart: true),
+                new(OptionConstants.DreamcastNetworkModeKey, block.Tab, block.Id, "Emulation.Network.Transport",
+                    EmulationSettingsEditor.Selection, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastNetworkModeKey) ?? string.Empty,
+                    Choices: [
+                        new(string.Empty, "Emulation.Controller.Automatic"),
+                        new(nameof(EmulationNetworks.ConnectionMode.Disconnected), "Emulation.Value.Disabled"),
+                        new(nameof(EmulationNetworks.ConnectionMode.Internal), "Emulation.Network.Value.InProcess"),
+                        new(nameof(EmulationNetworks.ConnectionMode.Nat), "Emulation.Network.Value.Nat"),
+                        new(nameof(EmulationNetworks.ConnectionMode.Bridge), OptionConstants.BridgeLabel),
+                        new(nameof(EmulationNetworks.ConnectionMode.Tunnel), "Emulation.Network.Value.Tcp"),
+                        new(OptionConstants.UdpTunnelMode, "Emulation.Network.Value.Udp")],
+                    DetailedExplanationResourceKey: OptionConstants.NetworkTransportHelp,
+                    RefreshSettingsOnChange: true, RequiresRestart: true),
                 new(OptionConstants.DreamcastBridgeAdapterKey, block.Tab, block.Id, OptionConstants.BridgeLabel,
                     EmulationSettingsEditor.Selection, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastBridgeAdapterKey) ?? string.Empty,
-                    Choices: [new(string.Empty, "Emulation.Value.Disabled"), .. EmulationNetworks.ListBridgeAdapters()
-                        .Select(adapter => new EmulationSettingsChoice(adapter.Id, string.Empty, adapter.Name))],
+                    Choices: IsDreamcastNetworkFieldVisible(OptionConstants.DreamcastBridgeAdapterKey, configuration)
+                        ? [new(string.Empty, "Emulation.Value.Disabled"), .. EmulationNetworks.ListBridgeAdapters()
+                            .Select(adapter => new EmulationSettingsChoice(adapter.Id, string.Empty, adapter.Name))]
+                        : null,
                     RequiresRestart: true),
                 new(OptionConstants.DreamcastDhcpServerKey, block.Tab, block.Id, OptionConstants.DhcpServerLabel,
                     EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDhcpServerKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastTcpPeerKey, block.Tab, block.Id, OptionConstants.TcpPeerLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastTcpPeerKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastBridgeDhcpKey, block.Tab, block.Id, OptionConstants.BridgeDhcpLabel,
+                    EmulationSettingsEditor.Selection, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastBridgeDhcpKey)
+                        ?? EmulationSettingConstants.Disabled,
+                    Choices: [new(EmulationSettingConstants.Disabled, "Emulation.Value.Disabled"),
+                        new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
+                    RefreshSettingsOnChange: true, RequiresRestart: true),
+                new(OptionConstants.DreamcastBridgeIpv4Key, block.Tab, block.Id, OptionConstants.BridgeIpv4Label,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastBridgeIpv4Key), RequiresRestart: true),
+                new(OptionConstants.DreamcastBridgeGatewayKey, block.Tab, block.Id, "Emulation.Network.Value.Gateway",
+                    EmulationSettingsEditor.IPv4, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastBridgeGatewayKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastTcpListenKey, block.Tab, block.Id, OptionConstants.TcpListenLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastTcpListenKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastUdpLocalKey, block.Tab, block.Id, OptionConstants.UdpLocalLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastUdpLocalKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastUdpPeerKey, block.Tab, block.Id, OptionConstants.UdpPeerLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastUdpPeerKey), RequiresRestart: true),
                 new(OptionConstants.DreamcastDhcpFirstKey, block.Tab, block.Id, OptionConstants.DhcpFirstLabel,
                     EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDhcpFirstKey), RequiresRestart: true),
                 new(OptionConstants.DreamcastDhcpLastKey, block.Tab, block.Id, OptionConstants.DhcpLastLabel,
                     EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDhcpLastKey), RequiresRestart: true),
+                new EmulationSettingsField(OptionConstants.DreamcastDhcpReservationsKey, block.Tab, block.Id, OptionConstants.DhcpReservationsLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDhcpReservationsKey),
+                    DetailedExplanationResourceKey: OptionConstants.DhcpReservationsSyntax, RequiresRestart: true) { IsMultiline = true },
                 new(OptionConstants.DreamcastDnsServerKey, block.Tab, block.Id, OptionConstants.DnsServerLabel,
                     EmulationSettingsEditor.IPv4, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDnsServerKey), RequiresRestart: true),
                 new(OptionConstants.DreamcastGatewayKey, block.Tab, block.Id, "Emulation.Network.Value.Gateway",
@@ -58,7 +98,85 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
                     EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastNatForwardsKey),
                     DetailedExplanationResourceKey: OptionConstants.NatForwardsSyntax, RequiresRestart: true) { IsMultiline = true }] }
             : block)
+        .Select(block => configuration.Model == ModelConstants.Dreamcast && block.Tab == EmulationMachineTab.Ethernet
+            ? block with { Fields = block.Fields.Select(field => field with
+                {
+                    IsVisible = field.IsVisible && IsDreamcastNetworkFieldVisible(field.Id, configuration),
+                    RefreshSettingsOnChange = field.RefreshSettingsOnChange
+                        || field.Id is OptionConstants.EmulateBbaKey or OptionConstants.UseDcNetKey
+                }).ToArray() }
+            : block)
+        .SelectMany(block => configuration.Model == ModelConstants.Dreamcast && block.Tab == EmulationMachineTab.Ethernet
+            ? GroupDreamcastNetworkFields(block) : [block])
         .Concat(configuration.Model == ModelConstants.Sf7000 ? [DescribeSf7000Printer(configuration)] : []).ToArray();
+
+    private static IEnumerable<EmulationSettingsBlock> GroupDreamcastNetworkFields(EmulationSettingsBlock block)
+    {
+        static bool IsHardwareChoice(EmulationSettingsField field) =>
+            field.Id is OptionConstants.EmulateBbaKey or OptionConstants.DreamcastNetworkModeKey;
+
+        yield return block with { Fields = block.Fields.Where(IsHardwareChoice).ToArray() };
+
+        var transport = block.Fields.Where(field => !IsHardwareChoice(field)).ToArray();
+        if (!transport.Any(field => field.IsVisible)) yield break;
+
+        string id = block.Id + ".transport";
+        yield return block with
+        {
+            Id = id,
+            TitleResourceKey = transport.Any(field => field.Id == OptionConstants.DreamcastMacAddressKey && field.IsVisible)
+                ? "Emulation.Network.Value.Ethernet" : "Emulation.Network.Value.Modem",
+            Fields = transport.Select(field => field with { BlockId = id }).ToArray()
+        };
+    }
+
+    private static bool IsDreamcastNetworkFieldVisible(string id, MachineConfiguration configuration)
+    {
+        string? Option(string key) => configuration.Options?.GetValueOrDefault(key);
+        if (id == OptionConstants.EmulateBbaKey) return true;
+        var bba = Option(OptionConstants.EmulateBbaKey);
+        if (bba != EmulationSettingConstants.Enabled && !string.Equals(bba, bool.TrueString, StringComparison.OrdinalIgnoreCase))
+            return id is OptionConstants.UseDcNetKey or OptionConstants.DcNetInterfaceKey
+                || id == OptionConstants.DcNetServerKey && Option(OptionConstants.UseDcNetKey) != EmulationSettingConstants.Disabled;
+
+        if (id == OptionConstants.DreamcastNetworkModeKey) return true;
+        var mode = Option(OptionConstants.DreamcastNetworkModeKey);
+        bool automatic = string.IsNullOrWhiteSpace(mode);
+        bool namedSwitch = !string.IsNullOrWhiteSpace(Option(OptionConstants.DreamcastEthernetSwitchKey));
+        if (automatic)
+        {
+            if (!string.IsNullOrWhiteSpace(Option(OptionConstants.DreamcastBridgeAdapterKey)))
+                mode = nameof(EmulationNetworks.ConnectionMode.Bridge);
+            else if (!string.IsNullOrWhiteSpace(Option(OptionConstants.DreamcastTcpPeerKey))
+                || !string.IsNullOrWhiteSpace(Option(OptionConstants.DreamcastTcpListenKey)))
+                mode = nameof(EmulationNetworks.ConnectionMode.Tunnel);
+            else if (namedSwitch)
+                mode = string.IsNullOrWhiteSpace(Option(OptionConstants.DreamcastGatewayKey))
+                    ? nameof(EmulationNetworks.ConnectionMode.Internal) : nameof(EmulationNetworks.ConnectionMode.Nat);
+        }
+
+        if (mode == nameof(EmulationNetworks.ConnectionMode.Disconnected)) return false;
+        bool bridgeDhcp = Option(OptionConstants.DreamcastBridgeDhcpKey) == EmulationSettingConstants.Enabled;
+        return id switch
+        {
+            OptionConstants.DreamcastUdpLocalKey or OptionConstants.DreamcastUdpPeerKey => mode == OptionConstants.UdpTunnelMode,
+            OptionConstants.DreamcastTcpPeerKey or OptionConstants.DreamcastTcpListenKey =>
+                mode == nameof(EmulationNetworks.ConnectionMode.Tunnel),
+            OptionConstants.DreamcastBridgeAdapterKey or OptionConstants.DreamcastBridgeDhcpKey =>
+                mode == nameof(EmulationNetworks.ConnectionMode.Bridge),
+            OptionConstants.DreamcastBridgeIpv4Key or OptionConstants.DreamcastBridgeGatewayKey =>
+                !bridgeDhcp && mode == nameof(EmulationNetworks.ConnectionMode.Bridge),
+            OptionConstants.DreamcastDhcpServerKey or OptionConstants.DreamcastDhcpFirstKey or OptionConstants.DreamcastDhcpLastKey
+                or OptionConstants.DreamcastDhcpReservationsKey or OptionConstants.DreamcastDnsServerKey =>
+                mode is nameof(EmulationNetworks.ConnectionMode.Internal) or nameof(EmulationNetworks.ConnectionMode.Nat),
+            OptionConstants.DreamcastGatewayKey => mode == nameof(EmulationNetworks.ConnectionMode.Nat) || automatic && namedSwitch,
+            OptionConstants.DreamcastNatForwardsKey => mode == nameof(EmulationNetworks.ConnectionMode.Nat),
+            OptionConstants.DcNetInterfaceKey => string.IsNullOrWhiteSpace(mode) || mode == nameof(EmulationNetworks.ConnectionMode.Nat),
+            OptionConstants.UseDcNetKey => string.IsNullOrWhiteSpace(mode),
+            OptionConstants.DcNetServerKey => string.IsNullOrWhiteSpace(mode) && Option(OptionConstants.UseDcNetKey) != EmulationSettingConstants.Disabled,
+            _ => true
+        };
+    }
 
     public override Task<MachineConfiguration> PrepareRuntimeConfigurationAsync(MachineConfiguration configuration, string conversionDirectory) =>
         base.PrepareRuntimeConfigurationAsync(DreamcastNetworkIdentity.ForPersistence(configuration), conversionDirectory);

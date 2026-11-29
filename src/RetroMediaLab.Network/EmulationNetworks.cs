@@ -8,6 +8,7 @@ using RetroMediaLab.Network.Configuration;
 using RetroMediaLab.Network.Interfaces;
 using RetroMediaLab.Network.Platform.Linux;
 using RetroMediaLab.Network.Platform.Windows;
+using RetroMediaLab.Network.Tunnels;
 
 namespace RetroMediaLab.Network;
 
@@ -24,6 +25,149 @@ public sealed class EmulationNetworks
     private readonly Dictionary<string, SharedBridge> _physicalBridges = new(StringComparer.OrdinalIgnoreCase);
 
     public sealed record BridgeAdapter(string Id, string Name);
+
+    public enum ConnectionMode
+    {
+        Disconnected,
+        Internal,
+        Nat,
+        Bridge,
+        Tunnel
+    }
+
+    public async ValueTask<IAsyncDisposable?> OpenConnectionAsync(ConnectionMode mode, string? switchName,
+        Ipv4Configuration? ipv4 = null, IPAddress? dhcpServer = null, IReadOnlyList<NatPortForward>? forwards = null,
+        IPAddress? hostAddress = null, string? adapterId = null, IEthernetUplink? tunnel = null,
+        IReadOnlyDictionary<PhysicalAddress, IPAddress>? reservations = null)
+    {
+        bool hasNatSettings = forwards is { Count: > 0 } || hostAddress is not null;
+        if ((mode != ConnectionMode.Nat && hasNatSettings) ||
+            (mode != ConnectionMode.Bridge && adapterId is not null) ||
+            (mode != ConnectionMode.Tunnel && tunnel is not null) ||
+            (mode is not (ConnectionMode.Internal or ConnectionMode.Nat) && (ipv4 is not null || dhcpServer is not null)) ||
+            (reservations is { Count: > 0 } && dhcpServer is null))
+            throw new ArgumentException("The supplied settings do not match the selected network mode.");
+
+        if (mode == ConnectionMode.Disconnected)
+            return null;
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(switchName);
+        switch (mode)
+        {
+            case ConnectionMode.Internal when ipv4?.Gateway is null && (ipv4 is not null || dhcpServer is null):
+                if (ipv4 is { } internalConfig)
+                    return new LocalConnection(AttachServices(switchName, internalConfig, dhcpServer, reservations: reservations));
+                lock (_gate)
+                {
+                    EnsureLocalServicesAllowed(switchName);
+                    if (_gateways.ContainsKey(switchName))
+                        throw new InvalidOperationException("The switch already has an Internet gateway.");
+                    GetOrCreateSwitch(switchName);
+                }
+                return null;
+            case ConnectionMode.Nat when ipv4 is { Gateway: not null } natConfig:
+                return new LocalConnection(AttachServices(switchName, natConfig, dhcpServer, forwards, hostAddress, reservations));
+            case ConnectionMode.Bridge:
+                ArgumentException.ThrowIfNullOrWhiteSpace(adapterId);
+                return await OpenBridgeAsync(switchName, adapterId).ConfigureAwait(false);
+            case ConnectionMode.Tunnel:
+                ArgumentNullException.ThrowIfNull(tunnel);
+                return AttachBridge(switchName, tunnel);
+            default:
+                throw new ArgumentException("The selected mode requires a matching network configuration.", nameof(mode));
+        }
+    }
+
+    private sealed class LocalConnection(IDisposable services) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            services.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    public async ValueTask<IAsyncDisposable> OpenUdpTunnelAsync(string switchName, IPEndPoint local, IPEndPoint peer,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(switchName);
+        ArgumentNullException.ThrowIfNull(local);
+        ArgumentNullException.ThrowIfNull(peer);
+        if (local.AddressFamily != peer.AddressFamily || peer.Port == 0)
+            throw new ArgumentException("The UDP peer must have a port and use the same address family.", nameof(peer));
+
+        var socket = new Socket(local.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+        bool attached = false;
+        try
+        {
+            socket.Bind(local);
+            await socket.ConnectAsync(peer, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var tunnel = new EthernetDatagramTunnel(socket);
+            var connection = AttachBridge(switchName, tunnel, tunnel);
+            attached = true;
+            return connection;
+        }
+        finally
+        {
+            if (!attached)
+                socket.Dispose();
+        }
+    }
+
+    public async ValueTask<IAsyncDisposable> OpenTcpTunnelAsync(string switchName, IPEndPoint peer,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(switchName);
+        ArgumentNullException.ThrowIfNull(peer);
+        var socket = new Socket(peer.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+        bool connected = false;
+        try
+        {
+            await socket.ConnectAsync(peer, cancellationToken).ConfigureAwait(false);
+            connected = true;
+        }
+        finally
+        {
+            if (!connected)
+                socket.Dispose();
+        }
+        return await AttachTcpTunnelAsync(switchName, socket, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async ValueTask<IAsyncDisposable> AcceptTcpTunnelAsync(string switchName, TcpListener listener,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(switchName);
+        ArgumentNullException.ThrowIfNull(listener);
+        var socket = await listener.AcceptSocketAsync(cancellationToken).ConfigureAwait(false);
+        return await AttachTcpTunnelAsync(switchName, socket, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<IAsyncDisposable> AttachTcpTunnelAsync(string switchName, Socket socket,
+        CancellationToken cancellationToken)
+    {
+        NetworkStream? stream = null;
+        bool attached = false;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            stream = new NetworkStream(socket, ownsSocket: true);
+            var connection = AttachBridge(switchName, new EthernetTunnel(stream), stream);
+            attached = true;
+            return connection;
+        }
+        finally
+        {
+            if (!attached)
+            {
+                if (stream is null)
+                    socket.Dispose();
+                else
+                    await stream.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
 
     public static IReadOnlyList<BridgeAdapter> ListBridgeAdapters()
     {
@@ -145,7 +289,7 @@ public sealed class EmulationNetworks
     public IAsyncDisposable AttachBridge(string switchName, IEthernetUplink uplink) =>
         AttachBridge(switchName, uplink, ownedUplink: null);
 
-    private IAsyncDisposable AttachBridge(string switchName, IEthernetUplink uplink, IEthernetUplink? ownedUplink)
+    private IAsyncDisposable AttachBridge(string switchName, IEthernetUplink uplink, IAsyncDisposable? ownedUplink)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(switchName);
         ArgumentNullException.ThrowIfNull(uplink);
@@ -167,7 +311,7 @@ public sealed class EmulationNetworks
     }
 
     private sealed class BridgeConnection(EmulationNetworks owner, string name, EthernetBridge bridge,
-        IEthernetUplink? ownedUplink) : IAsyncDisposable
+        IAsyncDisposable? ownedUplink) : IAsyncDisposable
     {
         private readonly object _gate = new();
         private Task? _stop;
@@ -206,20 +350,25 @@ public sealed class EmulationNetworks
             throw new InvalidOperationException("The switch already has an external Ethernet bridge.");
     }
 
-    private sealed class SwitchServices(Ipv4Configuration configuration, IPAddress? dhcpServer, IReadOnlyList<NatPortForward> forwards, IPAddress? hostAddress)
+    private sealed class SwitchServices(Ipv4Configuration configuration, IPAddress? dhcpServer, IPAddress? hostAddress,
+        IReadOnlyDictionary<PhysicalAddress, IPAddress> reservations)
     {
         internal Ipv4Configuration Configuration { get; } = configuration;
         internal IPAddress? DhcpServer { get; } = dhcpServer;
-        internal IReadOnlyList<NatPortForward> Forwards { get; } = forwards;
         internal IPAddress? HostAddress { get; } = hostAddress;
+        internal IReadOnlyDictionary<PhysicalAddress, IPAddress> Reservations { get; } = reservations;
         internal int Users { get; set; } = 1;
     }
 
-    public IDisposable AttachServices(string switchName, Ipv4Configuration configuration, IPAddress? dhcpServer,
-        IReadOnlyList<NatPortForward>? forwards = null, IPAddress? hostAddress = null)
+    public ServicesConnection AttachServices(string switchName, Ipv4Configuration configuration, IPAddress? dhcpServer,
+        IReadOnlyList<NatPortForward>? forwards = null, IPAddress? hostAddress = null,
+        IReadOnlyDictionary<PhysicalAddress, IPAddress>? reservations = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(switchName);
         NatPortForward[] rules = forwards?.ToArray() ?? [];
+        var fixedLeases = reservations is null ? new Dictionary<PhysicalAddress, IPAddress>() : new(reservations);
+        if (fixedLeases.Count != 0 && dhcpServer is null)
+            throw new ArgumentException("Reservations require a DHCP server.", nameof(reservations));
         if (rules.Length != 0 && configuration.Gateway is null)
             throw new ArgumentException("Port forwarding requires an Internet gateway.", nameof(forwards));
         if (configuration.Gateway is null)
@@ -227,13 +376,17 @@ public sealed class EmulationNetworks
         lock (_gate)
         {
             EnsureLocalServicesAllowed(switchName);
+            var connection = new ServicesConnection(this, switchName);
             if (_services.TryGetValue(switchName, out var current))
             {
                 if (current.Configuration != configuration || !Equals(current.DhcpServer, dhcpServer)
-                    || !current.Forwards.SequenceEqual(rules) || !Equals(current.HostAddress, hostAddress))
+                    || !Equals(current.HostAddress, hostAddress)
+                    || current.Reservations.Count != fixedLeases.Count
+                    || fixedLeases.Any(entry => !current.Reservations.TryGetValue(entry.Key, out var address) || !address.Equals(entry.Value)))
                     throw new InvalidOperationException("Other interfaces are using a different IPv4 configuration for this switch.");
+                AttachInterfaceForwards(switchName, connection, configuration, rules);
                 current.Users++;
-                return new ServicesConnection(this, switchName);
+                return connection;
             }
 
             if (_dhcpServers.ContainsKey(switchName) || _gateways.ContainsKey(switchName))
@@ -242,12 +395,13 @@ public sealed class EmulationNetworks
             try
             {
                 if (dhcpServer is not null)
-                    ConfigureDhcp(switchName, configuration, dhcpServer);
+                    ConfigureDhcp(switchName, configuration, dhcpServer, fixedLeases);
                 if (configuration.Gateway is not null)
-                    ConfigureInternetGateway(switchName, configuration, rules, hostAddress);
-                _services.Add(switchName, new SwitchServices(configuration, dhcpServer, rules, hostAddress));
+                    ConfigureInternetGateway(switchName, configuration, [], hostAddress);
+                AttachInterfaceForwards(switchName, connection, configuration, rules);
+                _services.Add(switchName, new SwitchServices(configuration, dhcpServer, hostAddress, fixedLeases));
                 attached = true;
-                return new ServicesConnection(this, switchName);
+                return connection;
             }
             finally
             {
@@ -257,17 +411,52 @@ public sealed class EmulationNetworks
         }
     }
 
-    private sealed class ServicesConnection(EmulationNetworks owner, string name) : IDisposable
+    public sealed class ServicesConnection : IDisposable
     {
-        private EmulationNetworks? _owner = owner;
-        public void Dispose() => Interlocked.Exchange(ref _owner, null)?.DetachServices(name);
+        private EmulationNetworks? _owner;
+        private readonly string _name;
+
+        internal ServicesConnection(EmulationNetworks owner, string name)
+        {
+            _owner = owner;
+            _name = name;
+        }
+
+        public void ReplaceForwards(IReadOnlyList<NatPortForward> rules)
+        {
+            ArgumentNullException.ThrowIfNull(rules);
+            var owner = Volatile.Read(ref _owner);
+            ObjectDisposedException.ThrowIf(owner is null, this);
+            lock (owner._gate)
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _owner) is null, this);
+                owner.AttachInterfaceForwards(_name, this, owner._services[_name].Configuration, rules.ToArray());
+            }
+        }
+
+        public void Dispose() => Interlocked.Exchange(ref _owner, null)?.DetachServices(_name, this);
     }
 
-    private void DetachServices(string switchName)
+    private void AttachInterfaceForwards(string switchName, ServicesConnection connection,
+        Ipv4Configuration configuration, NatPortForward[] rules)
+    {
+        if (!_gateways.TryGetValue(switchName, out var gateway))
+        {
+            if (rules.Length != 0)
+                throw new InvalidOperationException("Port forwarding requires an Internet gateway.");
+            return;
+        }
+        ValidatePortForwards(configuration, rules, gateway, connection);
+        gateway.SetForwards(connection, rules);
+    }
+
+    private void DetachServices(string switchName, ServicesConnection connection)
     {
         lock (_gate)
         {
             var current = _services[switchName];
+            if (_gateways.TryGetValue(switchName, out var gateway))
+                gateway.DetachForwards(connection);
             if (--current.Users != 0)
                 return;
             _services.Remove(switchName);
@@ -358,7 +547,7 @@ public sealed class EmulationNetworks
                 if (current.Configuration == configuration && current.Forwards.SequenceEqual(forwards)
                     && Equals(current.HostAddress, hostAddress))
                     return;
-                if (current.Forwards.Count != 0 || forwards.Count != 0)
+                if (current.ActiveForwards.Any() || forwards.Count != 0)
                     throw new InvalidOperationException("Stop the gateway before changing its port forwarding configuration.");
             }
             ValidatePortForwards(configuration, forwards);
@@ -379,27 +568,33 @@ public sealed class EmulationNetworks
         }
     }
 
-    private void ValidatePortForwards(Ipv4Configuration configuration, IReadOnlyList<NatPortForward> forwards)
+    private void ValidatePortForwards(Ipv4Configuration configuration, IReadOnlyList<NatPortForward> forwards,
+        PicoTcpGateway? sameGateway = null, object? exceptOwner = null)
     {
         for (int index = 0; index < forwards.Count; index++)
         {
             var rule = forwards[index];
             if (!configuration.IsHostAddress(rule.GuestAddress) || rule.GuestAddress.Equals(configuration.Gateway))
                 throw new ArgumentException("The forwarding destination must be an address on the guest subnet.", nameof(forwards));
-            if (_gateways.Values.Any(gateway => gateway.Forwards.Any(rule.ConflictsWith)))
+            if (_gateways.Values.Any(gateway => gateway.GetActiveForwards(exceptOwner).Any(rule.ConflictsWith)))
                 throw new ArgumentException("The host port is already forwarded by another gateway.", nameof(forwards));
+            if (sameGateway is not null && sameGateway.GetActiveForwards(exceptOwner).Any(other => ConflictsWithGuestUdp(rule, other)))
+                throw new ArgumentException("A guest UDP endpoint can only use one host port.", nameof(forwards));
             for (int otherIndex = 0; otherIndex < index; otherIndex++)
             {
                 var other = forwards[otherIndex];
                 if (rule.ConflictsWith(other))
                     throw new ArgumentException("Host port forwarding rules overlap.", nameof(forwards));
-                if ((rule.Protocols & other.Protocols & NatTransportProtocol.Udp) != 0
-                    && rule.GuestAddress.Equals(other.GuestAddress)
-                    && rule.GuestFirst <= other.GuestLast && other.GuestFirst <= rule.GuestLast)
+                if (ConflictsWithGuestUdp(rule, other))
                     throw new ArgumentException("A guest UDP endpoint can only use one host port.", nameof(forwards));
             }
         }
     }
+
+    private static bool ConflictsWithGuestUdp(NatPortForward first, NatPortForward second) =>
+        (first.Protocols & second.Protocols & NatTransportProtocol.Udp) != 0
+        && first.GuestAddress.Equals(second.GuestAddress)
+        && first.GuestFirst <= second.GuestLast && second.GuestFirst <= first.GuestLast;
 
     public void DisableInternetGateway(string switchName)
     {

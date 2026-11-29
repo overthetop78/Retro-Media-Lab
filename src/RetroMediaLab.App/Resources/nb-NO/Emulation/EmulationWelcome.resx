@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Maskinadresse</value></data>
   <data name="Emulation.Network.Relay"><value>Nettverksrelé</value></data>
   <data name="Emulation.Network.Endpoint"><value>Tilkoblingsendepunkt</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC Adresse</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet-server</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Bruk DHCP fra ruteren</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statisk IPv4-adresse og prefikslengde</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP undernett og prefikslengde</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Først DHCP Adresse</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Siste DHCP Adresse</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP bookinger</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT port videresending</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Fjerne TCP Adresse og havn</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Lokale TCP Adresse og havn</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Lokale UDP Adresse og havn</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Fjerne UDP Adresse og havn</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Velg hvordan den emulerte enheten kobler til. En interne bryterkoblinger emulerte maskiner. NAT bruker vertsforbindelsen. En bro forbinder det fysiske nettverket. En tunnellenker til et fjernt endepunkt.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Skriv inn én MAC adresse og én IPv4-adresse per linje, separert med et rom.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Skriv inn protokollen, vertshavnen, gjest IPv4-adressen og gjesteporten på hver linje. Verts- og gjesteområde må ha samme lengde.</value></data>
 </root>

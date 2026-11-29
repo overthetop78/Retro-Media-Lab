@@ -117,9 +117,13 @@ internal unsafe struct DreamcastFlashIsp2Block
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal unsafe struct DreamcastFlashBbaBlock
 {
+    internal const byte DhcpMethod = 1;
+    internal const byte StaticMethod = 3;
+
     internal ushort BlockId;
     internal fixed byte Sega[4];
-    internal uint Unknown1;
+    internal byte Method;
+    internal fixed byte Reserved[3];
     internal uint IpAddress;
     internal uint Netmask;
     internal uint Broadcast;

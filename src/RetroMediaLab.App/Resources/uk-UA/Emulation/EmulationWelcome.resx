@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Адреса машини</value></data>
   <data name="Emulation.Network.Relay"><value>Мережевий ретранслятор</value></data>
   <data name="Emulation.Network.Endpoint"><value>Кінцева точка підключення</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC Контакти</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Сервер DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Контакти DHCP від маршрутизатора</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Статична IPv4 адреса і довжина префікса</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP субнет і довжина префікса</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Перший DHCP Контакти</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Зірки DHCP Контакти</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP Бронювання</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS сервер</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT переадресація портів</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Відправити TCP адреса та порт</value></data>
+  <data name="Emulation.Network.TcpListen"><value>УКРАЇНСЬКА TCP адреса та порт</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>УКРАЇНСЬКА UDP адреса та порт</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Відправити UDP адреса та порт</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Виберіть, як з'єднується пристрій. Внутрішні посилання перемикача, що використовуються в установці. NAT використовує підключення до хосту. Міст приєднується до фізичного мережі. Тунель посилання на віддалену точку кінцевого призначення.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Вступ MAC адреса і адреса IPv4 за рядок, відокремлений простором.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Введіть протокол, хост-порт, гостьовий IPv4 адреса, а також гостьовий порт на кожному поверсі. Номерний фонд готелю та гостьових номерів повинен мати однакову довжину.</value></data>
 </root>

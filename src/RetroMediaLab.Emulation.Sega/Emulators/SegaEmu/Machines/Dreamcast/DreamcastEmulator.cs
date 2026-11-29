@@ -1053,6 +1053,7 @@ internal sealed partial class DreamcastEmulator
         if (Sh4Machine.Platform.IsArcade)
             return;
         DreamcastDiscDrive.InsertDisk(path);
+        DreamcastSettings.Content.Path = path;
         DiscChange();
     }
 
@@ -1061,6 +1062,7 @@ internal sealed partial class DreamcastEmulator
         if (Sh4Machine.Platform.IsArcade)
             return;
         DreamcastDiscDrive.OpenLid();
+        DreamcastSettings.Content.Path = string.Empty;
         DiscChange();
     }
 

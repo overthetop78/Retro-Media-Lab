@@ -7,40 +7,72 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 internal static class OptionConstants
 {
     internal const string DreamcastRenderer = "dreamcast_renderer";
+    internal const string DreamcastRendererKey = OptionPrefix + DreamcastRenderer;
     internal const string DreamcastCpu = "dreamcast_cpu";
     internal const string Interpreter = "interpreter";
     internal const string Dynarec = "dynarec";
     internal const string EmulateBba = "emulate_bba";
+    internal const string EmulateBbaKey = OptionPrefix + EmulateBba;
     internal const string UseDcNet = "dcnet";
+    internal const string UseDcNetKey = OptionPrefix + UseDcNet;
     internal const string DcNetServer = "dcnet_server";
     internal const string DcNetInterface = "dcnet_interface";
     internal const string DreamcastMacAddress = "dreamcast_mac_address";
     internal const string DreamcastEthernetSwitch = "dreamcast_ethernet_switch";
+    internal const string DreamcastNetworkMode = "dreamcast_network_mode";
+    internal const string DreamcastNetworkModeKey = OptionPrefix + DreamcastNetworkMode;
     internal const string DreamcastEthernetSwitchKey = OptionPrefix + DreamcastEthernetSwitch;
     internal const string DreamcastBridgeAdapter = "dreamcast_bridge_adapter";
     internal const string DreamcastBridgeAdapterKey = OptionPrefix + DreamcastBridgeAdapter;
     internal const string BridgeLabel = "Emulation.Network.Value.Bridge";
+    internal const string DreamcastBridgeDhcp = "dreamcast_bridge_dhcp";
+    internal const string DreamcastBridgeDhcpKey = OptionPrefix + DreamcastBridgeDhcp;
+    internal const string BridgeDhcpLabel = "Emulation.Network.BridgeDhcp";
+    internal const string DreamcastBridgeIpv4 = "dreamcast_bridge_ipv4";
+    internal const string DreamcastBridgeIpv4Key = OptionPrefix + DreamcastBridgeIpv4;
+    internal const string BridgeIpv4Label = "Emulation.Network.StaticIpv4";
+    internal const string DreamcastBridgeGateway = "dreamcast_bridge_gateway";
+    internal const string DreamcastBridgeGatewayKey = OptionPrefix + DreamcastBridgeGateway;
+    internal const string DreamcastTcpPeer = "dreamcast_tcp_peer";
+    internal const string DreamcastTcpPeerKey = OptionPrefix + DreamcastTcpPeer;
+    internal const string TcpPeerLabel = "Emulation.Network.TcpPeer";
+    internal const string DreamcastTcpListen = "dreamcast_tcp_listen";
+    internal const string DreamcastTcpListenKey = OptionPrefix + DreamcastTcpListen;
+    internal const string TcpListenLabel = "Emulation.Network.TcpListen";
+    internal const string UdpTunnelMode = "TunnelUdp";
+    internal const string DreamcastUdpLocal = "dreamcast_udp_local";
+    internal const string DreamcastUdpLocalKey = OptionPrefix + DreamcastUdpLocal;
+    internal const string DreamcastUdpPeer = "dreamcast_udp_peer";
+    internal const string DreamcastUdpPeerKey = OptionPrefix + DreamcastUdpPeer;
+    internal const string UdpLocalLabel = "Emulation.Network.UdpLocal";
+    internal const string UdpPeerLabel = "Emulation.Network.UdpPeer";
     internal const string DreamcastDhcpServer = "dreamcast_dhcp_server";
     internal const string DreamcastDhcpFirst = "dreamcast_dhcp_first";
     internal const string DreamcastDhcpLast = "dreamcast_dhcp_last";
+    internal const string DreamcastDhcpReservations = "dreamcast_dhcp_reservations";
+    internal const string DreamcastDhcpReservationsKey = OptionPrefix + DreamcastDhcpReservations;
+    internal const string DhcpReservationsLabel = "Emulation.Network.DhcpReservations";
+    internal const string DhcpReservationsSyntax = "Emulation.Network.DhcpReservations.Help";
     internal const string DreamcastDnsServer = "dreamcast_dns_server";
     internal const string DreamcastDnsServerKey = OptionPrefix + DreamcastDnsServer;
-    internal const string DnsServerLabel = "DNS";
+    internal const string DnsServerLabel = "Emulation.Network.DnsServer";
     internal const string DreamcastGateway = "dreamcast_gateway";
     internal const string DreamcastGatewayKey = OptionPrefix + DreamcastGateway;
     internal const string DreamcastNatForwards = "dreamcast_nat_forwards";
     internal const string DreamcastNatForwardsKey = OptionPrefix + DreamcastNatForwards;
-    internal const string NatForwardsLabel = "NAT · TCP/UDP";
-    internal const string NatForwardsSyntax = "TCP 8080 192.168.100.10 80\nUDP 20000-20003 192.168.100.11 20000-20003";
+    internal const string NatForwardsLabel = "Emulation.Network.NatForwards";
+    internal const string NatForwardsSyntax = "Emulation.Network.NatForwards.Help";
     internal const string DreamcastDhcpServerKey = OptionPrefix + DreamcastDhcpServer;
     internal const string DreamcastDhcpFirstKey = OptionPrefix + DreamcastDhcpFirst;
     internal const string DreamcastDhcpLastKey = OptionPrefix + DreamcastDhcpLast;
-    internal const string DhcpServerLabel = "DHCP · IPv4/CIDR";
-    internal const string DhcpFirstLabel = "DHCP · IPv4 min.";
-    internal const string DhcpLastLabel = "DHCP · IPv4 max.";
+    internal const string DhcpServerLabel = "Emulation.Network.DhcpSubnet";
+    internal const string DhcpFirstLabel = "Emulation.Network.DhcpFirst";
+    internal const string DhcpLastLabel = "Emulation.Network.DhcpLast";
     internal const string DreamcastMacAddressKey = OptionPrefix + DreamcastMacAddress;
     internal const string DcNetInterfaceKey = OptionPrefix + DcNetInterface;
     internal const string DcNetServerKey = OptionPrefix + DcNetServer;
+    internal const string DcNetServerLabel = "Emulation.Network.DcNetServer";
+    internal const string NetworkTransportHelp = "Emulation.Network.Transport.Help";
     internal const string Vmu = "VMU";
     internal const string VibrationPack = "Purupuru";
     internal const string NoExpansion = "None";
@@ -61,6 +93,11 @@ internal static class OptionConstants
 
     internal static bool HasDreamcastNetworkHelp(string key) =>
         key is OptionPrefix + EmulateBba or OptionPrefix + UseDcNet;
+
+    internal static bool IsLegacyVideoOption(string key) => key is
+        OptionPrefix + "vdp_mode" or OptionPrefix + "aspect_ratio" or OptionPrefix + "overscan"
+        or OptionPrefix + "left_border" or OptionPrefix + "render" or OptionPrefix + "frameskip"
+        or OptionPrefix + "frameskip_threshold" or OptionPrefix + "no_sprite_limit" or OptionPrefix + "blargg_ntsc_filter";
 
     private static CoreOptionValue[] DcNetInterfaces() =>
     [
@@ -84,7 +121,7 @@ internal static class OptionConstants
 
     private static readonly IReadOnlyList<string> SecondExpansionControllers = [nameof(PeripheralCategory.SegaDreamcastController)];
 
-    internal static EmulationSettingsField PlaceDreamcastExpansion(EmulationSettingsField field)
+    internal static EmulationSettingsField PlaceDreamcastExpansion(EmulationSettingsField field, IReadOnlyDictionary<string, string>? options)
     {
         if (!field.Id.StartsWith(OptionPrefix + "dreamcast_port", StringComparison.Ordinal))
             return field;
@@ -94,11 +131,18 @@ internal static class OptionConstants
             for (int slot = 0; slot < 2; slot++)
             {
                 if (field.Id == OptionPrefix + DreamcastExpansionKey(port, slot))
+                {
+                    string? other = options?.GetValueOrDefault(OptionPrefix + DreamcastExpansionKey(port, 1 - slot));
+                    bool conflicts = other == Vmu && (slot == 1 || field.Value != Vmu);
                     return field with
                     {
                         ControllerPortNumber = port + 1,
-                        AppliesToControllerIds = slot == 0 ? FirstExpansionControllers : SecondExpansionControllers
+                        AppliesToControllerIds = slot == 0 ? FirstExpansionControllers : SecondExpansionControllers,
+                        Choices = conflicts ? field.Choices?.Where(choice => choice.Id != Vmu).ToArray() : field.Choices,
+                        Value = conflicts && field.Value == Vmu ? NoExpansion : field.Value,
+                        RefreshSettingsOnChange = true
                     };
+                }
             }
         }
         return field;
@@ -111,9 +155,8 @@ internal static class OptionConstants
             for (int slot = 0; slot < 2; slot++)
             {
                 string resource = $"{ExpansionResourcePrefix}port{port + 1}_slot{slot + 1}";
-                string initial = port == 0 ? Vmu : NoExpansion;
                 yield return new(OptionPrefix + DreamcastExpansionKey(port, slot), resource,
-                    resource + ".Description", null, initial, initial,
+                    resource + ".Description", null, NoExpansion, NoExpansion,
                     [new(NoExpansion, resource + ".Value." + NoExpansion), new(Vmu, resource + ".Value." + Vmu),
                      new(VibrationPack, resource + ".Value." + VibrationPack)],
                     Tab: EmulationMachineTab.Controllers, RequiresRestart: true, MachineIds: DreamcastMachines);
@@ -140,7 +183,7 @@ internal static class OptionConstants
         new(DcNetInterfaceKey, "Emulation.Network.Interface", null, null, string.Empty, string.Empty,
             DcNetInterfaces(), Tab: EmulationMachineTab.Ethernet, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(
-            OptionPrefix + DreamcastRenderer,
+            DreamcastRendererKey,
             RenderingResource,
             null, null, nameof(PvrFrameBackend.Direct3D11), nameof(PvrFrameBackend.Direct3D11),
             [

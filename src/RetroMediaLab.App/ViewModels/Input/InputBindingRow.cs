@@ -7,6 +7,7 @@ using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Services.Input.Midi;
 using RetroMediaLab.Emulation;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Input;
@@ -125,6 +126,10 @@ public sealed class InputBindingRow(string id, string label, string binding, str
         const string separator = " · ";
         var segments = source.Split(':', StringSplitOptions.RemoveEmptyEntries);
         var input = segments[^1];
+        var axis = Regex.Match(input, @"\AAxis([0-9]+)(Negative|Positive)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (axis.Success && int.TryParse(axis.Groups[1].Value, out int number))
+            return string.Format(LocExtension.Get("Emulation.Input.Analog.Axis"), number)
+                + (axis.Groups[2].Value.Equals("Negative", StringComparison.OrdinalIgnoreCase) ? " −" : " +");
         var device = segments.Length >= 3 && segments[0].Equals("xinput", StringComparison.OrdinalIgnoreCase) && int.TryParse(segments[1], out var port) ? $"X{port + 1}" : null;
         var inputName = input switch
         {

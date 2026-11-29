@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Adresse de la machine</value></data>
   <data name="Emulation.Network.Relay"><value>Relais réseau</value></data>
   <data name="Emulation.Network.Endpoint"><value>Point de connexion</value></data>
+  <data name="Emulation.Network.MacAddress"><value>Adresse MAC</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Serveur DCNet</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Utiliser le DHCP du routeur</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Adresse IPv4 statique et longueur du préfixe</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>Sous-réseau DHCP et longueur du préfixe</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Première adresse DHCP</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Dernière adresse DHCP</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>Réservations DHCP</value></data>
+  <data name="Emulation.Network.DnsServer"><value>Serveur DNS</value></data>
+  <data name="Emulation.Network.NatForwards"><value>Redirections de ports NAT</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Adresse et port TCP distants</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Adresse et port TCP locaux</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Adresse et port UDP locaux</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Adresse et port UDP distants</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Choisissez comment la machine émulée se connecte. Un commutateur interne relie les machines émulées. Le NAT utilise la connexion du PC hôte. Un pont rejoint le réseau physique. Un tunnel relie un point distant.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Saisissez une adresse MAC et une adresse IPv4 par ligne, séparées par un espace.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Saisissez le protocole, le port hôte, l'adresse IPv4 de la machine émulée et son port sur chaque ligne. Les plages de ports doivent avoir la même longueur.</value></data>
 </root>

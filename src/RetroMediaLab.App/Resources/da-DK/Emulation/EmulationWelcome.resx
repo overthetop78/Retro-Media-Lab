@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Maskinadresse</value></data>
   <data name="Emulation.Network.Relay"><value>Netværksrelæ</value></data>
   <data name="Emulation.Network.Endpoint"><value>Forbindelsesendepunkt</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC Adresse</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet- server</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Anvendelse DHCP fra routeren</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statisk IPv4-adresse og præfiks længde</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP subnet og præfikslængde</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Første DHCP Adresse</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Sidste DHCP Adresse</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP reservationer</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT Havnetransmission</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Fjernbetjening TCP adresse og havn</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Lokal TCP adresse og havn</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Lokal UDP adresse og havn</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Fjernbetjening UDP adresse og havn</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Vælg hvordan den emulerede enhed forbinder. En intern kontakt forbinder emulerede maskiner. NAT bruger værtsforbindelsen. En bro slutter sig til det fysiske netværk. En tunnel forbinder til et eksternt endpoint.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Indtast en MAC adresse og en IPv4-adresse pr. linje, adskilt af et mellemrum.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Indtast protokol, værtsport, gæst IPv4 adresse og gæst port på hver linje. Værten og gæsteudvalg skal have samme længde.</value></data>
 </root>

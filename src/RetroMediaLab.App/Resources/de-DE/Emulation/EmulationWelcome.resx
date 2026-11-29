@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Maschinenadresse</value></data>
   <data name="Emulation.Network.Relay"><value>Netzwerkrelais</value></data>
   <data name="Emulation.Network.Endpoint"><value>Verbindungsendpunkt</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC Anschrift</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet-Server</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Verwendung DHCP vom Router</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statische IPv4-Adresse und Präfixlänge</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP Subnetz und Präfixlänge</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Erster DHCP Anschrift</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Letzter DHCP Anschrift</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP Vorbehalte</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS Server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT Hafenweiterleitung</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Fernabsatz TCP Anschrift und Hafen</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Lokal TCP Anschrift und Hafen</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Lokal UDP Anschrift und Hafen</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Fernabsatz UDP Anschrift und Hafen</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Wählen Sie, wie sich das emulierte Gerät verbindet. Ein interner Switch verbindet emulierte Maschinen. NAT Eine Brücke verbindet das physische Netzwerk. Ein Tunnel verbindet sich mit einem entfernten Endpunkt.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Geben Sie eine MAC Adresse und eine IPv4-Adresse pro Zeile, getrennt durch ein Leerzeichen.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Geben Sie das Protokoll, den Host-Port, die Gast-IPv4-Adresse und den Gast-Port in jeder Zeile ein.</value></data>
 </root>

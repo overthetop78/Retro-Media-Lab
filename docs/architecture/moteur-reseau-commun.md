@@ -221,3 +221,31 @@ Avec TAP-Windows6 relié à la carte Ethernet physique par le pont Windows, le s
 La distribution du pilote TAP-Windows6 avec RML est envisagée sous réserve de respecter les licences applicables. La topologie demandée utilise une seule interface TAP pour le switch RML. Chaque machine conserve sa MAC et reçoit sa propre IP de la box, sans redirection de ports sur le PC hôte. Le fonctionnement réel de plusieurs MAC sur Windows 11, en particulier via Wi-Fi, reste à valider.
 
 ![Pont TAP-Windows6 et DHCP de la box](moteur-reseau-commun/pont-tap-windows.svg)
+
+## Réglages disponibles dans SegaEmu
+
+Dans l’onglet **Réseau** de la Dreamcast, activer l’émulation du BBA pour utiliser ces modes. La MAC de l’interface est enregistrée dans la configuration de la machine.
+
+| Mode | Réglages utilisés |
+| --- | --- |
+| Automatique | Reprend le comportement des configurations existantes. |
+| Désactivé | L’interface est déconnectée. |
+| Connexion interne | Nom du switch et, si souhaité, serveur DHCP interne. |
+| NAT | Nom du switch, passerelle IPv4/CIDR, DHCP interne facultatif et redirections TCP/UDP. |
+| Pont réseau | Nom du switch, adaptateur TAP et choix DHCP ou IPv4 statique pour le BBA. |
+| TCP | Nom du switch et une adresse de pair sortante ou une adresse d’écoute, au format `IP:port`. |
+| UDP | Nom du switch, adresse locale et adresse du pair au format `IP:port`. Les adresses locale et distante sont inversées dans la configuration du pair. |
+
+Pour le DHCP interne, renseigner l’adresse du serveur avec son préfixe CIDR et les bornes de la plage dynamique. Le DNS est facultatif. Les réservations s’écrivent sur des lignes distinctes, par exemple `02:00:00:00:00:01 192.168.100.10`.
+
+En mode **Pont réseau**, activer **DHCP** pour demander au logiciel Dreamcast d’utiliser le serveur DHCP du LAN. Pour l’adressage statique, désactiver **DHCP**, saisir une adresse comme `192.168.1.50/24` et renseigner la passerelle si nécessaire. Si DHCP est désactivé et que les champs d’adresse et de passerelle sont vides, SegaEmu conserve la configuration BBA de la flash. Le test Release a confirmé la persistance des modes DHCP et statique dans la flash. L’attribution d’un bail par le routeur reste à tester avec une interface TAP raccordée au LAN.
+
+Les règles NAT se saisissent sous la forme `protocole ports_hôte IPv4_invitée ports_invités`. Une ligne `[identifiant-du-jeu]` ouvre un profil spécifique. Les règles placées avant la première section s’appliquent au BIOS et aux jeux sans profil correspondant.
+
+```text
+TCP 8080 192.168.100.10 80
+[MK-5100050]
+UDP 20000-20003 192.168.100.10 20000-20003
+```
+
+Les essais Release ont confirmé l’attribution d’une réservation DHCP, la libération des ports NAT par interface, la transmission UDP et le changement de profil à l’insertion et à l’éjection de Sonic Adventure Europe. Deux sessions Dreamcast locales ont échangé des trames de test par tunnel TCP. Pour le tunnel UDP, deux switches ont échangé des trames dans les deux sens et une session Dreamcast a échangé avec un pair local, puis libéré son port à l’arrêt. Les essais sur pont physique et avec le DHCP du routeur restent à réaliser.

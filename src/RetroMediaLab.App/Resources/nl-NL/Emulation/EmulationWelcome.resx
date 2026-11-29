@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Machineadres</value></data>
   <data name="Emulation.Network.Relay"><value>Netwerkrelais</value></data>
   <data name="Emulation.Network.Endpoint"><value>Verbindingseindpunt</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC adres</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet-server</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Gebruik DHCP van de router</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statisch IPv4-adres en voorvoegsellengte</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP lengte van subnet en voorvoegsel</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Eerste DHCP adres</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Laatste DHCP adres</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP reserveringen</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT poort forwarding</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Op afstand TCP adres en haven</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Lokaal TCP adres en haven</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Lokaal UDP adres en haven</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Op afstand UDP adres en haven</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Kies hoe het emuleerde apparaat met elkaar verbindt. Een interne schakelaar koppelt emuleerde machines. NAT gebruikt de hostverbinding. Een brug sluit zich aan bij het fysieke netwerk. Een tunnelverbinding naar een remote eindpunt.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Voer er een in MAC adres en één IPv4-adres per regel, gescheiden door een spatie.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Voer het protocol, de hostpoort, het IPv4-adres van de gast en de gastpoort op elke regel in. De host- en gastbereiken moeten dezelfde lengte hebben.</value></data>
 </root>

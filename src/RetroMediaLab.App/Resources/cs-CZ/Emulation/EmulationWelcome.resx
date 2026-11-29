@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Adresa stroje</value></data>
   <data name="Emulation.Network.Relay"><value>Síťové relé</value></data>
   <data name="Emulation.Network.Endpoint"><value>Koncový bod spojení</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC adresa</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNet server</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Použití DHCP z routeru</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statická IPv4 adresa a délka předvolby</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP Podsíť a délka předvolby</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>První DHCP adresa</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Poslední DHCP adresa</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP rezervace</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS server</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT přesměrování portu</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Vzdálené TCP adresa a přístav</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Místní TCP adresa a přístav</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Místní UDP adresa a přístav</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Vzdálené UDP adresa a přístav</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Vyberte si, jak se emulované zařízení spojí. Vnitřní spínací spoje emulované stroje. NAT používá připojení k hostiteli. Do fyzické sítě se připojí most. Tunel se připojí ke vzdálenému cílovému bodu.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Zadejte jeden MAC adresa a jedna IPv4 adresa na řádku, oddělená prostorem.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Zadejte protokol, hostitelský port, adresu hosta IPv4 a host port na každé řádku. Hostitel a hostové rozmezí musí mít stejnou délku.</value></data>
 </root>

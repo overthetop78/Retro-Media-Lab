@@ -8,10 +8,16 @@ internal sealed class PicoTcpGateway : IDisposable
 {
     private const int PollFrameLimit = 64;
     private readonly EthernetSwitch.Port _port;
-    private readonly INetworkSession _session;
+    private readonly PicoTcpService _session;
+    private readonly Dictionary<object, NatPortForward[]> _interfaceForwards = [];
     internal Ipv4Configuration Configuration { get; }
     internal IPAddress? HostAddress { get; }
     internal IReadOnlyList<NatPortForward> Forwards { get; }
+    internal IEnumerable<NatPortForward> ActiveForwards => GetActiveForwards();
+
+    internal IEnumerable<NatPortForward> GetActiveForwards(object? exceptOwner = null) =>
+        Forwards.Concat(_interfaceForwards.Where(entry => !ReferenceEquals(entry.Key, exceptOwner))
+            .SelectMany(entry => entry.Value));
 
     internal PicoTcpGateway(EthernetSwitch ethernetSwitch, Ipv4Configuration configuration, IPAddress? localAddress = null,
         IReadOnlyList<NatPortForward>? forwards = null)
@@ -22,7 +28,7 @@ internal sealed class PicoTcpGateway : IDisposable
         Forwards = forwards?.ToArray() ?? [];
         var mac = EthernetSwitch.CreateMacAddress();
         _port = ethernetSwitch.Connect(mac);
-        INetworkSession? session = null;
+        PicoTcpService? session = null;
         bool started = false;
         try
         {
@@ -46,6 +52,26 @@ internal sealed class PicoTcpGateway : IDisposable
             }
         }
     }
+
+    internal void SetForwards(object owner, NatPortForward[] rules)
+    {
+        if (rules.Length == 0 && !_interfaceForwards.ContainsKey(owner))
+            return;
+        if (_interfaceForwards.TryGetValue(owner, out var current) && current.SequenceEqual(rules))
+            return;
+        try { _session.ChangeForwards(owner, rules.Length == 0 ? null : rules); }
+        catch (AggregateException)
+        {
+            _interfaceForwards.Remove(owner);
+            throw;
+        }
+        if (rules.Length == 0)
+            _interfaceForwards.Remove(owner);
+        else
+            _interfaceForwards[owner] = rules;
+    }
+
+    internal void DetachForwards(object owner) => SetForwards(owner, []);
 
     internal void Poll()
     {

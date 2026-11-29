@@ -45,6 +45,10 @@ public partial class InputBindingEditor
                 try
                 {
                     foreach (var (direction, target) in group) target.Binding = bindings[direction];
+                    if (((AnalogChoice)selector.SelectedItem).DeviceId is { } id
+                        && AnalogControllerSource.GetConnectedDevices().FirstOrDefault(device =>
+                            string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase)) is { } device)
+                        ControllerBindingNames.Remember(id, device.ProductName);
                     ValidateBindings();
                 }
                 finally { _updatingAnalog = false; }
@@ -64,7 +68,11 @@ public partial class InputBindingEditor
         {
             var choices = AnalogBindingFunctions.ReadChoices(AnalogControllerSource, group);
             selector.ItemsSource = choices;
-            selector.SelectedItem = choices.FirstOrDefault(choice => AnalogBindingFunctions.Matches(choice, group)) ?? choices[0];
+            var selected = choices.FirstOrDefault(choice => AnalogBindingFunctions.Matches(choice, group)) ?? choices[0];
+            if (selected is { ReplacesDeviceId: not null, Bindings: { } replacement })
+                foreach (var (direction, target) in group)
+                    target.Binding = replacement[direction];
+            selector.SelectedItem = selected;
         }
         finally { _updatingAnalog = false; }
     }

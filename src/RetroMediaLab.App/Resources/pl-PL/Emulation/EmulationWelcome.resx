@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>Adres maszyny</value></data>
   <data name="Emulation.Network.Relay"><value>Przekaźnik sieciowy</value></data>
   <data name="Emulation.Network.Endpoint"><value>Punkt końcowy połączenia</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC adres</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>Serwer DCNET</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>Stosowanie DHCP z routera</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>Statyczny adres IPv4 i długość przedrostka</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP długość podsieci i przedrostka</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>Najpierw DHCP adres</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>Ostatni DHCP adres</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP zastrzeżenia</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS serwer</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT Przekazywanie portów</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>Zdalne TCP adres i port</value></data>
+  <data name="Emulation.Network.TcpListen"><value>Lokalne TCP adres i port</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>Lokalne UDP adres i port</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>Zdalne UDP adres i port</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>Wybierz połączenie emulowanego urządzenia. Wewnętrzne połączenie przełącznika emulowane maszyny. NAT wykorzystuje połączenie hosta. Most łączy się z siecią fizyczną. Tunel łączy się z odległym punktem końcowym.</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>Wprowadź jeden MAC adres i jeden adres IPv4 na linię, oddzielony spacją.</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>Wprowadź protokół, port hosta, adres gościa IPv4 i port dla gości na każdej linii. Zakres gości i gospodarzy musi mieć tę samą długość.</value></data>
 </root>

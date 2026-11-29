@@ -54,4 +54,21 @@
   <data name="Emulation.Network.Address"><value>マシンアドレス</value></data>
   <data name="Emulation.Network.Relay"><value>ネットワーク中継</value></data>
   <data name="Emulation.Network.Endpoint"><value>接続エンドポイント</value></data>
+  <data name="Emulation.Network.MacAddress"><value>MAC 郵便番号</value></data>
+  <data name="Emulation.Network.DcNetServer"><value>DCNetサーバー</value></data>
+  <data name="Emulation.Network.BridgeDhcp"><value>利用条件 DHCP ルーターから</value></data>
+  <data name="Emulation.Network.StaticIpv4"><value>静的IPv4アドレスと接頭辞の長さ</value></data>
+  <data name="Emulation.Network.DhcpSubnet"><value>DHCP サブネットとプレフィックス長さ</value></data>
+  <data name="Emulation.Network.DhcpFirst"><value>ファースト DHCP 郵便番号</value></data>
+  <data name="Emulation.Network.DhcpLast"><value>おすすめ DHCP 郵便番号</value></data>
+  <data name="Emulation.Network.DhcpReservations"><value>DHCP 宿泊予約</value></data>
+  <data name="Emulation.Network.DnsServer"><value>DNS サーバ</value></data>
+  <data name="Emulation.Network.NatForwards"><value>NAT 港の運送</value></data>
+  <data name="Emulation.Network.TcpPeer"><value>リモート TCP アドレスとポート</value></data>
+  <data name="Emulation.Network.TcpListen"><value>ローカル TCP アドレスとポート</value></data>
+  <data name="Emulation.Network.UdpLocal"><value>ローカル UDP アドレスとポート</value></data>
+  <data name="Emulation.Network.UdpPeer"><value>リモート UDP アドレスとポート</value></data>
+  <data name="Emulation.Network.Transport.Help"><value>エミュレーターの接続方法を選択します。内部スイッチは、エミュレートされたマシンをリンクします。 NAT ホスト接続を使用します。ブリッジは物理的なネットワークに参加します。リモートエンドポイントへのリンクです。</value></data>
+  <data name="Emulation.Network.DhcpReservations.Help"><value>ワンクリックで MAC アドレスと1行あたりのIPv4アドレス、スペースで区切る。</value></data>
+  <data name="Emulation.Network.NatForwards.Help"><value>各行にプロトコル、ホストポート、ゲストIPv4アドレス、ゲストポートを入力します。ホストとゲストの範囲は同じ長さでなければなりません。</value></data>
 </root>

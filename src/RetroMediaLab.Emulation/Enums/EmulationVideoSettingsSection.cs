@@ -4,5 +4,6 @@ public enum EmulationVideoSettingsSection
 {
     Display,
     Image,
-    Effects
+    Effects,
+    Renderer
 }

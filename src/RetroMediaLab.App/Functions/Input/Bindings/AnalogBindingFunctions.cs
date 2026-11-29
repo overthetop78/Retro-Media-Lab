@@ -8,7 +8,8 @@ namespace RetroMediaLab.App.Functions.Input.Bindings;
 
 internal static class AnalogBindingFunctions
 {
-    internal sealed record AnalogChoice(string Label, IReadOnlyDictionary<string, string>? Bindings);
+    internal sealed record AnalogChoice(string Label, IReadOnlyDictionary<string, string>? Bindings,
+        string? DeviceId = null, string? ReplacesDeviceId = null);
 
     internal static IReadOnlyList<IReadOnlyDictionary<string, InputBindingRow>> GroupRows(IReadOnlyList<InputBindingRow> bindings)
     {
@@ -52,13 +53,27 @@ internal static class AnalogBindingFunctions
             new(LocExtension.Get("Controllers.None"), group.ToDictionary(item => item.Key, _ => string.Empty))
         };
         void Add(string label, string device, Func<string, string> source) => choices.Add(new(label,
-            group.ToDictionary(item => item.Key, item => InputBindingSyntax.Controller(device, source(item.Key)))));
+            group.ToDictionary(item => item.Key, item => InputBindingSyntax.Controller(device, source(item.Key))), device));
         var connectedDevices = controllerSource.GetConnectedDevices();
         var excludedDevices = connectedDevices
             .Where(device => (device.SupportedInput & (GameInputKind.Keyboard | GameInputKind.Mouse)) != 0)
             .Select(device => device.Id)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var devices = connectedDevices.Where(device => !excludedDevices.Contains(device.Id)).ToArray();
+        string? savedId = EmulationSdk.InputProcessing.ParseControllerDeviceId(group.Values.First().Binding);
+        if (savedId is not null && group.Values.All(row => string.Equals(
+                EmulationSdk.InputProcessing.ParseControllerDeviceId(row.Binding), savedId, StringComparison.OrdinalIgnoreCase)))
+        {
+            var connected = devices.FirstOrDefault(device => string.Equals(device.Id, savedId, StringComparison.OrdinalIgnoreCase));
+            if (connected is not null)
+                ControllerBindingNames.Remember(savedId, connected.ProductName);
+            else if (ControllerBindingNames.Find(savedId) is { } savedName)
+            {
+                var sameName = devices.Where(device => string.Equals(device.ProductName, savedName, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (sameName.Length == 1)
+                    savedId = sameName[0].Id;
+            }
+        }
         for (var i = 0; i < devices.Length; i++)
         {
             var device = devices[i];
@@ -89,17 +104,35 @@ internal static class AnalogBindingFunctions
                         direction => "Axis" + (direction is "Left" or "Right" ? x : y) + (direction is "Left" or "Up" ? "Negative" : "Positive"));
             }
         }
+        string? previousId = EmulationSdk.InputProcessing.ParseControllerDeviceId(group.Values.First().Binding);
+        if (savedId is not null && previousId is not null && !string.Equals(savedId, previousId, StringComparison.OrdinalIgnoreCase))
+            for (int index = 0; index < choices.Count; index++)
+                if (string.Equals(choices[index].DeviceId, savedId, StringComparison.OrdinalIgnoreCase))
+                    choices[index] = choices[index] with { ReplacesDeviceId = previousId };
+
         if (!choices.Any(choice => Matches(choice, group)) && group.Values.All(row => row.Binding.StartsWith("Controller:", StringComparison.Ordinal)))
         {
             var device = EmulationSdk.InputProcessing.ParseControllerDeviceId(group.Values.First().Binding);
             if (device is not null && !excludedDevices.Contains(device)
                 && group.Values.All(row => EmulationSdk.InputProcessing.ParseControllerDeviceId(row.Binding) == device))
-                choices.Add(new(device + " · " + LocExtension.Get("Emulation.Input.Analog.Saved"), group.ToDictionary(item => item.Key, item => item.Value.Binding)));
+            {
+                string? product = devices.FirstOrDefault(item => string.Equals(item.Id, device, StringComparison.OrdinalIgnoreCase))?.ProductName
+                    ?? ControllerBindingNames.Find(device);
+                if (ControllerVisualProfileStore.TryGet(device, out var profile))
+                    product = ControllerVisualProfileStore.DisplayName(profile.Model, profile.DisplayName);
+                string saved = LocExtension.Get("Emulation.Input.Analog.Saved");
+                choices.Add(new(string.IsNullOrWhiteSpace(product) ? saved : product + " · " + saved,
+                    group.ToDictionary(item => item.Key, item => item.Value.Binding)));
+            }
         }
         return choices;
     }
 
     internal static bool Matches(AnalogChoice choice, IReadOnlyDictionary<string, InputBindingRow> group) => choice.Bindings is not null
-        && group.All(item => string.Equals(choice.Bindings.GetValueOrDefault(item.Key), item.Value.Binding, StringComparison.OrdinalIgnoreCase));
+        && group.All(item => string.Equals(choice.Bindings.GetValueOrDefault(item.Key),
+            choice.ReplacesDeviceId is { } previous && choice.DeviceId is { } current
+                ? item.Value.Binding.Replace("Controller:" + previous + ":", "Controller:" + current + ":", StringComparison.OrdinalIgnoreCase)
+                : item.Value.Binding, StringComparison.OrdinalIgnoreCase));
+
 
 }

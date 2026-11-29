@@ -460,6 +460,11 @@ internal static unsafe partial class DreamcastReios
 
     internal static partial void SetFlash(DreamcastFirmwareFlash flash) => _flashRom = flash;
 
+    internal static bool WriteBroadbandIpv4(uint address, uint mask, uint broadcast, uint gateway) =>
+        _flashRom.TryWriteBroadbandIpv4(address, mask, broadcast, gateway);
+
+    internal static bool WriteBroadbandDhcp() => _flashRom.TryWriteBroadbandDhcp();
+
     internal static partial void Reset(Span<byte> rom)
     {
         int biosSize = (int)Sh4Machine.Platform.BiosSize;

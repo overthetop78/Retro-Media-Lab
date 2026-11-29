@@ -48,6 +48,32 @@ internal sealed unsafe partial class PicoTcpService(Action<bool> setNetworkState
     private readonly ConcurrentQueue<byte> _toPico = new();
     private readonly object _ethernetGate = new();
     private readonly object _workerGate = new();
+    private readonly ConcurrentQueue<ForwardRequest> _forwardRequests = new();
+    private sealed record ForwardRequest(object Owner, IReadOnlyList<NatPortForward>? Rules, TaskCompletionSource Completion);
+
+    internal void ChangeForwards(object owner, IReadOnlyList<NatPortForward>? rules)
+    {
+        lock (_workerGate)
+        {
+            if (_worker is not { IsCompleted: false } worker)
+            {
+                if (rules is null)
+                    return;
+                throw new InvalidOperationException("The NAT worker is stopped.");
+            }
+
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _forwardRequests.Enqueue(new ForwardRequest(owner, rules, completion));
+            if (Task.WhenAny(completion.Task, worker).GetAwaiter().GetResult() == worker && !completion.Task.IsCompleted)
+            {
+                _forwardRequests.Clear();
+                if (rules is null)
+                    return;
+                throw new InvalidOperationException("The NAT worker stopped while applying forwarding rules.");
+            }
+            completion.Task.GetAwaiter().GetResult();
+        }
+    }
     private Queue<byte[]> _ethernetInput = new();
     private Task? _worker;
     private CancellationTokenSource? _stop;
@@ -235,6 +261,75 @@ internal sealed unsafe partial class PicoTcpService(Action<bool> setNetworkState
         TcpSink? tcpSink = null;
         DirectPlay? directPlay = null;
         var acceptors = new List<TcpAcceptor>();
+        var forwardingRules = new Stack<Action>();
+        var forwardingBatches = new Dictionary<object, (IReadOnlyList<NatPortForward> Rules, Stack<Action> Releases)>();
+
+        static void ReleaseBatch(Stack<Action> releases)
+        {
+            while (releases.TryPop(out var release))
+                release();
+        }
+
+        void RegisterBatch(object owner, IReadOnlyList<NatPortForward> rules, UdpSink udp, DirectPlayDatagram processDatagram)
+        {
+            var releases = new Stack<Action>();
+            try
+            {
+                foreach (var rule in rules)
+                    releases.Push(RegisterForward(rule, udp, processDatagram));
+                forwardingBatches.Add(owner, (rules, releases));
+            }
+            catch
+            {
+                ReleaseBatch(releases);
+                throw;
+            }
+        }
+
+        Action RegisterForward(NatPortForward rule, UdpSink udp, DirectPlayDatagram processDatagram)
+        {
+            var releases = new Stack<Action>();
+            void Release()
+            {
+                while (releases.TryPop(out var release))
+                    release();
+            }
+
+            bool registered = false;
+            try
+            {
+                var guest = new PicoIp4 { Address = BinaryPrimitives.ReadUInt32LittleEndian(rule.GuestAddress.GetAddressBytes()) };
+                for (int offset = 0; offset <= rule.HostLast - rule.HostFirst; offset++)
+                {
+                    ushort hostPort = (ushort)(rule.HostFirst + offset);
+                    ushort guestPort = (ushort)(rule.GuestFirst + offset);
+                    if ((rule.Protocols & NatTransportProtocol.Udp) != 0)
+                    {
+                        udp.ForwardHostPort(guest, guestPort, hostPort);
+                        releases.Push(() => udp.RemoveForward(guest, guestPort));
+                    }
+                    if ((rule.Protocols & NatTransportProtocol.Tcp) != 0)
+                    {
+                        var acceptor = new TcpAcceptor(hostPort,
+                            socket => TcpSocket.Start(this, sockets, socket, guest, processDatagram, guestPort), _localAddress);
+                        releases.Push(() =>
+                        {
+                            acceptors.Remove(acceptor);
+                            CloseNetworkComponent(acceptor);
+                        });
+                        acceptor.Start();
+                        acceptors.Add(acceptor);
+                    }
+                }
+                registered = true;
+                return Release;
+            }
+            finally
+            {
+                if (!registered)
+                    Release();
+            }
+        }
 
         TcpAcceptor OpenAcceptor(ushort port)
         {
@@ -266,36 +361,8 @@ internal sealed unsafe partial class PicoTcpService(Action<bool> setNetworkState
             tcpSink = new TcpSink(sockets, tcp, socket => TcpSocket.Connect(this, sockets, socket, directPlay.ProcessOutPacket));
 
             if (forwards is not null)
-            {
                 foreach (var rule in forwards)
-                {
-                    var guest = new PicoIp4 { Address = BinaryPrimitives.ReadUInt32LittleEndian(rule.GuestAddress.GetAddressBytes()) };
-                    for (int offset = 0; offset <= rule.HostLast - rule.HostFirst; offset++)
-                    {
-                        ushort hostPort = (ushort)(rule.HostFirst + offset);
-                        ushort guestPort = (ushort)(rule.GuestFirst + offset);
-                        if ((rule.Protocols & NatTransportProtocol.Udp) != 0)
-                            udpSink.ForwardHostPort(guest, guestPort, hostPort);
-                        if ((rule.Protocols & NatTransportProtocol.Tcp) != 0)
-                        {
-                            var acceptor = new TcpAcceptor(hostPort, socket => TcpSocket.Start(this, sockets, socket,
-                                guest, directPlay.ProcessOutPacket, guestPort), _localAddress);
-                            bool registered = false;
-                            try
-                            {
-                                acceptor.Start();
-                                acceptors.Add(acceptor);
-                                registered = true;
-                            }
-                            finally
-                            {
-                                if (!registered)
-                                    acceptor.Dispose();
-                            }
-                        }
-                    }
-                }
-            }
+                    forwardingRules.Push(RegisterForward(rule, udpSink, directPlay.ProcessOutPacket));
 
             if (ports is not null)
             {
@@ -327,6 +394,39 @@ internal sealed unsafe partial class PicoTcpService(Action<bool> setNetworkState
             ready?.TrySetResult();
             while (!cancellation.IsCancellationRequested)
             {
+                while (_forwardRequests.TryDequeue(out var request))
+                {
+                    try
+                    {
+                        bool hadPrevious = forwardingBatches.Remove(request.Owner, out var previous);
+                        if (hadPrevious)
+                            ReleaseBatch(previous.Releases);
+                        if (request.Rules is { Count: > 0 } rules)
+                        {
+                            try
+                            {
+                                RegisterBatch(request.Owner, rules, udpSink, directPlay.ProcessOutPacket);
+                            }
+                            catch (Exception error) when (hadPrevious)
+                            {
+                                try
+                                {
+                                    RegisterBatch(request.Owner, previous.Rules, udpSink, directPlay.ProcessOutPacket);
+                                }
+                                catch (Exception rollback)
+                                {
+                                    throw new AggregateException("Failed to restore previous NAT rules.", error, rollback);
+                                }
+                                throw;
+                            }
+                        }
+                        request.Completion.SetResult();
+                    }
+                    catch (Exception error)
+                    {
+                        request.Completion.SetException(error);
+                    }
+                }
                 udpSink.Read();
                 tcpSink.Poll();
                 foreach (TcpAcceptor acceptor in acceptors)
@@ -343,6 +443,10 @@ internal sealed unsafe partial class PicoTcpService(Action<bool> setNetworkState
         {
             try
             {
+                foreach (var batch in forwardingBatches.Values)
+                    ReleaseBatch(batch.Releases);
+                while (forwardingRules.TryPop(out var release))
+                    release();
                 foreach (TcpAcceptor acceptor in acceptors)
                     CloseNetworkComponent(acceptor);
                 CloseNetworkComponent(tcpSink);
@@ -1577,6 +1681,12 @@ internal sealed unsafe partial class PicoTcpService(Action<bool> setNetworkState
                 if (!registered)
                     socket.Dispose();
             }
+        }
+
+        internal void RemoveForward(PicoIp4 guest, ushort guestPort)
+        {
+            if (_sockets.Remove((guest.Address, guestPort), out var socket))
+                CloseNetworkComponent(socket);
         }
 
         private UdpSocket? FindSocket(PicoIp4 guest, ushort port)

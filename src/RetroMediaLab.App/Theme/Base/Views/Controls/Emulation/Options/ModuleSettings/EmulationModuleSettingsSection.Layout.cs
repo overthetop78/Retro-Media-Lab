@@ -106,20 +106,35 @@ internal sealed partial class EmulationModuleSettingsSection
 
     private UIElement BuildVideoSettingsTab(EmulationMachineSettings settings)
     {
-        const string rendererResourceKey = EmulationResourceKeys.VideoRenderingSettings;
         var videoBlocks = settings.Blocks.Where(block => block.Tab == EmulationMachineTab.Video && block.IsVisible).ToArray();
+        var moduleRenderer = videoBlocks.SelectMany(block => block.Fields)
+            .FirstOrDefault(field => field.IsVisible && field.VideoSection == EmulationVideoSettingsSection.Renderer);
         var hardware = settings.Blocks.Where(block => block.IsVisible)
             .SelectMany(block => block.Fields).Where(field => field.IsVisible && EmulationVideoConfigurationFunctions.IsVideoHardwareField(field))
             .ToArray();
         var nativeSettings = CreateRenderingGroups(videoBlocks.Select(block => block with
         {
-            Fields = block.Fields.Where(field => !EmulationVideoConfigurationFunctions.IsVideoHardwareField(field)).ToArray()
+            Fields = block.Fields.Where(field => field.VideoSection != EmulationVideoSettingsSection.Renderer
+                && !EmulationVideoConfigurationFunctions.IsVideoHardwareField(field)).ToArray()
         }));
         var emulatorName = settings.Blocks.Where(block => block.Tab == EmulationMachineTab.General && block.IsVisible)
             .SelectMany(block => block.Fields)
             .FirstOrDefault(field => field.LabelResourceKey == "Emulation.Core.Emulator")?.Value
             ?? _emulatorManagement?.SelectedEmulatorName;
         var profile = _session.GetVideoProfile(_configuration.Id);
+        var rendererChoice = moduleRenderer is null
+            ? CreateHostRendererChoice(profile)
+            : EmulationSettingsLayout.VideoSettingsChoice(CreateVideoSettingsField(moduleRenderer));
+        _videoProcessing.SetConfiguration(profile.Processing,
+            hardware.Length == 0 ? null : EmulationSettingsLayout.VideoSettingsFields(1, hardware.Select(CreateVideoSettingsField).ToArray()),
+            rendererChoice, nativeSettings.Children.Count == 0 ? null : nativeSettings, emulatorName);
+        _videoProcessing.SetShaderLoading(EmulationVideoShaderLoadingStatus.IsLoading(_module.Id, _configuration.Id));
+        ApplySettingsRules(settings);
+        return EmulationSettingsLayout.VideoSettingsPage(_videoProcessing);
+    }
+
+    private FrameworkElement CreateHostRendererChoice(EmulationVideoPresentationProfile profile)
+    {
         var renderer = new ComboBox
         {
             ItemsSource = EmulationVideoProcessingCatalog.RendererResourceKeys.Select(pair => new KeyValuePair<EmulationVideoRenderer, string>(pair.Key, LocExtension.Get(pair.Value))).ToArray(),
@@ -140,14 +155,10 @@ internal sealed partial class EmulationModuleSettingsSection
             await _session.PersistAsync(configuration, NotifyConfigurationSaved);
             if (!saved) VideoConfigurationChanged?.Invoke(this, new EmulationConfigurationSavedEventArgs(configuration));
         });
-        var rendererChoice = EmulationSettingsLayout.VideoSettingsChoice(
-            new EmulationVideoSettingsField(LocExtension.Get(rendererResourceKey), renderer, Explanation: LocExtension.Get("Emulation.Help.Video.Rendering.Short"), DetailedExplanation: LocExtension.Get("Emulation.Help.Video.Rendering.Detailed")));
-        _videoProcessing.SetConfiguration(profile.Processing,
-            hardware.Length == 0 ? null : EmulationSettingsLayout.VideoSettingsFields(1, hardware.Select(CreateVideoSettingsField).ToArray()),
-            rendererChoice, nativeSettings.Children.Count == 0 ? null : nativeSettings, emulatorName);
-        _videoProcessing.SetShaderLoading(EmulationVideoShaderLoadingStatus.IsLoading(_module.Id, _configuration.Id));
-        ApplySettingsRules(settings);
-        return EmulationSettingsLayout.VideoSettingsPage(_videoProcessing);
+        return EmulationSettingsLayout.VideoSettingsChoice(
+            new EmulationVideoSettingsField(LocExtension.Get(EmulationResourceKeys.VideoRenderingSettings), renderer,
+                Explanation: LocExtension.Get("Emulation.Help.Video.Rendering.Short"),
+                DetailedExplanation: LocExtension.Get("Emulation.Help.Video.Rendering.Detailed")));
     }
 
     private EmulationVideoSettingsField CreateVideoSettingsField(EmulationSettingsField field) =>

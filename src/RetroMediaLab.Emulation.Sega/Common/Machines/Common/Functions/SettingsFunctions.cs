@@ -219,8 +219,17 @@ internal static partial class SettingsDescriptionFunctions
                 if (fields.Length == 0) continue;
                 coreBlock = coreBlock with { Fields = fields };
             }
+            if (segaEmu && model.Id == ModelConstants.Dreamcast)
+                coreBlock = coreBlock with
+                {
+                    Fields = coreBlock.Fields.Where(field =>
+                        field.Id != Emulators.SegaEmu.Constants.OptionConstants.CdPrecacheKey).ToArray()
+                };
             if (coreBlock.Fields.Count == 0) continue;
-            var existingIndex = result.FindIndex(block => block.Tab == coreBlock.Tab);
+            bool separateNetworkGroups = segaEmu && model.Id == ModelConstants.Dreamcast
+                && coreBlock.Tab == EmulationMachineTab.Ethernet;
+            var existingIndex = result.FindIndex(block => block.Tab == coreBlock.Tab
+                && (!separateNetworkGroups || block.Id == coreBlock.Id));
             if (existingIndex < 0)
             {
                 result.Add(coreBlock);
