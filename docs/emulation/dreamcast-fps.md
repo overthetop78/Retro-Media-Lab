@@ -266,3 +266,37 @@ SegaEmu expose `SaveState` et `LoadState` pour la Dreamcast lorsque les conditio
 Le premier essai de reprise après 90 trames de Sonic Adventure a révélé un décalage d’environ 16,69 millions de cycles dès la première trame. Les sept sections du planificateur pointaient toutes vers l’événement zéro. Elles utilisent désormais leurs identifiants d’enregistrement respectifs, dans l’ordre de la source.
 
 Après correction, les deux moteurs Release ont écrit et relu 27 785 294 octets. L’horloge SH-4 retrouve sa valeur au chargement. Chacune des cinq trames suivantes a la même horloge et la même empreinte des pixels que la séquence sans chargement, au sein de chaque moteur. Le même résultat a été obtenu en Release via `ManagedCore.SaveState()` et `ManagedCore.LoadState()`.
+
+## Matrice du 29 novembre 2026
+
+Builds x64 correspondant au commit `3dbb0a8ec`, avec Direct3D 11 et le BIOS Dreamcast réel. Chaque session démarre dans un profil neuf, avec ou sans le GDI européen de Sonic Adventure sous `G:\Retro`. Le banc effectue 90 appels de chauffe, puis chronomètre 600 appels à `RunFrame()`. Les FPS comptent uniquement les nouveaux numéros de séquence vidéo.
+
+| Build | SH-4 | Disque | Images publiées | Durée | FPS publiées | Appels/s |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Debug | Interpréteur | Aucun | 552 | 81,717 s | 6,76 | 7,34 |
+| Debug | Interpréteur | Sonic Adventure | 552 | 76,535 s | 7,21 | 7,84 |
+| Debug | Dynarec | Aucun | 600 | 11,786 s | 50,91 | 50,91 |
+| Debug | Dynarec | Sonic Adventure | 600 | 14,473 s | 41,46 | 41,46 |
+| Release | Interpréteur | Aucun | 552 | 6,852 s | 80,56 | 87,56 |
+| Release | Interpréteur | Sonic Adventure | 552 | 6,972 s | 79,17 | 86,06 |
+| Release | Dynarec | Aucun | 600 | 3,379 s | 177,58 | 177,58 |
+| Release | Dynarec | Sonic Adventure | 600 | 4,181 s | 143,51 | 143,51 |
+
+Les huit essais ont terminé sans plantage. La fenêtre chronométrée couvre le démarrage et le chargement initial. Le décor noir observé ensuite contre Chaos 0 demeure et ces mesures ne valident pas le débit en jeu avec un rendu complet.
+
+### Après correction de FMOV 64 bits
+
+Même BIOS, GDI, réglages et fenêtre de mesure, avec la restitution des deux mots de `FMOV` corrigée dans le dynarec x64.
+
+| Build | SH-4 | Disque | Images publiées | Durée | FPS publiées | Appels/s |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Debug | Interpréteur | Aucun | 552 | 80,850 s | 6,83 | 7,42 |
+| Debug | Interpréteur | Sonic Adventure | 552 | 73,065 s | 7,55 | 8,21 |
+| Debug | Dynarec | Aucun | 600 | 11,645 s | 51,53 | 51,53 |
+| Debug | Dynarec | Sonic Adventure | 600 | 14,612 s | 41,06 | 41,06 |
+| Release | Interpréteur | Aucun | 552 | 6,893 s | 80,08 | 87,05 |
+| Release | Interpréteur | Sonic Adventure | 552 | 6,843 s | 80,67 | 87,69 |
+| Release | Dynarec | Aucun | 600 | 3,612 s | 166,09 | 166,09 |
+| Release | Dynarec | Sonic Adventure | 600 | 4,161 s | 144,19 | 144,19 |
+
+Les huit essais ont terminé sans plantage. Un essai distinct avec des commandes de manette, en dynarec Release et Direct3D 11, a terminé 9 000 appels. À la trame 7 200, 86,43 % des pixels dépassent le seuil de luminosité du banc, contre 1,82 % avant correction. Le débit sur les 1 800 appels suivants atteint 157,34 FPS. Ce relevé de gameplay utilise une fenêtre différente des huit essais de démarrage.

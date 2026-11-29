@@ -186,7 +186,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                         else
                         {
                             Emitter.Move(Rax, Rcx, Qword);
-                            HostRegisterToShilParameter(op.Destination, Rcx);
+                            HostRegisterToShilParameter(op.Destination, Rcx, Qword);
                         }
                     }
                     break;
