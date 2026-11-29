@@ -9,6 +9,8 @@ internal static class ControllerBindingNames
 {
     private static readonly object Gate = new();
     private static Dictionary<string, string>? _names;
+    private static IReadOnlyList<GameInputDeviceDescriptor> _lastDevices = [];
+    private static Dictionary<string, string[]>? _aliases;
     private static string FilePath => Path.Combine(StoragePaths.DataDirectory, "Controllers", "binding-names.json");
 
     internal static string? Find(string id)
@@ -19,28 +21,44 @@ internal static class ControllerBindingNames
     internal static IReadOnlyList<EmulationControllerState> ResolveConnectedAliases(IReadOnlyList<EmulationControllerState> controllers)
     {
         if (controllers.Count == 0) return controllers;
-        Dictionary<string, string> names;
-        lock (Gate) names = Names();
-        var missing = names.Where(entry => !controllers.Any(controller =>
-            StringComparer.OrdinalIgnoreCase.Equals(controller.DeviceId, entry.Key))).ToArray();
-        if (missing.Length == 0) return controllers;
+        lock (Gate)
+            if (Names().Count == 0) return controllers;
 
         var devices = GameInputControllerReader.GetConnectedControllerDetailsCached();
+        Dictionary<string, string[]> aliasesById;
+        lock (Gate)
+        {
+            if (_aliases is null || !SameDevices(devices, _lastDevices))
+            {
+                var comparer = StringComparer.OrdinalIgnoreCase;
+                var connectedIds = devices.Select(device => device.Id).ToHashSet(comparer);
+                var names = Names().Where(entry => !connectedIds.Contains(entry.Key)).ToLookup(entry => entry.Value, entry => entry.Key, comparer);
+                _aliases = devices.Where(device => !string.IsNullOrWhiteSpace(device.ProductName))
+                    .GroupBy(device => device.ProductName, comparer)
+                    .Where(group => group.Count() == 1 && names.Contains(group.Key))
+                    .ToDictionary(group => group.First().Id, group => names[group.Key].ToArray(), comparer);
+                _lastDevices = devices;
+            }
+            aliasesById = _aliases;
+        }
         EmulationControllerState[]? resolved = null;
         for (int index = 0; index < controllers.Count; index++)
         {
             var controller = controllers[index];
-            var device = devices.FirstOrDefault(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, controller.DeviceId));
-            if (device is null || string.IsNullOrWhiteSpace(device.ProductName)
-                || devices.Count(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.ProductName, device.ProductName)) != 1)
-                continue;
-            var aliases = missing.Where(entry => StringComparer.OrdinalIgnoreCase.Equals(entry.Value, device.ProductName))
-                .Select(entry => entry.Key).ToArray();
-            if (aliases.Length == 0) continue;
+            if (!aliasesById.TryGetValue(controller.DeviceId, out var aliases)) continue;
             resolved ??= controllers.ToArray();
             resolved[index] = controller with { AlternateDeviceIds = aliases };
         }
         return resolved ?? controllers;
+    }
+
+    private static bool SameDevices(IReadOnlyList<GameInputDeviceDescriptor> left, IReadOnlyList<GameInputDeviceDescriptor> right)
+    {
+        if (left.Count != right.Count) return false;
+        for (int index = 0; index < left.Count; index++)
+            if (left[index].Id != right[index].Id || left[index].ProductName != right[index].ProductName)
+                return false;
+        return true;
     }
 
     internal static void Remember(string id, string name)
@@ -55,6 +73,7 @@ internal static class ControllerBindingNames
             {
                 EmulationSdk.ConfigurationFiles.WriteDocument(FilePath, updated, new JsonSerializerOptions(), ".tmp");
                 _names = updated;
+                _aliases = null;
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

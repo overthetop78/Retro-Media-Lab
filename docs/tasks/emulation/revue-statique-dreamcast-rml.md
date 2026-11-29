@@ -41,3 +41,13 @@ Direct3D 11 hors lanceur reste ouvert.
 - Le profil accepte deux adresses UDP de familles IP différentes. [Le moteur rejette cette combinaison au démarrage](../../../src/RetroMediaLab.Network/EmulationNetworks.cs#L90).
 - Le protocole des modules hors processus sérialise DeviceId uniquement. [Les anciens identifiants de manette sont perdus lors du transfert](../../../src/RetroMediaLab.Emulation/Functions/EmulationHostProtocolFunctions.cs#L126).
 - La résolution des alias balaie les identifiants mémorisés à chaque publication des entrées. Dès qu'un identifiant est absent, elle redemande la liste des périphériques connectés. [Le coût reste à mesurer](../../../src/RetroMediaLab.App/Services/Input/GameInput/ControllerBindingNames.cs#L19).
+
+## Corrections de la troisième revue
+
+- [x] Réseau
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetworkIdentity.cs pour refuser deux familles IP différentes.
+- [x] Entrées
+  - [x] Modifier src/RetroMediaLab.Emulation/Functions/EmulationHostProtocolFunctions.cs pour transporter les alias en conservant la structure des messages.
+  - [x] Modifier src/RetroMediaLab.App/Services/Input/GameInput/ControllerBindingNames.cs pour mémoriser la résolution par inventaire de périphériques et noms enregistrés.
+- [ ] Revue générale
+  - [ ] Créer docs/tasks/revue-statique-application.md avec les nouveaux constats étayés et les zones examinées.

@@ -76,8 +76,10 @@ internal static class DreamcastNetworkIdentity
             throw new ArgumentException("The TCP tunnel requires an address.", nameof(configuration));
         if (udp)
         {
-            ValidateEndpoint(OptionConstants.DreamcastUdpLocalKey);
-            ValidateEndpoint(OptionConstants.DreamcastUdpPeerKey);
+            var local = ValidateEndpoint(OptionConstants.DreamcastUdpLocalKey);
+            var peer = ValidateEndpoint(OptionConstants.DreamcastUdpPeerKey);
+            if (local.AddressFamily != peer.AddressFamily)
+                throw new ArgumentException("Both UDP tunnel addresses must use the same IP version.", nameof(configuration));
         }
         else if (automatic || mode == EmulationNetworks.ConnectionMode.Tunnel)
         {
@@ -106,10 +108,11 @@ internal static class DreamcastNetworkIdentity
                 throw new ArgumentException("Reservations require an internal DHCP server.", nameof(configuration));
         }
 
-        void ValidateEndpoint(string key)
+        IPEndPoint ValidateEndpoint(string key)
         {
             if (!IPEndPoint.TryParse(Read(key), out var endpoint) || endpoint.Port == 0)
                 throw new ArgumentException($"Expected an IP address and a nonzero port for {key}.", nameof(configuration));
+            return endpoint;
         }
     }
 }

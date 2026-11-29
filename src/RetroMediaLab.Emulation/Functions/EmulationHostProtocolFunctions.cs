@@ -123,6 +123,8 @@ internal static partial class EmulationHostProtocolFunctions
     }
 
     /// <summary>Écrit les touches, les caractères hôtes, le pointeur et les manettes selon le protocole commun.</summary>
+    private const string ControllerAliasPrefix = "\0device-alias:";
+
     internal static void WriteInput(BinaryWriter writer, EmulationInputSnapshot input)
     {
         writer.Write(input.Keys.Count);
@@ -145,11 +147,18 @@ internal static partial class EmulationHostProtocolFunctions
             writer.Write(controller.RightX); writer.Write(controller.RightY);
             writer.Write(controller.LeftTrigger); writer.Write(controller.RightTrigger);
             writer.Write(controller.DeviceId);
-            writer.Write(controller.Controls.Count);
+            int aliasCount = Math.Min(controller.AlternateDeviceIds.Count,
+                Math.Max(0, EmulationHostProtocolConstants.MaximumControllerControlCount - controller.Controls.Count));
+            writer.Write(controller.Controls.Count + aliasCount);
             foreach (var control in controller.Controls.OrderBy(item => item.Key, StringComparer.Ordinal))
             {
                 writer.Write(control.Key);
                 writer.Write(control.Value);
+            }
+            for (int index = 0; index < aliasCount; index++)
+            {
+                writer.Write(ControllerAliasPrefix + controller.AlternateDeviceIds[index]);
+                writer.Write(0f);
             }
         }
     }
@@ -185,9 +194,22 @@ internal static partial class EmulationHostProtocolFunctions
             if (controlCount is < 0 or > EmulationHostProtocolConstants.MaximumControllerControlCount)
                 throw new InvalidDataException(string.Format(EmulationHostProtocolConstants.InvalidControllerControlCountFormat, hostName));
             var controls = new Dictionary<string, float>(controlCount, StringComparer.OrdinalIgnoreCase);
+            List<string>? aliases = null;
             for (var controlIndex = 0; controlIndex < controlCount; controlIndex++)
-                controls[reader.ReadString()] = reader.ReadSingle();
-            controllers[index] = controlCount == 0 ? controller with { DeviceId = deviceId } : controller with { DeviceId = deviceId, Controls = new EmulationControllerControls(controls) };
+            {
+                string key = reader.ReadString();
+                float value = reader.ReadSingle();
+                if (key.StartsWith(ControllerAliasPrefix, StringComparison.Ordinal))
+                    (aliases ??= []).Add(key[ControllerAliasPrefix.Length..]);
+                else
+                    controls[key] = value;
+            }
+            controllers[index] = controller with
+            {
+                DeviceId = deviceId,
+                AlternateDeviceIds = aliases ?? [],
+                Controls = controls.Count == 0 ? EmulationControllerControls.Empty : new EmulationControllerControls(controls)
+            };
         }
         return new EmulationInputSnapshot(keys, pointer, controllers) { HostCharacters = characters };
     }
