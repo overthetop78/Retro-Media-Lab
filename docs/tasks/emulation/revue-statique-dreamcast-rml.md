@@ -49,5 +49,5 @@ Direct3D 11 hors lanceur reste ouvert.
 - [x] Entrées
   - [x] Modifier src/RetroMediaLab.Emulation/Functions/EmulationHostProtocolFunctions.cs pour transporter les alias en conservant la structure des messages.
   - [x] Modifier src/RetroMediaLab.App/Services/Input/GameInput/ControllerBindingNames.cs pour mémoriser la résolution par inventaire de périphériques et noms enregistrés.
-- [ ] Revue générale
-  - [ ] Créer docs/tasks/revue-statique-application.md avec les nouveaux constats étayés et les zones examinées.
+- [x] Revue générale
+  - [x] Créer docs/tasks/revue-statique-application.md avec les nouveaux constats étayés et les zones examinées.
