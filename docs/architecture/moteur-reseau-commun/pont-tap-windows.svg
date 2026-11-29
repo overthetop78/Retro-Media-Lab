@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 218" width="100%" font-family="system-ui" font-size="11">
+  <g stroke="#64748b" fill="#64748b" fill-opacity=".10">
+    <rect x="3" y="4" width="104" height="43" rx="5"/><rect x="113" y="4" width="104" height="43" rx="5"/><rect x="223" y="4" width="104" height="43" rx="5"/>
+    <rect x="50" y="65" width="230" height="23" rx="4"/><rect x="50" y="127" width="230" height="23" rx="4"/><rect x="50" y="158" width="230" height="23" rx="4"/><rect x="50" y="189" width="230" height="23" rx="4"/>
+  </g>
+  <rect x="50" y="96" width="230" height="23" rx="4" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/>
+  <path d="M55 47V65 M165 47V65 M275 47V65 M165 88V96 M165 119V127 M165 150V158 M165 181V189" stroke="currentColor" opacity=".6"/>
+  <g text-anchor="middle" fill="currentColor">
+    <g font-weight="bold"><text x="55" y="20">Dreamcast</text><text x="165" y="20">Amiga</text><text x="275" y="20">Windows 98</text></g>
+    <text x="55" y="35">192.168.1.50</text><text x="165" y="35">192.168.1.51</text><text x="275" y="35">192.168.1.52</text>
+    <text x="165" y="80">Switch RML (C#)</text><text x="165" y="111">Interface TAP-Windows6 unique</text>
+    <text x="165" y="142">Pont réseau Windows</text><text x="165" y="173">Carte Ethernet physique</text><text x="165" y="204">Box Internet — DHCP</text>
+  </g>
+</svg>

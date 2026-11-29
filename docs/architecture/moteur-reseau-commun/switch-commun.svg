@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 240" width="100%" font-family="system-ui" font-size="11">
+  <g fill="#64748b" fill-opacity=".12" stroke="#64748b">
+    <rect x="5" y="8" width="104" height="32" rx="5"/><rect x="118" y="8" width="104" height="32" rx="5"/><rect x="231" y="8" width="104" height="32" rx="5"/>
+    <rect x="5" y="65" width="104" height="30" rx="5"/><rect x="118" y="65" width="104" height="30" rx="5"/><rect x="231" y="65" width="104" height="30" rx="5"/>
+    <rect x="5" y="195" width="104" height="32" rx="5"/><rect x="118" y="195" width="104" height="32" rx="5"/><rect x="231" y="195" width="104" height="32" rx="5"/>
+  </g>
+  <rect x="5" y="120" width="330" height="48" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/>
+  <path d="M57 40V65 M170 40V65 M283 40V65 M57 95V120 M170 95V120 M283 95V120 M57 168V195 M170 168V195 M283 168V195" stroke="currentColor" opacity=".5"/>
+  <g text-anchor="middle" fill="currentColor">
+    <text x="57" y="28">Dreamcast</text><text x="170" y="28">PlayStation 2</text><text x="283" y="28">PC / Amiga</text>
+    <text x="57" y="84">Port réseau</text><text x="170" y="84">Port réseau</text><text x="283" y="84">Port réseau</text>
+    <text x="170" y="140" font-weight="bold" font-size="13">RetroMediaLab.Network</text><text x="170" y="156">Switch virtuel commun</text>
+    <text x="57" y="215">Réseau interne</text><text x="170" y="215">NAT Internet</text><text x="283" y="215">Pont LAN</text>
+  </g>
+</svg>
