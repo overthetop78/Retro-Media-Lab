@@ -21,6 +21,11 @@ Périmètre examiné le 29 novembre 2026. Le présentateur, le chargement des d�
 - [x] Modifier ControllerBindingNames.cs pour réessayer les écritures en échec.
 - [x] Modifier MachineVideoPresenter.cs pour rafraîchir avec la dernière trame.
 - [x] Modifier InputBindingRow.cs et AnalogBindingFunctions.cs pour écarter les rapprochements non prouvés.
-- [ ] Modifier ce document pour consigner la seconde revue après le commit.
+- [x] Modifier ce document pour consigner la seconde revue après le commit.
 
 La reconnexion en jeu après changement d'identifiant et l'isolement Direct3D 11 hors lanceur restent ouverts.
+
+## Deuxième revue statique après le commit 855479d66
+
+- **Configuration des tunnels.** La validation vérifie la présence des champs TCP, mais leur format et les deux adresses UDP sont encore contrôlés au démarrage. Une adresse saisie avec un port invalide peut donc laisser un profil enregistré qui échoue ensuite au lancement. [Validation du profil](../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetworkIdentity.cs#L48), [lecture des points de terminaison](../../src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs#L184).
+- **Flux TCP interrompu en milieu de trame.** Si le jeton annule une lecture après consommation d’une partie de l’en-tête ou du contenu, le tunnel reste utilisable selon son interface. Un appel suivant repart à la position courante et interprète les octets restants comme un nouvel en-tête. Le risque concerne la réutilisation de la même connexion après annulation. [Lecture du tunnel](../../src/RetroMediaLab.Network/Tunnels/EthernetTunnel.cs#L26).
