@@ -284,8 +284,7 @@ internal static class EmulationInputMappingFunctions
     {
         if (!string.IsNullOrWhiteSpace(deviceId))
         {
-            var match = controllers.FirstOrDefault(controller => string.Equals(controller.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
-            return match ?? EmulationControllerState.Empty;
+            return FindController(deviceId, controllers) ?? EmulationControllerState.Empty;
         }
         return fallbackIndex >= 0 && fallbackIndex < controllers.Count ? controllers[fallbackIndex] : EmulationControllerState.Empty;
     }
@@ -299,8 +298,18 @@ internal static class EmulationInputMappingFunctions
         var deviceId = ParseControllerDeviceId(source);
         if (deviceId is null) return fallback;
         if (!fallbackWhenMissing) return ResolveController(deviceId, controllers, -1);
-        return controllers.FirstOrDefault(controller => string.Equals(controller.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
-            ?? fallback;
+        return FindController(deviceId, controllers) ?? fallback;
+    }
+
+    private static EmulationControllerState? FindController(string deviceId, IReadOnlyList<EmulationControllerState> controllers)
+    {
+        foreach (var controller in controllers)
+            if (string.Equals(controller.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+                return controller;
+        foreach (var controller in controllers)
+            if (controller.AlternateDeviceIds.Contains(deviceId, StringComparer.OrdinalIgnoreCase))
+                return controller;
+        return null;
     }
 
     internal static short ApplyDeadZone(short value, int percent)

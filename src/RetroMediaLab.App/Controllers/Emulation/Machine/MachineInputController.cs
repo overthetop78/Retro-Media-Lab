@@ -575,7 +575,7 @@ internal sealed class MachineInputController : IDisposable
         if (_osdHasFocus && !_osdPassesInput) return;
         if (!canSendToMachine || !_powered || _disposed || !_isActive() || !ReferenceEquals(machine, _machine()) || !CanAcceptInput(machine)) return;
         keys.ExceptWith(_keysHeldAtOsdClose);
-        var gameControllers = _controllersHeldAtOsdClose.Filter(physical.Controllers);
+        var gameControllers = ControllerBindingNames.ResolveConnectedAliases(_controllersHeldAtOsdClose.Filter(physical.Controllers));
         var gamePointer = MouseInputFunctions.WithoutButtons(routedPointer, _buttonsHeldAtOsdClose);
         var pointer = _pointerCapture.IsCaptured || (_osdPassesInput && !osdUsesPointer)
             ? gamePointer

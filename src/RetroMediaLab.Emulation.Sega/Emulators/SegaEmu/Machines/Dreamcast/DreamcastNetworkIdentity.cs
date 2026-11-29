@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using RetroMediaLab.Emulation.Constants;
@@ -73,6 +74,16 @@ internal static class DreamcastNetworkIdentity
             throw new ArgumentException("Choose one Ethernet uplink per switch.", nameof(configuration));
         if (!udp && mode == EmulationNetworks.ConnectionMode.Tunnel && !tcpPeer && !tcpListen)
             throw new ArgumentException("The TCP tunnel requires an address.", nameof(configuration));
+        if (udp)
+        {
+            ValidateEndpoint(OptionConstants.DreamcastUdpLocalKey);
+            ValidateEndpoint(OptionConstants.DreamcastUdpPeerKey);
+        }
+        else if (automatic || mode == EmulationNetworks.ConnectionMode.Tunnel)
+        {
+            if (tcpPeer) ValidateEndpoint(OptionConstants.DreamcastTcpPeerKey);
+            if (tcpListen) ValidateEndpoint(OptionConstants.DreamcastTcpListenKey);
+        }
         if (mode == EmulationNetworks.ConnectionMode.Bridge && !adapter)
             throw new ArgumentException("The bridge requires a TAP adapter.", nameof(configuration));
         if (!hasSwitch) return;
@@ -93,6 +104,12 @@ internal static class DreamcastNetworkIdentity
             var reservations = DhcpReservationParser.Parse(Read(OptionConstants.DreamcastDhcpReservationsKey));
             if (reservations.Count != 0 && string.IsNullOrWhiteSpace(Read(OptionConstants.DreamcastDhcpServerKey)))
                 throw new ArgumentException("Reservations require an internal DHCP server.", nameof(configuration));
+        }
+
+        void ValidateEndpoint(string key)
+        {
+            if (!IPEndPoint.TryParse(Read(key), out var endpoint) || endpoint.Port == 0)
+                throw new ArgumentException($"Expected an IP address and a nonzero port for {key}.", nameof(configuration));
         }
     }
 }

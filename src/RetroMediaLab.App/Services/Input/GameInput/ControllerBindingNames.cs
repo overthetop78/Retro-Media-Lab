@@ -16,6 +16,33 @@ internal static class ControllerBindingNames
         lock (Gate) return Names().GetValueOrDefault(id);
     }
 
+    internal static IReadOnlyList<EmulationControllerState> ResolveConnectedAliases(IReadOnlyList<EmulationControllerState> controllers)
+    {
+        if (controllers.Count == 0) return controllers;
+        Dictionary<string, string> names;
+        lock (Gate) names = Names();
+        var missing = names.Where(entry => !controllers.Any(controller =>
+            StringComparer.OrdinalIgnoreCase.Equals(controller.DeviceId, entry.Key))).ToArray();
+        if (missing.Length == 0) return controllers;
+
+        var devices = GameInputControllerReader.GetConnectedControllerDetailsCached();
+        EmulationControllerState[]? resolved = null;
+        for (int index = 0; index < controllers.Count; index++)
+        {
+            var controller = controllers[index];
+            var device = devices.FirstOrDefault(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, controller.DeviceId));
+            if (device is null || string.IsNullOrWhiteSpace(device.ProductName)
+                || devices.Count(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.ProductName, device.ProductName)) != 1)
+                continue;
+            var aliases = missing.Where(entry => StringComparer.OrdinalIgnoreCase.Equals(entry.Value, device.ProductName))
+                .Select(entry => entry.Key).ToArray();
+            if (aliases.Length == 0) continue;
+            resolved ??= controllers.ToArray();
+            resolved[index] = controller with { AlternateDeviceIds = aliases };
+        }
+        return resolved ?? controllers;
+    }
+
     internal static void Remember(string id, string name)
     {
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) return;

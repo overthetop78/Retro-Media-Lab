@@ -29,21 +29,30 @@ public sealed class EthernetTunnel : IEthernetUplink
         if (destination.Length < EthernetSwitch.MaximumFrameLength)
             throw new ArgumentException("The destination must fit a full Ethernet frame.", nameof(destination));
 
-        int headerLength = await _stream.ReadAsync(_receiveHeader, cancellationToken).ConfigureAwait(false);
-        if (headerLength == 0)
-            return 0;
-        if (headerLength < _receiveHeader.Length)
-            await _stream.ReadExactlyAsync(_receiveHeader.AsMemory(headerLength), cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            int headerLength = await _stream.ReadAsync(_receiveHeader, cancellationToken).ConfigureAwait(false);
+            if (headerLength == 0)
+                return 0;
+            if (headerLength < _receiveHeader.Length)
+                await _stream.ReadExactlyAsync(_receiveHeader.AsMemory(headerLength), cancellationToken).ConfigureAwait(false);
 
-        int length = BinaryPrimitives.ReadUInt16BigEndian(_receiveHeader);
-        if (length is < MinimumFrameLength or > EthernetSwitch.MaximumFrameLength)
-            throw new InvalidDataException("Invalid Ethernet frame length in tunnel.");
+            int length = BinaryPrimitives.ReadUInt16BigEndian(_receiveHeader);
+            if (length is < MinimumFrameLength or > EthernetSwitch.MaximumFrameLength)
+                throw new InvalidDataException("Invalid Ethernet frame length in tunnel.");
 
-        await _stream.ReadExactlyAsync(destination[..length], cancellationToken).ConfigureAwait(false);
-        return length;
+            await _stream.ReadExactlyAsync(destination[..length], cancellationToken).ConfigureAwait(false);
+            return length;
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _disposed, 1);
+            throw;
+        }
     }
 
-    public ValueTask SendAsync(ReadOnlyMemory<byte> frame, CancellationToken cancellationToken = default)
+    public async ValueTask SendAsync(ReadOnlyMemory<byte> frame, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         if (frame.Length is < MinimumFrameLength or > EthernetSwitch.MaximumFrameLength)
@@ -51,7 +60,16 @@ public sealed class EthernetTunnel : IEthernetUplink
 
         BinaryPrimitives.WriteUInt16BigEndian(_sendBuffer, (ushort)frame.Length);
         frame.CopyTo(_sendBuffer.AsMemory(sizeof(ushort)));
-        return _stream.WriteAsync(_sendBuffer.AsMemory(0, sizeof(ushort) + frame.Length), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await _stream.WriteAsync(_sendBuffer.AsMemory(0, sizeof(ushort) + frame.Length), cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _disposed, 1);
+            throw;
+        }
     }
 
     public ValueTask DisposeAsync()
