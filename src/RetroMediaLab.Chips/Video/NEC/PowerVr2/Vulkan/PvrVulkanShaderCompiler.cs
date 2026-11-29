@@ -74,7 +74,7 @@ internal static partial class PvrVulkanShaderCompiler
             messages = messages,
             resourceLimits = ResourceLimits.DefaultResource
         });
-        if (!shader.Parse())
+        if (!shader.Preprocess() || !shader.Parse())
         {
             PvrRuntime.Log.Error("{0}", shader.GetInfoLog());
             PvrRuntime.Log.Error("{0}", shader.GetDebugLog());

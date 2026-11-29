@@ -73,6 +73,7 @@ internal struct VmaVulkanFunctions
     internal nint GetDeviceBufferMemoryRequirements;
     internal nint GetDeviceImageMemoryRequirements;
     internal nint GetMemoryWin32HandleKHR;
+    internal nint GetPhysicalDeviceProperties2KHR;
 }
 
 [StructLayout(LayoutKind.Sequential)]

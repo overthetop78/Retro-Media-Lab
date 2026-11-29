@@ -195,34 +195,33 @@ internal sealed partial class Sh4AddressSpace
 
     internal unsafe void WriteBlockWithoutMmu(uint destination, uint* source, uint size)
     {
-        void* destinationPointer = (void*)WriteConstant(destination, out bool destinationInMemory, 4);
-
-        if (destinationInMemory)
+        byte* data = (byte*)source;
+        while (size != 0)
         {
-            PrepareManagedWrite((nuint)destinationPointer, size);
-            NativeMemory.Copy(source, destinationPointer, size);
-        }
-        else
-        {
-            for (uint i = 0; i < size;)
+            nuint pointer = GetBlockWriteMapping(destination, out uint contiguousBytes);
+            uint length = Math.Min(size, contiguousBytes);
+            if (pointer != 0)
             {
-                uint left = size - i;
-                if (left >= 4)
-                {
-                    Write32WithoutMmu(destination + i, source[i >> 2]);
-                    i += 4;
-                }
-                else if (left >= 2)
-                {
-                    Write16WithoutMmu(destination + i, ((ushort*)source)[i >> 1]);
-                    i += 2;
-                }
-                else
-                {
-                    Write8WithoutMmu(destination + i, ((byte*)source)[i]);
-                    i++;
-                }
+                PrepareManagedWrite(pointer, length);
+                NativeMemory.Copy(data, (void*)pointer, length);
             }
+            else
+            {
+                uint offset = 0;
+                for (; length - offset >= 4; offset += 4)
+                    Write32WithoutMmu(destination + offset, Unsafe.ReadUnaligned<uint>(data + offset));
+                if (length - offset >= 2)
+                {
+                    Write16WithoutMmu(destination + offset, Unsafe.ReadUnaligned<ushort>(data + offset));
+                    offset += 2;
+                }
+                if (offset < length)
+                    Write8WithoutMmu(destination + offset, data[offset]);
+            }
+
+            destination += length;
+            data += length;
+            size -= length;
         }
     }
 

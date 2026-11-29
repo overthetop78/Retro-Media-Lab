@@ -82,6 +82,20 @@ internal sealed unsafe partial class Sh4AddressSpace
         return pointer + address;
     }
 
+    private static nuint GetBlockWriteMapping(uint address, out uint contiguousBytes)
+    {
+        nuint mapping = MemoryInformation[address >> 24];
+        nuint pointer = mapping & ~(nuint)HandlerMax;
+        contiguousBytes = 0x01000000 - (address & 0x00ffffff);
+        if (pointer == 0)
+            return 0;
+
+        uint mask = uint.MaxValue >> (int)(mapping & HandlerMax);
+        uint offset = address & mask;
+        contiguousBytes = Math.Min(contiguousBytes - 1, mask - offset) + 1;
+        return pointer + offset;
+    }
+
     internal T Read<T>(uint address) where T : unmanaged
     {
         uint page = address >> 24;

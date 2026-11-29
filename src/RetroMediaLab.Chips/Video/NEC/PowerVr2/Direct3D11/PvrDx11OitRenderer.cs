@@ -66,9 +66,6 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
             Reset(ref _mainInputLayout);
             success = Device.CreateInputLayout(OitMainLayout, blob!, out _mainInputLayout).Success && success;
         }
-        using (Blob blob = _shaders.GetFinalVertexShaderBlob()!)
-            success = Device.CreateInputLayout([], blob!, out _finalInputLayout).Success && success;
-
         desc.ByteWidth = (uint)((((sizeof(int) - 1) >> 4) + 1) << 4);
         desc.Usage = ResourceUsage.Dynamic;
         desc.BindFlags = BindFlags.ConstantBuffer;
@@ -129,7 +126,6 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         try
         {
             Reset(ref _vtxPolyConstants);
-            Reset(ref _finalInputLayout);
             Reset(ref _mainInputLayout);
             Reset(ref _multipassTextureView);
             Reset(ref _multipassRenderTarget);
@@ -391,7 +387,7 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
         DeviceContext.OMSetDepthStencilState(DepthStencilStates.GetState(false, false, 0, false), 0);
         SetCullMode(0);
 
-        DeviceContext.IASetInputLayout(_finalInputLayout);
+        DeviceContext.IASetInputLayout(null);
         DeviceContext.VSSetShader(_shaders.GetFinalVertexShader());
         DeviceContext.PSSetShader(_shaders.GetFinalShader(Dithering && lastPass));
         DeviceContext.IASetPrimitiveTopology(PrimitiveTopology.TriangleStrip);
@@ -586,7 +582,9 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
 
     private void SetTargets(ID3D11RenderTargetView? renderTarget, ID3D11DepthStencilView? depthStencil)
     {
-        DeviceContext.OMSetRenderTargetsAndUnorderedAccessViews(1, [renderTarget], depthStencil, 0, uint.MaxValue, null, null);
+        nint renderTargetPointer = renderTarget?.NativePointer ?? 0;
+        PvrDx11OitBuffers.SetRenderTargetsAndUnorderedAccessViews(DeviceContext, 1, &renderTargetPointer,
+            depthStencil?.NativePointer ?? 0, 0, uint.MaxValue, null, null);
     }
 
     private void UploadMapped(ID3D11Buffer buffer, void* source, long size)
@@ -624,7 +622,6 @@ internal sealed unsafe class PvrDx11OitRenderer : PvrDx11Renderer
     private uint _trPolyParamsBufferSize;
     private ID3D11ShaderResourceView? _trPolyParamsBufferView;
     private ID3D11InputLayout? _mainInputLayout;
-    private ID3D11InputLayout? _finalInputLayout;
     private ID3D11Buffer? _vtxPolyConstants;
     private ulong _pixelBufferSize;
     private uint _maxWidth;

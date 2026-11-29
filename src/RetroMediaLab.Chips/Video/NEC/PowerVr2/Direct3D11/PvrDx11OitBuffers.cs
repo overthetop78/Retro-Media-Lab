@@ -111,10 +111,20 @@ internal sealed unsafe class PvrDx11OitBuffers
 
     internal void Bind()
     {
-        ID3D11UnorderedAccessView?[] views = [_pixelsBufferView, _abufferPointersView];
-        uint[] initialCounts = [0, uint.MaxValue];
-        _deviceContext!.OMSetRenderTargetsAndUnorderedAccessViews(
-            uint.MaxValue, null, null, 1, (uint)views.Length, views, initialCounts);
+        nint* views = stackalloc nint[2] { _pixelsBufferView?.NativePointer ?? 0, _abufferPointersView?.NativePointer ?? 0 };
+        uint* initialCounts = stackalloc uint[2] { 0, uint.MaxValue };
+        SetRenderTargetsAndUnorderedAccessViews(_deviceContext!,
+            uint.MaxValue, null, 0, 1, 2, views, initialCounts);
+    }
+
+    internal static void SetRenderTargetsAndUnorderedAccessViews(ID3D11DeviceContext context,
+        uint targetCount, nint* targets, nint depthStencil, uint uavStart, uint uavCount, nint* views, uint* initialCounts)
+    {
+        const int omSetRenderTargetsAndUnorderedAccessViewsSlot = 34;
+        nint instance = context.NativePointer;
+        var function = (delegate* unmanaged[Stdcall]<nint, uint, nint*, nint, uint, uint, nint*, uint*, void>)
+            (*(nint**)instance)[omSetRenderTargetsAndUnorderedAccessViewsSlot];
+        function(instance, targetCount, targets, depthStencil, uavStart, uavCount, views, initialCounts);
     }
 
     internal void Term()

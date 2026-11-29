@@ -1054,7 +1054,6 @@ void main(in MVPixel inpix)
         return CompileShader(PvrDx11Naomi2.DX11N2VertexShader, "main", "vs_5_0", VertexMacros);
     }
 
-    internal Blob? GetFinalVertexShaderBlob() => CompileShader(OITFinalVertexShaderSource, "main", "vs_5_0", null);
 
     internal void Init(ID3D11Device device, PvrDx11ShaderCompiler d3dCompile)
     {

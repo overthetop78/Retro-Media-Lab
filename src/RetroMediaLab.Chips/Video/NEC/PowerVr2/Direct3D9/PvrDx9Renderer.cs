@@ -1059,7 +1059,7 @@ internal sealed unsafe partial class PvrDx9Renderer
         {
             device.SetPixelShader(null);
             device.SetVertexShader(null);
-            device.SetRenderState(RenderState.CullMode, (uint)Cull.None);
+            device.SetRenderState(RenderState.CullMode, (int)Cull.None);
             device.SetRenderState(RenderState.ZEnable, 0);
             device.SetRenderState(RenderState.AlphaBlendEnable, 0);
             device.SetRenderState(RenderState.AlphaTestEnable, 0);
@@ -1303,39 +1303,12 @@ internal sealed unsafe partial class PvrDx9Renderer
                 device.SetRenderTarget(0, surface);
                 try
                 {
-                    _devCache.SetRenderState(RenderState.ScissorTestEnable, 0);
-                    device.SetPixelShader(null);
-                    device.SetVertexShader(null);
-                    device.SetRenderState(RenderState.CullMode, (uint)Cull.None);
-                    device.SetRenderState(RenderState.ZEnable, 0);
-                    device.SetRenderState(RenderState.AlphaBlendEnable, 0);
-                    device.SetRenderState(RenderState.AlphaTestEnable, 0);
-                    device.SetSamplerState(0, SamplerState.MinFilter, (int)TextureFilter.Linear);
-                    device.SetSamplerState(0, SamplerState.MagFilter, (int)TextureFilter.Linear);
+                    if (!PvrConfiguration.Rotate90)
+                        device.StretchRect(_framebufferSurface, null, surface, null, TextureFilter.Linear);
+                    else
+                        DrawRotatedCapture(device, width, height);
 
-                    Matrix4x4 identity = Matrix4x4.Identity;
-                    Matrix4x4 projection = Matrix4x4.CreateTranslation(-1f / width, 1f / height, 0);
-                    if (PvrConfiguration.Rotate90)
-                        projection = Matrix4x4.CreateRotationZ(MathF.PI / 2f) * projection;
-                    device.SetTransform(256, identity);
-                    device.SetTransform(TransformState.View, identity);
-                    device.SetTransform(TransformState.Projection, projection);
-
-                    device.VertexFormat = VertexFormat.Position | VertexFormat.Texture1;
-                    Vortice.Direct3D9.Viewport viewport = new() { Width = width, Height = height, MaxZ = 1 };
-                    bool result = device.SetViewport(viewport).Success;
-                    PvrRuntime.Verify(result);
-                    float* coords = stackalloc float[20]
-                    {
-                        -1,  1, 0.5f, 0, 0,
-                        -1, -1, 0.5f, 0, 1,
-                         1,  1, 0.5f, 1, 0,
-                         1, -1, 0.5f, 1, 1
-                    };
-                    device.SetTexture(0, _framebufferTexture);
-                    device.DrawPrimitiveUP(PrimitiveType.TriangleStrip, 2, (nint)coords, sizeof(float) * 5);
-
-                    result = device.CreateOffscreenPlainSurface((uint)width, (uint)height, Format.A8R8G8B8,
+                    bool result = device.CreateOffscreenPlainSurface((uint)width, (uint)height, Format.A8R8G8B8,
                         Pool.SystemMemory, out IDirect3DSurface9? offscreen).Success;
                     PvrRuntime.Verify(result);
                     using (offscreen)
@@ -1373,6 +1346,49 @@ internal sealed unsafe partial class PvrDx9Renderer
             }
         }
         return true;
+    }
+
+    private void DrawRotatedCapture(IDirect3DDevice9 device, int width, int height)
+    {
+        _devCache.SetRenderState(RenderState.ScissorTestEnable, 0);
+        device.SetPixelShader(null);
+        device.SetVertexShader(null);
+        device.SetRenderState(RenderState.CullMode, (int)Cull.None);
+        device.SetRenderState(RenderState.ZEnable, 0);
+        device.SetRenderState(RenderState.AlphaBlendEnable, 0);
+        device.SetRenderState(RenderState.AlphaTestEnable, 0);
+        device.SetSamplerState(0, SamplerState.MinFilter, (int)TextureFilter.Linear);
+        device.SetSamplerState(0, SamplerState.MagFilter, (int)TextureFilter.Linear);
+
+        Matrix4x4 identity = Matrix4x4.Identity;
+        Matrix4x4 projection = Matrix4x4.CreateTranslation(-1f / width, 1f / height, 0);
+        projection = Matrix4x4.CreateRotationZ(MathF.PI / 2f) * projection;
+        device.SetTransform(256, identity);
+        device.SetTransform(TransformState.View, identity);
+        device.SetTransform(TransformState.Projection, projection);
+
+        device.VertexFormat = VertexFormat.Position | VertexFormat.Texture1;
+        Vortice.Direct3D9.Viewport viewport = new() { Width = width, Height = height, MaxZ = 1 };
+        bool result = device.SetViewport(viewport).Success;
+        PvrRuntime.Verify(result);
+        float* coords = stackalloc float[20]
+        {
+            -1,  1, 0.5f, 0, 0,
+            -1, -1, 0.5f, 0, 1,
+             1,  1, 0.5f, 1, 0,
+             1, -1, 0.5f, 1, 1
+        };
+        device.SetTexture(0, _framebufferTexture);
+        device.BeginScene();
+        try
+        {
+            device.DrawPrimitiveUP(PrimitiveType.TriangleStrip, 2, (nint)coords, sizeof(float) * 5);
+        }
+        finally
+        {
+            device.EndScene();
+        }
+
     }
 
     private static uint GetBorderColor()

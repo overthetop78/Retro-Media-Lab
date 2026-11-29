@@ -18,6 +18,7 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
     private static readonly List<Sh4RuntimeBlockInfo> _deletedBlocks = [];
     private static uint _pageCount;
     private static bool[] _unprotectedPages = [];
+    private static bool[] _lockedCodePages = [];
     private static SortedSet<Sh4RuntimeBlockInfo>[] _blocksPerPage = [];
     private static readonly SortedList<nuint, Sh4RuntimeBlockInfo> _blocks = [];
     private static bool _printStats = true;
@@ -297,10 +298,12 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
             {
                 addressSpace.UnlockRegion(ram + 0x02000000, size);
             }
+            Array.Clear(_lockedCodePages);
             return;
         }
 #endif
         addressSpace.UnlockRegion(addressSpace.RamBuffer, addressSpace.RamSize);
+        Array.Clear(_lockedCodePages);
     }
 
     public void LockPage(uint address, uint size)
@@ -385,6 +388,7 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
     {
         _pageCount = addressSpace.MaximumRamSize / PageSize;
         _unprotectedPages = GC.AllocateUninitializedArray<bool>(checked((int)_pageCount));
+        _lockedCodePages = new bool[_pageCount];
         _blocksPerPage = new SortedSet<Sh4RuntimeBlockInfo>[_pageCount];
         for (uint page = 0; page < _pageCount; page++)
             _blocksPerPage[page] = new(BlockPointerOrder);
@@ -419,6 +423,7 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
     {
         Reset();
         _unprotectedPages = [];
+        _lockedCodePages = [];
         _blocksPerPage = [];
     }
 
@@ -518,10 +523,13 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
         ProtectedBlocks++;
         for (uint address = start; address < end; address += addressSpace.PageSize)
         {
-            var blocks = _blocksPerPage[GetRamPage(address)];
-            if (blocks.Count == 0)
+            int page = GetRamPage(address);
+            if (!_lockedCodePages[page])
+            {
                 LockPage(address, addressSpace.PageSize);
-            blocks.Add(block);
+                _lockedCodePages[page] = true;
+            }
+            _blocksPerPage[page].Add(block);
         }
     }
 
@@ -529,11 +537,12 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
     {
         address &= addressSpace.RamMask;
         int page = GetRamPage(address);
-        if (_unprotectedPages[page])
+        if (_unprotectedPages[page] && !_lockedCodePages[page])
             return;
 
         _unprotectedPages[page] = true;
         UnlockPage(address, addressSpace.PageSize);
+        _lockedCodePages[page] = false;
         var blocks = _blocksPerPage[page];
         if (blocks.Count != 0)
         {
@@ -558,7 +567,7 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
         uint pageSize = addressSpace.PageSize;
         for (uint address = start & ~(pageSize - 1); address <= last; address += pageSize)
         {
-            if (_blocksPerPage[GetRamPage(address)].Count != 0)
+            if (_lockedCodePages[GetRamPage(address)])
                 RamWriteAccess(address);
         }
     }
