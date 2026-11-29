@@ -359,3 +359,6 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Modifier `src/RetroMediaLab.App/RetroMediaLab.App.csproj`, `src/RetroMediaLab.App/Services/Emulation/EmulationModuleRegistry.cs`, `src/RetroMediaLab.Emulation/RetroMediaLab.Emulation.csproj` et `.github/workflows/sdk-release.yml` pour garder le chargement dans Emulation et préserver le paquet SDK.
   - [x] Supprimer les sorties du projet retiré et les dossiers vides du workspace accessibles en écriture.
   - [x] Créer puis supprimer `artifacts/.sdk-layout-check` pour vérifier que le paquet SDK ne réclame aucun paquet interne Chips ou Network.
+- [x] Vérifier l’annonce DNS du DHCP interne.
+  - [x] Créer `artifacts/dhcp-dns-smoke.cs` pour vérifier l’option 6 dans l’offre et la confirmation de bail, avec et sans DNS configuré. Les quatre réponses sont conformes.
+  - [x] Supprimer `artifacts/dhcp-dns-smoke.cs` après l’essai.
