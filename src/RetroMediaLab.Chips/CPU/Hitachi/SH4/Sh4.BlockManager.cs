@@ -254,6 +254,8 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
         try
         {
             registered.ReleaseReference();
+            if (registered is Sh4X64RuntimeBlockInfo)
+                registered.Branch?.RemoveRef(registered);
             registered.Next = null;
             registered.Branch = null;
             registered.Relink();

@@ -103,8 +103,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
         }
         _pendingFlushes.Clear();
 
-        foreach (var register in _allocations.Keys)
-            FlushRegister(register, hard: false);
+        FlushAllRegisters(hard: false);
 
         if (ReferenceEquals(opcode, _block.Opcodes[^1]))
         {
@@ -238,8 +237,8 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
         }
         else
         {
-            foreach (var register in _allocations.Keys)
-                FlushRegister(register, hard: false);
+            foreach (var (register, allocation) in _allocations)
+                WriteBackRegister(register, allocation);
         }
     }
 

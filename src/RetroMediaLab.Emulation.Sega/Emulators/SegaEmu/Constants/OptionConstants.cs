@@ -1,8 +1,28 @@
+using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
+
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 internal static class OptionConstants
 {
+    internal const string DreamcastRenderer = "dreamcast_renderer";
+
     internal static IReadOnlyList<CoreOption> All { get; } = [
         ..PointerConstants.Options,
+        new(
+            "segaemu_" + DreamcastRenderer,
+            "Emulation.Video.Settings.Rendering",
+            null, null, nameof(PvrFrameBackend.Direct3D11), nameof(PvrFrameBackend.Direct3D11),
+            [
+                new(nameof(PvrFrameBackend.Direct3D11), "Direct3D 11"),
+                new(nameof(PvrFrameBackend.Direct3D11Oit), "Direct3D 11 OIT"),
+                new(nameof(PvrFrameBackend.Direct3D9), "Direct3D 9"),
+                new(nameof(PvrFrameBackend.OpenGl), "OpenGL"),
+                new(nameof(PvrFrameBackend.Vulkan), "Vulkan")
+            ],
+            Tab: EmulationMachineTab.Video,
+            IsVisible: OperatingSystem.IsWindows(),
+            RequiresRestart: true,
+            MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Dreamcast }
+        ),
         new(
             "segaemu_sh2_cache",
             "Emulation.Option.ymir.ymir_sh2_cache",

@@ -161,20 +161,20 @@ internal sealed partial class Sh4Mmu(
 
 #if !SH4_DYNAREC_NONE
     internal static unsafe nuint DynarecLookupEntry =>
-        (nuint)(delegate* unmanaged<uint, uint, uint, uint>)&NativeDynarecLookup;
+        (nuint)(delegate* unmanaged<uint, uint, uint, long>)&NativeDynarecLookup;
 
     internal static unsafe nuint DynarecLookupX86Entry =>
         (nuint)(delegate* unmanaged[Fastcall]<uint, uint, uint, uint>)&NativeDynarecLookupX86;
 
     [UnmanagedCallersOnly]
-    private static uint NativeDynarecLookup(uint address, uint write, uint pc) =>
-        Sh4Context.Active.Mmu.LookupForDynarec(address, write, pc);
+    private static long NativeDynarecLookup(uint address, uint write, uint pc) =>
+        Sh4Context.Active.Mmu.LookupForDynarec(address, write, pc, returnFault: true);
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
     private static uint NativeDynarecLookupX86(uint address, uint write, uint pc) =>
-        Sh4Context.Active.Mmu.LookupForDynarec(address, write, pc);
+        (uint)Sh4Context.Active.Mmu.LookupForDynarec(address, write, pc, returnFault: false);
 
-    private unsafe uint LookupForDynarec(uint address, uint write, uint pc)
+    private unsafe long LookupForDynarec(uint address, uint write, uint pc, bool returnFault)
     {
         uint physicalAddress;
         Sh4MmuError error;
@@ -187,6 +187,8 @@ internal sealed partial class Sh4Mmu(
         {
             _context.ProgramCounter = pc;
             DoException(address, error, write != 0 ? Sh4MmuAccess.DataWrite : Sh4MmuAccess.DataRead);
+            if (returnFault)
+                return -1;
             Sh4HostContext hostContext = default;
             Sh4NativeBackend.Current!.HandleException(ref hostContext);
             ((delegate* unmanaged<void>)hostContext.ProgramCounter)();

@@ -4,6 +4,8 @@ using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
@@ -54,7 +56,10 @@ internal sealed partial class ManagedCore
             if (OperatingSystem.IsWindows() && DreamcastUseDynarec)
                 _dreamcastFaultHandler = Sh4Machine.InstallWindowsFaultHandler();
             _dreamcastVideo = new DreamcastVideoOutput();
-            _dreamcastVideo.Initialize();
+            if (!Enum.TryParse(GetOption(OptionConstants.DreamcastRenderer), out PvrFrameBackend renderer)
+                || !Enum.IsDefined(renderer))
+                renderer = PvrFrameBackend.Direct3D11;
+            _dreamcastVideo.Initialize(renderer);
             _dreamcast.Start();
             ready = true;
         }

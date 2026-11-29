@@ -95,18 +95,29 @@ internal sealed partial class PvrDx9Context
         else
             _presentParameters.PresentationInterval = PresentInterval.Immediate;
 
-        var result = _d3d.CreateDevice(0, DeviceType.Hardware, Window,
-            CreateFlags.HardwareVertexProcessing, _presentParameters, out _device);
-        if (result.Failure)
+        uint adapterIndex = 0;
+        uint adapterCount = _d3d.AdapterCount;
+        for (; adapterIndex < adapterCount; adapterIndex++)
         {
-            PvrRuntime.Log.Error("DirectX9 device creation failed: {0:x}", result.Code);
+            var result = _d3d.CreateDevice(adapterIndex, DeviceType.Hardware, Window,
+                CreateFlags.HardwareVertexProcessing, _presentParameters, out _device);
+            if (result.Success && _device != null)
+                break;
+
+            _device?.Dispose();
+            _device = null;
+            PvrRuntime.Log.Warn("DirectX9 device creation failed on adapter {0}: {1:x}", adapterIndex, result.Code);
+        }
+        if (_device == null)
+        {
+            PvrRuntime.Log.Error("DirectX9 device creation failed on all {0} adapters", adapterCount);
             Term();
             return false;
         }
         ImGuiDriver = new PvrDx9Driver(_device!);
         _overlay.Init(_device!);
 
-        AdapterIdentifier adapter = _d3d.GetAdapterIdentifier(0);
+        AdapterIdentifier adapter = _d3d.GetAdapterIdentifier(adapterIndex);
         _driverName = adapter.Description;
         _driverVersion = adapter.DriverVersion.ToString();
         _amd = adapter.VendorId == 0x1002 || adapter.VendorId == 0x1022;

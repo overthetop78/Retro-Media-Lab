@@ -84,7 +84,8 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         Sh4HostRuntime.Verify(cycles == -1 || (cycles >= 0 && cycles <= MainClock),
             "cycles == -1 || (cycles >= 0 && cycles <= SH4_MAIN_CLOCK)");
         ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[id];
-        entry.Start = unchecked((int)Now32());
+        uint now = Now32();
+        entry.Start = unchecked((int)now);
         if (cycles == -1)
         {
             entry.End = -1;
@@ -95,6 +96,12 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
             if (entry.End == -1)
                 entry.End++;
         }
+
+        int remaining = context.SchedulerNext;
+        if (_nextId >= 0 && id != _nextId && remaining >= 0
+            && Remaining(_entries[_nextId], now) == (uint)remaining
+            && Remaining(entry, now) > (uint)remaining)
+            return;
 
         RecomputeNext();
     }

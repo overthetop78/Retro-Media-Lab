@@ -9,12 +9,12 @@ internal sealed partial class Sh4X64RegisterAllocator(Sh4X64BlockCompiler compil
     private static readonly int[] WindowsGeneralRegisters =
     [
         (int)X64Register.Rbx, (int)X64Register.Rbp, (int)X64Register.Rdi, (int)X64Register.Rsi,
-        (int)X64Register.R12, (int)X64Register.R13, (int)X64Register.R14, (int)X64Register.R15, -1
+        (int)X64Register.R12, (int)X64Register.R13, (int)X64Register.R14, -1
     ];
     private static readonly int[] SystemVGeneralRegisters =
     [
         (int)X64Register.Rbx, (int)X64Register.Rbp, (int)X64Register.R12,
-        (int)X64Register.R13, (int)X64Register.R14, (int)X64Register.R15, -1
+        (int)X64Register.R13, (int)X64Register.R14, -1
     ];
     private static readonly int[] WindowsFloatRegisters = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, -1];
     private static readonly int[] SystemVFloatRegisters = [8, 9, 10, 11, -1];

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -56,6 +57,30 @@ internal sealed unsafe partial class Sh4X64Recompiler
         Sh4Context context = Sh4Context.FromNative(contextAddress);
         try { ((delegate* unmanaged<uint, nint, void>)context.StoreQueueWriter)(address, contextAddress); }
         catch (Sh4InstructionException exception) { HandleSh4Exception(context, exception, pc); }
+    }
+}
+
+internal sealed unsafe class Sh4X64RuntimeBlockInfo(Sh4BlockManager manager) : Sh4RuntimeBlockInfo(manager)
+{
+    public override uint Relink()
+    {
+        if (RelinkOffset == 0)
+            return 0;
+
+        nuint displacementAddress = Code + RelinkOffset;
+        int displacement = Branch is { } target
+            ? checked((int)((long)target.Code - (long)displacementAddress - sizeof(int)))
+            : 0;
+        Sh4VirtualMemory.SetJitExecutable(displacementAddress, sizeof(int), false);
+        try
+        {
+            Unsafe.WriteUnaligned((void*)displacementAddress, displacement);
+        }
+        finally
+        {
+            Sh4VirtualMemory.SetJitExecutable(displacementAddress, sizeof(int), true);
+        }
+        return HostCodeSize - RelinkOffset;
     }
 }
 
@@ -396,6 +421,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
             case BET_StaticJump:
             case BET_StaticCall:
                 Store(Rax, block.BranchAddress);
+                EmitStaticBlockChain(block);
                 break;
             case BET_Cond_0:
             case BET_Cond_1:
@@ -440,6 +466,47 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         block.Code = WritableCode;
         block.HostCodeSize = (uint)Emitter.Position;
         CodeBuffer.Advance((uint)Emitter.Position);
+        block.Branch?.AddRef(block);
+    }
+
+    private void EmitStaticBlockChain(Sh4RuntimeBlockInfo block)
+    {
+        Address(Rax, Context.NativeAddress + Sh4ContextLayout.CycleCounter);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rax, 0, Dword);
+        int sliceEnded = Emitter.ReserveShortJump(X64Condition.LessOrEqual);
+
+        Address(Rax, Context.Mmu.EnabledAddress);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rax, 0, Byte);
+        int translate = Emitter.ReserveShortJump(X64Condition.NotZero);
+
+        uint target = block.BranchAddress;
+        Emitter.ReleaseStack(StackAlignment);
+        if (!block.Temporary && !Context.Mmu.Enabled)
+        {
+            Sh4RuntimeBlockInfo? successor = Sh4RecompilerDriver.Current.BlockManager.GetBlock(target);
+            try
+            {
+                if (successor is { Temporary: false } && successor.VirtualAddress == target)
+                {
+                    int displacement = Emitter.ReserveJump();
+                    Emitter.PatchJump(displacement, checked((int)((long)successor.Code - (long)WritableCode)));
+                    block.RelinkOffset = (uint)displacement;
+                    block.Branch = successor;
+                }
+            }
+            finally
+            {
+                successor?.ReleaseReference();
+            }
+        }
+
+        nuint slot = (target >> 1) & Sh4ContextLayout.FpcbMask;
+        Address(Rax, Context.RecompilerControlBlock + slot * (nuint)sizeof(nuint));
+        Emitter.Load(Rax, 0, Rax, Qword);
+        Emitter.JumpRegister(Rax);
+
+        Emitter.PatchShortJump(sliceEnded, Emitter.Position);
+        Emitter.PatchShortJump(translate, Emitter.Position);
     }
 
     private readonly List<(Sh4CanonicalParameterType Type, Sh4ShilParameter Parameter)> _canonicalParameters = [];
@@ -473,26 +540,27 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
 
     internal void CanonicalCall(Sh4ShilOpcode opcode, nuint function)
     {
+        bool positionalArguments = OperatingSystem.IsWindows();
         int general = 0;
         int floatingPoint = 0;
-        for (int i = _canonicalParameters.Count - 1; i >= 0; i--)
+        for (int i = _canonicalParameters.Count - 1, position = 0; i >= 0; i--, position++)
         {
-            Sh4HostRuntime.Verify(floatingPoint < 4 && general < 4, "xmmused < 4 && regused < 4");
+            Sh4HostRuntime.Verify(positionalArguments ? position < 4 : floatingPoint < 4 && general < 4);
             var (type, parameter) = _canonicalParameters[i];
             switch (type)
             {
                 case Sh4CanonicalParameterType.UInt32:
-                    ShilParameterToHostRegister(parameter, CallRegisters[general++]);
+                    ShilParameterToHostRegister(parameter, CallRegisters[positionalArguments ? position : general++]);
                     break;
                 case Sh4CanonicalParameterType.Float32:
-                    ShilParameterToHostRegister(parameter, CallFloatRegisters[floatingPoint++]);
+                    ShilParameterToHostRegister(parameter, CallFloatRegisters[positionalArguments ? position : floatingPoint++]);
                     break;
                 case Sh4CanonicalParameterType.RegisterPointer:
                     Sh4HostRuntime.Verify(parameter.IsRegister, "prm.is_reg()");
-                    Address(CallRegisters[general++], ParameterAddress(parameter));
+                    Address(CallRegisters[positionalArguments ? position : general++], ParameterAddress(parameter));
                     break;
                 case Sh4CanonicalParameterType.ContextPointer:
-                    Address(CallRegisters[general++], Context.NativeAddress);
+                    Address(CallRegisters[positionalArguments ? position : general++], Context.NativeAddress);
                     break;
             }
         }
@@ -515,26 +583,22 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
 
     internal void PreloadRegister(Sh4Register register, X64Register host)
     {
-        Address(Rax, Context.NativeAddress + Sh4Shil.GetRegisterOffset(register));
-        Emitter.Load(Rax, 0, host, Dword);
+        Emitter.Load(R15, (int)Sh4Shil.GetRegisterOffset(register), host, Dword);
     }
 
     internal void WriteBackRegister(Sh4Register register, X64Register host)
     {
-        Address(Rax, Context.NativeAddress + Sh4Shil.GetRegisterOffset(register));
-        Emitter.Store(host, Rax, 0, Dword);
+        Emitter.Store(host, R15, (int)Sh4Shil.GetRegisterOffset(register), Dword);
     }
 
     internal void PreloadFloat(Sh4Register register, int host)
     {
-        Address(Rax, Context.NativeAddress + Sh4Shil.GetRegisterOffset(register));
-        LoadFloat(host, Rax, 0);
+        LoadFloat(host, R15, (int)Sh4Shil.GetRegisterOffset(register));
     }
 
     internal void WriteBackFloat(Sh4Register register, int host)
     {
-        Address(Rax, Context.NativeAddress + Sh4Shil.GetRegisterOffset(register));
-        StoreFloat(host, Rax, 0);
+        StoreFloat(host, R15, (int)Sh4Shil.GetRegisterOffset(register));
     }
 
     internal void GenerateMainLoop()
@@ -555,6 +619,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Emitter.AllocateStack(StackAlignment);
         unwind.AllocateStack((uint)Emitter.Position, StackAlignment);
         unwind.EndProlog((uint)Emitter.Position);
+        Address(R15, Context.NativeAddress);
         fixed (ulong* stack = &Sh4X64Recompiler.JumpStack)
             Emitter.StoreRipRelative(Rsp, ExecutableStart, (nuint)stack, Qword);
 
@@ -582,6 +647,17 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rax, 0, Dword);
         Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)sliceLoop, X64Condition.Greater);
         Emitter.BinaryMemoryImmediate(X64Arithmetic.Add, Sh4Scheduler.TimeSlice, Rax, 0, Dword);
+        Address(Rax, Context.NativeAddress + Sh4ContextLayout.SchedulerNext);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, Sh4Scheduler.TimeSlice, Rax, 0, Dword);
+        int schedulerDue = Emitter.ReserveJump(X64Condition.Less);
+        Address(Rdx, Context.NativeAddress + Sh4ContextLayout.InterruptPending);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rdx, 0, Dword);
+        int interruptPending = Emitter.ReserveJump(X64Condition.NotZero);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Subtract, Sh4Scheduler.TimeSlice, Rax, 0, Dword);
+        Jump(ExecutableStart + (uint)runLoop);
+
+        Emitter.PatchJump(schedulerDue, Emitter.Position);
+        Emitter.PatchJump(interruptPending, Emitter.Position);
         Call(Sh4RecompilerDriver.UpdateSystemInterruptsEntry);
         Jump(ExecutableStart + (uint)runLoop);
 
@@ -615,6 +691,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         int handleException = Emitter.Position;
         fixed (ulong* stack = &Sh4X64Recompiler.JumpStack)
             Emitter.LoadRipRelative(ExecutableStart, (nuint)stack, Rsp, Qword);
+        Address(R15, Context.NativeAddress);
         Jump(ExecutableStart + (uint)runLoop);
         GenerateMemoryHandlers();
         nuint exceptionEntry = ExecutableStart + (uint)handleException;
@@ -693,6 +770,8 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Move(CallRegisters[1], write);
         Move(CallRegisters[2], unchecked(block.VirtualAddress + (uint)op.GuestOffset - (op.DelaySlot ? 2u : 0u)));
         GenerateCall(Sh4Mmu.DynarecLookupEntry);
+        Emitter.Test(Rax, Rax, Qword);
+        Emitter.JumpRelativeAddress(ExecutableStart, (nuint)Sh4X64Recompiler.HandleExceptionEntry, X64Condition.Sign);
         Emitter.Move(Rax, CallRegisters[0], Dword);
 #if !SH4_STRICT_MODE
         int done = Emitter.ReserveShortJump();
@@ -915,6 +994,29 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
 
         int size = (int)block.GuestCodeSize;
         uint sourceAddress = block.Address;
+        int vectorWidth = Avx512F.IsSupported && size >= 64 ? 64
+            : Avx2.IsSupported && size >= 32 ? 32
+            : Sse2.IsSupported && size >= 16 ? 16
+            : 0;
+        if (vectorWidth != 0 && MemoryPointer(sourceAddress, size) is var code && code != null)
+        {
+            int vectorBytes = size - size % vectorWidth;
+            int skipSnapshot = Emitter.ReserveJump();
+            int snapshot = Emitter.Position;
+            Emitter.Append(new ReadOnlySpan<byte>(code, vectorBytes));
+            Emitter.PatchJump(skipSnapshot, Emitter.Position);
+
+            for (int offset = 0; offset < vectorBytes; offset += vectorWidth)
+            {
+                Address(Rax, (nuint)(code + offset));
+                CompareBlockVector(vectorWidth, snapshot + offset, failure);
+            }
+            size -= vectorBytes;
+            if (size == 0)
+                return;
+            sourceAddress += (uint)vectorBytes;
+        }
+
         byte* pointer = MemoryPointer(sourceAddress, size > 8 ? 8 : size);
         if (pointer != null)
         {
@@ -947,6 +1049,42 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                 pointer = MemoryPointer(sourceAddress, size > 8 ? 8 : size);
             }
         }
+    }
+
+    private void CompareBlockVector(int width, int snapshotOffset, nuint failure)
+    {
+        Emitter.Append(width switch
+        {
+            64 => [0x62, 0xf1, 0xfe, 0x48, 0x6f, 0x05], // vmovdqu64 zmm0, [rip+disp32]
+            32 => [0xc5, 0xfe, 0x6f, 0x05], // vmovdqu ymm0, [rip+disp32]
+            _ => [0xf3, 0x0f, 0x6f, 0x05], // movdqu xmm0, [rip+disp32]
+        });
+        Span<byte> displacement = stackalloc byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(displacement, snapshotOffset - Emitter.Position - displacement.Length);
+        Emitter.Append(displacement);
+
+        switch (width)
+        {
+            case 64:
+                Emitter.Append([0x62, 0xf1, 0x7d, 0x48, 0x76, 0x08]); // vpcmpeqd k1, zmm0, [rax]
+                Emitter.Append([0xc5, 0xf8, 0x98, 0xc9]); // kortestw k1, k1
+                Emitter.Append([0xc5, 0xf8, 0x77]); // vzeroupper
+                Emitter.JumpRelativeAddress(ExecutableStart, failure, X64Condition.NoCarry);
+                return;
+            case 32:
+                Emitter.Append([0xc5, 0xfd, 0x74, 0x00]); // vpcmpeqb ymm0, ymm0, [rax]
+                Emitter.Append([0xc5, 0xfd, 0xd7, 0xd0]); // vpmovmskb edx, ymm0
+                Emitter.Append([0xc5, 0xf8, 0x77]); // vzeroupper
+                Emitter.BinaryImmediate(X64Arithmetic.Compare, -1, Rdx, Dword);
+                break;
+            default:
+                Emitter.Append([0xf3, 0x0f, 0x6f, 0x08]); // movdqu xmm1, [rax]
+                Emitter.Append([0x66, 0x0f, 0x74, 0xc1]); // pcmpeqb xmm0, xmm1
+                Emitter.Append([0x66, 0x0f, 0xd7, 0xd0]); // pmovmskb edx, xmm0
+                Emitter.BinaryImmediate(X64Arithmetic.Compare, ushort.MaxValue, Rdx, Dword);
+                break;
+        }
+        Emitter.JumpRelativeAddress(ExecutableStart, failure, X64Condition.NotZero);
     }
 
     private byte* MemoryPointer(uint address, int size) =>
@@ -1144,6 +1282,8 @@ internal sealed partial class Sh4X64RegisterAllocator
 
 internal sealed unsafe partial class Sh4X64Recompiler : Sh4NativeBackend
 {
+    internal override Sh4RuntimeBlockInfo AllocateBlock() => new Sh4X64RuntimeBlockInfo(Sh4RecompilerDriver.Current.BlockManager);
+
     internal static Sh4X64Recompiler Instance { get; private set; } = null!;
 
     private Sh4Context _context = null!;

@@ -300,3 +300,77 @@ Même BIOS, GDI, réglages et fenêtre de mesure, avec la restitution des deux m
 | Release | Dynarec | Sonic Adventure | 600 | 4,161 s | 144,19 | 144,19 |
 
 Les huit essais ont terminé sans plantage. Un essai distinct avec des commandes de manette, en dynarec Release et Direct3D 11, a terminé 9 000 appels. À la trame 7 200, 86,43 % des pixels dépassent le seuil de luminosité du banc, contre 1,82 % avant correction. Le débit sur les 1 800 appels suivants atteint 157,34 FPS. Ce relevé de gameplay utilise une fenêtre différente des huit essais de démarrage.
+
+## Sonic Adventure sur les cinq backends
+
+Chaque essai prolongé exécute 18 000 appels. Le tableau donne les FPS des images effectivement publiées sur les 1 800 derniers appels. Les essais Release démarrent à froid et les deux moteurs peuvent atteindre des scènes différentes. Les essais Debug démarrent depuis la sauvegarde française.
+
+| Backend | Release interpréteur | Release dynarec | Debug interpréteur | Debug dynarec |
+| --- | ---: | ---: | ---: | ---: |
+| Direct3D 9 | 96,06 | 101,78 | 12,93 | 59,32 |
+| Direct3D 11 | 115,44 | 158,31 | 13,08 | 57,90 |
+| Direct3D 11 OIT | 86,68 | 161,10 | 12,74 | 56,02 |
+| OpenGL | 113,40 | 176,13 | 13,32 | 54,85 |
+| Vulkan | 94,22 | 93,59 | 9,98 | 33,37 |
+
+Le [relevé CSV](../../artifacts/dreamcast-diagnostic/sonic-adventure/matrice.csv) indique aussi le débit global, le nombre d’images publiées et le nombre de captures de chaque essai. Les captures se trouvent dans [le dossier du banc](../../artifacts/dreamcast-diagnostic/sonic-adventure/).
+
+### Combat contre Chaos 0
+
+Les essais partent de la même sauvegarde française et couvrent 1 800 appels. Les valeurs correspondent aux FPS des images publiées. Vulkan en publie environ 1 350 sur ce passage, contre 1 799 pour OpenGL et Direct3D 11 avec ou sans OIT.
+
+| Backend | Release interpréteur | Release dynarec | Debug interpréteur | Debug dynarec |
+| --- | ---: | ---: | ---: | ---: |
+| Direct3D 9 | 63,00 | 112,19 | 6,64 | 49,03 |
+| Direct3D 11 | 66,84 | 129,47 | 6,53 | 51,51 |
+| Direct3D 11 OIT | 66,44 | 125,46 | 6,63 | 48,45 |
+| OpenGL | 68,68 | 143,48 | 6,68 | 53,20 |
+| Vulkan | 48,65 | 96,49 | 3,96 | 37,63 |
+
+Les 20 essais partent du cycle SH‑4 35 533 401 344 et atteignent le cycle 41 538 876 288, avec le PC à `8C00FA00` aux deux bornes. Les 40 paires de fichiers BMP appariées par configuration, backend et numéro d’appel diffèrent entre interpréteur et dynarec. Le compteur commun établit la durée émulée de l’essai. La fidélité du rendu entre les deux moteurs reste à établir. Les mesures Direct3D 9 ont été relancées avec la sélection automatique des adaptateurs après l’échec de création du périphérique sur l’adaptateur par défaut. [Journaux et captures du combat](../../artifacts/dreamcast-diagnostic/sonic-adventure/chaos0/)
+
+### Comparatifs du dynarec x64
+
+Un essai diagnostique a ramené uniquement le ratio de cycles de l’interpréteur de 8 à 1, sans changer les autres options du mode strict. Sur la sauvegarde de Chaos 0, 13 des 15 captures appariées en Release sous Direct3D 11 sont alors identiques à celles du dynarec, dont celle à 1 800 appels. Aux appels 4 et 5, trois pixels sur 307 200 diffèrent par image, avec un écart maximal d’un niveau sur un canal RGB. Le ratio normal a été rétabli. [Captures du test](../../artifacts/dreamcast-diagnostic/sonic-adventure/chaos0-premier-ecart/)
+
+Chaque comparatif alterne les deux variantes sur trois paires en Release avec Direct3D 11, depuis la même sauvegarde. Les FPS ci-dessous portent sur les 1 800 derniers appels de chaque essai.
+
+| Comparatif | Référence, FPS médians | Variante, FPS médians |
+| --- | ---: | ---: |
+| Vérification du code recompilé | Scalaire 153,63 | SIMD 149,26 |
+| Résolution des blocs statiques | FPCB 152,44 | Chaînage direct 151,20 |
+
+Les deux variantes testées ont produit des gains ponctuels. Les trois paires ne montrent pas de gain reproductible sur cette fenêtre. Pour chaque comparatif, les 12 captures appariées sont identiques octet pour octet et les six essais atteignent le même compteur de cycles SH‑4. [Mesures SIMD](../../artifacts/dreamcast-diagnostic/simd-comparatif/mesures.csv) · [Mesures du chaînage](../../artifacts/dreamcast-diagnostic/chainage-direct/comparatif/mesures.csv)
+## Autres jeux Dreamcast en dynarec Release
+
+Essais Direct3D 11 depuis un démarrage à froid, avec 7 200 appels par disque. Les FPS mesurent les images publiées. La dernière fenêtre couvre 1 800 appels et peut correspondre à un menu, une démo ou une scène de jeu selon le disque.
+
+| Jeu | FPS moyens | FPS dernière fenêtre | Captures |
+| --- | ---: | ---: | ---: |
+| Crazy Taxi | 172,02 | 215,52 | 10 |
+| Grandia II | 118,35 | 113,91 | 10 |
+| Mortal Kombat Gold | 140,71 | 172,04 | 10 |
+| Sega Rally 2 | — | — | 2 |
+| Skies of Arcadia, disque 1 | 130,38 | 119,90 | 10 |
+| Skies of Arcadia, disque 2 | 163,10 | 213,78 | 10 |
+| Space Channel 5 | 118,40 | 129,72 | 10 |
+| Taxi 2 – Le Jeu | — | — | 2 |
+
+Sega Rally 2 et Taxi 2 se sont arrêtés avec une violation d’accès (`0xC0000005`) après le point de contrôle des 480 appels. Les [captures PNG et journaux](../../artifacts/dreamcast-diagnostic/jeux-release-dynarec/) incluent les images publiées avant ces arrêts.
+
+### Revalidation après correction de la reprise MMU x64
+
+Même protocole Release, dynarec et Direct3D 11. Le banc commence par Sega Rally 2, enchaîne avec Taxi 2 et s’arrête au premier échec. Les huit disques ont terminé les 7 200 appels.
+
+| Jeu | FPS moyens avant | FPS moyens après | FPS après sur la dernière fenêtre |
+| --- | ---: | ---: | ---: |
+| Sega Rally 2 | Plantage | 92,52 | 104,37 |
+| Taxi 2 – Le Jeu | Plantage | 113,89 | 132,20 |
+| Crazy Taxi | 172,02 | 172,13 | 236,58 |
+| Grandia II | 118,35 | 135,25 | 127,71 |
+| Mortal Kombat Gold | 140,71 | 154,79 | 188,65 |
+| Skies of Arcadia, disque 1 | 130,38 | 144,06 | 136,60 |
+| Skies of Arcadia, disque 2 | 163,10 | 186,46 | 221,38 |
+| Space Channel 5 | 118,40 | 133,73 | 141,37 |
+
+Le plantage de Sega Rally 2 a été localisé au bloc SH‑4 8C012510, sur une lecture relative au registre R15 alors nul. La reprise x64 rétablit le pointeur de contexte. Lors d’une exception MMU, le saut vers cette reprise intervient désormais après le retour du callback .NET. Les écarts de débit proviennent de deux séries distinctes. Ils ne mesurent pas le gain propre au correctif. [Captures et journaux de revalidation](../../artifacts/dreamcast-diagnostic/jeux-release-dynarec/revalidation/)

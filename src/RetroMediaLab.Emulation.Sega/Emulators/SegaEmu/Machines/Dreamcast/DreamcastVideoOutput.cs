@@ -7,10 +7,29 @@ internal sealed class DreamcastVideoOutput : IDisposable
 {
     private readonly List<byte> _rgb = [];
     private readonly PvrDx11FrameOutput _output = new();
+    private DreamcastWindowsVideoSurface? _surface;
 
     internal double VerticalRefreshRate => _output.VerticalRefreshRate;
 
-    internal void Initialize() => _output.Initialize(640, 480);
+    internal void Initialize(PvrFrameBackend backend)
+    {
+        const int width = 640;
+        const int height = 480;
+        bool initialized = false;
+        try
+        {
+            if (backend is PvrFrameBackend.Direct3D9 or PvrFrameBackend.OpenGl or PvrFrameBackend.Vulkan)
+                _surface = new DreamcastWindowsVideoSurface(width, height, backend == PvrFrameBackend.OpenGl);
+            _output.Initialize(width, height, backend, _surface?.Window ?? 0,
+                backend == PvrFrameBackend.OpenGl ? _surface!.GetOpenGlProcAddress : null);
+            initialized = true;
+        }
+        finally
+        {
+            if (!initialized)
+                Dispose();
+        }
+    }
 
     internal VideoFrame? Capture(long sequence, TimeSpan timestamp)
     {
@@ -31,5 +50,16 @@ internal sealed class DreamcastVideoOutput : IDisposable
         return new VideoFrame(pixels, width, height, pitch, EmulationPixelFormat.Xrgb8888, (float)width / height, sequence, timestamp);
     }
 
-    public void Dispose() => _output.Dispose();
+    public void Dispose()
+    {
+        try
+        {
+            _output.Dispose();
+        }
+        finally
+        {
+            _surface?.Dispose();
+            _surface = null;
+        }
+    }
 }

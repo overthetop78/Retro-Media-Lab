@@ -1,6 +1,99 @@
 # Dreamcast dans SegaEmu
 
-- [ ] Comparer OpenGL, Direct3D 9, Direct3D 11, Direct3D 11 OIT et Vulkan sur le même passage avec le décor affiché.
-  - [ ] Corriger les défauts de rendu ou de stabilité révélés par cette comparaison.
-- [ ] Ajouter le sélecteur de backend graphique à SegaEmu.
-  - [ ] Raccorder le choix au démarrage de la Dreamcast et vérifier qu’il est appliqué.
+- [x] Corriger les autres anomalies identifiées dans le dynarec SH‑4.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` pour utiliser la position globale des paramètres canoniques sous l’ABI Windows x64 et préserver les compteurs séparés sous System V.
+- [x] Vectoriser la vérification du code recompilé.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` pour choisir à la recompilation AVX‑512 (64 octets), AVX2 (32), SSE2 (16) ou le chemin scalaire x64 (8), sans lire au-delà du bloc ni affaiblir l’invalidation.
+  - [x] Produire `artifacts/dreamcast-diagnostic/simd/instructions.txt` avec les résultats de comparaison native sur les jeux d’instructions disponibles.
+  - [x] Produire les captures et le relevé de vérification dans `artifacts/dreamcast-diagnostic/simd/`.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` pour charger les valeurs de référence en adressage relatif à RIP et éviter une adresse absolue par comparaison SIMD.
+  - [x] Produire les captures et le relevé du nouveau comparatif dans `artifacts/dreamcast-diagnostic/simd-rip/`.
+  - [x] Produire un relevé des répétitions avec et sans SIMD pour décider si le chemin doit être activé par défaut.
+    - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour compiler une variante scalaire isolée à partir du même checkout.
+    - [x] Produire `artifacts/dreamcast-diagnostic/simd-comparatif/equivalence.txt` avec la comparaison des captures et des cycles.
+    - [x] Créer `artifacts/dreamcast-diagnostic/Measure-SimdVariants.ps1` pour exécuter trois paires de mesures alternées après les essais Debug.
+    - [x] Produire les relevés et captures alternés dans `artifacts/dreamcast-diagnostic/simd-comparatif/`.
+- [x] Optimiser le parcours des writebacks de l’allocateur SSA.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.SsaRegisterAllocator.cs` pour réutiliser les allocations déjà énumérées lors des writebacks et préserver leur ordre.
+  - [x] Produire les captures et le relevé dans `artifacts/dreamcast-diagnostic/ssa/`.
+- [x] Optimiser le chaînage des blocs compilés.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` pour enchaîner les sauts et appels statiques vers le point d’entrée de leur successeur via la FPCB active, en préservant les sorties pour la MMU, les événements et les exceptions.
+  - [x] Produire les captures et le relevé de comparaison dans `artifacts/dreamcast-diagnostic/chainage/`.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` pour évaluer un lien direct patchable avec les mécanismes de reliaison et d’invalidation existants.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.BlockManager.cs` pour détacher la référence sortante d’un bloc x64 supprimé.
+  - [x] Produire les captures et le relevé des liens directs dans `artifacts/dreamcast-diagnostic/chainage-direct/`.
+  - [x] Produire un relevé à charge stable pour comparer le lien patchable au chaînage FPCB sur le même passage.
+    - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour compiler une variante FPCB sans liens directs à partir du même checkout.
+    - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-SimdVariants.ps1` pour alterner les variantes avec et sans liaison directe après le comparatif SIMD.
+- [x] Réduire les accès mémoire et les instructions x64 inutiles.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64RegisterAllocator.cs` pour réserver R15 au contexte SH‑4 sur les deux ABI x64.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` pour charger ce contexte dans R15 et émettre des accès relatifs aux registres SH‑4.
+  - [x] Produire les captures et le relevé dans `artifacts/dreamcast-diagnostic/contexte-x64/`.
+- [x] Comparer les FPS d’OpenGL, Direct3D 9, Direct3D 11, Direct3D 11 OIT et Vulkan sur le même passage de Sonic Adventure, en Debug et en Release.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour récupérer le diagnostic d’initialisation de Direct3D 9 et reproduire l’échec.
+  - [x] Produire `artifacts/dreamcast-diagnostic/sonic-adventure/directx9-create-device.txt` avec le code HRESULT de la création native sur la même surface.
+  - [x] Produire les relevés et captures Direct3D 9 hors bac à sable dans `artifacts/dreamcast-diagnostic/sonic-adventure/`.
+    - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour écrire les traces du pilote sur stderr en cas d’échec de `core.Initialize`.
+    - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour relever la taille cliente et l’intervalle de présentation lors d’un échec de `CreateDevice`.
+    - [x] Modifier temporairement `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour comparer l’initialisation Direct3D 9 avec l’intervalle Immediate.
+    - [x] Retirer cette variation de `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` après l’essai.
+    - [x] Modifier temporairement `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour tester des dimensions explicites de backbuffer, puis retirer la variation si l’échec persiste.
+    - [x] Modifier temporairement `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour tester l’initialisation avec le traitement logiciel des sommets, puis retirer la variation.
+    - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour relever le nombre d’adaptateurs et l’identité de l’adaptateur par défaut en cas d’échec.
+    - [x] Modifier temporairement `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour relever le mode d’affichage et le résultat de `CheckDeviceType`, puis retirer cette trace.
+    - [x] Modifier temporairement `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour tester le format de backbuffer explicite, puis retirer la variation si elle échoue.
+    - [x] Modifier temporairement `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour tester la création sur le deuxième adaptateur, puis retirer la sélection forcée.
+    - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs` pour essayer l’adaptateur par défaut puis les autres adaptateurs matériels si nécessaire et utiliser l’identifiant de celui qui a réussi.
+  - [x] Produire les relevés et captures des deux moteurs en Debug hors bac à sable dans `artifacts/dreamcast-diagnostic/sonic-adventure/Debug/`.
+  - [x] Produire les captures de chaque configuration dans `artifacts/dreamcast-diagnostic/`.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour mesurer les moteurs à partir de la même sauvegarde du combat Chaos 0.
+  - [x] Produire les relevés et captures du passage commun dans `artifacts/dreamcast-diagnostic/sonic-adventure/chaos0/`.
+- [x] Intégrer le sélecteur de backends dans SegaEmu et vérifier que le choix est appliqué au démarrage de la Dreamcast.
+  - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs` pour exposer l’initialisation des cinq backends avec une surface hôte fournie par SegaEmu.
+  - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastWindowsVideoSurface.cs` pour détenir et libérer la fenêtre hors écran et le contexte WGL optionnel.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs` pour utiliser le backend choisi et libérer sa surface hôte avec le contexte PowerVR2.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour exposer et appliquer le choix Dreamcast au démarrage.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour sélectionner chaque backend via l’option SegaEmu et vérifier le backend réellement actif.
+  - [x] Produire les captures et relevés des cinq démarrages dans `artifacts/dreamcast-diagnostic/sonic-adventure/selecteur/` et `artifacts/dreamcast-diagnostic/sonic-adventure/menu-francais/`.
+- [x] Vérifier la stabilité et la fidélité de l’émulation après optimisation.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour journaliser les cycles et le PC au chargement et aux bornes de mesure.
+  - [x] Produire dans `artifacts/dreamcast-diagnostic/sonic-adventure/chaos0-fr/` l’état du combat en français et les captures de référence pour éviter la divergence de progression dans les menus.
+  - [x] Produire dans `artifacts/dreamcast-diagnostic/sonic-adventure/chaos0-fr/interpreteur/` les captures et cycles de la même scène à l’interpréteur.
+  - [x] Produire dans `artifacts/dreamcast-diagnostic/sonic-adventure/chaos0-fr/combat-actif/` une sauvegarde après l’apparition du HUD pour mesurer le combat à partir de la même phase jouable.
+  - [x] Produire les captures de reprise du combat actif dans `artifacts/dreamcast-diagnostic/sonic-adventure/chaos0-fr/combat-actif/reprise/` pour les deux moteurs.
+  - [x] Créer `artifacts/dreamcast-diagnostic/Measure-FightMatrix.ps1` pour comparer les 20 configurations sur le combat actif après les autres mesures.
+  - [x] Produire les captures des premiers appels dans `artifacts/dreamcast-diagnostic/sonic-adventure/chaos0-premier-ecart/` pour isoler la divergence depuis la sauvegarde commune.
+  - [x] Modifier temporairement `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.cs` et `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour tracer les paquets des six premiers appels dans le journal par moteur.
+  - [x] Retirer la trace temporaire des deux fichiers après la collecte.
+  - [x] Modifier temporairement `Sh4.Interpreter.Contracts.cs` pour tester le ratio du mode strict depuis la sauvegarde commune, puis rétablir la configuration actuelle.
+- [x] Capturer Sonic Adventure en français sur une session prolongée.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour essayer le réglage français de la Dreamcast, sélectionner le moteur SH‑4 et capturer plusieurs phases espacées dans le temps.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour rejouer les commandes des menus du jeu et capturer l’écran de langue et un texte français en jeu.
+  - [x] Créer `artifacts/dreamcast-diagnostic/sonic-adventure/menu-input.csv` avec les commandes jusqu’au menu principal pour isoler la navigation vers le réglage de langue.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/sonic-adventure/menu-input.csv` pour atteindre Options après la sélection du fichier, puis capturer le sous-menu dans `artifacts/dreamcast-diagnostic/sonic-adventure/menu-francais/`.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/sonic-adventure/menu-input.csv` pour ouvrir Language et capturer les options de langue.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/sonic-adventure/menu-input.csv` pour confirmer la langue des voix et capturer le choix des textes.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour exporter un état à une trame choisie et reprendre les tests depuis le même état français.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/sonic-adventure/menu-input.csv` pour confirmer Français et reprendre l’aventure, puis produire les captures et l’état de référence.
+  - [x] Créer `artifacts/dreamcast-diagnostic/sonic-adventure/menu-francais/reprise.csv` avec les commandes à partir de l’état de référence.
+  - [x] Produire les captures de vérification OpenGL dans `artifacts/dreamcast-diagnostic/sonic-adventure/menu-francais/reprise-opengl/`.
+  - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour que les séries françaises prolongées utilisent l’état et la reprise validés quand aucun autre état ou replay n’est fourni.
+  - [x] Produire dans `artifacts/dreamcast-diagnostic/sonic-adventure/` des captures pour chacune des 20 combinaisons Debug/Release, interpréteur/dynarec et OpenGL, Direct3D 9, Direct3D 11, Direct3D 11 OIT ou Vulkan, avec les relevés par configuration.
+  - [x] Produire `artifacts/dreamcast-diagnostic/sonic-adventure/matrice.csv` avec le nombre de trames, de captures et les FPS pour chaque essai terminé.
+  - [x] Mettre à jour `docs/emulation/dreamcast-fps.md` avec les FPS des séries prolongées et leurs conditions de mesure.
+    - [x] Créer `artifacts/dreamcast-diagnostic/Update-FpsMatrix.py` pour synchroniser le tableau, le CSV et les captures PNG depuis les journaux terminés.
+
+- [x] Tester les nouveaux jeux Dreamcast en dynarec Release.
+  - [x] Ajouter un paramètre de disque à `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1`.
+  - [x] Produire les journaux FPS et les captures dans `artifacts/dreamcast-diagnostic/jeux-release-dynarec/`.
+  - [x] Ajouter le tableau des résultats à `docs/emulation/dreamcast-fps.md`.
+
+- [x] Corriger les plantages Dreamcast puis relancer les jeux dans l’ordre demandé.
+  - [x] Produire les journaux de diagnostic de Sega Rally 2 dans `artifacts/dreamcast-diagnostic/jeux-release-dynarec/diagnostic-sega-rally-2/`.
+    - [x] Ajouter temporairement au gestionnaire `Sh4.FaultHandler.Windows.cs` un relevé des violations d’accès non résolues dans le code natif SH‑4.
+    - [x] Retirer le relevé temporaire de `Sh4.FaultHandler.Windows.cs` après localisation.
+  - [x] Modifier le fichier responsable du plantage une fois identifié et produire un nouvel essai Sega Rally 2.
+    - [x] Modifier `Sh4.Mmu.Contracts.cs` et `Sh4.X64Recompiler.cs` pour reprendre la boucle native après le retour du callback MMU x64.
+  - [x] Produire un essai Taxi 2 après la réussite de Sega Rally 2 et corriger toute erreur confirmée avant de continuer.
+  - [x] Produire les mesures FPS et captures de la série complète dans `artifacts/dreamcast-diagnostic/jeux-release-dynarec/revalidation/`, avec arrêt au premier échec.
+  - [x] Ajouter les résultats comparés à `docs/emulation/dreamcast-fps.md`.
