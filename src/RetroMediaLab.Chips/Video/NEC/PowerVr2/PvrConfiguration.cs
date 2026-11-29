@@ -46,7 +46,6 @@ public static class PvrConfiguration
     internal static bool DumpReplacedTextures { get; set; }
     public static int ScreenStretching { get; set; } = 100;
     internal static bool Fog { get; set; } = true;
-    internal static bool FloatVmus { get; set; }
     internal static bool Rotate90 { get; set; }
     internal static bool PerStripSorting { get; set; }
     internal static bool DelayFrameSwapping { get; set; } = !OperatingSystem.IsMacOS();

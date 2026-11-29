@@ -38,7 +38,7 @@ jobs:
         run: dotnet test .\tests\RetroMediaLab.Tests\RetroMediaLab.Tests.csproj --configuration Release
       - name: Pack SDK
         shell: pwsh
-        run: dotnet pack .\src\RetroMediaLab.Emulation\RetroMediaLab.Emulation.csproj --configuration Release --no-restore -p:PackageVersion=$env:SDK_VERSION -o .\dist\sdk
+        run: dotnet pack .\src\RetroMediaLab.Emulation\RetroMediaLab.Emulation.csproj --configuration Release -p:PackEmulationSdk=true -p:PackageVersion=$env:SDK_VERSION -o .\dist\sdk
       - name: Request temporary NuGet.org credential
         uses: NuGet/login@v1
         id: nuget-login

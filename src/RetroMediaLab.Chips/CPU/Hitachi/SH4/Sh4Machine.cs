@@ -14,6 +14,15 @@ public static class Sh4Machine
 
     public static void SetDynarecEnabled(bool enabled) => Sh4DreamcastRuntime.Configuration.DynarecEnabled = enabled;
     public static void SetClock(int clock) => Sh4DreamcastRuntime.Configuration.Sh4Clock = clock;
+    public static void AttachSerialFifoPeripheral(Sh4SerialPipe peripheral) =>
+        Sh4SerialFifoPort.Instance.SetPipe(peripheral);
+
+    public static void DetachSerialFifoPeripheral(Sh4SerialPipe peripheral)
+    {
+        if (ReferenceEquals(Sh4SerialFifoPort.Instance.GetPipe(), peripheral))
+            Sh4SerialFifoPort.Instance.SetPipe(null);
+    }
+
     public static void SetCable(int cable) => Sh4DreamcastRuntime.Configuration.Cable = cable;
     public static void SetRollbackEnabled(bool enabled) => Sh4Configuration.RollbackEnabled = enabled;
     public static void BindContent(Func<(string Path, string GameId, string FileName)>? readContent) =>

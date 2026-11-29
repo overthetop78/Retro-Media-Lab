@@ -1,27 +1,159 @@
 using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
+using RetroMediaLab.Emulation.Constants;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 internal static class OptionConstants
 {
     internal const string DreamcastRenderer = "dreamcast_renderer";
+    internal const string DreamcastCpu = "dreamcast_cpu";
+    internal const string Interpreter = "interpreter";
+    internal const string Dynarec = "dynarec";
+    internal const string EmulateBba = "emulate_bba";
+    internal const string UseDcNet = "dcnet";
+    internal const string DcNetServer = "dcnet_server";
+    internal const string DcNetInterface = "dcnet_interface";
+    internal const string DreamcastMacAddress = "dreamcast_mac_address";
+    internal const string DreamcastEthernetSwitch = "dreamcast_ethernet_switch";
+    internal const string DreamcastEthernetSwitchKey = OptionPrefix + DreamcastEthernetSwitch;
+    internal const string DreamcastBridgeAdapter = "dreamcast_bridge_adapter";
+    internal const string DreamcastBridgeAdapterKey = OptionPrefix + DreamcastBridgeAdapter;
+    internal const string BridgeLabel = "Emulation.Network.Value.Bridge";
+    internal const string DreamcastDhcpServer = "dreamcast_dhcp_server";
+    internal const string DreamcastDhcpFirst = "dreamcast_dhcp_first";
+    internal const string DreamcastDhcpLast = "dreamcast_dhcp_last";
+    internal const string DreamcastDnsServer = "dreamcast_dns_server";
+    internal const string DreamcastDnsServerKey = OptionPrefix + DreamcastDnsServer;
+    internal const string DnsServerLabel = "DNS";
+    internal const string DreamcastGateway = "dreamcast_gateway";
+    internal const string DreamcastGatewayKey = OptionPrefix + DreamcastGateway;
+    internal const string DreamcastNatForwards = "dreamcast_nat_forwards";
+    internal const string DreamcastNatForwardsKey = OptionPrefix + DreamcastNatForwards;
+    internal const string NatForwardsLabel = "NAT · TCP/UDP";
+    internal const string NatForwardsSyntax = "TCP 8080 192.168.100.10 80\nUDP 20000-20003 192.168.100.11 20000-20003";
+    internal const string DreamcastDhcpServerKey = OptionPrefix + DreamcastDhcpServer;
+    internal const string DreamcastDhcpFirstKey = OptionPrefix + DreamcastDhcpFirst;
+    internal const string DreamcastDhcpLastKey = OptionPrefix + DreamcastDhcpLast;
+    internal const string DhcpServerLabel = "DHCP · IPv4/CIDR";
+    internal const string DhcpFirstLabel = "DHCP · IPv4 min.";
+    internal const string DhcpLastLabel = "DHCP · IPv4 max.";
+    internal const string DreamcastMacAddressKey = OptionPrefix + DreamcastMacAddress;
+    internal const string DcNetInterfaceKey = OptionPrefix + DcNetInterface;
+    internal const string DcNetServerKey = OptionPrefix + DcNetServer;
+    internal const string Vmu = "VMU";
+    internal const string VibrationPack = "Purupuru";
+    internal const string NoExpansion = "None";
+    private const string OptionPrefix = "segaemu_";
+    internal const string CdPrecache = "cd_precache";
+    internal const string CdPrecacheKey = OptionPrefix + CdPrecache;
+    private const string ExpansionResourcePrefix = "Emulation.Option.flycast.reicast_device_";
+    private const string BbaResource = "Emulation.Option.flycast.reicast_emulate_bba";
+    private const string DcNetResource = "Emulation.Option.flycast.reicast_dcnet";
+    private const string InterpreterLabel = "Interpreter";
+    private const string DynarecLabel = "Dynarec";
+    private const string RenderingResource = "Emulation.Video.Settings.Rendering";
+    private const string Direct3D11Label = "Direct3D 11";
+    private const string Direct3D11OitLabel = "Direct3D 11 OIT";
+    private const string Direct3D9Label = "Direct3D 9";
+    private const string OpenGlLabel = "OpenGL";
+    private static readonly IReadOnlySet<string> DreamcastMachines = new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Dreamcast };
+
+    internal static bool HasDreamcastNetworkHelp(string key) =>
+        key is OptionPrefix + EmulateBba or OptionPrefix + UseDcNet;
+
+    private static CoreOptionValue[] DcNetInterfaces() =>
+    [
+        new(string.Empty, "Automatic"),
+        .. NetworkInterface.GetAllNetworkInterfaces()
+            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up
+                && adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses
+                .Where(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork)
+                .Select(entry => new CoreOptionValue(entry.Address.ToString(), $"{adapter.Name} ({entry.Address})")))
+            .DistinctBy(choice => choice.Value)
+    ];
+
+    internal static string DreamcastExpansionKey(int port, int slot) => $"dreamcast_port{port + 1}_slot{slot + 1}";
+
+    private static readonly IReadOnlyList<string> FirstExpansionControllers =
+    [
+        nameof(PeripheralCategory.SegaDreamcastController), nameof(PeripheralCategory.SegaDreamcastLightGun),
+        nameof(PeripheralCategory.SegaDreamcastArcadeStick), nameof(PeripheralCategory.SegaDreamcastTwinStick)
+    ];
+
+    private static readonly IReadOnlyList<string> SecondExpansionControllers = [nameof(PeripheralCategory.SegaDreamcastController)];
+
+    internal static EmulationSettingsField PlaceDreamcastExpansion(EmulationSettingsField field)
+    {
+        if (!field.Id.StartsWith(OptionPrefix + "dreamcast_port", StringComparison.Ordinal))
+            return field;
+
+        for (int port = 0; port < 4; port++)
+        {
+            for (int slot = 0; slot < 2; slot++)
+            {
+                if (field.Id == OptionPrefix + DreamcastExpansionKey(port, slot))
+                    return field with
+                    {
+                        ControllerPortNumber = port + 1,
+                        AppliesToControllerIds = slot == 0 ? FirstExpansionControllers : SecondExpansionControllers
+                    };
+            }
+        }
+        return field;
+    }
+
+    private static IEnumerable<CoreOption> DreamcastExpansionOptions()
+    {
+        for (int port = 0; port < 4; port++)
+        {
+            for (int slot = 0; slot < 2; slot++)
+            {
+                string resource = $"{ExpansionResourcePrefix}port{port + 1}_slot{slot + 1}";
+                string initial = port == 0 ? Vmu : NoExpansion;
+                yield return new(OptionPrefix + DreamcastExpansionKey(port, slot), resource,
+                    resource + ".Description", null, initial, initial,
+                    [new(NoExpansion, resource + ".Value." + NoExpansion), new(Vmu, resource + ".Value." + Vmu),
+                     new(VibrationPack, resource + ".Value." + VibrationPack)],
+                    Tab: EmulationMachineTab.Controllers, RequiresRestart: true, MachineIds: DreamcastMachines);
+            }
+        }
+    }
 
     internal static IReadOnlyList<CoreOption> All { get; } = [
         ..PointerConstants.Options,
+        ..DreamcastExpansionOptions(),
+        new(OptionPrefix + DreamcastCpu, SettingsDescriptionFunctionsConstants.ResourceCpuProcessor, null, null, Dynarec, Dynarec,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: DreamcastMachines),
+        new(OptionPrefix + EmulateBba, BbaResource,
+            BbaResource + ".Description", null, EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+            [new(EmulationSettingConstants.Disabled, BbaResource + ".Value." + EmulationSettingConstants.Disabled),
+             new(EmulationSettingConstants.Enabled, BbaResource + ".Value." + EmulationSettingConstants.Enabled)],
+            Tab: EmulationMachineTab.Ethernet, RequiresRestart: true, MachineIds: DreamcastMachines),
+        new(OptionPrefix + UseDcNet, DcNetResource,
+            DcNetResource + ".Description", null, EmulationSettingConstants.Enabled, EmulationSettingConstants.Enabled,
+            [new(EmulationSettingConstants.Disabled, DcNetResource + ".Value." + EmulationSettingConstants.Disabled),
+             new(EmulationSettingConstants.Enabled, DcNetResource + ".Value." + EmulationSettingConstants.Enabled)],
+            Tab: EmulationMachineTab.Ethernet, RequiresRestart: true, MachineIds: DreamcastMachines),
+        new(DcNetInterfaceKey, "Emulation.Network.Interface", null, null, string.Empty, string.Empty,
+            DcNetInterfaces(), Tab: EmulationMachineTab.Ethernet, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(
-            "segaemu_" + DreamcastRenderer,
-            "Emulation.Video.Settings.Rendering",
+            OptionPrefix + DreamcastRenderer,
+            RenderingResource,
             null, null, nameof(PvrFrameBackend.Direct3D11), nameof(PvrFrameBackend.Direct3D11),
             [
-                new(nameof(PvrFrameBackend.Direct3D11), "Direct3D 11"),
-                new(nameof(PvrFrameBackend.Direct3D11Oit), "Direct3D 11 OIT"),
-                new(nameof(PvrFrameBackend.Direct3D9), "Direct3D 9"),
-                new(nameof(PvrFrameBackend.OpenGl), "OpenGL"),
-                new(nameof(PvrFrameBackend.Vulkan), "Vulkan")
+                new(nameof(PvrFrameBackend.Direct3D11), Direct3D11Label),
+                new(nameof(PvrFrameBackend.Direct3D11Oit), Direct3D11OitLabel),
+                new(nameof(PvrFrameBackend.Direct3D9), Direct3D9Label),
+                new(nameof(PvrFrameBackend.OpenGl), OpenGlLabel),
+                new(nameof(PvrFrameBackend.Vulkan), nameof(PvrFrameBackend.Vulkan))
             ],
             Tab: EmulationMachineTab.Video,
             IsVisible: OperatingSystem.IsWindows(),
             RequiresRestart: true,
-            MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Dreamcast }
+            MachineIds: DreamcastMachines
         ),
         new(
             "segaemu_sh2_cache",
@@ -859,7 +991,7 @@ internal static class OptionConstants
             MachineIds: OptionMachineConstants.MegaCd
         ),
         new(
-            "segaemu_cd_precache",
+            CdPrecacheKey,
             "Emulation.Option.segaemu.segaemu_cd_precache",
             "Emulation.Option.segaemu.segaemu_cd_precache.Description",
             null,
@@ -868,7 +1000,7 @@ internal static class OptionConstants
             [new("disabled", "Emulation.Option.segaemu.segaemu_cd_precache.Value.disabled"), new("enabled", "Emulation.Option.segaemu.segaemu_cd_precache.Value.enabled")],
             Tab: EmulationMachineTab.Storage,
             RequiresRestart: false,
-            MachineIds: OptionMachineConstants.MegaCd
+            MachineIds: new HashSet<string>(OptionMachineConstants.MegaCd, StringComparer.Ordinal) { ModelConstants.Dreamcast }
         ),
         new(
             "segaemu_psg_channel_0_volume",

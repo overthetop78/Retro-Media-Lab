@@ -285,7 +285,7 @@ internal sealed partial class PvrDx11Context
         if (_device is not null && _deviceContext is not null && _renderTargetView is not null)
         {
             if (_overlayOnly)
-                _overlay.Draw(PvrRuntime.Display.Width, PvrRuntime.Display.Height, PvrConfiguration.FloatVmus, true);
+                _overlay.Draw(PvrRuntime.Display.Width, PvrRuntime.Display.Height, true);
             else
             {
                 DeviceContext.OMSetRenderTargets(_renderTargetView, null);

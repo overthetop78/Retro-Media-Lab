@@ -14,6 +14,10 @@ internal sealed class ForegroundKeyboardShortcutGuard : IDisposable
     private const uint SystemKeyDown = 0x104;
     private const uint SystemKeyUp = 0x105;
     private const uint ForwardedMessageMarker = 1u << 25;
+    private const int ForwardedModifierShift = 26;
+    private const uint ForwardedModifierMask = 0xFu << ForwardedModifierShift;
+    [ThreadStatic] private static Key _forwardedKey;
+    [ThreadStatic] private static ModifierKeys _forwardedModifiers;
     private readonly HookCallback _callback;
     private readonly HashSet<Key> _pressed = [];
     private readonly Dictionary<Key, IntPtr> _redirected = [];
@@ -94,26 +98,28 @@ internal sealed class ForegroundKeyboardShortcutGuard : IDisposable
         var foreground = GetForegroundWindow();
         var foregroundThread = GetWindowThreadProcessId(foreground, out var process);
         var ownForeground = process == (uint)Environment.ProcessId;
+        var modifiers = _pressed.Aggregate(ModifierKeys.None, (value, pressed) => value | KeyboardChordFunctions.ModifierForKey(pressed));
         if (_redirected.TryGetValue(key, out var destination))
         {
             if (up) _redirected.Remove(key);
-            if (ownForeground) Forward(destination, data, up, repeated);
+            if (ownForeground) Forward(destination, data, up, repeated, modifiers);
             return new IntPtr(1);
         }
-        var modifiers = _pressed.Aggregate(ModifierKeys.None, (value, pressed) => value | KeyboardChordFunctions.ModifierForKey(pressed));
         if (!down || !ownForeground || !ShouldIntercept(key, modifiers)) return CallNextHookEx(_hook, code, message, pointer);
         var info = new GuiThreadInfo { Size = (uint)Marshal.SizeOf<GuiThreadInfo>() };
         var focus = GetGUIThreadInfo(foregroundThread, ref info) ? info.Focus : IntPtr.Zero;
         if (focus == IntPtr.Zero) focus = foreground;
         // Post only to this process, never inject a second global keyboard event.
-        if (!Forward(focus, data, false, repeated)) return CallNextHookEx(_hook, code, message, pointer);
+        if (!Forward(focus, data, false, repeated, modifiers)) return CallNextHookEx(_hook, code, message, pointer);
         _redirected[key] = focus;
         return new IntPtr(1);
     }
 
-    private static bool Forward(IntPtr window, KeyboardData data, bool up, bool repeated)
+    private static bool Forward(IntPtr window, KeyboardData data, bool up, bool repeated, ModifierKeys modifiers)
     {
-        uint flags = 1 | (data.ScanCode << 16) | ForwardedMessageMarker;
+        // The dispatcher can receive the posted key after the physical modifiers are released.
+        uint flags = 1 | (data.ScanCode << 16) | ForwardedMessageMarker
+            | (((uint)modifiers << ForwardedModifierShift) & ForwardedModifierMask);
         if ((data.Flags & 1) != 0) flags |= 1u << 24;
         if (up || repeated) flags |= 1u << 30;
         if (up) flags |= 1u << 31;
@@ -140,6 +146,7 @@ internal sealed class ForegroundKeyboardShortcutGuard : IDisposable
 
     private static void UpdateForwardedKeyboardState(ref MSG message, ref bool handled)
     {
+        _forwardedKey = Key.None;
         if (message.message is not (int)KeyDown and not (int)KeyUp || (message.lParam.ToInt64() & ForwardedMessageMarker) == 0) return;
         var key = message.wParam.ToInt64();
         if (key is < 0 or > 255) return;
@@ -149,7 +156,20 @@ internal sealed class ForegroundKeyboardShortcutGuard : IDisposable
             state[key] = (byte)((state[key] & 0x7f) | (message.message == KeyDown ? 0x80 : 0));
             SetKeyboardState(state);
         }
-        message.lParam = new IntPtr(message.lParam.ToInt64() & ~((long)ForwardedMessageMarker));
+        if (message.message == KeyDown)
+        {
+            _forwardedKey = KeyInterop.KeyFromVirtualKey((int)key);
+            _forwardedModifiers = (ModifierKeys)((message.lParam.ToInt64() & ForwardedModifierMask) >> ForwardedModifierShift);
+        }
+        message.lParam = new IntPtr(message.lParam.ToInt64() & ~(long)(ForwardedMessageMarker | ForwardedModifierMask));
+    }
+
+    internal static ModifierKeys ModifiersForKeyDown(Key key)
+    {
+        if (_forwardedKey == Key.None || _forwardedKey != key)
+            return System.Windows.Input.Keyboard.Modifiers;
+        _forwardedKey = Key.None;
+        return _forwardedModifiers;
     }
 
     [StructLayout(LayoutKind.Sequential)]

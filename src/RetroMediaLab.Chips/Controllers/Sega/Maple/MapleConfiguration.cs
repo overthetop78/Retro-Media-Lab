@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using static RetroMediaLab.Chips.Controllers.Sega.Maple.AtomiswaveKey;
 using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType;
 
@@ -10,7 +9,6 @@ namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
 
 internal sealed partial class MapleConfigMap
 {
-    internal static Action<uint, float, float, uint>? UpdateVibration;
 
     private static byte GetBtFromSgn(short value) => (byte)((value + 32768) >> 8);
 
@@ -33,9 +31,6 @@ internal sealed partial class MapleConfigMap
     };
 
     private uint PlayerNumber() => _device.PlayerNumber;
-
-    internal void SetVibration(float power, float inclination, uint durationMs) =>
-        UpdateVibration!(PlayerNumber(), power, inclination, durationMs);
 
     internal void GetInput(PlainJoystickState joystick)
     {
@@ -110,12 +105,6 @@ internal sealed partial class MapleConfigMap
         }
     }
 
-    internal unsafe void SetImage(Span<byte> image)
-    {
-        fixed (byte* buffer = image)
-            PvrOsd.PushVmuScreen(_device.BusId, _device.BusPort, buffer);
-    }
-
     internal void GetAbsCoordinates(out int x, out int y)
     {
         MapleInputState state = MapleConfiguration.InputState[PlayerNumber()];
@@ -133,16 +122,18 @@ internal sealed partial class MapleConfigMap
         state.RelativePosition = default;
     }
 
-    internal void GetKeyboardInput(out byte shift, Span<byte> keys)
-    {
-        MapleInputState state = MapleConfiguration.InputState[PlayerNumber()];
-        shift = state.Keyboard.Shift;
-        state.Keyboard.Keys.AsSpan().CopyTo(keys);
-    }
 }
 
 internal static partial class MapleConfiguration
 {
+    internal static int GetPortCount(MapleDeviceType type) => type switch
+    {
+        MapleDeviceType.SegaController or MapleDeviceType.SegaControllerXl => 2,
+        MapleDeviceType.LightGun or MapleDeviceType.TwinStick or MapleDeviceType.AsciiStick
+            or MapleDeviceType.RacingController => 1,
+        _ => 0
+    };
+
     internal static readonly MapleInputState[] InputState = [new(), new(), new(), new()];
 
     internal static bool AtomiswaveCoinChute(int slot)
@@ -163,16 +154,8 @@ internal static partial class MapleConfiguration
     {
         if (MapleInterface.Devices[bus, port] is not null)
             return;
-        if (type == SegaVmu)
-        {
-            var link = MapleLink.GetMapleLink(bus, port);
-            if (link is not null && link.StorageEnabled)
-            {
-                MapleDevices.CreateMapleLinkVmu(bus, port);
-                return;
-            }
-        }
-        MapleDevices.Create(type)?.Setup(bus, port, playerNumber);
+        bool physicalStorage = MapleLink.GetMapleLink(bus, port)?.StorageEnabled ?? false;
+        MapleDevices.Create(type, physicalStorage)?.Setup(bus, port, playerNumber);
     }
 
     private static void CreateNaomiDevices()
@@ -253,98 +236,21 @@ internal static partial class MapleConfiguration
         }
     }
 
-    private sealed class Hks0100TouchScreen : Sh4SerialPipe
-    {
-        private bool _button;
-        private int _x;
-        private int _y;
-        private readonly Queue<byte> _buffer = new();
-
-        private void Update()
-        {
-            MapleInputState input = InputState[0];
-            MapleInputState.AbsoluteCoordinates position = input.AbsolutePosition;
-            bool button = (input.MouseButtons & 4) == 0;
-            if (button != _button || position.X != _x || position.Y != _y)
-            {
-                _button = button;
-                _x = position.X;
-                _y = position.Y;
-                _buffer.Enqueue((byte)(0x40 | (_button ? 1 : 0)));
-                _buffer.Enqueue((byte)((_x * 3000 / 640) & 0x3f));
-                _buffer.Enqueue((byte)(((_x * 3000 / 640) >> 6) & 0x3f));
-                _buffer.Enqueue((byte)((_y * 2294 / 480) & 0x3f));
-                _buffer.Enqueue((byte)(((_y * 2294 / 480) >> 6) & 0x3f));
-                _buffer.Enqueue(0);
-                _buffer.Enqueue(0);
-            }
-        }
-
-        internal void Reset()
-        {
-            _button = false;
-            _x = 0;
-            _y = 0;
-            _buffer.Clear();
-        }
-
-        internal override int Available()
-        {
-            Update();
-            return _buffer.Count;
-        }
-
-        internal override byte Read() => _buffer.TryDequeue(out byte value) ? value : (byte)0;
-    }
-
-    private static readonly Hks0100TouchScreen TouchScreen = new();
-
     private static void CreateDreamcastDevices()
     {
         for (uint bus = 0; bus < MapleDevices.PortCount; bus++)
         {
-            var main = MapleSettings.MainDevices[bus];
-            switch (main)
+            MapleDeviceType main = MapleSettings.MainDevices[bus];
+            if (main == None)
+                continue;
+
+            Create(main, bus, 5);
+            for (uint slot = 0; slot < MapleSettings.ExpansionSlotCount; slot++)
             {
-                case SegaController:
-                case SegaControllerXl:
-                    Create(main, bus, 5);
-                    if (MapleSettings.ExpansionDevices[bus, 0] != None)
-                        Create(MapleSettings.ExpansionDevices[bus, 0], bus, 0);
-                    if (MapleSettings.ExpansionDevices[bus, 1] != None)
-                        Create(MapleSettings.ExpansionDevices[bus, 1], bus, 1);
-                    break;
-                case Keyboard:
-                case Mouse:
-                case MaracasController:
-                case FishingController:
-                case PopnMusicController:
-                case DenshaDeGoController:
-                case Dreameye:
-                case DreamParaParaController:
-                    Create(main, bus, 5);
-                    if (main == FishingController)
-                        Create(PurupuruPack, bus, 4);
-                    break;
-                case LightGun:
-                case TwinStick:
-                case AsciiStick:
-                case RacingController:
-                    Create(main, bus, 5);
-                    if (MapleSettings.ExpansionDevices[bus, 0] != None)
-                        Create(MapleSettings.ExpansionDevices[bus, 0], bus, 0);
-                    break;
-                case None:
-                    break;
-                default:
-                    Trace.TraceWarning($"Invalid device type {(int)main} for port {bus}");
-                    break;
+                MapleDeviceType expansion = MapleSettings.ExpansionDevices[bus, slot];
+                if (expansion != None)
+                    Create(expansion, bus, slot);
             }
-        }
-        if (MapleSettings.Content.GameId == "HDR-0094" && Sh4SerialFifoPort.Instance.GetPipe() != TouchScreen)
-        {
-            TouchScreen.Reset();
-            Sh4SerialFifoPort.Instance.SetPipe(TouchScreen);
         }
     }
 

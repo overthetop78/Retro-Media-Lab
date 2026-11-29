@@ -5,7 +5,6 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>retromedialab.chips</AssemblyName>
-    <DefineConstants>$(DefineConstants);PICO_SUPPORT_ETH;PICO_SUPPORT_IPV4;PICO_SUPPORT_IPV4FRAG;PICO_SUPPORT_ICMP4;PICO_SUPPORT_MCAST;PICO_SUPPORT_TCP;PICO_SUPPORT_UDP;PICO_SUPPORT_CRC</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(YAB_OPTIMIZED_DMA)' == 'true'">
     <DefineConstants>$(DefineConstants);OPTIMIZED_DMA</DefineConstants>

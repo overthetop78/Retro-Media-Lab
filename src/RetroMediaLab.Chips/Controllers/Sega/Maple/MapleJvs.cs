@@ -1,3 +1,4 @@
+using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
 using System.IO;
 using System.Diagnostics;
 using System.Numerics;

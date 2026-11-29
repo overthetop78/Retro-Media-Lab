@@ -468,69 +468,7 @@ internal static unsafe partial class PvrGles
         Check();
     }
 
-    private static readonly uint[] VmuTextureIds = new uint[8];
     private static uint _lightgunTextureId;
-    private static readonly ulong[] VmuLastUpdated = new ulong[8];
-
-    private static void UpdateVmuTexture(int vmuIndex)
-    {
-        PvrGlCache cache = PvrGlCache.Instance;
-        if (VmuTextureIds[vmuIndex] == 0)
-        {
-            VmuTextureIds[vmuIndex] = cache.GenTexture();
-            cache.BindTexture(PvrGl.Texture2D, VmuTextureIds[vmuIndex]);
-            cache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMinFilter, PvrGl.Nearest);
-            cache.TexParameteri(PvrGl.Texture2D, PvrGl.TextureMagFilter, PvrGl.Nearest);
-        }
-        else
-        {
-            cache.BindTexture(PvrGl.Texture2D, VmuTextureIds[vmuIndex]);
-        }
-        fixed (uint* pixels = &PvrOsd.VmuLcdData[vmuIndex, 0])
-            PvrGl.TexImage2D(PvrGl.Texture2D, 0, PvrGl.Rgba, 48, 32, 0, PvrGl.Rgba, PvrGl.UnsignedByte, pixels);
-        VmuLastUpdated[vmuIndex] = PvrOsd.VmuLastChanged[vmuIndex];
-    }
-
-    private static void DrawVmuTexture(int vmuIndex, int width, int height)
-    {
-        float padding = 8f * PvrRuntime.Display.UiScale;
-        float vmuWidth = 96f * PvrRuntime.Display.UiScale;
-        float vmuHeight = 64f * PvrRuntime.Display.UiScale;
-
-        float x = (vmuIndex & 2) != 0 ? width - padding - vmuWidth : padding;
-        float y;
-        if ((vmuIndex & 4) != 0)
-        {
-            y = height - padding - vmuHeight;
-            if ((vmuIndex & 1) != 0)
-                y -= padding + vmuHeight;
-        }
-        else
-        {
-            y = padding;
-            if ((vmuIndex & 1) != 0)
-                y += padding + vmuHeight;
-        }
-        float* color = stackalloc float[4] { 0.75f, 0.75f, 0.75f, 0.75f };
-        if (PvrOsd.VmuLastChanged[vmuIndex] != VmuLastUpdated[vmuIndex] || VmuTextureIds[vmuIndex] == 0)
-            UpdateVmuTexture(vmuIndex);
-
-        float x1 = (x + vmuWidth) * 2 / width - 1;
-        float y1 = -(y + vmuHeight) * 2 / height + 1;
-        x = x * 2 / width - 1;
-        y = -y * 2 / height + 1;
-        float* vertices = stackalloc float[20]
-        {
-            x, y1, 1f, 0f, 0f,
-            x, y, 1f, 0f, 1f,
-            x1, y1, 1f, 1f, 0f,
-            x1, y, 1f, 1f, 1f,
-        };
-        PvrGlCache.Instance.Enable(PvrGl.Blend);
-        PvrGlCache.Instance.BlendFunc(PvrGl.SrcAlpha, PvrGl.OneMinusSrcAlpha);
-        Gl.QuadDrawer!.Draw(VmuTextureIds[vmuIndex], false, false, vertices, color);
-    }
-
     private static void UpdateLightgunTexture()
     {
         if (_lightgunTextureId == 0)
@@ -576,30 +514,20 @@ internal static unsafe partial class PvrGles
         Gl.QuadDrawer!.Draw(_lightgunTextureId, false, false, vertices, color);
     }
 
-    internal static void DrawVmusAndCrosshairs(int width, int height)
+    internal static void DrawCrosshairs(int width, int height)
     {
         width = PvrRuntime.Display.Width;
         height = PvrRuntime.Display.Height;
         PvrGl.Viewport(0, 0, width, height);
         PvrGl.BindFramebuffer(PvrGl.Framebuffer, Gl.Ofbo.OriginalFbo);
-        bool showVmus = PvrConfiguration.FloatVmus;
-        if (Sh4DreamcastRuntime.Platform.IsConsole && showVmus)
-        {
-            for (int i = 0; i < 8; i++)
-                if (PvrOsd.VmuLcdStatus[i])
-                    DrawVmuTexture(i, width, height);
-        }
         for (int i = 0; i < 4; i++)
             if (PvrOsd.CrosshairNeeded(i))
                 DrawGunCrosshair(i, width, height);
         Check();
     }
 
-    internal static void TermVmuLightgun()
+    internal static void TermLightgun()
     {
-        fixed (uint* textures = VmuTextureIds)
-            PvrGlCache.Instance.DeleteTextures(VmuTextureIds.Length, textures);
-        Array.Clear(VmuTextureIds);
         fixed (uint* texture = &_lightgunTextureId)
             PvrGlCache.Instance.DeleteTextures(1, texture);
         _lightgunTextureId = 0;

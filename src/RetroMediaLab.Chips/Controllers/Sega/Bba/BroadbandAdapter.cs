@@ -28,6 +28,14 @@ internal static unsafe partial class BroadbandAdapter
     internal const uint GapsDmaBase = 0x28;
 
     private static Rtl8139State? _device;
+    private static byte[]? _macAddress;
+
+    internal static void ConfigureMacAddress(ReadOnlySpan<byte> address)
+    {
+        if (!address.IsEmpty && (address.Length != 6 || (address[0] & 1) != 0 || !address.ContainsAnyExcept((byte)0)))
+            throw new ArgumentException("A nonzero unicast Ethernet address is required.", nameof(address));
+        _macAddress = address.IsEmpty ? null : address.ToArray();
+    }
     private static readonly object RxLock = new();
     private static readonly Queue<byte[]> RxQueue = new();
     private static bool _rxPending;
@@ -79,7 +87,7 @@ internal static unsafe partial class BroadbandAdapter
 
     private static void Init()
     {
-        _device = Rtl8139Controller.Init(new Rtl8139NicConfig([0x0c, 0x0a, 0x0f, 0x0e, 0, 0]));
+        _device = Rtl8139Controller.Init(new Rtl8139NicConfig(_macAddress ?? [0x0c, 0x0a, 0x0f, 0x0e, 0, 0]));
         Rtl8139Controller.Realize(_device);
         Array.Clear(Registers);
         "GAPSPCI_BRIDGE_2\0"u8.CopyTo(Registers);

@@ -10,7 +10,6 @@ internal sealed unsafe partial class PvrDx9Overlay
     {
         device.AddRef();
         _device = new IDirect3DDevice9(device.NativePointer);
-        Array.Clear(_vmuLastChanged);
     }
 
     internal void Term()
@@ -29,11 +28,6 @@ internal sealed unsafe partial class PvrDx9Overlay
             }
             finally
             {
-                for (int i = 0; i < _vmuTextures.Length; i++)
-                {
-                    _vmuTextures[i]?.Dispose();
-                    _vmuTextures[i] = null;
-                }
             }
         }
     }
@@ -43,6 +37,4 @@ internal sealed unsafe partial class PvrDx9Overlay
 
     private IDirect3DDevice9? _device;
     private IDirect3DTexture9? _xhairTexture;
-    private readonly IDirect3DTexture9?[] _vmuTextures = new IDirect3DTexture9?[8];
-    private readonly ulong[] _vmuLastChanged = new ulong[8];
 }

@@ -7,6 +7,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 internal static class DreamcastDiscDrive
 {
     private static GdRomDisc? _disc;
+    internal static Func<bool>? PrecacheEnabled { private get; set; }
 
     internal static void Init() => GdRomMedia.Init();
 
@@ -44,6 +45,9 @@ internal static class DreamcastDiscDrive
         bool mounted = false;
         try
         {
+            if (PrecacheEnabled?.Invoke() == true)
+                disc.PrecacheAsync().GetAwaiter().GetResult();
+
             GdRomMediaTrack[] tracks = disc.Tracks.Select(track => new GdRomMediaTrack(track.SessionNumber, track.TrackNumber,
                 checked((uint)(track.FirstSector + GdRomDisc.FirstFrameAddress)),
                 checked((uint)(track.FirstSector + track.SectorCount + GdRomDisc.FirstFrameAddress)), track.IsAudio)).ToArray();

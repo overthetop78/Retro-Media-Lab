@@ -8,87 +8,9 @@ namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
 
 internal sealed unsafe partial class PvrDx11Overlay
 {
-    internal void Draw(int width, int height, bool vmu, bool crosshair)
+    internal void Draw(int width, int height, bool crosshair)
     {
         _deviceContext.RSSetScissorRect(new RawRect(0, 0, width, height));
-        if (vmu)
-        {
-            float vmuPadding = 8f * PvrRuntime.Display.UiScale;
-            float vmuHeight = 70f * PvrRuntime.Display.UiScale;
-            float vmuWidth = 48f / 32f * vmuHeight;
-
-            var blendFactor = new Color4(0.75f, 0.75f, 0.75f, 0.75f);
-            _deviceContext.OMSetBlendState(_blendStates.GetState(true, 8, 8), blendFactor, uint.MaxValue);
-
-            uint* data = stackalloc uint[48 * 32];
-            for (int i = 0; i < _vmuTextures.Length; i++)
-            {
-                if (!PvrOsd.VmuLcdStatus[i])
-                {
-                    _vmuTextureViews[i]?.Dispose();
-                    _vmuTextureViews[i] = null;
-                    _vmuTextures[i]?.Dispose();
-                    _vmuTextures[i] = null;
-                    continue;
-                }
-                if (_vmuTextures[i] == null || _vmuLastChanged[i] != PvrOsd.VmuLastChanged[i])
-                {
-                    _vmuTextureViews[i]?.Dispose();
-                    _vmuTextureViews[i] = null;
-                    _vmuTextures[i]?.Dispose();
-                    _vmuTextures[i] = null;
-                    Texture2DDescription desc = default;
-                    desc.Width = 48;
-                    desc.Height = 32;
-                    desc.ArraySize = 1;
-                    desc.SampleDescription.Count = 1;
-                    desc.Usage = ResourceUsage.Default;
-                    desc.BindFlags = BindFlags.ShaderResource;
-                    desc.Format = Format.R8G8B8A8_UNorm;
-                    desc.MipLevels = 1;
-
-                    if (_device.CreateTexture2D(desc, out _vmuTextures[i]).Success)
-                    {
-                        ShaderResourceViewDescription viewDesc = default;
-                        viewDesc.Format = desc.Format;
-                        viewDesc.ViewDimension = ShaderResourceViewDimension.Texture2D;
-                        viewDesc.Texture2D.MipLevels = desc.MipLevels;
-                        _device.CreateShaderResourceView(_vmuTextures[i], viewDesc, out _vmuTextureViews[i]);
-
-                        for (int row = 0; row < 32; row++)
-                            fixed (uint* source = &PvrOsd.VmuLcdData[i, (31 - row) * 48])
-                                Buffer.MemoryCopy(source, data + row * 48, sizeof(uint) * 48, sizeof(uint) * 48);
-                        _deviceContext.UpdateSubresource(_vmuTextures[i], 0, null, (nint)data, 48 * 4, 48 * 4 * 32);
-                        _vmuLastChanged[i] = PvrOsd.VmuLastChanged[i];
-                    }
-                }
-
-                float x;
-                float y;
-                float w = vmuWidth;
-                float h = vmuHeight;
-                if ((i & 2) != 0)
-                    x = width - vmuPadding - vmuWidth;
-                else
-                    x = vmuPadding;
-                if ((i & 4) != 0)
-                {
-                    y = height - vmuPadding - vmuHeight;
-                    if ((i & 1) != 0)
-                        y -= vmuPadding + vmuHeight;
-                }
-                else
-                {
-                    y = vmuPadding;
-                    if ((i & 1) != 0)
-                        y += vmuPadding + vmuHeight;
-                }
-
-                _deviceContext.RSSetViewport(new Viewport(x, y, w, h, 0f, 1f));
-                _quad.Draw(_vmuTextureViews[i], _samplers.GetSampler(false));
-            }
-        }
-
         if (crosshair)
         {
             float* colors = stackalloc float[4];

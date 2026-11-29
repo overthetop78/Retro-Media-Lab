@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>אישור</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>חזור</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>הצגה או הסתרה של נתוני ההדמיה במסך מלא</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>הצגה או הסתרה של מסכי VMU</value></data>
 </root>

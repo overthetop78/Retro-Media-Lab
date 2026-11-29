@@ -1,6 +1,5 @@
 using System.IO;
 using RetroMediaLab.Chips.Controllers.Sega.Bba;
-using RetroMediaLab.Chips.Controllers.Sega.PicoTcp;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.Modem;
@@ -26,16 +25,9 @@ public static class ModemBbaPort
         set => Sh4Configuration.EmulateBba = value;
     }
 
-    public static IModemBbaNetworkService? CreatePicoTcp(Action<bool> setNetworkState, Func<string> gameId)
-    {
-#if PICO_SUPPORT_ETH && PICO_SUPPORT_IPV4 && PICO_SUPPORT_TCP && !PICO_SUPPORT_IPV6 && !PICO_SUPPORT_DNS_CLIENT
-        return PicoTcpService.Create(setNetworkState, gameId, static () => BroadbandAdapterEnabled);
-#else
-        return null;
-#endif
-    }
-
-    public static void ReceiveBroadbandFrame(ReadOnlySpan<byte> frame) => BroadbandAdapter.ReceiveFrame(frame);
+    public static void ReceiveBroadbandFrame(ReadOnlySpan<byte> frame) => TryReceiveBroadbandFrame(frame);
+    public static int TryReceiveBroadbandFrame(ReadOnlySpan<byte> frame) => BroadbandAdapter.ReceiveFrame(frame);
+    public static void ConfigureBroadbandMacAddress(ReadOnlySpan<byte> address) => BroadbandAdapter.ConfigureMacAddress(address);
     public static void ResetBroadbandAdapter(bool hard) => BroadbandAdapter.Reset(hard);
     public static void SerializeBroadbandAdapter(BinaryWriter writer) => BroadbandAdapter.Serialize(writer);
     public static void DeserializeBroadbandAdapter(BinaryReader reader, int version) => BroadbandAdapter.Deserialize(reader, version);

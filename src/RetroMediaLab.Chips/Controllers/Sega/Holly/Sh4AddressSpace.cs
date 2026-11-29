@@ -427,8 +427,20 @@ internal sealed unsafe partial class Sh4AddressSpace
         RecompilerContext.BindNativeAddress(0);
         if (_ramBase != 0)
         {
-            Sh4VirtualMemory.Destroy();
-            _ramBase = 0;
+            try
+            {
+                Sh4VirtualMemory.Destroy();
+            }
+            finally
+            {
+                _ramBase = 0;
+                _recompilerControlBlock = 0;
+                MainRam.Free();
+                PvrMemory.Vram.Free();
+                AicaInterface.RamRegion.Free();
+                PvrElan.Ram = null;
+                Array.Clear(MemoryInformation);
+            }
         }
         else
         {
@@ -454,6 +466,9 @@ internal sealed unsafe partial class Sh4AddressSpace
 
     internal static void UnprotectVram(uint address, uint size)
     {
+        if (VideoRamBuffer == 0)
+            return;
+
         address &= VideoRamMask;
         if (_ramBase != 0)
         {

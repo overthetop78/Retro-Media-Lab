@@ -53,8 +53,13 @@ internal static class AnalogBindingFunctions
         };
         void Add(string label, string device, Func<string, string> source) => choices.Add(new(label,
             group.ToDictionary(item => item.Key, item => InputBindingSyntax.Controller(device, source(item.Key)))));
-        var devices = controllerSource.GetConnectedDevices();
-        for (var i = 0; i < devices.Count; i++)
+        var connectedDevices = controllerSource.GetConnectedDevices();
+        var excludedDevices = connectedDevices
+            .Where(device => (device.SupportedInput & (GameInputKind.Keyboard | GameInputKind.Mouse)) != 0)
+            .Select(device => device.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var devices = connectedDevices.Where(device => !excludedDevices.Contains(device.Id)).ToArray();
+        for (var i = 0; i < devices.Length; i++)
         {
             var device = devices[i];
             var productName = ControllerVisualProfileStore.TryGet(device.Id, out var profile)
@@ -87,7 +92,8 @@ internal static class AnalogBindingFunctions
         if (!choices.Any(choice => Matches(choice, group)) && group.Values.All(row => row.Binding.StartsWith("Controller:", StringComparison.Ordinal)))
         {
             var device = EmulationSdk.InputProcessing.ParseControllerDeviceId(group.Values.First().Binding);
-            if (device is not null && group.Values.All(row => EmulationSdk.InputProcessing.ParseControllerDeviceId(row.Binding) == device))
+            if (device is not null && !excludedDevices.Contains(device)
+                && group.Values.All(row => EmulationSdk.InputProcessing.ParseControllerDeviceId(row.Binding) == device))
                 choices.Add(new(device + " · " + LocExtension.Get("Emulation.Input.Analog.Saved"), group.ToDictionary(item => item.Key, item => item.Value.Binding)));
         }
         return choices;

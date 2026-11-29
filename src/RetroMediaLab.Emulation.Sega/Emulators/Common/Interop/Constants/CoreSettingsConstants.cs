@@ -21,5 +21,7 @@ internal static class CoreSettingsConstants
             [EmulationMachineTab.Keyboard] = ("Emulation.Tab.Keyboard", "\uE765"),
             [EmulationMachineTab.Mouse] = ("Emulation.Tab.Mouse", "\uE962"),
             [EmulationMachineTab.Controllers] = ("Emulation.Tab.Controllers", "\uE7FC"),
+            [EmulationMachineTab.Ethernet] = ("Emulation.Tab.Ethernet", "\uE968"),
+            [EmulationMachineTab.Extensions] = ("Emulation.Tab.Extensions", "\uE74C"),
         };
 }

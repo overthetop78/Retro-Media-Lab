@@ -5,6 +5,7 @@ public static class EmulationShortcutDefaults
     public const string ReleaseMouse = "release-mouse";
     public const string PauseResume = "pause-resume";
     public const string ToggleFullscreen = "toggle-fullscreen";
+    public const string TogglePeripheralScreens = "toggle-peripheral-screens";
     public const string Power = "power";
     public const string SoftReset = "soft-reset";
     public const string HardReset = "hard-reset";
@@ -35,6 +36,7 @@ public static class EmulationShortcutDefaults
         [ReleaseMouse] = "Ctrl+Shift+F12",
         [PauseResume] = "Ctrl+Shift+F2",
         [ToggleFullscreen] = "Ctrl+Shift+F11",
+        [TogglePeripheralScreens] = "Ctrl+Shift+F8",
         [Power] = "Ctrl+Shift+F1",
         [SoftReset] = "Ctrl+Shift+F3",
         [HardReset] = "Ctrl+Shift+F4",

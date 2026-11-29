@@ -13,6 +13,8 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
+    private const string Hks0100ProductId = "HDR-0094";
+    private readonly Hks0100TouchScreen _touchScreen = new();
     internal static readonly DreamcastEmulator Instance = new();
     private const string BiosTitle = "Dreamcast BIOS";
 
@@ -578,6 +580,11 @@ internal sealed partial class DreamcastEmulator
 
             MapleMachine.DestroyDevices();
             MapleMachine.CreateDevices();
+            if (Sh4Machine.Platform.IsConsole && DreamcastSettings.Content.GameId == Hks0100ProductId)
+            {
+                _touchScreen.Reset();
+                Sh4Machine.AttachSerialFifoPeripheral(_touchScreen);
+            }
             if (Sh4Machine.Platform.IsNaomi)
                 DreamcastHost.RequireArcadeDevices().ConfigureEeprom();
 
@@ -693,6 +700,10 @@ internal sealed partial class DreamcastEmulator
             catch (DreamcastException error)
             {
                 Trace.TraceError(error.Message);
+            }
+            finally
+            {
+                Sh4Machine.DetachSerialFifoPeripheral(_touchScreen);
             }
             MapleMachine.DestroyDevices(true);
             DreamcastOptions.Reset();

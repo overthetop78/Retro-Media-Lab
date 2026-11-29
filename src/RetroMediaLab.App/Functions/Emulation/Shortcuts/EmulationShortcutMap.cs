@@ -74,6 +74,7 @@ internal static class EmulationShortcutMap
         Shortcut(EmulationShortcutDefaults.ReleaseMouse, "Emulation.Shortcut.ReleaseMouse"),
         Shortcut(EmulationShortcutDefaults.PauseResume, "Emulation.Shortcut.PauseResume"),
         Shortcut(EmulationShortcutDefaults.ToggleFullscreen, "Emulation.Shortcut.Fullscreen"),
+        Shortcut(EmulationShortcutDefaults.TogglePeripheralScreens, "Emulation.Shortcut.PeripheralScreens"),
         Shortcut(EmulationShortcutDefaults.Power, "Emulation.Shortcut.Power"),
         Shortcut(EmulationShortcutDefaults.SoftReset, "Emulation.Shortcut.SoftReset"),
         Shortcut(EmulationShortcutDefaults.HardReset, "Emulation.Shortcut.HardReset"),

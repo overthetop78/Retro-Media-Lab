@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -22,8 +23,135 @@ internal static class DreamcastHostStorage
         _contentDirectory = contentDirectory;
         _saveDirectory = saveDirectory;
         Sh4Machine.SetUserDataDirectory(saveDirectory);
-        MapleMachine.ConfigureStorage(systemDirectory, contentDirectory);
+        MapleMachine.ConfigureStorage(GetMapleArcadeFlashPath);
         PvrMachineLink.ConfigureAssetStorage(systemDirectory, contentDirectory);
+    }
+
+    private const string VmuA1Suffix = "_vmu_save_A1.bin";
+    internal static string VmuDirectory { get; set; } = string.Empty;
+    internal static bool PerGameVmu { get; set; }
+
+    private static string GetMapleArcadeFlashPath() =>
+        Sh4Machine.GetWritableDataPath(DreamcastSettings.Content.FileName);
+
+    internal static string GetVmuPath(string port, bool save)
+    {
+        string name = "vmu_save_" + port + ".bin";
+        bool perGame = port == "A1" && PerGameVmu;
+        if (perGame)
+        {
+            if (Sh4Machine.Platform.IsConsole && DreamcastSettings.Content.GameId.Length != 0)
+            {
+                const string invalidCharacters = " /\\:*?|<>\"";
+                char[] gameId = DreamcastSettings.Content.GameId.ToCharArray();
+                for (int index = 0; index < gameId.Length; index++)
+                {
+                    if (invalidCharacters.Contains(gameId[index]))
+                        gameId[index] = '_';
+                }
+                name = new string(gameId) + VmuA1Suffix;
+            }
+            else if (DreamcastSettings.Content.Path.Length != 0)
+                return GetMapleArcadeFlashPath() + VmuA1Suffix;
+        }
+
+        if (VmuDirectory.Length != 0)
+        {
+            string configured = Path.Combine(VmuDirectory, name);
+            if (save || File.Exists(configured))
+                return configured;
+        }
+
+        string writable = Sh4Machine.GetWritableDataPath(name);
+        if (save || File.Exists(writable))
+            return writable;
+
+        string readable = Path.Combine(_contentDirectory, name);
+        if (_contentDirectory.Length != 0 && File.Exists(readable))
+            return readable;
+
+        if (perGame && DreamcastSettings.Content.Path.Length != 0)
+        {
+            string legacy = GetMapleArcadeFlashPath() + VmuA1Suffix;
+            if (File.Exists(legacy))
+                return legacy;
+        }
+
+        string legacyConfig = Path.Combine(_systemDirectory, name);
+        return _systemDirectory.Length != 0 && File.Exists(legacyConfig) ? legacyConfig : writable;
+    }
+
+    internal static (FileStream? File, string? PreviousPath) OpenVmu(string port, byte[] contents)
+    {
+        FileStream? file = null;
+        string? previousPath = null;
+        string readPath = GetVmuPath(port, false);
+        bool readOpened = false;
+        using (Stream? input = OpenVmuReadFile(readPath))
+        {
+            if (input is null)
+            {
+                Trace.TraceInformation($"Unable to open VMU file \"{readPath}\", creating new file");
+            }
+            else
+            {
+                readOpened = true;
+                int count = 0;
+                try
+                {
+                    count = input.ReadAtLeast(contents, contents.Length, false);
+                }
+                catch (IOException)
+                {
+                }
+                if (count != contents.Length)
+                    Trace.TraceWarning($"Failed to read the VMU file \"{readPath}\" from disk");
+            }
+        }
+        string writePath = GetVmuPath(port, true);
+        try
+        {
+            file = new FileStream(writePath, FileMode.Open, FileAccess.ReadWrite);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                file = new FileStream(writePath, FileMode.Create, FileAccess.ReadWrite);
+            }
+            catch (Exception createError) when (createError is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceError($"Failed to create VMU save file \"{writePath}\"");
+            }
+            if (file is not null && readOpened)
+                previousPath = readPath;
+        }
+
+        return (file, previousPath);
+    }
+
+    private static Stream? OpenVmuReadFile(string path)
+    {
+        try
+        {
+            return File.OpenRead(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    internal static void RemoveVmuFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning(exception.Message);
+        }
     }
 
     internal static FileInfo GetFileInfo(string path)

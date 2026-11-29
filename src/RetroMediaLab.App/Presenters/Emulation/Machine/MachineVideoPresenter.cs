@@ -15,6 +15,10 @@ internal sealed class MachineVideoPresenter : IDisposable
     private EmulationMachinePresentation _view;
     private readonly Func<EmulationVideoRenderer, IEmulationVideoSurface> _createSurface;
     private FrameworkElement _displayHost;
+    private readonly PeripheralScreenOverlay _peripheralScreens = new();
+    private Size _peripheralVideoSize = Size.Empty;
+    private bool _layoutHasPeripheralScreens;
+    private bool _showPeripheralScreens = true;
     private IEmulatedMachine _machine;
     private IEmulationVideoSurface _surface;
     private EmulationVideoProcessingConfiguration _videoProcessing;
@@ -156,6 +160,7 @@ internal sealed class MachineVideoPresenter : IDisposable
     internal void SetMachine(IEmulatedMachine machine)
     {
         if (ReferenceEquals(_machine, machine)) return;
+        _peripheralScreens.Hide();
         _machine.Video.FrameReady -= VideoFrameReady;
         lock (_fieldGate) _fields.Reset();
         _machine = machine;
@@ -244,8 +249,21 @@ internal sealed class MachineVideoPresenter : IDisposable
         var (width, height) = EmulationVideoProcessingConfigurationFunctions.AspectRatioDimensions(
             EmulationVideoProcessingConfigurationFunctions.EffectiveAspectRatio(_videoProcessing));
         var screenAspect = height > 0 ? (double)width / height : imageAspect;
+        double availableWidth = _displayHost.ActualWidth;
+        double availableHeight = _displayHost.ActualHeight;
         var (screen, image) = EmulationVideoLayoutFunctions.FitDisplay(
-            _displayHost.ActualWidth, _displayHost.ActualHeight, screenAspect, imageAspect);
+            availableWidth, availableHeight, screenAspect, imageAspect);
+        _layoutHasPeripheralScreens = HasVisiblePeripheralScreens;
+        if (_layoutHasPeripheralScreens && !image.IsEmpty
+            && (availableWidth - image.Width) / 2 < PeripheralScreenLayout.MinimumSideMargin
+            && (availableHeight - image.Height) / 2 < PeripheralScreenLayout.MinimumVerticalMargin)
+        {
+            double margin = Math.Min(PeripheralScreenLayout.PreferredSideMargin, availableWidth * 0.15);
+            (screen, image) = EmulationVideoLayoutFunctions.FitDisplay(
+                availableWidth - 2 * margin, availableHeight, screenAspect, imageAspect);
+        }
+        _peripheralVideoSize = image;
+        UpdatePeripheralScreens();
         var resized = false;
         if (!image.IsEmpty)
         {
@@ -291,6 +309,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         try
         {
             EmulationVideoCleanupFunctions.RunAll(
+                _peripheralScreens.Dispose,
                 () => _machine.Video.FrameReady -= VideoFrameReady,
                 () => _displayHost.SizeChanged -= DisplayHostSizeChanged,
                 () => _view.VideoHost.IsVisibleChanged -= VideoHostVisibilityChanged,
@@ -354,7 +373,8 @@ internal sealed class MachineVideoPresenter : IDisposable
         }
         if (!enabled)
         {
-            _surface.SuspendPresentation();
+            try { _peripheralScreens.Hide(); }
+            finally { _surface.SuspendPresentation(); }
         }
         else RequestCurrentFrame();
     }
@@ -560,7 +580,27 @@ internal sealed class MachineVideoPresenter : IDisposable
     private void FrameCompleted(VideoFrame frame)
     {
         if (_disposed) return;
+        if (_layoutHasPeripheralScreens != HasVisiblePeripheralScreens)
+            FitScreenToLatestFrame();
+        UpdatePeripheralScreens();
         FramePresented?.Invoke(this, frame);
+    }
+
+    private bool HasVisiblePeripheralScreens => _showPeripheralScreens && _machine.Video.PeripheralScreens.Count != 0;
+
+    internal void TogglePeripheralScreens()
+    {
+        if (_disposed || _machine.Video.PeripheralScreens.Count == 0)
+            return;
+        _showPeripheralScreens = !_showPeripheralScreens;
+        FitScreenToLatestFrame();
+        UpdatePeripheralScreens();
+    }
+
+    private void UpdatePeripheralScreens()
+    {
+        if (_presentationEnabled)
+            _peripheralScreens.Update(_displayHost, _peripheralVideoSize, _showPeripheralScreens ? _machine.Video.PeripheralScreens : []);
     }
 
     internal static double FrameAspectRatio(VideoFrame frame) => frame.AspectRatio > 0 && float.IsFinite(frame.AspectRatio) ? frame.AspectRatio : frame.Width / (double)frame.ImageHeight;

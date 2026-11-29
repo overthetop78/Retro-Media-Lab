@@ -18,6 +18,7 @@ public static class PvrMachineLink
     public static void CancelEmulationWait() => PvrRenderer.CancelEmulationWait();
     public static bool SingleFrame(bool enabled) => PvrRenderer.SingleFrame(enabled);
     public static void SetBorderColor(uint color) => PvrRegisters.VO_BORDER_COL.full = color;
+    public static void SampleLightGunPosition(int x, int y) => PvrScanGenerator.ReadLightgunPosition(x, y);
 
     public static void ConfigureAssetStorage(string systemDirectory, string contentDirectory) =>
         PvrRuntime.ConfigureAssetStorage(systemDirectory, contentDirectory);

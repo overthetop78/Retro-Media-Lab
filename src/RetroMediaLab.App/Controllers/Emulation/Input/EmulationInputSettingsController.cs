@@ -169,6 +169,8 @@ internal sealed class EmulationInputSettingsController
                 {
                     EmulationControllerCategory.None => "Emulation.Controller.None",
                     EmulationControllerCategory.Gamepad => "Controllers.Enum.Gamepad",
+                    EmulationControllerCategory.Keyboard => "Emulation.Tab.Keyboard",
+                    EmulationControllerCategory.Mouse => "Emulation.Tab.Mouse",
                     _ => "Emulation.Controller.Category." + group.Key
                 }), group.Select(choice => choice.Choice).ToArray())).ToArray();
             editor.Type.ItemsSource = categories;

@@ -25,6 +25,8 @@ public sealed class GdRomDisc : IDisposable
 
     public IReadOnlyList<OpticalDiscTrack> Tracks => _session.Tracks;
 
+    public Task PrecacheAsync(CancellationToken cancellationToken = default) => _session.PrecacheAsync(cancellationToken);
+
     public static async Task<GdRomDisc> OpenAsync(string path, CancellationToken cancellationToken = default)
     {
         var session = await OpticalDiscSession.OpenAsync(path, cancellationToken).ConfigureAwait(false);

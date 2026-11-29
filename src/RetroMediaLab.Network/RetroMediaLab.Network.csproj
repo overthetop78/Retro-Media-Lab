@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);PICO_SUPPORT_ETH;PICO_SUPPORT_IPV4;PICO_SUPPORT_IPV4FRAG;PICO_SUPPORT_ICMP4;PICO_SUPPORT_MCAST;PICO_SUPPORT_TCP;PICO_SUPPORT_UDP;PICO_SUPPORT_CRC</DefineConstants>
+    <AssemblyName>retromedialab.network</AssemblyName>
+  </PropertyGroup>
+</Project>

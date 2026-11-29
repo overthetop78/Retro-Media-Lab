@@ -47,6 +47,11 @@
     </ItemGroup>
   </Target>
   <ItemGroup>
-    <ProjectReference Include="..\RetroMediaLab.Chips\RetroMediaLab.Chips.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\RetroMediaLab.Chips\RetroMediaLab.Chips.csproj">
+      <PrivateAssets Condition="'$(PackEmulationSdk)' == 'true'">all</PrivateAssets>
+    </ProjectReference>
+    <ProjectReference Include="..\RetroMediaLab.Network\RetroMediaLab.Network.csproj">
+      <PrivateAssets Condition="'$(PackEmulationSdk)' == 'true'">all</PrivateAssets>
+    </ProjectReference>
   </ItemGroup>
 </Project>

@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>Xác nhận</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>Về đi.</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Bật/ tắt số liệu mô phỏng toàn màn hình</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>Hiện hoặc ẩn màn hình VMU</value></data>
 </root>

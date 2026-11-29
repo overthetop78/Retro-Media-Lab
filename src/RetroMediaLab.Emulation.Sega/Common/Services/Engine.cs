@@ -4,6 +4,8 @@ using CommonCoreHostFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.Co
 using System.IO;
 using RetroMediaLab.Emulation.Sega.Modules;
 
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
 namespace RetroMediaLab.Emulation.Sega.Common.Services;
 
 internal sealed class Engine
@@ -87,6 +89,11 @@ internal sealed class Engine
                 || model.SupportsSegaCardSlot || model.SupportsCompactDiscDrive,
             _ => item.Value
         }));
+        if (InputSettingsFunctions.UsesDreamcastMapleInput(current))
+        {
+            tabs[EmulationMachineTab.Keyboard] = InputSettingsFunctions.HasMaplePeripheral(current, PeripheralCategory.SegaDreamcastKeyboard);
+            tabs[EmulationMachineTab.Mouse] = InputSettingsFunctions.HasMaplePeripheral(current, PeripheralCategory.SegaDreamcastMouse);
+        }
         EmulationMachineSettings result = new EmulationMachineSettings(model.Id, new EmulationSettingsVisibility(tabs), blocks);
         if (SelectedAdapter(current)?.SupportsVideoSettings == false && !result.Blocks.Any(block => block.Tab == EmulationMachineTab.Video))
         {
@@ -234,7 +241,7 @@ internal sealed class Engine
         if (configuration is not MachineConfiguration sega)
             return ValueTask.FromException(new ArgumentException(nameof(configuration)));
         ConfigurationValidationFunctions.ValidateForSave(sega);
-        return new ValueTask(_store.SaveAsync(sega, cancellationToken));
+        return new ValueTask(_store.SaveAsync(DreamcastNetworkIdentity.ForPersistence(sega), cancellationToken));
     }
 
     public ValueTask DeleteConfigurationAsync(Guid configurationId, CancellationToken cancellationToken = default)

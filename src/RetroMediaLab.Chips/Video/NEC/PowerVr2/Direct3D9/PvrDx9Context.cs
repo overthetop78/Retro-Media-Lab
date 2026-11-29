@@ -217,7 +217,7 @@ internal sealed partial class PvrDx9Context
                 try
                 {
                     if (_overlayOnly)
-                        _overlay.Draw((uint)PvrRuntime.Display.Width, (uint)PvrRuntime.Display.Height, PvrConfiguration.FloatVmus, true);
+                        _overlay.Draw((uint)PvrRuntime.Display.Width, (uint)PvrRuntime.Display.Height, true);
                     if (drawData != 0)
                         PvrHostOverlay.Direct3D9?.RenderDrawData(drawData);
                 }

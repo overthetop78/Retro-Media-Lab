@@ -10,7 +10,6 @@ internal sealed unsafe partial class PvrDx11Overlay
         _deviceContext = deviceContext;
         _samplers = samplers;
         _quad.Init(device, deviceContext, shaders);
-        Array.Clear(_vmuLastChanged);
     }
 
     internal void Term()
@@ -23,16 +22,6 @@ internal sealed unsafe partial class PvrDx11Overlay
             _xhairTextureView = null;
             _xhairTexture?.Dispose();
             _xhairTexture = null;
-            for (int i = 0; i < _vmuTextureViews.Length; i++)
-            {
-                _vmuTextureViews[i]?.Dispose();
-                _vmuTextureViews[i] = null;
-            }
-            for (int i = 0; i < _vmuTextures.Length; i++)
-            {
-                _vmuTextures[i]?.Dispose();
-                _vmuTextures[i] = null;
-            }
         }
         finally
         {
@@ -46,9 +35,6 @@ internal sealed unsafe partial class PvrDx11Overlay
     private ID3D11DeviceContext _deviceContext = null!;
     private ID3D11Texture2D? _xhairTexture;
     private ID3D11ShaderResourceView? _xhairTextureView;
-    private readonly ID3D11Texture2D?[] _vmuTextures = new ID3D11Texture2D?[8];
-    private readonly ID3D11ShaderResourceView?[] _vmuTextureViews = new ID3D11ShaderResourceView?[8];
-    private readonly ulong[] _vmuLastChanged = new ulong[8];
     private readonly PvrDx11Quad _quad = new();
     private PvrDx11Samplers _samplers = null!;
     private readonly PvrDx11BlendStates _blendStates = new();

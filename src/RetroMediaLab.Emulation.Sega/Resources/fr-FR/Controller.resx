@@ -18,7 +18,7 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastKeyboard"><value>Clavier Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastLightGun"><value>Le pistolet à lumière Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastFishingController"><value>Contrôleur de pêche Dreamcast</value></data>
-  <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Bâton d'arcade Dreamcast</value></data>
-  <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Bâton jumeau Dreamcast</value></data>
+  <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Joystick Dreamcast</value></data>
+  <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Double joystick Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Maracas de Dreamcast</value></data>
 </root>

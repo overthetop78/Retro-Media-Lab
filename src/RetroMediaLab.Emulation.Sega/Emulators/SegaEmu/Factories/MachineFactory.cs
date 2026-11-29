@@ -2,8 +2,10 @@ using System.IO;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
+using RetroMediaLab.Network;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 
@@ -19,8 +21,47 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
             Fields = block.Fields.Select(field => field.Id == PointerConstants.PortKey(0) || field.Id == PointerConstants.PortKey(1)
                 ? field with { ControllerPortNumber = field.Id == PointerConstants.PortKey(0) ? 1 : 2,
                     AppliesToControllerIds = PointerConstants.ControllerIds, AutomaticValue = PointerConstants.Automatic }
-                : field).ToArray()
-        }).Concat(configuration.Model == ModelConstants.Sf7000 ? [DescribeSf7000Printer(configuration)] : []).ToArray();
+                : OptionConstants.HasDreamcastNetworkHelp(field.Id)
+                    ? field with { DetailedExplanationResourceKey = field.ExplanationResourceKey, ExplanationResourceKey = null }
+                : field.Id == OptionConstants.DcNetInterfaceKey
+                    ? field with { Choices = field.Choices?.Select(choice => choice.Id.Length == 0
+                        ? choice with { DisplayResourceKey = "Emulation.Controller.Automatic", InvariantDisplayValue = null }
+                        : choice).ToArray() }
+                : OptionConstants.PlaceDreamcastExpansion(field)).ToArray()
+        }).Select(block => configuration.Model == ModelConstants.Dreamcast && block.Tab == EmulationMachineTab.Ethernet
+            ? block with { Fields = [.. block.Fields,
+                new(OptionConstants.DcNetServerKey, block.Tab, block.Id, "DCNet",
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DcNetServerKey),
+                    RequiresRestart: true),
+                new(OptionConstants.DreamcastMacAddressKey, block.Tab, block.Id, DreamcastNetworkIdentity.MacLabel,
+                    EmulationSettingsEditor.Text, DreamcastNetworkIdentity.Resolve(configuration),
+                    RequiresRestart: true),
+                new(OptionConstants.DreamcastEthernetSwitchKey, block.Tab, block.Id, "Emulation.Network.Value.Switch",
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastEthernetSwitchKey),
+                    RequiresRestart: true),
+                new(OptionConstants.DreamcastBridgeAdapterKey, block.Tab, block.Id, OptionConstants.BridgeLabel,
+                    EmulationSettingsEditor.Selection, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastBridgeAdapterKey) ?? string.Empty,
+                    Choices: [new(string.Empty, "Emulation.Value.Disabled"), .. EmulationNetworks.ListBridgeAdapters()
+                        .Select(adapter => new EmulationSettingsChoice(adapter.Id, string.Empty, adapter.Name))],
+                    RequiresRestart: true),
+                new(OptionConstants.DreamcastDhcpServerKey, block.Tab, block.Id, OptionConstants.DhcpServerLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDhcpServerKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastDhcpFirstKey, block.Tab, block.Id, OptionConstants.DhcpFirstLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDhcpFirstKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastDhcpLastKey, block.Tab, block.Id, OptionConstants.DhcpLastLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDhcpLastKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastDnsServerKey, block.Tab, block.Id, OptionConstants.DnsServerLabel,
+                    EmulationSettingsEditor.IPv4, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastDnsServerKey), RequiresRestart: true),
+                new(OptionConstants.DreamcastGatewayKey, block.Tab, block.Id, "Emulation.Network.Value.Gateway",
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastGatewayKey), RequiresRestart: true),
+                new EmulationSettingsField(OptionConstants.DreamcastNatForwardsKey, block.Tab, block.Id, OptionConstants.NatForwardsLabel,
+                    EmulationSettingsEditor.Text, configuration.Options?.GetValueOrDefault(OptionConstants.DreamcastNatForwardsKey),
+                    DetailedExplanationResourceKey: OptionConstants.NatForwardsSyntax, RequiresRestart: true) { IsMultiline = true }] }
+            : block)
+        .Concat(configuration.Model == ModelConstants.Sf7000 ? [DescribeSf7000Printer(configuration)] : []).ToArray();
+
+    public override Task<MachineConfiguration> PrepareRuntimeConfigurationAsync(MachineConfiguration configuration, string conversionDirectory) =>
+        base.PrepareRuntimeConfigurationAsync(DreamcastNetworkIdentity.ForPersistence(configuration), conversionDirectory);
 
     private static EmulationSettingsBlock DescribeSf7000Printer(MachineConfiguration configuration)
     {

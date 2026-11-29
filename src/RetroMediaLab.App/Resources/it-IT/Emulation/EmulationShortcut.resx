@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>Conferma</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>Torna indietro</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Mostra o nascondi le statistiche di emulazione a schermo intero</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>Mostra o nascondi gli schermi VMU</value></data>
 </root>

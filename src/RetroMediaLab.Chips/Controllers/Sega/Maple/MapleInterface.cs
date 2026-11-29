@@ -113,6 +113,7 @@ internal static unsafe partial class MapleInterface
     }
 
     private static readonly uint[] LastKeys = new uint[MapleDevices.PortCount];
+    internal const int DmaOutputWordCount = 1024 / sizeof(uint);
     private static readonly uint[] InputBuffer = new uint[1024 / sizeof(uint)];
 
     private static void DoDma()
@@ -147,7 +148,7 @@ internal static unsafe partial class MapleInterface
         uint transferOut = 0;
         uint transferIn = 0;
         bool last = false;
-        uint* output = stackalloc uint[1024 / sizeof(uint)];
+        uint* output = stackalloc uint[DmaOutputWordCount];
         while (!last)
         {
             uint header1 = Sh4DreamcastRuntime.AddressSpace.Read32WithoutMmu(address);

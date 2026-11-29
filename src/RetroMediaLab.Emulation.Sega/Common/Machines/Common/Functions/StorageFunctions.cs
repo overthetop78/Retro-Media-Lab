@@ -4,7 +4,17 @@ internal static class StorageSettingsFunctions
 {
     internal static bool IsMegaCdDriveField(string id) =>
         id is "segaemu_system_bram" or "segaemu_cart_bram" or "segaemu_cart_size"
-            or "segaemu_cd_latency" or "segaemu_cd_precache";
+            or "segaemu_cd_latency" or Emulators.SegaEmu.Constants.OptionConstants.CdPrecacheKey;
+
+    private static bool IsSegaEmuDreamcast(MachineConfiguration configuration) =>
+        configuration.Model == ModelConstants.Dreamcast
+        && configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id;
+
+    private static IReadOnlyList<EmulationSettingsField> OpticalDriveFields(MachineConfiguration configuration) =>
+        IsSegaEmuDreamcast(configuration)
+            ? new Engine().Adapter(configuration).GetMachineSettingsBlocks(configuration).SelectMany(block => block.Fields)
+                .Where(field => field.Id == Emulators.SegaEmu.Constants.OptionConstants.CdPrecacheKey).ToArray()
+            : MegaCdDriveFields(configuration);
 
     private static IReadOnlyList<EmulationSettingsField> MegaCdDriveFields(MachineConfiguration configuration)
     {
@@ -102,15 +112,21 @@ internal static class StorageSettingsFunctions
                 ConfigurationOptionResourceKey: supportsGlasses ? SettingsDescriptionFunctionsConstants.ResourceMasterSystemThreeDGlasses : null,
                 ConfigurationOptionDetailedResourceKey: supportsGlasses ? SettingsDescriptionFunctionsConstants.ResourceMasterSystemThreeDGlassesHelp : null));
         IReadOnlyList<string> opticalExtensions = contentExtensions.Where(StorageSettingsFunctionsConstants.OpticalExtensions.Contains).ToArray();
-        var driveFields = MegaCdDriveFields(configuration);
+        bool segaEmuDreamcast = IsSegaEmuDreamcast(configuration);
+        if (segaEmuDreamcast)
+            opticalExtensions = StorageSettingsFunctionsConstants.DreamcastDiscExtensions.ToArray();
+        var driveFields = OpticalDriveFields(configuration);
+        IReadOnlyList<EmulationSettingsBlock> driveBlocks = segaEmuDreamcast && driveFields.Count > 0
+            ? [new("disc", EmulationMachineTab.Storage, StorageSettingsFunctionsConstants.GdRomDriveLabel, driveFields)]
+            : MegaCdDriveBlocks(driveFields);
         if (model.SupportsCompactDiscDrive || megaCdEnabled)
             devices.Add(new EmulationMediaDevice(EmulationMediaSlot.Cd0, EmulationMediaType.CompactDisc,
-                opticalExtensions, RequiresMachineRecreation: true,
-                DisplayLabel: StorageSettingsFunctionsConstants.CompactDiscDriveLabel,
+                opticalExtensions, RequiresMachineRecreation: !segaEmuDreamcast,
+                DisplayLabel: segaEmuDreamcast ? StorageSettingsFunctionsConstants.GdRomDriveLabel : StorageSettingsFunctionsConstants.CompactDiscDriveLabel,
                 IsPermanent: model.HasBuiltInCompactDiscDrive,
                 ConfigurationKind: driveFields.Count > 0 ? EmulationStorageConfigurationKind.CompactDiscDrive : EmulationStorageConfigurationKind.None,
                 ConfigurationFields: driveFields,
-                ConfigurationBlocks: MegaCdDriveBlocks(driveFields)));
+                ConfigurationBlocks: driveBlocks));
         var configuredFloppies = Math.Clamp(OptionInt(options, StorageSettingsFunctionsConstants.FloppyDriveCountOption, model.BuiltInFloppyDriveCount), model.BuiltInFloppyDriveCount, model.MaximumFloppyDriveCount);
         var configured = devices.Where(device => device.Slot.Category switch
         {
@@ -149,7 +165,7 @@ internal static class StorageSettingsFunctions
             && ModelConstants.IsMegaDriveFamily(model.Id) && cartridge?.Options is { } stackValues
             && CartridgeStackFunctions.Apply(configuration, stackValues, options);
         if ((settings.DeviceSettings ?? []).FirstOrDefault(item => item.Slot == EmulationMediaSlot.Cd0)?.CompactDisc?.Options is { } driveOptions)
-            foreach (var field in MegaCdDriveFields(configuration with { Options = options }))
+            foreach (var field in OpticalDriveFields(configuration with { Options = options }))
                 if (driveOptions.TryGetValue(field.Id, out string? value)
                     && field.Choices?.Any(choice => choice.Id == value) == true)
                     options[field.Id] = value;

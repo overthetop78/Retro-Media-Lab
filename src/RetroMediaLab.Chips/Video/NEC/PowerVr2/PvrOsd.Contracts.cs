@@ -23,9 +23,4 @@ internal static unsafe partial class PvrOsd
         return true;
     }
 
-    internal static void BlankVmus()
-    {
-        Array.Clear(VmuLcdData);
-        Array.Clear(VmuLastChanged);
-    }
 }

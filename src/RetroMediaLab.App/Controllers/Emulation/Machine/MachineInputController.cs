@@ -337,7 +337,7 @@ internal sealed class MachineInputController : IDisposable
     private void KeyDown(object sender, KeyEventArgs args)
     {
         var source = args.Key == Key.System ? args.SystemKey : args.Key;
-        args.Handled = HandleKeyDown(source, Keyboard.Modifiers, args.Timestamp, args.IsRepeat);
+        args.Handled = HandleKeyDown(source, RetroMediaLab.App.Services.Input.Keyboard.ForegroundKeyboardShortcutGuard.ModifiersForKeyDown(source), args.Timestamp, args.IsRepeat);
     }
 
     private void KeyUp(object sender, KeyEventArgs args)
@@ -688,7 +688,8 @@ internal sealed class MachineInputController : IDisposable
         {
             case WindowsInputMessages.KeyDown:
             case WindowsInputMessages.SystemKeyDown:
-                handled = HandleKeyDown(KeyInterop.KeyFromVirtualKey(unchecked((int)wParam.ToInt64())), Keyboard.Modifiers,
+                var key = KeyInterop.KeyFromVirtualKey(unchecked((int)wParam.ToInt64()));
+                handled = HandleKeyDown(key, RetroMediaLab.App.Services.Input.Keyboard.ForegroundKeyboardShortcutGuard.ModifiersForKeyDown(key),
                     GetMessageTime(), (lParam.ToInt64() & WindowsInputMessages.KeyWasDownMask) != 0);
                 break;
             case WindowsInputMessages.KeyUp:

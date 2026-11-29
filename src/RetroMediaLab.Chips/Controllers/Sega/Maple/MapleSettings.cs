@@ -15,7 +15,6 @@ internal static class MapleSettings
 
     internal sealed class InputSettings
     {
-        internal DreamcastKeyboardLayout KeyboardLanguage { get; set; } = DreamcastKeyboardLayout.Us;
         internal bool LightGunGame { get; set; }
         internal bool KeyboardGame { get; set; }
         internal bool MouseGame { get; set; }
@@ -25,32 +24,13 @@ internal static class MapleSettings
     internal static bool ActAsServer { get; set; }
     internal static bool GgpoEnabled => Sh4Configuration.RollbackEnabled;
     internal static int MultiboardSlaves { get; set; } = 1;
-    internal static MapleDeviceType[] MainDevices { get; } = [SegaController, None, None, None];
+    internal const int ExpansionSlotCount = 5;
+    internal static MapleDeviceType[] MainDevices { get; } = [None, None, None, None];
     internal static MapleDeviceType[,] ExpansionDevices { get; } =
     {
-        { SegaVmu, SegaVmu },
-        { None, None },
-        { None, None },
-        { None, None }
+        { None, None, None, None, None },
+        { None, None, None, None, None },
+        { None, None, None, None, None },
+        { None, None, None, None, None }
     };
-}
-
-internal enum DreamcastKeyboardLayout
-{
-    Jp = 1,
-    Us,
-    Uk,
-    Ge,
-    Fr,
-    It,
-    Sp,
-    Sw,
-    Ch,
-    Nl,
-    Pt,
-    Latam,
-    FrCa,
-    Ru,
-    Cn,
-    Ko
 }

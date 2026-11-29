@@ -130,6 +130,10 @@ public static class EmulationControllerVisualIds
     public const string SegaSaturnVirtuaStickHss0104 = "sega-saturn-virtua-stick-hss0104";
     public const string SegaSaturnVirtuaStickHss0136 = "sega-saturn-virtua-stick-hss0136";
     public const string Dreamcast = "dreamcast";
+    public const string DreamcastKeyboard = "dreamcast-keyboard";
+    public const string DreamcastMouse = "dreamcast-mouse";
+    public const string DreamcastArcadeStick = "dreamcast-arcade-stick";
+    public const string DreamcastTwinStick = "dreamcast-twin-stick";
     public const string FlightStick = "flight-stick";
     public const string RacingWheel = "racing-wheel";
     public const string SnkNeoGeoArcadeStick = "snk-neo-geo-arcade-stick";

@@ -91,6 +91,10 @@ internal static class ControllerArtworkFileNames
     internal const string CompetitionPro5000 = "competition-pro-5000.png";
     internal const string CompetitionProCd32 = "competition-pro-cd32.png";
     internal const string Dreamcast = "dreamcast.png";
+    internal const string DreamcastKeyboard = "dreamcast-keyboard.png";
+    internal const string DreamcastMouse = "dreamcast-mouse.png";
+    internal const string DreamcastArcadeStick = "dreamcast-arcade-stick.png";
+    internal const string DreamcastTwinStick = "dreamcast-twin-stick.png";
     internal const string FamicomControllerI = "famicom-controller-i.png";
     internal const string FlightStick = "flight-stick.png";
     internal const string GameGearControls = "game-gear-controls.png";

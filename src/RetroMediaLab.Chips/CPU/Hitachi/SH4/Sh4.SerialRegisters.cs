@@ -499,7 +499,7 @@ internal sealed partial class Sh4SerialFifoPort
             }
         }
 
-        internal override void Write(byte data)
+        public override void Write(byte data)
         {
             if (!Sh4Configuration.SerialConsole)
                 return;
@@ -509,7 +509,7 @@ internal sealed partial class Sh4SerialFifoPort
                 WriteDescriptor(_tty, ref data, 1);
         }
 
-        internal override int Available()
+        public override int Available()
         {
             int count = 0;
             if ((OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) && Sh4Configuration.SerialConsole && _tty != 1)
@@ -520,7 +520,7 @@ internal sealed partial class Sh4SerialFifoPort
             return count;
         }
 
-        internal override byte Read()
+        public override byte Read()
         {
             byte data = 0;
             if (_tty != 1)

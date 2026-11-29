@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Net.Http;
 using RetroMediaLab.Emulation;
+using RetroMediaLab.Emulation.Services;
 using RetroMediaLab.App.Services.Logging;
 
 namespace RetroMediaLab.App.Services.Emulation;
@@ -44,8 +45,7 @@ internal static class EmulationModuleRegistry
             context = $"Loading emulation module '{manifest.Id}' version {manifest.ModuleVersion} from '{path}'";
             if (modules.ContainsKey(manifest.Id))
                 throw new InvalidDataException($"An emulation module with id '{manifest.Id}' is already loaded.");
-            var loadContext = new EmulationModuleLoadContext(path);
-            var assembly = loadContext.LoadEntryAssembly();
+            var assembly = EmulationModuleLoadContext.LoadEntryAssembly(path);
             var factories = FactoryTypes(assembly, diagnostic).ToArray();
             if (factories.Length != 1)
                 throw new InvalidDataException($"Module '{manifest.Id}' must expose exactly one public factory; found {factories.Length}.");

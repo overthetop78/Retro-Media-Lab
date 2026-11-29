@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>Підтвердження</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>Повернутися</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Показати або приховати статистику емуляції в повноекранному режимі</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>Показати або приховати екрани VMU</value></data>
 </root>

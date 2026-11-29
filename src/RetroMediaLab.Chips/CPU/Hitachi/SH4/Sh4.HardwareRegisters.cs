@@ -296,19 +296,19 @@ internal static unsafe class Sh4HardwareRegisterMemory
         *(T*)(array + (address & ~((uint)sizeof(T) - 1))) = data;
 }
 
-internal class Sh4SerialPipe
+public class Sh4SerialPipe
 {
-    internal virtual void Write(byte data)
+    public virtual void Write(byte data)
     {
     }
 
-    internal virtual void SendBreak()
+    public virtual void SendBreak()
     {
     }
 
-    internal virtual int Available() => 0;
+    public virtual int Available() => 0;
 
-    internal virtual byte Read() => 0;
+    public virtual byte Read() => 0;
 }
 
 internal abstract class Sh4SerialPort

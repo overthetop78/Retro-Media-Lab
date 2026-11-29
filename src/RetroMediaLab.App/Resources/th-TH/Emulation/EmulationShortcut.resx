@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>ยืนยัน</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>กลับไป</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>เปิด/ ปิด สถิติการจําลองเต็มจอ</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>แสดงหรือซ่อนหน้าจอ VMU</value></data>
 </root>

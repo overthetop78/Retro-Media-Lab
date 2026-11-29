@@ -11,5 +11,7 @@ public enum EmulationControllerCategory
     RacingSimulation,
     DanceSimulation,
     SingingSimulation,
-    OtherSimulation
+    OtherSimulation,
+    Keyboard,
+    Mouse
 }

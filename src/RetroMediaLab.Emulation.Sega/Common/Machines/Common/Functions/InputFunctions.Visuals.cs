@@ -21,6 +21,10 @@ internal static partial class InputSettingsFunctions
                 [EmulationControllerVisualIds.SegaSaturnVirtuaStickHss0104,
                     EmulationControllerVisualIds.SegaSaturnVirtuaStickHss0136],
             PeripheralCategory.SegaDreamcastController => [EmulationControllerVisualIds.Dreamcast],
+            PeripheralCategory.SegaDreamcastKeyboard => [EmulationControllerVisualIds.DreamcastKeyboard],
+            PeripheralCategory.SegaDreamcastMouse => [EmulationControllerVisualIds.DreamcastMouse],
+            PeripheralCategory.SegaDreamcastArcadeStick => [EmulationControllerVisualIds.DreamcastArcadeStick],
+            PeripheralCategory.SegaDreamcastTwinStick => [EmulationControllerVisualIds.DreamcastTwinStick],
             PeripheralCategory.SegaArcadePowerStick => [EmulationControllerVisualIds.SegaArcadePowerStick3],
             PeripheralCategory.SegaArcadePowerStickSixButton => [EmulationControllerVisualIds.SegaArcadePowerStick6],
             PeripheralCategory.SegaHandleController or PeripheralCategory.SegaSaturnMissionStick =>
@@ -44,6 +48,10 @@ internal static partial class InputSettingsFunctions
             PeripheralCategory.SegaSaturnThreeDControlPad => EmulationControllerVisualIds.Saturn3D,
             PeripheralCategory.SegaSaturnVirtuaStick => EmulationControllerVisualIds.SegaSaturnVirtuaStickHss0104,
             PeripheralCategory.SegaDreamcastController => EmulationControllerVisualIds.Dreamcast,
+            PeripheralCategory.SegaDreamcastKeyboard => EmulationControllerVisualIds.DreamcastKeyboard,
+            PeripheralCategory.SegaDreamcastMouse => EmulationControllerVisualIds.DreamcastMouse,
+            PeripheralCategory.SegaDreamcastArcadeStick => EmulationControllerVisualIds.DreamcastArcadeStick,
+            PeripheralCategory.SegaDreamcastTwinStick => EmulationControllerVisualIds.DreamcastTwinStick,
             PeripheralCategory.SegaArcadePowerStick => EmulationControllerVisualIds.SegaArcadePowerStick3,
             PeripheralCategory.SegaArcadePowerStickSixButton => EmulationControllerVisualIds.SegaArcadePowerStick6,
             PeripheralCategory.SegaHandleController or PeripheralCategory.SegaSaturnMissionStick =>

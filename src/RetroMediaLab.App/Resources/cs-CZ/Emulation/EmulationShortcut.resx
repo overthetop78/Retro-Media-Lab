@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>Potvrdit</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>Vrať se.</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Přepnout statistiky emulace na celé obrazovce</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>Zobrazit nebo skrýt obrazovky VMU</value></data>
 </root>

@@ -21,6 +21,9 @@ internal abstract partial class MapleLink
 
     internal static MapleLink? GetMapleLink(uint bus, uint port)
     {
+        if (bus >= (uint)Links.GetLength(0) || port >= (uint)Links.GetLength(1))
+            return null;
+
         lock (LinksLock)
         {
             LinkedList<MapleLink> list = Links[bus, port];

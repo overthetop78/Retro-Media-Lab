@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>确认</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>回去,你回来</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>切换全屏幕仿真统计</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>显示或隐藏 VMU 屏幕</value></data>
 </root>

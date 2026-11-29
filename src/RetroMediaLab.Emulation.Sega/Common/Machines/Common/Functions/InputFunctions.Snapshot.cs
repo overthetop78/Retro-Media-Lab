@@ -16,6 +16,9 @@ internal static class InputSnapshotFunctions
     {
         var mapped = mapper?.MapInput(snapshot, configuration) ?? InputSnapshotFunctions.Apply(snapshot, configuration.Input, false,
             InputSettingsFunctions.SupportsTerebiStylus(configuration));
+        if (configuration.Model == ModelConstants.Dreamcast &&
+            configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id)
+            mapped = mapped with { Keys = snapshot.Keys };
         return controllerPointerSwitchPressed ? mapped with { Keys = new HashSet<EmulationKey>(mapped.Keys) { EmulationKey.RightControl } } : mapped;
     }
 

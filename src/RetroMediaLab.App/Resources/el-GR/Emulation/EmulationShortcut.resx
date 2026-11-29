@@ -47,4 +47,5 @@
   <data name="Emulation.Shortcut.OsdConfirmHint"><value>Επιβεβαίωση</value></data>
   <data name="Emulation.Shortcut.OsdBackHint"><value>Πήγαινε πίσω.</value></data>
   <data name="Emulation.Shortcut.OsdStatistics"><value>Εναλλαγή στατιστικών προσομοίωσης πλήρους οθόνης</value></data>
+  <data name="Emulation.Shortcut.PeripheralScreens"><value>Εμφάνιση ή απόκρυψη των οθονών VMU</value></data>
 </root>

@@ -8,12 +8,31 @@ internal static partial class InputSettingsFunctions
     internal static bool SupportsTerebiStylus(MachineConfiguration configuration) =>
         configuration.Model == ModelConstants.Sg1000 && configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id;
 
+    internal static bool UsesDreamcastMapleInput(MachineConfiguration configuration) =>
+        configuration.Model == ModelConstants.Dreamcast && configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id;
+
+    internal static bool HasMaplePeripheral(MachineConfiguration configuration, PeripheralCategory peripheral) =>
+        configuration.Input?.Controllers?.Any(binding => (uint)binding.Port < 4 && binding.Peripheral == peripheral) == true;
+
     internal static EmulationInputSettings Describe(MachineConfiguration configuration)
     {
         var model = ModelCatalog.Get(configuration.Model);
         var input = configuration.Input ?? new InputConfiguration();
-        var keyboard = model.HasKeyboard ? new EmulationInputBindingSet((new Engine().SelectedAdapter(configuration)?.GetKeyboardDefinitions(configuration) ?? KeyboardDefinitions(configuration)), input.KeyboardBindings ?? EmulationSdk.InputProcessing.ToStrings(input.KeyboardMappings), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller) : null;
-        var mouse = model.MouseButtonCount > 0 ? new EmulationInputBindingSet(MouseDefinitions(), EmulationSdk.InputProcessing.MouseBindings(input.MouseButtonMappings, MouseAction.None), EmulationInputSource.Mouse | EmulationInputSource.Keyboard | EmulationInputSource.Controller, true) : null;
+        bool maple = UsesDreamcastMapleInput(configuration);
+        bool hasKeyboard = maple ? HasMaplePeripheral(configuration, PeripheralCategory.SegaDreamcastKeyboard) : model.HasKeyboard;
+        bool hasMouse = maple ? HasMaplePeripheral(configuration, PeripheralCategory.SegaDreamcastMouse) : model.MouseButtonCount > 0;
+        EmulationInputBindingSet? keyboard = null;
+        if (hasKeyboard)
+        {
+            keyboard = maple
+                ? new EmulationInputBindingSet([], new Dictionary<string, string>(), EmulationInputSource.Keyboard,
+                    DefaultVisualId: EmulationControllerVisualIds.DreamcastKeyboard)
+                : new EmulationInputBindingSet(
+                    new Engine().SelectedAdapter(configuration)?.GetKeyboardDefinitions(configuration) ?? KeyboardDefinitions(configuration),
+                    input.KeyboardBindings ?? EmulationSdk.InputProcessing.ToStrings(input.KeyboardMappings),
+                    EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller);
+        }
+        var mouse = hasMouse ? new EmulationInputBindingSet(MouseDefinitions(), EmulationSdk.InputProcessing.MouseBindings(input.MouseButtonMappings, MouseAction.None), EmulationInputSource.Mouse | EmulationInputSource.Keyboard | EmulationInputSource.Controller, true) : null;
         if (SupportsTerebiStylus(configuration))
             mouse = new EmulationInputBindingSet(
                 [new InputBindingDefinition(TerebiStylusAction, string.Empty, InputSettingsFunctionsConstants.MouseLeft, "Terebi Oekaki")],
@@ -53,7 +72,8 @@ internal static partial class InputSettingsFunctions
             {
                 KeyboardBindings = keyboard,
                 KeyboardMappings = EmulationSdk.InputProcessing.ToKeys(keyboard),
-                MouseButtonMappings = SupportsTerebiStylus(configuration) ? current.MouseButtonMappings : mouse,
+                MouseButtonMappings = SupportsTerebiStylus(configuration)
+                    || UsesDreamcastMapleInput(configuration) && settings.Mouse is null ? current.MouseButtonMappings : mouse,
                 TerebiStylusBinding = SupportsTerebiStylus(configuration)
                     ? settings.Mouse?.Values.GetValueOrDefault(TerebiStylusAction) ?? current.TerebiStylusBinding
                     : current.TerebiStylusBinding,
@@ -266,15 +286,17 @@ internal static partial class InputSettingsFunctions
         {
             PeripheralCategory.None => EmulationControllerCategory.None,
             PeripheralCategory.Automatic => EmulationControllerCategory.Unspecified,
+            PeripheralCategory.SegaDreamcastKeyboard => EmulationControllerCategory.Keyboard,
+            PeripheralCategory.SegaDreamcastMouse => EmulationControllerCategory.Mouse,
             PeripheralCategory.SegaSg1000Joystick or PeripheralCategory.SegaControlStick or PeripheralCategory.SegaArcadePowerStick
                 or PeripheralCategory.SegaArcadePowerStickSixButton or PeripheralCategory.SegaSaturnTwinStick or PeripheralCategory.SegaSaturnVirtuaStick
                 or PeripheralCategory.SegaDreamcastArcadeStick or PeripheralCategory.SegaDreamcastTwinStick or PeripheralCategory.SegaPaddleControl => EmulationControllerCategory.Joystick,
             PeripheralCategory.SegaXe1Ap or PeripheralCategory.SegaSaturnMissionStick => EmulationControllerCategory.FlightSimulation,
             PeripheralCategory.SegaHandleController or PeripheralCategory.SegaSaturnArcadeRacer => EmulationControllerCategory.RacingSimulation,
             PeripheralCategory.SegaLightPhaser or PeripheralCategory.SegaMegaMouse or PeripheralCategory.SegaMenacer or PeripheralCategory.SegaSportsPad
-                or PeripheralCategory.SegaSaturnVirtuaGun or PeripheralCategory.SegaSaturnShuttleMouse or PeripheralCategory.SegaDreamcastMouse
+                or PeripheralCategory.SegaSaturnVirtuaGun or PeripheralCategory.SegaSaturnShuttleMouse
                 or PeripheralCategory.SegaDreamcastLightGun => EmulationControllerCategory.PointingDevice,
-            PeripheralCategory.SegaSc3000Keyboard or PeripheralCategory.SegaDreamcastKeyboard or PeripheralCategory.SegaActivator
+            PeripheralCategory.SegaSc3000Keyboard or PeripheralCategory.SegaActivator
                 or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas => EmulationControllerCategory.OtherSimulation,
             _ => EmulationControllerCategory.Gamepad
         }

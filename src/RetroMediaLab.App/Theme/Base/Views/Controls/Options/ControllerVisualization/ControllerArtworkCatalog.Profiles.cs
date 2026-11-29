@@ -115,6 +115,10 @@ internal static partial class ControllerArtworkCatalog
         profiles[EmulationControllerVisualIds.SegaSaturnVirtuaStickHss0136] = CreateSegaSaturnVirtuaStickHss0136();
         profiles[EmulationControllerVisualIds.Saturn3D] = CreateSaturn3D();
         profiles[EmulationControllerVisualIds.Dreamcast] = CreateDreamcast();
+        profiles[EmulationControllerVisualIds.DreamcastKeyboard] = CreateDreamcastKeyboard();
+        profiles[EmulationControllerVisualIds.DreamcastMouse] = CreateDreamcastMouse();
+        profiles[EmulationControllerVisualIds.DreamcastArcadeStick] = CreateDreamcastArcadeStick();
+        profiles[EmulationControllerVisualIds.DreamcastTwinStick] = CreateDreamcastTwinStick();
         profiles[EmulationControllerVisualIds.FlightStick] = CreateFlightStick();
         profiles[EmulationControllerVisualIds.RacingWheel] = CreateRacingWheel();
         return profiles;

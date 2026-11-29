@@ -1095,8 +1095,12 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Sh4AddressSpace addressSpace = Sh4RecompilerDriver.Current.AddressSpace;
         Sh4HostRuntime.Verify(addressSpace.MemoryHandlersInitialized, "ReadMem8 != nullptr");
         Sh4X64Recompiler.MemoryHandlerStart = ExecutableAddress;
-        for (int type = 0; type < (int)Sh4X64Recompiler.MemoryType.Count; type++)
+        Sh4X64Recompiler.MemoryType[] handlerOrder = OperatingSystem.IsWindows()
+            ? [Sh4X64Recompiler.MemoryType.Slow, Sh4X64Recompiler.MemoryType.StoreQueue, Sh4X64Recompiler.MemoryType.Fast]
+            : [Sh4X64Recompiler.MemoryType.Fast, Sh4X64Recompiler.MemoryType.StoreQueue, Sh4X64Recompiler.MemoryType.Slow];
+        foreach (var memoryType in handlerOrder)
         {
+            int type = (int)memoryType;
             for (int size = 0; size < (int)Sh4X64Recompiler.MemorySize.Count; size++)
             {
                 for (int operation = 0; operation < (int)Sh4X64Recompiler.MemoryOperation.Count; operation++)
@@ -1105,9 +1109,24 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                     bool read = operation == (int)Sh4X64Recompiler.MemoryOperation.Read;
                     if (type == (int)Sh4X64Recompiler.MemoryType.Fast && addressSpace.VirtualMemoryEnabled)
                     {
-                        Address(Rax, addressSpace.RamBase);
                         Emitter.Move(CallRegisters[0], R9, Qword);
                         Emitter.BinaryImmediate(X64Arithmetic.And, 0x1FFF_FFFF, CallRegisters[0], Dword);
+                        if (OperatingSystem.IsWindows())
+                        {
+                            const int ramStart = 0x0C00_0000;
+                            const int ramEnd = 0x1000_0000;
+                            Emitter.Move(CallRegisters[0], Rax, Dword);
+                            Emitter.BinaryImmediate(X64Arithmetic.Subtract, ramStart, Rax, Dword);
+                            Emitter.BinaryImmediate(X64Arithmetic.Compare, ramEnd - ramStart - (1 << size) + 1, Rax, Dword);
+                            int mapped = Emitter.ReserveShortJump(X64Condition.Carry);
+                            Emitter.Move(R9, CallRegisters[0], Dword);
+                            var fallback = !read && size >= (int)Sh4X64Recompiler.MemorySize.S32
+                                ? Sh4X64Recompiler.MemoryType.StoreQueue
+                                : Sh4X64Recompiler.MemoryType.Slow;
+                            Jump(Sh4X64Recompiler.MemoryHandlers[(int)fallback, size, operation]);
+                            Emitter.PatchShortJump(mapped, Emitter.Position);
+                        }
+                        Address(Rax, addressSpace.RamBase);
                         switch ((Sh4X64Recompiler.MemorySize)size)
                         {
                             case Sh4X64Recompiler.MemorySize.S8:

@@ -981,6 +981,7 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
                 case EmulationShortcutDefaults.QuickLoad: await QuickLoadAsync(); break;
                 case EmulationShortcutDefaults.Screenshot: await CaptureScreenAsync(); break;
                 case EmulationShortcutDefaults.ToggleFullscreen: await ToggleFullscreenAsync(); break;
+                case EmulationShortcutDefaults.TogglePeripheralScreens: _video.TogglePeripheralScreens(); break;
                 case EmulationShortcutDefaults.ReleaseMouse: _input.ReleasePointer(); break;
                 case EmulationShortcutDefaults.ToggleMute: await ToggleAudioAsync(); break;
                 case EmulationShortcutDefaults.VolumeDown: StepAudioVolume(-1); break;

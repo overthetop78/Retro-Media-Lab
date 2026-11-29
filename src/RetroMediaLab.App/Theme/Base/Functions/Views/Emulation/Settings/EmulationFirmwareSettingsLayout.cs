@@ -120,7 +120,7 @@ internal static partial class EmulationSettingsLayout
     private static (string Text, string Foreground, string Background, string Border) FirmwareBadgeColors(EmulationFirmwareCompatibility compatibility) => compatibility switch
     {
         EmulationFirmwareCompatibility.Official =>
-            (LocExtension.Get("Emulation.Firmware.Official"), "AccentBrush", "SelectedBrush", "AccentBrush"),
+            (LocExtension.Get("Emulation.Firmware.Official"), "Theme.SuccessBrush", "Theme.SuccessSurface", "Theme.SuccessBrush"),
         EmulationFirmwareCompatibility.Compatible =>
             (LocExtension.Get("Emulation.Cpu.Compatibility.Compatible"), "Theme.SuccessBrush", "Theme.SuccessSurface", "Theme.SuccessBrush"),
         EmulationFirmwareCompatibility.PartiallyCompatible =>

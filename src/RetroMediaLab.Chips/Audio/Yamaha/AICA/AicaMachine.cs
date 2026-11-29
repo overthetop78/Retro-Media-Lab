@@ -7,6 +7,7 @@ public static class AicaMachine
     public static void Init() => AicaInterface.Init();
     public static void Reset(bool hard) => AicaInterface.Reset(hard);
     public static void Term() => AicaInterface.Term();
+    public static void SetPeripheralTone(int on, int period) => AicaSoundGenerator.VmuBeep(on, period);
     public static void Serialize(BinaryWriter writer, bool rollback) => AicaInterface.Serialize(writer, rollback);
     public static void Deserialize(BinaryReader reader, int version, bool rollback) =>
         AicaInterface.Deserialize(reader, version, rollback);

@@ -10,7 +10,7 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal sealed partial class DcNetService(Action<bool> setNetworkState, string server = "")
+internal sealed partial class DcNetService(Action<bool> setNetworkState, string server = "", IPAddress? localAddress = null)
 {
     private const string DefaultHost = "dcnet.flyca.st";
     private const int PppPort = 7654;
@@ -128,12 +128,15 @@ internal sealed partial class DcNetService(Action<bool> setNetworkState, string 
             }
 
             int port = ethernet ? EthernetPort : powerSmash ? PowerSmashPppPort : PppPort;
-            address ??= (await Dns.GetHostAddressesAsync(server.Length == 0 ? DefaultHost : server, cancellation)
+            address ??= (await Dns.GetHostAddressesAsync(server.Length == 0 ? DefaultHost : server,
+                localAddress?.AddressFamily ?? AddressFamily.Unspecified, cancellation)
                 .ConfigureAwait(false)).FirstOrDefault() ?? throw new SocketException((int)SocketError.HostNotFound);
 
             var client = new TcpClient(address.AddressFamily);
             try
             {
+                if (localAddress is not null)
+                    client.Client.Bind(new IPEndPoint(localAddress, 0));
                 await client.ConnectAsync(address, port, cancellation).ConfigureAwait(false);
                 string message = ethernet ? "Connected to DCNet with Ethernet" : "Connected to DCNet with modem";
                 Sh4HostNotifications.Notify(Sh4HostNotifications.Translate(message), 5000, name);
@@ -247,13 +250,15 @@ internal sealed partial class DcNetService(Action<bool> setNetworkState, string 
         }
     }
 
-    private static async Task<(IPAddress, string)> FindAccessPointAsync(CancellationToken cancellation)
+    private async Task<(IPAddress, string)> FindAccessPointAsync(CancellationToken cancellation)
     {
         IPAddress address = (await Dns.GetHostAddressesAsync(DefaultHost, AddressFamily.InterNetwork, cancellation)
             .ConfigureAwait(false)).FirstOrDefault() ?? throw new SocketException((int)SocketError.HostNotFound);
         var mainEndpoint = new IPEndPoint(address, EthernetPort);
         var points = new List<AccessPoint>();
         using var socket = new UdpClient(AddressFamily.InterNetwork);
+        if (localAddress is not null)
+            socket.Client.Bind(new IPEndPoint(localAddress, 0));
         await socket.SendAsync(DiscoveryPacket(Discover), mainEndpoint, cancellation).ConfigureAwait(false);
 
         for (int attempt = 0; attempt < 2; attempt++)

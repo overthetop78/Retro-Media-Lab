@@ -22,74 +22,10 @@ internal sealed unsafe partial class PvrDx9Overlay
         device.DrawPrimitiveUP(PrimitiveType.TriangleStrip, 2, (nint)quad, (uint)sizeof(Vertex));
     }
 
-    internal void Draw(uint width, uint height, bool vmu, bool crosshair)
+    internal void Draw(uint width, uint height, bool crosshair)
     {
         IDirect3DDevice9 device = _device!;
         SetupRenderState(width, height);
-        if (vmu)
-        {
-            float vmuPadding = 8f * PvrRuntime.Display.UiScale;
-            float vmuHeight = 70f * PvrRuntime.Display.UiScale;
-            float vmuWidth = 48f / 32f * vmuHeight;
-            for (int i = 0; i < _vmuTextures.Length; i++)
-            {
-                ref IDirect3DTexture9? texture = ref _vmuTextures[i];
-                if (!PvrOsd.VmuLcdStatus[i])
-                {
-                    texture?.Dispose();
-                    texture = null;
-                    continue;
-                }
-
-                if (texture == null || _vmuLastChanged[i] != PvrOsd.VmuLastChanged[i])
-                {
-                    texture?.Dispose();
-                    texture = null;
-                    device.CreateTexture(48, 32, 1, Usage.Dynamic, Format.A8R8G8B8, Pool.Default, out texture);
-                    if (texture!.LockRect(0, out LockedRectangle locked, LockFlags.None).Success)
-                    {
-                        try
-                        {
-                            byte* destination = (byte*)locked.DataPointer;
-                            for (int row = 0; row < 32; row++)
-                            {
-                                fixed (uint* source = &PvrOsd.VmuLcdData[i, (31 - row) * 48])
-                                    Buffer.MemoryCopy(source, destination + row * locked.Pitch, 48 * 4, 48 * 4);
-                            }
-                        }
-                        finally
-                        {
-                            texture.UnlockRect(0);
-                        }
-                        _vmuLastChanged[i] = PvrOsd.VmuLastChanged[i];
-                    }
-                }
-
-                float x;
-                if ((i & 2) != 0)
-                    x = width - vmuPadding - vmuWidth;
-                else
-                    x = vmuPadding;
-                float y;
-                if ((i & 4) != 0)
-                {
-                    y = height - vmuPadding - vmuHeight;
-                    if ((i & 1) != 0)
-                        y -= vmuPadding + vmuHeight;
-                }
-                else
-                {
-                    y = vmuPadding;
-                    if ((i & 1) != 0)
-                        y += vmuPadding + vmuHeight;
-                }
-
-                device.SetTexture(0, texture);
-                var area = new RawRect((int)x, (int)y, (int)(x + vmuWidth), (int)(y + vmuHeight));
-                DrawQuad(in area, 0xc0ffffffu);
-            }
-        }
-
         if (crosshair)
         {
             for (int i = 0; i < PvrConfiguration.CrosshairColor.Length; i++)

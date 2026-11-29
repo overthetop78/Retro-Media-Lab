@@ -428,7 +428,7 @@ void main()
         }
         finally
         {
-            TermVmuLightgun();
+            TermLightgun();
         }
     }
 
@@ -965,7 +965,7 @@ internal unsafe partial class PvrOpenGlRenderer
 
     protected void DrawOsd()
     {
-        PvrGles.DrawVmusAndCrosshairs(Width, Height);
+        PvrGles.DrawCrosshairs(Width, Height);
         PvrHostOverlay.Frontend?.DrawOsd();
     }
 

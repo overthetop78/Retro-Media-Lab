@@ -789,13 +789,13 @@ internal sealed unsafe partial class PvrVulkanContext
         }
     }
 
-    internal CommandBuffer PrepareOverlay(bool vmu, bool crosshair) =>
-        _overlay!.Prepare(_commandPools[GetCurrentImageIndex()].Handle, vmu, crosshair);
+    internal CommandBuffer PrepareOverlay(bool crosshair) =>
+        _overlay!.Prepare(_commandPools[GetCurrentImageIndex()].Handle, crosshair);
 
-    internal void DrawOverlay(float scaling, bool vmu, bool crosshair)
+    internal void DrawOverlay(float scaling, bool crosshair)
     {
         if (IsValid())
-            _overlay!.Draw(GetCurrentCommandBuffer(), new Extent2D(_width, _height), scaling, vmu, crosshair);
+            _overlay!.Draw(GetCurrentCommandBuffer(), new Extent2D(_width, _height), scaling, crosshair);
     }
 
     internal void PresentFrame(Image image, ImageView imageView, in Extent2D extent, float aspectRatio)
@@ -808,7 +808,7 @@ internal sealed unsafe partial class PvrVulkanContext
             try
             {
                 NewFrame();
-                CommandBuffer overlay = PrepareOverlay(PvrConfiguration.FloatVmus, true);
+                CommandBuffer overlay = PrepareOverlay(true);
                 IPvrOverlay? frontend = PvrHostOverlay.Frontend;
                 frontend?.DrawOsd();
                 if (_vendorId == VendorNvidia && image.Handle != 0)
@@ -821,7 +821,7 @@ internal sealed unsafe partial class PvrVulkanContext
                 BeginRenderPass();
                 if (_lastFrameView.Handle != 0)
                     DrawFrame(imageView, extent, aspectRatio);
-                DrawOverlay(PvrRuntime.DisplayUiScale, PvrConfiguration.FloatVmus, true);
+                DrawOverlay(PvrRuntime.DisplayUiScale, true);
                 if (frontend is not null)
                     ImGuiDriver!.RenderDrawData(frontend.DrawData, false);
                 EndFrame(overlay);

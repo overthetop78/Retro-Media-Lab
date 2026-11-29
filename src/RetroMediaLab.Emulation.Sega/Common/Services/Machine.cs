@@ -107,6 +107,8 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
     public IEmulationInput Input => this;
     public IEmulationMedia Media => this;
     public IEmulationVideo Video => this;
+    public IReadOnlyList<EmulationPeripheralScreen> PeripheralScreens =>
+        _core is SegaEmuCore core ? core.DreamcastPeripheralScreens : [];
     public IEmulationAudio Audio => this;
     public IEmulationSavedStates SavedStates => this;
     public IEmulationRuntime Runtime => this;

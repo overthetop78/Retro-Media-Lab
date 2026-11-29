@@ -4,6 +4,14 @@ namespace RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
 
 internal static partial class ControllerArtworkCatalog
 {
+    private static ProfileDefinition CreateDreamcastKeyboard() => new(ControllerArtworkFileNames.DreamcastKeyboard, []);
+
+    private static ProfileDefinition CreateDreamcastMouse() => new(ControllerArtworkFileNames.DreamcastMouse, []);
+
+    private static ProfileDefinition CreateDreamcastArcadeStick() => new(ControllerArtworkFileNames.DreamcastArcadeStick, []);
+
+    private static ProfileDefinition CreateDreamcastTwinStick() => new(ControllerArtworkFileNames.DreamcastTwinStick, []);
+
     private static ProfileDefinition CreateDreamcast() => new(ControllerArtworkFileNames.Dreamcast,
             [
                 new(EmulationControllerVisualControl.DirectionUp, ControllerVisualZoneShape.DirectionalPad, 18d, 40d, 13d, 16d),
