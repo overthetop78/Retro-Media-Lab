@@ -18,6 +18,10 @@ internal unsafe partial class PvrDx11Renderer
     private ID3D11Texture2D? _captureTexture;
     private ID3D11RenderTargetView? _captureTarget;
     private ID3D11Texture2D? _captureStagingTexture;
+    private ID3D11Texture2D? _sharedCaptureTexture;
+    private ID3D11RenderTargetView? _sharedCaptureTarget;
+    private IDXGIKeyedMutex? _sharedCaptureMutex;
+    private nint _sharedCaptureHandle;
     private int _captureWidth;
     private int _captureHeight;
 
@@ -172,6 +176,7 @@ internal unsafe partial class PvrDx11Renderer
         }
         finally
         {
+            ReleaseSharedCapture();
             ReleaseCaptureTextures();
             Reset(ref _vtxConstants);
             Reset(ref _pxlConstants);
@@ -244,7 +249,7 @@ internal unsafe partial class PvrDx11Renderer
     }
 
     protected void CreateTexAndRenderTarget(ref ID3D11Texture2D? texture,
-        ref ID3D11RenderTargetView? renderTarget, int width, int height)
+        ref ID3D11RenderTargetView? renderTarget, int width, int height, ResourceOptionFlags options = ResourceOptionFlags.None)
     {
         Reset(ref texture);
         Reset(ref renderTarget);
@@ -256,6 +261,7 @@ internal unsafe partial class PvrDx11Renderer
         desc.Usage = ResourceUsage.Default;
         desc.BindFlags = BindFlags.ShaderResource | BindFlags.RenderTarget;
         desc.Format = Format.B8G8R8A8_UNorm;
+        desc.MiscFlags = options;
         desc.MipLevels = 1;
 
         var result = Device.CreateTexture2D(desc, out texture);
@@ -271,7 +277,8 @@ internal unsafe partial class PvrDx11Renderer
             PvrRuntime.Log.Warn("Framebuffer render target creation failed");
             return;
         }
-        DeviceContext.ClearRenderTargetView(renderTarget, new Color4(0f, 0f, 0f, 0f));
+        if (options == ResourceOptionFlags.None)
+            DeviceContext.ClearRenderTargetView(renderTarget, new Color4(0f, 0f, 0f, 0f));
     }
 
     protected virtual void Resize(int w, int h)
@@ -1250,13 +1257,77 @@ internal unsafe partial class PvrDx11Renderer
         }
     }
 
+    internal bool TryPresentSharedFrame(Func<nint, int, int, bool> present)
+    {
+        (int width, int height) = CaptureDimensions(0, 0);
+        if (!FrameRenderedOnce || !EnsureSharedCapture(width, height))
+            return false;
+
+        IDXGIKeyedMutex mutex = _sharedCaptureMutex!;
+        nint pointer = mutex.NativePointer;
+        var acquire = (delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)(*(nint**)pointer)[8];
+        if (acquire(pointer, 0, 0) != 0)
+            return false;
+
+        try
+        {
+            DrawCaptureTexture(_sharedCaptureTarget!, width, height);
+            DeviceContext.Flush();
+        }
+        finally
+        {
+            mutex.ReleaseSync(0);
+        }
+
+        return present(_sharedCaptureHandle, width, height);
+    }
+
+    private bool EnsureSharedCapture(int width, int height)
+    {
+        if (_sharedCaptureTexture is { } texture && texture.Description.Width == width
+            && texture.Description.Height == height)
+            return true;
+
+        ReleaseSharedCapture();
+        bool ready = false;
+        try
+        {
+            CreateTexAndRenderTarget(ref _sharedCaptureTexture, ref _sharedCaptureTarget,
+                width, height, ResourceOptionFlags.SharedKeyedMutex);
+            if (_sharedCaptureTexture is null || _sharedCaptureTarget is null)
+                return false;
+
+            using var resource = _sharedCaptureTexture.QueryInterface<IDXGIResource>();
+            _sharedCaptureMutex = _sharedCaptureTexture.QueryInterface<IDXGIKeyedMutex>();
+            _sharedCaptureHandle = resource.SharedHandle;
+            ready = _sharedCaptureHandle != 0;
+            return ready;
+        }
+        finally
+        {
+            if (!ready)
+                ReleaseSharedCapture();
+        }
+    }
+
+    private void ReleaseSharedCapture()
+    {
+        _sharedCaptureHandle = 0;
+        try { Reset(ref _sharedCaptureMutex); }
+        finally
+        {
+            try { Reset(ref _sharedCaptureTarget); }
+            finally { Reset(ref _sharedCaptureTexture); }
+        }
+    }
+
     private bool TryMapFrame(int width, int height, out MappedSubresource mapped)
     {
         mapped = default;
         if (!EnsureCaptureTextures(width, height))
             return false;
 
-        DrawCaptureTexture(width, height);
+        DrawCaptureTexture(_captureTarget!, width, height);
         DeviceContext.CopyResource(_captureStagingTexture!, _captureTexture!);
         var result = DeviceContext.Map(_captureStagingTexture!, 0, MapMode.Read, MapFlags.None, out mapped);
         if (result.Failure)
@@ -1264,13 +1335,13 @@ internal unsafe partial class PvrDx11Renderer
         return result.Success;
     }
 
-    private void DrawCaptureTexture(int width, int height)
+    private void DrawCaptureTexture(ID3D11RenderTargetView target, int width, int height)
     {
-        DeviceContext.ClearRenderTargetView(_captureTarget, new Color4(0f, 0f, 0f, 0f));
+        DeviceContext.ClearRenderTargetView(target, new Color4(0f, 0f, 0f, 0f));
         try
         {
             DeviceContext.PSSetShaderResource(0, null);
-            DeviceContext.OMSetRenderTargets(_captureTarget, null);
+            DeviceContext.OMSetRenderTargets(target, null);
             DeviceContext.RSSetViewport(new Viewport(0, 0, width, height, 0f, 1f));
             DeviceContext.RSSetScissorRect(new RawRect(0, 0, width, height));
             DeviceContext.OMSetBlendState(BlendStates.GetState(false), null, uint.MaxValue);

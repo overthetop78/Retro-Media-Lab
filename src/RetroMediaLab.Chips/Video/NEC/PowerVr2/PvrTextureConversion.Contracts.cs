@@ -46,6 +46,17 @@ internal sealed unsafe class PvrPixelBuffer<T> : IDisposable where T : unmanaged
         _pixelsPerLine = width;
     }
 
+    internal void ClearUnwrittenPixels(uint width, uint height, uint writtenWidth, uint writtenHeight)
+    {
+        if (writtenWidth < width)
+        {
+            for (uint row = 0; row < writtenHeight; row++)
+                new Span<T>(Data(writtenWidth, row), (int)(width - writtenWidth)).Clear();
+        }
+        if (writtenHeight < height)
+            new Span<T>(Data(0, writtenHeight), checked((int)(width * (height - writtenHeight)))).Clear();
+    }
+
     internal void Deinit()
     {
         if (_bufferStart != null)

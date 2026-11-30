@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Constants;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -11,6 +11,9 @@ internal static class OptionConstants
     internal const string DreamcastOit = "dreamcast_oit";
     internal const string DreamcastOitKey = OptionPrefix + DreamcastOit;
     private const string DreamcastOitLabel = "Emulation.Option.segaemu.DreamcastOit";
+    internal const string DreamcastThreadedRendering = "dreamcast_threaded_rendering";
+    internal const string DreamcastThreadedRenderingKey = OptionPrefix + DreamcastThreadedRendering;
+    private const string DreamcastThreadedRenderingLabel = "Emulation.Option.flycast.reicast_threaded_rendering";
     internal const string DreamcastCpu = "dreamcast_cpu";
     internal const string DreamcastArm7 = "dreamcast_arm7";
     private const string Arm7Label = "Emulation.Option.segaemu.DreamcastArm7";
@@ -208,6 +211,10 @@ internal static class OptionConstants
             RequiresRestart: true,
             MachineIds: DreamcastMachines
         ),
+        new(DreamcastThreadedRenderingKey, DreamcastThreadedRenderingLabel, null, null,
+            EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+            [new(EmulationSettingConstants.Disabled, DisabledResource), new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
+            Tab: EmulationMachineTab.Video, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(DreamcastOitKey, DreamcastOitLabel, null, null, EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
             [new(EmulationSettingConstants.Disabled, DisabledResource), new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
             Tab: EmulationMachineTab.Video, RequiresRestart: true, MachineIds: DreamcastMachines),

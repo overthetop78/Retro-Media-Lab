@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Interfaces;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
 using SegaEmuCore = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore;
@@ -167,6 +168,14 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
         .Select(option => option with { CurrentValue = _currentOptions.GetValueOrDefault(option.Key, option.DefaultValue), Values = option.Values.ToArray(), RequiresRestart = option.RequiresRestart || _runtimePolicy?.RequiresOptionRestart(Configuration, option.Key) == true })
         .ToArray();
     VideoFrame? IEmulationVideo.LatestFrame => LatestVideoFrame;
+    bool IEmulationVideo.TrySetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available)
+    {
+        if (Configuration.Model != ModelConstants.Dreamcast
+            || _core is not RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore managed)
+            return false;
+        managed.SetD3D11FramePresenter(presenter, available);
+        return true;
+    }
     double IEmulationVideo.FramesPerSecond => _core.FramesPerSecond;
     event EventHandler<VideoFrame>? IEmulationVideo.FrameReady
     {

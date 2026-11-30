@@ -769,7 +769,7 @@ internal sealed partial class DreamcastEmulator
             _state = State.Loaded;
             GetSh4Executor().Stop();
         }
-        if (DreamcastOptions.ThreadedRendering.Value)
+        if (DreamcastOptions.ThreadedRendering.Value && !DreamcastOptions.VblankPacing.Value)
         {
             try
             {
@@ -933,7 +933,7 @@ internal sealed partial class DreamcastEmulator
         Sh4Machine.SetUpSerialPort();
         Sh4Machine.ProtectWatchedMemory();
 
-        if (DreamcastOptions.ThreadedRendering.Value)
+        if (DreamcastOptions.ThreadedRendering.Value && !DreamcastOptions.VblankPacing.Value)
         {
             lock (_mutex)
             {
@@ -1017,11 +1017,59 @@ internal sealed partial class DreamcastEmulator
             Run();
             return true;
         }
+        if (DreamcastOptions.VblankPacing.Value)
+            return RenderVblankBudget();
         if (!CheckStatus())
             return false;
         if (_state != State.Running)
             return false;
         return PvrMachineLink.SingleFrame(true);
+    }
+
+    private bool RenderVblankBudget()
+    {
+        if (_state != State.Running)
+            return false;
+
+        bool producerStopped = false;
+        Task execution = Task.Run(() =>
+        {
+            try
+            {
+                Run();
+            }
+            finally
+            {
+                Volatile.Write(ref producerStopped, true);
+                PvrMachineLink.WakeRenderConsumer();
+            }
+        });
+        Exception? renderFailure = null;
+        try
+        {
+            PvrMachineLink.RenderUntilProducerStops(() => Volatile.Read(ref producerStopped));
+        }
+        catch (Exception error)
+        {
+            renderFailure = error;
+            _state = State.Error;
+            GetSh4Executor().Stop();
+            PvrMachineLink.CancelEmulationWait();
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                execution.GetAwaiter().GetResult();
+            }
+            catch (Exception executionFailure) when (renderFailure is not null)
+            {
+                throw new AggregateException(renderFailure, executionFailure);
+            }
+        }
+
+        return true;
     }
 
     internal partial void VBlank()
@@ -1033,7 +1081,7 @@ internal sealed partial class DreamcastEmulator
             return;
         if (Ggpo.Active())
             Ggpo.EndOfFrame();
-        else if (!DreamcastOptions.ThreadedRendering.Value)
+        else if (!DreamcastOptions.ThreadedRendering.Value || DreamcastOptions.VblankPacing.Value)
             GetSh4Executor().Stop();
     }
 

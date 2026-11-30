@@ -1133,3 +1133,182 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 
 - [x] Restaurer le chemin OpenGL après la comparaison.
   - [x] Restaurer src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrGl.cs et PvrGlesDraw.cs et retirer le seul raccordement OpenGL dans PvrDx11FrameOutput.cs et DreamcastVideoOutput.cs, en préservant Vulkan.
+
+- [x] Isoler le décalage initial du PCM sur Taxi 2.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la corrélation des captures ARM7 avant mixage et du PCM hôte pour séparer le décalage commun aux deux moteurs de la différence propre au mode ARM7.
+
+- [x] Relever la première échéance AICA en cycles SH-4.
+  - [x] Créer une instrumentation temporaire dans src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.cs et dans artifacts/flycast-upstream/core/hw/aica/aica.cpp aux premières échéances AICA, avec le cycle courant, l’intervalle et la gigue.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les premières échéances comparées. Supprimer les sondes et sorties temporaires après exploitation.
+
+- [x] Comparer la libération du reset ARM7 et les échéances AICA qui l’entourent.
+  - [x] Créer des sondes temporaires dans AicaInterface.cs et Aica.cs sous src/RetroMediaLab.Chips/Audio/Yamaha/AICA, et dans aica_if.cpp et aica.cpp sous artifacts/flycast-upstream/core/hw/aica.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les écritures ARMRST et les échéances comparées, puis retirer les sondes, les sorties temporaires et les journaux de délégation.
+
+- [x] Localiser le premier écart du SH-4 dans les échéances AICA de Taxi 2.
+  - [x] Ajouter temporairement dans src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.cs et artifacts/flycast-upstream/core/hw/aica/aica.cpp un relevé du cycle, du PC et du budget du SH-4 avant les 2 435 premiers callbacks AICA.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la première divergence observée et retirer les sondes, les sorties et les journaux.
+
+- [x] Comparer les coûts des blocs x64 compilés avant le premier écart.
+  - [x] Ajouter temporairement dans Sh4.X64Recompiler.cs et artifacts/flycast-upstream/core/rec-x64/rec_x64.cpp les coûts invités à la compilation autour de la boucle BIOS 0x8C0000E8.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les divergences de coût, puis retirer les sondes et leurs sorties.
+
+- [x] Isoler l’effet du chaînage direct x64 sur le retard ARMRST.
+  - [x] Créer artifacts/dreamcast-arm7-ab/chain-phase-base et chain-phase-test avec PostHollyBench.csproj. Modifier temporairement Sh4.X64Recompiler.cs pour omettre EmitStaticBlockChain dans le candidat, puis restaurer le fichier.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison des cycles, trames et indices PCM. Supprimer les sorties temporaires et les journaux de délégation.
+
+- [x] Vérifier le chemin rapide des échéances x64.
+  - [x] Modifier temporairement Sh4.X64Recompiler.cs pour forcer le passage par UpdateSystemInterrupts et Aica.cs pour relever le budget à la 738e échéance, puis restaurer les deux fichiers.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les budgets et empreintes PCM du candidat et supprimer ses sorties.
+
+- [x] Comparer le budget à l’entrée de la boucle BIOS.
+  - [x] Ajouter temporairement dans Sh4.X64Recompiler.cs et artifacts/flycast-upstream/core/rec-x64/rec_x64.cpp une sonde pour les huit premières entrées des blocs 0x8C0000E0 et 0x8C0000E8.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le compteur exécuté avant le débit des blocs. Restaurer les sources et retirer les sorties des sondes.
+
+- [x] Comparer les reprises de la boucle BIOS près du premier écart.
+  - [x] Ajouter temporairement à Sh4.X64Recompiler.cs et artifacts/flycast-upstream/core/rec-x64/rec_x64.cpp une sonde des entrées du bloc 0x8C0000E8 entre les cycles 3 345 000 et 3 347 100.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la première différence et retirer les sondes et sorties temporaires.
+
+- [x] Comparer les blocs à la transition du premier écart SH-4.
+  - [x] Modifier temporairement Sh4.X64Recompiler.cs et artifacts/flycast-upstream/core/rec-x64/rec_x64.cpp pour relever tous les PC et compteurs entre les cycles 3 342 000 et 3 347 100.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la première différence puis supprimer les sondes et les sorties.
+
+- [x] Aligner le cadencement VBlank du banc de référence.
+  - [x] Modifier temporairement artifacts/flycast-upstream/shell/libretro/option.cpp pour démarrer avec VblankPacing actif dans le banc Flycast puis restaurer le fichier.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison PCM sans réalignement et retirer les sorties des sondes.
+
+- [x] Isoler le rôle du cadencement VBlank dans SegaEmu.
+  - [x] Modifier temporairement ManagedCore.Dreamcast.cs et AicaInterface.cs pour comparer les cycles des écritures ARMRST avec VblankPacing actif et inactif.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les cycles mesurés puis retirer les sondes et sorties temporaires.
+
+- [ ] Appliquer les pistes Dreamcast ajoutées après le diagnostic de phase SH-4.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Execution.cs pour ne lire FD que pour un opcode FPU. Créer deux sorties du banc Taxi 2 et consigner les mesures dans docs/emulation/dreamcast-fps.md, puis supprimer ces sorties.
+  - [x] Modifier temporairement Sh4.OpcodeTable.cs, Sh4.OpcodeTable.Contracts.cs, Sh4.Interpreter.Execution.cs, Sh4.Cycles.cs et Sh4.Cycles.Contracts.cs sous src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour comparer une table d’indices 16 bits et des entrées d’exécution compactes. Mesurer Taxi 2 et consigner les résultats dans docs/emulation/dreamcast-fps.md avant de retirer les sorties d’essai.
+  - [ ] Modifier Sh4.Interpreter.Execution.cs et Sh4.OpcodeTable.cs sous src/RetroMediaLab.Chips/CPU/Hitachi/SH4 selon les mesures des accès au contexte, des handlers et du dispatch compact, avec le même traitement des exceptions.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs pour adresser le PC, les cycles et les échéances via R15. Comparer les deux builds Release et supprimer les sorties après consignation dans docs/emulation/dreamcast-fps.md.
+  - [ ] Modifier Sh4.X64Recompiler.cs sous le même dossier pour les gains vérifiés des accès mémoire, du contexte et des sauvegardes XMM. Inscrire les fichiers partiels à créer par famille avant découpage.
+  - [x] Déplacer src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs vers src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrFrameOutput.cs et renommer le type commun.
+  - [x] Modifier DreamcastVideoOutput.cs, ManagedCore.Dreamcast.cs, MachineFactory.cs et OptionConstants.cs dans SegaEmu pour utiliser le nouveau type ou espace de noms. Compiler SegaEmu en Release.
+  - [ ] Modifier DreamcastVideoOutput.cs dans SegaEmu si la conversion vectorisée ou la réutilisation des buffers apporte un gain sans écraser une trame publiée.
+  - [ ] Modifier AicaSoundGenerator.cs et Aica.cs sous src/RetroMediaLab.Chips/Audio/Yamaha/AICA après comparaison des canaux actifs, dispatch, enveloppes, mixage, interruptions et MIDI. Inscrire les chemins Channel, Envelope, LFO, ADPCM, Mixer, Tables et VmuBeeper avant découpage et vérifier le PCM.
+  - [x] Renommer ManagedCore.Dreamcast.cs en ManagedCore.Dreamcast.Lifecycle.cs sous src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services. Conserver la séquence de démarrage, de reset et de disposition.
+  - [x] Créer dans ce dossier ManagedCore.Dreamcast.Configuration.cs, ManagedCore.Dreamcast.Input.cs, ManagedCore.Dreamcast.Network.cs, ManagedCore.Dreamcast.Audio.cs et ManagedCore.Dreamcast.Video.cs avec les membres actuels déplacés.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le contrôle PCM, vidéo et cycles du découpage, puis supprimer les sorties de banc et les journaux.
+
+- [x] Vérifier le raccordement de PvrFrameOutput.
+  - [x] Créer sous artifacts/dreamcast-arm7-ab FrameOutputSmoke.cs et FrameOutputSmoke.csproj pour lancer Taxi 2 avec les six choix PowerVR2 puis supprimer le banc et ses sorties.
+
+- [x] Remplacer la liste MIDI AICA par une file FIFO.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.cs et AicaSoundGenerator.cs pour utiliser Queue<byte>, Enqueue et Dequeue en conservant les conditions de lecture et le format de sauvegarde.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le contrôle de compilation et supprimer les journaux de délégation.
+
+- [x] Découper le générateur AICA en fichiers partiels.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.cs pour rendre la classe partielle et conserver le cycle de vie et les sauvegardes.
+  - [x] Créer sous src/RetroMediaLab.Chips/Audio/Yamaha/AICA les fichiers AicaSoundGenerator.Channel.cs, AicaSoundGenerator.Envelope.cs, AicaSoundGenerator.Lfo.cs, AicaSoundGenerator.Adpcm.cs, AicaSoundGenerator.Mixer.cs, AicaSoundGenerator.Tables.cs et AicaSoundGenerator.VmuBeeper.cs par déplacement des membres existants.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la vérification PCM et supprimer les sorties et journaux temporaires du banc.
+
+- [x] Comparer la conversion RGB OpenGL par SSSE3.
+  - [x] Créer artifacts/dreamcast-arm7-ab/GlSimdBench.cs et GlSimdBench.csproj pour comparer les sorties OpenGL A/B.
+  - [x] Modifier DreamcastVideoOutput.cs sous src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast pour convertir quatre pixels par lecture SSSE3 et conserver la fin scalaire.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison et supprimer les sorties temporaires.
+
+- [x] Restaurer la conversion RGB scalaire après le comparatif.
+  - [x] Restaurer src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs depuis la référence du banc, puis supprimer la copie.
+
+- [x] Simplifier la sélection du niveau d’interruption ARM7.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.cs pour chercher le premier bit parmi les 11 sources de niveau, transmettre le masque pending complet et conserver la valeur zéro sans source reconnue.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le contrôle des masques et du PCM puis supprimer les sorties et journaux.
+
+- [x] Éviter les écritures de mixage des canaux AICA inactifs.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.Channel.cs pour retourner lorsque Step(out ...) indique un canal inactif.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le PCM et les mesures avant/après de Taxi 2 puis retirer les sorties temporaires.
+
+- [x] Évaluer les pistes supplémentaires AICA, SH-4 et rendu Dreamcast.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.Channel.cs pour comparer le parcours des canaux actifs dans leur ordre d’origine et reconstruire leur masque au chargement. Reporter le comparatif PCM, vidéo, cycles et FPS dans docs/emulation/dreamcast-fps.md, puis supprimer les sorties temporaires.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.Channel.cs et AicaSoundGenerator.cs pour comparer les décodeurs spécialisés PCM16, PCM8, ADPCM, ADPCM Stream et bruit. Reporter les mesures dans docs/emulation/dreamcast-fps.md et supprimer les sorties temporaires.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.Channel.cs pour comparer les deux traces de bouclage. Comparer les sorties en Debug dans docs/emulation/dreamcast-fps.md et supprimer les sorties temporaires.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.Channel.cs pour comparer la réutilisation des coefficients du filtre à FEG et Q identiques. Reporter les mesures et le contrôle PCM dans docs/emulation/dreamcast-fps.md, puis supprimer les sorties temporaires.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison Flycast des sauvegardes XMM par appel et des sauvegardes ABI de la boucle commune.
+  - [x] Modifier temporairement src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.Configuration.cs pour éprouver le rendu multithread existant avec le cadencement VBlank et la synchronisation audio et vidéo. Reporter les comparaisons dans docs/emulation/dreamcast-fps.md et supprimer les sorties temporaires.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs et créer dans le même dossier Sh4.X64Recompiler.MainLoop.cs, Sh4.X64Recompiler.Memory.cs, Sh4.X64Recompiler.Integer.cs, Sh4.X64Recompiler.FloatingPoint.cs, Sh4.X64Recompiler.BlockChecks.cs, Sh4.X64Recompiler.Registers.cs et Sh4.X64Recompiler.Exceptions.cs en déplaçant les membres existants par famille.
+
+- [ ] Vérifier Space Channel 5 sur une séquence jouée.
+  - [x] Créer dans artifacts/dreamcast-arm7-ab un banc temporaire Space Channel 5 avec entrées manette et captures audio/vidéo horodatées pour vérifier le mixage AICA, les lectures GD-ROM et la synchro en jeu.
+  - [x] Modifier artifacts/dreamcast-arm7-ab/SpaceChannelBench.cs pour enregistrer les entrées et les captures autour de la séquence rythmique, créer une sauvegarde à l’appel 12 840 et permettre la reprise de cette séquence, puis comparer les sorties PCM et vidéo entre interpréteur et dynarec.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les mesures et la scène testée, puis supprimer le banc temporaire et ses sorties.
+
+- [x] Aligner le rendu multithread sur le contrat de cadencement de SegaEmu.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.Configuration.cs pour coordonner le worker SH-4, le VBlank et la publication vidéo. Ajouter dans src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRenderer.cs et PvrRuntime.cs un réveil de la file indépendant des messages de présentation et un traitement de la file borné par la fin du producteur. Conserver les barrières VRAM de Flycast. Éviter une attente GPU systématique au VBlank et empêcher le SH-4 de commencer un budget sans appel RunFrame.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs pour arrêter le mode borné sans injecter de signal d’arrêt de la boucle continue. Vérifier le démarrage à froid et les reprises.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRenderer.cs et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs pour injecter une erreur sur un message Render et une erreur côté producteur. Modifier artifacts/dreamcast-arm7-ab/SpaceChannelBench.cs pour vérifier la remontée de l’erreur et la disparition du producteur. Restaurer les sondes après mesure.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs pour préserver les deux erreurs si le producteur et le consommateur échouent dans le même appel et laisser la machine en état Error.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison PCM, cycles et images par appel sous Space Channel 5 pour Direct3D 11, OpenGL et Vulkan, chacun avec et sans OIT. Enregistrer les captures dans artifacts/dreamcast-arm7-ab et supprimer les sorties de compilation temporaires.
+- [x] Intégrer le rendu multithread dans le réglage vidéo Dreamcast de RML.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs et Services/ManagedCore.Dreamcast.Configuration.cs pour déclarer et appliquer le réglage Video indépendant du backend et de l’OIT, désactivé par défaut, en réutilisant le libellé traduit existant.
+  - [x] Modifier artifacts/dreamcast-arm7-ab/SpaceChannelBench.cs pour vérifier la déclaration et consommer la même option que RML, puis modifier docs/emulation/dreamcast-fps.md avec les résultats.
+- [x] Corriger la divergence intermittente Direct3D 11 multithread.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs pour relever les redimensionnements, le clip et l’état d’effacement avant la divergence. Reporter la cause dans docs/emulation/dreamcast-fps.md et retirer la sonde.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRenderer.cs pour décaler le signal RenderEnd après Render lors du diagnostic, puis restaurer le fichier et comparer les empreintes.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrTextureCache.cs pour publier la table des verrous VRAM après son initialisation complète. Compiler et comparer les reprises Direct3D 11.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs pour lire la texture couleur directement à taille et format identiques, puis comparer les passes et restaurer le fichier.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs pour comparer les empreintes de vertex, indices et matrices transmis au GPU par trame, puis retirer la sonde.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs et PvrDx11Texture.cs pour comparer les paramètres des shaders et le contenu envoyé aux textures avant la première divergence, puis restaurer les fichiers.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrTextureConversion.Contracts.cs et PvrTextureCache.cs pour initialiser les pixels hors de la zone convertie avant la mise à disposition de la texture planaire. Vérifier les empreintes image et PCM sur la séquence reproductrice.
+  - [x] Modifier artifacts/dreamcast-arm7-ab/SpaceChannelBench.cs pour comparer chaque trame autour du premier écart à l’appel 13 478. Modifier la source du rendu ou du transfert identifiée par la comparaison, valider en passages alternés puis retirer les sondes.
+
+- [ ] Localiser le premier écart PCM entre moteurs SH-4 dans Space Channel 5.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMemory.cs et Aica.cs pour comparer les écritures AICA et les échéances d’échantillonnage autour de l’appel 12 866. Reporter les résultats et retirer les sondes.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.Channel.cs, AicaArmMemory.cs et AicaInterface.cs pour relever les transitions KeyOn/KeyOff, leur source et leur cycle autour de l’appel 12 866. Consigner le premier changement d’état et retirer les sondes.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Controllers/Sega/Holly/HollyArea0.cs et src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaArmMemory.Contracts.cs pour identifier la commande qui précède les KeyOn des canaux 50 et 51. Reporter son adresse, son contenu et son cycle dans docs/emulation/dreamcast-fps.md, puis retirer les sondes.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Controllers/Sega/Holly/HollyArea0.cs pour comparer le contenu actif de la file 0x012200 au signal 0x012400, puis retirer la sonde.
+  - [x] Modifier temporairement artifacts/dreamcast-arm7-ab/SpaceChannelBench.cs pour comparer le PC et les cycles au chargement de l’état et à chaque appel précédant le premier paquet, puis restaurer le banc.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interrupts.cs pour relever le vecteur et SPC au premier VBlank après reprise, comparer les chemins SH-4 à Flycast et reporter les écarts avant de retirer les sondes.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Execution.cs et Sh4.X64Recompiler.cs pour comparer les PC, coûts et changements du masque d’interruption jusqu’à 9 856 cycles après le chargement. Reporter la première divergence et retirer les sondes.
+
+- [ ] Comparer chaque moteur SH-4 à son homologue Flycast sur Space Channel 5.
+  - [x] Modifier temporairement artifacts/dreamcast-arm7-ab/FlycastProbe.cs pour vérifier le chargement du savestate commun dans Flycast.
+  - [x] Modifier temporairement artifacts/flycast-upstream/core/hw/sh4/sh4_interrupts.cpp et shell/libretro/option.cpp pour relever le premier SPC et son cycle dans chaque moteur Flycast avec le même cadencement VBlank. Raccorder le chargement et la sélection moteur dans artifacts/dreamcast-arm7-ab/FlycastProbe.cs, puis restaurer les sources.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison de la première interruption par moteur.
+  - [x] Modifier temporairement artifacts/dreamcast-arm7-ab/FlycastProbe.cs pour capturer le PCM sur 260 appels dans chaque moteur Flycast depuis le savestate commun, puis restaurer le banc.
+  - [x] Modifier temporairement artifacts/dreamcast-arm7-ab/FlycastProbe.cs pour comparer la sortie PCM après reprise du savestate natif Flycast et du savestate commun. Reporter le diagnostic dans docs/emulation/dreamcast-fps.md et restaurer le banc.
+
+  - [ ] Modifier temporairement artifacts/dreamcast-arm7-ab/FlycastProbe.cs pour charger le même savestate après un démarrage contrôlé et relever les cycles VBlank et les positions PCM, puis comparer ces fenêtres à SegaEmu pour chaque moteur.
+  - [ ] Modifier temporairement les sondes du banc SegaEmu et du cœur Flycast pour comparer les écritures AICA et les premiers échantillons divergents autour des appels SegaEmu 12 879 et 12 994. Reporter la cause dans docs/emulation/dreamcast-fps.md, puis retirer les sondes.
+  - [ ] Modifier temporairement artifacts/flycast-upstream/core/build.h et shell/libretro/option.cpp pour capturer le PCM de Flycast avec ARM7 et SH-4 interprétés. Comparer à la capture SegaEmu équivalente dans docs/emulation/dreamcast-fps.md, puis restaurer les sources.
+
+- [ ] Reprendre la revue générale Dreamcast avant de poursuivre les écarts PCM de faible amplitude.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison entre le retour de Render() dans SegaEmu et celui de render() dans Flycast, en relevant les attentes conservées par RunFrame() après le VBlank.
+  - [ ] Modifier docs/tasks/emulation/segaemu.md avec le chemin des corrections structurelles confirmées par la revue du raccordement de la machine et des puces.
+  - [x] Modifier temporairement artifacts/dreamcast-arm7-ab/SpaceChannelBench.cs pour mesurer le temps avant et après le callback précédant la capture, puis restaurer le banc et consigner les résultats dans docs/emulation/dreamcast-fps.md.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs et src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrFrameOutput.cs pour chronométrer la reconstruction, la fence, la conversion et la présentation séparément. Restaurer les sondes après mesure.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs pour réutiliser les ressources de lecture à paramètres identiques si la mesure confirme leur coût. Vérifier Vulkan et Vulkan OIT, en synchrone et multithread, sur le même savestate.
+
+  - [ ] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs et PvrFrameOutput.cs si le transfert direct depuis la texture finale permet de supprimer le redessin et la présentation cachée en préservant le cycle de vie de la swapchain.
+  - [ ] Modifier ces mêmes fichiers si une lecture Vulkan à plusieurs buffers préserve la séquence et la synchronisation des images publiées. Mesurer et vérifier les deux modes OIT.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec le profil des chemins PvrGlesDraw.cs et Direct3D11/PvrDx11Renderer.cs et inscrire les modifications confirmées pour chaque backend.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs pour garder une session de capture avec son pool de commandes privé, sa fence et ses ressources de dessin. Libérer avant le pool de descripteurs et le device.
+
+  - [x] Modifier PvrVulkanDrawer.cs, PvrVulkanOitDrawer.cs, leurs fichiers Contracts.cs et PvrVulkanTexture.cs sous src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan pour autoriser la lecture des cibles écran sans leur allouer chacune un tampon CPU. Modifier PvrVulkanContext.cs pour tester la copie directe à taille identique et sans rotation. Comparer les pixels au chemin de référence. Essai A/B terminé, copie directe retirée après mesure.
+
+- [ ] Séparer la présentation GPU et la capture CPU dans RML.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les contrats et propriétaires actuels dans src/RetroMediaLab.Emulation/Contracts/VideoFrame.cs, src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs et les surfaces VeldridVideoSurface.cs, OpenGlVideoSurface.cs et WpfVideoSurface.cs. Identifier les points de transfert, le partage possible par API et les usages qui nécessitent les pixels CPU.
+  - [ ] Modifier docs/tasks/emulation/segaemu.md avec les fichiers à adapter pour acheminer une texture GPU avec sa durée de vie et sa synchronisation, puis pour conserver les chemins WPF et capture CPU. Couvrir Vulkan, Direct3D 11 et OpenGL.
+
+  - [x] Modifier PvrVulkanContext.cs et PvrFrameOutput.cs sous src/RetroMediaLab.Chips/Video/NEC/PowerVr2 pour tester la suppression de la présentation cachée en mode capture, en conservant la cible finale et les ressources attendues par les renderers. Comparer les sorties aux captures de référence.
+
+  - [ ] Modifier src/RetroMediaLab.Emulation/Contracts/VideoFrame.cs et src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs pour transporter une ressource GPU avec durée de vie et conserver une sortie CPU pour les consommateurs existants.
+  - [ ] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs, PvrFrameOutput.cs, DreamcastVideoOutput.cs et VeldridVideoSurface.cs pour valider une texture partagée entre les deux périphériques D3D11. Vérifier la libération lors du remplacement et le chemin CPU de capture.
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/D3D11ShareProbe.cs et D3D11ShareProbe.csproj pour ouvrir une texture partagée entre deux périphériques et vérifier l’alternance des clés et les pixels. Supprimer le banc temporaire après mesure.
+
+  - [ ] Modifier src/RetroMediaLab.Emulation/Interfaces/IEmulationVideo.cs, src/RetroMediaLab.Emulation.Sega/Common/Services/Machine.cs et src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs pour négocier la disponibilité GPU avant RunFrame et rendre les textures des images remplacées ou invalidées. Conserver le chemin de pixels CPU quand la surface ou les traitements en ont besoin.
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/VeldridImportProbe.cs et VeldridImportProbe.csproj pour ouvrir une texture partagée sur le périphérique Veldrid, la copier avec une commande Veldrid, puis vérifier les pixels et la libération. Reporter le résultat et retirer le banc.
+
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs et src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrFrameOutput.cs pour produire une image D3D11 partageable avec une consommation synchrone. Garder la cible CPU existante pour le repli et libérer la cible partagée à la fermeture.
+
+  - [x] Modifier src/RetroMediaLab.Emulation/Interfaces/IEmulationVideo.cs, src/RetroMediaLab.Emulation.Sega/Common/Services/Machine.cs, DreamcastVideoOutput.cs, ManagedCore.cs et ManagedCore.Dreamcast.Video.cs pour négocier une consommation D3D11 synchrone avant la capture. Garder la capture CPU en cas de refus et vérifier la compilation Release.
+
+  - [x] Modifier src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VeldridVideoSurface.cs et src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs pour importer la texture D3D11 et la copier sur le GPU, lire les pixels seulement sur demande de capture et laisser les traitements CPU sur leur chemin existant.
+
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec la validation RML du chemin D3D11 partageable, de la capture à la demande et du basculement CPU. Enregistrer les captures de contrôle sous artifacts.
+
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/HostD3D11Probe.cs et HostD3D11Probe.csproj pour afficher une texture SegaEmu dans une fenêtre Veldrid RML, vérifier les pixels avec le chemin CPU, capturer une image PNG et fermer la fenêtre.

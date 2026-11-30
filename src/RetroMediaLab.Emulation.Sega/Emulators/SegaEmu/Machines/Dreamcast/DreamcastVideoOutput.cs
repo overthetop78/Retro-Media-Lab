@@ -1,12 +1,13 @@
+using RetroMediaLab.Emulation.Interfaces;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed class DreamcastVideoOutput : IDisposable
 {
     private readonly List<byte> _rgb = [];
-    private readonly PvrDx11FrameOutput _output = new();
+    private readonly PvrFrameOutput _output = new();
     private DreamcastWindowsVideoSurface? _surface;
     private bool _directXrgb;
 
@@ -34,6 +35,9 @@ internal sealed class DreamcastVideoOutput : IDisposable
                 Dispose();
         }
     }
+
+    internal bool TryPresentD3D11(long sequence, TimeSpan timestamp, Func<D3D11VideoFrame, bool> presenter) =>
+        _output.TryPresentSharedD3D11Frame((handle, width, height) => presenter(new(handle, width, height, sequence, timestamp)));
 
     internal VideoFrame? Capture(long sequence, TimeSpan timestamp)
     {

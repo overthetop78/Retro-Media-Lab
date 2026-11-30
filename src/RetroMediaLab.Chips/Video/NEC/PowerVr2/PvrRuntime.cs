@@ -17,6 +17,9 @@ public static class PvrMachineLink
     public static void Term() => PvrCore.Term();
     public static void CancelEmulationWait() => PvrRenderer.CancelEmulationWait();
     public static bool SingleFrame(bool enabled) => PvrRenderer.SingleFrame(enabled);
+    public static void WakeRenderConsumer() => PvrRenderer.WakeRenderConsumer();
+    public static void RenderUntilProducerStops(Func<bool> producerStopped) =>
+        PvrRenderer.RenderUntilProducerStops(producerStopped);
     public static void SetBorderColor(uint color) => PvrRegisters.VO_BORDER_COL.full = color;
     public static void SampleLightGunPosition(int x, int y) => PvrScanGenerator.ReadLightgunPosition(x, y);
 

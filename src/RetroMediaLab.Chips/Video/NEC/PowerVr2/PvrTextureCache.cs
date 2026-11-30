@@ -12,16 +12,23 @@ internal static unsafe partial class PvrTextureCache
 
     private const uint PageSize = 4096;
     private const uint VramSizeMax = 16 * 1024 * 1024;
-    private static List<PvrVramBlock?>[]? _vramLocks;
+    private static volatile List<PvrVramBlock?>[]? _vramLocks;
     internal static readonly object VramLock = new();
 
     internal static void InitializeVramLocks()
     {
-        if (_vramLocks is null)
+        if (_vramLocks is not null)
+            return;
+
+        lock (VramLock)
         {
-            _vramLocks = new List<PvrVramBlock?>[VramSizeMax / PageSize];
-            for (int i = 0; i < _vramLocks.Length; i++)
-                _vramLocks[i] = [];
+            if (_vramLocks is not null)
+                return;
+
+            var locks = new List<PvrVramBlock?>[VramSizeMax / PageSize];
+            for (int i = 0; i < locks.Length; i++)
+                locks[i] = [];
+            _vramLocks = locks;
         }
     }
 
@@ -514,6 +521,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             else
             {
                 pixels32.Init(Width, Height);
+                pixels32.ClearUnwrittenPixels(Width, Height, stride, heightLimit);
                 convert32(pixels32, vram + MipmapStartAddress, stride, heightLimit);
                 if (textureUpscaling)
                 {
@@ -581,6 +589,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
             else
             {
                 pixels16.Init(Width, Height);
+                pixels16.ClearUnwrittenPixels(Width, Height, stride, heightLimit);
                 convert16(pixels16, vram + MipmapStartAddress, stride, heightLimit);
             }
             temporaryTextureBuffer = (byte*)pixels16.Data();

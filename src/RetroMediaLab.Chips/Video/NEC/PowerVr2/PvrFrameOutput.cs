@@ -1,7 +1,8 @@
 using RetroMediaLab.Chips.Dreamcast;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 
-namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
+namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 public enum PvrFrameBackend
 {
@@ -13,7 +14,7 @@ public enum PvrFrameBackend
     VulkanOit = 6,
 }
 
-public sealed class PvrDx11FrameOutput : IDisposable
+public sealed class PvrFrameOutput : IDisposable
 {
     private bool _initialized;
 
@@ -94,6 +95,14 @@ public sealed class PvrDx11FrameOutput : IDisposable
             if (renderer is PvrVulkanRenderer)
                 PvrVulkanContext.Instance.Present();
         }
+    }
+
+    // The consumer borrows the DXGI handle only for this call and acquires key 0 before reading.
+    public bool TryPresentSharedD3D11Frame(Func<nint, int, int, bool> present)
+    {
+        ArgumentNullException.ThrowIfNull(present);
+        return _initialized && PvrRenderer.Backend is PvrDx11Renderer renderer
+            && renderer.TryPresentSharedFrame(present);
     }
 
     public byte[]? ReadVideoFrame(out int width, out int height)

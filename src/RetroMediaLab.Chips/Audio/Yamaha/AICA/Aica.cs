@@ -12,7 +12,7 @@ internal static unsafe partial class Aica
 {
     private const uint Sh4IrqBit = 1u << ((int)HollyInterruptId.SpuIrq & 31);
 
-    internal static readonly LinkedList<byte> MidiSendBuffer = new();
+    internal static readonly Queue<byte> MidiSendBuffer = new();
 
     private static uint GetLevel(uint interrupt)
     {
@@ -33,20 +33,8 @@ internal static unsafe partial class Aica
     private static void UpdateArmInterrupts()
     {
         uint pending = SCIEB->Full & SCIPD->Full;
-        uint level = 0;
-        if (pending != 0)
-        {
-            uint bit = 1;
-            for (uint i = 0; i < 11; i++)
-            {
-                if ((pending & bit) != 0)
-                {
-                    level = GetLevel(i);
-                    break;
-                }
-                bit <<= 1;
-            }
-        }
+        int interrupt = BitOperations.TrailingZeroCount(pending);
+        uint level = interrupt < 11 ? GetLevel((uint)interrupt) : 0;
 
         AicaArmMemory.InterruptChange(pending, level);
     }
@@ -207,7 +195,7 @@ internal static unsafe partial class Aica
 
     internal static void MidiSend(byte data)
     {
-        MidiSendBuffer.AddLast(data);
+        MidiSendBuffer.Enqueue(data);
         SCIPD->MIDI_IN = 1;
         UpdateArmInterrupts();
         MCIPD->MIDI_IN = 1;

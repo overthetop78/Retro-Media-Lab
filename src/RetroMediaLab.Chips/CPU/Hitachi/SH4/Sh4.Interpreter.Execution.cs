@@ -7,7 +7,7 @@ internal partial class Sh4Interpreter
     private void ExecuteOpcode(ushort opcode)
     {
         var descriptor = OpcodeTable[opcode];
-        if (Context.StatusRegister.Fd && descriptor.IsFloatingPoint)
+        if (descriptor.IsFloatingPoint && Context.StatusRegister.Fd)
             throw new Sh4InstructionException(Context.ProgramCounter - 2, Sh4ExceptionEvent.FpuDisabled);
         descriptor.InterpreterOpcode!(this, Context, opcode);
         _cycles.ExecuteCycles(descriptor);

@@ -545,3 +545,426 @@ Taxi 2, dynarec Release, 90 appels de chauffe et 720 images, alternance A/B/B/A 
 ### Essai de sortie XRGB directe OpenGL
 
 Taxi 2, dynarec Release, 720 images, ordre A/B/B/A pour chaque moteur. OpenGL standard passe de 150,93 à 143,58 FPS en moyenne. OpenGL OIT passe de 155,03 à 142,94 FPS. Cycles, pixels et PCM concordent entre référence et candidat pour chaque mode. La lecture BGRA directe a été retirée après ce comparatif. Vulkan conserve sa sortie XRGB directe.
+
+### Position du décalage audio initial
+
+La relecture des captures brutes confirme 43 000 entrées avant mixage par moteur et par émulateur. L’ARM7 devient actif à l’entrée 2 429 de Flycast et 2 430 de SegaEmu, avec le même PC et la même empreinte des registres à moteur identique. Le décalage d’une trame est donc observable en amont de la publication PCM. Après alignement, les 123 671 trames communes du dynarec et les 123 694 de l’interpréteur sont identiques. Les trois trames d’écart entre modes ARM7 existent également chez Flycast. L’ordre du reset SH-4, de la programmation AICA et de TimeStep est le même à la lecture des sources. Les captures ne donnent pas le cycle du premier callback AICA. Toute correction de phase doit partir de ce relevé, avec l’intervalle et la gigue des premiers appels.
+
+### Premières échéances AICA de Taxi 2
+
+Flycast 12a7f18 et SegaEmu, démarrage avec BIOS réel. Les douze premiers callbacks AICA concordent en cycle SH-4, intervalle et gigue. Premier appel au cycle 4 928, intervalle 4 535, gigue 393. Douzième au cycle 54 656, intervalle 4 244, gigue 236. L’initialisation du scheduler ne décale donc pas ces premiers appels. Le prochain relevé doit couvrir le premier changement d’état du reset ARM7 et les échéances AICA autour des entrées 2 429–2 430. Les sondes ont été retirées des sources après l’essai.
+
+### Première libération du reset ARM7 de Taxi 2
+
+Les échéances AICA 2 424 à 2 435 coïncident toutes en cycles SH-4. Flycast écrit ARMRST=0 au cycle 11 014 976, avant le callback 2 429 au cycle 11 015 872. SegaEmu effectue cette écriture 896 cycles plus tard, après ce même callback au cycle 11 015 872. SegaEmu exécute donc pour la première fois l’ARM7 au callback 2 430, à 11 020 352 cycles. La remise en reset est également plus tardive de 896 cycles. Le décalage audio vient de la position de l’écriture SH-4 par rapport au callback, et le prochain point à isoler est la première divergence d’exécution SH-4 précédant cette écriture.
+
+### Premier écart SH-4 échantillonné avant ARMRST
+
+Sur Taxi 2 avec BIOS réel et les deux SH-4 en dynarec, les relevés avant les 737 premiers callbacks AICA concordent. Au callback 738, cycle 3 347 008, les deux PC valent 0x8C0000E8, mais le compteur de tranche vaut 448 dans SegaEmu et 447 dans Flycast. Le premier PC différent observé à une échéance AICA apparaît au callback 2 428, cycle 11 011 392, avant la libération du reset ARM7 : 0x8C00B864 dans SegaEmu contre 0x8C00B860 dans Flycast. Les échéances AICA elles-mêmes coïncident. Le contrôle échantillonne l’état aux callbacks et ne désigne pas encore le bloc qui introduit l’écart d’un cycle. Les deux sondes ont été retirées après l’essai.
+
+### Coût de la boucle BIOS avant le premier écart SH-4
+
+Sur Taxi 2, les 12 blocs compilés distincts relevés dans les 512 premiers octets de RAM sous leurs alias virtuels 0x8C et 0xAC concordent entre SegaEmu et Flycast. La comparaison porte sur le PC, le coût, le nombre d’opcodes et les deux cibles de sortie. Le bloc 0x8C0000E0 coûte 13 cycles pour 9 opcodes. La boucle 0x8C0000E8 coûte 7 cycles pour 5 opcodes dans les deux moteurs. Le débit statique de ces blocs n’explique pas l’écart d’un cycle observé à l’échéance AICA 738. Il reste à comparer le budget d’exécution à l’entrée de la boucle. Les sondes ont été retirées.
+
+### Chaînage direct x64 et phase ARM7
+
+Sur Taxi 2, le candidat sans chaînage direct des sauts et appels statiques conserve exactement les sept écritures ARMRST de SegaEmu pendant les 120 premiers appels. La première se produit au cycle 11 015 872 dans les deux versions. Les 401 372 608 cycles SH-4, les 30 images mesurées et le PCM concordent également. Le chaînage testé peut donc être écarté comme origine du retard par rapport à Flycast. L’appel a été remis en place après la compilation du candidat.
+
+### Chemin rapide du scheduler x64 et phase ARM7
+
+Le candidat force UpdateSystemInterrupts à chaque renouvellement de tranche dans la boucle x64, comme Flycast. Sur Taxi 2 et 120 appels, la 738e échéance AICA reste au cycle 3 347 008, PC 0x8C0000E8 et compteur 448, comme la référence SegaEmu. Les deux sorties PCM ont la même empreinte et les deux exécutions comptent 401 372 608 cycles. La soustraction native rapide de l’échéance n’explique pas l’écart avec Flycast sur cet essai. Le chemin d’origine est restauré.
+
+### Budget à l’entrée initiale de la boucle BIOS
+
+Sur Taxi 2, SegaEmu et Flycast entrent pour la première fois dans le bloc 0x8C0000E0 avec 278 cycles restants. Les sept entrées suivantes, dans 0x8C0000E8, donnent 265, 258, 251, 244, 237, 230 et 223 dans les deux moteurs. Ces entrées précèdent la première mise à jour du scheduler. Ce relevé valide le débit initial et laisse à examiner le budget à la reprise de la boucle, autour du cycle 3 347 008.
+
+### Reprises de la boucle BIOS à l’approche du premier écart
+
+Sur Taxi 2, aux cinq reprises du bloc 0x8C0000E8 entre les cycles 3 345 216 et 3 347 008, SegaEmu démarre chaque tranche avec 448 cycles et Flycast avec 447. Les deux débitent ensuite 7 cycles par entrée. L’écart est ainsi déjà présent avant le callback AICA 738 et persiste dans la boucle. À la tranche 3 346 560, Flycast produit une entrée de moins dans ce bloc, alors que les premiers et derniers budgets observés conservent le même décalage. La fenêtre ne localise pas encore l’opération qui introduit la différence. Les sondes sont retirées.
+
+### Frontière de tranche à la première divergence SH-4
+
+La trace de tous les blocs entre les cycles 3 342 000 et 3 347 100 concorde jusqu’à l’entrée dans 0x8C0000E8 au cycle 3 342 976 avec 6 cycles restants. À la reprise suivante, 3 343 424, SegaEmu entre avec 0 cycle et Flycast avec 447. SegaEmu revient au cycle 3 343 872 avec 441. Ce comportement est compatible avec un arrêt entre tranches : Stop remet le compteur à zéro dans les deux sources, et SegaEmu active VblankPacing alors que le banc Flycast le désactive par défaut.
+
+Un premier essai Flycast avec VblankPacing forcé ne permet pas de conclure à partir du son publié. Le premier signal non nul apparaît à la trame PCM 2 794 dans le candidat, contre 5 282 dans le Flycast reconstruit sans cet ajustement et 42 704 dans SegaEmu, sur 120 appels hôtes. Le Flycast reconstruit ne reproduit donc pas le démarrage PCM du Flycast instrumenté antérieurement. Pour juger du rôle du cadencement, il faut comparer les écritures ARMRST et le PC aux mêmes cycles invités, avec exactement le même contenu et les mêmes réglages de démarrage.
+
+### Effet causal du cadencement VBlank sur le PCM
+
+Même SegaEmu, BIOS, GDI Taxi 2 et dynarecs, deux démarrages de 120 appels. Avec VblankPacing actif, ARMRST est libéré au cycle 11 015 872 et réasserté à 11 032 896. Sans cette option, les deux écritures ont lieu à 11 014 976 et 11 032 000, exactement comme dans le Flycast instrumenté de référence. Les écritures ultérieures ne concordent pas toutes en cycles. Le premier signal non nul passe de la trame stéréo 42 704 à 42 703. Sans cadencement VBlank, les 114 176 trames PCM communes concordent octet pour octet avec la capture Flycast archivée, sans réalignement. Le nombre de cycles sur 120 appels hôtes augmente de 401 372 608 à 519 797 824, ce qui confirme que les appels hôtes ont une granularité différente. Le réglage SegaEmu a été restauré pour conserver le cadencement RML.
+
+### Accès au bit FD dans l’interpréteur SH-4
+
+Le prédicat lit d’abord la classe de l’opcode et ne lit FD dans le contexte natif que pour les instructions flottantes. Le handler, l’exception et le décompte des cycles conservent leur ordre d’exécution.
+
+Taxi 2, Debug standard, SH-4 interprété, ARM7 dynarec, Direct3D 11. Après 90 appels de chauffe, 132 images sont publiées dans les 180 appels mesurés. En A/B/B/A : 6,40 / 7,79 / 7,84 / 7,58 FPS. Les deux candidats sont plus rapides, mais l’écart entre références rend l’estimation du gain incertaine. Les quatre passages ont les mêmes images et PCM et exécutent 902 086 976 cycles sur 270 appels.
+
+### Table compacte de dispatch SH-4
+
+Le candidat utilise un index par opcode sur 16 bits et une table compacte par définition contenant le handler, le bit FPU et les données de cycles. La table existante du décodeur et du dynarec reste nécessaire. Taxi 2, Release, SH-4 interprété, ARM7 dynarec, Direct3D 11, ordre A/B/B/A : 106,70 / 108,86 / 106,96 / 108,12 FPS. Les 672 images mesurées, le PCM et les 2 703 729 280 cycles sont identiques. Les débits se recouvrent et le candidat a été retiré. Le changement préalable de lecture du bit FD est commun aux deux versions.
+
+### Contexte SH-4 relatif à R15 dans le dynarec
+
+La boucle x64 charge déjà le contexte SH-4 dans R15, registre conservé par l’ABI et réservé dans les blocs. La génération du chargement du PC et des contrôles de cycles, scheduler et interruptions utilise désormais des déplacements relatifs. Le débit des cycles dans le prologue des blocs et le test de chaînage statique font de même. La lecture de l’état MMU et la recherche FPCB restent identiques.
+
+Taxi 2, Direct3D 11, Release, SH-4 et ARM7 dynarecs, 720 images, ordre A/B/B/A : 155,94 / 184,60 / 171,69 / 173,67 FPS. Les moyennes sont de 164,81 et 178,15 FPS, avec recouvrement des répétitions. Les images, le PCM et les 2 703 471 232 cycles concordent sur tous les passages. La réduction du nombre d’instructions émises est conservée, avec un gain de débit encore à confirmer sur d’autres séquences.
+
+### Sortie commune PowerVR2
+
+PvrFrameOutput est désormais dans le dossier PowerVr2 commun. Direct3D 11, OpenGL et Vulkan conservent chacun leurs chemins de capture. Après le déplacement, le build SegaEmu Release réussit et Taxi 2 publie 30 images après chauffe pour chacune des six combinaisons API et OIT. Les six passages terminent 120 appels avec 401 372 608 cycles et le même PCM. Le contrôle porte sur le raccordement des moteurs et ne compare pas leur débit.
+
+### File MIDI AICA
+
+Le port suit les opérations FIFO du deque Flycast avec Queue<byte>. La lecture de MIBUF garde sa condition de disponibilité. Les sauvegardes écrivent toujours le même compteur 32 bits puis les octets dans le même ordre. SegaEmu compile en Release après le changement. Aucun débit MIDI ou gain FPS n’a été mesuré.
+
+### Découpage du générateur AICA
+
+Le générateur est réparti entre canaux, enveloppes, LFO, ADPCM, mixage, tables et sonnerie VMU. Le constructeur statique et les sauvegardes restent dans AicaSoundGenerator.cs. Sur Taxi 2 en Release, les deux builds avant/après ont produit les mêmes 720 images, le même PCM et 2 703 471 232 cycles. Le contrôle valide cette séquence audio et vidéo. Avec un seul passage par build, il ne permet pas d’attribuer un écart de débit au découpage.
+
+### Découpage de ManagedCore.Dreamcast
+
+Le code SegaEmu est réparti en Lifecycle, Configuration, Input, Network, Audio et Video. La configuration réseau du transport précède le chargement du jeu et la configuration IP qui en dépend suit le chargement comme auparavant. Le build Release et le comparatif Taxi 2 réussissent, avec 720 images, le même PCM et 2 703 471 232 cycles avant et après. Le banc couvre le démarrage et la disposition du cœur mais ne valide pas une session réseau active. Un passage par version ne mesure pas l’effet du découpage sur les FPS.
+
+### Conversion OpenGL RGB vers XRGB par SSSE3
+
+Sur Taxi 2 en dynarec Release, après 90 appels de chauffe et sur 720 images en OpenGL standard, l’ordre A/B/B/A donne 161,19 / 173,43 / 169,75 / 179,83 FPS. Le PCM, les pixels et les 2 703 471 232 cycles SH-4 concordent. Les plages de débit se recouvrent. La conversion scalaire a été restaurée. Le tampon XRGB publié reste propre à chaque image et la réutilisation des allocations de sortie reste à étudier.
+
+### Réutilisation des pixels et priorité des interruptions AICA
+
+VideoFrame expose une ReadOnlyMemory sans retour de propriété au producteur. Le protocole hôte et la présentation ont leur propre rythme. Le tableau RGB intermédiaire d’OpenGL est déjà réutilisé avant publication. Les sorties XRGB restent indépendantes tant que la durée de lecture des images publiées n’est pas bornée par un contrat.
+
+Le niveau ARM7 est désormais sélectionné avec TrailingZeroCount et la limite de 11 sources. Le masque pending complet continue d’être transmis à l’ARM7. Le choix de la source concorde avec le balayage précédent sur les 2 048 combinaisons de bits bas et quatre variantes de bits hauts. Sur Taxi 2 en Release, les deux versions produisent les mêmes 720 images, le même PCM et 2 703 471 232 cycles. Un seul passage par version ne permet pas d’attribuer une variation de FPS à cette modification.
+
+### Canaux inactifs au mixage AICA
+
+La routine Step signale déjà les canaux inactifs et renvoie trois zéros. Le mixage exploite ce résultat pour éviter les additions et l’écriture MIXS correspondantes. L’ordre des 64 canaux et le mixage actif sont conservés.
+
+Taxi 2, dynarec Release, Direct3D 11, 720 images en A/B/B/A : 166,94 / 170,64 / 179,91 / 176,42 FPS. Même PCM, mêmes images et 2 703 471 232 cycles SH-4. Les plages se recouvrent. Le changement élimine les écritures sans effet pour les canaux désactivés sans établir de gain FPS reproductible.
+
+### Masque des canaux actifs AICA
+
+Taxi 2, Release, SH-4 et ARM7 dynarec, Direct3D 11, 90 appels de chauffe et 720 images mesurées. Ordre A/B/B/A : 184,17 / 184,09 / 182,87 / 173,47 FPS. Les quatre passages ont produit le même PCM, les mêmes 720 images et 2 703 471 232 cycles SH-4. Les plages se recouvrent et le meilleur débit appartient à la référence. Le masque expérimental a été retiré.
+
+### Spécialisation du format AICA
+
+Taxi 2, Release, SH-4 et ARM7 dynarec, Direct3D 11, 90 appels de chauffe et 720 images mesurées. Ordre A/B/B/A : 160,51 / 165,49 / 180,37 / 182,94 FPS. Les quatre passages ont produit les mêmes 720 images, le même PCM et 2 703 471 232 cycles SH-4. Les plages se recouvrent. La spécialisation générique expérimentale du format a été retirée.
+
+### Traces de bouclage AICA
+
+Taxi 2, Debug, même protocole de 720 images. Ordre A/B/B/A : 50,33 / 49,23 / 50,06 / 51,34 FPS. Images, PCM et cycles SH-4 identiques. Le réglage expérimental des traces a été retiré, la comparaison ne montrant aucun gain sur cette séquence.
+
+### Cache des coefficients FEG AICA
+
+Taxi 2, Release, Direct3D 11, dynarecs SH-4 et ARM7, 720 images mesurées par passage. Ordre A/B/B/A : 176,31 / 177,07 / 186,98 / 189,70 FPS. Images, PCM et cycles identiques. Aucun gain reproductible.
+
+Space Channel 5 PAL, même configuration sur 3 600 appels sans entrée manette. Référence : 186,43 FPS. Candidat : 160,08 FPS. Les 3 510 images mesurées, les échantillons PCM et les 12 011 957 440 cycles SH-4 sont identiques. Un passage par variante ne suffit pas à isoler une perte de débit. Ce contrôle couvre le démarrage sans manette. La synchronisation pendant une partie reste à mesurer. Candidat retiré.
+
+### Sauvegardes XMM du dynarec SH-4 x64
+
+Sous Windows, les appels émis par GenerateCall ne sauvegardent aucun XMM. Le prologue et l'épilogue de la boucle principale préservent XMM6 à XMM15, que les blocs compilés à la volée peuvent tous utiliser. La table d'unwind décrit ces sauvegardes. La vivacité d'un bloc ne permet pas de réduire le prologue commun. Sous System V, seuls XMM8 à XMM11 sont alloués. Le port sauvegarde uniquement les registres mappés à l'appel, comme Flycast. Aucune variante Windows à mesurer sur cette piste et aucune validation d'une optimisation Linux.
+
+### Rendu multithread et cadencement VBlank
+
+Space Channel 5 PAL, Release, Direct3D 11, dynarecs SH-4 et ARM7, 810 appels, sans entrée manette. Avec VblankPacing actif dans les deux essais, le réglage actuel publie 720 images mesurées à 148,15 FPS, avec 2 703 471 232 cycles SH-4 et 2 383 872 octets PCM. Avec ThreadedRendering seul activé, 720 images mesurées à 115,57 FPS, avec 3 763 261 376 cycles SH-4 et 2 819 840 octets PCM. Les empreintes vidéo et PCM divergent. Les débits ne sont pas comparables à durée émulée identique.
+
+Dans DreamcastEmulator, VBlank arrête l'exécuteur SH-4 en mode synchrone. En mode multithread, le worker continue à exécuter le SH-4 et Render attend une image via PvrMachineLink.SingleFrame(true). Activer ce mode ne conserve donc pas le contrat de progression de RunFrame. Le réglage de production est restauré. Le raccordement multithread exige de synchroniser le worker sur les limites VBlank de SegaEmu.
+
+### Découpage du recompilateur SH-4 x64
+
+Compilation Release réussie. Taxi 2, Direct3D 11 et dynarecs SH-4 et ARM7 : 168,45 FPS sur 720 images, 2 703 471 232 cycles. Les empreintes vidéo et PCM correspondent à la référence du banc avant découpage. Contrôle de fidélité sur cette séquence, sans conclusion de performance.
+
+### Space Channel 5 PAL avec entrées manette
+
+Release, Direct3D 11, SH-4 et ARM7 dynarec, mode synchrone. Les 9 600 appels ont terminé sans erreur. Les 9 510 images après chauffe donnent un débit de banc de 142,93 FPS. Le banc a reçu 9 600 blocs audio et 28 250 112 octets PCM. Les 9 548 appels qui publient une image ont également publié un bloc audio portant le même horodatage. Cette égalité vérifie le marquage des sorties par SegaEmu. Elle ne mesure pas le décalage entre le contenu sonore et les actions affichées.
+
+Les captures 07201 à 09361 montrent la scène du spatioport puis Ulala et son vaisseau. L'automatisation a déclenché la séquence d'introduction après le menu. Les captures examinées ne confirment pas encore une réponse interactive pendant une séquence rythmique. Le banc est conservé pour la comparaison multithread et le contrôle des lectures GD-ROM.
+
+### Space Channel 5, premier échange rythmique
+
+Direct3D 11, Release, même suite de boutons sur 14 400 appels depuis le BIOS, ARM7 dynarec dans les deux cas. SH-4 dynarec : 149,76 FPS sur 14 310 images après chauffe. SH-4 interpréteur : 107,04 FPS sur 14 262 images. La capture dynarec 13801 montre Ulala et les cœurs du premier échange.
+
+Sur les appels 12 841 à 14 400, les deux modes livrent chacun 1 560 paires audio/vidéo et 1 147 392 échantillons stéréo, avec un écart nul entre les horodatages publiés pour un même appel. Les 26 captures échantillonnées diffèrent entre moteurs. Dans cinq fenêtres PCM d'une seconde, la meilleure corrélation des signaux dans une plage de décalage de ±1 s est inférieure à 0,09. La comparaison depuis deux démarrages ne permet donc pas de mesurer un retard audio/vidéo à contenu égal. Le banc prépare une comparaison depuis un état commun à l'appel 12 840.
+
+#### Reprise depuis une sauvegarde commune
+
+Savestate pris après l'appel 12 840 avec le dynarec, puis relu avec chaque moteur lors de deux nouvelles sessions. Les deux reprises exécutent 1 560 appels, 5 204 745 280 cycles SH-4 et produisent 1 559 images et 1 147 392 échantillons stéréo. Débit du banc : 156,02 FPS en dynarec et 87,36 FPS en interpréteur. Les empreintes vidéo diffèrent. Aucune des 25 captures PNG comparées n'est identique octet à octet.
+
+Recherche par corrélation PCM sur le canal gauche, par fenêtres d'une seconde. À 2 s et 7 s, le meilleur alignement est à 0 ms, avec une corrélation arrondie à 1,0000. À 12 s, 17 s et 22 s, le meilleur alignement décale l'interpréteur de +11,97 ms, +11,97 ms et +11,95 ms relativement au dynarec (corrélations 0,807, 0,978 et 0,923). C'est un écart PCM entre moteurs à partir du même état, pas une mesure du retard de la sortie sonore par rapport à l'action à l'écran. Sauvegarde : artifacts/dreamcast-arm7-ab/space-channel-rhythm.state.
+
+### Prototype multithread borné au VBlank
+
+Le producteur SH-4 exécute le budget de l'appel courant. La file PowerVR2 est consommée pendant ce budget, et le producteur réveille le consommateur même sans présentation. Les attentes RenderEnd et de rollback VRAM restent en place. L'activation reste interne au banc.
+
+Reprise Space Channel 5 PAL depuis l'état commun, Release, SH-4 et ARM7 dynarec, 240 appels par variante. Dans chacune des six paires, le mode synchrone et le prototype donnent 800 730 112 cycles SH-4, le même PCM et la même empreinte vidéo pour le backend considéré.
+
+| Backend | Images par essai | Synchrone | Multithread |
+| --- | ---: | ---: | ---: |
+| Direct3D 11 | 239 | 78,54 FPS | 94,60 FPS |
+| Direct3D 11 OIT | 239 | 75,16 FPS | 77,19 FPS |
+| OpenGL | 239 | 82,75 FPS | 91,49 FPS |
+| OpenGL OIT | 239 | 85,20 FPS | 80,16 FPS |
+| Vulkan | 237 | 68,23 FPS | 83,56 FPS |
+| Vulkan OIT | 237 | 74,89 FPS | 84,75 FPS |
+
+Le passage Direct3D 11 de 1 560 appels a également produit le même PCM, les mêmes 1 559 images et 5 204 745 280 cycles dans les deux modes. Débits de 138,11 et 142,12 FPS. Un passage par mode ne suffit pas à établir les gains. Il reste à vérifier le démarrage sans savestate, les arrêts et reprises, ainsi que les erreurs du consommateur.
+
+### Démarrage à froid et reprises du prototype multithread
+
+Space Channel 5 PAL, Release, dynarecs SH-4 et ARM7. Douze démarrages depuis le BIOS, 810 appels par passage. Pour chaque paire synchrone et multithread, les 720 images mesurées, le PCM, les chronologies par appel et les 2 703 471 232 cycles SH-4 correspondent. Les débits isolés varient, sans gain établi pour l'ensemble des backends.
+
+L'arrêt du mode borné suit désormais le chemin synchrone. Il ne réveille pas les barrières VRAM ni n'injecte le message Stop de la boucle continue. Après ce changement, deux passages Direct3D 11 depuis le même état, avec deux sauvegardes et rechargements en cours de partie, donnent 299 images mesurées et 1 000 912 640 cycles dans les deux modes, avec des empreintes PCM et vidéo identiques. La gestion des erreurs de rendu reste à éprouver.
+
+### Erreurs du rendu multithread
+
+Une exception injectée au retrait d'un message Render sous Direct3D 11 est remontée à RunFrame sans dépasser le délai de surveillance de 20 s. Le chemin d'erreur marque la machine en état Error, arrête le SH-4, débloque les attentes du PowerVR et rejoint le producteur dans finally. Une seconde injection, avec une exception de chaque côté et une capture explicite dans le banc, a récupéré les deux causes dans AggregateException. Les sondes ont été retirées.
+
+### Réglage vidéo RML et divergence Direct3D 11
+
+SegaEmu publie le réglage Rendu multithread dans Video et lit la valeur enregistrée dans les options de la machine. Le banc a vérifié que la description de la machine expose l’option avec redémarrage requis et que les valeurs Activé et Désactivé commandent le mode PowerVR. Le réglage est désactivé par défaut.
+
+Space Channel 5, comparaison A/B/B/A depuis le savestate, 720 appels. Direct3D 11 : 111,18 / 128,86 / 120,23 / 117,75 FPS. OpenGL OIT : 110,59 / 109,83 / 110,86 / 110,88 FPS. Vulkan : 107,03 / 118,81 / 113,69 / 98,28 FPS. Les cycles, le PCM et la chronologie par appel concordent. Une passe multithread Direct3D 11 a une empreinte vidéo différente. Dans la capture 13501 de cette passe, 242 pixels de la dernière colonne diffèrent.
+
+En rejouant via le réglage de production, une passe multithread sur trois reproduit un écart. Dans la fenêtre avec empreinte par image, le premier écart est à l’appel 13 478, suivi de 82 autres images. La comparaison ne retrouve aucune de ces empreintes à plus ou moins quatre appels dans la référence. La cause reste à isoler dans la préparation du rendu ou la capture.
+
+### Localisation de la divergence Direct3D 11 et publication VRAM
+
+La divergence réapparaît à l'appel 13 478 sous le banc instrumenté. Sur les premières captures divergentes, 99 pixels changent, tous dans la colonne x=639. Les rectangles de découpe enregistrés par appel sont identiques entre les deux passages, et la seule allocation de la cible précède la séquence et est accompagnée d'un effacement. Une passe synchrone a ensuite reproduit une variation dans la même colonne. Le défaut n'est donc pas exclusif au mode multithread. Reste à comparer la texture couleur avant la passe de capture et les pixels produits par cette passe.
+
+Le diagnostic décalant temporairement RenderEnd a déclenché une NullReferenceException dans PrepareManagedWrite. La table _vramLocks était publiée avant que toutes les listes de pages soient créées. Elle est désormais initialisée localement puis publiée par écriture volatile. Sur quatre reprises Direct3D 11 avec cette correction, les 720 appels se sont terminés avec les mêmes cycles SH-4, sans exception. L'écart de pixels demeure. Le déplacement temporaire de RenderEnd a été retiré.
+
+### Texture couleur Direct3D 11 et fin de rendu
+
+La lecture directe de la texture couleur, à taille et format identiques, reproduit la divergence au même appel 13 478 dans deux des quatre reprises multithread. À l'appel 13 501, seuls des pixels de x=639 diffèrent (96 et 245 pixels selon le passage). Les deux reprises synchrones ont donné l'empreinte de référence. Le rééchantillonnage de la capture n'est donc pas nécessaire au défaut.
+
+Avec la table VRAM correctement publiée, cinq reprises multithread supplémentaires ont terminé après déplacement temporaire de RenderEnd derrière Render. Quatre ont produit l'empreinte de référence et une a divergé. Les cinq ont exécuté 2 402 190 336 cycles SH-4. Le déplacement de RenderEnd et le chemin de capture directe ont été retirés. La recherche reste centrée sur la production de la texture couleur Direct3D 11.
+
+### Données géométriques Direct3D 11
+
+Cinq reprises de 720 appels avec empreintes des sommets, indices, triangles de volumes modificateurs et constantes de matrice au moment de leur envoi au GPU. Les empreintes sont identiques à chaque appel dans les cinq traces, y compris lors de l'écart qui commence à 13 478. Le passage synchrone a également reproduit l'écart. Le prochain contrôle porte sur les constantes des pixels, les états de dessin et les textures.
+
+### Correction de la dernière colonne Direct3D 11
+
+Les états de dessin, les constantes pixel significatives et la table de brouillard concordent. À l'appel 13 478, les passages qui divergent transmettent une texture YUV planaire à pas variable dont les octets varient (TCW 1E064900, TSP 2091A4F5). La conversion n'écrit que les pixels correspondant au pas et à la hauteur lisible en VRAM. La texture est néanmoins envoyée dans ses dimensions complètes. Les zones non écrites lisaient le contenu résiduel du tampon natif.
+
+Les conversions 16 et 32 bits initialisent les marges non écrites avant conversion et mise à disposition de la texture. Après correction, six reprises Direct3D 11 (deux synchrones et quatre multithread) depuis le même savestate ont produit les mêmes 719 images, le même PCM, la même chronologie et 2 402 190 336 cycles SH-4 sur 720 appels. L'empreinte vidéo est celle des passages de référence. Le multithread reste désactivé par défaut dans RML Video.
+
+### Validation multithread après correction des textures planaires
+
+Space Channel 5 PAL, même savestate, Release, SH-4 et ARM7 dynarec. 720 appels par passage. Les cycles SH-4 (2 402 190 336), les empreintes PCM et vidéo et la chronologie par appel sont identiques dans chaque paire. Les empreintes individuelles relevées à partir de l'appel 13 301 concordent également, y compris à l'ancien point de divergence 13 478.
+
+| Backend | Images | Synchrone | Multithread |
+| --- | ---: | ---: | ---: |
+| Direct3D 11 | 719 | 119,75 FPS | 123,59 FPS |
+| Direct3D 11 OIT | 719 | 108,61 FPS | 99,75 FPS |
+| OpenGL | 719 | 114,58 FPS | 111,59 FPS |
+| OpenGL OIT | 719 | 105,69 FPS | 105,59 FPS |
+| Vulkan | 717 | 91,06 FPS | 109,16 FPS |
+| Vulkan OIT | 717 | 107,09 FPS | 118,05 FPS |
+
+Une paire par backend. Ces relevés documentent le débit de cette séquence et ne suffisent pas pour généraliser un gain. Les captures sont sous artifacts/dreamcast-arm7-ab/thread-final-*. Le réglage reste désactivé par défaut.
+
+### Premier écart PCM de Space Channel 5
+
+Depuis le savestate commun à l'appel 12 840, le premier échantillon stéréo différent est à l'index 18 112 (base zéro), soit 410,70 ms. Il est publié à l'appel 12 866, à l'index 192 du bloc remis par SegaEmu. Dynarec (1983, 1218), interpréteur (1983, 1219). Une différence supérieure à 256 unités apparaît à l'appel 13 076. Le banc court instrumenté a reproduit l'index et les valeurs du premier échantillon divergent.
+
+Dans la fenêtre 42 900 000 000 à 42 927 500 000 cycles, les 6 064 appels de production d'échantillon AICA ont exactement les mêmes cycles SH-4. Les 3 264 écritures AICA par moteur ont les mêmes compteurs par adresse. Parmi elles, le registre 0x280D, qui sélectionne le canal surveillé, reçoit des valeurs différentes. Quatre écritures de 0x8000 à 0x1F80 déclenchent KYONEX pour tous les canaux. Leurs valeurs correspondent mais leurs échéances diffèrent. Dans cette fenêtre, la troisième intervient à 42 919 444 288 cycles en dynarec et 42 915 457 984 en interpréteur. L'écart de date ne prouve pas encore qu'un canal change effectivement d'état. Le diagnostic suivant doit relever les transitions KeyOn/KeyOff et leur source.
+
+### Transitions des canaux AICA dans Space Channel 5
+
+Reprise de 238 appels depuis le même état avec ARM7 dynarec dans les deux passages. Les 119 exécutions de KYONEX observées à l'adresse 0x1F80 viennent toutes du chemin d'écriture ARM7. Deux seulement déclenchent des transitions effectives. Le canal 50 part à 43 626 623 040 cycles en dynarec SH-4 et à 43 629 824 896 en interpréteur, soit 16,01 ms plus tard. Le canal 51 part à 43 626 659 328 et 43 630 595 904, soit 19,68 ms plus tard. Aucun KeyOff effectif n'a été observé dans cette fenêtre.
+
+Ces deux déclenchements arrivent bien après le premier écart PCM d'une unité à l'appel 12 866 et à proximité de la divergence plus forte à l'appel 13 076. Ils localisent une différence de livraison ou de traitement des commandes audio, sans expliquer le premier écart PCM. Les sondes ont été retirées.
+
+### Livraison des commandes audio en RAM AICA
+
+Sur 238 appels depuis le savestate, le SH-4 remplit une file à partir de l'offset ARAM 0x012200 et écrit 1 à 0x012400. L'ARM7 efface les premiers octets des entrées après lecture. Le dernier paquet avant les départs observés des canaux 50 et 51 contient la valeur 0x0302FF11 à 0x012280 dans les deux modes. En dynarec, la valeur est écrite à 43 626 490 880 cycles et la file signalée à 43 626 493 120. En interpréteur, les cycles correspondants sont 43 629 154 240 et 43 629 457 088. Le mot 0x0C03FF11 est dans le même paquet en dynarec (0x012290) et dans le paquet suivant en interpréteur (0x012200, écrit à 43 630 225 856 puis signalé à 43 630 236 160). La composition et la date des paquets divergent avant la réception des déclenchements AICA. Les sondes RAM ont été retirées. Le premier point où le SH-4 prend un chemin différent dans la production de ces paquets reste à tracer.
+
+### Première publication de la file audio après le savestate
+
+Sur 238 appels, les deux modes publient 119 paquets. Les 117 premiers contiennent les mêmes commandes actives dans le même ordre. Le premier est signalé à 42 845 626 432 cycles en dynarec et à 42 848 279 936 en interpréteur, soit 13,27 ms plus tard. Il est publié pendant l'appel 12 842 dans le premier cas et 12 843 dans le second. Au paquet 118, une commande de plus est groupée avec les autres en dynarec puis transmise dans le paquet suivant en interpréteur. Les suites aplaties des commandes actives coïncident sur leur longueur commune.
+
+Les deux moteurs reprennent le même PC (0x8C0F4954) au même cycle (42 840 062 272). Leurs PC sont déjà différents à la fin du premier RunFrame, au cycle commun 42 843 398 976 : 0x8C08CCD4 en dynarec et 0x8C00FA00 en interpréteur. L'écart précède donc la première publication de la file. Il reste à établir si le PC interprété correspond à une prise d'interruption au VBlank et à comparer son cycle et son SPC au chemin dynarec avant d'intervenir.
+
+### Interruptions SH-4 au premier VBlank de Space Channel 5
+
+Reprise du savestate commun au cycle 42 840 062 272. La première interruption prise est 0x0320 (IRL9), au vecteur 0x8C00FA00 et avec le même SPC 0x8C0F3EC0 dans les deux moteurs. Elle est prise à 42 840 064 064 en dynarec, contre 42 840 072 128 en interpréteur, soit 8 064 cycles (40,32 µs) plus tard. L'écart est donc déjà présent avant le premier VBlank. À la fin du premier RunFrame, les deux moteurs prennent 0x0320 au même cycle 42 843 398 976, mais avec des SPC différents : 0x8C08CCE6 et 0x8C0F45C4.
+
+La sélection d'interruption par priorité et la mise à jour de SPC, SSR et du vecteur dans Sh4.Interrupts.cs suivent sh4_interrupts.cpp de Flycast. Les boucles interpréteur et dynarec traitent aussi les échéances en fin de tranche dans la référence. Cette comparaison ne tranche pas entre un écart de budget, d'instruction ou de masquage avant la première interruption. L'intervalle à tracer est réduit aux 9 856 premiers cycles depuis la reprise. La sonde a été retirée.
+
+### Trace du budget SH-4 et chargement du savestate dans Flycast
+
+Sur le premier appel SegaEmu, le compteur de cycles est nul au chargement. L'interpréteur commence par une instruction à 0x8C0F4954, puis recharge la tranche. Le dynarec rencontre une entrée FPCB manquante, compile, puis entre dans le premier bloc au cycle 42 840 062 720 avec 448 cycles au compteur. Le bloc est facturé 39 cycles. Dans la trace interprétée, une répétition de la boucle ramène le compteur de 320 à 64 (256 cycles). Flycast x64 utilise également un traitement du bloc absent qui peut revenir à la boucle avant d'exécuter le code compilé. Le décodeur Flycast réinitialise son calculateur par bloc et le CPU_RATIO de l'interpréteur est 8 hors mode strict. Ces écarts inter-moteurs ne suffisent pas à diagnostiquer une anomalie de portage.
+
+Le savestate SegaEmu de 27 631 532 octets est accepté par retro_unserialize dans les deux DLL Flycast libretro disponibles, et chacune produit ensuite quatre images. La taille annoncée pour une sauvegarde native via libretro est 37 748 736 octets. Cette première vérification établit que le même fichier peut servir au comparatif. Le PCM fourni par quatre appels libretro n'est pas directement comparable par appel à SegaEmu tant que le cadencement VBlank, le mode de rendu et le moteur actif de chaque DLL ne sont pas établis. Les sondes SegaEmu et le changement temporaire du banc ont été retirés.
+
+#### Interruptions Flycast à la reprise de Space Channel 5
+
+Le même savestate a été chargé dans Flycast 12a7f18, avec le cadencement VBlank activé, le rendu multithread désactivé et deux builds distingués par la valeur de `DynarecEnabled`. La première interruption IRL9 (INTEVT 0x0320) donne les mêmes valeurs dans chaque paire.
+
+| Moteur | Cycle SegaEmu | Cycle Flycast | SPC | Vecteur |
+| --- | ---: | ---: | --- | --- |
+| Interpréteur | 42 840 072 128 | 42 840 072 128 | 0x8C0F3EC0 | 0x8C00FA00 |
+| Dynarec | 42 840 064 064 | 42 840 064 064 | 0x8C0F3EC0 | 0x8C00FA00 |
+
+L'écart de 8 064 cycles (40,32 µs à 200 MHz) est donc déjà présent dans Flycast à cette interruption. Ces mesures portent sur le début de la reprise. La conformité PCM pendant la séquence rythmique reste à établir par moteur.
+
+#### PCM Flycast après chargement
+
+Sur 260 images par moteur depuis le savestate commun, Flycast fournit 383 992 échantillons stéréo en dynarec et 386 936 en interpréteur. Les derniers échantillons non nuls se trouvent aux indices 19 448 et 22 616 respectivement. SegaEmu fournit du son sur toute cette fenêtre. Un recalage ne suffit pas à comparer la séquence rythmique. Les captures sont sous artifacts/dreamcast-arm7-ab (flycast-pcm-aligned).
+
+#### Contrôle de la reprise audio avec une sauvegarde native Flycast
+
+Avec Flycast interpréteur déjà lancé, la capture continue contient 384 210 échantillons stéréo et la reprise de sa sauvegarde native en contient 382 732. Quatre fenêtres de 4 096 échantillons stéréo sont identiques bit à bit, sans décalage, aux indices 4 096, 44 100, 176 400 et 308 700. En chargeant ensuite la sauvegarde SegaEmu dans cette même session Flycast, 850 469 des 850 526 échantillons stéréo sont non nuls sur 260 appels. Le silence mesuré en chargeant la sauvegarde commune avant le premier appel ne se reproduit donc pas dans cette session déjà lancée. Le nombre d’échantillons par appel diffère encore et empêche une comparaison calée sur les appels RunFrame. Les trois captures sont sous artifacts/dreamcast-arm7-ab (flycast-native-resume).
+
+Dans libretro, retro_unserialize redémarre le cœur si le premier retro_run a déjà eu lieu. Lors du chargement à froid, ce démarrage est différé au premier retro_run. Le contrôle réalisé distingue les deux conditions de chargement sans établir quelle transition provoque le silence.
+
+#### Comparaison PCM par moteur après un appel de démarrage Flycast
+
+Un seul appel de démarrage avant chargement du savestate commun suffit à éviter le silence en interpréteur. Sur quatre sessions indépendantes avec 0, 1, 30 et 521 appels préalables, le PCM contient respectivement 20 935, 383 993, 382 522 et 382 522 échantillons stéréo non nuls. Le dynarec produit 383 992 échantillons stéréo non nuls avec un appel préalable.
+
+La comparaison des flux stéréo dans leur ordre de production, sans décalage ni rééchantillonnage, donne les résultats suivants sur la portion commune.
+
+| Moteur | Échantillons stéréo comparés | Positions différentes | Premier indice différent | Écart maximal par canal |
+| --- | ---: | ---: | ---: | ---: |
+| Dynarec | 383 992 | 0 | — | 0 |
+| Interpréteur | 383 993 | 122 | 27 729 | 3 unités PCM 16 bits |
+
+Le dynarec est identique bit à bit sur cette capture. En interpréteur, les 122 différences résiduelles restent à expliquer. Les captures Flycast sont dans artifacts/dreamcast-arm7-ab (flycast-warm), et celles de SegaEmu dans space-channel-resume-dynarec et space-channel-resume-interpreter.
+
+Les trois reprises Flycast en interpréteur avec 1, 30 et 521 appels préalables donnent les mêmes 122 différences face à SegaEmu sur leur portion commune. Elles se concentrent dans deux fenêtres. Les indices PCM 27 729 à 27 930 contiennent 42 positions différentes, toutes publiées par SegaEmu à l’appel 12 879. Les indices 112 304 à 112 676 en contiennent 80, toutes publiées à l’appel 12 994. Le reste de la portion commune est identique. Cette distribution permet de cibler les écritures et l’état du mixeur AICA autour de ces deux fenêtres.
+
+#### Contrôle du moteur ARM7 sur la fenêtre PCM
+
+Depuis le même savestate, SH-4 interprété et Direct3D 11 synchrone, SegaEmu termine 260 appels avec 867 457 472 cycles SH-4 et la même empreinte vidéo dans les deux modes ARM7. Le PCM contient 190 976 échantillons stéréo par passage. Avec ARM7 dynarec, il reproduit les 122 différences face à Flycast SH-4 interprété, avec le même premier indice 27 729 et un maximum de 3 unités. En changeant uniquement le moteur ARM7 de SegaEmu, 29 968 positions PCM changent dès l’indice 16 747, avec un écart maximal de 6 895 unités. Ce contrôle met en évidence une divergence ARM7 antérieure aux deux petites fenêtres. Les captures et journaux sont dans artifacts/dreamcast-arm7-ab (pcm-arm7-control).
+
+#### Comparaison ARM7 avec le même moteur dans Flycast
+
+Flycast a été recompilé avec SH-4 interprété et FEAT_AREC désactivé. Une trace dans runInterpreter confirme l’exécution de l’interpréteur ARM7 pendant la reprise du savestate. Sur les 190 976 échantillons stéréo communs aux deux interpréteurs ARM7, 53 positions diffèrent, à partir de l’indice 112 416, avec un écart maximal de 2 unités PCM par canal. La divergence à l’indice 16 747 apparaît également lorsque seul le mode ARM7 change dans Flycast. Les grandes différences entre moteurs ARM7 ne démontrent donc pas un défaut de portage à elles seules. Les 53 écarts résiduels de la comparaison entre homologues restent à isoler. Capture flycast-arm7-interpreter-verified.pcm sous artifacts/dreamcast-arm7-ab. Les sources Flycast ont été restaurées.
+
+#### Alignement des sondes du mixeur AICA
+
+Les sondes temporaires par canal ont été compilées et exécutées dans les deux interpréteurs. Le compteur du mixeur SegaEmu correspond à l’indice PCM de la reprise dans la fenêtre mesurée. Celui de Flycast inclut 21 736 échantillons antérieurs à la capture. La somme des contributions gauche des canaux Flycast aux compteurs 112 400 à 112 459 est corrélée à 1,0 au PCM des indices 90 664 à 90 723. Comparer les deux traces au même compteur associerait donc deux portions audio différentes. Pour examiner la différence à l’indice 112 416, la fenêtre native doit être centrée autour du compteur 134 152, ou le compteur doit être remis à zéro au chargement. Les deux fichiers source ont été restaurés. Les traces sont dans artifacts/dreamcast-arm7-ab/pcm-mix-flycast.log et pcm-mix-sega/run.log.
+
+Le décalage du compteur Flycast avant reprise varie avec le démarrage. La sonde le remet désormais à zéro dans le désérialiseur pour le diagnostic. Sur les 60 échantillons alignés à partir de 112 400, seuls les canaux AICA 56 et 57 divergent, à 28 et 10 positions respectivement. À 112 416, le canal 56 fournit 161 à gauche dans SegaEmu et 160 dans Flycast. Les canaux 57 et 58 concordent à cet instant. Le premier écart se trouve donc dans la contribution du canal 56, avant le mixage final ou la sortie libretro. La sonde a été retirée des sources. Traces sous artifacts/dreamcast-arm7-ab/pcm-mix-flycast-reset.log et pcm-mix-sega/run.log.
+
+La sonde détaillée du canal 56 localise la première différence dans S1, à l’indice 112 415 : SegaEmu a 161 et Flycast 160. S0 vaut 45 des deux côtés et la fraction d’interpolation vaut zéro, donc cette différence devient audible à l’échantillon suivant lorsque S1 devient S0. À 112 416, le filtre laisse passer respectivement 2 576 et 2 560 sans modification. L’atténuation et le coefficient de volume sont identiques. Le filtre et le mixage appliquent ainsi le même calcul à deux échantillons source différents. Les traces sont dans artifacts/dreamcast-arm7-ab/pcm-detail-flycast.log et pcm-detail-sega/run.log. Les sondes ont été retirées.
+
+Le canal 56 est en PCM16 au premier écart. Les deux moteurs lisent la même base ARAM (0x1FBFC0) et le même indice suivant (6 304), soit l’adresse 0x1FF100. À l’appel du décodeur d’échantillon 112 414, le mot courant vaut 45 dans les deux moteurs, mais le mot suivant vaut 161 dans SegaEmu et 160 dans Flycast. Le quantificateur ADPCM n’intervient pas en PCM16. Les valeurs des mots suivants divergent également d’une unité. La piste est donc le contenu ARAM avant la lecture. Les traces pcm-decode-flycast.log et pcm-decode-sega/run.log sont dans artifacts/dreamcast-arm7-ab. Les sondes ont été retirées.
+
+Le premier écart PCM16 est déjà présent dans le mot ARAM 0x1FF100 lu par les deux moteurs. Pour cet échantillon, l’interpolation, le filtre et le coefficient de volume donnent les mêmes résultats à entrée égale. La recherche du producteur de ce mot reste ouverte et passe après la revue générale. Le comportement ARM7 commun à Flycast et SegaEmu est conservé.
+
+#### Retour de RunFrame en rendu multithread
+
+Flycast lance le producteur SH-4 séparément, puis Emulator::render consomme la file jusqu’à une présentation. En mode multithread, son VBlank ne stoppe pas le SH-4 hors GGPO. Dans SegaEmu avec VblankPacing, DreamcastEmulator.RenderVblankBudget lance Run sur une tâche. VBlank stoppe le SH-4. Le thread appelant termine les messages déjà en file et rejoint la tâche dans le finally. ManagedCore.RunFrame publie ensuite l’audio, invoque le callback hôte, puis effectue la capture vidéo avant de rendre la main. Arrêter le SH-4 au VBlank borne bien le temps émulé. Le coût du rendu restant et celui de la capture restent dans la durée murale de RunFrame. Le retour Flycast au point de présentation et le retour SegaEmu au VBlank suivi de la capture ont donc des contrats différents. La comparaison ne suffit pas à attribuer la perte à la création de la tâche, à la file ou à la capture.
+
+#### Temps avant et après le callback de capture
+
+Space Channel 5, Release, dynarecs SH-4 et ARM7, 360 appels par passage depuis le même savestate. Ordre synchrone, multithread, multithread, synchrone. Les moyennes ci-dessous excluent les 30 premiers appels. Le callback marque le début de la capture vidéo. La colonne avant capture comprend également l’émulation, le traitement de la file PowerVR et la publication audio.
+
+| Backend | Mode | Avant capture, ms/appel | Capture, ms/appel | FPS publiés sur tout le passage |
+| --- | --- | --- | --- | --- |
+| Direct3D 11 OIT | Synchrone | 7,830 / 7,955 | 0,932 / 0,917 | 90,15 / 92,08 |
+| Direct3D 11 OIT | Multithread | 7,841 / 7,720 | 0,890 / 0,848 | 95,99 / 97,36 |
+| Vulkan | Synchrone | 7,892 / 8,244 | 1,280 / 1,221 | 84,58 / 86,10 |
+| Vulkan | Multithread | 7,307 / 7,218 | 1,336 / 1,376 | 97,24 / 96,15 |
+
+Les huit essais ont les mêmes cycles SH-4 (1 201 095 168) et le même PCM. Les empreintes vidéo concordent dans chaque backend. Sur Vulkan, le gain observé est avant la capture. La capture dure légèrement plus longtemps en multithread. Sur Direct3D 11 OIT, les temps avant capture se recouvrent et le ralentissement du relevé précédent ne se reproduit pas sur ce savestate. Le banc a été restauré. Les traces et captures sont dans artifacts/dreamcast-arm7-ab/render-phase-*.
+
+#### Chemin de capture Vulkan dans SegaEmu
+
+DreamcastVideoOutput.Capture appelle PvrFrameOutput.ReadVideoFrame à chaque RunFrame. Pour Vulkan et Vulkan OIT, ce chemin réutilise ReadLastFrame, issu de la capture d’écran Flycast. Chaque lecture teste le format RGB8, crée une cible, une passe, un framebuffer, un pipeline quad, un tampon de commandes et une fence. Elle dessine un quad, copie le résultat dans le tampon CPU, attend la fence, convertit les pixels en XRGB et présente la swapchain cachée avant de retourner. La mesure de capture inclut donc aussi la présentation. Le chemin Flycast de présentation normale passe par VulkanContext::Present, tandis que VulkanContext::GetLastFrame sert à lire une image. La première correction à chiffrer est la réutilisation des ressources de lecture à dimensions, format et rotation constants. La fence et la présentation restent nécessaires au chemin actuel et leur coût doit être relevé séparément.
+
+#### Ventilation de la capture Vulkan
+
+Space Channel 5, Release, 360 appels par passage depuis le même savestate. Moyennes en millisecondes après les 30 premières lectures.
+
+| Backend | Mode | Préparation | Soumission et fence | Map, conversion et unmap | Présentation |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Vulkan | Synchrone | 0,219 | 0,685 | 0,772 | 0,117 |
+| Vulkan | Multithread | 0,211 | 0,517 | 0,697 | 0,105 |
+| Vulkan OIT | Synchrone | 0,227 | 0,409 | 0,711 | 0,111 |
+| Vulkan OIT | Multithread | 0,233 | 0,478 | 0,716 | 0,112 |
+
+Les quatre passages ont les mêmes cycles et le même PCM. Les images concordent entre modes dans chaque backend. La préparation est mesurable et la conversion avec map/unmap est le poste le plus coûteux dans ces passages. Les sondes ont été retirées. D3D11 réutilise déjà ses textures, mais redessine et effectue un Map bloquant. OpenGL passe par GetLastFrame et glReadPixels, puis SegaEmu convertit RGB en XRGB. Les traces sont dans artifacts/dreamcast-arm7-ab/vulkan-phases-*.
+
+#### Réutilisation des ressources de capture Vulkan
+
+La capture garde maintenant la cible et son transfert, la passe, le framebuffer, le pipeline, le drawer, le pool privé, le tampon de commandes et la fence. Le contexte les recrée si les dimensions ou la rotation changent. Il les libère avant les descripteurs et le device. La fence est attendue avant la lecture CPU et le tampon de commandes est réinitialisé dans son propre pool.
+
+Sur le même savestate Space Channel 5, les quatre passages Release de 360 appels retrouvent les empreintes vidéo précédentes pour chaque backend et le même PCM, avec 1 201 095 168 cycles SH-4. Débits observés : Vulkan 78,84 FPS en synchrone et 88,16 FPS en multithread. Vulkan OIT 91,40 et 94,39 FPS. Le relevé précédent était instrumenté. Il ne constitue pas une référence équivalente pour attribuer un gain à cette modification. Captures dans artifacts/dreamcast-arm7-ab/vulkan-reuse-*.
+
+#### Mesure A/B sans instrumentation du cache de capture Vulkan
+
+Space Channel 5, Release, même savestate, 360 appels par passage. Chaque ligne suit l’ordre référence, cache, cache, référence.
+
+| Configuration | Référence, FPS | Cache, FPS | Écart des moyennes |
+| --- | ---: | ---: | ---: |
+| Vulkan synchrone | 79,17 / 81,64 | 94,29 / 87,62 | +13,1 % |
+| Vulkan multithread | 95,13 / 100,17 | 101,35 / 99,09 | +2,6 % |
+| Vulkan OIT synchrone | 94,79 / 91,19 | 92,53 / 96,44 | +1,6 % |
+| Vulkan OIT multithread | 97,37 / 94,13 | 100,82 / 98,24 | +3,9 % |
+
+Les 16 passages ont le même PCM et 1 201 095 168 cycles SH-4. Chaque backend retrouve ses 357 images et son empreinte vidéo à chaque passage. Le gain est le plus net sur Vulkan synchrone. Les plages se recouvrent en Vulkan multithread et Vulkan OIT synchrone. Captures dans artifacts/dreamcast-arm7-ab/vulkan-ab-*.
+
+#### Copie directe de la cible Vulkan
+
+Les cibles écran Vulkan et Vulkan OIT autorisent une copie de transfert sans tampon CPU individuel. La capture utilise le tampon partagé quand la cible RGBA couvre exactement la surface demandée, sans rotation et hors émulation du framebuffer. Elle rétablit ensuite le layout de lecture du shader. Les autres cas gardent le rendu quad. La présentation de la swapchain reste active.
+
+Sur Space Channel 5, chacune des 357 lectures par backend a pris le chemin direct à 640 × 480. Les empreintes des images, le PCM et les 1 201 095 168 cycles SH-4 concordent avec les références. Ces passages synchrones étaient instrumentés pour compter les copies directes. Ils ne mesurent pas le gain. Captures dans artifacts/dreamcast-arm7-ab/vulkan-direct-*.
+
+#### Mesure A/B de la copie directe Vulkan
+
+Space Channel 5, Release, même savestate, 360 appels par passage. La référence réutilise déjà les ressources de capture. Deux passages par variante, en ordre alterné A/B/B/A.
+
+| Configuration | Ressources réutilisées, FPS moyens | Copie directe, FPS moyens |
+| --- | ---: | ---: |
+| Vulkan synchrone | 92,48 | 80,01 |
+| Vulkan multithread | 102,33 | 97,03 |
+| Vulkan OIT synchrone | 94,85 | 95,33 |
+| Vulkan OIT multithread | 95,05 | 98,15 |
+
+Les 16 passages ont le même PCM et les mêmes cycles SH-4, avec des images identiques par backend. La copie directe est retirée à cause de la régression en Vulkan synchrone et des mesures qui se recouvrent en OIT. Le cache de ressources est conservé. Captures dans artifacts/dreamcast-arm7-ab/vulkan-copy-ab-*.
+
+#### Essai sans présentation Vulkan vers la fenêtre cachée
+
+Space Channel 5, Release, même savestate, 360 appels par passage. Ordre référence, sans présentation, sans présentation, référence. Ollama a confirmé zéro modèle chargé pendant le comparatif.
+
+| Configuration | Référence, FPS moyens | Sans présentation, FPS moyens |
+| --- | ---: | ---: |
+| Vulkan synchrone | 88,14 | 92,31 |
+| Vulkan multithread | 99,51 | 98,95 |
+| Vulkan OIT synchrone | 93,12 | 89,06 |
+| Vulkan OIT multithread | 101,79 | 95,28 |
+
+Les 16 passages ont le même PCM, les mêmes cycles et les mêmes images par backend. La variante supprime la présentation, mais conserve la capture vers le CPU. Les résultats varient selon le mode et la variante a été retirée. Captures dans artifacts/dreamcast-arm7-ab/vulkan-wsi-ab-*.
+
+Le flux RML est aujourd’hui déclaré sous forme de pixels CPU par VideoFrame. VeldridVideoSurface téléverse ces pixels via UpdateTexture et OpenGlVideoSurface via glTexImage2D. WpfVideoSurface les copie dans un WriteableBitmap. Une présentation GPU doit donc traverser le contrat d’émulation et arriver jusqu’à la surface hôte avant le traitement de pixels CPU. La capture et les effets logiciels nécessitent toujours ce chemin CPU.
+
+#### Frontière du partage GPU avec RML
+
+SegaEmu est créé directement par MachineFactory dans le processus hôte. ProcessCore et la mémoire mappée concernent les cœurs externes. La première intégration GPU SegaEmu peut donc garder le protocole interprocessus actuel. Le contrat VideoFrame expose uniquement les pixels CPU. MachineVideoPresenter met les images en attente, peut remplacer une image en attente et conserve la dernière image terminée. Une texture exposée au présentateur doit donc rester valide jusqu’à ce que la surface GPU ait fini de la lire. Sa durée de vie doit aussi couvrir le remplacement de file, la fermeture et le changement de backend.
+
+Veldrid expose le périphérique D3D11 et permet de créer une Texture à partir d’un objet ID3D11Texture2D. Le pointeur de la texture du PowerVR reste associé à son périphérique d’origine. Pour deux périphériques, la surface doit ouvrir une ressource partagée sur son propre périphérique avant de la transmettre à Veldrid. La file Vulkan et le groupe de partage OpenGL imposent chacun leur propre contrat de partage. Ces chemins ne doivent pas traiter un VkImage ou un nom OpenGL d’une autre instance comme une texture locale. WPF, les captures et les traitements logiciels restent consommateurs de pixels CPU.
+
+#### Validation du partage D3D11
+
+Deux périphériques matériels ont ouvert la même texture BGRA8 via IDXGIResource.SharedHandle et ID3D11Device.OpenSharedResource. Le producteur a alterné rouge et bleu sous la clé 0, puis le consommateur a acquis la clé 1. Les 32 actualisations et les 8 192 pixels ont été vérifiés. La lecture CPU servait uniquement à vérifier le résultat du banc. Le prototype a été retiré. Le paquet Vortice utilisé expose AcquireSync sans résultat. Le raccordement hôte doit distinguer une acquisition réelle d’un délai dépassé avant de lire ou recycler un emplacement.
+
+#### Durée de vie des images et choix du chemin CPU
+
+Le chemin public IEmulationVideo expose LatestFrame et un événement FrameReady. Le présentateur peut remplacer _pendingGpuFrame sous _gpuFrameGate avant le réveil du worker. Il peut aussi ignorer une image d’une ancienne génération de présentation. Les statistiques et la dernière image terminée continuent alors de vivre indépendamment de la file. Ces points empêchent d’associer le recyclage de la texture au simple retour de FrameReady.
+
+VeldridVideoSurface applique actuellement des opérations CPU avant UpdateTexture, dont le détramé et le traitement de la connexion vidéo. L’entrée GPU doit être négociée avant RunFrame pour supprimer la lecture systématique dans SegaEmu. Une surface ou un réglage qui requiert ces opérations garde la sortie CPU. Pour le chemin GPU, le producteur doit garder un emplacement disponible jusqu’à libération de la texture par la surface. Le remplacement de la file et le changement de génération doivent rendre l’emplacement même si la surface ne dessine jamais l’image.
+
+#### Import D3D11 dans Veldrid
+
+Le périphérique du producteur et celui de Veldrid utilisent la RTX 4070 SUPER. Le test ouvre le handle DXGI sur le périphérique Veldrid, importe le pointeur local comme Texture et crée une TextureView. Après 32 écritures alternées, le contrôle natif et la copie enregistrée par Veldrid retrouvent les couleurs de référence. Les 8 192 pixels lus par Veldrid concordent et les acquisitions des clés 0 et 1 renvoient toutes S_OK. La lecture staging servait au contrôle. Le banc temporaire a été supprimé et le résultat est dans artifacts/dreamcast-arm7-ab/veldrid-import-result.log.
+
+Veldrid 4.9.0 construit un wrapper autour du pointeur ID3D11Texture2D fourni et libère la référence native à sa destruction. Son fence D3D11 est signalée après ExecuteCommandList, avant une preuve de fin GPU. L’intégration devra respecter la propriété de cette référence et conserver la synchronisation DXGI pendant la consommation.
+
+#### Négociation de la sortie D3D11 dans SegaEmu
+
+SegaEmu propose le handle DXGI au consommateur synchrone avant toute capture. Si celui-ci accepte, ManagedCore ne produit pas de VideoFrame CPU pour cet appel. S’il refuse, la capture existante prend le relais. Dans le banc Space Channel 5, Direct3D 11 et Direct3D 11 OIT ont offert chacun 59 handles en 60 appels, avec 30 captures CPU de repli quand le consommateur de test refuse une image sur deux. Le test vérifie les dimensions, le handle non nul et l’absence de VideoFrame CPU après acceptation. Il ne dessine pas la texture. Les deux modes ont parcouru 200 182 528 cycles SH-4. Le banc a été restauré.
+
+#### Validation de la surface D3D11 de RML
+
+La surface Veldrid de RML, avec les dépendances isolées comme dans le lanceur, a affiché les images de SegaEmu dans une fenêtre de contrôle. Sur 32 appels depuis le savestate Space Channel 5, chaque backend D3D11 et D3D11 OIT a offert 31 textures. Le consommateur a refusé une image sur cinq et les six replis CPU attendus ont été affichés. Pour deux images par backend, les 307 200 pixels RGB lus à la demande dans Veldrid égalent ceux de la capture CPU du même appel. Les quatre PNG et les journaux sont dans artifacts/dreamcast-arm7-ab/host-d3d11-captures. Le banc a exercé la surface réelle dans une fenêtre de contrôle, sans traverser le présentateur de la session RML complète.

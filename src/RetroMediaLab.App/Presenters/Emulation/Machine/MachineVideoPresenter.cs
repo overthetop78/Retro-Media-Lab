@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Interfaces;
+using RetroMediaLab.App.Rendering.Emulation.Surfaces;
 using RetroMediaLab.App.Constants.Machine;
 using RetroMediaLab.App.Factories.Rendering.Emulation;
 using RetroMediaLab.App.Functions.Rendering.Emulation;
@@ -50,6 +52,9 @@ internal sealed class MachineVideoPresenter : IDisposable
     private volatile bool _shaderPrepared;
     private volatile bool _presentationEnabled;
     private long _presentationGeneration;
+    private long _gpuFrameTicket;
+    private long _pendingGpuTicket;
+    private long _lastSharedGpuTicket;
     private long _historyGeneration = -1;
     private double _layoutImageAspect;
     private Window? _hostWindow;
@@ -76,6 +81,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             _shaderPrepared = _surface.Renderer == EmulationVideoRenderer.Wpf;
             _displayHost.SizeChanged += DisplayHostSizeChanged;
             _machine.Video.FrameReady += VideoFrameReady;
+            _machine.Video.TrySetD3D11FramePresenter(TryPresentD3D11, CanPresentD3D11);
             _view.VideoHost.IsVisibleChanged += VideoHostVisibilityChanged;
             _view.VideoHost.Loaded += VideoHostLoaded;
             _view.VideoHost.Unloaded += VideoHostUnloaded;
@@ -310,6 +316,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         {
             EmulationVideoCleanupFunctions.RunAll(
                 _peripheralScreens.Dispose,
+                () => _machine.Video.TrySetD3D11FramePresenter(null),
                 () => _machine.Video.FrameReady -= VideoFrameReady,
                 () => _displayHost.SizeChanged -= DisplayHostSizeChanged,
                 () => _view.VideoHost.IsVisibleChanged -= VideoHostVisibilityChanged,
@@ -388,6 +395,42 @@ internal sealed class MachineVideoPresenter : IDisposable
                 && _machine.Video.LatestFrame is { } frame)
                 QueueFrame(frame);
         }, DispatcherPriority.Loaded);
+    }
+
+    private bool CanPresentD3D11()
+    {
+        if (_disposed || !_presentationEnabled || !Monitor.TryEnter(_surfaceGate))
+            return false;
+        try { return _surface is VeldridVideoSurface { CanPresentD3D11: true }; }
+        finally { Monitor.Exit(_surfaceGate); }
+    }
+
+    private bool TryPresentD3D11(D3D11VideoFrame shared)
+    {
+        if (_disposed || !_presentationEnabled || !Monitor.TryEnter(_surfaceGate))
+            return false;
+
+        var frame = new VideoFrame(ReadOnlyMemory<byte>.Empty, shared.Width, shared.Height, checked(shared.Width * 4),
+            EmulationPixelFormat.Xrgb8888, (float)shared.Width / shared.Height, shared.Sequence, shared.Timestamp);
+        try
+        {
+            if (_disposed || !_presentationEnabled || _surface is not VeldridVideoSurface surface
+                || FrameAspectRatio(frame) != Volatile.Read(ref _layoutImageAspect)
+                || !surface.TryPresentD3D11(shared, frame))
+                return false;
+            _lastSharedGpuTicket = Interlocked.Increment(ref _gpuFrameTicket);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            Monitor.Exit(_surfaceGate);
+        }
+        UpdateFrameRate(frame);
+        NotifyFrameCompleted(frame);
+        return true;
     }
 
     private void VideoFrameReady(object? sender, VideoFrame frame)
@@ -476,6 +519,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         lock (_gpuFrameGate)
         {
             if (_disposed || !_presentationEnabled) return;
+            _pendingGpuTicket = Interlocked.Increment(ref _gpuFrameTicket);
             _pendingGpuFrame = frame;
             _pendingGpuGeneration = Volatile.Read(ref _presentationGeneration);
             _gpuFrameAvailable.Set();
@@ -492,9 +536,11 @@ internal sealed class MachineVideoPresenter : IDisposable
             {
                 VideoFrame? frame;
                 long presentationGeneration;
+                long ticket;
                 lock (_gpuFrameGate)
                 {
                     frame = _pendingGpuFrame;
+                    ticket = _pendingGpuTicket;
                     presentationGeneration = _pendingGpuGeneration;
                     _pendingGpuFrame = null;
                 }
@@ -506,6 +552,7 @@ internal sealed class MachineVideoPresenter : IDisposable
                     lock (_surfaceGate)
                     {
                         if (_disposed || !_presentationEnabled
+                            || ticket < _lastSharedGpuTicket
                             || presentationGeneration != Volatile.Read(ref _presentationGeneration)) continue;
                         PrepareHistory(presentationGeneration);
                         frame = PresentFrame(frame);

@@ -1,3 +1,7 @@
+using RetroMediaLab.Emulation.Interfaces;
+using ID3D11Device = Vortice.Direct3D11.ID3D11Device;
+using ID3D11Texture2D = Vortice.Direct3D11.ID3D11Texture2D;
+using Vortice.DXGI;
 using RetroMediaLab.App.Functions.Rendering.Emulation;
 using RetroMediaLab.App.Factories.Rendering.Emulation;
 using RetroMediaLab.App.Interfaces.Rendering.Emulation;
@@ -49,6 +53,9 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
     private long _historySequence;
     private WriteableBitmap? _snapshot;
     private VideoFrame? _snapshotSourceFrame;
+    private nint _sharedHandle;
+    private Texture? _sharedTexture;
+    private IDXGIKeyedMutex? _sharedMutex;
     private EmulationVideoProcessingSize _snapshotOutputSize;
     private EmulationVideoProcessingConfiguration _snapshotConfiguration = EmulationVideoProcessingConfigurationFunctions.Normalize(null);
     private readonly IEmulationVideoProcessingPipeline _videoProcessingPipeline;
@@ -70,7 +77,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
     public EmulationVideoRenderer Renderer => _backend == GraphicsBackend.Vulkan ? EmulationVideoRenderer.Vulkan : EmulationVideoRenderer.Direct3D11;
     public IntPtr InputHandle => _hwnd;
     public EmulationVideoProcessingConfiguration VideoProcessing => _videoProcessing;
-    public Task<BitmapSource?> CaptureSnapshotAsync() => EmulationVideoSnapshotFunctions.CreateAsync(_snapshotSourceFrame, _snapshotConfiguration, _snapshotOutputSize);
+    public Task<BitmapSource?> CaptureSnapshotAsync() => EmulationVideoSnapshotFunctions.CreateAsync(ReadSnapshotSource(), _snapshotConfiguration, _snapshotOutputSize);
 
     public void SetVideoProcessing(EmulationVideoProcessingConfiguration configuration)
     {
@@ -115,6 +122,126 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             _snapshotPipeline.ResetTemporalHistory();
             _vectorPipeline.ResetTemporalHistory();
         }
+    }
+
+    internal bool CanPresentD3D11 => !_disposed && _hwnd != IntPtr.Zero && _backend == GraphicsBackend.Direct3D11
+        && _videoProcessing.DisplayTechnology == EmulationVideoDisplayTechnology.Normal
+        && _videoProcessing.Restoration.Dedithering == 0
+        && !EmulationVideoProcessingConfigurationFunctions.UsesPanelSignal(_videoProcessing);
+
+    internal unsafe bool TryPresentD3D11(D3D11VideoFrame shared, VideoFrame frame)
+    {
+        lock (_deviceGate)
+        {
+            var configuration = _videoProcessing;
+            if (!CanPresentD3D11)
+                return false;
+
+            EnsureDevice();
+            EnsureFrameResources(frame.Width, frame.Height, false);
+            EnsurePipeline(configuration.Sampling, configuration.DisplayTechnology);
+            ResizeSwapchainToClient();
+            EnsureSharedTexture(shared);
+            nint pointer = _sharedMutex!.NativePointer;
+            var acquire = (delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)(*(nint**)pointer)[8];
+            if (acquire(pointer, 0, 0) != 0)
+                return false;
+            var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
+            try
+            {
+                _device!.UpdateBuffer(_parameterBuffer!, 0, Parameters(configuration, frame.Width, frame.Height,
+                    Math.Max(1, client.Width), Math.Max(1, client.Height), false, 0, frame.Sequence,
+                    CrtSignal.From(configuration.Crt, frame, EmulationVideoProcessingConfigurationFunctions.EffectiveAspectRatio(configuration)),
+                    0, false, null, default));
+                _commands!.Begin();
+                _commands.CopyTexture(_sharedTexture!, _texture!);
+                DrawProcessedFrame(_device.MainSwapchain.Framebuffer);
+                _commands.End();
+                _device.SubmitCommands(_commands);
+            }
+            finally
+            {
+                _sharedMutex.ReleaseSync(0);
+            }
+            _device!.SwapBuffers(_device.MainSwapchain);
+            _hasHistory = false;
+            _historyTimestamp = TimeSpan.Zero;
+            _historySequence = 0;
+            _snapshotSourceFrame = frame;
+            _snapshotOutputSize = new(Math.Max(1, client.Width), Math.Max(1, client.Height));
+            _snapshotConfiguration = configuration;
+            _snapshot = null;
+            return true;
+        }
+    }
+
+    private void EnsureSharedTexture(D3D11VideoFrame shared)
+    {
+        if (_sharedHandle == shared.SharedHandle && _sharedTexture is not null
+            && _sharedTexture.Width == shared.Width && _sharedTexture.Height == shared.Height)
+            return;
+
+        DisposeSharedTexture();
+        nint pointer = _device!.GetD3D11Info().Device;
+        Marshal.AddRef(pointer);
+        using var device = new ID3D11Device(pointer);
+        var opened = device.OpenSharedResource<ID3D11Texture2D>(shared.SharedHandle);
+        bool imported = false;
+        try
+        {
+            _sharedMutex = opened.QueryInterface<IDXGIKeyedMutex>();
+            _sharedTexture = _device.ResourceFactory.CreateTexture((ulong)opened.NativePointer,
+                TextureDescription.Texture2D((uint)shared.Width, (uint)shared.Height, 1, 1,
+                    Veldrid.PixelFormat.B8_G8_R8_A8_UNorm, TextureUsage.Sampled));
+            imported = true;
+            GC.SuppressFinalize(opened);
+            _sharedHandle = shared.SharedHandle;
+        }
+        finally
+        {
+            if (!imported)
+            {
+                opened.Dispose();
+                DisposeSharedTexture();
+            }
+        }
+    }
+
+    private VideoFrame? ReadSnapshotSource()
+    {
+        lock (_deviceGate)
+        {
+            if (_snapshotSourceFrame is not { } frame || !frame.Pixels.IsEmpty || _device is null || _texture is null)
+                return _snapshotSourceFrame;
+
+            using var staging = _device.ResourceFactory.CreateTexture(TextureDescription.Texture2D(
+                (uint)frame.Width, (uint)frame.Height, 1, 1, _texture.Format, TextureUsage.Staging));
+            using var commands = _device.ResourceFactory.CreateCommandList();
+            commands.Begin();
+            commands.CopyTexture(_texture, staging);
+            commands.End();
+            _device.SubmitCommands(commands);
+            var map = _device.Map(staging, Veldrid.MapMode.Read);
+            try
+            {
+                byte[] pixels = new byte[checked(frame.Pitch * frame.Height)];
+                for (int row = 0; row < frame.Height; row++)
+                    Marshal.Copy(map.Data + checked(row * (int)map.RowPitch), pixels, row * frame.Pitch, frame.Pitch);
+                return _snapshotSourceFrame = frame with { Pixels = pixels };
+            }
+            finally
+            {
+                _device.Unmap(staging);
+            }
+        }
+    }
+
+    private void DisposeSharedTexture()
+    {
+        EmulationVideoCleanupFunctions.DisposeAll(new IDisposable?[] { _sharedMutex, _sharedTexture });
+        _sharedHandle = 0;
+        _sharedMutex = null;
+        _sharedTexture = null;
     }
 
     private void PresentCore(VideoFrame frame)
@@ -376,7 +503,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
     }
 
     private BitmapSource? EnsureSnapshot()
-        => EmulationVideoSnapshotFunctions.Ensure(ref _snapshot, _snapshotSourceFrame, _snapshotPipeline, _snapshotConfiguration, _snapshotOutputSize);
+        => EmulationVideoSnapshotFunctions.Ensure(ref _snapshot, ReadSnapshotSource(), _snapshotPipeline, _snapshotConfiguration, _snapshotOutputSize);
 
     private void DisposeFrameResources()
     {
@@ -410,7 +537,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
                 finally
                 {
                     EmulationVideoCleanupFunctions.RunAll(
-                        DisposeFrameResources, DisposePipelines,
+                        DisposeSharedTexture, DisposeFrameResources, DisposePipelines,
                         () => _layout?.Dispose(),
                         () => _commands?.Dispose(), () => _device?.Dispose());
                 }

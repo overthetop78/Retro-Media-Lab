@@ -101,6 +101,15 @@ internal static partial class PvrRenderer
 
         internal bool WaitAndExecute(int timeoutMs = -1) => Execute(Dequeue(timeoutMs));
 
+        internal void WakeConsumer() => _enqueueEvent.Set();
+
+        internal void ExecuteUntilProducerStops(Func<bool> producerStopped)
+        {
+            Message message;
+            while ((message = Dequeue(producerStopped: producerStopped)).Type != MessageType.NoMessage)
+                Execute(message);
+        }
+
         internal void Reset()
         {
             lock (_mutex)
@@ -123,7 +132,7 @@ internal static partial class PvrRenderer
             }
         }
 
-        private Message Dequeue(int timeoutMs = -1)
+        private Message Dequeue(int timeoutMs = -1, Func<bool>? producerStopped = null)
         {
 #if FC_PROFILER
             using var profile = PvrRuntime.Profiler.Scope();
@@ -144,6 +153,13 @@ internal static partial class PvrRenderer
                 {
                     _dequeueEvent.Set();
                     break;
+                }
+                if (producerStopped?.Invoke() == true)
+                {
+                    lock (_mutex)
+                        if (_queue.Count == 0)
+                            break;
+                    continue;
                 }
                 if (timeoutMs == -1)
                     _enqueueEvent.Wait();
@@ -257,6 +273,11 @@ internal static partial class PvrRenderer
     }
 
     private static readonly PvrMessageQueue MessageQueue = new();
+
+    internal static void WakeRenderConsumer() => MessageQueue.WakeConsumer();
+
+    internal static void RenderUntilProducerStops(Func<bool> producerStopped) =>
+        MessageQueue.ExecuteUntilProducerStops(producerStopped);
 
     internal static partial bool SingleFrame(in bool enabled)
     {
