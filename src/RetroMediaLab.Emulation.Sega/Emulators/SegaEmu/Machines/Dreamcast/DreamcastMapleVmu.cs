@@ -92,9 +92,13 @@ internal class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScreen?> pu
             return false;
         }
         _fullSaveNeeded = false;
-        Array.Clear(_lcdDataDecoded);
-        PublishScreen();
         return true;
+    }
+
+    protected void InitializeScreen()
+    {
+        Array.Fill(_lcdDataDecoded, (byte)0xff);
+        PublishScreen();
     }
 
     private void InitializeVmu()
@@ -118,8 +122,7 @@ internal class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScreen?> pu
         if (sum == 0)
             InitializeVmu();
         _fullSaveNeeded = false;
-        Array.Clear(_lcdDataDecoded);
-        PublishScreen();
+        InitializeScreen();
     }
 
     public override void Dispose()
@@ -422,6 +425,7 @@ internal sealed unsafe class DreamcastMapleLinkVmu(Action<int, int, EmulationPer
         }
         Array.Clear(FlashData);
         Array.Clear(LcdData);
+        InitializeScreen();
     }
 
     protected override bool FullSave()

@@ -364,11 +364,6 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
                     _sharedHeight = frame.Height;
                 }
 
-                ((delegate* unmanaged<nint, uint, ulong, void>)waitAddress)(shared.Fence, 0, ulong.MaxValue);
-                ((delegate* unmanaged<uint, uint, int, int, int, int, uint, uint, int, int, int, int, int, int, int, void>)copyAddress)(
-                    shared.Texture, target, 0, 0, 0, 0, _sharedTexture, target, 0, 0, 0, 0, frame.Width, frame.Height, 1);
-                copySubmitted = true;
-                var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
                 uint filter = configuration.Sampling is EmulationVideoSampling.Bilinear or EmulationVideoSampling.SharpBilinear
                     or EmulationVideoSampling.Hq2x or EmulationVideoSampling.Hq3x or EmulationVideoSampling.Hq4x
                     or EmulationVideoSampling.SuperTwoXSai or EmulationVideoSampling.SuperEagle
@@ -377,6 +372,11 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
                 GlTexParameteri(target, OpenGlVideoConstants.TextureMagFilter, filter);
                 GlTexParameteri(target, OpenGlVideoConstants.TextureWrapS, OpenGlVideoConstants.Clamp);
                 GlTexParameteri(target, OpenGlVideoConstants.TextureWrapT, OpenGlVideoConstants.Clamp);
+                ((delegate* unmanaged<nint, uint, ulong, void>)waitAddress)(shared.Fence, 0, ulong.MaxValue);
+                ((delegate* unmanaged<uint, uint, int, int, int, int, uint, uint, int, int, int, int, int, int, int, void>)copyAddress)(
+                    shared.Texture, target, 0, 0, 0, 0, _sharedTexture, target, 0, 0, 0, 0, frame.Width, frame.Height, 1);
+                copySubmitted = true;
+                var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
                 GlViewport(0, 0, client.Width, client.Height);
                 GlClearColor(0, 0, 0, 1);
                 GlClear(OpenGlVideoConstants.ColorBufferBit);

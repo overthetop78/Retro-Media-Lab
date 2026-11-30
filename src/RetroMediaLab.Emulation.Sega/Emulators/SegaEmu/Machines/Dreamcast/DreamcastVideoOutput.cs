@@ -39,6 +39,11 @@ internal sealed class DreamcastVideoOutput : IDisposable
     internal bool TryPresentD3D11(long sequence, TimeSpan timestamp, Func<D3D11VideoFrame, bool> presenter) =>
         _output.TryPresentSharedD3D11Frame((handle, width, height) => presenter(new(handle, width, height, sequence, timestamp)));
 
+    internal bool TryPresentVulkan(long sequence, TimeSpan timestamp, Func<VulkanVideoFrame, bool> presenter) =>
+        _output.TryPresentSharedVulkanFrame(frame => presenter(new(frame.Memory, frame.Ready, frame.Released,
+            frame.AllocationSize, frame.MemoryTypeIndex, frame.AllocationId, frame.PhysicalDeviceId, frame.DriverId,
+            frame.Width, frame.Height, sequence, timestamp)));
+
     internal bool TryPresentOpenGl(long sequence, TimeSpan timestamp, Func<OpenGlVideoFrame, bool> presenter)
     {
         if (_surface is not { OpenGlContext: not 0 } surface)

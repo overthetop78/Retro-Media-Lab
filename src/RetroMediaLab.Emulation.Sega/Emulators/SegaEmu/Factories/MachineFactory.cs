@@ -63,7 +63,7 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
                         Value = field.Choices?.Any(choice => choice.Id == field.Value) == true
                             ? field.Value : nameof(PvrFrameBackend.Direct3D11)
                     }
-                : OptionConstants.PlaceDreamcastExpansion(field, configuration.Options)).ToArray()
+                : OptionConstants.PlaceDreamcastExpansion(field)).ToArray()
         }).Select(block => configuration.Model == ModelConstants.Dreamcast && block.Tab == EmulationMachineTab.Ethernet
             ? block with { Fields = [.. block.Fields,
                 new(OptionConstants.DcNetServerKey, block.Tab, block.Id, OptionConstants.DcNetServerLabel,

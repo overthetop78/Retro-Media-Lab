@@ -53,6 +53,8 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
     private long _historySequence;
     private WriteableBitmap? _snapshot;
     private VideoFrame? _snapshotSourceFrame;
+    private VulkanSharedVideoFrame? _vulkanSharedFrame;
+    private bool _vulkanSharingUnavailable;
     private nint _sharedHandle;
     private Texture? _sharedTexture;
     private IDXGIKeyedMutex? _sharedMutex;
@@ -175,6 +177,75 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
         }
     }
 
+    internal bool CanPresentVulkan => !_disposed && _hwnd != IntPtr.Zero && _backend == GraphicsBackend.Vulkan
+        && !_vulkanSharingUnavailable && _videoProcessing.DisplayTechnology == EmulationVideoDisplayTechnology.Normal
+        && _videoProcessing.Restoration.Dedithering == 0
+        && _videoProcessing.SignalSimulation.StandardIntensity == 0
+        && !EmulationVideoProcessingConfigurationFunctions.UsesPanelSignal(_videoProcessing);
+
+    internal bool TryPresentVulkan(VulkanVideoFrame shared, VideoFrame frame)
+    {
+        lock (_deviceGate)
+        {
+            if (!CanPresentVulkan)
+                return false;
+
+            EnsureDevice();
+            if (_vulkanSharingUnavailable)
+                return false;
+            if (_vulkanSharedFrame is not { } imported || !imported.Matches(shared))
+            {
+                _vulkanSharedFrame?.Dispose();
+                _vulkanSharedFrame = null;
+                try
+                {
+                    imported = _vulkanSharedFrame = new(_device!, shared);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or VeldridException)
+                {
+                    _vulkanSharingUnavailable = true;
+                    System.Diagnostics.Trace.TraceWarning("Vulkan frame sharing unavailable: {0}", ex.Message);
+                    return false;
+                }
+            }
+
+            var configuration = _videoProcessing;
+            EnsureFrameResources(frame.Width, frame.Height, false, rgba: true);
+            EnsurePipeline(configuration.Sampling, configuration.DisplayTechnology);
+            ResizeSwapchainToClient();
+            var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
+            _device!.UpdateBuffer(_parameterBuffer!, 0, Parameters(configuration, frame.Width, frame.Height,
+                Math.Max(1, client.Width), Math.Max(1, client.Height), false, 0, frame.Sequence,
+                CrtSignal.From(configuration.Crt, frame, EmulationVideoProcessingConfigurationFunctions.EffectiveAspectRatio(configuration)),
+                0, false, null, default));
+
+            _commands!.Begin();
+            DrawProcessedFrame(_device.MainSwapchain.Framebuffer);
+            _commands.End();
+            imported.CopyTo(_texture!);
+
+            // The producer must wait for the return signal once the copy is queued.
+            try
+            {
+                _device.SubmitCommands(_commands);
+                _device.SwapBuffers(_device.MainSwapchain);
+            }
+            catch (VeldridException ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("Vulkan swapchain presentation failed: {0}", ex.Message);
+            }
+
+            _hasHistory = false;
+            _historyTimestamp = TimeSpan.Zero;
+            _historySequence = 0;
+            _snapshotSourceFrame = frame;
+            _snapshotOutputSize = new(Math.Max(1, client.Width), Math.Max(1, client.Height));
+            _snapshotConfiguration = configuration;
+            _snapshot = null;
+            return true;
+        }
+    }
+
     private void EnsureSharedTexture(D3D11VideoFrame shared)
     {
         if (_sharedHandle == shared.SharedHandle && _sharedTexture is not null
@@ -221,12 +292,17 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             commands.CopyTexture(_texture, staging);
             commands.End();
             _device.SubmitCommands(commands);
+            if (_backend == GraphicsBackend.Vulkan)
+                _device.WaitForIdle();
             var map = _device.Map(staging, Veldrid.MapMode.Read);
             try
             {
                 byte[] pixels = new byte[checked(frame.Pitch * frame.Height)];
                 for (int row = 0; row < frame.Height; row++)
                     Marshal.Copy(map.Data + checked(row * (int)map.RowPitch), pixels, row * frame.Pitch, frame.Pitch);
+                if (_texture.Format == Veldrid.PixelFormat.R8_G8_B8_A8_UNorm)
+                    for (int i = 0; i < pixels.Length; i += 4)
+                        (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
                 return _snapshotSourceFrame = frame with { Pixels = pixels };
             }
             finally
@@ -344,7 +420,20 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             _swapchainWidth = (uint)clientSize.Width;
             _swapchainHeight = (uint)clientSize.Height;
             var swapchain = new SwapchainDescription(source, _swapchainWidth, _swapchainHeight, null, false, true);
-            _device = _backend == GraphicsBackend.Vulkan ? GraphicsDevice.CreateVulkan(options, swapchain) : GraphicsDevice.CreateD3D11(options, swapchain);
+            if (_backend == GraphicsBackend.Vulkan)
+            {
+                try
+                {
+                    _device = GraphicsDevice.CreateVulkan(options, swapchain, VulkanSharedVideoFrame.DeviceOptions);
+                }
+                catch (VeldridException)
+                {
+                    _vulkanSharingUnavailable = true;
+                    _device = GraphicsDevice.CreateVulkan(options, swapchain);
+                }
+            }
+            else
+                _device = GraphicsDevice.CreateD3D11(options, swapchain);
             _commands = _device.ResourceFactory.CreateCommandList();
             _layout = _device.ResourceFactory.CreateResourceLayout(new ResourceLayoutDescription(
                 new ResourceLayoutElementDescription("VideoParameters", ResourceKind.UniformBuffer, ShaderStages.Fragment),
@@ -355,9 +444,10 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
         }
     }
 
-    private void EnsureFrameResources(int width, int height, bool srgb)
+    private void EnsureFrameResources(int width, int height, bool srgb, bool rgba = false)
     {
-        var format = srgb ? Veldrid.PixelFormat.B8_G8_R8_A8_UNorm_SRgb : Veldrid.PixelFormat.B8_G8_R8_A8_UNorm;
+        var format = rgba ? Veldrid.PixelFormat.R8_G8_B8_A8_UNorm
+            : srgb ? Veldrid.PixelFormat.B8_G8_R8_A8_UNorm_SRgb : Veldrid.PixelFormat.B8_G8_R8_A8_UNorm;
         if (_texture is not null && _width == width && _height == height && _texture.Format == format) return;
         var factory = _device!.ResourceFactory;
         Texture? texture = null;
@@ -537,7 +627,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
                 finally
                 {
                     EmulationVideoCleanupFunctions.RunAll(
-                        DisposeSharedTexture, DisposeFrameResources, DisposePipelines,
+                        DisposeSharedTexture, () => _vulkanSharedFrame?.Dispose(), DisposeFrameResources, DisposePipelines,
                         () => _layout?.Dispose(),
                         () => _commands?.Dispose(), () => _device?.Dispose());
                 }

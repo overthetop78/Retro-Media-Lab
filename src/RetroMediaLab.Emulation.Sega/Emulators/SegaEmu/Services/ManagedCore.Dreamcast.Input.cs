@@ -13,6 +13,8 @@ internal sealed partial class ManagedCore
     private EmulationPeripheralScreen[] _dreamcastPeripheralScreens = [];
     internal IReadOnlyList<EmulationPeripheralScreen> DreamcastPeripheralScreens => Volatile.Read(ref _dreamcastPeripheralScreens);
 
+    internal event EventHandler? PeripheralScreensChanged;
+
     private void PublishDreamcastPeripheralScreen(int port, int slot, EmulationPeripheralScreen? screen)
     {
         lock (_dreamcastScreenGate)
@@ -20,6 +22,7 @@ internal sealed partial class ManagedCore
             var remaining = _dreamcastPeripheralScreens.Where(item => item.Port != port || item.Slot != slot);
             Volatile.Write(ref _dreamcastPeripheralScreens, screen is null ? remaining.ToArray() : remaining.Append(screen).ToArray());
         }
+        PeripheralScreensChanged?.Invoke(this, EventArgs.Empty);
     }
     private readonly (float Power, long End)[] _dreamcastVibration = new (float, long)[MapleMachine.PortCount];
     private readonly DreamcastMapleKeyboard _dreamcastKeyboard = new();
@@ -131,8 +134,6 @@ internal sealed partial class ManagedCore
                 case MapleDeviceType.SegaControllerXl:
                     expansions[0] = DreamcastExpansion(port, 0);
                     expansions[1] = DreamcastExpansion(port, 1);
-                    if (expansions[0] == MapleDeviceType.SegaVmu && expansions[1] == MapleDeviceType.SegaVmu)
-                        expansions[1] = MapleDeviceType.None;
                     break;
                 case MapleDeviceType.LightGun:
                 case MapleDeviceType.TwinStick:

@@ -130,7 +130,7 @@ internal static class OptionConstants
 
     private static readonly IReadOnlyList<string> SecondExpansionControllers = [nameof(PeripheralCategory.SegaDreamcastController)];
 
-    internal static EmulationSettingsField PlaceDreamcastExpansion(EmulationSettingsField field, IReadOnlyDictionary<string, string>? options)
+    internal static EmulationSettingsField PlaceDreamcastExpansion(EmulationSettingsField field)
     {
         if (!field.Id.StartsWith(OptionPrefix + "dreamcast_port", StringComparison.Ordinal))
             return field;
@@ -141,14 +141,10 @@ internal static class OptionConstants
             {
                 if (field.Id == OptionPrefix + DreamcastExpansionKey(port, slot))
                 {
-                    string? other = options?.GetValueOrDefault(OptionPrefix + DreamcastExpansionKey(port, 1 - slot));
-                    bool conflicts = other == Vmu && (slot == 1 || field.Value != Vmu);
                     return field with
                     {
                         ControllerPortNumber = port + 1,
                         AppliesToControllerIds = slot == 0 ? FirstExpansionControllers : SecondExpansionControllers,
-                        Choices = conflicts ? field.Choices?.Where(choice => choice.Id != Vmu).ToArray() : field.Choices,
-                        Value = conflicts && field.Value == Vmu ? NoExpansion : field.Value,
                         RefreshSettingsOnChange = true
                     };
                 }

@@ -1323,10 +1323,152 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 
   - [x] Créer temporairement artifacts/dreamcast-arm7-ab/wgl-share-probe.py pour tester les formats sélectionnés par les deux fenêtres, partager une texture et remplacer le consommateur. Reporter et supprimer le script.
 
-  - [ ] Modifier DreamcastWindowsVideoSurface.cs et OpenGlVideoSurface.cs pour établir le groupe WGL avec le même format de pixels et recréer le consommateur en conservant le producteur. Vérifier OpenGL et OpenGL OIT avec la vraie texture SegaEmu.
+  - [x] Modifier DreamcastWindowsVideoSurface.cs et OpenGlVideoSurface.cs pour établir le groupe WGL avec le même format de pixels et recréer le consommateur en conservant le producteur. Vérifier OpenGL et OpenGL OIT avec la vraie texture SegaEmu.
 
   - [x] Modifier PvrGlesDraw.cs, PvrGl.cs et PvrFrameOutput.cs pour exposer la texture OpenGL au consommateur synchrone avec une fence, tout en réutilisant le dessin et la capture RGB existants.
 
   - [x] Modifier IEmulationVideo.cs, Machine.cs, DreamcastWindowsVideoSurface.cs, DreamcastVideoOutput.cs et ManagedCore.Dreamcast.Video.cs pour acheminer la texture et la fence OpenGL avec le contexte WGL et conserver le repli CPU si le consommateur refuse.
 
-  - [ ] Modifier OpenGlVideoSurface.cs et MachineVideoPresenter.cs sous src/RetroMediaLab.App pour rejoindre le groupe WGL dans un contexte dédié, copier et afficher la texture sur le GPU, lire les pixels seulement à la demande et restaurer le contexte SegaEmu.
+  - [x] Modifier OpenGlVideoSurface.cs et MachineVideoPresenter.cs sous src/RetroMediaLab.App pour rejoindre le groupe WGL dans un contexte dédié, copier et afficher la texture sur le GPU, lire les pixels seulement à la demande et restaurer le contexte SegaEmu.
+
+  - [x] Valider la présentation OpenGL native dans une fenêtre RML.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/HostGlProbe.cs et HostGlProbe.csproj pour afficher une texture SegaEmu dans la surface RML, vérifier les pixels avec la capture de repli et enregistrer les PNG pour OpenGL et OpenGL OIT.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats de la comparaison des pixels et les liens vers les captures.
+    - [ ] Supprimer artifacts/dreamcast-arm7-ab/HostGlProbe.cs, HostGlProbe.csproj et les sorties de compilation du banc.
+    - [x] Modifier src/RetroMediaLab.App/Rendering/Emulation/Surfaces/OpenGlVideoSurface.cs pour définir le filtre de la texture avant sa première copie et refaire le contrôle sur les deux modes.
+
+  - [x] Vérifier les changements de surface avec le présentateur RML.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/presenter-gl/PresenterGlProbe.cs et PresenterGlProbe.csproj pour vérifier le dernier framebuffer OpenGL en pause, son transfert vers WPF et la reprise OpenGL dans les deux modes.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats et les captures.
+    - [x] Supprimer les sources et sorties temporaires du banc sous artifacts/dreamcast-arm7-ab/presenter-gl.
+
+  - [x] Mesurer la présentation OpenGL native.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/gl-throughput/Probe.cs et Probe.csproj pour comparer le débit de la surface OpenGL RML avec lecture CPU et partage GPU en Release.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les débits, les contrôles de fidélité et l'emplacement des captures.
+    - [x] Supprimer les sources, les sessions et les sorties de compilation du banc sous artifacts/dreamcast-arm7-ab/gl-throughput.
+
+  - [x] Vérifier le format de la texture externe Vulkan avant le raccordement.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/Probe.cs et Probe.csproj pour interroger Vulkan sur l'import et l'export des formats RGBA8 et BGRA8, avec transfert et échantillonnage, et sur les sémaphores Win32.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les capacités observées et les conditions du partage entre périphériques.
+    - [x] Supprimer les sources et sorties compilées du banc sous artifacts/dreamcast-arm7-ab/vulkan-external.
+
+  - [x] Vérifier un transfert Vulkan entre deux périphériques réels.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/TransferProbe.cs et TransferProbe.csproj pour exporter une image depuis un périphérique Vulkan, importer sa mémoire dans Veldrid, synchroniser deux images successives et contrôler les pixels.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats du transfert et de la vérification des pixels.
+    - [x] Supprimer les sources et sorties temporaires du banc TransferProbe.
+
+  - [x] Raccorder la présentation Vulkan native en conservant la capture CPU.
+    - [x] Créer src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanSharedFrame.cs pour contrôler la compatibilité, posséder la cible exportable et les sémaphores, et libérer les handles Windows à la fermeture.
+    - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs et src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrFrameOutput.cs pour exporter l’image finale et ne la réutiliser qu’après sa restitution.
+    - [x] Modifier src/RetroMediaLab.Emulation/Interfaces/IEmulationVideo.cs, src/RetroMediaLab.Emulation.Sega/Common/Services/Machine.cs, DreamcastVideoOutput.cs et ManagedCore.Dreamcast.Video.cs pour négocier la présentation Vulkan et déclencher la capture CPU en cas de refus.
+    - [x] Modifier src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VeldridVideoSurface.cs et src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs pour importer la texture sur le périphérique Veldrid et ne lire les pixels que pour les captures ou le changement de surface.
+
+  - [x] Vérifier le repli Vulkan dans SegaEmu.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/RejectProbe.cs et RejectProbe.csproj pour refuser les offres successives et comparer les sorties CPU à la référence Vulkan et Vulkan OIT.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats du repli.
+    - [x] Supprimer les sources, sorties compilées et sessions du banc RejectProbe.
+    - [x] Modifier src/RetroMediaLab.App/RetroMediaLab.App.csproj et créer src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VulkanSharedVideoFrame.cs pour importer la mémoire et gérer les commandes de transfert de propriété.
+
+  - [x] Vérifier la présentation Vulkan native de SegaEmu dans RML.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/SurfaceProbe.cs et SurfaceProbe.csproj pour comparer les pixels de Vulkan et Vulkan OIT et vérifier la reprise après un refus, la capture à la demande.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats et les captures de contrôle.
+    - [x] Supprimer les sources, sessions et sorties compilées du banc SurfaceProbe.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/PresenterProbe.cs et PresenterProbe.csproj pour vérifier les pixels transférés de Vulkan vers WPF en pause, puis la reprise en Vulkan, avec et sans OIT.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec le contrôle du basculement et les liens vers les captures.
+    - [x] Supprimer les sources, sessions et sorties compilées du banc PresenterProbe.
+
+  - [x] Mesurer la présentation Vulkan native.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/ThroughputProbe.cs et ThroughputProbe.csproj pour comparer le débit Vulkan et Vulkan OIT sur la surface RML, avec lecture CPU et partage GPU.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les FPS, le PCM, les cycles et les captures finales de chaque mode.
+    - [x] Supprimer les sources, sessions et sorties compilées du banc ThroughputProbe.
+
+  - [x] Sécuriser la recréation de la cible Vulkan.
+    - [x] Modifier PvrVulkanSharedFrame.cs, PvrVulkanContext.cs, PvrFrameOutput.cs, IEmulationVideo.cs, DreamcastVideoOutput.cs et VulkanSharedVideoFrame.cs pour identifier chaque allocation par une valeur distincte et réimporter la cible après recréation, même en cas de réutilisation des handles Windows.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/RestartProbe.cs et RestartProbe.csproj pour redémarrer SegaEmu en gardant la surface Vulkan et vérifier que la nouvelle allocation est importée et affichée.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats de la recréation.
+    - [x] Supprimer les sources, sessions et sorties compilées du banc RestartProbe.
+
+  - [x] Sécuriser l’acquisition et la restitution Vulkan.
+    - [x] Modifier src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VulkanSharedVideoFrame.cs et VeldridVideoSurface.cs pour soumettre l’acquisition, la copie GPU et la restitution ensemble. Garder la restitution même si la présentation de la swapchain échoue.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/AtomicProbe.cs et AtomicProbe.csproj pour contrôler la présentation Vulkan et Vulkan OIT et comparer l’image 24 aux captures CPU existantes.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les empreintes des captures après changement.
+    - [x] Supprimer les sources, sessions et sorties compilées du banc AtomicProbe.
+
+  - [x] Reprendre les mesures Vulkan après la soumission groupée.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-external/GroupedBench.cs et GroupedBench.csproj pour comparer le débit CPU et GPU sur 360 images dans la surface RML.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats, cycles, PCM et captures de contrôle.
+    - [x] Supprimer les sources, sessions et sorties de compilation du banc GroupedBench.
+
+  - [x] Mesurer la présentation Direct3D 11 native.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/d3d11-throughput/Probe.cs et Probe.csproj pour comparer le débit CPU et GPU sur 360 images dans la surface RML, avec et sans OIT.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les FPS, cycles, PCM et captures de contrôle.
+    - [x] Supprimer les sources, sessions et sorties de compilation du banc Direct3D 11.
+
+- [x] Corriger la publication et la présentation des VMU Dreamcast.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.Input.cs et les réglages associés pour permettre deux VMU sur une manette.
+  - [x] Modifier src/RetroMediaLab.App/Presenters/Emulation/Machine/PeripheralScreenOverlay.cs pour afficher tous les écrans configurés, dans le coin de leur port.
+  - [x] Modifier les contrats vidéo, SegaEmu et MachineVideoPresenter.cs pour transmettre les changements LCD indépendamment des images principales, après avoir retracé PublishDreamcastPeripheralScreen jusqu’à PeripheralScreens.
+  - [x] Modifier DreamcastMapleVmu.cs pour aligner la lecture et l’initialisation LCD sur le comportement vérifié dans Flycast.
+  - [x] Modifier MachineVideoPresenter.cs pour journaliser les échecs de présentation GPU et corriger les consommateurs éventuels de métadonnées sans pixels après vérification.
+
+  - [x] Vérifier deux écrans VMU sur le même port.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vmu/Probe.cs et Probe.csproj pour vérifier les deux VMU, leurs pixels initiaux et la notification LCD sans publication vidéo principale.
+    - [x] Supprimer les sources, sessions et sorties de compilation du banc VMU.
+
+- [ ] Augmenter le débit Vulkan de SegaEmu après les corrections VMU.
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-performance/reference avec les sources de fd19ea87c et bench/Probe.cs et Probe.csproj pour mesurer la référence et le code actuel sur la même surface RML.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les coûts RunFrame et surface, les FPS et les contrôles de fidélité.
+  - [x] Supprimer les sources, sessions et sorties de compilation du banc Vulkan.
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-performance/Profile.cs et Profile.csproj pour attribuer le temps RunFrame au SH-4, au rendu PowerVR2, aux attentes GPU et à la capture.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les coûts mesurés et les résultats comparatifs.
+  - [x] Supprimer les sources, sessions et sorties de compilation du profilage Vulkan.
+
+- [ ] Corriger les pertes de débit du dynarec sur les scènes de référence. Atteindre au minimum 200 FPS en Debug ou DebugOptimized et dépasser nettement ce minimum en Release, en préservant la fidélité.
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/native-comparison/Probe.cs et Probe.csproj pour comparer le débit OpenGL de SegaEmu et Flycast natif libretro à durée audio équivalente.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les débits, les captures et les différences observées.
+  - [x] Supprimer les sources et sorties compilées du premier banc native-comparison.
+  - [ ] Créer temporairement un banc sous artifacts/dreamcast-arm7-ab/native-comparison qui relève les cycles Flycast et compare les moteurs au même point émulé.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les surcoûts C# attribués, les cycles, le PCM et la fidélité des images.
+
+  - [x] Attribuer le coût avant publication aux threads de SegaEmu.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vulkan-thread-profile/ avec les sorties du banc SpaceChannelBench et les traces du rendu synchrone et multithread.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les piles significatives et la portée de la mesure.
+    - [x] Supprimer les sessions et sorties de compilation du profilage, en gardant les relevés.
+
+  - [x] Relever les cycles SH-4 de Flycast natif.
+    - [x] Modifier temporairement artifacts/flycast-upstream/shell/libretro/libretro.cpp pour exporter sh4_sched_now64 dans une DLL de mesure, puis restaurer le fichier et la DLL préexistante.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/native-comparison/CycleProbe.cs et CycleProbe.csproj pour mesurer les cycles, le débit et les empreintes des deux moteurs.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les écarts de cadence émulation et les mesures comparables.
+    - [x] Supprimer les sources, sessions et binaires temporaires du banc CycleProbe.
+
+  - [x] Réduire les accès au contexte SH-4 dans les blocs x64.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/context-addressing/reference avec le banc SpaceChannelBench compilé avant changement.
+    - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.XbyakBaseCompiler.cs pour émettre les accès aux registres SHIL non alloués avec le déplacement depuis R15.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/context-addressing/candidate avec le banc recompilé et comparer les images, le PCM, les cycles et le débit à la référence.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats A/B puis supprimer les deux dossiers compilés et les sessions temporaires.
+    - [x] Restaurer src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.XbyakBaseCompiler.cs après l’essai si le débit moyen ne progresse pas.
+
+  - [x] Réutiliser le thread producteur du rendu multithread entre les trames.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vblank-worker/reference avec le banc SpaceChannelBench compilé avant changement.
+    - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs pour exécuter chaque budget VBlank sur le même thread producteur et attendre sa fermeture avant de libérer la machine.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/vblank-worker/candidate et comparer les cycles, images, PCM, fermeture et débit sur Vulkan multithread.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats A/B et supprimer les binaires et sessions du banc.
+    - [x] Restaurer src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs, le résultat ne démontrant pas de gain.
+
+  - [ ] Isoler les attentes et le travail avant publication.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les temps par thread de Dequeue, RenderEnd, WaitForFences et QueuePresent à partir de la trace Vulkan existante.
+    - [x] Créer temporairement artifacts/dreamcast-arm7-ab/native-comparison/ExecutionProbe.cs et ExecutionProbe.csproj pour publier le PID et la plage exécutable SH-4 une fois au démarrage du banc.
+    - [ ] Créer les relevés AMD uProf dans artifacts/dreamcast-arm7-ab/native-comparison/uprof et attribuer les échantillons au code SH-4 généré, aux callbacks C#, à AICA et à PowerVR2.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison aux chemins dynarec de nullDC et les dépendances matérielles qui permettent ou empêchent de paralléliser les composants.
+    - [ ] Supprimer les sources, sessions et binaires du banc ExecutionProbe après les mesures.
+
+- [ ] Approfondir la conception du dynarec sur les blocs chauds.
+  - [ ] Modifier artifacts/dreamcast-arm7-ab/native-comparison/ExecutionProbe.cs pour exporter les plages, PC invités et octets x64 du cache SH-4 après le profil.
+  - [ ] Créer dans artifacts/dreamcast-arm7-ab/native-comparison/uprof les relevés des blocs chauds, les désassemblages SegaEmu et Flycast x64 et la comparaison du chaînage nullDC x86.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les coûts et les écarts par bloc, les limites de longueur, le chaînage, l’allocation hôte et les accès mémoire.
+  - [ ] Modifier docs/tasks/emulation/segaemu.md avec les changements de génération justifiés par les blocs mesurés et les dépendances matérielles des composants.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec le résultat ReadyToRun et les contraintes de compatibilité NativeAOT.
+- [ ] Isoler la reprise à froid et préserver le tampon audio.
+  - [ ] Créer dans artifacts/dreamcast-arm7-ab les relevés séparés de reconstruction des blocs SH-4, de compilation des shaders et de reconstruction des textures.
+  - [ ] Modifier AicaAudioOutput.cs, DreamcastStateSerializer.cs et les fichiers de chargement Dreamcast pour restaurer le tampon PCM partiel en gardant la lecture des savestates existants.
+  - [ ] Créer les relevés de reprise PCM et de cadence RML sur la scène tardive et une scène plus exigeante, en DebugOptimized et Release.

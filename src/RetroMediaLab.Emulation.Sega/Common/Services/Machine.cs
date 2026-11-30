@@ -129,6 +129,12 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
     public int DiskCount => _core.DiskCount;
     public int CurrentDiskIndex => _core.CurrentDiskIndex;
     public bool IsAudioMuted => _audio.IsMuted;
+    event EventHandler? IEmulationVideo.PeripheralScreensChanged
+    {
+        add { if (_core is SegaEmuCore core) core.PeripheralScreensChanged += value; }
+        remove { if (_core is SegaEmuCore core) core.PeripheralScreensChanged -= value; }
+    }
+
     public event EventHandler<VideoFrame>? VideoFrameReady;
     public event EventHandler<AudioChunk>? AudioChunkReady;
     IReadOnlyList<EmulationMedia> IEmulationMedia.MountedMedia => _mountedCommonMedia.ToArray();
@@ -182,6 +188,15 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
             || _core is not RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore managed)
             return false;
         managed.SetOpenGlFramePresenter(presenter, available);
+        return true;
+    }
+
+    bool IEmulationVideo.TrySetVulkanFramePresenter(Func<VulkanVideoFrame, bool>? presenter, Func<bool>? available)
+    {
+        if (Configuration.Model != ModelConstants.Dreamcast
+            || _core is not RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore managed)
+            return false;
+        managed.SetVulkanFramePresenter(presenter, available);
         return true;
     }
 

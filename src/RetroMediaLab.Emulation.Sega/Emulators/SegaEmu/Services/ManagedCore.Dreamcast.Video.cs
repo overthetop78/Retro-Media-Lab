@@ -11,6 +11,7 @@ internal sealed partial class ManagedCore
     private DreamcastVideoOutput? _dreamcastVideo;
     private SharedPresenter<D3D11VideoFrame>? _d3d11FramePresenter;
     private SharedPresenter<OpenGlVideoFrame>? _openGlFramePresenter;
+    private SharedPresenter<VulkanVideoFrame>? _vulkanFramePresenter;
     private sealed record SharedPresenter<TFrame>(Func<TFrame, bool> Present, Func<bool>? Available);
 
     internal void SetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available = null) =>
@@ -18,6 +19,9 @@ internal sealed partial class ManagedCore
 
     internal void SetOpenGlFramePresenter(Func<OpenGlVideoFrame, bool>? presenter, Func<bool>? available) =>
         Volatile.Write(ref _openGlFramePresenter, presenter is null ? null : new(presenter, available));
+
+    internal void SetVulkanFramePresenter(Func<VulkanVideoFrame, bool>? presenter, Func<bool>? available) =>
+        Volatile.Write(ref _vulkanFramePresenter, presenter is null ? null : new(presenter, available));
 
     private void InitializeDreamcastVideo()
     {
@@ -57,6 +61,14 @@ internal sealed partial class ManagedCore
         var openGl = Volatile.Read(ref _openGlFramePresenter);
         if (openGl is not null && openGl.Available?.Invoke() != false
             && _dreamcastVideo?.TryPresentOpenGl(_sequence, _timestamp, openGl.Present) == true)
+        {
+            LatestVideoFrame = null;
+            return;
+        }
+
+        var vulkan = Volatile.Read(ref _vulkanFramePresenter);
+        if (vulkan is not null && vulkan.Available?.Invoke() != false
+            && _dreamcastVideo?.TryPresentVulkan(_sequence, _timestamp, vulkan.Present) == true)
         {
             LatestVideoFrame = null;
             return;

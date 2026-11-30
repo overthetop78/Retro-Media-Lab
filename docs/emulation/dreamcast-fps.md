@@ -986,3 +986,287 @@ Sur la RTX 4070 SUPER, les descripteurs actuels de SegaEmu et de RML sélectionn
 SegaEmu demande désormais le même type de format WGL que la fenêtre OpenGL de RML : RGBA 32 bits, double tampon, sans imposer de profondeur ni de stencil au framebuffer de la fenêtre. Sur la reprise de Space Channel 5, OpenGL et OpenGL OIT produisent chacun 359 images, les mêmes empreintes par backend et 1 201 095 168 cycles SH-4, avec PCM identique à la référence. Les captures sont dans artifacts/dreamcast-arm7-ab/gl-matched-format-*. En dehors du banc WGL, la texture SegaEmu n’est pas encore consommée par le contexte RML.
 
 SegaEmu transmet au consommateur synchrone le contexte WGL, le format de pixels, la texture et la fence. La lecture CPU est sautée si le consommateur accepte. Dans le banc Space Channel 5, OpenGL et OpenGL OIT proposent chacun 59 textures en 60 appels, au format WGL 9 et à 640 × 480. Le refus d’une image sur deux donne 30 captures CPU par passage. Le premier essai a montré que la cible de capture CPU était un renderbuffer. Le chemin partagé crée maintenant une cible texturée avant de transmettre son identifiant. Le banc vérifie la négociation, sans lire la texture dans un deuxième contexte. Il a été restauré. Journaux sous artifacts/dreamcast-arm7-ab/gl-share-route-*.
+
+### Présentation OpenGL native dans une fenêtre RML
+
+Space Channel 5, savestate commun, dynarec Release. Sur 32 appels, la surface OpenGL de RML a affiché les 31 textures proposées dans chacun des modes OpenGL et OpenGL OIT. Le banc a également demandé une capture CPU sur six de ces images par mode. Les 307 200 pixels RGB des six paires par mode sont identiques. La première copie échouait avant le réglage du filtre de minification de la texture de destination. Le filtre est maintenant configuré avant la copie. Captures et journaux dans artifacts/dreamcast-arm7-ab/host-gl-OpenGl et host-gl-OpenGlOit. Ce contrôle exerce la surface OpenGL de production dans une fenêtre WPF. Le passage par le présentateur complet, le basculement de surface et le débit restent à mesurer.
+
+Le présentateur de production a également été vérifié avec la machine SegaEmu dans une fenêtre RML. Depuis le même état Space Channel 5, OpenGL et OpenGL OIT ont chacun présenté 12 images GPU avant la pause. Pour chaque mode, les pixels RGB de la dernière image source (640 × 480) et de l’image transférée vers WPF sont identiques. Après retour à OpenGL et reprise, six nouvelles images GPU ont été présentées par mode. Captures et journaux dans artifacts/dreamcast-arm7-ab/presenter-gl. Ce test contrôle le basculement et la reprise.
+
+### Débit OpenGL avec la surface RML
+
+Space Channel 5, même état initial, dynarec Release, rendu synchrone, 30 appels de chauffe puis 360 images mesurées. Chaque variante inclut le dessin et la présentation dans la même surface OpenGL de production. Le banc tourne sans limiteur de cadence et restaure le contexte SegaEmu après chaque présentation CPU. Aucun modèle Ollama chargé pendant le contrôle.
+
+| Mode | CPU A1 / A2 | GPU B1 / B2 | Gain sur les moyennes |
+| --- | ---: | ---: | ---: |
+| OpenGL | 90,39 / 96,37 FPS | 98,74 / 102,32 FPS | +7,7 % |
+| OpenGL OIT | 92,60 / 94,22 FPS | 100,15 / 93,89 FPS | +3,9 % |
+
+Ordre A/B/B/A. Les huit passages donnent 360 images, 1 201 095 168 cycles et le même PCM. Chaque passage GPU a utilisé le partage pour les 389 images disponibles, chauffe comprise. Les PNG finaux et les journaux sont dans artifacts/dreamcast-arm7-ab/gl-throughput. Pour OpenGL OIT, les plages de débit se recouvrent.
+
+### Capacités du partage Vulkan sous Windows
+
+Sur la RTX 4070 SUPER, le pilote accepte l’import et l’export Win32 opaque des images RGBA8 et BGRA8 en tiling optimal avec les usages transfert source et destination, échantillonnage et cible couleur. Le sémaphore binaire Win32 opaque est également importable et exportable. Résultats de l’interrogation Vulkan dans artifacts/dreamcast-arm7-ab/vulkan-external/run.log.
+
+PowerVR2 et Veldrid créent deux périphériques logiques. La surface peut envelopper un VkImage créé sur son propre périphérique via ResourceFactory.CreateTexture. Il faut donc importer la mémoire dans une image de destination sur le périphérique Veldrid, contrôler les UUID du périphérique physique et du pilote, et synchroniser le passage de propriété entre les deux files. Fermer les handles Win32 après import et conserver la lecture CPU en cas d’incompatibilité. Le contrôle des capacités ne valide aucun transfert d’image.
+
+Sources primaires : [mémoire externe Win32](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_external_memory_win32.html) et [identité Vulkan](https://docs.vulkan.org/refpages/latest/refpages/source/VkPhysicalDeviceIDProperties.html).
+
+### Transfert Vulkan entre deux périphériques
+
+Un périphérique Vulkan a exporté une image RGBA8 et un sémaphore Win32. Le périphérique Vulkan de Veldrid a importé les deux handles, acquis l’image et effectué sa propre copie avec une commande Veldrid. La lecture de contrôle a retrouvé exactement les 1 024 pixels attendus pour deux images successives, rouge puis verte. Le producteur a réutilisé la même mémoire. Le banc attend la file Veldrid avant de rendre l’image au producteur. Cette attente sert au contrôle des pixels et ne mesure aucune performance. Journal dans artifacts/dreamcast-arm7-ab/vulkan-external/transfer.log.
+
+### Repli de la présentation Vulkan dans SegaEmu
+
+Space Channel 5, même état initial, dynarec Release. Sur 60 appels, Vulkan et Vulkan OIT ont chacun émis 57 offres valides, toutes refusées par le banc. Dans les deux modes, les 57 images CPU ont la même empreinte que leur référence sans consommateur. Les quatre passages ont le même PCM et 200 182 528 cycles SH-4. Le test couvre la réutilisation après refus et la fermeture. Journaux sous artifacts/dreamcast-arm7-ab/vulkan-external.
+
+### Présentation Vulkan native dans la surface RML
+
+Space Channel 5, même savestate, dynarec Release. Sur 25 appels par passage, Vulkan et Vulkan OIT ont chacun donné 22 images. La surface Veldrid de production a présenté 18 textures partagées et le banc a forcé quatre refus pour vérifier la capture CPU puis la reprise du partage. Pour chacun des deux modes, les 22 empreintes RGB par numéro d’appel sont identiques à celles du chemin CPU de référence. Deux PNG par passage et les empreintes sont conservés dans artifacts/dreamcast-arm7-ab/vulkan-external/surface-*. Les lectures de contrôle sont effectuées à la demande. Ce passage ne mesure pas les FPS et ne traverse pas le présentateur de session.
+
+### Basculement Vulkan, WPF et retour dans RML
+
+La machine SegaEmu et le présentateur de production ont repris le même savestate de Space Channel 5 en dynarec Release. Vulkan et Vulkan OIT ont chacun présenté 12 images GPU avant la pause. Pour chacun, les 307 200 pixels RGB de la dernière image source sont restés identiques dans WPF. Au retour à Vulkan, chaque mode a présenté six nouvelles images GPU. Captures et journaux dans artifacts/dreamcast-arm7-ab/vulkan-external/presenter-Vulkan et presenter-VulkanOit.
+
+### Débit Vulkan avec la surface RML
+
+Space Channel 5, même savestate, dynarec Release et rendu synchrone. La surface Veldrid de production présente les images dans les deux variantes. Mesures sans limiteur de cadence, 30 appels de chauffe et 360 images par passage, dans l’ordre CPU/GPU/GPU/CPU. La durée inclut la récupération finale de l’image dans la variante native. Aucun modèle Ollama chargé.
+
+| Mode | CPU A1 / A2 | GPU B1 / B2 | Gain sur les moyennes |
+| --- | ---: | ---: | ---: |
+| Vulkan | 96,62 / 86,88 FPS | 96,06 / 103,99 FPS | +9,0 % |
+| Vulkan OIT | 92,76 / 93,99 FPS | 105,37 / 107,54 FPS | +14,0 % |
+
+Les huit passages ont produit 360 images mesurées, le même PCM et 1 201 095 168 cycles SH-4. Les quatre PNG finaux sont identiques pour chaque mode. Le partage a réussi pour les 387 images disponibles par passage natif, sans repli. La dispersion se recouvre légèrement en Vulkan standard. Captures et journaux dans artifacts/dreamcast-arm7-ab/vulkan-external/throughput-*.
+
+### Recréation de l’allocation Vulkan
+
+Vulkan et Vulkan OIT ont chacun démarré deux cœurs SegaEmu successifs dans la même surface RML, depuis le même état Space Channel 5 en Release. Les deux cœurs ont présenté chacun 22 images GPU en 25 appels. Les identifiants d’allocation ont changé et la dernière image est identique avant et après redémarrage pour chaque mode. Windows n’a pas réutilisé les handles de mémoire pendant ces essais. Captures et journaux dans artifacts/dreamcast-arm7-ab/vulkan-external/restart-Vulkan et restart-VulkanOit.
+
+L’acquisition, la copie GPU et la restitution Vulkan passent désormais dans une seule soumission. Sur Space Channel 5 en Release, Vulkan et Vulkan OIT ont chacun présenté 21 images GPU en 24 appels. L’empreinte RGB finale de chaque mode égale sa référence CPU. Captures dans artifacts/dreamcast-arm7-ab/vulkan-external/atomic-Vulkan et atomic-VulkanOit. Les FPS ont été relevés avant ce changement.
+
+### Débit Vulkan après regroupement des commandes
+
+Même protocole Space Channel 5 que le relevé Vulkan précédent, dynarec Release, surface Veldrid, sans limiteur et sans modèle Ollama chargé. La référence CPU et le partage GPU sont rejoués dans la même version, dans l’ordre CPU/GPU/GPU/CPU.
+
+| Mode | CPU A1 / A2 | GPU B1 / B2 | Gain sur les moyennes |
+| --- | ---: | ---: | ---: |
+| Vulkan | 92,15 / 91,74 FPS | 103,47 / 100,01 FPS | +10,7 % |
+| Vulkan OIT | 92,39 / 89,22 FPS | 102,20 / 100,65 FPS | +11,7 % |
+
+Les huit passages ont présenté 360 images mesurées, le même PCM et 1 201 095 168 cycles SH-4. Chaque passage GPU a utilisé le partage pour les 387 images disponibles. La capture finale concorde dans chacun des deux modes. Captures dans artifacts/dreamcast-arm7-ab/vulkan-external/grouped-*. Ces chiffres comparent les deux chemins de présentation dans la version actuelle. Ils ne mesurent pas isolément le coût des anciennes soumissions.
+
+### Débit Direct3D 11 dans la surface RML
+
+Space Channel 5, même savestate, dynarec Release, 30 appels de chauffe puis 360 images mesurées sans limiteur dans la surface Veldrid. Ordre CPU/GPU/GPU/CPU.
+
+| Mode | CPU A1 / A2 | GPU B1 / B2 | Écart des moyennes |
+| --- | ---: | ---: | ---: |
+| Direct3D 11 | 109,21 / 117,74 FPS | 108,50 / 118,69 FPS | +0,1 % |
+| Direct3D 11 OIT | 94,27 / 99,03 FPS | 118,37 / 108,95 FPS | +17,6 % |
+
+Les huit passages ont produit le même PCM et 1 201 095 168 cycles SH-4. Le PNG final concorde dans chacun des deux modes. Les passages natifs ont présenté les 389 images disponibles sur le GPU. Captures et journaux dans artifacts/dreamcast-arm7-ab/d3d11-throughput.
+
+### Comparaison Vulkan avec la version fd19ea87c
+
+Space Channel 5, même savestate, dynarec Release, rendu synchrone, même chemin CPU dans la surface Veldrid de RML. 30 appels de chauffe puis 360 images, ordre référence/actuel/actuel/référence. La référence est compilée depuis les sources du commit fd19ea87c avec le même SDK.
+
+| Mode | Référence, FPS A1 / A2 | Actuel, FPS B1 / B2 | RunFrame moyen référence / actuel | Surface moyenne référence / actuel |
+| --- | ---: | ---: | ---: | ---: |
+| Vulkan | 96,33 / 88,65 | 95,15 / 87,86 | 10,384 / 10,511 ms | 0,440 / 0,427 ms |
+| Vulkan OIT | 92,12 / 94,99 | 93,99 / 95,25 | 10,272 / 10,145 ms | 0,411 / 0,416 ms |
+
+Les moyennes de débit varient de −1,1 % en Vulkan et +1,1 % en Vulkan OIT. Les passages se recouvrent pour les deux modes. Sur ce protocole, plus de 95 % du temps est dans RunFrame, qui inclut la capture et ses attentes GPU. Les huit passages ont les mêmes cycles et PCM, et le PNG final concorde dans chacun des deux modes. Captures et journaux dans artifacts/dreamcast-arm7-ab/vulkan-performance.
+
+### Temps par phase de présentation Vulkan
+
+Space Channel 5, même savestate, dynarec Release. 30 appels de chauffe, puis un passage de 360 images par combinaison. Temps moyen par image, en ms, au chronomètre CPU. L’exécution inclut le SH‑4, l’audio et le travail PowerVR2 effectué avant la publication. La colonne publication inclut les éventuelles attentes du producteur, hors appel à la surface. Les colonnes ne mesurent pas le temps propre du GPU.
+
+| Mode | Rendu | Sortie | Exécution | Publication | Surface RML |
+| --- | --- | --- | ---: | ---: | ---: |
+| Vulkan | Synchrone | CPU | 8,616 | 1,312 | 0,420 |
+| Vulkan | Synchrone | GPU | 9,482 | 0,178 | 0,387 |
+| Vulkan | Multithread | CPU | 8,562 | 1,286 | 0,422 |
+| Vulkan | Multithread | GPU | 8,300 | 0,138 | 0,335 |
+| Vulkan OIT | Synchrone | CPU | 9,187 | 1,236 | 0,404 |
+| Vulkan OIT | Synchrone | GPU | 8,904 | 0,135 | 0,314 |
+| Vulkan OIT | Multithread | CPU | 8,582 | 1,257 | 0,423 |
+| Vulkan OIT | Multithread | GPU | 8,278 | 0,162 | 0,354 |
+
+La publication avec partage GPU prend entre 0,135 et 0,178 ms sur ces passages. La phase avant publication reste entre 8,278 et 9,482 ms. PCM, cycles SH‑4 et captures finales concordent dans chaque backend, y compris entre rendu synchrone et multithread. Les traces et PNG sont dans artifacts/dreamcast-arm7-ab/vulkan-performance/profile-*.
+
+### Piles par thread avant publication Vulkan
+
+Space Channel 5, dynarec Release, Vulkan, sortie CPU, sans surface RML, même savestate et 900 appels. EventPipe échantillonne les piles .NET. Les deux passages produisent 897 images avec la même empreinte, le même PCM et 3 002 737 472 cycles SH-4. Débit sous trace de 103,91 FPS en synchrone et 120,48 FPS en multithread.
+
+En synchrone, les 8,60 s inclusives de RunFrame contiennent 7,43 s sous Sh4X64Recompiler et 1,04 s dans ReadLastFrame. AicaUpdate apparaît sur 0,64 s et PvrVulkanRenderer sur 0,38 s. En multithread, le thread appelant présente 7,45 s inclusives sous RunFrame, dont 1,05 s dans ReadLastFrame et 3,91 s dans ExecuteUntilProducerStops. Sur le principal thread producteur distinct, 6,20 s apparaissent sous Sh4X64Recompiler et 0,61 s sous AicaUpdate. Ces temps se chevauchent entre composants et entre threads. Les piles ne donnent ni le temps propre du code machine généré ni le temps propre du GPU. Traces Speedscope dans artifacts/dreamcast-arm7-ab/vulkan-thread-profile.
+
+### Premier comparatif avec Flycast natif libretro
+
+Space Channel 5, même savestate, builds Release, OpenGL et rendu synchrone, hors surface RML. Flycast utilise la DLL d’origine conservée sous artifacts/dreamcast-arm7-ab/flycast-original.dll. Avec 360 appels mesurés de chaque côté, Flycast fournit 529 700 échantillons stéréo, contre 264 704 pour SegaEmu. Les FPS bruts portent donc sur des durées émulées différentes.
+
+Le banc a ensuite pris 180 appels Flycast après 15 appels de chauffe et 360 appels SegaEmu après 30 appels de chauffe, en ordre alterné. Flycast fournit 264 850 échantillons en 2,75 / 2,70 s et SegaEmu 264 704 en 3,15 / 3,12 s. À durée audio quasiment égale, le débit d’émulation Flycast est environ 15 % supérieur sur ce test. Les deux moteurs publient du 640 × 480. Les empreintes PCM et les captures finales diffèrent entre moteurs. Le test ne relève pas les cycles Flycast et ne permet pas d’attribuer l’écart au dynarec seul. Captures et journaux sous artifacts/dreamcast-arm7-ab/native-comparison.
+
+### Comparaison Flycast / SegaEmu à budget SH-4 égal
+
+Space Channel 5, OpenGL synchrone, Release, hors interface RML. Une DLL Flycast de mesure exporte seulement le compteur de cycles SH-4. Chargement du même état à 42 840 062 272 cycles. Après la chauffe, le début Flycast précède celui de SegaEmu de 1 683 136 cycles (8,42 ms émulées). Les deux moteurs exécutent ensuite exactement 1 201 095 168 cycles, en 180 appels Flycast et 360 appels SegaEmu.
+
+Flycast exécute ce budget en 2,822 et 2,685 s, SegaEmu en 2,940 et 3,101 s, soit un débit de cycles supérieur de 9,7 % en moyenne côté Flycast sur ces passages. Les résultats se répètent par moteur. Les PCM et images finales diffèrent entre moteurs. La chauffe définit des bornes absolues décalées, et l’hôte libretro récupère les images différemment. Cette mesure ne permet donc pas d’attribuer l’écart au code x64 seul. Captures et journaux sous artifacts/dreamcast-arm7-ab/native-comparison/cycles-*.
+
+### Accès relatifs aux registres SHIL non alloués
+
+Space Channel 5, même savestate, Vulkan multithread, dynarec Release. Sur 897 images, la référence donne 113,04 et 124,14 FPS, le candidat R15 donne 114,34 et 120,38 FPS. Les empreintes vidéo et PCM et les 3 002 737 472 cycles SH-4 concordent. Le candidat ne montre pas de gain moyen et le fichier a été rétabli. Captures et journaux sous artifacts/dreamcast-arm7-ab/context-addressing.
+
+### Thread producteur persistant pour les budgets VBlank
+
+Space Channel 5, même savestate, Vulkan multithread, dynarec Release. Un thread producteur persistant remplace la tâche .NET créée à chaque trame, avec la même frontière VBlank. En ordre A/B/B/A, la référence donne 109,79 et 123,93 FPS, le candidat 112,25 et 123,08 FPS. Les quatre passages produisent les mêmes 897 images, le même PCM et 3 002 737 472 cycles SH-4, puis se ferment normalement. L’écart de moyenne est inférieur à 1 % et les plages se recouvrent. Le candidat a été retiré. Captures et journaux sous artifacts/dreamcast-arm7-ab/vblank-worker.
+
+### Attentes SH-4 et PowerVR2 dans le profil Vulkan
+
+Dans la trace multithread Space Channel 5 sur 900 appels, le thread appelant passe 3,05 s sous Dequeue, dont 2,86 s dans ResetEvent.Wait. Sur le principal thread producteur, le chemin EndRender/ResetEvent.Wait ne représente que 35 ms échantillonnées. Le thread appelant attend donc surtout des messages pendant que le SH-4 continue, avec peu d’attente inverse détectée à EndRender. Sur le thread appelant, WaitForFences et QueuePresent représentent respectivement 86 et 37 ms inclusives, contre 99 et 52 ms en synchrone. Les estimations viennent des piles EventPipe et ne couvrent pas les attentes noyau invisibles aux piles managées. Le test du thread producteur persistant séparé a montré un écart inférieur à 1 %.
+
+### Chaînage indirect nullDC et dépendances matérielles
+
+Dans nullDC rec_v1, RewriteBasicBlockGuess_TTG relie le premier PC cible d’une branche indirecte et enregistre le prédécesseur pour pouvoir retirer le lien à l’invalidation. Un changement de cible fait repasser la sortie vers le dispatch rapide via RewriteBasicBlockGuess_FLUT. Dans SegaEmu x64, les sauts, appels et retours dynamiques écrivent le PC puis reviennent au dispatch natif FPCB. Le chaînage existant des sauts et appels statiques contrôle déjà le budget de cycles et l’état MMU. Toute variante pour les sorties dynamiques doit préserver ces contrôles, le contrôle du PC au point d’entrée et les règles d’invalidation. La fréquence des branches indirectes et la stabilité de leurs cibles restent à mesurer.
+
+AICA exécute ARM7 à une échéance du scheduler SH-4, et la progression audio met à jour les timers et les interruptions des deux CPU. Déplacer en parallèle l’ensemble de la tranche AICA changerait l’ordre observable des accès aux registres et à la RAM audio. Le rendu PowerVR2 peut déjà avancer en parallèle après la mise en file d’un contexte TA. Le profil de Space Channel 5 situe l’essentiel de l’attente sur le consommateur de cette file, pendant que le SH-4 produit ses commandes.
+
+### AMD uProf sur Space Channel 5
+
+Dynarec SH-4 et ARM7 sélectionnés, Release, Vulkan multithread, même savestate. Les 900 appels donnent 897 images, 3 002 737 472 cycles et les mêmes empreintes vidéo BBE986FC et PCM F7748199 que la référence. Le débit sous profilage est de 83,94 FPS. PID 45552, plage x64 du cache [0x7FFD48600000, 0x7FFD49100000).
+
+AMD uProf 6.0 refuse le profil CPI avec WSL2 activé et autorise le profil temporel à 1 ms. Sur 7,664 s CPU échantillonnées pour le processus, les symboles visibles incluent FTRV (102 ms), NativeUpdateStatusRegister (78 ms), ExecuteInstruction ARM7 (59 ms), NativeUpdateSystemInterrupts (50 ms), Channel.Step AICA (48 ms) et WriteStoreQueueMappedNative (45 ms). Le rapport inclut le démarrage, le JIT et les sorties du banc. Il ne donne ni total fiable pour le cache x64 anonyme ni attribution des coûts inclusifs de PowerVR2. Rapport brut dans artifacts/dreamcast-arm7-ab/native-comparison/uprof/AMDuProf-dotnet-TBP_Nov-30-2026_21-10-39/report.csv.
+La base DuckDB `cpu.db` de cette capture contient 7 656 lignes pour le PID 45552, totalisant 7 664 échantillons pondérés. Toutes les lignes sont associées à un module, leurs adresses sont exprimées en RVA, et aucune entrée `JITInstance` n'enregistre une adresse de chargement dans la plage SH-4. Le jeu de données traduit ne permet donc pas de déduire le temps du dynarec à partir de cette plage. L’absence de lignes attribuées au cache ne mesure pas un coût CPU nul.
+Le profil temporel Windows complémentaire n’a produit aucune trace. `xperf` a refusé les indicateurs du logger noyau (0x3ec) et `wpr -start CPU -filemode` n’a pas pu activer la stratégie de profilage système (0xc5585011). WPR confirme qu’aucune session ne tourne. Ces résultats ne permettent pas d’attribuer les adresses du cache x64.
+Le fichier brut `.prd` de la même capture conserve les adresses absolues. Dans ce fichier, 14 075 enregistrements alignés sur 16 octets portent le marqueur `0x00300045` et sont précédés du PID 45552. Parmi eux, 3 679 (26,1 %) tombent dans la plage exécutable SH-4. Tous les mots de 64 bits trouvés dans cette plage correspondent à ce même format d’enregistrement. La première page concentre 1 741 échantillons, soit 47,3 % de ceux du cache. C’est une mesure temporelle sur la capture entière, démarrage inclus. La première page peut contenir plusieurs chemins natifs, et son poids ne constitue pas un coût isolé du dispatch. Le dénominateur brut inclut les enregistrements que la traduction uProf ne restitue pas.
+Un second passage du même banc, hors profileur, exporte la première page exécutable après le dernier appel. Il atteint 118,39 FPS et reproduit les cycles, le PCM et les images de la capture. Le désassemblage de cette page situe la boucle principale entre les offsets 0x000 et 0x1cb. En reportant les offsets relatifs du premier profil, la boucle reçoit 686 relevés (4,9 % du processus), dont 384 au `call rax` de dispatch. Les routines à partir de 0x22e reçoivent 1 055 relevés sur cette page (7,5 % du processus). Les retours des chemins directs de lecture 8 bits, lecture 32 bits et écriture 32 bits en concentrent 120, 240 et 114 respectivement. Ces relevés sont des adresses échantillonnées, sans ventilation des latences entre le retour et les instructions adjacentes. Désassemblage sous artifacts/dreamcast-arm7-ab/native-comparison/uprof/code-page/sh4-code-page.asm.
+
+### Sorties indirectes vers la FPCB native
+
+Space Channel 5 depuis le même savestate, dynarec Release, Vulkan multithread, 900 appels. Le candidat conserve le retour natif du dispatch initial et rejoint la cible FPCB par un saut, après les contrôles du budget et de la MMU. En ordre A/B/B/A, les références donnent 120,47 et 123,74 FPS, les candidats 113,16 et 124,70 FPS. Moyennes de 122,11 et 118,93 FPS, soit -2,6 %. Les quatre passages produisent les mêmes 897 images, le même PCM et 3 002 737 472 cycles SH-4. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/indirect-dispatch.
+
+### FTRV en AVX
+
+Space Channel 5, même savestate, dynarec Release, Vulkan multithread. Le candidat calcule les quatre composantes en parallèle, avec les mêmes produits et additions en double précision dans le même ordre, la conversion simple précision et FixNaN. Les quatre passages produisent les mêmes 897 images, le même PCM et 3 002 737 472 cycles. En ordre A/B/B/A, les références donnent 123,77 et 128,11 FPS, les candidats 112,48 et 126,64 FPS. Les plages se recouvrent et la moyenne du candidat est inférieure de 5,1 %. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/ftrv-avx.
+
+### Indexation FPCB depuis R15
+
+Space Channel 5, même savestate, dynarec Release, Vulkan multithread. Le candidat charge la même entrée FPCB avec un déplacement depuis R15, sans charger l’adresse de base dans RDX. En ordre A/B/B/A, les références donnent 125,39 et 127,47 FPS, les candidats 114,19 et 124,26 FPS. Les images, le PCM et les 3 002 737 472 cycles concordent. La moyenne baisse de 5,7 %. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/fpcb-relative.
+
+### AMD uProf avec sorties de diagnostic allégées
+
+Même scène et même budget de 900 appels. Le banc écrit le PCM complet et une image finale, sans hacher chaque trame ni journaliser chaque bloc PCM sur la console. Il produit 897 images et 3 002 737 472 cycles. Les empreintes PCM F7748199 et de la dernière image 2A939398 concordent avec le passage détaillé. Débit sous uProf de 88,64 FPS. Dans le fichier brut, 3 463 des 12 361 relevés du PID 33280 tombent dans le cache SH-4 (28,0 %), dont 627 dans la boucle principale (5,1 % du processus) et 939 dans la zone des routines qui suivent sur la première page (7,6 %). Le démarrage reste compris dans la collecte. Capture et relevé sous artifacts/dreamcast-arm7-ab/native-comparison/uprof/steady.
+
+### Accès RAM x64 sous Windows
+
+Space Channel 5, même savestate, dynarec Release, Vulkan multithread. Le candidat calcule une seule fois l’offset RAM et place le repli après le retour du chemin direct. Les quatre passages produisent les mêmes 897 images, le même PCM et 3 002 737 472 cycles. En ordre A/B/B/A, les références donnent 123,04 et 128,80 FPS, les candidats 118,91 et 129,46 FPS. Les plages se recouvrent, avec -1,4 % en moyenne pour le candidat. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/ram-fastpath.
+La base traduite du profil allégé totalise 6 347 échantillons pondérés pour le PID 33280. Le regroupement des fonctions par symbole attribue 458 au SH-4, 161 à l’AICA, 130 à l’ARM7 et 81 au PowerVR2. Le pilote graphique et le chargeur Vulkan en reçoivent 328. Le JIT et le runtime .NET en reçoivent respectivement 2 048 et 2 098 sur la capture entière. Ces coûts sont exclusifs et ne permettent pas d’attribuer les échantillons .NET à leurs appelants. Le cache SH-4 est chiffré séparément à partir du fichier brut. Tableau dans artifacts/dreamcast-arm7-ab/native-comparison/uprof/steady/components.tsv.
+
+### Replis ARM7 dans le profil uProf
+
+Le banc sélectionne le dynarec ARM7 par `segaemu_dreamcast_arm7`, transmis à `AicaMachine.ConfigureArm7`. Dans cette configuration, `EmitFallback` appelle `InterpretEntry`, qui atteint `ExecuteInstruction` avec l’opcode déjà lu. Les huit sites de repli du décodeur C# ont leurs correspondants dans `arm7_rec.cpp` de Flycast, dont MUL/MLA/SWP, les écritures conditionnelles ou avec mise à jour des drapeaux dans PC, et certains accès mémoire à base ou offset PC. Les 86 ms échantillonnées dans `ExecuteInstruction` montrent le coût propre du décodeur pour la capture. Sans piles ni ventilation par opcode, elles ne permettent pas de choisir un repli à recompiler en priorité.
+Sur 900 appels, le compteur temporaire à l’entrée du repli ARM7 dénombre 434 263 exécutions, réparties sur 26 opcodes. Parmi celles-ci, 382 571 (88,1 %) appartiennent à MUL ou MLA. Un seul MLA, E0252190, représente 321 974 appels (74,1 %). Le passage reproduit les cycles, le PCM et la dernière image. Le compteur a été retiré du module et le résultat n’est pas utilisé comme mesure FPS. Histogramme sous artifacts/dreamcast-arm7-ab/arm7-fallback/fallback.csv.
+
+### Recompilation x64 des MUL et MLA ARM7
+
+Space Channel 5, même savestate, dynarec SH-4 et ARM7 en Release, Vulkan multithread. Le candidat élimine l’appel au décodeur pour les variantes inconditionnelles sans drapeaux et hors PC. Il reproduit les cycles de base et le coût dépendant du multiplicateur. En ordre A/B/B/A, les références donnent 125,71 et 124,91 FPS, les candidats 118,41 et 130,48 FPS. Les images, le PCM et les 3 002 737 472 cycles SH-4 concordent. Les moyennes diffèrent de -0,7 % et les plages ne démontrent aucun gain. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/arm7-multiply.
+
+### Synchronisation du partage Vulkan natif
+
+Dans le chemin GPU de RML, `TryPresentSharedFrame` attend la fence du slot producteur avant de réutiliser son pool. Il soumet le dessin vers l’image partagée, puis attend au GPU le signal Released de l’importateur lors de la réutilisation suivante. `VulkanSharedVideoFrame.CopyTo` attend de son côté la fence de son pool avant de soumettre la copie GPU vers la texture RML. La copie et la présentation sont ordonnées sur la même file graphique du consommateur. La réutilisation repose sur un seul slot de chaque côté.
+
+Sur 360 appels Vulkan multithread dans RML, les relevés existants donnent 0,138 ms de publication hors surface et 0,335 ms dans la surface, contre 1,286 et 0,422 ms avec lecture CPU. Les cycles (1 201 095 168) et le PCM concordent. Les 0,473 ms CPU exposées après exécution avec partage ne suffisent pas à expliquer les 3,77 ms par image qui séparent ce passage du budget de 5 ms. Cette mesure ne quantifie pas le temps GPU du transfert ni son éventuel effet en amont. Pour évaluer un deuxième slot, il faut mesurer ces dépendances avec le partage activé, car la trace d’attentes précédente utilisait la sortie CPU.
+
+### Cadence actuelle en DebugOptimized et Release
+
+Space Channel 5, même savestate, dynarec SH-4 et ARM7, multithread, récupération vidéo CPU via SegaEmu hors fenêtre RML. Une passe de 900 appels par combinaison.
+
+| Backend | DebugOptimized | Release |
+| --- | ---: | ---: |
+| Vulkan | 114,23 FPS | 118,21 FPS |
+| Direct3D 11 | 124,55 FPS | 139,86 FPS |
+
+Les quatre passages exécutent 3 002 737 472 cycles et produisent le même PCM. L’empreinte de la dernière image et le nombre d’images publiées concordent entre configurations pour chaque backend (897 en Vulkan, 899 en Direct3D 11). Relevés et captures finales sous artifacts/dreamcast-arm7-ab/configuration-throughput.
+
+### Trace comparative Direct3D 11 et Vulkan
+
+Sur le même état Space Channel 5, en Release avec les dynarecs et le multithread, EventPipe donne 123,07 FPS pour Vulkan et 127,84 FPS pour Direct3D 11 sur les 900 appels. Les cycles et le PCM concordent. Les deux images supplémentaires Direct3D 11 proviennent des deux premiers appels qui publient une image avant Vulkan après le chargement. Une fois Vulkan démarré, les deux backends publient une image à chaque appel.
+
+La pile du thread appelant contient Capture sur 1 057,6 ms en Vulkan et 730,7 ms en Direct3D 11, soit environ 0,36 ms d’écart par appel. La pile du producteur contient le dynarec SH-4 sur 6 099 et 6 216 ms respectivement. Vulkan ne montre donc pas un temps SH-4 supérieur dans cette paire. Les temps sont inclusifs sur chacun des threads et ne s’additionnent pas. Ces profils concernent la sortie CPU hors RML. Traces et captures sous artifacts/dreamcast-arm7-ab/backend-traces.
+
+### Tri des triangles translucides en place
+
+Space Channel 5 depuis le même savestate, Direct3D 11 multithread et dynarecs Release. Le candidat remplace le tri LINQ par un tri en place pour les profondeurs sans NaN, avec un numéro d’ordre préservant les égalités. En ordre A/B/B/A, les références donnent 133,76 et 133,25 FPS, les candidats 125,01 et 136,74 FPS. Les images, le PCM et les 3 002 737 472 cycles concordent. Les plages se recouvrent, avec -2,0 % en moyenne pour le candidat. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/triangle-sort.
+
+### Recalcul de l’ordonnanceur après les callbacks
+
+Space Channel 5, même savestate, Direct3D 11 multithread et dynarecs Release. Le candidat applique chaque reprogrammation à son emplacement immédiatement, puis recalcule la prochaine échéance après le balayage des callbacks. En ordre A/B/B/A, les références donnent 128,80 et 136,53 FPS, les candidats 123,05 et 124,13 FPS. Les images, le PCM et les 3 002 737 472 cycles concordent. La moyenne baisse de 6,8 %. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/scheduler-batch.
+
+### Contrôle A/A du banc de cadence
+
+Deux copies de la même compilation ont été vérifiées par SHA-256 pour tous les fichiers. En ordre A/B/B/A, depuis le même savestate de Space Channel 5, Direct3D 11 multithread et dynarecs Release, elles donnent 125,03 / 134,86 / 136,04 / 128,65 FPS. Les images, le PCM et les cycles concordent. Les moyennes diffèrent de 6,8 % avec un binaire identique. Ce contrôle confirme que quatre passages suffisent à éliminer un gros gain, mais ne permettent pas d’attribuer un écart de quelques pourcents à un changement de code dans ces conditions. Ce passage ne reproduit pas de baisse propre au premier passage de B. Manifestes, captures et relevés sous artifacts/dreamcast-arm7-ab/ab-control.
+
+### Taxi 2 sur le worktree actuel
+
+Direct3D 11 synchrone, BIOS réel, dynarecs SH-4 et ARM7, 90 appels de chauffe puis 720 images mesurées. Un passage par configuration donne 159,06 FPS en DebugOptimized et 155,51 FPS en Release. Les deux passages exécutent 2 703 471 232 cycles, produisent le même PCM (8B9B814D) et la même dernière image (58354270). La meilleure mesure historique sur cette fenêtre dépassait 180 FPS. La mesure actuelle est plus basse, mais il manque un contrôle de l’ancienne compilation pendant la même session pour attribuer cette baisse à une régression. L’ordre observé entre configurations reste dans la dispersion constatée avec une compilation identique. Relevés et captures finales sous artifacts/dreamcast-arm7-ab/taxi-current.
+
+### Taxi 2, référence fd19ea87c et worktree dans la même session
+
+Le premier commit qui contient les relevés historiques supérieurs à 180 FPS est fd19ea87c. Il a été recompilé et exécuté avec le même banc que le worktree actuel. En ordre A/B/B/A, Release, Direct3D 11 synchrone et dynarecs SH-4 et ARM7, la référence donne 155,72 et 173,35 FPS, le worktree 155,64 et 176,88 FPS. Les plages se recouvrent, avec +1,0 % en moyenne côté worktree. Les quatre passages produisent les mêmes 720 images publiées, les mêmes cycles, le même PCM et la même dernière image. La baisse par rapport au relevé historique supérieur à 180 FPS ne se reproduit pas en comparant ces deux compilations dans la même session. Le commit fd19ea87c contient ces anciens résultats mais leur présence ne certifie pas qu’il était exactement le binaire essayé à l’époque. Relevés sous artifacts/dreamcast-arm7-ab/taxi-history.
+
+### Allocations pendant la publication CPU
+
+Space Channel 5, même reprise, dynarecs Release, multithread et 900 appels. Le banc relève les allocations globales .NET et les collections GC, après chargement du savestate et avant export du cache x64.
+
+| Backend | Octets alloués | Collections gen. 2 | Octets de pixels publiés à 640 × 480 |
+| --- | ---: | ---: | ---: |
+| Direct3D 11 | 1 326 715 576 | 19 | 1 104 691 200 |
+| OpenGL | 1 327 688 728 | 18 | 1 104 691 200 |
+| Vulkan | 1 399 436 000 | 21 | 1 102 233 600 |
+
+Les tableaux de pixels publiés représentent environ 79 à 83 % du volume total alloué. La mesure inclut l’émulation et les sorties du banc. Elle n’attribue pas la durée des pauses GC à la capture. Toute réutilisation doit respecter la durée de vie de VideoFrame chez les consommateurs RML. Cycles et PCM identiques pour les trois passages. Relevés sous artifacts/dreamcast-arm7-ab/video-allocations.
+
+### Durée des pauses GC pendant la publication CPU
+
+Space Channel 5, même savestate, 900 appels, Release multithread et dynarecs. Les pauses .NET cumulées valent 47,59 ms en Direct3D 11 et 52,67 ms en Vulkan, soit 0,053 et 0,059 ms par appel. Les volumes alloués restent proches de 1,33 et 1,40 Go. Les cycles, le PCM et la dernière image de chaque backend concordent avec les contrôles antérieurs. Cette mesure couvre les pauses du processus, sans mesurer le temps GC en arrière-plan ni isoler les allocations de chaque appelant. La suppression des pauses observées, prise seule, reste loin des plusieurs millisecondes par image nécessaires à la cible de 200 FPS. Relevés sous artifacts/dreamcast-arm7-ab/video-gc-pauses.
+
+### Lecture directe de la texture finale Direct3D 11
+
+Space Channel 5, même savestate, dynarecs Release, multithread et sortie CPU. Le candidat évite le redessin lorsque les dimensions de la texture et de la sortie concordent, sans rotation. Moyennes A/B/B/A : 124,56 à 128,86 FPS en Direct3D 11 (+3,5 %) et 121,88 à 122,31 FPS en OIT (+0,4 %). Pour chaque backend, les quatre passages donnent les mêmes 899 images, le même PCM et 3 002 737 472 cycles. Les écarts restent sous la dispersion du contrôle à binaire identique. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/dx11-direct-readback.
+
+### Compilation .NET par paliers
+
+Même binaire, Space Channel 5 sur 900 appels, dynarecs Release, multithread et sortie CPU. DOTNET_TieredCompilation=0 est limité au processus du banc. En Direct3D 11 (A/B/B/A), le défaut donne 133,28 et 128,67 FPS, contre 139,30 et 141,81 FPS sans paliers (+7,3 % en moyenne). En Vulkan (B/A/A/B), le défaut donne 127,10 et 124,61 FPS, contre 127,21 et 129,13 FPS sans paliers (+1,8 %). Pour chaque backend, les empreintes des images et du PCM et les 3 002 737 472 cycles concordent. Les gains diffèrent selon le backend et sont proches de la dispersion du contrôle à binaire identique. Ce test inclut la montée en régime du code .NET après chargement du savestate. Aucune modification du réglage de RML. Relevés sous artifacts/dreamcast-arm7-ab/jit-tiering.
+
+### Compilation .NET par paliers après chauffe
+
+Space Channel 5, Direct3D 11 multithread et dynarecs Release. Le banc charge le même savestate, exécute 900 appels de chauffe puis mesure les 900 suivants. En ordre B/A/A/B, la configuration par défaut donne 223,50 et 236,09 FPS, contre 187,11 et 210,91 FPS sans paliers. Moyennes 229,80 et 199,01 FPS. Les quatre passages publient 900 images dans la fenêtre mesurée, terminent aux mêmes cycles et reproduisent le PCM et la dernière image. La désactivation n’est pas retenue. La fenêtre tardive diffère de la fenêtre initiale et le test utilise la sortie CPU hors RML. Relevés sous artifacts/dreamcast-arm7-ab/jit-tiering-warm.
+En DebugOptimized avec les mêmes paramètres et la même fenêtre tardive, les deux répétitions atteignent 224,89 et 227,57 FPS (226,23 FPS en moyenne). Les 900 images publiées dans la fenêtre mesurée, le PCM intégral, les cycles et l’empreinte de la dernière image concordent avec les deux passages Release par défaut. Cette fenêtre dépasse 200 FPS dans les deux configurations, mais le gain Release face à DebugOptimized se limite à 1,6 %. La première fenêtre et la présentation RML restent à distinguer de ce résultat. Relevés sous artifacts/dreamcast-arm7-ab/debug-optimized-warm.
+
+### Reprise directe au début de la fenêtre tardive
+
+Space Channel 5, Direct3D 11 multithread et dynarecs Release. Le banc enregistre l’état avant l’appel 13 741. La continuation dans le même processus donne 189,77 FPS sur les 900 appels suivants. Deux reprises directes de cet état dans des processus neufs donnent 161,52 et 160,90 FPS. Les cycles de cette fenêtre et la dernière image concordent. Les reprises publient une image de moins. À position brute égale, le PCM diffère. Après retrait des 109 premières trames stéréo de la portion continue, les 661 907 trames stéréo communes correspondent bit pour bit. Le chargement déclenche AicaAudioOutput.Reset et écarte le bloc hôte partiellement rempli, ce qui explique le décalage de 436 octets (2,47 ms à 44,1 kHz). Le débit observé après reprise est inférieur sur cette fenêtre, avec une collection neuve de blocs compilés et une image initiale manquante. Le PCM de la continuation complète reste identique au passage précédent sans sauvegarde. L’état, les captures et les journaux sont conservés sous artifacts/dreamcast-arm7-ab/late-scene-cold.
+
+### Phases après reprise directe de la fenêtre tardive
+
+Direct3D 11 multithread et dynarecs Release, 900 appels. Sur les deux premières tranches de 150 appels, le temps avant capture après reprise atteint 11,70 puis 6,69 ms par appel, contre 3,74 puis 3,70 ms en lecture continue. Sur les 600 appels suivants, les valeurs avant capture sont comprises entre 3,56 et 3,99 ms après reprise, et entre 3,72 et 3,82 ms en lecture continue. La capture elle-même est plus rapide après reprise dans ce passage (0,67 à 0,78 ms contre 1,31 à 1,38 ms). Le surcoût transitoire se trouve en amont de la capture. Ce chronomètre n’attribue pas le surcoût à la seule recompilation des blocs. Les cycles de la fenêtre, l’image finale et le PCM aligné sur 109 trames concordent. Relevés sous artifacts/dreamcast-arm7-ab/late-scene-phases.
+
+### Piles des 300 premiers appels après reprise
+
+La trace EventPipe du redémarrage au même savestate donne 101,33 FPS. Sur le thread producteur principal, 2 745,0 ms sont échantillonnées sous le dynarec SH-4, dont 180,7 ms sous l’émetteur de blocs x64, 325,0 ms sous AicaUpdate et 15,0 ms sous la compilation ARM7. Sur le thread appelant, 2 951,4 ms sont sous RunFrame, dont 2 767,0 ms sous l’attente du producteur et 175,3 ms sous la capture vidéo. Les durées sont inclusives et se recouvrent. La seule émission des blocs SH-4 ne représente qu’une fraction du surcoût transitoire mesuré auparavant. La trace managée ne sépare pas le temps du code émis et le coût complet du JIT .NET concurrent. Traces sous artifacts/dreamcast-arm7-ab/late-scene-startup-trace.
+
+### Effet des paliers .NET sur la reprise directe
+
+Même binaire, même sauvegarde tardive, Direct3D 11 multithread et dynarecs Release. En A/B/B/A, les références donnent 152,49 et 159,86 FPS, les passages sans paliers 172,91 et 177,51 FPS. Le temps avant capture tombe de 11,38–12,51 à 7,21–7,48 ms par appel sur la première tranche de 150, et de 6,62–7,51 à 4,86–4,96 ms sur la deuxième. Au terme du passage, le temps avant capture est en revanche plus élevé sans paliers (4,48–4,49 ms contre 3,93–4,19 ms). Les cycles, le PCM et la dernière image concordent. L’essai confirme un coût lié au mode du JIT après reprise et un compromis avec le débit après chauffe. Le réglage global de RML reste inchangé. Relevés sous artifacts/dreamcast-arm7-ab/late-scene-jit.
+
+### PGO dynamique après reprise directe
+
+Même binaire et même état tardif, Direct3D 11 multithread et dynarecs Release. Le banc désactive uniquement le PGO dynamique par DOTNET_TieredPGO=0. En ordre A/B/B/A, les références donnent 154,08 et 171,02 FPS, les passages sans PGO dynamique 170,35 et 177,33 FPS. Sur les 150 premiers appels, le temps avant capture tombe de 11,16–11,66 à 8,92–9,06 ms. Sur les 150 derniers, il est de 3,87–4,39 ms par défaut et de 4,28–4,41 ms sans PGO. Les cycles, le PCM et la dernière image concordent. L’écart se concentre au démarrage et le réglage de RML reste inchangé. Relevés sous artifacts/dreamcast-arm7-ab/late-scene-pgo.
+
+### ReadyToRun après reprise directe
+
+Même publication ReadyToRun, même état tardif, Direct3D 11 multithread et dynarecs Release. En A/B/B/A, avec ReadyToRun activé le banc donne 155,14 et 162,53 FPS, contre 161,21 et 156,63 lorsque DOTNET_ReadyToRun=0. Les deux moyennes sont proches de 159 FPS. La première tranche avant capture est plus rapide avec ReadyToRun (7,21–8,40 ms contre 11,38–11,95 ms), mais cet avantage ne se maintient pas sur la fenêtre entière. Les cycles, le PCM et la dernière image concordent. La variable désactive également les images ReadyToRun du runtime, donc le test ne permet pas d’attribuer l’effet initial aux seules DLL d’émulation. Aucune modification du packaging de RML. Relevés sous artifacts/dreamcast-arm7-ab/late-scene-r2r.
+
+### Blocs x64 chauds de Space Channel 5
+
+Le profil AMD uProf et la carte des blocs proviennent du même processus (PID 32300). Le relevé par adresse associe 1 655 des 2 994 échantillons du cache aux blocs encore présents à la fin de la capture. Les autres incluent les routines communes et éventuellement des blocs invalidés. Parmi les blocs associés, 8C0640D8 et 8C0640F4 ont 55 et 53 échantillons. Ils émettent respectivement 122 octets pour 5 opcodes invités et 104 octets pour 3. Le premier peut rejoindre le PC du second et matérialise SR.T en mémoire, relit la condition et écrit le PC avant de retourner au dispatch. Le bloc 8C075130 (38 échantillons) fait 978 octets pour 49 opcodes invités. Le profil de fin de capture ne mesure pas directement le nombre de prises de chaque branche. Carte, CSV et désassemblages sous artifacts/dreamcast-arm7-ab/native-comparison/uprof/hot-blocks.

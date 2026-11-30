@@ -14,6 +14,9 @@ public enum PvrFrameBackend
     VulkanOit = 6,
 }
 
+public readonly record struct PvrVulkanFrameOffer(nint Memory, nint Ready, nint Released, ulong AllocationSize,
+    uint MemoryTypeIndex, Guid AllocationId, Guid PhysicalDeviceId, Guid DriverId, int Width, int Height);
+
 public sealed class PvrFrameOutput : IDisposable
 {
     private bool _initialized;
@@ -111,6 +114,20 @@ public sealed class PvrFrameOutput : IDisposable
         ArgumentNullException.ThrowIfNull(present);
         return _initialized && PvrRenderer.Backend is PvrOpenGlRenderer renderer
             && renderer.TryPresentSharedFrame(present);
+    }
+
+    // True means the consumer has queued the ready wait and will signal Released after returning ownership.
+    public bool TryPresentSharedVulkanFrame(Func<PvrVulkanFrameOffer, bool> present)
+    {
+        ArgumentNullException.ThrowIfNull(present);
+        if (!_initialized || PvrRenderer.Backend is not PvrVulkanRenderer)
+            return false;
+
+        var context = PvrVulkanContext.Instance;
+        if (!context.TryPresentSharedFrame(present))
+            return false;
+        context.Present();
+        return true;
     }
 
     public byte[]? ReadVideoFrame(out int width, out int height)

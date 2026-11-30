@@ -51,17 +51,21 @@ internal sealed class PeripheralScreenOverlay : IDisposable
             && screen.Width > 0 && screen.Height > 0 && screen.GrayscalePixels.Length == (long)screen.Width * screen.Height)
             .GroupBy(screen => screen.Port))
         {
-            var screen = port.OrderBy(screen => screen.Slot).First();
-            Rect bounds = PeripheralScreenLayout.Place(hostSize, imageSize, port.Key, 0, 1, (double)screen.Width / screen.Height);
-            if (bounds.IsEmpty)
-                continue;
-            var bitmap = BitmapSource.Create(screen.Width, screen.Height, 96, 96, PixelFormats.Gray8, null,
-                screen.GrayscalePixels.ToArray(), screen.Width);
-            var image = new Image { Source = bitmap, Width = bounds.Width, Height = bounds.Height };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(image, bounds.X);
-            Canvas.SetTop(image, bounds.Y);
-            _canvas.Children.Add(image);
+            var ordered = port.OrderBy(screen => screen.Slot).ToArray();
+            for (int index = 0; index < ordered.Length; index++)
+            {
+                var screen = ordered[index];
+                Rect bounds = PeripheralScreenLayout.Place(hostSize, imageSize, port.Key, index, ordered.Length, (double)screen.Width / screen.Height);
+                if (bounds.IsEmpty)
+                    continue;
+                var bitmap = BitmapSource.Create(screen.Width, screen.Height, 96, 96, PixelFormats.Gray8, null,
+                    screen.GrayscalePixels.ToArray(), screen.Width);
+                var image = new Image { Source = bitmap, Width = bounds.Width, Height = bounds.Height };
+                RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+                Canvas.SetLeft(image, bounds.X);
+                Canvas.SetTop(image, bounds.Y);
+                _canvas.Children.Add(image);
+            }
         }
         _popup.IsOpen = _canvas.Children.Count != 0;
     }

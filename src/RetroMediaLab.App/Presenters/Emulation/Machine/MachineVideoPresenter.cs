@@ -26,6 +26,7 @@ internal sealed class MachineVideoPresenter : IDisposable
     private EmulationVideoProcessingConfiguration _videoProcessing;
     private int _framePending;
     private int _uiFramePending;
+    private int _peripheralUpdatePending;
     private int _framesInWindow;
     private readonly TimeProvider _measurementClock;
     private long _frameWindowStarted;
@@ -81,6 +82,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             _shaderPrepared = _surface.Renderer == EmulationVideoRenderer.Wpf;
             _displayHost.SizeChanged += DisplayHostSizeChanged;
             _machine.Video.FrameReady += VideoFrameReady;
+            _machine.Video.PeripheralScreensChanged += PeripheralScreensChanged;
             ConnectSharedVideo(_machine);
             _view.VideoHost.IsVisibleChanged += VideoHostVisibilityChanged;
             _view.VideoHost.Loaded += VideoHostLoaded;
@@ -169,9 +171,11 @@ internal sealed class MachineVideoPresenter : IDisposable
         _peripheralScreens.Hide();
         DisconnectSharedVideo(_machine);
         _machine.Video.FrameReady -= VideoFrameReady;
+        _machine.Video.PeripheralScreensChanged -= PeripheralScreensChanged;
         lock (_fieldGate) _fields.Reset();
         lock (_surfaceGate) Volatile.Write(ref _machine, machine);
         _machine.Video.FrameReady += VideoFrameReady;
+        _machine.Video.PeripheralScreensChanged += PeripheralScreensChanged;
         ConnectSharedVideo(machine);
         ResetFrameRate();
         Interlocked.Increment(ref _presentationGeneration);
@@ -338,6 +342,7 @@ internal sealed class MachineVideoPresenter : IDisposable
                 _peripheralScreens.Dispose,
                 () => DisconnectSharedVideo(_machine),
                 () => _machine.Video.FrameReady -= VideoFrameReady,
+                () => _machine.Video.PeripheralScreensChanged -= PeripheralScreensChanged,
                 () => _displayHost.SizeChanged -= DisplayHostSizeChanged,
                 () => _view.VideoHost.IsVisibleChanged -= VideoHostVisibilityChanged,
                 () => _view.VideoHost.Loaded -= VideoHostLoaded,
@@ -434,12 +439,17 @@ internal sealed class MachineVideoPresenter : IDisposable
             frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
                 (surface, metadata) => surface is OpenGlVideoSurface openGl && openGl.TryPresentSharedOpenGl(frame, metadata)),
             () => CanPresentSharedFrame(machine, EmulationVideoRenderer.OpenGL));
+        machine.Video.TrySetVulkanFramePresenter(
+            frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
+                (surface, metadata) => surface is VeldridVideoSurface vulkan && vulkan.TryPresentVulkan(frame, metadata)),
+            () => CanPresentSharedFrame(machine, EmulationVideoRenderer.Vulkan));
     }
 
     private static void DisconnectSharedVideo(IEmulatedMachine machine)
     {
         machine.Video.TrySetD3D11FramePresenter(null);
         machine.Video.TrySetOpenGlFramePresenter(null);
+        machine.Video.TrySetVulkanFramePresenter(null);
     }
 
     private bool CanPresentSharedFrame(IEmulatedMachine machine, EmulationVideoRenderer renderer)
@@ -450,6 +460,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         {
             return ReferenceEquals(_machine, machine) && _surface.Renderer == renderer
                 && (_surface is VeldridVideoSurface { CanPresentD3D11: true }
+                    or VeldridVideoSurface { CanPresentVulkan: true }
                     or OpenGlVideoSurface { CanPresentSharedOpenGl: true });
         }
         finally { Monitor.Exit(_surfaceGate); }
@@ -471,8 +482,9 @@ internal sealed class MachineVideoPresenter : IDisposable
                 return false;
             _lastSharedGpuTicket = Interlocked.Increment(ref _gpuFrameTicket);
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            Trace.TraceWarning("Shared video presentation failed: {0}", error);
             return false;
         }
         finally
@@ -693,6 +705,23 @@ internal sealed class MachineVideoPresenter : IDisposable
         _showPeripheralScreens = !_showPeripheralScreens;
         FitScreenToLatestFrame();
         UpdatePeripheralScreens();
+    }
+
+    private void PeripheralScreensChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || Interlocked.Exchange(ref _peripheralUpdatePending, 1) != 0)
+            return;
+
+        _view.Dispatcher.BeginInvoke(() =>
+        {
+            Interlocked.Exchange(ref _peripheralUpdatePending, 0);
+            if (_disposed || !_presentationEnabled)
+                return;
+            if (_layoutHasPeripheralScreens != HasVisiblePeripheralScreens)
+                FitScreenToLatestFrame();
+            else
+                UpdatePeripheralScreens();
+        }, DispatcherPriority.Render);
     }
 
     private void UpdatePeripheralScreens()
