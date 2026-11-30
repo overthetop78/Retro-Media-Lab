@@ -14,6 +14,8 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal static partial class DreamcastStateSerializer
 {
+    private static ReadOnlySpan<byte> PendingAudioTag => "RMLPCM01"u8;
+
     internal static partial void Serialize(DreamcastStateWriter serializer)
     {
         BinaryWriter writer = serializer.Writer;
@@ -43,6 +45,11 @@ internal static partial class DreamcastStateSerializer
             DreamcastHost.RequireArcadeDevices().SerializeCartridge(writer);
         DreamcastReios.Serialize(writer);
         writer.Write(0u);
+        if (!serializer.Rollback)
+        {
+            writer.Write(PendingAudioTag);
+            AicaAudioOutput.WritePendingSamples(writer);
+        }
         Debug.WriteLine($"Saved {(uint)serializer.Size} bytes");
     }
 
@@ -94,6 +101,12 @@ internal static partial class DreamcastStateSerializer
             if (achievementsSize > reader.BaseStream.Length - reader.BaseStream.Position)
                 throw new EndOfStreamException();
             reader.BaseStream.Seek(achievementsSize, SeekOrigin.Current);
+        }
+        if (!deserializer.Rollback && version >= (int)DreamcastStateVersion.V50
+            && reader.BaseStream.Length - reader.BaseStream.Position >= PendingAudioTag.Length
+            && reader.ReadBytes(PendingAudioTag.Length).AsSpan().SequenceEqual(PendingAudioTag))
+        {
+            AicaAudioOutput.ReadPendingSamples(reader);
         }
         Sh4Machine.RecomputeNextEvent();
         Debug.WriteLine($"Loaded {(uint)deserializer.Size} bytes");

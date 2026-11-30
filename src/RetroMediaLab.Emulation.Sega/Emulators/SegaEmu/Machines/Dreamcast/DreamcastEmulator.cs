@@ -870,6 +870,7 @@ internal sealed partial class DreamcastEmulator
         Sh4Machine.UnprotectWatchedMemory();
         Sh4Machine.ResetMemoryWatch();
 
+        AicaAudioOutput.Reset();
         DreamcastStateSerializer.Deserialize(reader);
 
         Sh4Machine.SetMmuState();
@@ -1166,7 +1167,6 @@ internal sealed partial class DreamcastEvents
                 break;
             case DreamcastEvent.LoadState:
                 MapleMachine.NotifyLoadState();
-                AicaAudioOutput.Reset();
                 break;
         }
         PvrMachineLink.Broadcast((PvrMachineEvent)kind);

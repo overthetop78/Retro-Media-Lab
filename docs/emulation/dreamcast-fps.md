@@ -1270,3 +1270,33 @@ Même publication ReadyToRun, même état tardif, Direct3D 11 multithread et dyn
 ### Blocs x64 chauds de Space Channel 5
 
 Le profil AMD uProf et la carte des blocs proviennent du même processus (PID 32300). Le relevé par adresse associe 1 655 des 2 994 échantillons du cache aux blocs encore présents à la fin de la capture. Les autres incluent les routines communes et éventuellement des blocs invalidés. Parmi les blocs associés, 8C0640D8 et 8C0640F4 ont 55 et 53 échantillons. Ils émettent respectivement 122 octets pour 5 opcodes invités et 104 octets pour 3. Le premier peut rejoindre le PC du second et matérialise SR.T en mémoire, relit la condition et écrit le PC avant de retourner au dispatch. Le bloc 8C075130 (38 échantillons) fait 978 octets pour 49 opcodes invités. Le profil de fin de capture ne mesure pas directement le nombre de prises de chaque branche. Carte, CSV et désassemblages sous artifacts/dreamcast-arm7-ab/native-comparison/uprof/hot-blocks.
+
+### Désassemblages homologues SegaEmu et Flycast x64
+
+Cinq PC de la capture uProf ont été retrouvés dans Flycast après chargement du savestate Space Channel 5. Les valeurs sont des comptages statiques du désassemblage x64.
+
+| PC invité | Instructions SegaEmu | Instructions Flycast | Appels SegaEmu / Flycast |
+| --- | ---: | ---: | ---: |
+| 8C0640D8 | 25 | 30 | 1 / 1 |
+| 8C0640F4 | 19 | 25 | 0 / 0 |
+| 8C066036 | 22 | 27 | 1 / 1 |
+| 8C075130 | 208 | 225 | 28 / 28 |
+| 8C0F4396 | 288 | 332 | 17 / 17 |
+
+Les déplacements depuis R15 évitent des chargements d’adresses absolues dans SegaEmu. Dans 8C0640D8 et 8C0640F4, les deux moteurs stockent SR.T, le relisent pour choisir le PC et reviennent au dispatch. Dans ces deux blocs SegaEmu, les instructions entre la matérialisation de T et le test de sortie préservent les drapeaux x64. Le backend rec_v1 de nullDC est x86 et sert de référence pour le chaînage et l’invalidation. Désassemblages dans artifacts/dreamcast-arm7-ab/native-comparison/uprof/hot-blocks et son sous-dossier flycast.
+
+### Sorties conditionnelles et drapeaux x64
+
+Le candidat reprend les drapeaux de la dernière comparaison quand elle écrit SR.T, hors condition capturée avant un delay slot. Les écritures architecturales de T et le choix du PC sont préservés. Sur Space Channel 5, les blocs 8C0640D8 et 8C0640F4 passent de 122 à 108 et de 104 à 90 octets. En Vulkan multithread et dynarecs Release, les passages A/B/B/A donnent 110,63 / 119,87 / 106,63 / 106,83 FPS. Les cycles, le PCM et les 897 images concordent. La moyenne progresse de 4,2 %, dans la dispersion constatée. Le candidat a été retiré. Relevés sous artifacts/dreamcast-arm7-ab/sh4-conditional-flags.
+
+### Chaînage des branches conditionnelles prises
+
+Le candidat réutilise le chaînage des sauts statiques pour les branches conditionnelles prises. Le PC cible est écrit avant le test de budget et de MMU. L’invalidation repatche les liens existants et la sortie non prise conserve le retour au dispatch. Space Channel 5, même savestate, Vulkan multithread et dynarecs Release, 900 appels. En A/B/B/A, les références donnent 115,03 et 126,08 FPS, les candidats 115,10 et 130,34 FPS, soit +1,8 % en moyenne. Les plages se recouvrent. Les 897 images, le PCM et les cycles concordent. Faute de gain reproductible sur ce passage, le candidat est retiré. Relevés sous artifacts/dreamcast-arm7-ab/sh4-conditional-chain.
+
+### Blocs, shaders et textures sur les 300 premiers appels
+
+Dans la trace Direct3D 11 multithread de la reprise, le producteur passe 263,66 ms sous CompileProgramCounter, dont 180,66 ms sous l’émetteur x64. Le thread appelant présente 152,52 ms de compilation des shaders avant RunFrame et 19,44 ms pendant les 300 appels. Le même thread passe 39,04 ms dans la recherche et la mise à jour des textures, dont 22,51 ms dans la reconstruction et 5,62 ms dans l’envoi au GPU. Ces estimations sont inclusives, certaines étant imbriquées, et ne mesurent pas la durée effective du travail sur le GPU. Les trois postes n’expliquent qu’une partie du surcoût transitoire mesuré. Les résultats par thread sont dans artifacts/dreamcast-arm7-ab/late-scene-startup-trace/rebuild-costs.tsv.
+
+### Reprise du tampon PCM partiel
+
+SegaEmu ajoute une section RMLPCM01 facultative à son état Dreamcast. Le chargement remet d’abord à zéro le tampon hôte, puis restaure le contenu partiel si la section existe. L’ancien état sans section reste lisible et reproduit le même PCM qu’avant la modification. Avec un nouvel état pris avant l’appel 13 741 de Space Channel 5, les 662 016 trames stéréo publiées après chargement correspondent bit pour bit à la portion correspondante de la lecture continue, sans décalage. La fenêtre exécute 3 002 737 472 cycles et la dernière image concorde. Le premier appel après chargement ne publie toujours pas d’image. Relevés sous artifacts/dreamcast-arm7-ab/pcm-state.
