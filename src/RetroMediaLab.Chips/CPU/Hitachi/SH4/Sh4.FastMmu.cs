@@ -5,7 +5,8 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 internal sealed partial class Sh4Mmu
 {
     private const int BucketCount = 4096;
-    private const int NoRecentEntry = int.MinValue;
+    internal const int RecentMaskOffset = 8;
+    internal const int RecentAddressOffset = 12;
 
     private struct LinkedTlbEntry
     {
@@ -13,12 +14,35 @@ internal sealed partial class Sh4Mmu
         public int Next;
     }
 
-    private readonly LinkedTlbEntry[] _fullTable = new LinkedTlbEntry[65536];
+    private readonly LinkedTlbEntry[] _fullTable = GC.AllocateArray<LinkedTlbEntry>(65536, pinned: true);
     private readonly int[] _entryBuckets = new int[BucketCount];
     private int _fullTableSize;
-    private int _recentEntry = NoRecentEntry;
-    private uint _recentMask;
-    private uint _recentAddress;
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)]
+    private unsafe struct RecentTranslation
+    {
+        [System.Runtime.InteropServices.FieldOffset(0)] internal Sh4TlbEntry* Entry;
+        [System.Runtime.InteropServices.FieldOffset(RecentMaskOffset)] internal uint Mask;
+        [System.Runtime.InteropServices.FieldOffset(RecentAddressOffset)] internal uint Address;
+    }
+
+    private readonly RecentTranslation[] _recent = GC.AllocateArray<RecentTranslation>(1, pinned: true);
+
+    internal unsafe nuint RecentTranslationPointer
+    {
+        get
+        {
+            fixed (RecentTranslation* recent = _recent)
+                return (nuint)recent;
+        }
+    }
+
+    internal nuint PageTableEntryHighPointer => _registers.PageTableEntryHighPointer;
+
+    private unsafe void SetRecent(ref Sh4TlbEntry entry, uint mask, uint address)
+    {
+        fixed (Sh4TlbEntry* pointer = &entry)
+            _recent[0] = new RecentTranslation { Entry = pointer, Mask = mask, Address = address };
+    }
 
     private static int BucketIndex(uint address, int size, uint asid) =>
         (int)(((address >> 20) ^ (address >> 12) ^ (address | asid | ((uint)size << 8))) & (BucketCount - 1));
@@ -72,9 +96,7 @@ internal sealed partial class Sh4Mmu
         entry.VirtualPageNumber &= mask >> 10;
         entry.PhysicalPageNumber &= mask >> 10;
 
-        _recentEntry = ~index;
-        _recentMask = mask;
-        _recentAddress = entry.VirtualPageNumber << 10;
+        SetRecent(ref entry, mask, entry.VirtualPageNumber << 10);
 
         CacheEntry(entry);
         if (!Enabled)
@@ -102,18 +124,17 @@ internal sealed partial class Sh4Mmu
     {
     }
 
-    private Sh4MmuError LookupFast(uint address, out Sh4TlbEntry entry, out uint physicalAddress)
+    private unsafe Sh4MmuError LookupFast(uint address, out Sh4TlbEntry entry, out uint physicalAddress)
     {
-        if (_recentEntry != NoRecentEntry)
+        ref RecentTranslation translation = ref _recent[0];
+        if (translation.Entry != null)
         {
-            ref Sh4TlbEntry recent = ref (_recentEntry < 0
-                ? ref _unifiedTlb[~_recentEntry]
-                : ref _fullTable[_recentEntry].Entry);
+            ref Sh4TlbEntry recent = ref *translation.Entry;
             uint asid = _registers.PageTableEntryHigh & 0xFF;
-            if (_recentAddress == (address & _recentMask) && (recent.Asid == asid || recent.Shared))
+            if (translation.Address == (address & translation.Mask) && (recent.Asid == asid || recent.Shared))
             {
                 entry = recent;
-                physicalAddress = (recent.PhysicalPageNumber << 10) | (address & ~_recentMask);
+                physicalAddress = (recent.PhysicalPageNumber << 10) | (address & ~translation.Mask);
                 return Sh4MmuError.None;
             }
         }
@@ -124,9 +145,7 @@ internal sealed partial class Sh4Mmu
             entry = _fullTable[index].Entry;
             uint mask = PageMasks[entry.PageSize];
             physicalAddress = (entry.PhysicalPageNumber << 10) | (address & ~mask);
-            _recentEntry = index;
-            _recentMask = mask;
-            _recentAddress = entry.VirtualPageNumber << 10;
+            SetRecent(ref _fullTable[index].Entry, mask, entry.VirtualPageNumber << 10);
             return Sh4MmuError.None;
         }
 
@@ -138,9 +157,7 @@ internal sealed partial class Sh4Mmu
             _registers.PageTableEntryAssistance = resolved.Assistance;
             _registers.PageTableEntryHigh = resolved.Address;
             uint mask = PageMasks[resolved.PageSize];
-            _recentEntry = ~replacement;
-            _recentMask = mask;
-            _recentAddress = address & mask;
+            SetRecent(ref resolved, mask, address & mask);
             resolved.PhysicalPageNumber &= mask >> 10;
             entry = resolved;
             physicalAddress = (resolved.PhysicalPageNumber << 10) | (address & ~mask);
@@ -183,7 +200,7 @@ internal sealed partial class Sh4Mmu
 
     private void FlushTableFast()
     {
-        _recentEntry = NoRecentEntry;
+        _recent[0] = default;
         FlushCache();
         FlushAddressLookupTable(full: true);
     }

@@ -28,7 +28,9 @@ internal partial class Sh4UnwindInfo
 
     internal void SaveExtendedRegister(uint offset, int register, int stackOffset)
     {
-        if (UsePosixUnwind)
+        if (UseWindowsUnwind)
+            SaveExtendedRegisterWindows(offset, register, stackOffset);
+        else if (UsePosixUnwind)
             SaveExtendedRegisterPosix(offset, register, stackOffset);
     }
 
@@ -104,6 +106,7 @@ internal partial class Sh4UnwindInfo
 
     private partial void StartWindows(nuint address);
     private partial void PushRegisterWindows(uint offset, int register);
+    private partial void SaveExtendedRegisterWindows(uint offset, int register, int stackOffset);
     private partial void AllocateStackWindows(uint offset, int size);
     private partial void EndPrologWindows(uint offset);
     private partial nuint EndWindows(uint offset, nint writableToExecutableOffset);

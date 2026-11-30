@@ -82,6 +82,15 @@ public sealed class PvrDx11FrameOutput : IDisposable
         return _initialized && PvrRenderer.Backend?.GetLastFrame(rgb, ref width, ref height) == true;
     }
 
+    public byte[]? ReadVideoFrame(out int width, out int height)
+    {
+        if (_initialized && PvrRenderer.Backend is PvrDx11Renderer renderer)
+            return renderer.ReadVideoFrame(out width, out height);
+        width = 0;
+        height = 0;
+        return null;
+    }
+
     public void Dispose()
     {
         if (!_initialized)

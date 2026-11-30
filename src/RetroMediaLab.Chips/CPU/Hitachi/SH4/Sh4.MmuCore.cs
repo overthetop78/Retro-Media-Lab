@@ -8,7 +8,7 @@ internal sealed partial class Sh4Mmu
     private static readonly uint[] InstructionLruOr = [0x00, 0x20, 0x14, 0x0B];
     private static readonly uint[] InstructionLruAnd = [0x07, 0x39, 0x3E, 0x3F];
 
-    private readonly Sh4TlbEntry[] _unifiedTlb = new Sh4TlbEntry[64];
+    private readonly Sh4TlbEntry[] _unifiedTlb = GC.AllocateArray<Sh4TlbEntry>(64, pinned: true);
     private readonly Sh4TlbEntry[] _instructionTlb = new Sh4TlbEntry[4];
     private readonly int[] _instructionLruReplacement = new int[64];
     private readonly uint[] _storeQueueRemap = new uint[64];

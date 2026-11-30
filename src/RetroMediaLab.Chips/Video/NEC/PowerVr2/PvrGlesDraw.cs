@@ -686,6 +686,8 @@ internal unsafe partial class PvrOpenGlRenderer
         return true;
     }
 
+    private PvrGlFramebuffer? _captureFramebuffer;
+
     internal override bool GetLastFrame(List<byte> data, ref int width, ref int height)
     {
         PvrGlContext gl = PvrGles.Gl;
@@ -713,45 +715,58 @@ internal unsafe partial class PvrOpenGlRenderer
                 width = adjustedWidth;
         }
 
-        using var destination = new PvrGlFramebuffer(width, height, false, false);
-        PvrGl.Viewport(0, 0, width, height);
-        PvrGlCache.Instance.Disable(PvrGl.Blend);
-        if (framebuffer.GetTexture() == 0)
+        try
         {
-            PvrRuntime.Log.Warn("GetLastFrame: framebuffer->texture is 0");
-            return false;
-        }
-        float[]? vertices = PvrConfiguration.Rotate90 ? RotatedVertices : null;
-        fixed (float* coords = vertices)
-            gl.QuadDrawer!.Draw(framebuffer.GetTexture(), PvrConfiguration.Rotate90, false, coords);
-
-        CollectionsMarshal.SetCount(data, width * height * 3);
-        PvrGl.PixelStorei(PvrGl.PackAlignment, 1);
-        fixed (byte* output = CollectionsMarshal.AsSpan(data))
-        {
-            if (gl.IsGles)
+            if (_captureFramebuffer is null || _captureFramebuffer.GetWidth() != width || _captureFramebuffer.GetHeight() != height)
             {
-                byte[] temporary = new byte[width * height * 4];
-                fixed (byte* pixels = temporary)
+                var previous = _captureFramebuffer;
+                _captureFramebuffer = null;
+                previous?.Dispose();
+                _captureFramebuffer = new PvrGlFramebuffer(width, height, false, false);
+            }
+            _captureFramebuffer.Bind();
+            PvrGl.Viewport(0, 0, width, height);
+            PvrGlCache.Instance.Disable(PvrGl.Blend);
+            if (framebuffer.GetTexture() == 0)
+            {
+                PvrRuntime.Log.Warn("GetLastFrame: framebuffer->texture is 0");
+                return false;
+            }
+            float[]? vertices = PvrConfiguration.Rotate90 ? RotatedVertices : null;
+            fixed (float* coords = vertices)
+                gl.QuadDrawer!.Draw(framebuffer.GetTexture(), PvrConfiguration.Rotate90, false, coords);
+
+            CollectionsMarshal.SetCount(data, width * height * 3);
+            PvrGl.PixelStorei(PvrGl.PackAlignment, 1);
+            fixed (byte* output = CollectionsMarshal.AsSpan(data))
+            {
+                if (gl.IsGles)
                 {
-                    PvrGl.ReadPixels(0, 0, width, height, PvrGl.Rgba, PvrGl.UnsignedByte, pixels);
-                    byte* dst = output;
-                    byte* src = pixels;
-                    while (src <= pixels + temporary.Length - 1)
+                    byte[] temporary = new byte[width * height * 4];
+                    fixed (byte* pixels = temporary)
                     {
-                        *dst++ = *src++;
-                        *dst++ = *src++;
-                        *dst++ = *src++;
-                        src++;
+                        PvrGl.ReadPixels(0, 0, width, height, PvrGl.Rgba, PvrGl.UnsignedByte, pixels);
+                        byte* dst = output;
+                        byte* src = pixels;
+                        while (src <= pixels + temporary.Length - 1)
+                        {
+                            *dst++ = *src++;
+                            *dst++ = *src++;
+                            *dst++ = *src++;
+                            src++;
+                        }
                     }
                 }
-            }
-            else
-            {
-                PvrGl.ReadPixels(0, 0, width, height, PvrGl.Rgb, PvrGl.UnsignedByte, output);
+                else
+                {
+                    PvrGl.ReadPixels(0, 0, width, height, PvrGl.Rgb, PvrGl.UnsignedByte, output);
+                }
             }
         }
-        RestoreCurrentFramebuffer();
+        finally
+        {
+            RestoreCurrentFramebuffer();
+        }
         PvrGles.Check();
         return true;
     }

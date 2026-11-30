@@ -1193,11 +1193,20 @@ internal unsafe partial class PvrOpenGlRenderer
     {
         try
         {
-            PvrGles.TexCache.Clear();
+            var framebuffer = _captureFramebuffer;
+            _captureFramebuffer = null;
+            framebuffer?.Dispose();
         }
         finally
         {
-            PvrGles.TermGles();
+            try
+            {
+                PvrGles.TexCache.Clear();
+            }
+            finally
+            {
+                PvrGles.TermGles();
+            }
         }
     }
 

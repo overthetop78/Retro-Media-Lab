@@ -6,16 +6,17 @@ internal partial class Sh4Interpreter
 {
     private void ExecuteOpcode(ushort opcode)
     {
-        if (Context.StatusRegister.Fd && OpcodeTable[opcode].IsFloatingPoint)
+        var descriptor = OpcodeTable[opcode];
+        if (Context.StatusRegister.Fd && descriptor.IsFloatingPoint)
             throw new Sh4InstructionException(Context.ProgramCounter - 2, Sh4ExceptionEvent.FpuDisabled);
-        _handlers[opcode](Context, opcode);
-        _cycles.ExecuteCycles(opcode);
+        descriptor.InterpreterOpcode!(this, Context, opcode);
+        _cycles.ExecuteCycles(descriptor);
     }
 
     private ushort ReadNextOpcode()
     {
         uint address = Context.ProgramCounter;
-        if (!Mmu.Enabled && (address & 1) != 0)
+        if ((address & 1) != 0 && !Mmu.Enabled)
             throw new Sh4InstructionException(address, Sh4ExceptionEvent.AddressErrorRead);
 
         Context.ProgramCounter = address + 2;

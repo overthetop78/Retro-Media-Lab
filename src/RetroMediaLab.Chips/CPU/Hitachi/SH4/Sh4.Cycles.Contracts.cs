@@ -13,7 +13,7 @@ internal sealed partial class Sh4Cycles
         _context = context;
     }
 
-    internal void ExecuteCycles(ushort opcode)
+    internal void ExecuteCycles(Sh4OpcodeDescriptor opcode)
     {
         _context.CycleCounter -= CountCycles(opcode);
     }

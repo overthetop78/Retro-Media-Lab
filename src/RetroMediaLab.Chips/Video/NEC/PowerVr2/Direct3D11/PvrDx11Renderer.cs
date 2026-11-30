@@ -15,6 +15,12 @@ namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
 
 internal unsafe partial class PvrDx11Renderer
 {
+    private ID3D11Texture2D? _captureTexture;
+    private ID3D11RenderTargetView? _captureTarget;
+    private ID3D11Texture2D? _captureStagingTexture;
+    private int _captureWidth;
+    private int _captureHeight;
+
     private static readonly InputElementDescription[] MainLayout =
     [
         new("POSITION", 0, Format.R32G32B32_Float, (uint)Marshal.OffsetOf<TaVertex>(nameof(TaVertex.X)), 0, InputClassification.PerVertexData, 0),
@@ -166,6 +172,7 @@ internal unsafe partial class PvrDx11Renderer
         }
         finally
         {
+            ReleaseCaptureTextures();
             Reset(ref _vtxConstants);
             Reset(ref _pxlConstants);
             Reset(ref FbTex);
@@ -1166,6 +1173,12 @@ internal unsafe partial class PvrDx11Renderer
     {
         if (!FrameRenderedOnce)
             return false;
+        (width, height) = CaptureDimensions(width, height);
+        return ReadScreenshot(data, width, height);
+    }
+
+    private (int Width, int Height) CaptureDimensions(int width, int height)
+    {
         if (width != 0)
             height = (int)(width / AspectRatio);
         else if (height != 0)
@@ -1183,13 +1196,81 @@ internal unsafe partial class PvrDx11Renderer
                 width = w;
         }
 
-        ID3D11Texture2D? dstTex = null;
-        ID3D11RenderTargetView? dstRenderTarget = null;
+        return (width, height);
+    }
+
+    private bool ReadScreenshot(List<byte> data, int width, int height)
+    {
+        if (!TryMapFrame(width, height, out MappedSubresource mapped))
+            return false;
+
         try
         {
-            CreateTexAndRenderTarget(ref dstTex, ref dstRenderTarget, width, height);
+            byte* src = (byte*)mapped.DataPointer;
+            for (int y = 0; y < height; y++)
+            {
+                byte* p = src + y * mapped.RowPitch;
+                for (int x = 0; x < width; x++, p += 4)
+                {
+                    data.Add(p[2]);
+                    data.Add(p[1]);
+                    data.Add(p[0]);
+                }
+            }
+        }
+        finally
+        {
+            DeviceContext.Unmap(_captureStagingTexture!, 0);
+        }
+        return true;
+    }
+
+    internal byte[]? ReadVideoFrame(out int width, out int height)
+    {
+        (width, height) = CaptureDimensions(0, 0);
+        if (!FrameRenderedOnce || !TryMapFrame(width, height, out MappedSubresource mapped))
+            return null;
+
+        try
+        {
+            int pitch = checked(width * sizeof(uint));
+            byte[] pixels = GC.AllocateUninitializedArray<byte>(checked(pitch * height));
+            for (int row = 0; row < height; row++)
+            {
+                var source = new ReadOnlySpan<uint>((byte*)mapped.DataPointer + row * mapped.RowPitch, width);
+                var destination = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels.AsSpan(row * pitch, pitch));
+                for (int column = 0; column < width; column++)
+                    destination[column] = source[column] | 0xff000000u;
+            }
+            return pixels;
+        }
+        finally
+        {
+            DeviceContext.Unmap(_captureStagingTexture!, 0);
+        }
+    }
+
+    private bool TryMapFrame(int width, int height, out MappedSubresource mapped)
+    {
+        mapped = default;
+        if (!EnsureCaptureTextures(width, height))
+            return false;
+
+        DrawCaptureTexture(width, height);
+        DeviceContext.CopyResource(_captureStagingTexture!, _captureTexture!);
+        var result = DeviceContext.Map(_captureStagingTexture!, 0, MapMode.Read, MapFlags.None, out mapped);
+        if (result.Failure)
+            PvrRuntime.Log.Warn("Failed to map staging screenshot texture");
+        return result.Success;
+    }
+
+    private void DrawCaptureTexture(int width, int height)
+    {
+        DeviceContext.ClearRenderTargetView(_captureTarget, new Color4(0f, 0f, 0f, 0f));
+        try
+        {
             DeviceContext.PSSetShaderResource(0, null);
-            DeviceContext.OMSetRenderTargets(dstRenderTarget, null);
+            DeviceContext.OMSetRenderTargets(_captureTarget, null);
             DeviceContext.RSSetViewport(new Viewport(0, 0, width, height, 0f, 1f));
             DeviceContext.RSSetScissorRect(new RawRect(0, 0, width, height));
             DeviceContext.OMSetBlendState(BlendStates.GetState(false), null, uint.MaxValue);
@@ -1198,56 +1279,58 @@ internal unsafe partial class PvrDx11Renderer
             DeviceContext.DSSetShader(null);
             DeviceContext.CSSetShader(null);
             _quad!.Draw(FbTextureView, Samplers.GetSampler(true), null, -1f, -1f, 2f, 2f, PvrConfiguration.Rotate90);
-
+        }
+        finally
+        {
             DeviceContext.OMSetRenderTargets(PvrDx11Context.Instance.RenderTarget, null);
-            Texture2DDescription desc = dstTex!.Description;
+        }
+
+    }
+
+    private bool EnsureCaptureTextures(int width, int height)
+    {
+        if (_captureStagingTexture is not null && _captureWidth == width && _captureHeight == height)
+            return true;
+
+        ReleaseCaptureTextures();
+        bool ready = false;
+        try
+        {
+            CreateTexAndRenderTarget(ref _captureTexture, ref _captureTarget, width, height);
+            if (_captureTexture is null || _captureTarget is null)
+                return false;
+
+            Texture2DDescription desc = _captureTexture.Description;
             desc.Usage = ResourceUsage.Staging;
             desc.BindFlags = 0;
             desc.Format = Format.B8G8R8A8_UNorm;
             desc.CPUAccessFlags = CpuAccessFlags.Read;
 
-            var result = Device.CreateTexture2D(desc, out ID3D11Texture2D? stagingTex);
-            using (stagingTex)
+            var result = Device.CreateTexture2D(desc, out _captureStagingTexture);
+            if (result.Failure || _captureStagingTexture is null)
             {
-                if (result.Failure)
-                {
-                    PvrRuntime.Log.Warn("Staging screenshot texture creation failed");
-                    return false;
-                }
-                DeviceContext.CopyResource(stagingTex, dstTex);
-
-                result = DeviceContext.Map(stagingTex, 0, MapMode.Read, MapFlags.None, out MappedSubresource mapped);
-                if (result.Failure)
-                {
-                    PvrRuntime.Log.Warn("Failed to map staging screenshot texture");
-                    return false;
-                }
-                try
-                {
-                    byte* src = (byte*)mapped.DataPointer;
-                    for (int y = 0; y < height; y++)
-                    {
-                        byte* p = src + y * mapped.RowPitch;
-                        for (int x = 0; x < width; x++, p += 4)
-                        {
-                            data.Add(p[2]);
-                            data.Add(p[1]);
-                            data.Add(p[0]);
-                        }
-                    }
-                }
-                finally
-                {
-                    DeviceContext.Unmap(stagingTex, 0);
-                }
-
-                return true;
+                PvrRuntime.Log.Warn("Staging screenshot texture creation failed");
+                return false;
             }
+            _captureWidth = width;
+            _captureHeight = height;
+            ready = true;
+            return true;
         }
         finally
         {
-            Reset(ref dstRenderTarget);
-            Reset(ref dstTex);
+            if (!ready)
+                ReleaseCaptureTextures();
+        }
+    }
+
+    private void ReleaseCaptureTextures()
+    {
+        try { Reset(ref _captureStagingTexture); }
+        finally
+        {
+            try { Reset(ref _captureTarget); }
+            finally { Reset(ref _captureTexture); }
         }
     }
 

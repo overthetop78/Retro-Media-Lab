@@ -8,6 +8,7 @@ internal sealed class DreamcastVideoOutput : IDisposable
     private readonly List<byte> _rgb = [];
     private readonly PvrDx11FrameOutput _output = new();
     private DreamcastWindowsVideoSurface? _surface;
+    private bool _directXrgb;
 
     internal double VerticalRefreshRate => _output.VerticalRefreshRate;
 
@@ -22,6 +23,7 @@ internal sealed class DreamcastVideoOutput : IDisposable
                 _surface = new DreamcastWindowsVideoSurface(width, height, backend == PvrFrameBackend.OpenGl);
             _output.Initialize(width, height, backend, _surface?.Window ?? 0,
                 backend == PvrFrameBackend.OpenGl ? _surface!.GetOpenGlProcAddress : null);
+            _directXrgb = backend is PvrFrameBackend.Direct3D11 or PvrFrameBackend.Direct3D11Oit;
             initialized = true;
         }
         finally
@@ -33,6 +35,13 @@ internal sealed class DreamcastVideoOutput : IDisposable
 
     internal VideoFrame? Capture(long sequence, TimeSpan timestamp)
     {
+        if (_directXrgb)
+        {
+            byte[]? frame = _output.ReadVideoFrame(out int frameWidth, out int frameHeight);
+            return frame is null ? null : new VideoFrame(frame, frameWidth, frameHeight, checked(frameWidth * sizeof(uint)),
+                EmulationPixelFormat.Xrgb8888, (float)frameWidth / frameHeight, sequence, timestamp);
+        }
+
         _rgb.Clear();
         if (!_output.TryCopyLastFrame(_rgb, out int width, out int height))
             return null;

@@ -2,7 +2,9 @@ using CommonControllerFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.
 using CommonCoreHostFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.CoreHostFunctions;
 using AudioFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.AudioFunctions;
 using RetroMediaLab.Emulation;
+using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Constants;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 
 namespace RetroMediaLab.Emulation.Sega.Common.Services;
@@ -48,13 +50,16 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
             () => _core.Initialize(Configuration, _sessionDirectory, _saveDirectory),
             () =>
             {
+                using var frameTimer = Configuration.Model == ModelConstants.Dreamcast && OperatingSystem.IsWindows()
+                    ? CommonCoreHostFunctions.MachineExecution.CreateFrameTimer(cancellationToken)
+                    : null;
                 StartAudio();
                 lock (_gate)
                 {
                     State = EmulationMachineState.Running;
                     _started?.TrySetResult();
                 }
-                var nextFrame = TimeProvider.System.GetTimestamp();
+                var nextFrame = Stopwatch.GetTimestamp();
                 long videoSequence = 0;
 
                 Action<Machine, AudioChunk> publishAudio = static (machine, audio) =>
@@ -62,11 +67,17 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
                     machine._audio.Write(audio);
                     machine.AudioChunkReady?.Invoke(machine, audio);
                 };
+                Action? publishDreamcastAudio = Configuration.Model == ModelConstants.Dreamcast ? () =>
+                {
+                    while (_core.TryDequeueAudio(out var audio) && audio is not null)
+                        publishAudio(this, audio);
+                } : null;
 
                 CommonCoreHostFunctions.MachineExecution.RunLoop(_gate, _commands, () => _pauseRequested,
                     () => {
                         _core.SetAudioBufferStatus(_audio.BufferStatus);
-                        _core.RunFrame();
+                        if (publishDreamcastAudio is null) _core.RunFrame();
+                        else _core.RunFrame(publishDreamcastAudio);
                         if (_core.ShutdownRequested) return false;
                         _audio.TrySetMinimumLatency(_core.MinimumAudioLatencyMilliseconds);
                         CommonCoreHostFunctions.MachineExecution.PublishOutputs(this, ref videoSequence,
@@ -75,7 +86,19 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
                             static (machine, video) => machine.VideoFrameReady?.Invoke(machine, video),
                             publishAudio);
 
-                        nextFrame = CommonCoreHostFunctions.MachineExecution.WaitForNextFrame(nextFrame, _core.FramesPerSecond, TimeProvider.System, Thread.Sleep);
+                        if (frameTimer is null)
+                        {
+                            nextFrame = CommonCoreHostFunctions.MachineExecution.WaitForNextFrame(nextFrame, _core.FramesPerSecond, TimeProvider.System, Thread.Sleep);
+                        }
+                        else
+                        {
+                            long frameTicks = (long)(Stopwatch.Frequency / Math.Clamp(_core.FramesPerSecond, 1, 1000));
+                            nextFrame += frameTicks;
+                            try { frameTimer.WaitUntil(nextFrame, cancellationToken); }
+                            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return false; }
+                            long now = Stopwatch.GetTimestamp();
+                            if (now - nextFrame >= frameTicks) nextFrame = now;
+                        }
                         return true;
                     },
                     () => !cancellationToken.IsCancellationRequested && !_core.ShutdownRequested, cancellationToken, 100);

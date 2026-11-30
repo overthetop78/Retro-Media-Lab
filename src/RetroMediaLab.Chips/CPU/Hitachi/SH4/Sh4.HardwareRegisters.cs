@@ -144,7 +144,7 @@ internal class Sh4RegisterBank
 
     internal uint[] Registers { get; }
 
-    protected Sh4RegisterBank(int size, uint addressMask = 0xff, uint baseAddress = 0)
+    protected Sh4RegisterBank(int size, uint addressMask = 0xff, uint baseAddress = 0, bool pinned = false)
     {
         uint lastOffset = unchecked((uint)(size - 1) * sizeof(uint));
         if ((lastOffset & addressMask) != lastOffset)
@@ -152,7 +152,7 @@ internal class Sh4RegisterBank
 
         _addressMask = addressMask;
         _baseAddress = baseAddress;
-        Registers = new uint[size];
+        Registers = pinned ? GC.AllocateArray<uint>(size, pinned: true) : new uint[size];
         _registers = new Sh4ModuleRegister[size];
         for (int index = 0; index < _registers.Length; index++)
             _registers[index] = new Sh4ModuleRegister(Registers, _addressMask, _baseAddress);

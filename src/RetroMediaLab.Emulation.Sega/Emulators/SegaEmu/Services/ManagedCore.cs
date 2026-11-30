@@ -490,7 +490,11 @@ internal sealed partial class ManagedCore : IEmulatorCore
         _lifetime.Token.ThrowIfCancellationRequested();
         return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.RandomAccess) : null;
     }
-    public void RunFrame()
+    public void RunFrame() => RunFrame(null);
+
+    void IEmulatorCore.RunFrame(Action beforeVideoCapture) => RunFrame(beforeVideoCapture);
+
+    private void RunFrame(Action? beforeDreamcastCapture)
     {
         if (_dreamcast is null && _saturn is null && _system is null)
             throw new InvalidOperationException(ErrorMessages.CoreNotInitialized());
@@ -526,14 +530,18 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 count = _system!.RunFrame(_samples, skipVideo);
             _timestamp += TimeSpan.FromSeconds(1 / FramesPerSecond);
             _sequence++;
-            if (_dreamcast is not null) PublishDreamcastVideo();
-            else if (_saturn is { } currentSaturn) PublishSaturnVideo(currentSaturn.Video);
-            else if (!skipVideo || LatestVideoFrame is null) PublishVideo(_system!);
+            if (_dreamcast is null && _saturn is { } currentSaturn) PublishSaturnVideo(currentSaturn.Video);
+            else if (_dreamcast is null && (!skipVideo || LatestVideoFrame is null)) PublishVideo(_system!);
             samples ??= _samples.AsSpan(0, count * 2).ToArray();
             AudioChunk chunk = new(samples, SampleRate, count, _sequence, _timestamp);
             LatestAudioChunk = chunk;
             while (_audio.Count >= 8) { _bufferedAudioFrames -= _audio.Dequeue().FrameCount; _overruns++; }
             _audio.Enqueue(chunk); _bufferedAudioFrames += count;
+            if (_dreamcast is not null)
+            {
+                beforeDreamcastCapture?.Invoke();
+                PublishDreamcastVideo();
+            }
             completed = true;
         }
         finally { if (!completed) Dispose(); }

@@ -15,9 +15,10 @@ internal sealed partial class Sh4Cycles
     ];
 #endif
 
-    internal int CountCycles(ushort op)
+    internal int CountCycles(ushort op) => CountCycles(_context.OpcodeTable[op]);
+
+    private int CountCycles(Sh4OpcodeDescriptor opcode)
     {
-        Sh4OpcodeDescriptor opcode = _context.OpcodeTable[op];
         int cycles = 0;
 #if !SH4_STRICT_MODE
         if (IsMemoryOperation[opcode.ExecutionType])

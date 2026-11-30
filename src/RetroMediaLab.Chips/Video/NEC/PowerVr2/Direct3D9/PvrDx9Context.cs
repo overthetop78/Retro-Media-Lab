@@ -25,9 +25,9 @@ internal sealed partial class PvrDx9Context
         try
         {
             _d3d9Library.Load("D3D9.DLL");
-            initialized = Init();
+            initialized = Init(out string? failure);
             if (!initialized)
-                throw new PvrRendererException("DX9 initialization failed");
+                throw new PvrRendererException($"DX9 initialization failed: {failure}");
         }
         finally
         {
@@ -55,12 +55,14 @@ internal sealed partial class PvrDx9Context
         }
     }
 
-    private bool Init(bool keepCurrentWindow = false)
+    private bool Init(out string? failure, bool keepCurrentWindow = false)
     {
+        failure = null;
         PvrRuntime.Log.Notice("DX9 Context initializing");
 #if USE_SDL
         if (!keepCurrentWindow && !PvrPlatform.RecreateWindow(0))
         {
+            failure = "window recreation failed";
             Term();
             return false;
         }
@@ -69,6 +71,7 @@ internal sealed partial class PvrDx9Context
         Direct3DCreate9? create = _d3d9Library.GetFunction<Direct3DCreate9>("Direct3DCreate9");
         if (create == null)
         {
+            failure = "Direct3DCreate9 export unavailable";
             PvrRuntime.Log.Error("Cannot load D3D9.DLL");
             Term();
             return false;
@@ -79,6 +82,7 @@ internal sealed partial class PvrDx9Context
         _d3d = pointer == 0 ? null : new IDirect3D9(pointer);
         if (_d3d == null)
         {
+            failure = "Direct3DCreate9 returned null";
             PvrRuntime.Log.Error("Direct3DCreate9 failed");
             Term();
             return false;
@@ -97,6 +101,7 @@ internal sealed partial class PvrDx9Context
 
         uint adapterIndex = 0;
         uint adapterCount = _d3d.AdapterCount;
+        List<string> deviceFailures = [];
         for (; adapterIndex < adapterCount; adapterIndex++)
         {
             var result = _d3d.CreateDevice(adapterIndex, DeviceType.Hardware, Window,
@@ -106,10 +111,12 @@ internal sealed partial class PvrDx9Context
 
             _device?.Dispose();
             _device = null;
+            deviceFailures.Add($"adapter {adapterIndex}: 0x{unchecked((uint)result.Code):X8}");
             PvrRuntime.Log.Warn("DirectX9 device creation failed on adapter {0}: {1:x}", adapterIndex, result.Code);
         }
         if (_device == null)
         {
+            failure = adapterCount == 0 ? "no Direct3D 9 adapters" : $"CreateDevice failed ({string.Join(", ", deviceFailures)})";
             PvrRuntime.Log.Error("DirectX9 device creation failed on all {0} adapters", adapterCount);
             Term();
             return false;
@@ -162,7 +169,7 @@ internal sealed partial class PvrDx9Context
             return;
         if (_device == null)
         {
-            if (Init(true))
+            if (Init(out _, true))
             {
                 PvrRenderer.Backend = new PvrDx9Renderer();
                 PvrRenderer.Init();
@@ -188,7 +195,7 @@ internal sealed partial class PvrDx9Context
                 PvrRuntime.Log.Debug("Switch vsync {0}", !_swapOnVSync);
                 PvrRenderer.Term();
                 Term();
-                if (Init(true))
+                if (Init(out _, true))
                 {
                     PvrRenderer.Backend = new PvrDx9Renderer();
                     PvrRenderer.Init();

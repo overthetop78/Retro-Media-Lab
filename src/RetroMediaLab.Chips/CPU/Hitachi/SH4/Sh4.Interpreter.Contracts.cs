@@ -26,7 +26,6 @@ internal partial class Sh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger 
 
     private readonly Sh4AddressSpace _addressSpace = addressSpace;
     private readonly Sh4Debugger _debugger = debugger;
-    private Action<Sh4Context, uint>[] _handlers => _addressSpace.InterpreterHandlers;
     private Sh4Interrupts _interrupts => _addressSpace.Interrupts;
     private Sh4InstructionCache _instructionCache => _addressSpace.InstructionCache;
     private Sh4OperandCache _operandCache => _addressSpace.OperandCache;

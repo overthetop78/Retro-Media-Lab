@@ -32,11 +32,23 @@ internal unsafe partial class Sh4UnwindInfo
 
     private partial void AllocateStackWindows(uint offset, int size)
     {
-        Sh4HostRuntime.Verify(size <= 128, "size <= 128");
-        Sh4HostRuntime.Verify((size & 7) == 0, "(size & 7) == 0");
+        Sh4HostRuntime.Verify(size > 0 && (size & 7) == 0 && size / 8 <= ushort.MaxValue, "valid stack allocation size");
+        if (size > 128)
+        {
+            _codes.Add((ushort)(size / 8));
+            _codes.Add((ushort)(offset | ((uint)WindowsUnwindOperation.AllocateLarge << 8)));
+            return;
+        }
 
         _codes.Add(unchecked((ushort)(offset | ((uint)WindowsUnwindOperation.AllocateSmall << 8)
             | (uint)((size / 8 - 1) << 12))));
+    }
+
+    private partial void SaveExtendedRegisterWindows(uint offset, int register, int stackOffset)
+    {
+        Sh4HostRuntime.Verify(stackOffset >= 0 && (stackOffset & 15) == 0 && stackOffset / 16 <= ushort.MaxValue, "valid XMM save offset");
+        _codes.Add((ushort)(stackOffset / 16));
+        _codes.Add((ushort)(offset | ((uint)WindowsUnwindOperation.SaveXmm128 << 8) | (uint)(register << 12)));
     }
 
     private partial void EndPrologWindows(uint offset)

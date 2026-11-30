@@ -542,3 +542,289 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
   - [x] Conserver les conclusions et empreintes
     - [x] Modifier `docs/projects/emulations/Sega/SegaEmu-essais-deja-realises.md` : consigner profils, trois campagnes, contre-exemples et limites de causalite ; conserver `literal-comparisons.json` et les rapports IL/desassemblage.
     - [x] Supprimer les fichiers temporaires `.work/MeasureFix.ps1`, `RomSyncCompare.ps1`, `PeripheralCompare.ps1`, `CoreMeasure.ps1`, `RomViewCompare.ps1`, `LiteralCompare.ps1`, `LiteralOnlyCompare.ps1`, `RomViewIsolated.ps1`, `AnalyzeTrace.py`, `CoreLookup.cs`, `CoreLookup.csproj`, `peripheral-before-Sh7095.cs`, `cache-lookup-before-Sh7095.cs`, les repertoires `.work/rom-sync-before`, `lookup-before`, `rom-view-candidate`, `bin/CoreLookup`, `obj/CoreLookup`, et les bruts fix-doom-/rom-sync-/peripheral-/rom-view-/literal- en .bgra ou .state apres verification de leurs empreintes dans literal-comparisons.json ; ne pas supprimer le banc preexistant ni les tests autonomes.
+### Taxi 2 en Release
+- [ ] Identifier l’échec de démarrage Direct3D 9.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9/PvrDx9Context.cs pour exposer la cause d’échec à l’appelant, en préservant la réinitialisation et la libération existantes.
+  - [ ] Modifier artifacts/taxi2-release-av/results.md avec le résultat de l’essai Direct3D 9 et les mesures de cadence et de synchronisation dans RML.
+
+- [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl, puis retirer .local-run s’il est vide.
+
+- [x] Reproduire le démarrage Direct3D 9 avec le module Release instrumenté.
+  - [x] Créer artifacts/taxi2-release-av/dx9-check/Probe.csproj et Program.cs pour initialiser la sortie vidéo SegaEmu et relever l’exception.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le résultat du démarrage.
+  - [x] Supprimer artifacts/taxi2-release-av/dx9-check après l’essai.
+
+- [x] Comparer les paramètres Direct3D 9 et reproduire le rejet hors de SegaEmu.
+  - [x] Créer artifacts/taxi2-release-av/dx9-parameters/Probe.csproj et Program.cs, puis comparer les paramètres de CreateDevice un à un sur une fenêtre équivalente.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les codes de retour par variante.
+  - [x] Supprimer artifacts/taxi2-release-av/dx9-parameters après l’essai.
+
+- [x] Livrer les pixels Direct3D 11 dans le format de RML.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs pour copier directement les pixels XRGB, avec une lecture par image et les mêmes dimensions.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs pour exposer le chemin XRGB au module.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs pour publier les pixels XRGB avec les séquences et horodatages existants.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la comparaison des pixels et du débit avant et après.
+- [x] Supprimer les journaux .local_agent_tasks.json et .local-run/stats.jsonl de la délégation XRGB, puis retirer le dossier vide.
+
+- [x] Comparer le chemin vidéo XRGB sur Taxi 2.
+  - [x] Créer artifacts/taxi2-release-av/xrgb-check/Bench.csproj et Program.cs pour mesurer le paquet et le candidat Release, en vérifiant chaque image et le PCM.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les FPS et empreintes.
+  - [x] Supprimer artifacts/taxi2-release-av/xrgb-check après la comparaison.
+- [x] Remplacer les DLL Chips et SegaEmu du paquet build/Release/Retro Media Lab par les deux DLL Release comparées.
+
+- [ ] Mesurer la sortie réelle du paquet RML Release avec Taxi 2.
+  - [ ] Créer une capture horodatée du logo et de la cinématique dans artifacts/taxi2-release-av pour chaque moteur, avec image et audio sur la même horloge.
+  - [ ] Modifier artifacts/taxi2-release-av/results.md avec les FPS présentés, les coupures audio et le décalage mesuré.
+
+- [x] Modifier artifacts/taxi2-release-av/results.md avec le résultat du lancement direct de retromedialab.exe et la disponibilité de sa fenêtre.
+
+- [x] Vérifier Taxi 2 depuis la fenêtre Release ouverte par l’Explorateur.
+  - [x] Créer artifacts/taxi2-release-av/rml-dynarec-logo.jpg et y enregistrer le logo et le compteur RML.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le relevé de la fenêtre et l’état de la mesure audio.
+  - [x] Créer artifacts/taxi2-release-av/rml-dynarec-titre.jpg avec le titre Taxi 2 et le compteur RML.
+
+- [ ] Isoler les coupures audio de la cinématique.
+  - [x] Modifier artifacts/taxi2-release-av/results.md pour relever les silences du PCM produit par les deux moteurs dans les captures de référence.
+  - [x] Créer dans artifacts/taxi2-release-av un relevé horodaté du PCM du paquet actuel sur le même passage, avant la sortie WASAPI, pour confirmer ou écarter les coupures à la source.
+
+- [x] Comparer le PCM du paquet Release actuel.
+  - [x] Créer artifacts/taxi2-release-av/pcm-check/Bench.csproj et Program.cs pour relever le pic PCM par bloc et les repères vidéo sur 3 600 appels dans chaque moteur.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les coupures observées.
+  - [x] Supprimer artifacts/taxi2-release-av/pcm-check après les essais.
+
+- [x] Corréler les silences de Taxi 2 avec le GD-ROM.
+  - [x] Créer artifacts/taxi2-release-av/gd-pcm-check/Trace.csproj et Program.cs pour relever le PCM, la lecture de secteurs et le statut CDDA à chaque image.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les transitions autour des coupures.
+  - [x] Supprimer artifacts/taxi2-release-av/gd-pcm-check après analyse.
+
+- [x] Corréler le PCM aux transferts AICA.
+  - [x] Créer artifacts/taxi2-release-av/aica-pcm-check/Bench.csproj et Program.cs pour échantillonner sans effet de bord les registres DMA GD-ROM et AICA avec le PCM de Taxi 2.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les observations sur les coupures.
+  - [x] Supprimer artifacts/taxi2-release-av/aica-pcm-check après analyse.
+
+- [x] Isoler le rôle du délai GD-ROM dans les coupures.
+  - [x] Créer artifacts/taxi2-release-av/gd-speed-probe/Bench.csproj et Program.cs pour comparer le délai normal et le mode accéléré existant, en interpréteur, sans écrire dans la configuration RML.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la comparaison.
+  - [x] Supprimer artifacts/taxi2-release-av/gd-speed-probe après analyse.
+
+- [x] Identifier la lecture AICA pendant le silence.
+  - [x] Créer artifacts/taxi2-release-av/aica-channels/Bench.csproj et Program.cs pour relever les canaux actifs, leurs échantillons décodés et les octets de leur zone audio.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la comparaison des deux moteurs.
+  - [x] Supprimer artifacts/taxi2-release-av/aica-channels après analyse.
+
+- [x] Confirmer le format et les données des canaux AICA 48 et 49.
+  - [x] Créer artifacts/taxi2-release-av/aica-buffer/Bench.csproj et Program.cs pour sonder les adresses lues et les registres de format pendant la première coupure.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les valeurs mesurées.
+  - [x] Supprimer artifacts/taxi2-release-av/aica-buffer après analyse.
+
+- [x] Comparer les écritures DMA vers la RAM PCM.
+  - [x] Créer artifacts/taxi2-release-av/aica-dma-trace/Bench.csproj et Program.cs pour rejouer Taxi 2 et recueillir la trace.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaInterface.cs pour compter les mots non nuls des transferts vers les deux tampons, puis restaurer le fichier à l’identique.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le résultat et supprimer le banc temporaire.
+
+- [x] Identifier les écritures SH-4 dans la RAM source du PCM.
+  - [x] Créer artifacts/taxi2-release-av/sh4-pcm-writes/Bench.csproj et Program.cs pour rejouer la première coupure en interpréteur.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interface.cs pour tracer les sites d’écriture dans les deux tampons source, puis restaurer les octets du fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les adresses et supprimer le banc temporaire.
+
+- [x] Relever les adresses réelles du DMA en interpréteur.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaInterface.cs pour tracer les adresses source des transferts, puis restaurer le fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les adresses observées et nettoyer le banc.
+
+- [x] Identifier le chemin qui remplit les pages PCM source.
+  - [x] Modifier temporairement Sh4.Memory.cs et Sh4.StoreQueueWriteback.cs sous src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour tracer les copies DMA et les écritures des Store Queues dans les trois pages, puis restaurer les fichiers.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les écritures attribuées et supprimer le banc après le diagnostic.
+
+- [x] Tracer les écrivains après traduction MMU.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs pour relever l’adresse virtuelle, l’adresse physique et la valeur, puis restaurer le fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les sites d’écriture relevés.
+
+- [x] Identifier la provenance des valeurs aux deux sites SH-4.
+  - [x] Créer artifacts/taxi2-release-av/pcm-operands/Bench.csproj et Program.cs pour rejouer la première coupure en interpréteur.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs pour relever les opcodes et registres aux sites PCM, puis restaurer le fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les opérandes établis et supprimer le banc.
+
+- [x] Identifier le producteur du tampon stéréo invité.
+  - [x] Créer artifacts/taxi2-release-av/stereo-writer/Bench.csproj et Program.cs pour rejouer la première coupure.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs pour tracer les écritures vers le tampon stéréo et restaurer le fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats et supprimer le banc.
+
+- [ ] Relever les instructions du chemin silencieux.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs pour relever les instructions du producteur silencieux et de son appelant, puis restaurer le fichier.
+  - [ ] Modifier artifacts/taxi2-release-av/results.md avec l’identification de la branche et supprimer le banc.
+
+- [x] Identifier la branche qui sélectionne le silence.
+  - [x] Créer artifacts/taxi2-release-av/silence-branch/Bench.csproj et Program.cs pour rejouer Taxi 2.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Execution.cs pour tracer l’appelant pendant son exécution, puis restaurer le fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la branche relevée et supprimer le banc après analyse.
+
+- [x] Comparer remplissage, copie et consommation du tampon PCM.
+  - [x] Créer artifacts/taxi2-release-av/pcm-order/Bench.csproj et Program.cs pour rejouer la première coupure.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs pour horodater ces accès sur les mêmes adresses physiques, puis restaurer le fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les délais par adresse et supprimer le banc après analyse.
+
+- [x] Isoler le coût des instructions interprétées pendant la cinématique.
+  - [x] Créer artifacts/taxi2-release-av/cycle-probe/Bench.csproj et Program.cs pour compter les coupures et relever la cadence.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Contracts.cs pour un essai à facteur réduit, puis restaurer les octets du fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le résultat sans déployer la variante, puis supprimer le banc.
+
+- [x] Comparer la cinématique avec Flycast.
+  - [x] Créer artifacts/taxi2-release-av/flycast-reference pour le binaire officiel portable et sa configuration isolée.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la version comparée, le moteur et les coupures observées.
+  - [x] Supprimer artifacts/taxi2-release-av/flycast-reference après les essais.
+
+- [x] Vérifier le démarrage graphique de Flycast avec Direct3D 11.
+  - [x] Modifier artifacts/taxi2-release-av/flycast-reference/bin/emu.cfg pour sélectionner le moteur Direct3D 11 et créer une capture ciblée de la fenêtre.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la vérification de cette capture.
+
+- [x] Vérifier le signal de Flycast à la sortie Windows.
+  - [x] Créer artifacts/taxi2-release-av/flycast-reference/loopback/Probe.csproj et Program.cs pour mesurer les niveaux audio pendant le démarrage et la cinématique, avec contrôle de silence avant le lancement.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les limites et les mesures.
+
+- [x] Comparer les deux moteurs Flycast.
+  - [x] Modifier temporairement artifacts/taxi2-release-av/flycast-reference/bin/emu.cfg pour relever la sortie audio en dynarec, puis restaurer la configuration.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la comparaison et retirer le binaire et les traces temporaires après analyse.
+
+- [x] Réutiliser le framebuffer de lecture OpenGL.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrGlesDraw.cs pour réutiliser le framebuffer aux mêmes dimensions et restaurer la cible dans finally.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrGles.cs pour libérer le framebuffer avant la destruction du contexte.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les images et les FPS avant et après.
+
+- [x] Mesurer le framebuffer OpenGL réutilisé.
+  - [x] Créer artifacts/taxi2-release-av/gl-reuse/Bench.csproj et Program.cs pour comparer les DLL sur 720 images de Taxi 2.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec empreintes et mesures, puis supprimer artifacts/taxi2-release-av/gl-reuse.
+
+- [x] Intégrer le framebuffer OpenGL validé dans le paquet local.
+  - [x] Remplacer build/Release/Retro Media Lab/lib/retromedialab.chips.dll par la DLL Release mesurée, puis vérifier son SHA-256.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le SHA-256 du paquet après copie.
+
+- [x] Isoler les images manquantes sur Vulkan.
+  - [x] Créer artifacts/taxi2-release-av/vulkan-frames/Bench.csproj et Program.cs pour compter les images en dynarec.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs pour tracer les invalidations de la dernière image, puis restaurer le fichier.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec l’attribution des images manquantes et supprimer le banc.
+
+- [x] Mesurer le budget d’exécution du dynarec sans limite de cadence.
+  - [x] Modifier artifacts/taxi2-release-av/vulkan-frames/Program.cs pour relever les durées avant et après la lecture vidéo en Direct3D 11 et Vulkan.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les durées et le plafond sans lecture vidéo.
+
+- [x] Réduire les instructions de dispatch du dynarec x64.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs pour utiliser les déplacements relatifs à R15 dans la boucle principale et le débit des cycles du bloc.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le comparatif Direct3D 11, puis supprimer le banc temporaire artifacts/taxi2-release-av/vulkan-frames.
+
+- [x] Réduire le coût de publication Direct3D 11 sans perte de trames.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs pour vectoriser la conversion XRGB par ligne si le gain est mesurable.
+  - [x] Créer artifacts/taxi2-release-av/xrgb-bench/Bench.csproj et Program.cs pour comparer le débit et les empreintes des trames Taxi 2.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le coût de conversion et le débit en Release.
+  - [x] Créer artifacts/taxi2-release-av/xrgb-bench/taxi2.nettrace et inscrire dans results.md les coûts CPU mesurés.
+  - [x] Restaurer la conversion scalaire dans src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs si le gain SIMD reste incertain.
+  - [x] Supprimer artifacts/taxi2-release-av/xrgb-bench après le comparatif et le profil CPU.
+
+- [x] Évaluer le chaînage des branches conditionnelles SH-4 x64.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs pour évaluer un saut indirect via la FPCB après une branche conditionnelle, sous les mêmes gardes que les branches statiques.
+  - [x] Créer artifacts/taxi2-release-av/conditional-chain/Bench.csproj et Program.cs pour comparer les deux DLL sur Taxi 2.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le comparatif Release et les empreintes des images.
+  - [x] Retirer le changement de chaînage conditionnel de Sh4.X64Recompiler.cs si son coût avant lecture augmente.
+  - [x] Supprimer artifacts/taxi2-release-av/conditional-chain après la mesure.
+  - [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl ainsi que .local-run si vide.
+
+- [x] Attribuer le coût des transitions du dynarec SH-4.
+  - [x] Créer artifacts/taxi2-release-av/native-callbacks/Bench.csproj et Program.cs pour mesurer le coût cumulé du dispatch MMU et la fréquence du scheduler sur Taxi 2.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.BlockManager.cs et Sh4.RecompilerDriver.cs avec des compteurs réservés à ce banc.
+  - [x] Modifier Program.cs du banc et temporairement Sh4.BlockManager.cs pour ventiler les appels par région virtuelle et séparer les adresses impaires.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les compteurs et les durées de référence.
+  - [x] Restaurer Sh4.BlockManager.cs et Sh4.RecompilerDriver.cs et supprimer artifacts/taxi2-release-av/native-callbacks.
+- [x] Accélérer le dispatch x64 de la région P1 à traduction identité.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs pour rejoindre la FPCB depuis les adresses paires de la région P1 en mode non strict.
+  - [x] Créer artifacts/taxi2-release-av/p1-dispatch/Bench.csproj et Program.cs pour comparer les FPS, les temps avant lecture et les empreintes vidéo de Taxi 2.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le comparatif et supprimer le banc temporaire.
+  - [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl générés par la délégation.
+
+- [x] Intégrer le dispatch P1 mesuré dans le paquet RML Release.
+  - [x] Construire src/RetroMediaLab.Chips/bin/Release/net10.0/retromedialab.chips.dll depuis le worktree avec le chemin P1.
+  - [x] Remplacer build/Release/Retro Media Lab/lib/retromedialab.chips.dll par la DLL Release construite, puis vérifier son empreinte.
+  - [ ] Modifier artifacts/taxi2-release-av/results.md avec l’empreinte de la DLL déployée.
+
+- [x] Mesurer le potentiel du dispatch natif pour la région virtuelle 0.
+  - [x] Créer artifacts/taxi2-release-av/mmu-recent/Bench.csproj et Program.cs pour relever les appels de dispatch en région 0 et la part résolue par la traduction récente.
+  - [x] Modifier temporairement Sh4.BlockManager.cs et Sh4.FastMmu.cs dans src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour compter les succès de la traduction récente sans mélanger les accès données.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats et restaurer les deux sources instrumentées.
+  - [x] Supprimer artifacts/taxi2-release-av/mmu-recent après la mesure.
+
+- [x] Réutiliser la traduction récente pendant le dispatch x64 MMU.
+  - [x] Modifier Sh4.HardwareRegisters.cs et Sh4.CacheAndTlbController.Contracts.cs dans src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour épingler uniquement la banque CCN et exposer l’adresse de PTEH.
+  - [x] Modifier Sh4.FastMmu.cs et Sh4.MmuCore.cs dans src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour exposer la traduction récente et ses entrées dans des emplacements stables.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs pour tester le masque, le VPN, l’ASID ou Shared avant de rejoindre la FPCB.
+  - [x] Créer un banc temporaire dans artifacts/taxi2-release-av et modifier results.md avec le comparatif de débit et d’images.
+
+  - [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl générés par Gemma.
+
+- [x] Intégrer la traduction récente mesurée dans RML Release.
+  - [x] Construire src/RetroMediaLab.Chips/bin/Release/net10.0/retromedialab.chips.dll avec le nouveau dispatch MMU.
+  - [x] Remplacer build/Release/Retro Media Lab/lib/retromedialab.chips.dll et consigner son SHA-256 dans artifacts/taxi2-release-av/results.md.
+
+- [x] Vérifier Taxi 2 dans RML Release.
+  - [x] Créer artifacts/taxi2-release-av/rml-mmu-recent-intro.jpg avec la cinématique et le compteur.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le mode CPU, le débit observé et la fermeture de la session.
+
+- [x] Vérifier l’horloge audio et vidéo de Taxi 2 avec les DLL déployées.
+  - [x] Créer artifacts/taxi2-release-av/current-av/Bench.csproj et Program.cs pour relever timestamps, nombres d’échantillons et silences du logo et du film dans les deux moteurs.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les mesures et la portée du test.
+  - [x] Supprimer artifacts/taxi2-release-av/current-av après ce relevé.
+
+- [x] Mesurer le délai de la sortie WASAPI de RML.
+  - [x] Créer artifacts/taxi2-release-av/wasapi-latency/Bench.csproj et Program.cs pour chronométrer un signal de test, de son insertion dans WasapiAudioOutput jusqu’à sa réception par le loopback.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats de la sortie audio et supprimer le banc.
+
+- [x] Relever la cadence de présentation et la file audio dans RML.
+  - [x] Modifier temporairement src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs et src/RetroMediaLab.App/Services/Audio/WasapiAudioOutput.cs avec des événements EventPipe horodatés à la réception vidéo, après présentation et après écriture audio. Compiler la DLL de mesure dans artifacts/taxi2-release-av/rml-output-probe, puis restaurer les deux sources.
+  - [x] Remplacer temporairement build/Release/Retro Media Lab/lib/retromedialab.app.dll par la DLL de mesure en gardant la DLL normale dans artifacts/taxi2-release-av/rml-output-probe.
+  - [x] Modifier temporairement App.xaml.cs, MainWindow.EventsAndCommands.cs, EmulationSectionMachineFunctions.cs et MachineController.cs pour lancer automatiquement la configuration Taxi 2 dans le seul binaire de diagnostic.
+  - [x] Créer artifacts/taxi2-release-av/rml-output-probe/rml-output-live.nettrace pendant le logo et la cinématique de Taxi 2 dans RML Release.
+  - [x] Créer artifacts/taxi2-release-av/rml-output-probe/ReadTrace.ps1 pour calculer les quantiles puis supprimer les outils temporaires.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les intervalles de présentation et la profondeur de file audio puis restaurer les sources et le paquet.
+
+- [x] Attribuer le coût du chemin interpréteur de Taxi 2.
+  - [x] Créer artifacts/taxi2-release-av/interpreter-profile/Bench.csproj et Program.cs pour mesurer l’exécution séparément de la lecture vidéo et capturer une trace EventPipe.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le profil et supprimer le banc.
+
+- [x] Ventiler le coût mesuré d’AicaUpdate.
+  - [x] Créer artifacts/taxi2-release-av/aica-profile/Bench.csproj et Program.cs pour comparer ARM7 et AICA dans les deux modes SH-4.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.Recompiler.cs pour compter les appels et échantillonner séparément le moteur ARM7 et TimeStep.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la ventilation, restaurer la source et supprimer le banc.
+
+- [x] Identifier les exceptions du SH-4 pendant la cinématique Taxi 2.
+  - [x] Créer artifacts/taxi2-release-av/interpreter-exceptions/Bench.csproj et Program.cs pour relever la fréquence par événement et un PC d’exemple.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Execution.cs pour compter les exceptions prises dans Run.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats, restaurer la source et supprimer le banc.
+
+- [x] Mesurer le coût du déroulement .NET pour les lectures d’instruction impaires.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs pour exposer le traitement de l’exception de lecture impaire via les registres et le piège existants.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Execution.cs pour l’appeler depuis la boucle principale et conserver le traitement des delay slots.
+  - [x] Créer un banc comparatif temporaire dans artifacts/taxi2-release-av et inscrire les mesures et empreintes image et PCM dans results.md, puis supprimer le banc.
+
+  - [x] Retirer uniquement le raccourci expérimental de Sh4.MmuCore.cs et Sh4.Interpreter.Execution.cs après comparaison.
+  - [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl générés par la délégation.
+
+- [x] Réduire les accès dans la boucle normale de l’interpréteur SH-4.
+  - [x] Modifier Sh4.Interpreter.Execution.cs, Sh4.Cycles.Contracts.cs et Sh4.Cycles.cs dans src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour lire une seule fois le descripteur et ne consulter la MMU que pour une adresse impaire lors du contrôle d’alignement.
+  - [x] Créer un banc temporaire dans artifacts/taxi2-release-av pour comparer le débit et les empreintes image et PCM, puis consigner le résultat dans results.md.
+  - [x] Supprimer artifacts/taxi2-release-av/opcode-fetch-ab et les journaux Gemma non suivis après comparaison.
+
+- [x] Répéter le comparatif de la boucle interpréteur dans l’ordre inverse.
+  - [x] Créer artifacts/taxi2-release-av/opcode-fetch-repeat/Bench.csproj et Program.cs pour répéter exactement l’intervalle mesuré avec les deux DLL.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les FPS, les durées avant lecture et les empreintes, puis supprimer le banc temporaire.
+
+- [x] Intégrer la boucle interpréteur mesurée dans RML Release.
+  - [x] Remplacer build/Release/Retro Media Lab/lib/retromedialab.chips.dll par la DLL Release mesurée et consigner son empreinte dans artifacts/taxi2-release-av/results.md.
+
+- [ ] Mesurer le dispatch direct des opcodes interprétés.
+  - [x] Modifier Sh4.Interpreter.Execution.cs et Sh4.Interpreter.Contracts.cs dans src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour appeler le descripteur avec l’interpréteur en cours.
+  - [ ] Créer artifacts/taxi2-release-av/direct-opcode/Bench.csproj et Program.cs pour comparer les FPS, le PCM et les images.
+  - [ ] Modifier artifacts/taxi2-release-av/results.md avec le comparatif et supprimer le banc et les journaux Gemma.
+
+- [ ] Comparer Taxi 2 en Debug et Release.
+  - [x] Créer artifacts/taxi2-release-av/four-modes/Bench.csproj et Program.cs pour mesurer 720 trames après 2 280 appels de chauffe dans chaque mode.
+  - [ ] Modifier artifacts/taxi2-release-av/results.md avec les quatre mesures et supprimer le banc temporaire.
+
+- [x] Préparer le commit du worktree.
+  - [x] Supprimer les journaux locaux .local_agent_tasks.json et .local-run/stats.jsonl.

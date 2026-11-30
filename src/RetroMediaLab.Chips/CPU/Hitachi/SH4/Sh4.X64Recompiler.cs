@@ -601,8 +601,49 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         StoreFloat(host, R15, (int)Sh4Shil.GetRegisterOffset(register));
     }
 
+#if !SH4_STRICT_MODE
+    private void EmitRecentInstructionTranslation(int lookupFpcb)
+    {
+        Emitter.Test(Rdx, Rdx, Dword);
+        int differentRegion = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Address(R10, Context.Mmu.RecentTranslationPointer);
+        Emitter.Load(R10, 0, R11, Qword);
+        Emitter.Test(R11, R11, Qword);
+        int noRecentEntry = Emitter.ReserveShortJump(X64Condition.Zero);
+
+        Emitter.Move(Rax, R8, Dword);
+        Emitter.BinaryLoad(X64Arithmetic.And, R10, Sh4Mmu.RecentMaskOffset, R8, Dword);
+        Emitter.BinaryLoad(X64Arithmetic.Compare, R10, Sh4Mmu.RecentAddressOffset, R8, Dword);
+        int differentPage = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Emitter.Load(R11, sizeof(uint), Rdx, Dword);
+        Emitter.TestImmediate(2, Rdx, Dword);
+        int shared = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Address(R9, Context.Mmu.PageTableEntryHighPointer);
+        Emitter.Load(R9, 0, R9, Byte);
+        Emitter.BinaryLoad(X64Arithmetic.Compare, R11, 0, R9, Byte);
+        int differentAsid = Emitter.ReserveShortJump(X64Condition.NotZero);
+
+        Emitter.PatchShortJump(shared, Emitter.Position);
+        Emitter.BinaryImmediate(X64Arithmetic.And, 0x1ffffc00, Rdx, Dword);
+        Emitter.Binary(X64Arithmetic.Xor, R8, Rax, Dword);
+        Emitter.Binary(X64Arithmetic.Or, Rdx, Rax, Dword);
+        Jump(ExecutableStart + (uint)lookupFpcb);
+
+        Emitter.PatchShortJump(differentRegion, Emitter.Position);
+        Emitter.PatchShortJump(noRecentEntry, Emitter.Position);
+        Emitter.PatchShortJump(differentPage, Emitter.Position);
+        Emitter.PatchShortJump(differentAsid, Emitter.Position);
+    }
+#endif
+
     internal void GenerateMainLoop()
     {
+        const int firstNonvolatileXmm = 6;
+        const int lastNonvolatileXmm = 15;
+        const int xmmBytes = 16;
+        const int windowsShadowSpace = 32;
+        bool windows = OperatingSystem.IsWindows();
+        int mainStackSize = StackAlignment + (windows ? (lastNonvolatileXmm - firstNonvolatileXmm + 1) * xmmBytes : 0);
         Sh4UnwindInfo unwind = Sh4X64Recompiler.Unwinder;
         unwind.Start(WritableCode);
         Push(Rbx);
@@ -616,8 +657,15 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         Push(R13);
         Push(R14);
         Push(R15);
-        Emitter.AllocateStack(StackAlignment);
-        unwind.AllocateStack((uint)Emitter.Position, StackAlignment);
+        Emitter.AllocateStack(mainStackSize);
+        unwind.AllocateStack((uint)Emitter.Position, mainStackSize);
+        if (windows)
+            for (int register = firstNonvolatileXmm; register <= lastNonvolatileXmm; register++)
+            {
+                int offset = windowsShadowSpace + (register - firstNonvolatileXmm) * xmmBytes;
+                Emitter.StoreAlignedPackedSingle(register, Rsp, offset, xmmBytes * 8);
+                unwind.SaveExtendedRegister((uint)Emitter.Position, register, offset);
+            }
         unwind.EndProlog((uint)Emitter.Position);
         Address(R15, Context.NativeAddress);
         fixed (ulong* stack = &Sh4X64Recompiler.JumpStack)
@@ -636,6 +684,9 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
 
         Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
         Emitter.Load(Rax, 0, Rax, Dword);
+#if !SH4_STRICT_MODE
+        int lookupFpcb = Emitter.Position;
+#endif
         Emitter.Shift(X64Shift.Right, 1, Rax, Dword);
         Emitter.BinaryImmediate(X64Arithmetic.And, Sh4ContextLayout.FpcbMask, Rax, Dword);
         Address(Rdx, Context.RecompilerControlBlock);
@@ -663,12 +714,25 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
 
         Emitter.PatchJump(translate, Emitter.Position);
         Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
+#if !SH4_STRICT_MODE
+        Emitter.Load(Rax, 0, Rax, Dword);
+        Emitter.Move(Rax, Rdx, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.And, unchecked((int)0xe0000001u), Rdx, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)0x80000000u), Rdx, Dword);
+        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)lookupFpcb, X64Condition.Zero);
+        EmitRecentInstructionTranslation(lookupFpcb);
+        Emitter.Move(Rax, CallRegisters[0], Dword);
+#else
         Emitter.Load(Rax, 0, CallRegisters[0], Dword);
+#endif
         Call(Sh4BlockManager.GetCodeByVirtualAddressEntry);
         Jump(ExecutableStart + (uint)dispatch);
 
         Emitter.PatchJump(endRunLoop, Emitter.Position);
-        Emitter.ReleaseStack(StackAlignment);
+        if (windows)
+            for (int register = firstNonvolatileXmm; register <= lastNonvolatileXmm; register++)
+                Emitter.LoadAlignedPackedSingle(register, Rsp, windowsShadowSpace + (register - firstNonvolatileXmm) * xmmBytes, xmmBytes * 8);
+        Emitter.ReleaseStack(mainStackSize);
         Emitter.Pop(R15);
         Emitter.Pop(R14);
         Emitter.Pop(R13);
