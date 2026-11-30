@@ -1312,3 +1312,21 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
   - [ ] Modifier docs/emulation/dreamcast-fps.md avec la validation RML du chemin D3D11 partageable, de la capture à la demande et du basculement CPU. Enregistrer les captures de contrôle sous artifacts.
 
   - [x] Créer temporairement artifacts/dreamcast-arm7-ab/HostD3D11Probe.cs et HostD3D11Probe.csproj pour afficher une texture SegaEmu dans une fenêtre Veldrid RML, vérifier les pixels avec le chemin CPU, capturer une image PNG et fermer la fenêtre.
+
+  - [x] Modifier src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs pour détacher la sortie GPU de l’ancienne machine, ignorer ses callbacks tardifs et enregistrer la sortie auprès de la nouvelle machine.
+
+  - [x] Modifier src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs et src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VeldridVideoSurface.cs pour transférer la dernière image GPU vers la nouvelle surface lors du changement de moteur, même en pause.
+
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/PresenterProbe.cs et PresenterProbe.csproj pour faire tourner la machine SegaEmu dans le présentateur RML, basculer de D3D11 vers WPF en pause et comparer les captures. Retirer le banc après exécution.
+
+  - [x] Modifier PvrGlesDraw.cs et PvrFrameOutput.cs sous src/RetroMediaLab.Chips/Video/NEC/PowerVr2 ainsi que DreamcastVideoOutput.cs pour lire directement les pixels BGRA du chemin OpenGL bureau et conserver le repli RGB en GLES. Comparer les images, le PCM et les cycles OpenGL et OpenGL OIT.
+
+  - [x] Créer temporairement artifacts/dreamcast-arm7-ab/wgl-share-probe.py pour tester les formats sélectionnés par les deux fenêtres, partager une texture et remplacer le consommateur. Reporter et supprimer le script.
+
+  - [ ] Modifier DreamcastWindowsVideoSurface.cs et OpenGlVideoSurface.cs pour établir le groupe WGL avec le même format de pixels et recréer le consommateur en conservant le producteur. Vérifier OpenGL et OpenGL OIT avec la vraie texture SegaEmu.
+
+  - [x] Modifier PvrGlesDraw.cs, PvrGl.cs et PvrFrameOutput.cs pour exposer la texture OpenGL au consommateur synchrone avec une fence, tout en réutilisant le dessin et la capture RGB existants.
+
+  - [x] Modifier IEmulationVideo.cs, Machine.cs, DreamcastWindowsVideoSurface.cs, DreamcastVideoOutput.cs et ManagedCore.Dreamcast.Video.cs pour acheminer la texture et la fence OpenGL avec le contexte WGL et conserver le repli CPU si le consommateur refuse.
+
+  - [ ] Modifier OpenGlVideoSurface.cs et MachineVideoPresenter.cs sous src/RetroMediaLab.App pour rejoindre le groupe WGL dans un contexte dédié, copier et afficher la texture sur le GPU, lire les pixels seulement à la demande et restaurer le contexte SegaEmu.

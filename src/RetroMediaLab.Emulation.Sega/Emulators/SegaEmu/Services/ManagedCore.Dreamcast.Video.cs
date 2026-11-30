@@ -9,11 +9,15 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 internal sealed partial class ManagedCore
 {
     private DreamcastVideoOutput? _dreamcastVideo;
-    private D3D11Presenter? _d3d11FramePresenter;
-    private sealed record D3D11Presenter(Func<D3D11VideoFrame, bool> Present, Func<bool>? Available);
+    private SharedPresenter<D3D11VideoFrame>? _d3d11FramePresenter;
+    private SharedPresenter<OpenGlVideoFrame>? _openGlFramePresenter;
+    private sealed record SharedPresenter<TFrame>(Func<TFrame, bool> Present, Func<bool>? Available);
 
     internal void SetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available = null) =>
         Volatile.Write(ref _d3d11FramePresenter, presenter is null ? null : new(presenter, available));
+
+    internal void SetOpenGlFramePresenter(Func<OpenGlVideoFrame, bool>? presenter, Func<bool>? available) =>
+        Volatile.Write(ref _openGlFramePresenter, presenter is null ? null : new(presenter, available));
 
     private void InitializeDreamcastVideo()
     {
@@ -45,6 +49,14 @@ internal sealed partial class ManagedCore
         var presenter = Volatile.Read(ref _d3d11FramePresenter);
         if (presenter is not null && presenter.Available?.Invoke() != false
             && _dreamcastVideo?.TryPresentD3D11(_sequence, _timestamp, presenter.Present) == true)
+        {
+            LatestVideoFrame = null;
+            return;
+        }
+
+        var openGl = Volatile.Read(ref _openGlFramePresenter);
+        if (openGl is not null && openGl.Available?.Invoke() != false
+            && _dreamcastVideo?.TryPresentOpenGl(_sequence, _timestamp, openGl.Present) == true)
         {
             LatestVideoFrame = null;
             return;

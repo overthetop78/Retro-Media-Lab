@@ -199,6 +199,9 @@ internal sealed unsafe class PvrGl
     private nint _PrimitiveRestartIndex;
     private nint _ProvokingVertex;
     private nint _ReadPixels;
+    private nint _FenceSync;
+    private nint _DeleteSync;
+    private nint _Flush;
     private nint _RenderbufferStorage;
     private nint _SamplerParameterf;
     private nint _SamplerParameteri;
@@ -705,6 +708,25 @@ internal sealed unsafe class PvrGl
         var api = Current;
         ((delegate* unmanaged<uint, void>)api.Require(ref api._ProvokingVertex, "glProvokingVertex"))(mode);
     }
+
+    internal static bool SupportsCaptureFence()
+    {
+        var api = Current;
+        return api.Lookup(ref api._FenceSync, "glFenceSync") != 0
+            && api.Lookup(ref api._DeleteSync, "glDeleteSync") != 0
+            && api.Lookup(ref api._Flush, "glFlush") != 0;
+    }
+
+    private const uint SyncGpuCommandsComplete = 0x9117;
+
+    internal static nint CreateCaptureFence() =>
+        ((delegate* unmanaged<uint, uint, nint>)Current._FenceSync)(SyncGpuCommandsComplete, 0);
+
+    internal static void DeleteCaptureFence(nint fence) =>
+        ((delegate* unmanaged<nint, void>)Current._DeleteSync)(fence);
+
+    internal static void FlushCapture() =>
+        ((delegate* unmanaged<void>)Current._Flush)();
 
     internal static void ReadPixels(int x, int y, int width, int height, uint format, uint type, void* pixels)
     {

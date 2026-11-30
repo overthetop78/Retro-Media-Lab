@@ -22,6 +22,13 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
     private IntPtr _hwnd;
     private IntPtr _dc;
     private IntPtr _context;
+    private nint _sharedContext;
+    private nint _producerContext;
+    private uint _sharedTexture;
+    private OpenGlVideoProcessingProgram? _sharedProgram;
+    private EmulationVideoSampling _sharedSampling;
+    private int _sharedWidth;
+    private int _sharedHeight;
     private WriteableBitmap? _snapshot;
     private VideoFrame? _snapshotSourceFrame;
     private EmulationVideoProcessingSize _snapshotOutputSize;
@@ -52,7 +59,7 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
     public EmulationVideoRenderer Renderer => EmulationVideoRenderer.OpenGL;
     public IntPtr InputHandle => _hwnd;
     public EmulationVideoProcessingConfiguration VideoProcessing => _videoProcessing;
-    public Task<BitmapSource?> CaptureSnapshotAsync() => EmulationVideoSnapshotFunctions.CreateAsync(_snapshotSourceFrame, _snapshotConfiguration, _snapshotOutputSize);
+    public Task<BitmapSource?> CaptureSnapshotAsync() => EmulationVideoSnapshotFunctions.CreateAsync(ReadSnapshotSource(), _snapshotConfiguration, _snapshotOutputSize);
 
     internal OpenGlVideoSurface()
     {
@@ -129,6 +136,7 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
     {
         try
         {
+            ReleaseSharedContext();
             if (_context != IntPtr.Zero)
             {
                 WglMakeCurrent(_dc, _context);
@@ -296,6 +304,168 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
         finally { WglMakeCurrent(IntPtr.Zero, IntPtr.Zero); }
     }
 
+    internal bool CanPresentSharedOpenGl => !_disposed && _dc != 0
+        && _videoProcessing.DisplayTechnology == EmulationVideoDisplayTechnology.Normal
+        && _videoProcessing.Restoration.Dedithering == 0
+        && _videoProcessing.SignalSimulation.StandardIntensity == 0
+        && !EmulationVideoProcessingConfigurationFunctions.UsesPanelSignal(_videoProcessing);
+
+    internal unsafe bool TryPresentSharedOpenGl(OpenGlVideoFrame shared, VideoFrame frame)
+    {
+        lock (_contextGate)
+        {
+            if (!CanPresentSharedOpenGl || GetPixelFormat(_dc) != shared.PixelFormat
+                || WglGetCurrentContext() != shared.Context)
+                return false;
+
+            nint sourceDc = WglGetCurrentDC();
+            bool copySubmitted = false;
+            try
+            {
+                if (_producerContext != shared.Context || _sharedContext == 0)
+                {
+                    ReleaseSharedContext();
+                    _sharedContext = WglCreateContext(_dc);
+                    if (_sharedContext == 0 || !WglShareLists(shared.Context, _sharedContext))
+                    {
+                        ReleaseSharedContext();
+                        return false;
+                    }
+                    _producerContext = shared.Context;
+                }
+
+                if (!WglMakeCurrent(_dc, _sharedContext))
+                    return false;
+                nint waitAddress = WglGetProcAddress("glWaitSync");
+                nint copyAddress = WglGetProcAddress("glCopyImageSubData");
+                if (waitAddress is 0 or 1 or 2 or 3 or -1 || copyAddress is 0 or 1 or 2 or 3 or -1)
+                    return false;
+
+                var configuration = _videoProcessing;
+                if (_sharedProgram is null || _sharedSampling != configuration.Sampling)
+                {
+                    _sharedProgram?.Dispose();
+                    _sharedProgram = null;
+                    _sharedProgram = new OpenGlVideoProcessingProgram(configuration.Sampling, configuration.DisplayTechnology);
+                    _sharedSampling = configuration.Sampling;
+                }
+
+                if (_sharedTexture == 0)
+                    GlGenTextures(1, out _sharedTexture);
+                LoadActiveTexture()(OpenGlVideoConstants.Texture0);
+                const uint target = OpenGlVideoConstants.Texture2D;
+                GlBindTexture(target, _sharedTexture);
+                if (_sharedWidth != frame.Width || _sharedHeight != frame.Height)
+                {
+                    const int Rgba8 = 0x8058;
+                    GlTexImage2D(target, 0, Rgba8, frame.Width, frame.Height, 0,
+                        OpenGlVideoConstants.Bgra, OpenGlVideoConstants.UnsignedByte, IntPtr.Zero);
+                    _sharedWidth = frame.Width;
+                    _sharedHeight = frame.Height;
+                }
+
+                ((delegate* unmanaged<nint, uint, ulong, void>)waitAddress)(shared.Fence, 0, ulong.MaxValue);
+                ((delegate* unmanaged<uint, uint, int, int, int, int, uint, uint, int, int, int, int, int, int, int, void>)copyAddress)(
+                    shared.Texture, target, 0, 0, 0, 0, _sharedTexture, target, 0, 0, 0, 0, frame.Width, frame.Height, 1);
+                copySubmitted = true;
+                var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
+                uint filter = configuration.Sampling is EmulationVideoSampling.Bilinear or EmulationVideoSampling.SharpBilinear
+                    or EmulationVideoSampling.Hq2x or EmulationVideoSampling.Hq3x or EmulationVideoSampling.Hq4x
+                    or EmulationVideoSampling.SuperTwoXSai or EmulationVideoSampling.SuperEagle
+                    ? OpenGlVideoConstants.Linear : OpenGlVideoConstants.Nearest;
+                GlTexParameteri(target, OpenGlVideoConstants.TextureMinFilter, filter);
+                GlTexParameteri(target, OpenGlVideoConstants.TextureMagFilter, filter);
+                GlTexParameteri(target, OpenGlVideoConstants.TextureWrapS, OpenGlVideoConstants.Clamp);
+                GlTexParameteri(target, OpenGlVideoConstants.TextureWrapT, OpenGlVideoConstants.Clamp);
+                GlViewport(0, 0, client.Width, client.Height);
+                GlClearColor(0, 0, 0, 1);
+                GlClear(OpenGlVideoConstants.ColorBufferBit);
+                _sharedProgram.Use(configuration, frame.Width, frame.Height, Math.Max(1, client.Width), Math.Max(1, client.Height),
+                    false, 0, frame.Sequence,
+                    CrtSignal.From(configuration.Crt, frame, EmulationVideoProcessingConfigurationFunctions.EffectiveAspectRatio(configuration)),
+                    0, false, null, default);
+                GlEnable(target);
+                GlBegin(OpenGlVideoConstants.Quads);
+                GlTexCoord2f(0, 1); GlVertex2f(-1, -1);
+                GlTexCoord2f(0, 0); GlVertex2f(-1, 1);
+                GlTexCoord2f(1, 0); GlVertex2f(1, 1);
+                GlTexCoord2f(1, 1); GlVertex2f(1, -1);
+                GlEnd();
+                _sharedProgram.Stop();
+                if (GlGetError() != 0 || !SwapBuffers(_dc))
+                    return false;
+
+                _snapshotSourceFrame = frame;
+                _snapshotOutputSize = new(Math.Max(1, client.Width), Math.Max(1, client.Height));
+                _snapshotConfiguration = configuration;
+                _snapshot = null;
+                return true;
+            }
+            finally
+            {
+                try { if (copySubmitted) GlFinish(); }
+                finally
+                {
+                    if (!WglMakeCurrent(sourceDc, shared.Context))
+                        throw new InvalidOperationException("OpenGL could not restore the producer context.");
+                }
+            }
+        }
+    }
+
+    internal unsafe VideoFrame? ReadSnapshotSource()
+    {
+        lock (_contextGate)
+        {
+            if (_snapshotSourceFrame is not { } frame || !frame.Pixels.IsEmpty || _sharedTexture == 0)
+                return _snapshotSourceFrame;
+
+            nint previousDc = WglGetCurrentDC();
+            nint previousContext = WglGetCurrentContext();
+            if (!WglMakeCurrent(_dc, _sharedContext))
+                return null;
+            try
+            {
+                byte[] pixels = new byte[checked(frame.Pitch * frame.Height)];
+                GlBindTexture(OpenGlVideoConstants.Texture2D, _sharedTexture);
+                fixed (byte* data = pixels)
+                    GlGetTexImage(OpenGlVideoConstants.Texture2D, 0, OpenGlVideoConstants.Bgra,
+                        OpenGlVideoConstants.UnsignedByte, (nint)data);
+                return _snapshotSourceFrame = frame with { Pixels = pixels };
+            }
+            finally { WglMakeCurrent(previousDc, previousContext); }
+        }
+    }
+
+    private void ReleaseSharedContext()
+    {
+        if (_sharedContext == 0)
+            return;
+        nint previousDc = WglGetCurrentDC();
+        nint previousContext = WglGetCurrentContext();
+        try
+        {
+            if (WglMakeCurrent(_dc, _sharedContext))
+            {
+                _sharedProgram?.Dispose();
+                if (_sharedTexture != 0)
+                    GlDeleteTextures(1, ref _sharedTexture);
+            }
+        }
+        finally
+        {
+            try { WglMakeCurrent(previousDc, previousContext); }
+            finally
+            {
+                WglDeleteContext(_sharedContext);
+                _sharedContext = _producerContext = 0;
+                _sharedProgram = null;
+                _sharedTexture = 0;
+                _sharedWidth = _sharedHeight = 0;
+            }
+        }
+    }
+
     private static void UploadFrame(byte[] pixels, int offset, int width, int height, bool srgb)
     {
         var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
@@ -359,7 +529,7 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
     }
 
     private BitmapSource? EnsureSnapshot()
-        => EmulationVideoSnapshotFunctions.Ensure(ref _snapshot, _snapshotSourceFrame, _snapshotPipeline, _snapshotConfiguration, _snapshotOutputSize);
+        => EmulationVideoSnapshotFunctions.Ensure(ref _snapshot, ReadSnapshotSource(), _snapshotPipeline, _snapshotConfiguration, _snapshotOutputSize);
 
     private static ActiveTextureDelegate LoadActiveTexture()
     {
@@ -386,6 +556,13 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
     [DllImport("gdi32.dll")] private static extern int ChoosePixelFormat(IntPtr dc, ref PixelFormatDescriptor descriptor);
     [DllImport("gdi32.dll")] private static extern bool SetPixelFormat(IntPtr dc, int format, ref PixelFormatDescriptor descriptor);
     [DllImport("gdi32.dll")] private static extern bool SwapBuffers(IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern int GetPixelFormat(nint dc);
+    [DllImport("opengl32.dll", EntryPoint = "wglShareLists")] private static extern bool WglShareLists(nint source, nint destination);
+    [DllImport("opengl32.dll", EntryPoint = "wglGetCurrentContext")] private static extern nint WglGetCurrentContext();
+    [DllImport("opengl32.dll", EntryPoint = "wglGetCurrentDC")] private static extern nint WglGetCurrentDC();
+    [DllImport("opengl32.dll", EntryPoint = "glFinish")] private static extern void GlFinish();
+    [DllImport("opengl32.dll", EntryPoint = "glGetError")] private static extern uint GlGetError();
+    [DllImport("opengl32.dll", EntryPoint = "glGetTexImage")] private static extern void GlGetTexImage(uint target, int level, uint format, uint type, nint pixels);
     [DllImport("opengl32.dll", EntryPoint = "wglCreateContext")] private static extern IntPtr WglCreateContext(IntPtr dc);
     [DllImport("opengl32.dll", EntryPoint = "wglMakeCurrent")] private static extern bool WglMakeCurrent(IntPtr dc, IntPtr context);
     [DllImport("opengl32.dll", EntryPoint = "wglDeleteContext")] private static extern bool WglDeleteContext(IntPtr context);

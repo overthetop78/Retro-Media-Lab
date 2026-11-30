@@ -81,7 +81,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             _shaderPrepared = _surface.Renderer == EmulationVideoRenderer.Wpf;
             _displayHost.SizeChanged += DisplayHostSizeChanged;
             _machine.Video.FrameReady += VideoFrameReady;
-            _machine.Video.TrySetD3D11FramePresenter(TryPresentD3D11, CanPresentD3D11);
+            ConnectSharedVideo(_machine);
             _view.VideoHost.IsVisibleChanged += VideoHostVisibilityChanged;
             _view.VideoHost.Loaded += VideoHostLoaded;
             _view.VideoHost.Unloaded += VideoHostUnloaded;
@@ -167,10 +167,12 @@ internal sealed class MachineVideoPresenter : IDisposable
     {
         if (ReferenceEquals(_machine, machine)) return;
         _peripheralScreens.Hide();
+        DisconnectSharedVideo(_machine);
         _machine.Video.FrameReady -= VideoFrameReady;
         lock (_fieldGate) _fields.Reset();
-        _machine = machine;
+        lock (_surfaceGate) Volatile.Write(ref _machine, machine);
         _machine.Video.FrameReady += VideoFrameReady;
+        ConnectSharedVideo(machine);
         ResetFrameRate();
         Interlocked.Increment(ref _presentationGeneration);
         RequestCurrentFrame();
@@ -180,12 +182,30 @@ internal sealed class MachineVideoPresenter : IDisposable
     {
         if (_surface.Renderer == renderer) return;
         var replacement = CreateSurface(renderer);
-        Interlocked.Increment(ref _presentationGeneration);
         IEmulationVideoSurface previous;
-        lock (_surfaceGate)
+        VideoFrame? lastFrame;
+        bool installed = false;
+        try
         {
-            previous = _surface;
-            _surface = replacement;
+            lock (_surfaceGate)
+            {
+                previous = _surface;
+                lastFrame = _machine.Video.LatestFrame;
+                lastFrame ??= previous switch
+                {
+                    VeldridVideoSurface veldrid => veldrid.ReadSnapshotSource(),
+                    OpenGlVideoSurface openGl => openGl.ReadSnapshotSource(),
+                    _ => null
+                };
+                Interlocked.Increment(ref _presentationGeneration);
+                _surface = replacement;
+                installed = true;
+            }
+        }
+        finally
+        {
+            if (!installed)
+                replacement.Dispose();
         }
         try { _view.SetVideoView(replacement.View); }
         finally { previous.Dispose(); }
@@ -194,7 +214,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         if (_shaderPrepared) SetShaderLoading(false);
         else if (_shaderLoading) Interlocked.Increment(ref _shaderLoadGeneration);
         FitScreenToLatestFrame();
-        RequestCurrentFrame();
+        RequestCurrentFrame(lastFrame);
     }
 
     internal void SetVideoProcessing(EmulationVideoProcessingConfiguration configuration)
@@ -316,7 +336,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         {
             EmulationVideoCleanupFunctions.RunAll(
                 _peripheralScreens.Dispose,
-                () => _machine.Video.TrySetD3D11FramePresenter(null),
+                () => DisconnectSharedVideo(_machine),
                 () => _machine.Video.FrameReady -= VideoFrameReady,
                 () => _displayHost.SizeChanged -= DisplayHostSizeChanged,
                 () => _view.VideoHost.IsVisibleChanged -= VideoHostVisibilityChanged,
@@ -386,37 +406,68 @@ internal sealed class MachineVideoPresenter : IDisposable
         else RequestCurrentFrame();
     }
 
-    private void RequestCurrentFrame()
+    private void RequestCurrentFrame(VideoFrame? fallback = null)
     {
         var generation = Volatile.Read(ref _presentationGeneration);
         _view.Dispatcher.BeginInvoke(() =>
         {
-            if (!_disposed && _presentationEnabled && generation == Volatile.Read(ref _presentationGeneration)
-                && _machine.Video.LatestFrame is { } frame)
+            if (_disposed || !_presentationEnabled || generation != Volatile.Read(ref _presentationGeneration))
+                return;
+            var frame = _machine.Video.LatestFrame;
+            if (frame is null && fallback is not null)
+            {
+                lock (_fieldGate) _fields.Receive(fallback, _machine.Video.FramesPerSecond);
+                frame = fallback;
+            }
+            if (frame is not null)
                 QueueFrame(frame);
         }, DispatcherPriority.Loaded);
     }
 
-    private bool CanPresentD3D11()
+    private void ConnectSharedVideo(IEmulatedMachine machine)
+    {
+        machine.Video.TrySetD3D11FramePresenter(
+            frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
+                (surface, metadata) => surface is VeldridVideoSurface d3d11 && d3d11.TryPresentD3D11(frame, metadata)),
+            () => CanPresentSharedFrame(machine, EmulationVideoRenderer.Direct3D11));
+        machine.Video.TrySetOpenGlFramePresenter(
+            frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
+                (surface, metadata) => surface is OpenGlVideoSurface openGl && openGl.TryPresentSharedOpenGl(frame, metadata)),
+            () => CanPresentSharedFrame(machine, EmulationVideoRenderer.OpenGL));
+    }
+
+    private static void DisconnectSharedVideo(IEmulatedMachine machine)
+    {
+        machine.Video.TrySetD3D11FramePresenter(null);
+        machine.Video.TrySetOpenGlFramePresenter(null);
+    }
+
+    private bool CanPresentSharedFrame(IEmulatedMachine machine, EmulationVideoRenderer renderer)
     {
         if (_disposed || !_presentationEnabled || !Monitor.TryEnter(_surfaceGate))
             return false;
-        try { return _surface is VeldridVideoSurface { CanPresentD3D11: true }; }
+        try
+        {
+            return ReferenceEquals(_machine, machine) && _surface.Renderer == renderer
+                && (_surface is VeldridVideoSurface { CanPresentD3D11: true }
+                    or OpenGlVideoSurface { CanPresentSharedOpenGl: true });
+        }
         finally { Monitor.Exit(_surfaceGate); }
     }
 
-    private bool TryPresentD3D11(D3D11VideoFrame shared)
+    private bool TryPresentSharedFrame(IEmulatedMachine machine, int width, int height, long sequence, TimeSpan timestamp,
+        Func<IEmulationVideoSurface, VideoFrame, bool> present)
     {
         if (_disposed || !_presentationEnabled || !Monitor.TryEnter(_surfaceGate))
             return false;
 
-        var frame = new VideoFrame(ReadOnlyMemory<byte>.Empty, shared.Width, shared.Height, checked(shared.Width * 4),
-            EmulationPixelFormat.Xrgb8888, (float)shared.Width / shared.Height, shared.Sequence, shared.Timestamp);
+        var frame = new VideoFrame(ReadOnlyMemory<byte>.Empty, width, height, checked(width * 4),
+            EmulationPixelFormat.Xrgb8888, (float)width / height, sequence, timestamp);
         try
         {
-            if (_disposed || !_presentationEnabled || _surface is not VeldridVideoSurface surface
+            if (_disposed || !_presentationEnabled || !ReferenceEquals(_machine, machine)
                 || FrameAspectRatio(frame) != Volatile.Read(ref _layoutImageAspect)
-                || !surface.TryPresentD3D11(shared, frame))
+                || !present(_surface, frame))
                 return false;
             _lastSharedGpuTicket = Interlocked.Increment(ref _gpuFrameTicket);
         }

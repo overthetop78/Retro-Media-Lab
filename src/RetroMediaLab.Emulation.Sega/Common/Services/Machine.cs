@@ -176,6 +176,15 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
         managed.SetD3D11FramePresenter(presenter, available);
         return true;
     }
+    bool IEmulationVideo.TrySetOpenGlFramePresenter(Func<OpenGlVideoFrame, bool>? presenter, Func<bool>? available)
+    {
+        if (Configuration.Model != ModelConstants.Dreamcast
+            || _core is not RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore managed)
+            return false;
+        managed.SetOpenGlFramePresenter(presenter, available);
+        return true;
+    }
+
     double IEmulationVideo.FramesPerSecond => _core.FramesPerSecond;
     event EventHandler<VideoFrame>? IEmulationVideo.FrameReady
     {

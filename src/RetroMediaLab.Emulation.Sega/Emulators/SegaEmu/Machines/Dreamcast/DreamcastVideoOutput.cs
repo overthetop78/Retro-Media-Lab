@@ -39,6 +39,15 @@ internal sealed class DreamcastVideoOutput : IDisposable
     internal bool TryPresentD3D11(long sequence, TimeSpan timestamp, Func<D3D11VideoFrame, bool> presenter) =>
         _output.TryPresentSharedD3D11Frame((handle, width, height) => presenter(new(handle, width, height, sequence, timestamp)));
 
+    internal bool TryPresentOpenGl(long sequence, TimeSpan timestamp, Func<OpenGlVideoFrame, bool> presenter)
+    {
+        if (_surface is not { OpenGlContext: not 0 } surface)
+            return false;
+
+        return _output.TryPresentSharedOpenGlFrame((texture, fence, width, height) =>
+            presenter(new(surface.OpenGlContext, surface.OpenGlPixelFormat, texture, fence, width, height, sequence, timestamp)));
+    }
+
     internal VideoFrame? Capture(long sequence, TimeSpan timestamp)
     {
         if (_directXrgb)

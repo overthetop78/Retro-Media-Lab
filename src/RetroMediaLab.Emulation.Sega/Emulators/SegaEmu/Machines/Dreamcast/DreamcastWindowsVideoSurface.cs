@@ -7,11 +7,14 @@ internal sealed class DreamcastWindowsVideoSurface : IDisposable
 {
     private const uint PopupWindow = 0x80000000;
     private const uint DrawToWindowAndSupportOpenGl = 0x24;
+    private const uint DoubleBuffer = 0x01;
     private nint _deviceContext;
     private nint _renderingContext;
     private nint _openGlLibrary;
 
     internal nint Window { get; private set; }
+    internal nint OpenGlContext => _renderingContext;
+    internal int OpenGlPixelFormat { get; private set; }
 
     internal unsafe DreamcastWindowsVideoSurface(int width, int height, bool openGl)
     {
@@ -34,14 +37,13 @@ internal sealed class DreamcastWindowsVideoSurface : IDisposable
                 new Span<byte>(descriptor, 40).Clear();
                 *(ushort*)descriptor = 40;
                 *(ushort*)(descriptor + 2) = 1;
-                *(uint*)(descriptor + 4) = DrawToWindowAndSupportOpenGl;
+                *(uint*)(descriptor + 4) = DrawToWindowAndSupportOpenGl | DoubleBuffer;
                 descriptor[9] = 32;
-                descriptor[23] = 24;
-                descriptor[24] = 8;
                 int pixelFormat = ChoosePixelFormat(_deviceContext, descriptor);
                 if (pixelFormat == 0 || !SetPixelFormat(_deviceContext, pixelFormat, descriptor))
                     throw new Win32Exception("WGL pixel format initialization failed");
 
+                OpenGlPixelFormat = pixelFormat;
                 _renderingContext = WglCreateContext(_deviceContext);
                 if (_renderingContext == 0 || !WglMakeCurrent(_deviceContext, _renderingContext))
                     throw new Win32Exception("WGL context initialization failed");

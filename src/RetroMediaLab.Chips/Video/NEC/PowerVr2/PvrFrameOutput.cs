@@ -105,6 +105,14 @@ public sealed class PvrFrameOutput : IDisposable
             && renderer.TryPresentSharedFrame(present);
     }
 
+    // The consumer waits on the fence in a shared context, completes its reads, then restores the caller's context.
+    public bool TryPresentSharedOpenGlFrame(Func<uint, nint, int, int, bool> present)
+    {
+        ArgumentNullException.ThrowIfNull(present);
+        return _initialized && PvrRenderer.Backend is PvrOpenGlRenderer renderer
+            && renderer.TryPresentSharedFrame(present);
+    }
+
     public byte[]? ReadVideoFrame(out int width, out int height)
     {
         if (_initialized && PvrRenderer.Backend is PvrDx11Renderer renderer)

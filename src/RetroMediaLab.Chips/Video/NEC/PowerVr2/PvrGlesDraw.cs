@@ -688,7 +688,21 @@ internal unsafe partial class PvrOpenGlRenderer
 
     private PvrGlFramebuffer? _captureFramebuffer;
 
-    internal override bool GetLastFrame(List<byte> data, ref int width, ref int height)
+    internal override bool GetLastFrame(List<byte> data, ref int width, ref int height) =>
+        ReadLastFrame(data, ref width, ref height, null);
+
+    internal bool TryPresentSharedFrame(Func<uint, nint, int, int, bool> present)
+    {
+        if (PvrGles.Gl.IsGles || !PvrGl.SupportsCaptureFence())
+            return false;
+
+        int width = 0;
+        int height = 0;
+        return ReadLastFrame(null, ref width, ref height, present);
+    }
+
+    private bool ReadLastFrame(List<byte>? data, ref int width, ref int height,
+        Func<uint, nint, int, int, bool>? present)
     {
         PvrGlContext gl = PvrGles.Gl;
         PvrGlFramebuffer? framebuffer = gl.Ofbo2.Ready ? gl.Ofbo2.Framebuffer : gl.Ofbo.Framebuffer;
@@ -717,12 +731,13 @@ internal unsafe partial class PvrOpenGlRenderer
 
         try
         {
-            if (_captureFramebuffer is null || _captureFramebuffer.GetWidth() != width || _captureFramebuffer.GetHeight() != height)
+            if (_captureFramebuffer is null || _captureFramebuffer.GetWidth() != width || _captureFramebuffer.GetHeight() != height
+                || (present is not null && _captureFramebuffer.GetTexture() == 0))
             {
                 var previous = _captureFramebuffer;
                 _captureFramebuffer = null;
                 previous?.Dispose();
-                _captureFramebuffer = new PvrGlFramebuffer(width, height, false, false);
+                _captureFramebuffer = new PvrGlFramebuffer(width, height, false, present is not null);
             }
             _captureFramebuffer.Bind();
             PvrGl.Viewport(0, 0, width, height);
@@ -736,7 +751,23 @@ internal unsafe partial class PvrOpenGlRenderer
             fixed (float* coords = vertices)
                 gl.QuadDrawer!.Draw(framebuffer.GetTexture(), PvrConfiguration.Rotate90, false, coords);
 
-            CollectionsMarshal.SetCount(data, width * height * 3);
+            if (present is not null)
+            {
+                nint fence = PvrGl.CreateCaptureFence();
+                if (fence == 0)
+                    return false;
+                try
+                {
+                    PvrGl.FlushCapture();
+                    return present(_captureFramebuffer.GetTexture(), fence, width, height);
+                }
+                finally
+                {
+                    PvrGl.DeleteCaptureFence(fence);
+                }
+            }
+
+            CollectionsMarshal.SetCount(data!, width * height * 3);
             PvrGl.PixelStorei(PvrGl.PackAlignment, 1);
             fixed (byte* output = CollectionsMarshal.AsSpan(data))
             {

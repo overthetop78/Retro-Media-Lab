@@ -207,7 +207,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
         }
     }
 
-    private VideoFrame? ReadSnapshotSource()
+    internal VideoFrame? ReadSnapshotSource()
     {
         lock (_deviceGate)
         {
