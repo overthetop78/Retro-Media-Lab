@@ -1,7 +1,6 @@
 using RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 using Silk.NET.Vulkan;
 using Vortice.Direct3D11;
-using Vortice.Direct3D9;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -23,14 +22,6 @@ internal interface IPvrDx11OverlayRenderer : IPvrOverlayRenderer
 {
     void Init(ID3D11Device device, ID3D11DeviceContext deviceContext);
     void RenderDrawData(nint drawData);
-}
-
-internal interface IPvrDx9OverlayRenderer : IPvrOverlayRenderer
-{
-    void Init(IDirect3DDevice9 device);
-    void RenderDrawData(nint drawData);
-    void InvalidateDeviceObjects();
-    void CreateDeviceObjects();
 }
 
 internal interface IPvrOpenGlOverlayRenderer : IPvrOverlayRenderer
@@ -64,7 +55,6 @@ internal static class PvrHostOverlay
 {
     internal static IPvrOverlay? Frontend { get; set; }
     internal static IPvrDx11OverlayRenderer? Direct3D11 { get; set; }
-    internal static IPvrDx9OverlayRenderer? Direct3D9 { get; set; }
     internal static IPvrOpenGlOverlayRenderer? OpenGl { get; set; }
     internal static IPvrVulkanOverlayRenderer? Vulkan { get; set; }
 }

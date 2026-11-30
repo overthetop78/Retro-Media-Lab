@@ -81,7 +81,7 @@ internal static partial class PvrRuntime
     internal static void Vblank() => _vblank();
 
     internal static bool IsDirectX(PvrRenderType renderer) => renderer is
-        PvrRenderType.DirectX9 or PvrRenderType.DirectX11 or PvrRenderType.DirectX11Oit;
+        PvrRenderType.DirectX11 or PvrRenderType.DirectX11Oit;
 
     internal static ulong GetTimeMs() => (ulong)Environment.TickCount64;
 

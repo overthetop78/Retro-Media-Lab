@@ -616,7 +616,7 @@ internal static unsafe partial class Arm7DiRecompiler
 
 internal static unsafe partial class Arm7Di
 {
-    internal static void Run(uint samples)
+    private static void RunDynarec(uint samples)
     {
         for (uint i = 0; i < samples; i++)
         {
@@ -630,7 +630,7 @@ internal static unsafe partial class Arm7Di
         }
     }
 
-    internal static void AvoidRaceCondition() =>
+    private static void AvoidDynarecRaceCondition() =>
         Reg[(int)CYCL_CNT].I = (uint)Math.Max(unchecked((int)Reg[(int)CYCL_CNT].I), 50);
 }
 #endif

@@ -82,7 +82,9 @@ internal static unsafe partial class AicaDsp
         decoded.NXADR = (instruction[3] & 0x80) != 0;
     }
 
-#if !AICA_DSP_DYNAREC_NONE && !ARM7_DYNAREC_NONE
+#if !AICA_DSP_DYNAREC_NONE
+    internal static bool UseDynarec { get; set; } = true;
+
     internal static nuint PackEntry => RuntimeInformation.ProcessArchitecture == Architecture.X86
         ? (nuint)(delegate* unmanaged[Fastcall]<int, ushort>)&PackX86
         : (nuint)(delegate* unmanaged<int, ushort>)&PackNative;
@@ -127,7 +129,7 @@ internal static unsafe partial class AicaDsp
             RecompileX64();
     }
 
-    private static void RunStep()
+    private static void RunDynarecStep()
     {
         if (RuntimeInformation.ProcessArchitecture == Architecture.X86)
             RunStepX86();
@@ -140,10 +142,6 @@ internal static unsafe partial class AicaDsp
     }
 
     private static void RecTerm()
-    {
-    }
-
-    private static void Recompile()
     {
     }
 #endif
@@ -185,11 +183,20 @@ internal static unsafe partial class AicaDsp
                     break;
                 }
             }
-            if (!State.Stopped)
+#if !AICA_DSP_DYNAREC_NONE
+            if (UseDynarec && !State.Stopped)
                 Recompile();
+#endif
         }
         if (State.Stopped)
             return;
-        RunStep();
+#if !AICA_DSP_DYNAREC_NONE
+        if (UseDynarec)
+        {
+            RunDynarecStep();
+            return;
+        }
+#endif
+        RunInterpreterStep();
     }
 }

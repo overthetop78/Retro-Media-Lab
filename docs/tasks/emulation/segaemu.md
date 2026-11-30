@@ -795,7 +795,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 - [x] Identifier les exceptions du SH-4 pendant la cinématique Taxi 2.
   - [x] Créer artifacts/taxi2-release-av/interpreter-exceptions/Bench.csproj et Program.cs pour relever la fréquence par événement et un PC d’exemple.
   - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Execution.cs pour compter les exceptions prises dans Run.
-  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats, restaurer la source et supprimer le banc.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats et restaurer la source. Le banc sert à vérifier le correctif.
 
 - [x] Mesurer le coût du déroulement .NET pour les lectures d’instruction impaires.
   - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs pour exposer le traitement de l’exception de lecture impaire via les registres et le piège existants.
@@ -817,14 +817,319 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 - [x] Intégrer la boucle interpréteur mesurée dans RML Release.
   - [x] Remplacer build/Release/Retro Media Lab/lib/retromedialab.chips.dll par la DLL Release mesurée et consigner son empreinte dans artifacts/taxi2-release-av/results.md.
 
-- [ ] Mesurer le dispatch direct des opcodes interprétés.
+- [x] Mesurer le dispatch direct des opcodes interprétés.
   - [x] Modifier Sh4.Interpreter.Execution.cs et Sh4.Interpreter.Contracts.cs dans src/RetroMediaLab.Chips/CPU/Hitachi/SH4 pour appeler le descripteur avec l’interpréteur en cours.
-  - [ ] Créer artifacts/taxi2-release-av/direct-opcode/Bench.csproj et Program.cs pour comparer les FPS, le PCM et les images.
-  - [ ] Modifier artifacts/taxi2-release-av/results.md avec le comparatif et supprimer le banc et les journaux Gemma.
+  - [x] Créer artifacts/taxi2-release-av/direct-opcode/Bench.csproj et Program.cs pour comparer les FPS, le PCM et les images.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec le comparatif et supprimer le banc et les journaux Gemma.
 
-- [ ] Comparer Taxi 2 en Debug et Release.
+- [x] Comparer Taxi 2 en Debug et Release.
   - [x] Créer artifacts/taxi2-release-av/four-modes/Bench.csproj et Program.cs pour mesurer 720 trames après 2 280 appels de chauffe dans chaque mode.
-  - [ ] Modifier artifacts/taxi2-release-av/results.md avec les quatre mesures et supprimer le banc temporaire.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les quatre mesures. Le banc sert aux comparaisons suivantes.
 
 - [x] Préparer le commit du worktree.
   - [x] Supprimer les journaux locaux .local_agent_tasks.json et .local-run/stats.jsonl.
+
+- [x] Contrôler la baisse relevée en dynarec Release sur Taxi 2.
+  - [x] Utiliser artifacts/taxi2-release-av/four-modes et remplacer temporairement sa DLL Chips par celle du paquet RML, puis restaurer la DLL du banc et répéter le dernier binaire.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec la comparaison.
+
+- [x] Isoler les étapes du dispatch SH-4 x64 à rendu identique.
+  - [x] Créer quatre DLL de Chips dans artifacts/taxi2-release-av/four-modes à partir de 8862a8388, avec la boucle antérieure, XMM seul, XMM et P1, puis la traduction récente complète.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les mesures sur 720 images.
+
+- [x] Isoler les coûts de capture de Direct3D 11 sur Taxi 2.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11Renderer.cs pour chronométrer DrawCaptureTexture, CopyResource, Map et la copie XRGB.
+  - [x] Modifier temporairement DreamcastVideoOutput.cs et artifacts/taxi2-release-av/four-modes/Program.cs pour sélectionner le retour RGB ou XRGB, mesurer les phases et hacher les images, à SH-4 identique.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats des passages alternés et les empreintes des images, puis restaurer les sources et supprimer les variantes temporaires.
+
+- [x] Restaurer les binaires non instrumentés.
+  - [x] Recompiler les DLL Release de Chips et SegaEmu dans leurs dossiers bin habituels après retrait des sondes de mesure.
+
+- [x] Déployer le dispatch direct validé.
+  - [x] Remplacer build/Release/Retro Media Lab/lib/retromedialab.chips.dll par la DLL mesurée et inscrire son SHA-256 dans artifacts/taxi2-release-av/results.md.
+
+- [x] Mesurer l’appel direct lors de la lecture d’opcodes SH-4.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Contracts.cs pour appeler directement la lecture avec ou sans MMU en mode non strict, avec sélection dynamique.
+  - [x] Créer artifacts/taxi2-release-av/direct-fetch/Bench.csproj et Program.cs pour comparer le débit, les images et le PCM sur Taxi 2.
+  - [x] Restaurer la lecture par délégué dans src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Contracts.cs si les deux essais sont défavorables.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les mesures puis supprimer le banc et les journaux locaux.
+
+- [x] Identifier la cause des recréations Vulkan avec Taxi 2.
+  - [x] Créer artifacts/taxi2-release-av/vulkan-recreate/Bench.csproj et Program.cs pour relever les images publiées et les résultats Vulkan.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs pour compter les recréations par motif, les résultats Acquire et Present et les écarts de dimensions.
+  - [x] Modifier artifacts/taxi2-release-av/results.md avec les résultats et restaurer la source. Le banc sert à vérifier le correctif.
+
+- [x] Libérer les images du swapchain Vulkan en mode hébergé.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs pour présenter l’image Vulkan en attente après la lecture hébergée.
+  - [x] Modifier artifacts/taxi2-release-av/vulkan-recreate/Program.cs pour comparer les images et le débit avant/après et reporter les mesures dans results.md.
+  - [x] Supprimer artifacts/taxi2-release-av/vulkan-recreate et les journaux locaux après validation.
+
+- [x] Déployer le correctif de présentation Vulkan dans RML Release.
+  - [x] Remplacer build/Release/Retro Media Lab/lib/retromedialab.chips.dll par la DLL Vulkan mesurée et noter son SHA-256 dans artifacts/taxi2-release-av/results.md.
+
+- [ ] Vérifier Vulkan dans la fenêtre RML Release.
+  - [x] Créer artifacts/taxi2-release-av/rml-vulkan-profile/machine.json à partir du profil Dreamcast existant puis sélectionner temporairement Vulkan dans ce profil.
+  - [ ] Créer une capture RML de Taxi 2 dans artifacts/taxi2-release-av et relever le compteur.
+  - [x] Restaurer le profil Dreamcast et supprimer artifacts/taxi2-release-av/rml-vulkan-profile après fermeture de RML.
+  - [ ] Modifier artifacts/taxi2-release-av/results.md avec le relevé.
+
+- [ ] Optimiser l’ensemble de l’émulation Dreamcast.
+  - [ ] Établir les références historiques.
+    - [ ] Modifier docs/emulation/dreamcast-fps.md avec les anciens relevés, leur périmètre exact et les régressions reproduites à conditions identiques.
+  - [ ] Étendre et améliorer la recompilation dynamique.
+    - [ ] Modifier docs/emulation/dreamcast-fps.md avec les chemins SH-4, ARM7 et DSP AICA comparés à Flycast, nullDC et reicast et les gains mesurables à vérifier.
+    - [ ] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs pour corriger les écarts établis de couverture, chaînage, sorties, code généré, mémoire, MMU, blocs et synchronisation. Préciser les autres fichiers concernés avant chaque intervention.
+  - [ ] Réduire les surcoûts des interpréteurs et des composants matériels.
+    - [ ] Modifier docs/emulation/dreamcast-fps.md avec les écarts structurels observés dans le dispatch, le scheduler, les bus, l’AICA, le DSP, le PVR et le DMA. Inscrire les corrections ciblées avant leur réalisation.
+  - [ ] Revoir les sorties vidéo Dreamcast.
+    - [ ] Modifier docs/emulation/dreamcast-fps.md avec les pipelines Direct3D 11, Vulkan, OpenGL et WPF, leur gestion OIT et leurs coûts de transfert, puis préciser les fichiers à modifier pour retirer Direct3D 9 et raccorder les choix de RML Video.
+  - [ ] Valider le débit et la fidélité.
+    - [ ] Modifier docs/emulation/dreamcast-fps.md avec les FPS par moteur CPU et vidéo en Debug et Release, les vérifications des timings matériels et les liens vers les captures sous artifacts.
+
+- [x] Isoler les moteurs audio Dreamcast pour les comparaisons.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs, AicaDsp.X86.cs, AicaDsp.X64.cs et AicaDsp.Interpreter.cs dans le même dossier afin que seul AICA_DSP_DYNAREC_NONE sélectionne le DSP interprété.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le résultat de compilation des quatre combinaisons ARM7/DSP et les limites de cette vérification.
+
+- [x] Nettoyer les fichiers temporaires de la validation audio.
+  - [x] Supprimer artifacts/dreamcast-audio-variants, .local_agent_tasks.json et .local-run/stats.jsonl.
+
+- [x] Mesurer séparément ARM7 et DSP sur Taxi 2.
+  - [x] Créer artifacts/dreamcast-audio-ab/Bench.csproj et Program.cs à partir de la configuration du banc SegaEmu, avec mesures RunFrame, PCM et images sur 720 appels.
+  - [x] Créer les quatre variantes Release de Chips et les relevés sous artifacts/dreamcast-audio-ab en alternant l’ordre des passages.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les mesures et les empreintes.
+  - [x] Supprimer artifacts/dreamcast-audio-ab après consignation des résultats.
+
+- [x] Vérifier le DSP AICA sur le chemin réellement utilisé par SegaEmu.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les valeurs par défaut de Flycast et la différence de couverture des tests DSP existants.
+  - [x] Créer artifacts/dreamcast-dsp-ab/Bench.csproj et Program.cs pour activer le DSP dans le banc SegaEmu, vérifier qu’un microprogramme tourne, et comparer PCM et débit avec les deux moteurs DSP.
+  - [x] Modifier artifacts/dreamcast-dsp-ab/Program.cs pour injecter un microprogramme AICA dans le banc et mesurer la progression du DSP, les FPS et le PCM.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats de cette comparaison puis supprimer artifacts/dreamcast-dsp-ab.
+
+- [ ] Vérifier la fidélité et les performances de l’ARM7.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les écarts de décodage et de cycles entre Arm7Di.Interpreter.cs, Arm7Di.cs et arm-new.h/arm7.cpp de Flycast, puis préciser le premier état ou échantillon divergent.
+  - [ ] Modifier les fichiers ARM7 identifiés par la comparaison pour corriger la divergence PCM et les surcoûts mesurés. Inscrire leurs chemins et les corrections avant édition.
+- [ ] Exposer les trois sélecteurs indépendants dans RML.
+  - [ ] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs et src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs pour sélectionner leur moteur à l’exécution, après validation PCM des variantes. Préciser les fichiers des moteurs et les changements requis avant intervention.
+  - [ ] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs pour raccorder SH-4 Interpréteur/Dynarec, ARM7 Interpréteur/Dynarec et DSP AICA Désactivé/Interpréteur/Dynarec aux réglages RML.
+  - [ ] Modifier les ressources communes et traduites des réglages avec les seuls libellés manquants, en inscrivant les chemins exacts avant édition.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les preuves de sélection effective et de fidélité audio avant de valider les gains.
+
+- [ ] Vérifier la fidélité du DSP AICA actif.
+  - [ ] Créer sous artifacts un banc ciblé avec une entrée non nulle, comparer les registres de sortie et le PCM des deux moteurs au résultat attendu, puis consigner le résultat dans docs/emulation/dreamcast-fps.md.
+
+- [x] Isoler le coût de sélection de la lecture d’opcode ARM7.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison du budget de cycles et de la lecture d’opcode initiale.
+  - [x] Préparer une variante de src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs et Arm7Di.Interpreter.cs qui lit l’opcode dans RunInterpreter et passe directement l’opcode à ExecuteInstruction, comme le choix de lecture à la compilation dans Flycast. Comparer les images et le PCM à la référence ainsi que le temps par image avant de conserver la variante.
+
+- [ ] Reproduire la divergence avec une granularité d’une trame.
+  - [x] Créer artifacts/dreamcast-arm7-ab/Bench.csproj et Program.cs pour relever le PCM par trame et chronométrer RunFrame sur Taxi 2.
+  - [ ] Créer les DLL de référence et candidate sous artifacts/dreamcast-arm7-ab, relever le premier échantillon divergent et comparer la variante de lecture ARM7.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec le résultat et supprimer artifacts/dreamcast-arm7-ab.
+
+- [ ] Localiser l’origine du premier écart PCM de Taxi 2.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/Aica.cs pour relever le PC ARM7 et les empreintes des registres du mixeur avant les premiers échantillons audio. Créer les DLL de trace dans artifacts/dreamcast-arm7-ab puis restaurer la source.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec le premier état divergent et retirer les traces temporaires après le diagnostic.
+
+- [x] Nettoyer les journaux de la délégation ARM7.
+  - [x] Supprimer .local_agent_tasks.json, .local-run/stats.jsonl et le dossier .local-run devenu vide.
+
+- [x] Comparer la progression ARM7 avec le cœur Flycast.
+  - [x] Modifier temporairement artifacts/flycast-upstream/core/hw/aica/aica.cpp avec les mêmes relevés de PC et registres. Créer artifacts/dreamcast-arm7-ab/flycast-dynarec.dll, puis restaurer la source et le binaire de référence.
+  - [x] Créer le banc d’exécution Flycast sous artifacts/dreamcast-arm7-ab, relever les traces sur le même BIOS et le même disque, puis modifier docs/emulation/dreamcast-fps.md avec les écarts.
+
+- [x] Établir la cause temporelle de la divergence ARM7/AICA avant toute optimisation ARM7.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison Flycast/SegaEmu du budget, du décompte et du dépassement en fin de bloc, des écritures avant mixage, des interruptions et des branchements, en distinguant preuve et hypothèse.
+
+- [x] Comparer la route ARM7 interprétée de Flycast.
+  - [x] Créer artifacts/dreamcast-arm7-ab/flycast-interpreter.dll avec FEAT_AREC=DYNAREC_NONE et la même trace. Restaurer les fichiers Flycast modifiés et le binaire de référence après compilation.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le premier écart aligné entre les deux interpréteurs et entre les deux moteurs de Flycast.
+
+- [x] Comparer le PCM de chaque moteur à Flycast.
+  - [x] Modifier artifacts/dreamcast-arm7-ab/FlycastProbe.cs pour écrire le PCM et ses limites par image.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le premier écart PCM observé et sa relation avec la trace des registres.
+
+- [x] Rendre sélectionnable le moteur ARM7 en conservant le dynarec par défaut.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs et Arm7Di.Recompiler.cs pour réunir le choix moteur, la tranche et l’anticipation IRQ sans modifier leurs calculs respectifs.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs pour exposer le choix ARM7 au module d’émulation.
+
+  - [x] Créer deux DLL Chips Release sous artifacts/dreamcast-arm7-ab pour vérifier la compilation standard et ARM7_DYNAREC_NONE.
+
+- [x] Nettoyer les journaux de la délégation du sélecteur ARM7.
+  - [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl.
+
+- [x] Raccorder le réglage ARM7 à SegaEmu.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs avec le réglage CPU ARM7 et les choix Interpréteur/Dynarec.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs pour appliquer ce choix avant LoadGame et rétablir la valeur par défaut à la fermeture.
+  - [x] Modifier artifacts/dreamcast-arm7-ab/Program.cs et Bench.csproj pour tester chaque choix avec la même DLL et comparer le PCM à la référence.
+
+- [x] Nettoyer les journaux du raccordement ARM7.
+  - [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl.
+
+- [x] Rendre sélectionnable le moteur DSP AICA.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs et AicaDsp.Interpreter.cs pour sélectionner le moteur interprété ou compilé lors de Step, en gardant la compilation et les timings existants.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs pour configurer le DSP avant l’initialisation de la machine.
+
+  - [x] Créer des DLL Chips de validation dans artifacts/dreamcast-arm7-ab pour les builds DSP standard et interpréteur seul.
+
+- [x] Raccorder les trois modes DSP dans SegaEmu.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs avec le choix dans Audio et les libellés communs.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs pour appliquer ce choix avant LoadGame et rétablir le défaut à la fermeture.
+  - [x] Créer une DLL SegaEmu Release dans artifacts/dreamcast-arm7-ab pour vérifier la compilation.
+  - [x] Supprimer .local_agent_tasks.json et .local-run/stats.jsonl.
+
+- [x] Contrôler les trois réglages DSP avec un signal AICA.
+  - [x] Créer artifacts/dreamcast-arm7-ab/DspProbe.cs et DspBench.csproj pour charger le même microprogramme et la même voix dans chaque mode et comparer le PCM après mixage.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats des trois modes.
+
+- [x] Corriger les libellés ARM7 et DSP dans le panneau RML.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Resources/00-Base/Option.resx avec les noms invariants ARM7 et DSP AICA.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs pour utiliser ces clés.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/Common/Interop/Functions/CoreSettingsFunctions.cs pour résoudre les choix Emulation.Value via le catalogue partagé.
+
+- [x] Vérifier la sauvegarde des trois choix Dreamcast.
+  - [x] Créer artifacts/dreamcast-arm7-ab/SettingsProbe.cs et SettingsBench.csproj pour vérifier le catalogue et enregistrer deux combinaisons dans un profil isolé, puis relire machine.json.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le résultat.
+  - [x] Supprimer les fichiers temporaires de validation dans artifacts/dreamcast-arm7-ab et les journaux de Gemma.
+
+- [x] Chercher un gain structurel en Debug.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec un profil Debug de la machine complète par composant, comparé au Release, et les coûts dominants vérifiés.
+  - [x] Inscrire les fichiers et le changement structurel retenu avant édition, puis le comparer au témoin Debug avec les mêmes images, PCM et cycles. Consigner le gain dans docs/emulation/dreamcast-fps.md.
+
+- [x] Échantillonner la Dreamcast complète sur Taxi 2.
+  - [x] Créer artifacts/dreamcast-arm7-ab/ProfileBench.csproj pour compiler le banc existant en Debug et Release dans des dossiers distincts.
+  - [x] Créer les traces EventPipe Debug et Release sous artifacts/dreamcast-arm7-ab avec le même firmware, le même GDI et les mêmes moteurs.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les points chauds et les limites de l’échantillonnage, puis supprimer les sorties de profilage après exploitation.
+
+- [x] Retirer la journalisation Holly du chemin Debug courant.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le profil Debug et Release de Taxi 2.
+  - [x] Modifier src/RetroMediaLab.Chips/Controllers/Sega/Holly/HollySystemBus.cs pour réserver les traces des lectures et écritures au symbole HOLLY_REGISTER_TRACE. Les accès à Registers restent exécutés dans tous les builds.
+  - [x] Créer les DLL et relevés Debug de comparaison sous artifacts/dreamcast-arm7-ab puis vérifier les images et le PCM. Supprimer les sorties de profilage après exploitation.
+
+- [x] Nettoyer les sorties des essais Holly.
+  - [x] Supprimer les fichiers et dossiers profil-* et holly-* de artifacts/dreamcast-arm7-ab et les journaux Gemma.
+
+- [x] Retirer Direct3D 9 du backend Dreamcast.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs pour supprimer la sélection D3D9 et conserver les valeurs numériques des autres backends.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs pour retirer le choix D3D9. Les profils anciens doivent retomber sur Direct3D11.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRenderer.cs, PvrRuntime.cs, PvrConfiguration.cs, PowerVr2Ta.Vertices.cs et PvrHostOverlay.cs pour retirer le dispatch, les types et le contrat d’overlay D3D9.
+  - [x] Supprimer les sources de src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D9 et retirer Vortice.Direct3D9 de src/RetroMediaLab.Chips/RetroMediaLab.Chips.csproj.
+  - [x] Créer un build SegaEmu Release isolé dans artifacts et contrôler son catalogue et son chargement avec un ancien profil Direct3D9.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs pour afficher le choix Direct3D11 lors de la première ouverture d’un profil dont le backend n’est plus proposé.
+  - [x] Créer RendererProbe.cs et RendererBench.csproj sous artifacts/dreamcast-arm7-ab pour ouvrir Taxi 2 avec une configuration Direct3D9 et vérifier le catalogue et une image.
+
+- [x] Nettoyer le banc du retrait D3D9.
+  - [x] Supprimer les sorties no-d3d9-* et renderer-* ainsi que RendererProbe.cs et RendererBench.csproj sous artifacts/dreamcast-arm7-ab et les journaux Gemma.
+
+- [x] Rejouer le protocole de cadence historique de Sonic Adventure.
+  - [x] Créer artifacts/dreamcast-arm7-ab/HistoricalProbe.cs et HistoricalBench.csproj pour le même GDI, HLE, Direct3D 11, 90 appels de chauffe et 300 images mesurées.
+  - [x] Créer les quatre relevés Debug et Release avec interpréteur et dynarec SH-4 puis reporter les FPS et le contrôle de couleurs dans docs/emulation/dreamcast-fps.md.
+  - [x] Supprimer les fichiers temporaires HistoricalProbe et historical-* sous artifacts/dreamcast-arm7-ab.
+
+- [x] Raccorder les backends OIT OpenGL et Vulkan existants.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs pour ajouter OpenGlOit et VulkanOit, utiliser les fabriques existantes et garder le contrôle des capacités.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs pour fournir la surface et le résolveur OpenGL aux nouveaux modes.
+  - [x] Créer sous artifacts/dreamcast-arm7-ab un banc temporaire qui démarre Taxi 2 dans les deux nouveaux modes et relève images, erreurs et débit.
+
+- [x] Séparer dans RML le moteur graphique Dreamcast et l’OIT.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Resources/00-Base/Option.resx et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs pour ajouter OIT et retirer la variante combinée du catalogue.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs pour afficher les deux champs dans Rendu et convertir les anciennes variantes OIT en deux valeurs.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs pour sélectionner le backend standard ou OIT selon les deux valeurs.
+  - [x] Modifier artifacts/dreamcast-arm7-ab/OitProbe.cs pour tester le réglage séparé sur les trois API et contrôler le profil historique.
+
+- [x] Nettoyer le banc OIT.
+  - [x] Supprimer OitBench.csproj, OitProbe.cs, les sorties oit-* sous artifacts/dreamcast-arm7-ab et les journaux Gemma.
+
+- [x] Harmoniser la priorité du réglage OIT pour les anciens profils.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs afin que le choix explicite OIT désactivé prévale sur une ancienne valeur de renderer combinée. Préserver le comportement des profils anciens sans ce choix.
+  - [x] Créer LegacyOitProbe.cs et LegacyOitBench.csproj dans artifacts/dreamcast-arm7-ab pour vérifier le backend effectivement initialisé avec et sans désactivation explicite, puis supprimer ce banc et les journaux de délégation.
+
+- [x] Afficher le sélecteur OIT dans la carte Rendu de RML.
+  - [x] Modifier src/RetroMediaLab.App/Theme/Base/Views/Controls/Emulation/Options/ModuleSettings/EmulationModuleSettingsSection.Layout.cs pour afficher tous les champs Renderer déclarés et conserver la présentation actuelle lorsqu’il y en a zéro ou un.
+
+- [ ] Comparer les chemins chauds Debug à Flycast et nullDC avant correction.
+  - [x] Créer artifacts/nulldc-upstream avec le dépôt source officiel nullDC-v1.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les différences de code observées et les preuves de cause. Inscrire les fichiers à corriger avant édition.
+
+- [x] Vérifier la compilation de l’affichage du choix OIT.
+  - [x] Créer une sortie Release de RetroMediaLab.App sous artifacts/dreamcast-arm7-ab/oit-app-check, puis supprimer cette sortie et son journal après contrôle.
+
+- [ ] Mesurer le coût Debug restant après le correctif Holly.
+  - [x] Créer artifacts/dreamcast-arm7-ab/PostHollyBench.csproj et une trace Debug sur 720 images de Taxi 2 avec les moteurs habituels.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec le coût dominant restant et son écart à Flycast et nullDC. Supprimer le banc temporaire après exploitation.
+
+- [ ] Examiner le rendu OIT avec présentation WPF.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le chemin de présentation WPF et les données que SegaEmu lui transmet. Établir le chemin permettant de préserver l’OIT généré par le PowerVR2.
+  - [ ] Inscrire les fichiers de présentation à modifier avant mise en œuvre et vérifier une scène avec transparences dans la fenêtre RML.
+
+- [x] Localiser la perte Debug du SH-4 interprété.
+  - [x] Modifier artifacts/dreamcast-arm7-ab/Program.cs pour sélectionner le moteur SH-4 et le nombre final de trames via le banc, puis créer les traces Debug et Release sur 300 images de Taxi 2.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les piles dominantes de l’interpréteur et comparer le chemin correspondant aux sources Flycast et nullDC.
+
+- [x] Nettoyer la trace dynarec Debug après Holly.
+  - [x] Supprimer les sorties post-holly-* et post-holly.* sous artifacts/dreamcast-arm7-ab après consignation des résultats.
+
+- [x] Isoler le coût des traces SSA en Debug.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.SsaRegisterAllocator.cs pour rendre les traces détaillées par opération activables à la compilation, en conservant le diagnostic d’allocation sous-optimale.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le résultat A/B Debug de Taxi 2, les cycles et les empreintes image et PCM, puis supprimer les sorties temporaires de cet essai et les journaux générés par Gemma.
+
+- [x] Vérifier la présentation WPF des trames OIT dans le bitmap.
+  - [x] Créer artifacts/dreamcast-arm7-ab/WpfOitBench.csproj avec les références App et SegaEmu, et artifacts/dreamcast-arm7-ab/WpfOitBench.cs pour produire des sorties OIT et standard avec le même lancement, puis comparer les pixels par la surface WPF réelle.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la portée et le résultat du contrôle WPF, puis supprimer le banc temporaire, ses sorties et les journaux de délégation.
+
+- [x] Vérifier l’OIT dans une fenêtre WPF avec le worker de RML.
+  - [x] Créer artifacts/dreamcast-arm7-ab/AsyncOit.csproj et AsyncOit.cs pour héberger la surface de RML dans une fenêtre, comparer la sortie asynchrone aux pixels SegaEmu et fermer les ressources dans finally.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le résultat, puis supprimer les fichiers et sorties du banc et les journaux de délégation.
+
+- [x] Isoler le coût de génération du code C# en Debug.
+  - [x] Créer les sorties artifacts/dreamcast-arm7-ab/jit-debug-standard et jit-debug-optimized depuis le même banc Debug, avec Optimize comme seule différence, puis mesurer Taxi 2 dans les mêmes conditions.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les FPS, cycles et empreintes, puis supprimer les sorties temporaires.
+
+- [x] Valider les choix WPF et OIT depuis la configuration RML.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs pour laisser le rendu PowerVR2 et OIT dans les réglages natifs SegaEmu et rétablir le sélecteur hôte WPF dans Affichage.
+  - [x] Créer un contrôle temporaire sous artifacts/dreamcast-arm7-ab pour enregistrer et relire le choix WPF et le champ SegaEmu OIT avec le stockage de profils RML.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats de la relecture et supprimer les sorties temporaires du contrôle.
+
+- [ ] Auditer les fichiers Dreamcast de SegaEmu et Chips.
+  - [ ] Modifier docs/tasks/emulation/segaemu.md avec les chemins exacts des corrections établies par comparaison avec Flycast, nullDC et reicast, couvrant la machine et les puces raccordées.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les mesures et contrôles de fidélité des corrections retenues. Prévoir les découpages dans les tâches correspondantes uniquement lorsqu’ils permettent une optimisation mesurable.
+
+- [x] Isoler les gains Debug de Chips.
+  - [x] Créer artifacts/dreamcast-arm7-ab/ChipsDebugAB.targets pour définir Optimize uniquement dans RetroMediaLab.Chips et créer les deux sorties Debug sous artifacts/dreamcast-arm7-ab.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats Taxi 2, les cycles et empreintes, puis supprimer les sorties expérimentales et le fichier targets.
+
+- [x] Ajouter la configuration DebugOptimized.
+  - [x] Créer Directory.Build.props avec Optimize, les PDB portables et le symbole DEBUG pour la seule configuration DebugOptimized.
+  - [x] Modifier RetroMediaLab.sln pour ajouter DebugOptimized et ses correspondances de projets pour Any CPU, x64 et x86.
+  - [x] Modifier scripts/local-building.cmd et scripts/local-building/build.ps1 pour accepter DebugOptimized et publier dans build/DebugOptimized.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec la vérification des trois configurations et les performances DebugOptimized constatées, puis supprimer les sorties temporaires des essais.
+
+- [x] Rendre les traces P4 détaillées activables à la compilation.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MemoryMappedRegisters.cs pour conditionner les traces ordinaires DEBUG au symbole SH4_P4_TRACE. Garder les diagnostics Trace et les accès aux registres.
+  - [x] Créer les sorties Debug avant et après sous artifacts/dreamcast-arm7-ab, mesurer Taxi 2 sur 720 images et comparer les cycles et empreintes vidéo et PCM.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les résultats puis supprimer les sorties et journaux temporaires.
+
+- [x] Contrôler les branches SIMD déjà présentes dans CheckBlock.
+  - [x] Créer la sortie Release artifacts/dreamcast-arm7-ab/checkblock-base à partir de PostHollyBench.csproj et comparer les exécutions natives de Taxi 2 avec les capacités normales, SSE2 et scalaire.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec le périmètre couvert, les cycles, empreintes et limites du contrôle puis supprimer les sorties temporaires.
+
+- [x] Éliminer les copies d’entrées pendant les parcours du scheduler SH-4.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Scheduler.cs pour lire les entrées par référence pendant la recherche de l’échéance et éviter les copies dans Tick sans conserver une référence au-delà d’un callback.
+  - [x] Créer les sorties A/B sous artifacts/dreamcast-arm7-ab et vérifier Taxi 2, les cycles et empreintes vidéo et PCM. Modifier docs/emulation/dreamcast-fps.md avec les résultats puis supprimer les sorties et journaux temporaires.
+
+- [x] Rétablir le scheduler après le comparatif.
+  - [x] Restaurer src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Scheduler.cs depuis la copie antérieure au candidat, car les débits des deux versions se recouvrent.
+
+- [x] Éviter l’intermédiaire RGB en sortie Vulkan Dreamcast.
+  - [x] Créer artifacts/dreamcast-arm7-ab/VulkanOutputBench.cs et VulkanOutputBench.csproj avec le choix Vulkan et OIT, puis construire la référence Release.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs pour produire directement le tableau XRGB à partir du tampon mappé dans le chemin temps réel et conserver la capture RGB existante.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs pour raccorder ce chemin aux deux moteurs Vulkan, standard et OIT.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec un contrôle Vulkan standard et OIT des images, cycles et PCM et supprimer les sorties temporaires.
+
+- [x] Éviter l’intermédiaire RGB en sortie OpenGL Dreamcast.
+  - [x] Créer artifacts/dreamcast-arm7-ab/GlOutputBench.cs et GlOutputBench.csproj avec le choix OIT et construire la référence Release.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrGl.cs et PvrGlesDraw.cs pour lire directement les pixels XRGB et conserver la capture RGB.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs pour raccorder OpenGL standard et OIT à la sortie directe.
+  - [x] Modifier docs/emulation/dreamcast-fps.md avec les mesures A/B, et supprimer le banc, ses sorties et les journaux de délégation.
+
+- [x] Restaurer le chemin OpenGL après la comparaison.
+  - [x] Restaurer src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrGl.cs et PvrGlesDraw.cs et retirer le seul raccordement OpenGL dans PvrDx11FrameOutput.cs et DreamcastVideoOutput.cs, en préservant Vulkan.

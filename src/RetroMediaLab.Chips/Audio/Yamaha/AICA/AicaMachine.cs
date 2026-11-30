@@ -1,9 +1,25 @@
 using System.IO;
+using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 public static class AicaMachine
 {
+    public static void ConfigureArm7(bool useDynarec)
+    {
+#if !ARM7_DYNAREC_NONE
+        Arm7Di.UseDynarec = useDynarec;
+#endif
+    }
+
+    public static void ConfigureDsp(bool enabled, bool useDynarec)
+    {
+        AicaConfiguration.DspEnabled = enabled;
+#if !AICA_DSP_DYNAREC_NONE
+        AicaDsp.UseDynarec = useDynarec;
+#endif
+    }
+
     public static void Init() => AicaInterface.Init();
     public static void Reset(bool hard) => AicaInterface.Reset(hard);
     public static void Term() => AicaInterface.Term();

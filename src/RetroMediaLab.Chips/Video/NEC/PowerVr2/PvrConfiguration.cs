@@ -9,7 +9,6 @@ internal enum PvrRenderType
     OpenGLOit = 3,
     Vulkan = 4,
     VulkanOit = 5,
-    DirectX9 = 1,
     DirectX11 = 2,
     DirectX11Oit = 6
 }

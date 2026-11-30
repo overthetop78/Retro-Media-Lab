@@ -403,11 +403,6 @@ internal static partial class PvrRenderer
                 Backend = PvrRuntime.CreateVulkanOitRenderer();
                 break;
 #endif
-#if PVR_USE_DX9
-            case PvrRenderType.DirectX9:
-                Backend = PvrRuntime.CreateDirectX9Renderer();
-                break;
-#endif
 #if PVR_USE_DX11
             case PvrRenderType.DirectX11:
                 Backend = PvrRuntime.CreateDirectX11Renderer();

@@ -1332,7 +1332,7 @@ internal static unsafe partial class PowerVr2Ta
     }
 
     private static bool IsDirectXRenderer() => PvrConfiguration.RendererType is
-        PvrRenderType.DirectX9 or PvrRenderType.DirectX11 or PvrRenderType.DirectX11Oit;
+        PvrRenderType.DirectX11 or PvrRenderType.DirectX11Oit;
 
     internal static void ParseReset()
     {

@@ -374,3 +374,174 @@ Même protocole Release, dynarec et Direct3D 11. Le banc commence par Sega Rally
 | Space Channel 5 | 118,40 | 133,73 | 141,37 |
 
 Le plantage de Sega Rally 2 a été localisé au bloc SH‑4 8C012510, sur une lecture relative au registre R15 alors nul. La reprise x64 rétablit le pointeur de contexte. Lors d’une exception MMU, le saut vers cette reprise intervient désormais après le retour du callback .NET. Les écarts de débit proviennent de deux séries distinctes. Ils ne mesurent pas le gain propre au correctif. [Captures et journaux de revalidation](../../artifacts/dreamcast-diagnostic/jeux-release-dynarec/revalidation/)
+
+## Références historiques pour la comparaison Dreamcast
+
+| Scénario Direct3D 11 | Fenêtre du banc SegaEmu | Dynarec Debug | Interpréteur Release |
+| --- | --- | ---: | ---: |
+| BIOS réel sans disque | 120 appels après 90 appels de chauffe | 104,92 FPS | 46,96 FPS |
+| BIOS réel avec Sonic Adventure monté | 120 appels après 90 appels de chauffe | 105,56 FPS | 45,64 FPS |
+| Sonic Adventure, démarrage, après correction FMOV | 600 appels après 90 appels de chauffe | 41,06 FPS | 80,67 FPS |
+| Sonic Adventure, essai prolongé | 1 800 derniers appels sur 18 000 | 57,90 FPS | 115,44 FPS |
+
+Ces mesures comptent les images publiées par le banc SegaEmu. La fenêtre courte mesure surtout le démarrage. L’essai prolongé démarre depuis une sauvegarde française en Debug et à froid en Release. Le relevé historique précis à 80 FPS en dynarec Debug reste à retrouver. Les mesures Taxi 2 sous RML ne permettent pas de qualifier une régression face à ces chiffres Sonic Adventure. La comparaison de versions doit reprendre le même BIOS, le même disque, la même scène, la même fenêtre, le même moteur vidéo et la même méthode de comptage.
+
+### Sélection des moteurs ARM7 et DSP AICA
+
+Le chemin normal AICA appelle `Arm7Di.Run(1)` et le générateur sonore appelle `AicaDsp.Step()`. Les symboles du projet Chips ne désactivent ni le dynarec ARM7 ni le dynarec DSP. Le choix interpréteur/dynarec du SH-4 ne constitue donc pas à lui seul un comparatif de ces deux moteurs audio.
+
+Dans la copie locale de Flycast, `core/build.h` définit `FEAT_AREC` et `FEAT_DSPREC` séparément. Le port C# lie les deux dans ses directives de compilation DSP : désactiver le dynarec ARM7 sélectionne aussi le DSP interprété. Pour mesurer leur contribution propre, il faudra isoler les deux sélections, conserver le même SH-4 et comparer la sortie PCM sur la même fenêtre. La lecture des points d’appel établit le raccordement, pas encore la fréquence d’exécution ni les gains.
+
+Les quatre combinaisons ARM7/DSP compilent en Release dans Chips avec zéro erreur après séparation des directives de compilation. Il s’agit d’une vérification de compilation du composant. La mesure en jeu et la comparaison PCM restent ouvertes.
+
+### Taxi 2 avec moteurs audio isolés
+
+Banc SegaEmu Windows x64 Release, SH-4 dynarec, Direct3D 11, BIOS réel, 90 appels de chauffe et 720 appels mesurés par passage. Le chronométrage couvre RunFrame. La comparaison a été exécutée dans l’ordre du tableau, puis dans l’ordre inverse. Chaque passage publie 720 images et 529 920 trames PCM.
+
+| ARM7 | DSP compilé dans Chips | FPS aller / retour | SHA-256 PCM (préfixe) |
+| --- | --- | ---: | --- |
+| Dynarec | Dynarec | 168,45 / 161,99 | B1AB94889EF0EC91 |
+| Interpréteur | Dynarec | 25,68 / 24,67 | D92A994371E25DA3 |
+| Dynarec | Interpréteur | 169,86 / 180,00 | B1AB94889EF0EC91 |
+| Interpréteur | Interpréteur | 24,63 / 25,71 | D92A994371E25DA3 |
+
+Les images sont identiques sur les huit passages (SHA-256 concaténé 499FED27AD952B13ADD2286EEBEC1C039C578CC73F7B512714798F19C4B08502). Le dynarec ARM7 fournit 6,56 fois le débit de l’interpréteur avec la même variante DSP, mais le PCM diverge. L’origine de cette divergence et le moteur fidèle restent à établir. Le DSP est désactivé dans le chemin SegaEmu testé. Aucun appelant ne renseigne AicaConfiguration.DspEnabled dans src, et AicaSoundGenerator ne fait avancer le DSP que sous cette garde. Les deux compilations DSP n’établissent donc aucun gain de son moteur.
+
+Flycast déclare `aica.DSPEnabled` à `false` par défaut dans `core/cfg/option.cpp`. La case « Enable DSP » dans `core/ui/settings_audio.cpp` commande la garde utilisée par le mixeur. SegaEmu reproduit donc la valeur par défaut. L’écart établi est l’absence de réglage dans son intégration. Les deux tests DSP existants dans DreamcastBootTests instancient directement DreamcastMachine, qui crée DreamcastAica. Le banc SegaEmu passe par ManagedCore et le générateur AICA porté. Pour mesurer le moteur utilisé en jeu, le banc doit donc activer le DSP et établir qu’un microprogramme non vide est exécuté.
+
+### Exécution du DSP dans SegaEmu
+
+DSP autorisé dans le banc, BIOS réel et 720 appels mesurés : le compteur du DSP reste inactif au démarrage de Taxi 2 et de Sonic Adventure. Une injection après les 90 appels de chauffe dans Taxi 2 fait avancer le compteur sur chacun des 720 appels, avec les deux variantes DSP. Le dynarec atteint 171,13 / 162,00 FPS et l’interpréteur 166,66 / 163,99 FPS. Les plages se recouvrent. Les images et 529 920 trames PCM sont identiques aux passages sans injection. Le microprogramme minimal démontre que SegaEmu exécute bien le recompilateur DSP AICA, mais il ne produit aucune différence audible dans ce montage. La fidélité audio demande un programme dont la sortie contribue effectivement au mixage.
+
+### Première comparaison de l’interpréteur ARM7
+
+Flycast et Chips donnent chacun 512 cycles ARM7 par échantillon et ajoutent six cycles de base avant le décodage. Les deux lisent l’opcode en RAM AICA avec le masque de cette RAM et dérivent le même index de dispatch. Le C++ choisit à la compilation si le corps lit l’opcode. Le C# passe un booléen par instruction au même corps pour la boucle interprétée et le repli dynarec. C’est un écart de structure vérifiable, sans lien établi avec le PCM ni avec l’ensemble de la différence de débit.
+
+La capture du PCM dès le démarrage de Taxi 2 localise le premier écart au 59e appel de RunFrame, à la trame stéréo 42 701 (index commençant à zéro), canal gauche. Le dynarec ARM7 produit 0 et l’interpréteur 15. Les octets précédents sont identiques et chacun produit 2 383 872 octets sur 810 appels. Le SH-4 reste en dynarec, le DSP désactivé et les 720 images mesurées ont la même empreinte. Ce point permet de réduire la fenêtre de trace ARM7/AICA. Il ne désigne pas encore le moteur fidèle.
+
+### Essai de lecture directe de l’opcode ARM7
+
+Taxi 2, ARM7 interprété, SH-4 dynarec, DSP désactivé, Direct3D 11 et Release. Sur 720 images, ordre référence, candidat, candidat, référence : 24,92 / 25,13 / 23,69 / 25,97 FPS. Les empreintes vidéo et PCM sont identiques dans les quatre passages. Le retrait du booléen n’apporte aucun gain mesuré et la variante n’est pas conservée. Une compilation des DLL de trace a coïncidé avec une partie de cette série. Elle limite la précision du comparatif. Gemma n’a pas fourni de patch exploitable pour cette variante.
+
+La trace avant le mixage localise le premier écart de PC ARM7 à l’échantillon AICA 2 430, dès l’activation de l’ARM7. Le dynarec est à 0x180, l’interpréteur à 0x158. À cet instant, l’empreinte des registres 0x0000–0x27ff reste identique. Elle diverge pour la première fois à l’échantillon AICA 35 576 et se rejoint à 35 577. Ces indices de trace AICA sont distincts des indices du PCM publié. La compilation par blocs de 32 opérations au maximum est commune au port et à Flycast. Il faut comparer le premier écart côté Flycast pour savoir si cette différence de progression est inhérente aux deux moteurs ou propre au port.
+
+### Référence Flycast ARM7 sur Taxi 2
+
+Le cœur libretro instrumenté, issu de Flycast 12a7f18, termine 120 appels avec le même GDI et le même BIOS. À son premier échantillon ARM7 actif (2 429), le PC vaut 0x180, comme dans SegaEmu dynarec à l’échantillon 2 430. Les deux suivants donnent 0x300 puis 0x400. Alignées avec ce décalage d’un échantillon, les empreintes des registres 0x0000–0x27ff correspondent jusqu’à la fin du relevé (43 000 échantillons), y compris au point où diverge l’interpréteur SegaEmu. L’état d’activation et le PC ne restent pas identiques sur toute la fenêtre. Le premier écart après alignement est à l’échantillon Flycast 2 432, où il exécute encore l’ARM7 alors que SegaEmu le désactive à l’échantillon 2 433.
+
+Les deux dynarecs ajoutent 512 cycles par échantillon, débitent le total au début du bloc, sortent avant le bloc suivant si le budget est épuisé et traitent le FIQ avant de reprendre le dispatch si le budget reste positif. Un bloc engagé peut finir après l’épuisement de la tranche. Le mixage intervient après le retour de l’ARM7 dans les deux sources. La valeur 0x180 à la première tranche correspond donc bien à l’amont compilé. Il reste à exécuter Flycast avec l’ARM7 interprété pour qualifier l’écart PCM entre les modes.
+
+### Flycast reproduit l’écart temporel entre les moteurs ARM7
+
+Flycast 12a7f18, même BIOS et même GDI, atteint 0x158 à la première tranche ARM7 en interpréteur et 0x180 en dynarec. Le premier écart des registres avant mixage se produit à l’échantillon Flycast 35 575 : 964F0F2A en interpréteur et 9567FDC5 en dynarec. Les empreintes se rejoignent au suivant. SegaEmu reproduit ces valeurs aux échantillons 35 576 et 35 577. Après alignement, les empreintes des registres 0x0000–0x27ff correspondent à Flycast dans chaque mode jusqu’à l’échantillon Flycast 42 999. Le PCM reste à comparer directement entre les deux émulateurs.
+
+### Vérification PCM directe sur Taxi 2
+
+Même BIOS et même GDI dans les deux émulateurs, SH-4 dynarec, DSP désactivé. Le PCM stéréo de Flycast 12a7f18 et de SegaEmu est identique octet pour octet après alignement d’une trame stéréo, pour chacun des deux moteurs ARM7. Fenêtres communes vérifiées : 123 671 trames en dynarec et 123 694 en interpréteur. Le premier signal non nul apparaît dans Flycast aux indices 42 700 (interpréteur) et 42 703 (dynarec), et dans SegaEmu aux indices 42 701 et 42 704. Sur les 123 668 trames communes après alignement de trois trames stéréo, Flycast produit des valeurs PCM identiques dans les deux modes. Le retard de trois échantillons, environ 68 µs à 44,1 kHz, reproduit l’écart entre les modes de la référence. Le décalage supplémentaire d’un échantillon propre à SegaEmu subsiste. La comparaison couvre le début de Taxi 2 avec DSP désactivé.
+
+Le choix ARM7 est désormais lu dans la configuration SegaEmu. Un seul build Release de Chips et SegaEmu a exécuté Taxi 2 avec chaque valeur du réglage, SH-4 dynarec inchangé. Les 720 images sont identiques. Le PCM de chaque mode correspond octet pour octet à sa référence compilée séparément (2 383 872 octets, 810 appels). Les deux passages donnent 145,85 FPS et 24,58 FPS. Ils valident le routage du réglage, sans établir un nouveau gain de performance.
+
+Avec un microprogramme qui multiplie MEMS[0] par 0,5 et route EFREG[0] uniquement à gauche, le même build SegaEmu Release donne 512 trames (8192, 0) pour chaque moteur DSP, contre 512 trames (0, 0) avec le DSP désactivé. Les deux moteurs ont un PCM identique sur ce signal. Cet essai confirme le routage et le mixage de ce microprogramme. Il ne mesure pas un gain de débit.
+
+Le catalogue SegaEmu expose les trois choix avec leurs valeurs par défaut et résout les libellés ARM7 et DSP AICA dans le catalogue commun du module. Un profil isolé a enregistré puis relu deux combinaisons indépendantes, directement dans machine.json et via le catalogue rechargé. Ce contrôle valide l’aller-retour par le service utilisé par RML. L’interaction dans la fenêtre RML reste à vérifier.
+
+### Profil Debug de Taxi 2
+
+Machine Dreamcast SegaEmu hors interface RML, BIOS réel, Direct3D 11, dynarecs SH-4 et ARM7, DSP désactivé. Après 90 appels de chauffe, les 720 images atteignent 24,21 FPS en Debug et 152,81 FPS en Release sous EventPipe, avec empreintes vidéo et PCM identiques. Les piles RunFrame couvrent 34,69 s en Debug. La trace des lectures Holly figure sur 13,62 s de ces piles, environ 39 %. TraceInternal.WriteLine, tous appelants confondus, figure sur 15,34 s. Ces temps sont inclusifs. Le profil Release retrouve notamment 0,55 s dans TryMapFrame et 0,38 s dans AicaUpdate. EventPipe ne désassemble pas le code natif généré ni le temps propre du GPU.
+
+### Gain Debug après mise en option des traces Holly
+
+Taxi 2, build Debug, Direct3D 11, SH-4 et ARM7 en dynarec, DSP désactivé. Même banc et même module SegaEmu. Seule la DLL Chips change. Les quatre passages non instrumentés alternent référence, candidat, candidat, référence, avec 90 appels de chauffe et 720 images mesurées. La référence donne 26,59 / 27,12 FPS, le candidat 43,12 / 43,30 FPS, soit 26,85 à 43,21 FPS en moyenne (+60,9 %). Chaque passage exécute 2 703 471 232 cycles SH-4 sur 810 appels. Les 720 images et les 2 383 872 octets de PCM ont les mêmes empreintes à chaque passage. Le journal détaillé reste disponible en définissant HOLLY_REGISTER_TRACE dans un build Debug de Chips.
+
+### Reprise du premier protocole Sonic Adventure
+
+Même GDI européen, amorçage HLE sans dc_boot.bin installé, Direct3D 11, 90 appels de chauffe puis 300 appels mesurés. Les quatre passages produisent 300 images et les dix contrôles sont multicolores.
+
+| Build | SH-4 | Relevé initial | Worktree actuel |
+| --- | --- | ---: | ---: |
+| Debug | Interpréteur | 7,23 FPS | 9,27 FPS |
+| Debug | Dynarec | 2,01 FPS | 48,07 FPS |
+| Release | Interpréteur | 86,57 FPS | 116,28 FPS |
+| Release | Dynarec | 21,22 FPS | 157,65 FPS |
+
+Le relevé initial en dynarec avait un défaut d’image et une progression différente. Le tableau compare les débits constatés sous le même protocole de mesure et ne mesure pas une accélération à charge émulée identique. En Debug, le dynarec actuel reste sous 60 FPS dans cette fenêtre, comme sur la fenêtre Taxi 2 mesurée séparément.
+
+### Démarrage OpenGL OIT et Vulkan OIT
+
+Les chemins hébergés utilisent les moteurs OIT du PowerVR2 existants. Taxi 2, BIOS réel, Release et dynarecs SH-4/ARM7 : 120 appels terminés, 30 images mesurées après chauffe. OpenGL OIT donne 176,90 FPS et Vulkan OIT 136,77 FPS. Les deux passages avancent de 401 372 608 cycles SH-4 et émettent le même PCM. Cette fenêtre courte valide l’initialisation et la publication d’images. Elle ne valide ni une scène à transparences complexes ni un gain face au mode standard. Le choix indépendant de l’OIT dans RML reste à raccorder.
+
+Le réglage OIT est séparé du choix Direct3D 11, OpenGL ou Vulkan dans la section Rendu. Dans le catalogue, une ancienne sélection Direct3D11Oit apparaît en Direct3D 11 avec OIT activé. Le banc Release Taxi 2 a terminé 120 appels et publié 30 nouvelles images après chauffe pour chacune des trois API avec OIT, ainsi que pour la configuration historique. L’empreinte des images de la configuration historique Direct3D11Oit et de Direct3D 11 avec OIT activé est identique.
+
+### Comparaison des sorties de blocs x64
+
+Flycast 12a7f18 revient au dispatch après chaque bloc SH-4 x64 et vérifie le compteur avant de traiter scheduler et interruptions. nullDC-v1 1611c3c réécrit certaines sorties x86 pour joindre leurs successeurs et rétablit les stubs lorsqu’un successeur est invalidé. Le port SegaEmu actuel dispose déjà d’un chemin de chaînage statique x64 sur les sorties prises en charge. Il vérifie les cycles et la MMU, puis peut sauter vers un successeur connu ou lire le FPCB. DiscardReferences retire le lien et repatche la sortie. Aucune absence de chaînage statique n’est établie dans le code actuel. Une extension aux autres sorties demanderait des mesures de couverture et une vérification de l’invalidation, des exceptions et des échéances.
+
+### Profil Debug après Holly
+
+Taxi 2, même banc et mêmes moteurs. Les 720 images mesurées sous EventPipe donnent 39,38 FPS et la séquence complète conserve 2 703 471 232 cycles. Sur 20,66 s de piles RunFrame, les coûts inclusifs identifiés comprennent WriteLine (1,97 s, tous appelants), la lecture vidéo D3D11 (1,66 s), les mises à jour scheduler/interruptions (1,53 s), la recherche des blocs manquants et leur compilation (1,36 s), et la tranche ARM7 (1,32 s, incluse dans le scheduler). BeginOperation de l’allocateur SSA représente 0,88 s, incluse dans le coût de compilation. Ces valeurs ne s’additionnent pas. Le temps restant dans la boucle x64 ne peut pas être attribué au code émis ou aux transitions natives avec cette trace seule.
+
+WPF reçoit une image déjà composée. WpfVideoSurface transforme et affiche cette image via WriteableBitmap. Le tri OIT des primitives translucides se fait en amont dans le renderer PowerVR2. Pour vérifier la combinaison avec WPF, il faut présenter les images d’un renderer OIT dans cette surface sans remplacer le choix du renderer de la puce.
+
+### Coût Debug du SH-4 interprété
+
+Taxi 2, BIOS réel, Direct3D 11, ARM7 en dynarec, 90 appels de chauffe et 300 appels mesurés sous EventPipe. L’interpréteur SH-4 donne 7,08 FPS en Debug et 86,68 FPS en Release. Les deux passages ont publié 252 images sur la fenêtre mesurée et exécuté 1 302 451 584 cycles sur les 390 appels. Images et PCM ont des empreintes identiques entre configurations.
+
+Sur 46,37 s échantillonnées dans la pile Debug de RunFrame, les méthodes les plus coûteuses en temps propre incluent l’accès à Registers (4,20 s), à Data (2,68 s), ReadNextOpcode (2,67 s), Sh4AddressSpace.Read (2,60 s), ExecuteOpcode (2,59 s), CountCycles (2,54 s) et l’accès à NativeAddress (1,84 s). RunDynarec de l’ARM7 totalise 7,40 s en temps propre sur cette même pile. Les accesseurs de contexte, le dispatch et le comptage des cycles du SH-4 constituent une piste distincte des sorties de blocs x64.
+
+Flycast 12a7f18 lit le mot d’instruction via IReadMem16 et appelle OpPtr[op] avec un pointeur de contexte natif. Le C# conserve ce dispatch indexé et passe par les propriétés de Sh4Context pour accéder aux données natives. nullDC 1611c3c utilise également IReadMem16 et OpPtr dans sa boucle x86, avec un budget par tranche et un décompte différent de celui de Flycast. Le profil ne justifie pas de transposer ce décompte dans SegaEmu.
+
+Sur le profil dynarec Debug après Holly, les plus gros appelants directs de WriteLine sont WriteP4Register (0,83 s) et les traces de l’allocateur SSA (0,97 s cumulée pour BeginOperation, WriteBackRegister, AllocateDestination et AllocateSource). L’ensemble des traces représente environ 9,5 % du temps inclusif RunFrame sur ce passage.
+
+### Traces détaillées SSA en Debug
+
+Taxi 2, BIOS réel, Direct3D 11, SH-4 et ARM7 en dynarec, 90 appels de chauffe puis 720 images. Ordre A/B/B/A. Référence : 42,31 et 43,16 FPS. Traces détaillées désactivées : 43,98 et 44,24 FPS. La moyenne passe de 42,73 à 44,11 FPS (+3,2 %). Les quatre passages exécutent 2 703 471 232 cycles, publient les mêmes 720 images et produisent le même PCM. Le diagnostic d’allocation sous-optimale reste actif en Debug. Le symbole SH4_SSA_TRACE réactive les traces détaillées dans cette configuration.
+
+### Présentation WPF des images PowerVR2 avec OIT
+
+Taxi 2, BIOS réel, Release, SH-4 et ARM7 en dynarec. Deux passages indépendants de 900 appels ont transmis à la surface WpfVideoSurface de RML les images Direct3D 11 standard et OIT aux appels 300, 600 et 900. Dans les six contrôles, le WriteableBitmap WPF de 640 × 480 reproduit exactement les octets BGRA de la trame SegaEmu. Avec et sans OIT, les images diffèrent à l’appel 300 et coïncident aux appels 600 et 900. Ce test valide le transfert jusqu’au bitmap WPF à taille native. Il utilise la présentation synchrone et ne couvre ni la fenêtre RML complète, ni la présentation asynchrone, ni une comparaison visuelle avec Flycast.
+
+### Présentation WPF asynchrone en fenêtre
+
+Taxi 2, Release, Direct3D 11 standard puis OIT, 900 appels par mode. La vraie surface WPF de RML, hébergée dans une fenêtre avec Application.Current actif, a présenté les six trames contrôlées. Aux appels 300, 600 et 900, les bitmaps 640 × 480 correspondent octet pour octet aux trames SegaEmu et aux empreintes de l’essai synchrone. La différence entre standard et OIT au premier point est préservée. Les deux processus sont sortis avec le code 0. Le parcours dans les menus et le redémarrage depuis un profil enregistré restent à vérifier.
+
+### Optimisation du code C# dans le build Debug
+
+Taxi 2, BIOS réel, Direct3D 11, ARM7 en dynarec. Deux builds du même code en Debug, avec Optimize comme seule différence. Sur 720 images en dynarec SH-4, ordre A/B/B/A, le build standard donne 42,70 et 43,54 FPS, le build avec Optimize donne 125,68 et 130,54 FPS, soit 43,12 à 128,11 FPS en moyenne. Sur 390 appels en interpréteur SH-4, dont 90 de chauffe, le débit des 252 images passe de 8,23 à 69,00 FPS. À moteur SH-4 identique, cycles et empreintes vidéo et PCM sont identiques. Cette expérience mesure l'effet global du réglage compilateur. Aucun réglage de build du dépôt n’a été modifié.
+
+### Sélection et persistance de WPF avec OIT dans RML
+
+La page Vidéo masquait le sélecteur de présentation hôte lorsqu’un module exposait un champ dans la section Renderer. Les champs PowerVR2 et OIT de SegaEmu restent dans les réglages natifs de la page Vidéo, et le sélecteur hôte est disponible séparément. Le contrôle Release a enregistré WPF, Vulkan et OIT activé via EmulationModuleConfigurationSession et SegaEmulationModule dans un dossier isolé. Une nouvelle instance des deux stockages a rechargé les trois valeurs. Réappliquer WPF conserve Vulkan et OIT. Ce contrôle couvre les services réellement utilisés par la page et la condition de visibilité dans son code, sans automatisation des clics.
+
+### Optimisation Debug limitée à Chips
+
+Même code, Taxi 2 et Direct3D 11. MSBuild confirme Optimize=true pour Chips et false pour SegaEmu dans le candidat. En dynarec SH-4, 720 images, l’alternance A/B/B/A donne 42,74 / 130,20 / 141,13 / 43,24 FPS. En interpréteur SH-4, 252 images, le débit passe de 8,38 à 71,86 FPS. Cycles, empreintes vidéo et PCM sont identiques pour les passages comparables. Le gain principal est donc déjà obtenu quand seul Chips est compilé avec optimisation.
+
+### Configuration DebugOptimized
+
+DebugOptimized est disponible dans la solution et via scripts/local-building.cmd. MSBuild active Optimize, DEBUG, les assertions et les PDB portables dans cette configuration. Debug conserve les optimisations désactivées, Release conserve ses réglages habituels. La publication DebugOptimized de RML avec Sega et Example a réussi. Le banc SegaEmu en DebugOptimized donne 122,22 FPS en dynarec (720 images) et 68,01 FPS en interpréteur (252 images) sur Taxi 2. Pour chaque moteur, les cycles et les empreintes vidéo et PCM correspondent aux références Debug mesurées précédemment. Ces débits mesurent le banc SegaEmu et non la présentation dans la fenêtre complète.
+
+### Traces des registres P4
+
+Flycast sh4_mmr.cpp utilise DEBUG_LOG avec un seuil de compilation qui peut éliminer le formatage. SegaEmu conditionne les neuf traces ordinaires P4 au symbole SH4_P4_TRACE dans les builds avec DEBUG. Les diagnostics Trace des accès anormaux et la logique des registres restent en place.
+
+Taxi 2, BIOS réel, Direct3D 11, Debug standard, SH-4 et ARM7 en dynarec. L’alternance A/B/B/A sur 720 images donne 41,63 / 42,85 / 42,88 / 40,62 FPS, soit 41,12 à 42,86 FPS (+4,2 %). Les quatre passages exécutent 2 703 471 232 cycles et ont les mêmes empreintes vidéo et PCM.
+
+### Vérification des blocs recompilés x64
+
+Flycast 12a7f18 compare le code invité par mots de 2, 4 ou 8 octets. SegaEmu sélectionne déjà AVX-512F, AVX2, SSE2 ou le chemin scalaire à la compilation du bloc. Les lectures SIMD nécessitent un pointeur couvrant la plage entière, puis les octets restants passent au chemin scalaire. La comparaison d’adresse virtuelle sous MMU précède ce choix.
+
+Taxi 2, Release, Direct3D 11, 720 images : 141,91 FPS avec les capacités normales, 138,67 FPS avec DOTNET_EnableAVX=0 et 145,35 FPS avec DOTNET_EnableAVX=0 et DOTNET_EnableSSE2=0. Les trois essais donnent 2 703 471 232 cycles et les mêmes empreintes vidéo et PCM. Les variables affectent aussi le JIT et les autres chemins utilisant les intrinsics. Ce contrôle n’isole donc pas le débit de CheckBlock, ne prouve pas que les trois branches ont été empruntées et ne couvre pas AVX-512 sur cet hôte. Aucun changement de l’émetteur sur la base de ces mesures.
+
+### Parcours des échéances du scheduler SH-4
+
+Flycast 12a7f18 balaie les emplacements dans l’ordre, les callbacks peuvent reprogrammer des événements, puis le scheduler recalcule la prochaine échéance. Le candidat C# lit seulement End dans les parcours au lieu de transmettre Entry par valeur, sans changer cet ordre. Taxi 2 en DebugOptimized, Direct3D 11, deux dynarecs, 720 images : référence 135,97 et 144,51 FPS, candidat 157,90 et 141,42 FPS. Les cycles et empreintes vidéo et PCM sont identiques. Les débits se recouvrent. Le code antérieur a été rétabli.
+
+### Sortie XRGB directe de Vulkan
+
+SegaEmu utilisait la capture RGB de Vulkan puis recréait un tableau XRGB. Le chemin temps réel convertit maintenant directement le tampon Vulkan mappé en XRGB opaque, pour le rendu standard et OIT. Le format de la cible, le rendu du quad, la synchronisation GPU et la présentation de la chaîne Vulkan suivent le même chemin. La capture RGB reste disponible.
+
+Taxi 2, dynarec Release, 90 appels de chauffe et 720 images, alternance A/B/B/A par mode. Vulkan standard passe de 120,36 à 125,10 FPS (+3,9 %), avec un recouvrement entre répétitions. Vulkan OIT passe de 129,49 à 140,31 FPS (+8,4 %), les deux passages candidats dépassant les deux références. Dans chaque mode, les quatre passages produisent les mêmes 720 images, le même PCM et 2 703 471 232 cycles SH-4. Les dimensions utilisent la même logique de calcul et n’ont pas été relevées séparément dans le banc.
+
+### Essai de sortie XRGB directe OpenGL
+
+Taxi 2, dynarec Release, 720 images, ordre A/B/B/A pour chaque moteur. OpenGL standard passe de 150,93 à 143,58 FPS en moyenne. OpenGL OIT passe de 155,03 à 142,94 FPS. Cycles, pixels et PCM concordent entre référence et candidat pour chaque mode. La lecture BGRA directe a été retirée après ce comparatif. Vulkan conserve sa sortie XRGB directe.

@@ -1,9 +1,8 @@
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-#if AICA_DSP_DYNAREC_NONE || ARM7_DYNAREC_NONE
 internal static unsafe partial class AicaDsp
 {
-    private static void RunStep()
+    private static void RunInterpreterStep()
     {
         var state = (DspState*)StateAddress;
         if (state->Stopped)
@@ -175,4 +174,3 @@ internal static unsafe partial class AicaDsp
             state->MDEC_CT = state->RBL + 1;
     }
 }
-#endif

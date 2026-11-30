@@ -1,5 +1,4 @@
 using RetroMediaLab.Chips.Dreamcast;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D9;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
@@ -8,9 +7,10 @@ public enum PvrFrameBackend
 {
     Direct3D11,
     Direct3D11Oit,
-    Direct3D9,
-    OpenGl,
-    Vulkan,
+    OpenGl = 3,
+    Vulkan = 4,
+    OpenGlOit = 5,
+    VulkanOit = 6,
 }
 
 public sealed class PvrDx11FrameOutput : IDisposable
@@ -28,9 +28,10 @@ public sealed class PvrDx11FrameOutput : IDisposable
             throw new InvalidOperationException("The renderer is already initialized.");
         if (!Enum.IsDefined(backend))
             throw new ArgumentOutOfRangeException(nameof(backend));
-        if (window == 0 && backend is PvrFrameBackend.Direct3D9 or PvrFrameBackend.OpenGl or PvrFrameBackend.Vulkan)
+        bool openGl = backend is PvrFrameBackend.OpenGl or PvrFrameBackend.OpenGlOit;
+        if (window == 0 && (openGl || backend is PvrFrameBackend.Vulkan or PvrFrameBackend.VulkanOit))
             throw new ArgumentException("The selected renderer requires a host window.", nameof(window));
-        if (backend == PvrFrameBackend.OpenGl)
+        if (openGl)
             ArgumentNullException.ThrowIfNull(getOpenGlProcAddress);
 
         bool ready = false;
@@ -47,20 +48,21 @@ public sealed class PvrDx11FrameOutput : IDisposable
                     PvrDx11Context.Create(window);
                     PvrRenderer.Backend = oit ? PvrDx11OitRenderer.Create() : PvrDx11Renderer.Create();
                     break;
-                case PvrFrameBackend.Direct3D9:
-                    PvrConfiguration.RendererType = PvrRenderType.DirectX9;
-                    PvrDx9Context.Create(window, 0);
-                    PvrRenderer.Backend = PvrDx9Renderer.Create();
-                    break;
                 case PvrFrameBackend.OpenGl:
-                    PvrConfiguration.RendererType = PvrRenderType.OpenGL;
+                case PvrFrameBackend.OpenGlOit:
+                    bool glOit = backend == PvrFrameBackend.OpenGlOit;
+                    PvrConfiguration.RendererType = glOit ? PvrRenderType.OpenGLOit : PvrRenderType.OpenGL;
                     _ = new PvrGlGraphicsContext(window, 0, getOpenGlProcAddress!, static () => { }, static _ => { });
-                    PvrRenderer.Backend = PvrGles.CreateRenderer();
+                    PvrRenderer.Backend = glOit ? PvrGl4.CreateRenderer() : PvrGles.CreateRenderer();
                     break;
                 case PvrFrameBackend.Vulkan:
-                    PvrConfiguration.RendererType = PvrRenderType.Vulkan;
+                case PvrFrameBackend.VulkanOit:
+                    bool vkOit = backend == PvrFrameBackend.VulkanOit;
+                    PvrConfiguration.RendererType = vkOit ? PvrRenderType.VulkanOit : PvrRenderType.Vulkan;
                     PvrVulkanContext.Create(window, 0);
-                    PvrRenderer.Backend = PvrVulkanRenderer.Create();
+                    if (vkOit && !PvrVulkanContext.Instance.HasPerPixel)
+                        throw new PvrRendererException("Vulkan OIT requires fragment stores and atomic operations.");
+                    PvrRenderer.Backend = vkOit ? PvrVulkanOitRenderer.Create() : PvrVulkanRenderer.Create();
                     break;
             }
             if (!PvrRenderer.Init())
@@ -79,13 +81,37 @@ public sealed class PvrDx11FrameOutput : IDisposable
     {
         width = 0;
         height = 0;
-        return _initialized && PvrRenderer.Backend?.GetLastFrame(rgb, ref width, ref height) == true;
+        if (!_initialized)
+            return false;
+
+        var renderer = PvrRenderer.Backend;
+        try
+        {
+            return renderer?.GetLastFrame(rgb, ref width, ref height) == true;
+        }
+        finally
+        {
+            if (renderer is PvrVulkanRenderer)
+                PvrVulkanContext.Instance.Present();
+        }
     }
 
     public byte[]? ReadVideoFrame(out int width, out int height)
     {
         if (_initialized && PvrRenderer.Backend is PvrDx11Renderer renderer)
             return renderer.ReadVideoFrame(out width, out height);
+        if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
+        {
+            var context = PvrVulkanContext.Instance;
+            try
+            {
+                return context.ReadVideoFrame(out width, out height);
+            }
+            finally
+            {
+                context.Present();
+            }
+        }
         width = 0;
         height = 0;
         return null;

@@ -32,8 +32,8 @@ internal static class CoreSettingsFunctions
             option.Name, option.NumericRange is null ? EmulationSettingsEditor.Selection : EmulationSettingsEditor.Slider,
             configuration.Options?.GetValueOrDefault(option.Key) ?? option.DefaultValue,
             AvailableValues(option, configuration.Model).Select(value => new EmulationSettingsChoice(value.Value,
-                value.Label.StartsWith(CoreSettingsConstants.OptionResourcePrefix, StringComparison.Ordinal) ? value.Label : string.Empty,
-                value.Label.StartsWith(CoreSettingsConstants.OptionResourcePrefix, StringComparison.Ordinal) ? null : value.Label)).ToArray(),
+                IsChoiceResource(value.Label) ? value.Label : string.Empty,
+                IsChoiceResource(value.Label) ? null : value.Label)).ToArray(),
             IsVisible: showAdvancedAudio || option.Tab != EmulationMachineTab.Audio
                 || !option.Key.Contains("_channel_", StringComparison.Ordinal) || !option.Key.EndsWith("_volume", StringComparison.Ordinal),
             ExplanationResourceKey: option.Description,
@@ -44,6 +44,10 @@ internal static class CoreSettingsFunctions
             CoreSettingsConstants.Sections[group.Key].Title, group.ToArray(),
             CoreSettingsConstants.Sections[group.Key].Icon, CoreSettingsConstants.OptionsColumnCount)).ToArray();
     }
+
+    private static bool IsChoiceResource(string label) =>
+        label.StartsWith(CoreSettingsConstants.OptionResourcePrefix, StringComparison.Ordinal)
+        || label.StartsWith("Emulation.Value.", StringComparison.Ordinal);
 
     private static IEnumerable<CoreOptionValue> AvailableValues(CoreOption option, string machineId) => option.Values.Where(value => value.MachineIds is null || value.MachineIds.Contains(machineId));
 

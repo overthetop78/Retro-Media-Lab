@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Debug', 'Release')]
+    [ValidateSet('Debug', 'DebugOptimized', 'Release')]
     [string]$Configuration,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version,
@@ -92,7 +92,7 @@ function New-RetroMediaLabBuild {
         })
         if ($stillRunning.Count -gt 0) {
             $identifiers = $stillRunning.Id -join ', '
-            throw "Retro Media Lab Debug is still running (PID: $identifiers). Close it before rebuilding."
+            throw "Retro Media Lab $BuildConfiguration is still running (PID: $identifiers). Close it before rebuilding."
         }
     }
 

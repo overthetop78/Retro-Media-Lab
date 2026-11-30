@@ -107,8 +107,9 @@ internal sealed partial class EmulationModuleSettingsSection
     private UIElement BuildVideoSettingsTab(EmulationMachineSettings settings)
     {
         var videoBlocks = settings.Blocks.Where(block => block.Tab == EmulationMachineTab.Video && block.IsVisible).ToArray();
-        var moduleRenderer = videoBlocks.SelectMany(block => block.Fields)
-            .FirstOrDefault(field => field.IsVisible && field.VideoSection == EmulationVideoSettingsSection.Renderer);
+        var moduleRendererFields = videoBlocks.SelectMany(block => block.Fields)
+            .Where(field => field.IsVisible && field.VideoSection == EmulationVideoSettingsSection.Renderer)
+            .ToArray();
         var hardware = settings.Blocks.Where(block => block.IsVisible)
             .SelectMany(block => block.Fields).Where(field => field.IsVisible && EmulationVideoConfigurationFunctions.IsVideoHardwareField(field))
             .ToArray();
@@ -122,9 +123,12 @@ internal sealed partial class EmulationModuleSettingsSection
             .FirstOrDefault(field => field.LabelResourceKey == "Emulation.Core.Emulator")?.Value
             ?? _emulatorManagement?.SelectedEmulatorName;
         var profile = _session.GetVideoProfile(_configuration.Id);
-        var rendererChoice = moduleRenderer is null
-            ? CreateHostRendererChoice(profile)
-            : EmulationSettingsLayout.VideoSettingsChoice(CreateVideoSettingsField(moduleRenderer));
+        FrameworkElement rendererChoice = moduleRendererFields.Length switch
+        {
+            0 => CreateHostRendererChoice(profile),
+            1 => EmulationSettingsLayout.VideoSettingsChoice(CreateVideoSettingsField(moduleRendererFields[0])),
+            _ => EmulationSettingsLayout.VideoSettingsFields(1, moduleRendererFields.Select(CreateVideoSettingsField).ToArray())
+        };
         _videoProcessing.SetConfiguration(profile.Processing,
             hardware.Length == 0 ? null : EmulationSettingsLayout.VideoSettingsFields(1, hardware.Select(CreateVideoSettingsField).ToArray()),
             rendererChoice, nativeSettings.Children.Count == 0 ? null : nativeSettings, emulatorName);

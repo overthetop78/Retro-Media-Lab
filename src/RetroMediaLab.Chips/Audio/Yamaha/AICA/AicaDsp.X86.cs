@@ -8,7 +8,7 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using static X64Register;
 using static X64Width;
 
-#if !AICA_DSP_DYNAREC_NONE && !ARM7_DYNAREC_NONE
+#if !AICA_DSP_DYNAREC_NONE
 internal static unsafe partial class AicaDsp
 {
     private const uint X86CodeBufferSize = 32 * 1024;

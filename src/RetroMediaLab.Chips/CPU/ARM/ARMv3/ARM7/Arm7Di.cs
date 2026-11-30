@@ -60,7 +60,10 @@ internal static unsafe partial class Arm7Di
         }
     }
 
-#if ARM7_DYNAREC_NONE
+#if !ARM7_DYNAREC_NONE
+    internal static bool UseDynarec { get; set; } = true;
+#endif
+
     private static void RunInterpreter(uint cycleCount)
     {
         if (!Enabled)
@@ -79,18 +82,31 @@ internal static unsafe partial class Arm7Di
 
     internal static void AvoidRaceCondition()
     {
+#if !ARM7_DYNAREC_NONE
+        if (UseDynarec)
+        {
+            AvoidDynarecRaceCondition();
+            return;
+        }
+#endif
         Arm7ClockTicks = Math.Min(Arm7ClockTicks, -50);
     }
 
     internal static void Run(uint samples)
     {
+#if !ARM7_DYNAREC_NONE
+        if (UseDynarec)
+        {
+            RunDynarec(samples);
+            return;
+        }
+#endif
         for (uint i = 0; i < samples; i++)
         {
             RunInterpreter(ArmCyclesPerSample);
             AicaInterface.TimeStep();
         }
     }
-#endif
 
     internal static void Init()
     {

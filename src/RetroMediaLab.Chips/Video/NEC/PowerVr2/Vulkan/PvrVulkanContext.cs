@@ -1075,8 +1075,20 @@ internal sealed unsafe partial class PvrVulkanContext
         }
     }
 
-    internal bool GetLastFrame(List<byte> data, ref int width, ref int height)
+    internal bool GetLastFrame(List<byte> data, ref int width, ref int height) =>
+        ReadLastFrame(data, ref width, ref height, out _);
+
+    internal byte[]? ReadVideoFrame(out int width, out int height)
     {
+        width = 0;
+        height = 0;
+        ReadLastFrame(null, ref width, ref height, out byte[]? frame);
+        return frame;
+    }
+
+    private bool ReadLastFrame(List<byte>? data, ref int width, ref int height, out byte[]? frame)
+    {
+        frame = null;
         if (_lastFrameView.Handle == 0)
             return false;
         if (width != 0)
@@ -1171,6 +1183,20 @@ internal sealed unsafe partial class PvrVulkanContext
         byte* pixels = (byte*)staging.MapMemory();
         try
         {
+            if (data is null)
+            {
+                int sourceStride = nativeRgb8 ? 3 : 4;
+                frame = GC.AllocateUninitializedArray<byte>(checked(width * height * 4));
+                for (int destination = 0; destination < frame.Length; destination += 4, pixels += sourceStride)
+                {
+                    frame[destination] = pixels[2];
+                    frame[destination + 1] = pixels[1];
+                    frame[destination + 2] = pixels[0];
+                    frame[destination + 3] = 255;
+                }
+                return true;
+            }
+
             data.Clear();
             if (nativeRgb8)
             {

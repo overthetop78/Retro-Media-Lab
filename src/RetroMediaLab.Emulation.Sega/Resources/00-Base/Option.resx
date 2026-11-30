@@ -4,6 +4,9 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Emulation.Option.segaemu.DreamcastArm7"><value>ARM7</value></data>
+  <data name="Emulation.Option.segaemu.DreamcastAicaDsp"><value>DSP AICA</value></data>
+  <data name="Emulation.Option.segaemu.DreamcastOit"><value>OIT</value></data>
   <data name="Emulation.Sega.MasterSystem.Variant.SmsI"><value>Master System I</value></data>
   <data name="Emulation.Sega.MasterSystem.Variant.SmsII"><value>Master System II</value></data>
   <data name="Emulation.Sega.MegaDrive.Model.ModelI"><value>Mega Drive I</value></data>

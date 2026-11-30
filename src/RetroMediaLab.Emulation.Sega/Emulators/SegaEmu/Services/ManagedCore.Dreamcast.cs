@@ -177,6 +177,10 @@ internal sealed partial class ManagedCore
             DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory);
             bool useDynarec = DreamcastUseDynarec && GetOption(OptionConstants.DreamcastCpu) != OptionConstants.Interpreter;
             DreamcastOptions.DynarecEnabled.Configure(useDynarec);
+            AicaMachine.ConfigureArm7(GetOption(OptionConstants.DreamcastArm7) != OptionConstants.Interpreter);
+            string dspMode = GetOption(OptionConstants.DreamcastDsp);
+            AicaMachine.ConfigureDsp(dspMode is OptionConstants.Interpreter or OptionConstants.Dynarec,
+                dspMode == OptionConstants.Dynarec);
             DreamcastOptions.ThreadedRendering.Configure(false);
             DreamcastOptions.VblankPacing.Configure(true);
             DreamcastHost.RequestShutdown = _lifetime.Cancel;
@@ -195,6 +199,22 @@ internal sealed partial class ManagedCore
             if (!Enum.TryParse(GetOption(OptionConstants.DreamcastRenderer), out PvrFrameBackend renderer)
                 || !Enum.IsDefined(renderer))
                 renderer = PvrFrameBackend.Direct3D11;
+            if (GetOption(OptionConstants.DreamcastOit) == EmulationSettingConstants.Enabled)
+                renderer = renderer switch
+                {
+                    PvrFrameBackend.Direct3D11 => PvrFrameBackend.Direct3D11Oit,
+                    PvrFrameBackend.OpenGl => PvrFrameBackend.OpenGlOit,
+                    PvrFrameBackend.Vulkan => PvrFrameBackend.VulkanOit,
+                    _ => renderer
+                };
+            else if (_configuration?.Options?.GetValueOrDefault(OptionConstants.DreamcastOitKey) == EmulationSettingConstants.Disabled)
+                renderer = renderer switch
+                {
+                    PvrFrameBackend.Direct3D11Oit => PvrFrameBackend.Direct3D11,
+                    PvrFrameBackend.OpenGlOit => PvrFrameBackend.OpenGl,
+                    PvrFrameBackend.VulkanOit => PvrFrameBackend.Vulkan,
+                    _ => renderer
+                };
             _dreamcastVideo.Initialize(renderer);
             _dreamcast.Start();
             ready = true;
@@ -259,6 +279,8 @@ internal sealed partial class ManagedCore
                 DreamcastDiscDrive.PrecacheEnabled = null;
                 DreamcastHost.RequestShutdown = null;
                 AicaAudioOutput.Bind(null);
+                AicaMachine.ConfigureArm7(true);
+                AicaMachine.ConfigureDsp(false, true);
                 Sh4Machine.BindContent(null);
                 MapleMachine.BindInputRefresh(null);
                 MapleMachine.BindHostedPeripherals(null);

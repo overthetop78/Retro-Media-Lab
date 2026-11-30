@@ -7,6 +7,9 @@ using static Sh4ShilOperation;
 
 internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorPairs = false)
 {
+    [Conditional("SH4_SSA_TRACE")]
+    private static void TraceAllocation(string message) => Debug.WriteLine(message);
+
     private Sh4RuntimeBlockInfo _block = null!;
     private readonly LinkedList<int> _hostGeneralRegisters = new();
     private readonly LinkedList<int> _hostFloatRegisters = new();
@@ -79,7 +82,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
             AllocateDestination(opcode.Destination);
             AllocateDestination(opcode.Destination2);
         }
-        Debug.WriteLine($"{_block.VirtualAddress + (uint)opcode.GuestOffset:x8}  {opcode.Disassemble()} gregs {_hostGeneralRegisters.Count} fregs {_hostFloatRegisters.Count}");
+        TraceAllocation($"{_block.VirtualAddress + (uint)opcode.GuestOffset:x8}  {opcode.Disassemble()} gregs {_hostGeneralRegisters.Count} fregs {_hostFloatRegisters.Count}");
     }
 
     private void FlushVector(Sh4ShilParameter parameter, bool hard)
@@ -203,12 +206,12 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
         {
             if (IsFloat(register))
             {
-                Debug.WriteLine($"WB {Sh4Shil.RegisterName(register)}.{allocation.Version} <- xmm{allocation.HostRegister}");
+                TraceAllocation($"WB {Sh4Shil.RegisterName(register)}.{allocation.Version} <- xmm{allocation.HostRegister}");
                 WriteBackFloat(register, allocation.HostRegister);
             }
             else
             {
-                Debug.WriteLine($"WB {Sh4Shil.RegisterName(register)}.{allocation.Version} <- {(char)('a' + allocation.HostRegister)}x");
+                TraceAllocation($"WB {Sh4Shil.RegisterName(register)}.{allocation.Version} <- {(char)('a' + allocation.HostRegister)}x");
                 WriteBack(register, allocation.HostRegister);
             }
         }
@@ -272,12 +275,12 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
             {
                 if (IsFloat(register))
                 {
-                    Debug.WriteLine($"PL {Sh4Shil.RegisterName(register)}.{version} -> xmm{hostRegister}");
+                    TraceAllocation($"PL {Sh4Shil.RegisterName(register)}.{version} -> xmm{hostRegister}");
                     PreloadFloat(register, hostRegister);
                 }
                 else
                 {
-                    Debug.WriteLine($"PL {Sh4Shil.RegisterName(register)}.{version} -> {(char)('a' + hostRegister)}x");
+                    TraceAllocation($"PL {Sh4Shil.RegisterName(register)}.{version} -> {(char)('a' + hostRegister)}x");
                     Preload(register, hostRegister);
                 }
             }
@@ -321,9 +324,9 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
                 bool writeBack = NeedsWriteBack(register, version);
                 _allocations[register] = new Allocation(hostRegister, version, writeBack, dirty: true);
                 if (parameter.IsInteger32)
-                    Debug.WriteLine($"   {Sh4Shil.RegisterName(register)}.{version} -> {(char)('a' + hostRegister)}x {(writeBack ? "(wb)" : "")}");
+                    TraceAllocation($"   {Sh4Shil.RegisterName(register)}.{version} -> {(char)('a' + hostRegister)}x {(writeBack ? "(wb)" : "")}");
                 else
-                    Debug.WriteLine($"   {Sh4Shil.RegisterName(register)}.{version} -> xmm{hostRegister} {(writeBack ? "(wb)" : "")}");
+                    TraceAllocation($"   {Sh4Shil.RegisterName(register)}.{version} -> xmm{hostRegister} {(writeBack ? "(wb)" : "")}");
             }
             else
             {
@@ -437,7 +440,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
             if (next.Source1.IsInteger32 && _hostGeneralRegisters.Count != 0
                 || next.Source1.IsFloat32 && _hostFloatRegisters.Count != 0)
             {
-                Debug.WriteLine($"Early loading (+{earlyIndex - currentIndex}) rs1: {Sh4Shil.RegisterName(next.Source1.Register)}");
+                TraceAllocation($"Early loading (+{earlyIndex - currentIndex}) rs1: {Sh4Shil.RegisterName(next.Source1.Register)}");
                 AllocateSource(next.Source1);
             }
         }
@@ -447,7 +450,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
             if (next.Source2.IsInteger32 && _hostGeneralRegisters.Count != 0
                 || next.Source2.IsFloat32 && _hostFloatRegisters.Count != 0)
             {
-                Debug.WriteLine($"Early loading (+{earlyIndex - currentIndex}) rs2: {Sh4Shil.RegisterName(next.Source1.Register)}");
+                TraceAllocation($"Early loading (+{earlyIndex - currentIndex}) rs2: {Sh4Shil.RegisterName(next.Source1.Register)}");
                 AllocateSource(next.Source2);
             }
         }
@@ -457,7 +460,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
             if (next.Source3.IsInteger32 && _hostGeneralRegisters.Count != 0
                 || next.Source3.IsFloat32 && _hostFloatRegisters.Count != 0)
             {
-                Debug.WriteLine($"Early loading (+{earlyIndex - currentIndex}) rs3: {Sh4Shil.RegisterName(next.Source1.Register)}");
+                TraceAllocation($"Early loading (+{earlyIndex - currentIndex}) rs3: {Sh4Shil.RegisterName(next.Source1.Register)}");
                 AllocateSource(next.Source3);
             }
         }

@@ -8,7 +8,15 @@ internal static class OptionConstants
 {
     internal const string DreamcastRenderer = "dreamcast_renderer";
     internal const string DreamcastRendererKey = OptionPrefix + DreamcastRenderer;
+    internal const string DreamcastOit = "dreamcast_oit";
+    internal const string DreamcastOitKey = OptionPrefix + DreamcastOit;
+    private const string DreamcastOitLabel = "Emulation.Option.segaemu.DreamcastOit";
     internal const string DreamcastCpu = "dreamcast_cpu";
+    internal const string DreamcastArm7 = "dreamcast_arm7";
+    private const string Arm7Label = "Emulation.Option.segaemu.DreamcastArm7";
+    internal const string DreamcastDsp = "dreamcast_dsp";
+    private const string AicaDspLabel = "Emulation.Option.segaemu.DreamcastAicaDsp";
+    private const string DisabledResource = "Emulation.Value.Disabled";
     internal const string Interpreter = "interpreter";
     internal const string Dynarec = "dynarec";
     internal const string EmulateBba = "emulate_bba";
@@ -86,8 +94,6 @@ internal static class OptionConstants
     private const string DynarecLabel = "Dynarec";
     private const string RenderingResource = "Emulation.Video.Settings.Rendering";
     private const string Direct3D11Label = "Direct3D 11";
-    private const string Direct3D11OitLabel = "Direct3D 11 OIT";
-    private const string Direct3D9Label = "Direct3D 9";
     private const string OpenGlLabel = "OpenGL";
     private static readonly IReadOnlySet<string> DreamcastMachines = new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Dreamcast };
 
@@ -170,6 +176,12 @@ internal static class OptionConstants
         new(OptionPrefix + DreamcastCpu, SettingsDescriptionFunctionsConstants.ResourceCpuProcessor, null, null, Dynarec, Dynarec,
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: DreamcastMachines),
+        new(OptionPrefix + DreamcastArm7, Arm7Label, null, null, Dynarec, Dynarec,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: DreamcastMachines),
+        new(OptionPrefix + DreamcastDsp, AicaDspLabel, null, null, EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+            [new(EmulationSettingConstants.Disabled, DisabledResource), new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Audio, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(OptionPrefix + EmulateBba, BbaResource,
             BbaResource + ".Description", null, EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
             [new(EmulationSettingConstants.Disabled, BbaResource + ".Value." + EmulationSettingConstants.Disabled),
@@ -188,8 +200,6 @@ internal static class OptionConstants
             null, null, nameof(PvrFrameBackend.Direct3D11), nameof(PvrFrameBackend.Direct3D11),
             [
                 new(nameof(PvrFrameBackend.Direct3D11), Direct3D11Label),
-                new(nameof(PvrFrameBackend.Direct3D11Oit), Direct3D11OitLabel),
-                new(nameof(PvrFrameBackend.Direct3D9), Direct3D9Label),
                 new(nameof(PvrFrameBackend.OpenGl), OpenGlLabel),
                 new(nameof(PvrFrameBackend.Vulkan), nameof(PvrFrameBackend.Vulkan))
             ],
@@ -198,6 +208,9 @@ internal static class OptionConstants
             RequiresRestart: true,
             MachineIds: DreamcastMachines
         ),
+        new(DreamcastOitKey, DreamcastOitLabel, null, null, EmulationSettingConstants.Disabled, EmulationSettingConstants.Disabled,
+            [new(EmulationSettingConstants.Disabled, DisabledResource), new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
+            Tab: EmulationMachineTab.Video, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(
             "segaemu_sh2_cache",
             "Emulation.Option.ymir.ymir_sh2_cache",

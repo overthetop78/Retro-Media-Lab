@@ -152,13 +152,17 @@ internal sealed partial class Sh4AddressSpace
                 return T.Zero;
 
             case 0xF0:
+#if DEBUG && SH4_P4_TRACE
                 Debug.WriteLine($"IC Address read {address:x8}");
+#endif
                 if (size == 4)
                     return T.CreateTruncating(InstructionCache.ReadAddressArray(address));
                 return T.Zero;
 
             case 0xF1:
+#if DEBUG && SH4_P4_TRACE
                 Debug.WriteLine($"IC Data read {address:x8}");
+#endif
                 if (size == 4)
                     return T.CreateTruncating(InstructionCache.ReadDataArray(address));
                 return T.Zero;
@@ -176,13 +180,17 @@ internal sealed partial class Sh4AddressSpace
             }
 
             case 0xF4:
+#if DEBUG && SH4_P4_TRACE
                 Debug.WriteLine($"OC Address read {address:x8}");
+#endif
                 if (size == 4)
                     return T.CreateTruncating(OperandCache.ReadAddressArray(address));
                 return T.Zero;
 
             case 0xF5:
+#if DEBUG && SH4_P4_TRACE
                 Debug.WriteLine($"OC Data read {address:x8}");
+#endif
                 if (size == 4)
                     return T.CreateTruncating(OperandCache.ReadDataArray(address));
                 return T.Zero;
@@ -228,13 +236,17 @@ internal sealed partial class Sh4AddressSpace
                 break;
 
             case 0xF0:
+#if DEBUG && SH4_P4_TRACE
                 Debug.WriteLine($"IC Address write {address:x8} = {value:x}");
+#endif
                 if (size == 4)
                     InstructionCache.WriteAddressArray(address, value);
                 return;
 
             case 0xF1:
+#if DEBUG && SH4_P4_TRACE
                 Debug.WriteLine($"IC Data write {address:x8} = {value:x}");
+#endif
                 if (size == 4)
                     InstructionCache.WriteDataArray(address, value);
                 return;
@@ -267,7 +279,9 @@ internal sealed partial class Sh4AddressSpace
                 return;
 
             case 0xF5:
+#if DEBUG && SH4_P4_TRACE
                 Debug.WriteLine($"OC Data write {address:x8} = {value:x}");
+#endif
                 if (size == 4)
                     OperandCache.WriteDataArray(address, value);
                 return;
@@ -333,8 +347,10 @@ internal sealed partial class Sh4AddressSpace
 
     private T ReadP4Register<T>(uint address) where T : unmanaged, IBinaryInteger<T>
     {
+#if DEBUG && SH4_P4_TRACE
         if ((address & 0x1FFFFFFF) != Sh4MemoryMappedRegisters.TMU_TCNT0)
             Debug.WriteLine($"read {RegisterName(address)}");
+#endif
 
         if (address == 0xFF000028)
             return T.CreateTruncating(CacheRegisters.InterruptEvent);
@@ -402,7 +418,9 @@ internal sealed partial class Sh4AddressSpace
 
     private void WriteP4Register<T>(uint address, T data) where T : unmanaged, IBinaryInteger<T>
     {
+#if DEBUG && SH4_P4_TRACE
         Debug.WriteLine($"write {RegisterName(address)} = {uint.CreateTruncating(data):x}");
+#endif
 
         if (address == 0xFF000038)
         {

@@ -148,14 +148,18 @@ internal sealed partial class HollySystemBus
     internal static uint Read(uint address)
     {
         uint value = Registers.Read<uint>(address);
+#if HOLLY_REGISTER_TRACE
         if ((address & 0xffffff) != 0x5f6c18)
             Debug.WriteLine($"read {RegisterName(address)}.{(((address >> 26) & 7) == 2 ? 'b' : (address & 0x2000000) != 0 ? '1' : '0')} == {value:x}");
+#endif
         return value;
     }
 
     internal static void Write(uint address, uint data)
     {
+#if HOLLY_REGISTER_TRACE
         Debug.WriteLine($"write {RegisterName(address)}.{(((address >> 26) & 7) == 2 ? 'b' : (address & 0x2000000) != 0 ? '1' : '0')} = {data:x}");
+#endif
         Registers.Write(address, data);
     }
 

@@ -1,4 +1,5 @@
 using System.IO;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
@@ -15,8 +16,34 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
     public override Emulator Emulator => Emulator.SegaEmu;
     public bool IsDefaultFor(string machineId) => machineId is ModelConstants.MasterSystemII or ModelConstants.MegaDriveII or ModelConstants.MegaCdSecond;
     protected override CoreDefinition CoreDefinition => CoreConstants.Definition;
+    protected override MachineConfiguration Configure(MachineConfiguration configuration) =>
+        base.Configure(NormalizeDreamcastRenderer(configuration));
+
+    private static MachineConfiguration NormalizeDreamcastRenderer(MachineConfiguration configuration)
+    {
+        if (configuration.Model != ModelConstants.Dreamcast || configuration.Options is not { } options)
+            return configuration;
+
+        string? renderer = options.GetValueOrDefault(OptionConstants.DreamcastRendererKey) switch
+        {
+            nameof(PvrFrameBackend.Direct3D11Oit) => nameof(PvrFrameBackend.Direct3D11),
+            nameof(PvrFrameBackend.OpenGlOit) => nameof(PvrFrameBackend.OpenGl),
+            nameof(PvrFrameBackend.VulkanOit) => nameof(PvrFrameBackend.Vulkan),
+            _ => null
+        };
+        if (renderer is null)
+            return configuration;
+
+        var normalized = new Dictionary<string, string>(options, StringComparer.Ordinal)
+        {
+            [OptionConstants.DreamcastRendererKey] = renderer
+        };
+        normalized.TryAdd(OptionConstants.DreamcastOitKey, EmulationSettingConstants.Enabled);
+        return configuration with { Options = normalized };
+    }
+
     public override IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration, EmulatorManagementContext? context = null) =>
-        base.DescribeSettings(configuration, context).Select(block => block with
+        base.DescribeSettings(NormalizeDreamcastRenderer(configuration), context).Select(block => block with
         {
             Fields = block.Fields.Select(field => configuration.Model == ModelConstants.Dreamcast && OptionConstants.IsLegacyVideoOption(field.Id)
                 ? field with { IsVisible = false }
@@ -31,7 +58,11 @@ internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
                         : choice).ToArray() }
                 : configuration.Model == ModelConstants.Dreamcast
                     && field.Id == OptionConstants.DreamcastRendererKey
-                    ? field with { VideoSection = EmulationVideoSettingsSection.Renderer }
+                    ? field with
+                    {
+                        Value = field.Choices?.Any(choice => choice.Id == field.Value) == true
+                            ? field.Value : nameof(PvrFrameBackend.Direct3D11)
+                    }
                 : OptionConstants.PlaceDreamcastExpansion(field, configuration.Options)).ToArray()
         }).Select(block => configuration.Model == ModelConstants.Dreamcast && block.Tab == EmulationMachineTab.Ethernet
             ? block with { Fields = [.. block.Fields,

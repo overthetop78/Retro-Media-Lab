@@ -38,7 +38,7 @@ if /i "!ARGUMENT:~0,11!"=="--building=" (
     )
 ) else (
     echo Erreur : parametre inconnu : %~1
-    echo Utilisation : scripts\local-building.cmd [--building=debug^|release] [--modules=A^|0^|id1,id2^|numero1,numero2]
+    echo Utilisation : scripts\local-building.cmd [--building=debug^|debugoptimized^|release] [--modules=A^|0^|id1,id2^|numero1,numero2]
     popd
     exit /b 1
 )
@@ -121,6 +121,7 @@ exit /b 0
 echo Configuration :
 echo   1 = Debug
 echo   2 = Release
+echo   3 = DebugOptimized
 set "BUILD_CONFIGURATION="
 set /p "BUILD_CONFIGURATION=Choix : "
 if not defined BUILD_CONFIGURATION goto ask_building
@@ -133,9 +134,12 @@ if /i "!BUILD_CONFIGURATION!"=="Debug" set "BUILD_CONFIGURATION=Debug"
 if /i "!BUILD_CONFIGURATION!"=="2" set "BUILD_CONFIGURATION=Release"
 if /i "!BUILD_CONFIGURATION!"=="R" set "BUILD_CONFIGURATION=Release"
 if /i "!BUILD_CONFIGURATION!"=="Release" set "BUILD_CONFIGURATION=Release"
+if /i "!BUILD_CONFIGURATION!"=="3" set "BUILD_CONFIGURATION=DebugOptimized"
+if /i "!BUILD_CONFIGURATION!"=="DebugOptimized" set "BUILD_CONFIGURATION=DebugOptimized"
+if "!BUILD_CONFIGURATION!"=="DebugOptimized" exit /b 0
 if "!BUILD_CONFIGURATION!"=="Debug" exit /b 0
 if "!BUILD_CONFIGURATION!"=="Release" exit /b 0
-echo Erreur : --building doit etre debug ou release.
+echo Erreur : --building doit etre debug, debugoptimized ou release.
 exit /b 1
 
 :ask_modules

@@ -19,11 +19,13 @@ internal sealed class DreamcastVideoOutput : IDisposable
         bool initialized = false;
         try
         {
-            if (backend is PvrFrameBackend.Direct3D9 or PvrFrameBackend.OpenGl or PvrFrameBackend.Vulkan)
-                _surface = new DreamcastWindowsVideoSurface(width, height, backend == PvrFrameBackend.OpenGl);
+            bool openGl = backend is PvrFrameBackend.OpenGl or PvrFrameBackend.OpenGlOit;
+            if (openGl || backend is PvrFrameBackend.Vulkan or PvrFrameBackend.VulkanOit)
+                _surface = new DreamcastWindowsVideoSurface(width, height, openGl);
             _output.Initialize(width, height, backend, _surface?.Window ?? 0,
-                backend == PvrFrameBackend.OpenGl ? _surface!.GetOpenGlProcAddress : null);
-            _directXrgb = backend is PvrFrameBackend.Direct3D11 or PvrFrameBackend.Direct3D11Oit;
+                openGl ? _surface!.GetOpenGlProcAddress : null);
+            _directXrgb = backend is PvrFrameBackend.Direct3D11 or PvrFrameBackend.Direct3D11Oit
+                or PvrFrameBackend.Vulkan or PvrFrameBackend.VulkanOit;
             initialized = true;
         }
         finally
