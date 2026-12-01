@@ -92,10 +92,16 @@ internal static partial class PvrRenderer
             else
             {
                 Sh4Context.SetDefaultRoundingMode();
-                while (_queue.Count != 0)
-                    WaitAndExecute();
-                Execute(message);
-                Sh4DreamcastRuntime.Context.RestoreHostRoundingMode();
+                try
+                {
+                    while (_queue.Count != 0)
+                        WaitAndExecute();
+                    Execute(message);
+                }
+                finally
+                {
+                    Sh4DreamcastRuntime.Context.RestoreHostRoundingMode();
+                }
             }
         }
 

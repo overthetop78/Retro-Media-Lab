@@ -51,3 +51,7 @@ Mesure directe après chargement du savestate, en DebugOptimized, dynarec SH‑4
 - Space Channel 5 — Release interpreter, Direct3D11, GPU native, Synchrone. PAL 50 Hz — Échec (code -532462766). Unhandled exception. System.MissingFieldException: Field not found: 'Vortice.DXGI.AdapterDescription.VendorId'.    at Veldrid.D3D11.D3D11GraphicsDevice..ctor(D3D11DeviceOptions options, Nullable`1 swapchainDesc)
 
 - Taxi 2 — Release interpreter, Direct3D11, GPU native, Synchrone. PAL 50 Hz — Échec (code -532462766). Unhandled exception. System.MissingFieldException: Field not found: 'Vortice.DXGI.AdapterDescription.VendorId'.    at Veldrid.D3D11.D3D11GraphicsDevice..ctor(D3D11DeviceOptions options, Nullable`1 swapchainDesc)
+
+## Relevé rapide des modes les plus lents
+
+Le premier passage OpenGL en présentation GPU native s’est bloqué sur une exception `EntryPointNotFoundException: glActiveTexture`. Dans le banc, la création de la fenêtre WPF détachait le contexte WGL initialisé par SegaEmu. Le banc crée désormais la fenêtre avant le producteur OpenGL. Les 24 modes OpenGL natifs ont alors chacun présenté 60 images GPU à une fréquence émulée de 50 Hz.

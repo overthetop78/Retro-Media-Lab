@@ -271,7 +271,7 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     internal nuint RecompilerControlBlock => NativeAddress + Sh4ContextLayout.Size - Sh4ContextLayout.ControlBlockSize;
     internal nuint StoreQueueBufferEnd => NativeAddress + Sh4ContextLayout.Size;
 
-    private ref Sh4ContextData Data => ref *(Sh4ContextData*)NativeAddress;
+    internal ref Sh4ContextData Data => ref *(Sh4ContextData*)NativeAddress;
 
     internal Span<byte> StoreQueues
     {
@@ -285,6 +285,22 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     internal Span<float> ExtendedFloatingRegisters => Data.ExtendedFloatingRegisters;
     internal Span<float> FloatingRegisters => Data.FloatingRegisters;
     internal Span<uint> Registers => Data.Registers;
+
+    internal ref float FloatingRegister(int index)
+    {
+        if (unchecked((uint)index) >= 16)
+            throw new IndexOutOfRangeException();
+
+        return ref ((float*)(NativeAddress + Sh4ContextLayout.FloatingRegisters))[index];
+    }
+
+    internal ref uint GeneralRegister(int index)
+    {
+        if (unchecked((uint)index) >= 16)
+            throw new IndexOutOfRangeException();
+
+        return ref ((uint*)(NativeAddress + Sh4ContextLayout.GeneralRegisters))[index];
+    }
 
     internal ref ulong Mac => ref Data.Mac;
     internal ref uint Macl => ref Data.Macl;

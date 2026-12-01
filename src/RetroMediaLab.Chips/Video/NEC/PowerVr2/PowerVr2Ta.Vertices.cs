@@ -131,7 +131,7 @@ internal static unsafe partial class PowerVr2Ta
             var vertex = (TA_VertexParam*)data;
             uint size = 0;
             if (part == 2)
-                _taCommand = TaMain;
+                _taCommand = _mainCommand;
 
             switch (polygonType)
             {
@@ -280,7 +280,7 @@ internal static unsafe partial class PowerVr2Ta
         private Ta_Dma* TaModifierVolumeB32(Ta_Dma* data, Ta_Dma* end)
         {
             AppendModifierVolumeVertexB((TA_ModVolB*)data);
-            _taCommand = TaMain;
+            _taCommand = _mainCommand;
             return data + SZ32;
         }
 
@@ -290,7 +290,7 @@ internal static unsafe partial class PowerVr2Ta
             if (data == end - SZ32)
             {
                 AppendModifierVolumeVertexA(&vertex->mvolA);
-                _taCommand = TaModifierVolumeB32;
+                _taCommand = _modifierVolumeB32;
                 return data + SZ32;
             }
             else
@@ -303,7 +303,7 @@ internal static unsafe partial class PowerVr2Ta
 
         private Ta_Dma* TaSpriteBData(Ta_Dma* data, Ta_Dma* end)
         {
-            _taCommand = TaMain;
+            _taCommand = _mainCommand;
             AppendSpriteVertexB((TA_Sprite1B*)data);
             return data + SZ32;
         }
@@ -313,7 +313,7 @@ internal static unsafe partial class PowerVr2Ta
             VerifyTa(data->pcw.ParaType == ParamType_Vertex_Parameter);
             if (data == end - SZ32)
             {
-                _taCommand = TaSpriteBData;
+                _taCommand = _spriteBData;
                 var vertex = (TA_VertexParam*)data;
                 AppendSpriteVertexA(&vertex->spr1A);
                 return data + SZ32;
@@ -347,13 +347,13 @@ internal static unsafe partial class PowerVr2Ta
                 HandlePolygon(data, null, polygonType, 1);
                 if (data->pcw.EndOfStrip != 0)
                     EndPolygonStrip();
-                _taCommand = (next, nextEnd) => HandlePolygon(next, nextEnd, polygonType, 2);
+                _taCommand = _polygonDataBTable[polygonType];
                 data += SZ32;
             }
             return data;
 
         StripEnd:
-            _taCommand = TaMain;
+            _taCommand = _mainCommand;
             if (data->pcw.EndOfStrip != 0)
                 EndPolygonStrip();
             return data + polygonSize;
@@ -379,14 +379,14 @@ internal static unsafe partial class PowerVr2Ta
                 AppendPolyParam2B((TA_PolyParam2B*)data);
             else
                 AppendPolyParam4B((TA_PolyParam4B*)data);
-            _taCommand = TaMain;
+            _taCommand = _mainCommand;
             return data + SZ32;
         }
 
         private Ta_Dma* TaPolyBInvalid(Ta_Dma* data, Ta_Dma* end)
         {
             Trace.TraceWarning("ta_poly_B_Invalid");
-            _taCommand = TaMain;
+            _taCommand = _mainCommand;
             return data + SZ32;
         }
 
@@ -425,7 +425,7 @@ internal static unsafe partial class PowerVr2Ta
                         else if (IsModVolList(_currentList))
                         {
                             StartModifierVolume((TA_ModVolParam*)data);
-                            _vertexDataFunction = TaModifierVolumeData;
+                            _vertexDataFunction = _modifierVolumeData;
                             data += SZ32;
                         }
                         else
@@ -461,7 +461,7 @@ internal static unsafe partial class PowerVr2Ta
                         SetClipMode(data->pcw.User_Clip);
                         if (_currentList != ListType_None || StartList(data->pcw.ListType))
                         {
-                            _vertexDataFunction = TaSpriteData;
+                            _vertexDataFunction = _spriteData;
                             AppendSpriteParam((TA_SpriteParam*)data);
                         }
                         data += SZ32;
@@ -482,7 +482,7 @@ internal static unsafe partial class PowerVr2Ta
 
         internal void Reset()
         {
-            _taCommand = TaMain;
+            _taCommand = _mainCommand;
             ResetParserState();
             SetClipRect(0, 0, 39, 14);
             SetClipMode(0);

@@ -8,6 +8,12 @@ internal static unsafe partial class PowerVr2Ta
         private readonly TaPolyParamFunction[] _polygonParameterTable;
         private readonly TaPolyParamFunction[] _polygonParameterATable;
         private readonly TaListFunction[] _polygonParameterBTable;
+        private readonly TaListFunction[] _polygonDataBTable;
+        private readonly TaListFunction _mainCommand;
+        private readonly TaListFunction _modifierVolumeData;
+        private readonly TaListFunction _modifierVolumeB32;
+        private readonly TaListFunction _spriteData;
+        private readonly TaListFunction _spriteBData;
 
         internal TaParser(int red, int green, int blue, int alpha)
         {
@@ -15,6 +21,11 @@ internal static unsafe partial class PowerVr2Ta
             _green = green;
             _blue = blue;
             _alpha = alpha;
+            _mainCommand = TaMain;
+            _modifierVolumeData = TaModifierVolumeData;
+            _modifierVolumeB32 = TaModifierVolumeB32;
+            _spriteData = TaSpriteData;
+            _spriteBData = TaSpriteBData;
 
             _polygonDataTable =
             [
@@ -34,6 +45,13 @@ internal static unsafe partial class PowerVr2Ta
                 (data, end) => TaPolyData(data, end, 13, SZ64),
                 (data, end) => TaPolyData(data, end, 14, SZ64)
             ];
+
+            _polygonDataBTable = new TaListFunction[_polygonDataTable.Length];
+            for (uint type = 0; type < _polygonDataBTable.Length; type++)
+            {
+                uint polygonType = type;
+                _polygonDataBTable[type] = (data, end) => HandlePolygon(data, end, polygonType, 2);
+            }
 
             _polygonParameterTable =
             [

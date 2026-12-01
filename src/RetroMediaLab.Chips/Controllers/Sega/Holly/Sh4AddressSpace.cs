@@ -82,7 +82,7 @@ internal sealed unsafe partial class Sh4AddressSpace
         return pointer + address;
     }
 
-    private static nuint GetBlockWriteMapping(uint address, out uint contiguousBytes)
+    private static nuint GetBlockMapping(uint address, out uint contiguousBytes)
     {
         nuint mapping = MemoryInformation[address >> 24];
         nuint pointer = mapping & ~(nuint)HandlerMax;
@@ -188,7 +188,16 @@ internal sealed unsafe partial class Sh4AddressSpace
     }
 
     internal byte Read8(uint address) => Read<byte>(address);
-    internal ushort Read16(uint address) => Read<ushort>(address);
+    internal ushort Read16(uint address)
+    {
+        nuint mapping = MemoryInformation[address >> 24];
+        nuint pointer = mapping & ~(nuint)HandlerMax;
+        if (pointer == 0)
+            return ReadHandlers16[(int)mapping]!(address);
+
+        uint offset = address & (uint.MaxValue >> (int)(mapping & HandlerMax));
+        return *(ushort*)(pointer + offset);
+    }
     internal uint Read32(uint address) => Read<uint>(address);
     internal ulong Read64(uint address) => Read<ulong>(address);
 

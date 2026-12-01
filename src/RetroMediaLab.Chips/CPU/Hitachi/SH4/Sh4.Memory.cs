@@ -173,23 +173,24 @@ internal sealed partial class Sh4AddressSpace
 
     internal unsafe void CopyBlockWithoutMmu(uint destination, uint source, uint size)
     {
-        void* destinationPointer = (void*)WriteConstant(destination, out bool destinationInMemory, 4);
-        void* sourcePointer = (void*)ReadConstant(source, out bool sourceInMemory, 4);
+        while (size != 0)
+        {
+            nuint sourcePointer = GetBlockMapping(source, out uint sourceBytes);
+            uint length = Math.Min(size, sourceBytes);
+            if (sourcePointer != 0)
+            {
+                WriteBlockWithoutMmu(destination, (uint*)sourcePointer, length);
+            }
+            else
+            {
+                Sh4HostRuntime.Verify(length % 4 == 0);
+                for (uint i = 0; i < length; i += 4)
+                    Write32WithoutMmu(unchecked(destination + i), Read32WithoutMmu(unchecked(source + i)));
+            }
 
-        if (destinationInMemory && sourceInMemory)
-        {
-            PrepareManagedWrite((nuint)destinationPointer, size);
-            NativeMemory.Copy(sourcePointer, destinationPointer, size);
-        }
-        else if (sourceInMemory)
-        {
-            WriteBlockWithoutMmu(destination, (uint*)sourcePointer, size);
-        }
-        else
-        {
-            Sh4HostRuntime.Verify(size % 4 == 0);
-            for (uint i = 0; i < size; i += 4)
-                Write32WithoutMmu(destination + i, Read32WithoutMmu(source + i));
+            source = unchecked(source + length);
+            destination = unchecked(destination + length);
+            size -= length;
         }
     }
 
@@ -198,7 +199,7 @@ internal sealed partial class Sh4AddressSpace
         byte* data = (byte*)source;
         while (size != 0)
         {
-            nuint pointer = GetBlockWriteMapping(destination, out uint contiguousBytes);
+            nuint pointer = GetBlockMapping(destination, out uint contiguousBytes);
             uint length = Math.Min(size, contiguousBytes);
             if (pointer != 0)
             {
@@ -219,7 +220,7 @@ internal sealed partial class Sh4AddressSpace
                     Write8WithoutMmu(destination + offset, data[offset]);
             }
 
-            destination += length;
+            destination = unchecked(destination + length);
             data += length;
             size -= length;
         }

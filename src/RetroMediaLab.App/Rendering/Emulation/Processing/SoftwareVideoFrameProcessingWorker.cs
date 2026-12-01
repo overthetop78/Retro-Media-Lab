@@ -87,9 +87,11 @@ internal sealed class SoftwareVideoFrameProcessingWorker : IDisposable
             {
                 if (resetHistory) _pipeline.ResetTemporalHistory();
                 var processed = _pipeline.Process(work.Configuration, work.Frame, new EmulationVideoProcessingSize(work.Frame.Width, work.Frame.Height), work.OutputSize);
-                var pixels = EmulationVideoPixelFunctions.ToBgra32(processed);
+                byte[]? pixels = !work.IsTransient && EmulationVideoPixelFunctions.TryGetXrgbArray(processed, out _)
+                    ? null
+                    : EmulationVideoPixelFunctions.ToBgra32(processed);
                 if (work.IsTransient)
-                    processed = processed with { Pixels = pixels, Pitch = checked(processed.Width * 4), PixelFormat = EmulationPixelFormat.Xrgb8888 };
+                    processed = processed with { Pixels = pixels!, Pitch = checked(processed.Width * 4), PixelFormat = EmulationPixelFormat.Xrgb8888 };
                 result = new(work.Source, processed, pixels, work.ConfigurationVersion, null);
             }
             catch (Exception error)

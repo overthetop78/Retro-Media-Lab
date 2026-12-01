@@ -35,8 +35,8 @@ internal partial class Sh4Interpreter
         {
             int n = GetN(opcode);
             int m = GetM(opcode);
-            context.FloatingRegisters[n] += context.FloatingRegisters[m];
-            context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+            context.FloatingRegister(n) += context.FloatingRegister(m);
+            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
         }
         else
         {
@@ -53,8 +53,8 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            context.FloatingRegisters[n] -= context.FloatingRegisters[m];
-            context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+            context.FloatingRegister(n) -= context.FloatingRegister(m);
+            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
         }
         else
         {
@@ -70,8 +70,8 @@ internal partial class Sh4Interpreter
         {
             int n = GetN(opcode);
             int m = GetM(opcode);
-            context.FloatingRegisters[n] *= context.FloatingRegisters[m];
-            context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+            context.FloatingRegister(n) *= context.FloatingRegister(m);
+            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
         }
         else
         {
@@ -88,9 +88,9 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            context.FloatingRegisters[n] /= context.FloatingRegisters[m];
+            context.FloatingRegister(n) /= context.FloatingRegister(m);
 
-            context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
         }
         else
         {
@@ -107,7 +107,7 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            context.StatusRegister.T = context.FloatingRegisters[m] == context.FloatingRegisters[n];
+            context.StatusRegister.T = context.FloatingRegister(m) == context.FloatingRegister(n);
         }
         else
         {
@@ -122,7 +122,7 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            if (context.FloatingRegisters[n] > context.FloatingRegisters[m])
+            if (context.FloatingRegister(n) > context.FloatingRegister(m))
                 context.StatusRegister.T = true;
             else
                 context.StatusRegister.T = false;
@@ -140,16 +140,16 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            context.FloatingBits(n) = context.ReadMemory32(context.Registers[m] + context.Registers[0]);
+            context.FloatingBits(n) = context.ReadMemory32(context.GeneralRegister(m) + context.GeneralRegister(0));
         }
         else
         {
             int n = GetN(opcode)>>1;
             int m = GetM(opcode);
             if (((opcode >> 8) & 1) == 0)
-                context.DoubleBits(n) = context.ReadMemory64(context.Registers[m] + context.Registers[0]);
+                context.DoubleBits(n) = context.ReadMemory64(context.GeneralRegister(m) + context.GeneralRegister(0));
             else
-                context.ExtendedDoubleBits(n) = context.ReadMemory64(context.Registers[m] + context.Registers[0]);
+                context.ExtendedDoubleBits(n) = context.ReadMemory64(context.GeneralRegister(m) + context.GeneralRegister(0));
         }
     }
 
@@ -160,16 +160,16 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            context.WriteMemory32(context.Registers[0] + context.Registers[n], context.FloatingBits(m));
+            context.WriteMemory32(context.GeneralRegister(0) + context.GeneralRegister(n), context.FloatingBits(m));
         }
         else
         {
             int n = GetN(opcode);
             int m = GetM(opcode)>>1;
             if (((opcode >> 4) & 0x1) == 0)
-                context.WriteMemory64(context.Registers[n] + context.Registers[0], context.DoubleBits(m));
+                context.WriteMemory64(context.GeneralRegister(n) + context.GeneralRegister(0), context.DoubleBits(m));
             else
-                context.WriteMemory64(context.Registers[n] + context.Registers[0], context.ExtendedDoubleBits(m));
+                context.WriteMemory64(context.GeneralRegister(n) + context.GeneralRegister(0), context.ExtendedDoubleBits(m));
         }
     }
 
@@ -179,16 +179,16 @@ internal partial class Sh4Interpreter
         {
             int n = GetN(opcode);
             int m = GetM(opcode);
-            context.FloatingBits(n) = context.ReadMemory32(context.Registers[m]);
+            context.FloatingBits(n) = context.ReadMemory32(context.GeneralRegister(m));
         }
         else
         {
             int n = GetN(opcode)>>1;
             int m = GetM(opcode);
             if (((opcode >> 8) & 1) == 0)
-                context.DoubleBits(n) = context.ReadMemory64(context.Registers[m]);
+                context.DoubleBits(n) = context.ReadMemory64(context.GeneralRegister(m));
             else
-                context.ExtendedDoubleBits(n) = context.ReadMemory64(context.Registers[m]);
+                context.ExtendedDoubleBits(n) = context.ReadMemory64(context.GeneralRegister(m));
         }
     }
 
@@ -199,18 +199,18 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            context.FloatingBits(n) = context.ReadMemory32(context.Registers[m]);
-            context.Registers[m] += 4;
+            context.FloatingBits(n) = context.ReadMemory32(context.GeneralRegister(m));
+            context.GeneralRegister(m) += 4;
         }
         else
         {
             int n = GetN(opcode)>>1;
             int m = GetM(opcode);
             if (((opcode >> 8) & 1) == 0)
-                context.DoubleBits(n) = context.ReadMemory64(context.Registers[m]);
+                context.DoubleBits(n) = context.ReadMemory64(context.GeneralRegister(m));
             else
-                context.ExtendedDoubleBits(n) = context.ReadMemory64(context.Registers[m]);
-            context.Registers[m] += 8;
+                context.ExtendedDoubleBits(n) = context.ReadMemory64(context.GeneralRegister(m));
+            context.GeneralRegister(m) += 8;
         }
     }
 
@@ -220,7 +220,7 @@ internal partial class Sh4Interpreter
         {
             int n = GetN(opcode);
             int m = GetM(opcode);
-            context.WriteMemory32(context.Registers[n], context.FloatingBits(m));
+            context.WriteMemory32(context.GeneralRegister(n), context.FloatingBits(m));
         }
         else
         {
@@ -228,9 +228,9 @@ internal partial class Sh4Interpreter
             int m = GetM(opcode)>>1;
 
             if (((opcode >> 4) & 0x1) == 0)
-                context.WriteMemory64(context.Registers[n], context.DoubleBits(m));
+                context.WriteMemory64(context.GeneralRegister(n), context.DoubleBits(m));
             else
-                context.WriteMemory64(context.Registers[n], context.ExtendedDoubleBits(m));
+                context.WriteMemory64(context.GeneralRegister(n), context.ExtendedDoubleBits(m));
         }
     }
 
@@ -241,24 +241,24 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            uint address = context.Registers[n] - 4;
+            uint address = context.GeneralRegister(n) - 4;
 
             context.WriteMemory32(address, context.FloatingBits(m));
 
-            context.Registers[n] = address;
+            context.GeneralRegister(n) = address;
         }
         else
         {
             int n = GetN(opcode);
             int m = GetM(opcode)>>1;
 
-            uint address = context.Registers[n] - 8;
+            uint address = context.GeneralRegister(n) - 8;
             if (((opcode >> 4) & 0x1) == 0)
                 context.WriteMemory64(address, context.DoubleBits(m));
             else
                 context.WriteMemory64(address, context.ExtendedDoubleBits(m));
 
-            context.Registers[n] = address;
+            context.GeneralRegister(n) = address;
         }
     }
 
@@ -268,7 +268,7 @@ internal partial class Sh4Interpreter
         {
             int n = GetN(opcode);
             int m = GetM(opcode);
-            context.FloatingRegisters[n] = context.FloatingRegisters[m];
+            context.FloatingRegister(n) = context.FloatingRegister(m);
         }
         else
         {
@@ -324,10 +324,10 @@ internal partial class Sh4Interpreter
                 context.FloatingRegisters[n + 0] = MathF.Sin(rads);
                 context.FloatingRegisters[n + 1] = MathF.Cos(rads);
 
-                context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+                context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
                 context.FloatingRegisters[n + 1] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n + 1]);
 #else
-                (context.FloatingRegisters[n], context.FloatingRegisters[n + 1]) = Sh4FscaTable.GetPair((int)phase);
+                (context.FloatingRegister(n), context.FloatingRegisters[n + 1]) = Sh4FscaTable.GetPair((int)phase);
 #endif
 
         }
@@ -340,8 +340,8 @@ internal partial class Sh4Interpreter
         int n = GetN(opcode);
         if (!context.Fpscr.Pr)
         {
-            context.FloatingRegisters[n] = 1f / MathF.Sqrt(context.FloatingRegisters[n]);
-            context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+            context.FloatingRegister(n) = 1f / MathF.Sqrt(context.FloatingRegister(n));
+            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
         }
         else
             Unimplemented("FSRRA : Double precision mode");
@@ -397,7 +397,7 @@ internal partial class Sh4Interpreter
 
         int n = GetN(opcode);
 
-        context.FloatingRegisters[n] = 0.0f;
+        context.FloatingRegister(n) = 0.0f;
 
     }
 
@@ -408,7 +408,7 @@ internal partial class Sh4Interpreter
 
         int n = GetN(opcode);
 
-        context.FloatingRegisters[n] = 1.0f;
+        context.FloatingRegister(n) = 1.0f;
     }
 
     internal partial void Execute_i1111_nnnn_0001_1101(Sh4Context context, uint opcode)
@@ -429,7 +429,7 @@ internal partial class Sh4Interpreter
         if (!context.Fpscr.Pr)
         {
             int n = GetN(opcode);
-            context.FloatingRegisters[n] = (float)(int)context.Fpul;
+            context.FloatingRegister(n) = (float)(int)context.Fpul;
         }
         else
         {
@@ -461,8 +461,8 @@ internal partial class Sh4Interpreter
         {
             int n = GetN(opcode);
 
-            context.FloatingRegisters[n] = MathF.Sqrt(context.FloatingRegisters[n]);
-            context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+            context.FloatingRegister(n) = MathF.Sqrt(context.FloatingRegister(n));
+            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
         }
         else
         {
@@ -475,16 +475,16 @@ internal partial class Sh4Interpreter
         if (!context.Fpscr.Pr)
         {
             int n = GetN(opcode);
-            if (float.IsNaN(context.FloatingRegisters[n])) {
+            if (float.IsNaN(context.FloatingRegister(n))) {
                 context.Fpul = 0x80000000;
             }
             else
             {
-                context.Fpul = TruncateToHostInt32(context.FloatingRegisters[n]);
+                context.Fpul = TruncateToHostInt32(context.FloatingRegister(n));
                 if (unchecked((int)context.Fpul) > 0x7fffff80)
                     context.Fpul = 0x7fffffff;
 
-                else if (IsX86 && context.Fpul == 0x80000000 && context.FloatingRegisters[n] > 0)
+                else if (IsX86 && context.Fpul == 0x80000000 && context.FloatingRegister(n) > 0)
                     context.Fpul--;
 
             }
@@ -513,8 +513,8 @@ internal partial class Sh4Interpreter
             int n = GetN(opcode);
             int m = GetM(opcode);
 
-            context.FloatingRegisters[n] = MathF.FusedMultiplyAdd(context.FloatingRegisters[0], context.FloatingRegisters[m], context.FloatingRegisters[n]);
-            context.FloatingRegisters[n] = Sh4FloatingPoint.FixNaN(context.FloatingRegisters[n]);
+            context.FloatingRegister(n) = MathF.FusedMultiplyAdd(context.FloatingRegister(0), context.FloatingRegister(m), context.FloatingRegister(n));
+            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
         }
         else
         {

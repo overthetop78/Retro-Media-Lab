@@ -1,10 +1,21 @@
 using RetroMediaLab.App.Constants.Rendering.Emulation;
 using RetroMediaLab.Emulation;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.App.Functions.Rendering.Emulation;
 
 internal static class EmulationVideoPixelFunctions
 {
+    internal static bool TryGetXrgbArray(VideoFrame frame, out ArraySegment<byte> pixels)
+    {
+        pixels = default;
+        return frame.PixelFormat == EmulationPixelFormat.Xrgb8888
+            && frame.Width > 0 && frame.Height > 0
+            && frame.Pitch >= (long)frame.Width * EmulationVideoPixelConstants.BytesPerBgraPixel
+            && frame.Pixels.Length >= (long)frame.Pitch * frame.Height
+            && MemoryMarshal.TryGetArray(frame.Pixels, out pixels);
+    }
+
     internal static byte[] ToBgra32(VideoFrame frame)
     {
         var pitch = checked(frame.Width * EmulationVideoPixelConstants.BytesPerBgraPixel);

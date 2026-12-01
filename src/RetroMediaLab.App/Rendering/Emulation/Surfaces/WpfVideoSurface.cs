@@ -64,14 +64,14 @@ internal sealed class WpfVideoSurface : IEmulationVideoSurface
         var version = Interlocked.Read(ref _configurationVersion);
         if (_worker is null)
         {
-            var surfaceFrame = EmulationVideoSurfaceFrameFunctions.Process(_synchronousPipeline!, configuration, frame, outputSize);
-            UpdateBitmap(surfaceFrame.Frame, surfaceFrame.Bgra32Pixels);
+            var processed = _synchronousPipeline!.Process(configuration, frame,
+                new EmulationVideoProcessingSize(frame.Width, frame.Height), outputSize);
+            UpdateBitmap(processed);
             return;
         }
         _worker.Submit(configuration, frame, outputSize, version, result =>
         {
-            if (_disposed || result.Error is not null || result.ProcessedFrame is null
-                || result.Bgra32Pixels is null) return;
+            if (_disposed || result.Error is not null || result.ProcessedFrame is null) return;
             _image.Dispatcher.BeginInvoke(() =>
             {
                 if (_disposed || result.ConfigurationVersion != Interlocked.Read(ref _configurationVersion)) return;
@@ -106,14 +106,20 @@ internal sealed class WpfVideoSurface : IEmulationVideoSurface
         }
     }
 
-    private void UpdateBitmap(VideoFrame processed, byte[] pixels)
+    private void UpdateBitmap(VideoFrame processed, byte[]? convertedPixels = null)
     {
-        var pitch = checked(processed.Width * EmulationVideoPixelConstants.BytesPerBgraPixel);
+        ArraySegment<byte> pixels = default;
+        bool direct = convertedPixels is null && EmulationVideoPixelFunctions.TryGetXrgbArray(processed, out pixels);
+        int pitch = direct ? processed.Pitch : checked(processed.Width * EmulationVideoPixelConstants.BytesPerBgraPixel);
+        PixelFormat format = direct ? PixelFormats.Bgr32 : PixelFormats.Bgra32;
+        if (!direct)
+            pixels = new ArraySegment<byte>(convertedPixels ?? EmulationVideoPixelFunctions.ToBgra32(processed));
+
         if (_bitmap is null || _bitmap.PixelWidth != processed.Width
-            || _bitmap.PixelHeight != processed.Height)
+            || _bitmap.PixelHeight != processed.Height || _bitmap.Format != format)
         {
-            _bitmap = new WriteableBitmap(processed.Width, processed.Height, 96, 96, PixelFormats.Bgra32, null);
+            _bitmap = new WriteableBitmap(processed.Width, processed.Height, 96, 96, format, null);
             _image.Source = _bitmap;
         }
-        _bitmap.WritePixels(new Int32Rect(0, 0, processed.Width, processed.Height), pixels, pitch, 0);
+        _bitmap.WritePixels(new Int32Rect(0, 0, processed.Width, processed.Height), pixels.Array!, pitch, pixels.Offset);
     }}

@@ -131,16 +131,24 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
             PvrVk.ResultCheck(Api.FreeDescriptorSets(Handle, pool, 1, &value), "FreeDescriptorSets")));
     }
 
-    internal void UpdateDescriptorSets(IReadOnlyList<PvrVulkanDescriptorWrite> updates)
+    internal void UpdateDescriptorSets(ReadOnlySpan<PvrVulkanDescriptorWrite> updates)
     {
-        var writes = new WriteDescriptorSet[updates.Count];
-        var images = new DescriptorImageInfo[updates.Count];
-        var buffers = new DescriptorBufferInfo[updates.Count];
+        if (updates.IsEmpty)
+            return;
+
+        const int stackLimit = 16;
+        bool useStack = updates.Length <= stackLimit;
+        Span<WriteDescriptorSet> writes = useStack
+            ? stackalloc WriteDescriptorSet[updates.Length] : new WriteDescriptorSet[updates.Length];
+        Span<DescriptorImageInfo> images = useStack
+            ? stackalloc DescriptorImageInfo[updates.Length] : new DescriptorImageInfo[updates.Length];
+        Span<DescriptorBufferInfo> buffers = useStack
+            ? stackalloc DescriptorBufferInfo[updates.Length] : new DescriptorBufferInfo[updates.Length];
         fixed (WriteDescriptorSet* writePointer = writes)
         fixed (DescriptorImageInfo* imagePointer = images)
         fixed (DescriptorBufferInfo* bufferPointer = buffers)
         {
-            for (int i = 0; i < updates.Count; i++)
+            for (int i = 0; i < updates.Length; i++)
             {
                 PvrVulkanDescriptorWrite update = updates[i];
                 WriteDescriptorSet write = new()

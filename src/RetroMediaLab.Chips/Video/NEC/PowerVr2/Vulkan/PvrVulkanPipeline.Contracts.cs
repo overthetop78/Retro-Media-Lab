@@ -46,7 +46,7 @@ internal sealed unsafe class PvrVulkanDescriptorSetManager
             writes.Add(new(_perFrameDescSet, 3, 0, DescriptorType.CombinedImageSampler,
                 new DescriptorImageInfo(sampler, paletteImageView, ImageLayout.ShaderReadOnlyOptimal), null));
         }
-        GetContext().GetDevice().UpdateDescriptorSets(writes);
+        GetContext().GetDevice().UpdateDescriptorSets(CollectionsMarshal.AsSpan(writes));
     }
 
     internal void BindPerPolyDescriptorSets(CommandBuffer commandBuffer, in PolyParam poly, int polyNumber,
@@ -56,27 +56,28 @@ internal sealed unsafe class PvrVulkanDescriptorSetManager
         if (!_perPolyDescSets.TryGetValue(key, out DescriptorSet set))
         {
             set = _perPolyAlloc.Alloc();
-            List<PvrVulkanDescriptorWrite> writes = [];
+            Span<PvrVulkanDescriptorWrite> writes = stackalloc PvrVulkanDescriptorWrite[3];
+            int writeCount = 0;
             if (poly.Texture != null)
             {
                 DescriptorImageInfo image = new(_samplerManager!.GetSampler(poly, punchThrough),
                     ((PvrVulkanTexture)poly.Texture).GetReadOnlyImageView(), ImageLayout.ShaderReadOnlyOptimal);
-                writes.Add(new(set, 0, 0, DescriptorType.CombinedImageSampler, image, null));
+                writes[writeCount++] = new(set, 0, 0, DescriptorType.CombinedImageSampler, image, null);
             }
             if (poly.IsNaomi2())
             {
                 uint alignment = (uint)GetContext().GetUniformBufferAlignment();
                 uint size = (uint)sizeof(PvrVulkanN2VertexShaderUniforms);
                 ulong stride = size + PvrVulkanUtilities.Align(size, alignment);
-                writes.Add(new(set, 2, 0, DescriptorType.UniformBuffer, null,
-                    new DescriptorBufferInfo(buffer, uniformOffset + (ulong)polyNumber * stride, size)));
+                writes[writeCount++] = new(set, 2, 0, DescriptorType.UniformBuffer, null,
+                    new DescriptorBufferInfo(buffer, uniformOffset + (ulong)polyNumber * stride, size));
 
                 size = (uint)sizeof(N2LightModel);
                 stride = size + PvrVulkanUtilities.Align(size, alignment);
-                writes.Add(new(set, 3, 0, DescriptorType.UniformBuffer, null,
-                    new DescriptorBufferInfo(buffer, lightOffset + (ulong)poly.LightModel * stride, size)));
+                writes[writeCount++] = new(set, 3, 0, DescriptorType.UniformBuffer, null,
+                    new DescriptorBufferInfo(buffer, lightOffset + (ulong)poly.LightModel * stride, size));
             }
-            GetContext().GetDevice().UpdateDescriptorSets(writes);
+            GetContext().GetDevice().UpdateDescriptorSets(writes[..writeCount]);
             _perPolyDescSets[key] = set;
         }
         GetContext().Api.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, _pipelineLayout, 1, 1, &set, 0, null);

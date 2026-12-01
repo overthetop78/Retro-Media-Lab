@@ -284,42 +284,44 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
         ProtectedBlocks = 0;
         UnprotectedBlocks = 0;
 
-#if !SH4_SWITCH
-        if (addressSpace.VirtualMemoryEnabled)
-        {
-            nuint ram = addressSpace.RamBase + MainRamBase;
-            uint size = addressSpace.RamSize;
-            addressSpace.UnlockRegion(ram, size);
-            if (size == 16 * 1024 * 1024)
-            {
-                addressSpace.UnlockRegion(ram + 0x01000000, size);
-                addressSpace.UnlockRegion(ram + 0x02000000, size);
-                addressSpace.UnlockRegion(ram + 0x03000000, size);
-            }
-            else
-            {
-                addressSpace.UnlockRegion(ram + 0x02000000, size);
-            }
-            Array.Clear(_lockedCodePages);
-            return;
-        }
-#endif
-        addressSpace.UnlockRegion(addressSpace.RamBuffer, addressSpace.RamSize);
+        SetRamProtection(0, addressSpace.RamSize, readOnly: false);
         Array.Clear(_lockedCodePages);
     }
 
     public void LockPage(uint address, uint size)
     {
         address &= addressSpace.RamMask - addressSpace.PageMask;
-        nuint ram = addressSpace.VirtualMemoryEnabled ? addressSpace.RamBase + MainRamBase : addressSpace.RamBuffer;
-        addressSpace.LockRegion(ram + address, size);
+        SetRamProtection(address, size, readOnly: true);
     }
 
     public void UnlockPage(uint address, uint size)
     {
         address &= addressSpace.RamMask - addressSpace.PageMask;
-        nuint ram = addressSpace.VirtualMemoryEnabled ? addressSpace.RamBase + MainRamBase : addressSpace.RamBuffer;
-        addressSpace.UnlockRegion(ram + address, size);
+        SetRamProtection(address, size, readOnly: false);
+    }
+
+    private void SetRamProtection(uint offset, uint size, bool readOnly)
+    {
+#if !SH4_SWITCH
+        if (addressSpace.VirtualMemoryEnabled)
+        {
+            nuint start = addressSpace.RamBase + MainRamBase + offset;
+            uint ramSize = addressSpace.RamSize;
+            const uint ramWindowSize = 64 * 1024 * 1024;
+            for (uint mirror = 0; mirror < ramWindowSize; mirror += ramSize)
+                Protect(start + mirror);
+            return;
+        }
+#endif
+        Protect(addressSpace.RamBuffer + offset);
+
+        void Protect(nuint start)
+        {
+            if (readOnly)
+                addressSpace.LockRegion(start, size);
+            else
+                addressSpace.UnlockRegion(start, size);
+        }
     }
 
     public void ResetCache()

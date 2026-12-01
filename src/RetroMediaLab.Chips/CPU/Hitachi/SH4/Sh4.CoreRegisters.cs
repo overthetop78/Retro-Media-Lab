@@ -66,23 +66,24 @@ internal sealed partial class Sh4Context
 
     internal void RestoreHostRoundingMode()
     {
-        _hostRoundingMode = 0xFF;
-        _hostFlushDenormals = 0xFF;
+        _hostFloatingPointModeKnown = false;
         SetHostRoundingMode(Fpscr.RoundingMode, Fpscr.Dn ? 1u : 0u);
     }
 
     internal static void SetDefaultRoundingMode() => SetHostRoundingMode(0, 0);
 
-    private static uint _hostRoundingMode = 0xFF;
-    private static uint _hostFlushDenormals = 0xFF;
+    [ThreadStatic] private static bool _hostFloatingPointModeKnown;
+    [ThreadStatic] private static uint _hostRoundingMode;
+    [ThreadStatic] private static uint _hostFlushDenormals;
 
     private static void SetHostRoundingMode(uint roundingMode, uint flushDenormals)
     {
-        if (_hostRoundingMode == roundingMode && _hostFlushDenormals == flushDenormals)
+        if (_hostFloatingPointModeKnown && _hostRoundingMode == roundingMode && _hostFlushDenormals == flushDenormals)
             return;
 
         _hostRoundingMode = roundingMode;
         _hostFlushDenormals = flushDenormals;
+        _hostFloatingPointModeKnown = true;
 
 #if !SH4_MINGW64
         if (OperatingSystem.IsWindows())

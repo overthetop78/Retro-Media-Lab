@@ -1,0 +1,582 @@
+# Cadence Dreamcast après les corrections mémoire
+
+**Correction du 1er décembre.** Les premières sections de cette page, jusqu’au contrôle RTT inclus, ont utilisé Direct3D 11 sans OIT, en WPF synchrone. Le banc transmettait `vulkan` en minuscules. La conversion sensible à la casse dans SegaEmu a sélectionné Direct3D 11 par défaut. Les écarts avec le tableau historique Vulkan portent donc sur des backends différents et ne mesurent pas l’effet des corrections. Les sections à partir du contrôle Vulkan utilisent le backend indiqué.
+
+Les conclusions issues d’une paire unique restent préliminaires. Les comparatifs suivants alternent A/B puis B/A. Toute variation du PCM ou de la capture finale doit être examinée avant d’interpréter l’écart de débit.
+
+- [ ] Mesurer les dix jeux en Debug et DebugOptimized avec les deux moteurs SH-4.
+  - [x] Créer `artifacts/dreamcast-memory-validation/Measure-Reference.ps1` pour rejouer les scènes retrouvées et écrire chaque résultat après son exécution.
+  - [ ] Modifier `docs/emulation/dreamcast-fps-apres-corrections-memoire.md` pour identifier, par jeu, la scène et la configuration graphique de référence retrouvées.
+  - [ ] Modifier `docs/emulation/dreamcast-fps-apres-corrections-memoire.md` après chaque mesure pour ajouter les FPS minimum, moyens et maximum, ainsi que leurs écarts relatifs sur les seules comparaisons à protocole identique.
+  - [x] Créer `artifacts/dreamcast-catalogue/references/sonic-adventure/gameplay-candidate.state` en rejouant les entrées conservées depuis le savestate Vulkan, puis vérifier la capture.
+  - [x] Créer `artifacts/dreamcast-catalogue/references/sonic-adventure/chaos-0.state` et `chaos-0-inputs.txt` à partir du combat atteint depuis le démarrage.
+  - [x] Créer `artifacts/dreamcast-memory-validation/crazy-taxi-arcade/arcade-candidate.state` et des captures en rejouant le démarrage de Crazy Taxi jusqu’à la course.
+  - [x] Créer `artifacts/dreamcast-catalogue/references/crazy-taxi/arcade.state` après la séquence d’entrée dans le taxi et enregistrer les entrées de reproduction.
+  - [ ] Modifier `artifacts/dreamcast-memory-validation/Program.cs` pour relever la fréquence vidéo émulée en fin de chauffe et dans la fenêtre mesurée.
+  - [x] Modifier `artifacts/dreamcast-memory-validation/Measure-Reference.ps1` pour transmettre la valeur `Vulkan` reconnue par SegaEmu.
+
+La configuration graphique de référence est Vulkan sans OIT, en WPF et en rendu synchrone. Les nouveaux passages se limitent à Debug et DebugOptimized. Les fenêtres historiques et le statut PAL figurent dans le [bilan par jeu](dreamcast-fps-par-jeu.md). Les mesures avec une scène ou une fréquence différente ne permettent pas d’attribuer un écart aux corrections mémoire.
+
+Les scènes récupérées ou reconstituées couvrent Skies of Arcadia, Sonic Adventure et Crazy Taxi. La capture Crazy Taxi montre la conduite en mode Arcade avec 49 secondes restantes. Les scènes de Grandia II, Mortal Kombat Gold, Sega Rally 2, Shenmue, Shenmue II, Space Channel 5 et Taxi 2 restent à retrouver ou à reconstituer.
+
+## Skies of Arcadia
+
+Scène disponible `first-battle-vulkan.state`. Mesure après 300 appels de chauffe, sur dix fenêtres de 60 appels.
+
+Les moyennes Release historiques étaient de 60,14 FPS en interpréteur et de 151,75 FPS en dynarec. Les écarts bruts sont de +43,68 % et +43,01 %. Le savestate historique du tableau reste à identifier.
+
+| Mode | FPS min / moy / max | Écart comparable |
+| --- | ---: | --- |
+| Release interpréteur | 82,19 / 86,41 / 90,70 | Savestate historique du tableau non identifié |
+| Release dynarec | 185,32 / 217,01 / 231,40 | Savestate historique du tableau non identifié |
+| DebugOptimized interpréteur | 68,31 / 78,76 / 82,84 | Savestate historique du tableau non identifié |
+| DebugOptimized dynarec | 175,83 / 195,73 / 211,90 | Savestate historique du tableau non identifié |
+| Debug interpréteur | 6,53 / 6,76 / 6,88 | Savestate historique du tableau non identifié |
+| Debug dynarec | 59,38 / 66,29 / 69,42 | Savestate historique du tableau non identifié |
+
+## Sonic Adventure — essai pilote
+
+Scène disponible `Vulkan-boot-10800.state`. Mesure après 300 appels de chauffe, sur dix fenêtres de 60 appels. La capture DebugOptimized dynarec montre « Press Start Button ». Ce relevé pilote ne compte pas comme un passage sur une scène jouable.
+
+Après 2 100 appels avec les entrées historiques, la capture du savestate candidat affiche encore « Press Start Button ». Cette reprise n’a pas établi que le joueur contrôlait Sonic.
+
+| Mode | FPS min / moy / max | Écart comparable |
+| --- | ---: | --- |
+| DebugOptimized interpréteur | 80,32 / 92,54 / 98,67 | Savestate historique du tableau non identifié |
+| DebugOptimized dynarec | 133,78 / 148,61 / 162,60 | Savestate historique du tableau non identifié |
+| Debug interpréteur | 6,84 / 7,26 / 7,69 | Savestate historique du tableau non identifié |
+| Debug dynarec | 65,43 / 72,66 / 77,67 | Savestate historique du tableau non identifié |
+
+## Sonic Adventure — combat contre Chaos 0
+
+Scène reconstituée sous Direct3D 11 WPF synchrone. La capture du savestate montre le HUD et le combat à 00:08. Les quatre passages repartent du même état.
+
+Les captures finales Debug restent dans le combat mais montrent des progressions différentes. L’interpréteur affiche 00:05 et quatre vies. Le dynarec affiche 00:00 et deux vies. Le passage sans entrées ne garantit donc pas la même charge graphique entre les deux moteurs, même avec le même point de départ.
+
+| Mode | FPS min / moy / max | Écart comparable |
+| --- | ---: | --- |
+| DebugOptimized interpréteur | 87,57 / 93,18 / 97,17 | Savestate historique du tableau non identifié |
+| DebugOptimized dynarec | 120,89 / 144,01 / 157,16 | Savestate historique du tableau non identifié |
+| Debug interpréteur | 7,13 / 7,65 / 8,07 | Savestate historique du tableau non identifié |
+| Debug dynarec | 64,13 / 71,21 / 80,83 | Savestate historique du tableau non identifié |
+
+## PowerVR2 — copie RTT par plages contiguës
+
+Chaque passage reprend le même savestate que son relevé de référence, en dynarec sous Direct3D 11 sans OIT, WPF synchrone. Les écarts portent sur les moyennes et proviennent d’un passage par version.
+
+| Jeu | Configuration dynarec | FPS min / moy / max | Écart des moyennes |
+| --- | --- | ---: | ---: |
+| Sonic | Debug | 51,21 / 62,91 / 79,48 | -11,66 % |
+| Sonic | DebugOptimized | 122,19 / 153,49 / 178,03 | +6,58 % |
+| Skies | Debug | 65,24 / 68,35 / 70,42 | +3,11 % |
+| Skies | DebugOptimized | 207,75 / 212,61 / 222,10 | +8,62 % |
+
+### Contrôle alterné sur Chaos 0 en dynarec Debug
+
+A utilise le fichier RTT de HEAD. B utilise la copie par plages. Les deux utilisent les autres sources du worktree, le même savestate et Direct3D 11 WPF synchrone sans OIT.
+
+| Passage | FPS min / moy / max | Images | Échantillons audio par canal | SHA-256 de la capture |
+| --- | ---: | ---: | ---: | --- |
+| A1 | 59,76 / 70,32 / 81,05 | 600 | 662528 | 0C5730D2BEC0476CF9F6E685E9DF1C218C564DC01A499B3EC667D47781D52113 |
+| B1 | 58,56 / 66,15 / 80,31 | 600 | 662528 | 0C5730D2BEC0476CF9F6E685E9DF1C218C564DC01A499B3EC667D47781D52113 |
+| A2 | 57,91 / 67,19 / 79,53 | 600 | 662528 | 0C5730D2BEC0476CF9F6E685E9DF1C218C564DC01A499B3EC667D47781D52113 |
+| B2 | 59,20 / 66,74 / 75,05 | 600 | 662528 | 0C5730D2BEC0476CF9F6E685E9DF1C218C564DC01A499B3EC667D47781D52113 |
+
+Moyennes des deux passages par variante : 68,76 FPS pour A et 66,45 FPS pour B, soit −3,36 %. Les captures finales et les quantités d’audio concordent. La modification par plages contiguës a été retirée. Le correctif RTT de référence reste en place.
+
+## Profil managé de Chaos 0 en Debug
+
+La trace `artifacts/dreamcast-debug-profile/chaos0.nettrace` a été capturée en Direct3D 11. Le rapport exclusif inclut les attentes des threads WPF et du pool. Il place `Sh4X64Recompiler.MainLoop` à 4,96 %, `PvrDx11Renderer.ReadVideoFrame` à 0,84 % et `Arm7Di.RunDynarec` à 0,73 %. Ces pourcentages portent sur les piles échantillonnées de tous les threads. Ils ne mesurent pas la part de temps CPU propre au code x64 généré.
+
+## Sonic Adventure — contrôle Vulkan après correction du banc
+
+| Mode | FPS min / moy / max | Écart comparable |
+| --- | ---: | --- |
+| Debug interpréteur | 7,57 / 7,73 / 7,93 | Savestate historique du tableau non identifié |
+| Debug dynarec | 57,44 / 64,47 / 75,52 | Savestate historique du tableau non identifié |
+
+## SH-4 — table de transitions du pipeline
+
+Quatre tests ciblés passent en Debug. Ils couvrent le coût de deux boucles recompilées et la livraison temporelle d’une interruption DMA AICA dans les deux moteurs. Les mesures reprennent le même état Chaos 0 en Vulkan WPF synchrone. La table expérimentale a été retirée après cet essai sans gain observé.
+
+| Mode | FPS min / moy / max | Écart comparable |
+| --- | ---: | --- |
+| Debug interpréteur | 7,47 / 7,70 / 8,09 | −0,39 % (référence 7,73 FPS) |
+| Debug dynarec | 56,77 / 63,13 / 74,61 | −2,08 % (référence 64,47 FPS) |
+
+## SH-4 — lecture directe 16 bits
+
+Comparaison en interpréteur Debug sur Chaos 0, Vulkan sans OIT, WPF synchrone. Les deux variantes incluent la correction DMA et reprennent le même savestate. Six tests ciblés passent en Debug, couvrant le décodage de boucles, les interruptions AICA et le balayage PowerVR.
+
+| Variante | FPS min / moy / max | Images | Échantillons audio par canal | SHA-256 de la capture |
+| --- | ---: | ---: | ---: | --- |
+| before | 7,38 / 7,64 / 7,88 | 600 | 662528 | 82A72736E98C4058529DC97384AC4CC79E76EF804260F8043EEDFC294C45FD3C |
+| after | 6,64 / 6,87 / 7,16 | 600 | 662528 | 82A72736E98C4058529DC97384AC4CC79E76EF804260F8043EEDFC294C45FD3C |
+
+La moyenne baisse de 10,08 % sur cette paire. La spécialisation a été retirée. La correction DMA reste en place.
+
+## AICA — canaux inactifs et mixage
+
+Dynarec SH-4, Vulkan sans OIT, WPF synchrone. Les deux variantes utilisent les mêmes savestates, 300 appels de chauffe et dix fenêtres de 60 appels. Le SHA-256 PCM couvre la chauffe et la mesure.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images | Échantillons par canal | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | before | 49,67 / 56,41 / 66,38 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Sonic Adventure | Debug | after | 50,36 / 58,74 / 70,53 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Sonic Adventure | DebugOptimized | before | 107,85 / 124,77 / 145,92 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Sonic Adventure | DebugOptimized | after | 100,91 / 121,58 / 139,33 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Skies of Arcadia | Debug | before | 50,40 / 55,25 / 59,58 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+| Skies of Arcadia | Debug | after | 53,81 / 58,66 / 61,13 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+| Skies of Arcadia | DebugOptimized | before | 141,58 / 154,37 / 168,07 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+| Skies of Arcadia | DebugOptimized | after | 123,56 / 138,16 / 159,45 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+
+Les quatre paires conservent le même PCM et la même capture finale. Les moyennes gagnent 4,13 % et 6,17 % en Debug, mais baissent de 2,56 % et 10,50 % en DebugOptimized sur Sonic et Skies respectivement. La variante a été retirée après ce résultat mixte.
+
+## AICA — ligne d’interruption ARM7 inactive
+
+Trois tests de temporisation DMA et d’interruption Holly passent en Debug. Le raccourci s’applique uniquement si aucun bit ARM7 n’est en attente et si la ligne AICA est déjà inactive. La vérification SH-4 continue de consulter l’état de Holly.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images | Échantillons par canal | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | before | 55,36 / 62,37 / 73,15 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Sonic Adventure | Debug | after | 51,83 / 62,12 / 73,91 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Skies of Arcadia | Debug | before | 62,32 / 65,15 / 66,97 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+| Skies of Arcadia | Debug | after | 58,50 / 62,51 / 66,31 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+
+Le PCM et les captures finales concordent dans les deux paires. Le raccourci a été retiré après une baisse mesurée de 0,40 % sur Sonic Adventure et de 4,05 % sur Skies of Arcadia en Debug.
+
+## SH-4 — promotion directe d’une échéance du scheduler
+
+Cinq tests d’interruption et deux tests d’ordre des échéances et de retard passent en Debug. Le comparatif utilise Vulkan sans OIT et WPF synchrone, en dynarec Debug, dans l’ordre A/B/B/A pour chaque scène.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images | Échantillons par canal | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | before 1 | 50,91 / 62,02 / 72,66 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Sonic Adventure | Debug | after 2 | 49,30 / 58,38 / 70,31 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Sonic Adventure | Debug | after 3 | 53,86 / 63,50 / 74,41 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Sonic Adventure | Debug | before 4 | 58,21 / 65,74 / 73,74 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 9D72A70D181D86A122828EE26726F7627679723C3321C264EDFDC1C81B170B7F |
+| Skies of Arcadia | Debug | before 1 | 60,05 / 64,95 / 68,59 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+| Skies of Arcadia | Debug | after 2 | 61,87 / 63,68 / 65,57 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+| Skies of Arcadia | Debug | after 3 | 57,26 / 63,92 / 66,18 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+| Skies of Arcadia | Debug | before 4 | 52,11 / 61,07 / 65,48 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 565DE62AB6CF30418768B8C18455DBCAC906118FD6DA51C7A4008306D5C6460C |
+
+Sur Sonic Adventure, la moyenne des deux passages descend de 63,88 à 60,94 FPS (−4,60 %). Sur Skies of Arcadia, elle passe de 63,01 à 63,80 FPS (+1,25 %), avec un effet de sens opposé entre les deux paires. Le PCM et la capture finale restent identiques par scène. La variante a été retirée et le test d’ordre et de retard a été conservé.
+
+## Profil Vulkan de Chaos 0
+
+Même état et même fenêtre de 900 images mesurées en dynarec, Vulkan sans OIT et WPF synchrone. La première capture instrumentée donne 57,96 FPS en Debug et 124,68 FPS en DebugOptimized, avec le même SHA-256 PCM.
+
+| Méthode | Debug inclusif / exclusif | DebugOptimized inclusif / exclusif |
+| --- | ---: | ---: |
+| `Sh4X64Recompiler.MainLoop` | 7,26 % / 4,68 % | 7,16 % / 4,58 % |
+| `PvrVulkanContext.ReadLastFrame` | 1,60 % / 1,22 % | 1,22 % / 0,96 % |
+| `Buffer.MemmoveInternal` | 0,98 % / 0,98 % | 0,31 % / 0,31 % |
+
+Ce relevé EventPipe échantillonne les piles de tous les threads et inclut les attentes WPF et ThreadPool. Les pourcentages ne mesurent ni le temps CPU propre du code natif généré ni le nombre exact d’appels.
+
+Le JIT compile `PvrVulkanContext.ReadLastFrame` en MinOpts en Debug (4 510 octets) et en Tier0 instrumenté en DebugOptimized (4 415 octets) avant de produire un segment de boucle Tier1-OSR de 316 octets. Les 316 octets représentent le segment optimisé sur remplacement en cours d’exécution. La comparaison de tailles ne quantifie pas le temps gagné.
+
+Une deuxième capture, avec les événements GC et contention en niveau verbeux, donne 62,48 et 131,56 FPS, avec le même PCM. Elle relève 120 et 109 débuts de GC sur l’exécution complète. Les ticks d’allocation totalisent environ 3,69 et 3,63 Go. La catégorie `System.Byte[]` représente environ 3,06 Go dans les deux modes selon le type attribué aux ticks. Cette attribution est échantillonnée et ne donne ni le compte exact par type ni la provenance de chaque tampon. Le CLR signale zéro fin de contention en Debug et une de 0,018 ms en DebugOptimized. Les attentes Vulkan et WPF échappent à ce compteur.
+
+Les piles d’allocation attribuent environ 1,47 Go au tampon XRGB de la capture Vulkan et 1,47 Go à la conversion des pixels avant WPF dans chacun des deux modes. Sur 1 200 appels, chaque volume correspond approximativement à un tableau 640 × 480 × 4 octets par appel. La prochaine variante vise la conversion avant WPF. Le tampon publié par la capture Vulkan reste la propriété de la trame.
+
+## Présentation directe XRGB dans WPF
+
+Vulkan sans OIT, WPF synchrone, dynarec. Les passages A/B/B/A comparent les pixels RGB décodés de la capture et le PCM.
+
+Les pixels RGB finaux et le PCM concordent pour les seize passages, par scène.
+
+Sur 1 200 appels de Chaos 0 en Debug, le profil verbeux passe de 3,69 à 2,22 Go d’allocations estimées et de 120 à 78 démarrages de GC. Les piles de la conversion WPF disparaissent du relevé. La capture Vulkan reste à environ 1,47 Go.
+
+| Jeu | Debug avant → après | DebugOptimized avant → après |
+| --- | ---: | ---: |
+| Sonic Adventure | 62,29 → 65,64 FPS (+5,38 %) | 129,97 → 138,29 FPS (+6,40 %) |
+| Skies of Arcadia | 60,40 → 68,49 FPS (+13,39 %) | 160,85 → 183,66 FPS (+14,18 %) |
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images | Échantillons par canal | SHA-256 PCM | SHA-256 RGB |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | before 1 | 50,40 / 60,50 / 70,61 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Sonic Adventure | Debug | after 2 | 54,18 / 62,56 / 73,22 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Sonic Adventure | Debug | after 3 | 62,32 / 68,72 / 75,69 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Sonic Adventure | Debug | before 4 | 57,08 / 64,08 / 71,66 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Sonic Adventure | DebugOptimized | before 1 | 110,31 / 132,15 / 152,72 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Sonic Adventure | DebugOptimized | after 2 | 110,13 / 138,24 / 177,59 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Sonic Adventure | DebugOptimized | after 3 | 108,16 / 138,33 / 168,78 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Sonic Adventure | DebugOptimized | before 4 | 102,45 / 127,79 / 160,13 | 600 | 662528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 7790670623BA91AC18CB3616FA43928B3C3DBE29160D18B629687A010E35D7C8 |
+| Skies of Arcadia | Debug | before 1 | 56,94 / 61,69 / 64,91 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+| Skies of Arcadia | Debug | after 2 | 66,07 / 69,62 / 74,07 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+| Skies of Arcadia | Debug | after 3 | 61,64 / 67,35 / 71,76 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+| Skies of Arcadia | Debug | before 4 | 50,54 / 59,11 / 64,36 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+| Skies of Arcadia | DebugOptimized | before 1 | 133,21 / 155,40 / 179,11 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+| Skies of Arcadia | DebugOptimized | after 2 | 166,15 / 182,41 / 196,02 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+| Skies of Arcadia | DebugOptimized | after 3 | 159,67 / 184,91 / 204,10 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+| Skies of Arcadia | DebugOptimized | before 4 | 142,35 / 166,29 / 180,74 | 600 | 794112 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 6A0C40E2D1766F5DAB7588E91EE919B9EDB4D7BE5A712C6E9CD93742F6EDA8F2 |
+
+## Comparaison des quatre chemins vidéo
+
+Dynarec SH-4, rendu synchrone et sans OIT. Chaque passage reprend le même savestate pour le jeu, chauffe sur 300 appels et mesure 600 appels. Sans présentation, les FPS comptent les appels terminés et le PowerVR continue son rendu interne. En mode natif, les compteurs indiquent les images acceptées par la surface et les éventuels replis CPU. Les allocations et les pauses GC couvrent la fenêtre mesurée.
+
+| Jeu | Configuration | Chemin | FPS min / moy / max | Appels / GPU / CPU | Allocations Mo | Pauses GC ms | SHA-256 PCM |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| Sonic Adventure | Debug | Vulkan sans présentation | 73,31 / 84,57 / 98,70 | 600 / 0 / 0 | 311,1 | 9,110 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Sonic Adventure | Debug | Vulkan natif | 74,17 / 83,38 / 106,19 | 600 / 600 / 0 | 310,3 | 9,053 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Sonic Adventure | Debug | Vulkan WPF | 56,65 / 68,28 / 81,46 | 600 / 0 / 600 | 1048,8 | 36,521 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Sonic Adventure | Debug | Direct3D 11 WPF | 62,58 / 72,95 / 85,90 | 600 / 0 / 600 | 874,0 | 25,878 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Sonic Adventure | DebugOptimized | Vulkan sans présentation | 140,17 / 163,16 / 188,26 | 600 / 0 / 0 | 272,5 | 9,529 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Sonic Adventure | DebugOptimized | Vulkan natif | 123,25 / 157,22 / 183,86 | 600 / 600 / 0 | 271,5 | 10,703 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Sonic Adventure | DebugOptimized | Vulkan WPF | 105,78 / 115,62 / 143,63 | 600 / 0 / 600 | 1010,0 | 37,276 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Sonic Adventure | DebugOptimized | Direct3D 11 WPF | 46,85 / 127,54 / 177,40 | 600 / 0 / 600 | 853,8 | 22,098 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D |
+| Skies of Arcadia | Debug | Vulkan sans présentation | 78,97 / 84,42 / 88,31 | 600 / 0 / 0 | 69,1 | 1,095 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+| Skies of Arcadia | Debug | Vulkan natif | 73,43 / 82,97 / 87,45 | 600 / 600 / 0 | 68,7 | 1,917 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+| Skies of Arcadia | Debug | Vulkan WPF | 65,81 / 69,83 / 74,58 | 600 / 0 / 600 | 807,0 | 15,141 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+| Skies of Arcadia | Debug | Direct3D 11 WPF | 61,42 / 71,06 / 76,28 | 600 / 0 / 600 | 765,6 | 13,309 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+| Skies of Arcadia | DebugOptimized | Vulkan sans présentation | 163,80 / 178,78 / 201,24 | 600 / 0 / 0 | 64,6 | 1,010 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+| Skies of Arcadia | DebugOptimized | Vulkan natif | 175,51 / 208,37 / 255,17 | 600 / 600 / 0 | 63,8 | 3,013 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+| Skies of Arcadia | DebugOptimized | Vulkan WPF | 146,10 / 177,13 / 204,34 | 600 / 0 / 600 | 802,1 | 14,009 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+| Skies of Arcadia | DebugOptimized | Direct3D 11 WPF | 182,37 / 211,15 / 221,47 | 600 / 0 / 600 | 764,8 | 16,297 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 |
+
+Les seize passages terminent et le PCM concorde par jeu. Les quatre passages natifs acceptent 600 images GPU sans repli CPU. Sur Chaos 0 en Debug, Vulkan WPF alloue 738,5 Mo de plus que Vulkan natif et cumule 27,47 ms de pauses GC supplémentaires sur environ 9 secondes. Ces pauses seules ne suffisent pas à expliquer la différence de débit. Sur Skies en DebugOptimized, la surface native dépasse même le passage sans présentation. Un seul passage par chemin indique l’ordre de grandeur, avec une dispersion qui impose des répétitions avant de conclure sur leur écart exact.
+
+## Profil du cœur Vulkan sans présentation
+
+Chaos 0, dynarec, 900 appels mesurés. EventPipe relève 82,66 FPS et 437,3 Mo alloués dans la fenêtre en Debug, contre 161,60 FPS et 381,9 Mo en DebugOptimized. Les deux passages produisent le même PCM. Sur les piles de tous les threads, Sh4X64Recompiler.MainLoop représente 11,99 % en inclusif et 6,86 % en exclusif en Debug, contre 11,26 % et 6,01 %. Ces échantillons comprennent des attentes et ne décomposent pas le code machine du dynarec. WPR a refusé le profilage CPU système avec 0xc5585011.
+
+Le volume attribué aux ticks de type TaListFunction atteint 78,1 Mo en Debug et 82,4 Mo en DebugOptimized sur les 1 200 appels et l’initialisation. Les piles mènent à TaPolyData et TaMain. Le parseur recrée des délégués liés aux transitions de liste et une fermeture pour les vertices fragmentés.
+
+## PowerVR2 — réutilisation des délégués du Tile Accelerator
+
+Huit tests ciblés passent en Debug. Les passages A/B/B/A utilisent les mêmes savestates, en dynarec sous Vulkan sans OIT, WPF synchrone. B réutilise les délégués liés au parseur.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images CPU | Octets alloués | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | A1 | 57,34 / 64,69 / 81,20 | 600 | 1048767024 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | Debug | B2 | 66,75 / 73,57 / 83,12 | 600 | 983801784 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | Debug | B3 | 61,60 / 71,39 / 81,56 | 600 | 983789032 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | Debug | A4 | 61,00 / 70,28 / 80,49 | 600 | 1048761208 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized | A1 | 104,59 / 132,60 / 162,05 | 600 | 1009980848 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized | B2 | 110,68 / 143,35 / 176,60 | 600 | 964626880 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized | B3 | 111,50 / 135,98 / 162,30 | 600 | 964726456 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized | A4 | 101,78 / 131,54 / 166,04 | 600 | 1009983928 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Skies of Arcadia | Debug | A1 | 67,93 / 70,89 / 73,15 | 600 | 806974696 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | Debug | B2 | 52,58 / 63,78 / 72,72 | 600 | 791200208 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | Debug | B3 | 65,63 / 70,61 / 76,15 | 600 | 791208480 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | Debug | A4 | 60,11 / 65,49 / 69,42 | 600 | 806976640 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized | A1 | 158,87 / 189,65 / 204,85 | 600 | 801971584 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized | B2 | 153,17 / 189,95 / 209,89 | 600 | 787011656 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized | B3 | 162,85 / 184,04 / 200,99 | 600 | 786968080 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized | A4 | 158,66 / 175,88 / 191,45 | 600 | 802052424 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+
+Les seize passages ont les mêmes captures finales et le même PCM par scène. Le gain Sonic se répète avec les deux ordres, de 67,49 à 72,48 FPS en Debug et de 132,07 à 139,67 FPS en DebugOptimized. Sur Skies, les écarts de débit changent de signe selon l’ordre. Les allocations mesurées baissent pour chaque paire, d’environ 45 à 65 Mo sur Sonic et 15 à 16 Mo sur Skies. Le changement est conservé pour cette réduction reproductible.
+
+## Vulkan — lots de descripteurs sans allocations par polygone
+
+Les variantes partagent la correction TA. B utilise des plages de pile bornées pour la mise à jour des descripteurs. Comparatif A/B/B/A en dynarec WPF synchrone, avec et sans OIT.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images CPU | Octets alloués | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug Vulkan | A1 | 62,43 / 72,37 / 86,38 | 600 | 983799280 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | Debug Vulkan | B2 | 49,88 / 68,54 / 80,13 | 600 | 880254064 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | Debug Vulkan | B3 | 57,74 / 66,64 / 80,00 | 600 | 880272528 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | Debug Vulkan | A4 | 56,55 / 68,06 / 81,61 | 600 | 983774320 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | Debug VulkanOit | A1 | 61,36 / 69,04 / 80,98 | 600 | 861462464 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Sonic Adventure | Debug VulkanOit | B2 | 67,63 / 74,40 / 84,62 | 600 | 830345808 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Sonic Adventure | Debug VulkanOit | B3 | 67,98 / 74,88 / 85,13 | 600 | 830345672 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Sonic Adventure | Debug VulkanOit | A4 | 61,16 / 68,64 / 83,22 | 600 | 861457016 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Sonic Adventure | DebugOptimized Vulkan | A1 | 113,77 / 131,38 / 153,13 | 600 | 964755552 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized Vulkan | B2 | 107,95 / 137,04 / 166,58 | 600 | 861071368 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized Vulkan | B3 | 113,29 / 126,44 / 146,32 | 600 | 861086088 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized Vulkan | A4 | 110,36 / 128,45 / 158,57 | 600 | 964625712 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | EDC08D886DC9748B5F7D9ABFCD1B8DCBFE11FAA0A772EBE264D6D4476803CB8D |
+| Sonic Adventure | DebugOptimized VulkanOit | A1 | 122,80 / 132,84 / 150,30 | 600 | 847682616 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Sonic Adventure | DebugOptimized VulkanOit | B2 | 116,66 / 139,72 / 158,99 | 600 | 816510056 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Sonic Adventure | DebugOptimized VulkanOit | B3 | 118,39 / 145,83 / 174,58 | 600 | 816543056 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Sonic Adventure | DebugOptimized VulkanOit | A4 | 117,54 / 141,93 / 169,58 | 600 | 847706824 | 7EE69FB079FB47AB2C5F018866F3B6EEA48769E2E3CBC4949C14A3D5FB59E75D | 124CF18006E5DC0FEAE273F014FC64D25E442626F2D6EBFA38D8F55CDA94CE86 |
+| Skies of Arcadia | Debug Vulkan | A1 | 65,76 / 68,73 / 70,79 | 600 | 791208480 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | Debug Vulkan | B2 | 65,64 / 69,75 / 73,95 | 600 | 764816296 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | Debug Vulkan | B3 | 64,61 / 66,81 / 68,95 | 600 | 764814976 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | Debug Vulkan | A4 | 54,86 / 64,83 / 70,39 | 600 | 791208568 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | Debug VulkanOit | A1 | 59,70 / 66,58 / 74,06 | 600 | 780412480 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+| Skies of Arcadia | Debug VulkanOit | B2 | 66,48 / 70,58 / 73,32 | 600 | 760601648 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+| Skies of Arcadia | Debug VulkanOit | B3 | 56,74 / 64,24 / 74,05 | 600 | 760601808 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+| Skies of Arcadia | Debug VulkanOit | A4 | 64,20 / 68,11 / 73,87 | 600 | 780412320 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+| Skies of Arcadia | DebugOptimized Vulkan | A1 | 163,37 / 180,14 / 203,00 | 600 | 787032136 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized Vulkan | B2 | 165,01 / 183,64 / 199,05 | 600 | 760576920 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized Vulkan | B3 | 148,37 / 185,75 / 199,38 | 600 | 760625088 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized Vulkan | A4 | 163,95 / 183,51 / 201,14 | 600 | 787000040 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | 8BB07D956CF61D43316BE7029FAEDE2F4D27C245FEB7D5770C619C495A2851A0 |
+| Skies of Arcadia | DebugOptimized VulkanOit | A1 | 170,10 / 188,98 / 207,32 | 600 | 776211808 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+| Skies of Arcadia | DebugOptimized VulkanOit | B2 | 154,97 / 187,58 / 204,51 | 600 | 756414504 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+| Skies of Arcadia | DebugOptimized VulkanOit | B3 | 150,25 / 187,81 / 202,40 | 600 | 756410672 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+| Skies of Arcadia | DebugOptimized VulkanOit | A4 | 155,73 / 181,38 / 200,91 | 600 | 776202920 | 5CE6160C23EB79D03EF9A4E7FCBC68C95783547F8CD569FC107B00B626F8D848 | AEED3C257D90299E3C4FD7DAC589267FBDFE8F469516FF4BA19B6D99A49A8952 |
+
+Les 32 passages terminent avec des captures et un PCM identiques dans chaque paire. Les allocations baissent de 31 à 104 Mo sur Sonic et de 20 à 26 Mo sur Skies. En Debug, Sonic Vulkan sans OIT passe de 70,22 à 67,59 FPS, contre 68,84 à 74,64 avec OIT. Skies passe de 66,78 à 68,28 sans OIT et de 67,35 à 67,41 avec OIT. Le changement est conservé pour la réduction mesurée des allocations. La baisse de Sonic sans OIT reste à surveiller.
+
+## SH-4 — boucle continue de l’interpréteur
+
+Chaos 0 sans présentation, 300 appels mesurés après 300 de chauffe. Le profil de référence donne 7,62 FPS en Debug et 102,28 en DebugOptimized, avec le même PCM. En Debug, les échantillons de tous les threads attribuent 0,77 % en exclusif à `Sh4Context.get_Data`, 0,76 % à `Sh4Cycles.CountCycles` et 0,65 % à `ReadNextOpcode`. Le profil comprend des threads en attente.
+
+Le relevé JIT hors tiering montre en Debug et DebugOptimized, respectivement, 613 et 394 octets pour `Run`, 295 et 143 pour `ReadNextOpcode`, 381 et 184 pour `ExecuteOpcode`. Debug conserve notamment les appels aux accesseurs du PC, du contexte et du compteur à chaque itération. Onze tests ciblés passent après aplatissement de la boucle, dont les exceptions et les échéances d’interruption.
+
+Le tableau A/B/B/A mesure l’interpréteur avec Vulkan WPF synchrone, sur 300 appels après 300 de chauffe. A conserve les appels imbriqués. B accède au même contexte et lit le gestionnaire mémoire courant à chaque instruction.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images CPU | Octets alloués | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | A1 | 7,12 / 7,63 / 7,90 | 300 | 395895480 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B2 | 10,86 / 10,98 / 11,07 | 300 | 395896040 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B3 | 9,43 / 9,98 / 10,25 | 300 | 395885080 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | A4 | 7,81 / 7,92 / 8,07 | 300 | 395895200 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A1 | 78,61 / 90,43 / 96,18 | 300 | 392660488 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B2 | 86,47 / 96,93 / 102,70 | 300 | 392659544 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B3 | 90,44 / 98,65 / 106,36 | 300 | 392659824 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A4 | 84,11 / 91,11 / 95,68 | 300 | 392659768 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+
+En moyenne sur les paires A/B/B/A, Debug passe de 7,78 à 10,48 FPS (+34,79 %) et DebugOptimized de 90,77 à 97,79 FPS (+7,73 %). Le gain se répète dans les deux ordres, avec 300 images, le même PCM et la même capture dans les huit passages. La boucle est conservée. Elle ne modifie pas la voie native du dynarec et aucun FPS dynarec ne lui est attribué.
+
+## SH-4 — accès aux registres généraux de l’interpréteur
+
+Le profil de la boucle modifiée sans présentation donne 10,06 FPS en Debug sur Chaos 0. `Sh4Context.get_Registers` représente 0,91 % en exclusif sur les piles échantillonnées de tous les threads et le helper de création des vues d’inline arrays représente 0,41 %. La variante remplace la construction de ces vues dans les opcodes entiers et FPU par un accès par référence vérifié, à la même adresse native. Les quatorze tests ciblés passent en Debug.
+
+Le comparatif A/B/B/A utilise la boucle continue dans les deux variantes, sur Chaos 0, en interpréteur Vulkan WPF synchrone. La fenêtre mesure 300 appels après 300 appels de chauffe.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images CPU | Octets alloués | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | A1 | 9,45 / 10,04 / 10,68 | 300 | 395902144 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B2 | 9,67 / 10,76 / 11,94 | 300 | 395886168 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B3 | 10,49 / 11,36 / 11,94 | 300 | 395883384 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | A4 | 8,72 / 9,65 / 10,07 | 300 | 395887840 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A1 | 82,56 / 92,59 / 101,10 | 300 | 392662832 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B2 | 84,53 / 93,81 / 97,91 | 300 | 392659224 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B3 | 86,70 / 92,72 / 98,93 | 300 | 392659000 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A4 | 88,94 / 98,64 / 102,71 | 300 | 392658856 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+
+En Debug, les deux paires sont favorables. La moyenne passe de 9,85 à 11,06 FPS (+12,34 %). En DebugOptimized, elle passe de 95,62 à 93,27 FPS (−2,46 %), avec un effet de sens opposé entre les deux paires. Le PCM et la capture finale restent identiques. La modification est conservée à ce stade pour son gain Debug reproduit.
+
+## SH-4 — données de décodage et calcul des cycles
+
+Seize tests ciblés passent en Debug. Les données immuables utilisées par le dispatch et le calcul des cycles sont lues directement dans le descripteur. Le calcul conserve les règles du pipeline et le coût mémoire dépendant de l’état courant de la MMU. Les deux binaires conservent la boucle continue et l’accès direct aux registres.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images CPU | Octets alloués | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | A1 | 9,97 / 11,41 / 12,22 | 300 | 395899800 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B2 | 11,71 / 12,74 / 13,47 | 300 | 395889120 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B3 | 13,38 / 13,61 / 13,81 | 300 | 395892184 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | A4 | 11,71 / 11,85 / 12,06 | 300 | 395889560 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A1 | 89,46 / 96,59 / 103,22 | 300 | 392659408 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B2 | 81,45 / 91,06 / 96,79 | 300 | 392659160 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B3 | 79,86 / 86,16 / 91,06 | 300 | 392657936 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A4 | 87,79 / 93,43 / 100,09 | 300 | 392659504 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+
+Les deux paires sont favorables en Debug, de 11,63 à 13,18 FPS en moyenne (+13,29 %), et défavorables en DebugOptimized, de 95,01 à 88,61 FPS (−6,74 %). Les 300 images CPU, le PCM et la capture finale concordent sur les huit essais. Variante conservée provisoirement pour profiler le chemin Debug prioritaire.
+
+## SH-4 — accès aux registres flottants scalaires
+
+Le profil Debug sans présentation montre le coût de la construction répétée des vues de la banque flottante. Comparatif de l’accès scalaire par référence, avec la même vérification de borne.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images CPU | Octets alloués | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | A1 | 12,09 / 12,55 / 13,31 | 300 | 395892232 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B2 | 12,63 / 13,78 / 14,41 | 300 | 395896072 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B3 | 13,00 / 13,60 / 14,42 | 300 | 395884448 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | A4 | 12,46 / 12,93 / 13,93 | 300 | 395895928 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A1 | 71,32 / 85,70 / 98,94 | 300 | 392659328 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B2 | 78,14 / 87,51 / 95,96 | 300 | 392661712 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B3 | 93,02 / 98,54 / 102,77 | 300 | 392759720 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A4 | 82,06 / 88,39 / 93,85 | 300 | 392660952 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+
+En Debug, les deux paires progressent de 12,74 à 13,69 FPS en moyenne (+7,46 %). En DebugOptimized, la moyenne passe de 87,05 à 93,03 FPS (+6,87 %), avec une dispersion importante (85,70 à 98,54 FPS). Le nombre d’images CPU, le PCM et la capture finale concordent sur les huit essais.
+
+## SH-4 — lecture mémoire 16 bits
+
+La lecture des opcodes garde le mapping courant, le masque du miroir et le gestionnaire 16 bits. Le comparatif isole la lecture typée du chemin générique.
+
+| Jeu | Configuration | Variante | FPS min / moy / max | Images CPU | Octets alloués | SHA-256 PCM | SHA-256 capture |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| Sonic Adventure | Debug | A1 | 12,76 / 13,50 / 14,00 | 300 | 395877056 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B2 | 14,20 / 14,76 / 15,16 | 300 | 395897328 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | B3 | 14,76 / 14,89 / 15,02 | 300 | 395898808 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | Debug | A4 | 12,77 / 13,93 / 14,52 | 300 | 395896544 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A1 | 73,04 / 74,38 / 77,79 | 300 | 392758704 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B2 | 84,86 / 96,58 / 104,67 | 300 | 392660136 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | B3 | 92,85 / 102,19 / 107,73 | 300 | 392759840 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Sonic Adventure | DebugOptimized | A4 | 86,86 / 91,96 / 95,59 | 300 | 392660808 | 5B11601E425003627E8D7AE793D53A7B8CB9DDA6C0DBF92D0AC8BF2E1AF96088 | 338B3EAA7B69A53BD040DF8731BE392C5F52649B162496C4B68F45AAD7B65506 |
+| Skies of Arcadia | Debug | A1 | 10,03 / 10,45 / 11,65 | 300 | 382218800 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+| Skies of Arcadia | Debug | B2 | 10,57 / 11,65 / 12,52 | 300 | 382219016 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+| Skies of Arcadia | Debug | B3 | 12,23 / 12,60 / 12,97 | 300 | 382231408 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+| Skies of Arcadia | Debug | A4 | 11,40 / 11,75 / 12,09 | 300 | 382218888 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+| Skies of Arcadia | DebugOptimized | A1 | 76,50 / 78,30 / 80,22 | 300 | 380122056 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+| Skies of Arcadia | DebugOptimized | B2 | 76,71 / 83,47 / 91,25 | 300 | 380118616 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+| Skies of Arcadia | DebugOptimized | B3 | 79,89 / 87,04 / 91,05 | 300 | 380117896 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+| Skies of Arcadia | DebugOptimized | A4 | 75,37 / 80,68 / 85,25 | 300 | 380122920 | A83C9CB4FD3D5E820F6563575ADD49F1974265177B756E5FF4D707CBB61449DE | CF346C793F5075F23514D3F7ADDA9D5E82A6A2B281F037D5C65DFBD07C357141 |
+
+| Jeu | Debug A → B | DebugOptimized A → B |
+| --- | ---: | ---: |
+| Sonic Adventure | 13,72 → 14,83 (+8,10 %) | 83,17 → 99,39 (+19,50 %) |
+| Skies of Arcadia | 11,10 → 12,13 (+9,23 %) | 79,49 → 85,26 (+7,25 %) |
+
+Les deux paires par configuration progressent. La référence DebugOptimized de Sonic Adventure varie fortement entre A1 et A4. Les essais valident le sens du gain sur ces scènes, avec une amplitude moins précise. Les 300 images CPU, le PCM et la capture finale concordent pour chaque jeu.
+
+### Désassemblage DebugOptimized du changement de décodage
+
+En FullOpts sans compilation tierée, `Sh4Interpreter.Run` passe de 682 à 679 octets. Le test du bit FPU devient une comparaison d’octet, sans changement du dispatch. `CountCycles` passe de 198 à 195 octets et lit le champ `Unit` avant le premier branchement. Le binaire de référence peut différer cette lecture jusqu’au test de l’unité ou à sa mise à jour. Aucun appel supplémentaire n’apparaît dans les deux fonctions. Ce profil explique la différence de chemin machine, sans établir la cause de la baisse de débit mesurée avec le JIT normal. La variante reste provisoire.
+
+## Relevé rapide du jeu le plus lent par mode
+
+Sélection par FPS moyen historique le plus faible pour chaque combinaison. Les scènes reconstituées peuvent différer du relevé historique. Chaque passage chauffe sur 30 appels, puis mesure trois fenêtres de 20 appels sans limiteur demandé par le banc. Les FPS comptent les images soumises à la surface. Le nombre d’images natives et CPU permet d’identifier les replis. Les captures finales sont sous `artifacts/dreamcast-catalogue/screenshots/releve-rapide`.
+
+| Mode | Jeu | Backend | OIT | Présentation | Rendu | Build | SH-4 | Ancienne moyenne | FPS min / moy / max | Images GPU / CPU | Hz émulés |
+| ---: | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | GPU native | Synchrone | Debug | interpreter | 3,55 | 5,84 / 6,04 / 6,21 | 60 / 0 | 50,000 |
+| 2 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | GPU native | Synchrone | Debug | dynarec | 30,60 | 26,63 / 27,26 / 27,83 | 60 / 0 | 50,000 |
+| 3 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | GPU native | Synchrone | DebugOptimized | interpreter | 45,75 | 41,76 / 44,69 / 46,87 | 60 / 0 | 50,000 |
+| 4 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | GPU native | Synchrone | DebugOptimized | dynarec | 126,89 | 37,97 / 42,55 / 45,74 | 60 / 0 | 50,000 |
+| 5 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | GPU native | Synchrone | Release | interpreter | 45,63 | 42,49 / 44,95 / 48,57 | 60 / 0 | 50,000 |
+| 6 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | GPU native | Synchrone | Release | dynarec | 146,30 | 99,75 / 102,97 / 106,59 | 60 / 0 | 50,000 |
+| 7 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | GPU native | Multithread | Debug | interpreter | 4,11 | 6,33 / 6,45 / 6,58 | 60 / 0 | 50,000 |
+| 8 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | GPU native | Multithread | Debug | dynarec | 29,82 | 25,69 / 27,89 / 29,69 | 60 / 0 | 50,000 |
+| 9 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | GPU native | Multithread | DebugOptimized | interpreter | 45,09 | 38,43 / 39,87 / 40,99 | 60 / 0 | 50,000 |
+| 10 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | GPU native | Multithread | DebugOptimized | dynarec | 133,59 | 82,74 / 93,06 / 100,09 | 60 / 0 | 50,000 |
+| 11 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | GPU native | Multithread | Release | interpreter | 49,73 | 43,07 / 44,77 / 45,98 | 60 / 0 | 50,000 |
+| 12 | Shenmue v1.001 (2000)(Sega)(PAL)(M4) | Direct3D 11 | Non | GPU native | Multithread | Release | dynarec | 137,07 | 113,06 / 114,36 / 116,66 | 60 / 0 | 50,000 |
+| 13 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | WPF | Synchrone | Debug | interpreter | 4,10 | 5,44 / 5,65 / 6,03 | 0 / 60 | 50,000 |
+| 14 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | WPF | Synchrone | Debug | dynarec | 26,84 | 28,34 / 29,07 / 30,34 | 0 / 60 | 50,000 |
+| 15 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | WPF | Synchrone | DebugOptimized | interpreter | 39,72 | 35,43 / 41,32 / 47,14 | 0 / 60 | 50,000 |
+| 16 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | WPF | Synchrone | DebugOptimized | dynarec | 107,51 | 34,28 / 42,25 / 51,70 | 0 / 60 | 50,000 |
+| 17 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | WPF | Synchrone | Release | interpreter | 45,30 | 47,04 / 48,12 / 49,04 | 0 / 60 | 50,000 |
+| 18 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | WPF | Synchrone | Release | dynarec | 105,86 | 39,41 / 42,81 / 50,17 | 0 / 60 | 50,000 |
+| 19 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | WPF | Multithread | Debug | interpreter | 3,97 | 5,81 / 5,88 / 5,96 | 0 / 60 | 50,000 |
+| 20 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | WPF | Multithread | Debug | dynarec | 27,91 | 27,84 / 29,01 / 29,65 | 0 / 60 | 50,000 |
+| 21 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | WPF | Multithread | DebugOptimized | interpreter | 45,28 | 41,06 / 43,75 / 47,01 | 0 / 60 | 50,000 |
+| 22 | Shenmue v1.001 (2000)(Sega)(PAL)(M4) | Direct3D 11 | Non | WPF | Multithread | DebugOptimized | dynarec | 102,96 | 93,17 / 103,32 / 109,29 | 0 / 60 | 50,000 |
+| 23 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | WPF | Multithread | Release | interpreter | 42,60 | 43,73 / 46,26 / 48,89 | 0 / 60 | 50,000 |
+| 24 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Non | WPF | Multithread | Release | dynarec | 113,56 | 50,01 / 75,94 / 103,78 | 0 / 60 | 50,000 |
+| 25 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Synchrone | Debug | interpreter | 4,09 | 5,98 / 6,07 / 6,16 | 60 / 0 | 50,000 |
+| 26 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Synchrone | Debug | dynarec | 30,06 | 29,76 / 30,35 / 31,07 | 60 / 0 | 50,000 |
+| 27 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Oui | GPU native | Synchrone | DebugOptimized | interpreter | 43,53 | 40,67 / 43,48 / 47,84 | 60 / 0 | 50,000 |
+| 28 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Synchrone | DebugOptimized | dynarec | 135,15 | 36,82 / 44,29 / 50,00 | 60 / 0 | 50,000 |
+| 29 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Oui | GPU native | Synchrone | Release | interpreter | 49,89 | 45,63 / 47,56 / 49,27 | 60 / 0 | 50,000 |
+| 30 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Synchrone | Release | dynarec | 133,13 | 58,48 / 81,43 / 107,26 | 60 / 0 | 50,000 |
+| 31 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Multithread | Debug | interpreter | 3,87 | 5,83 / 5,87 / 5,93 | 60 / 0 | 50,000 |
+| 32 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Multithread | Debug | dynarec | 30,49 | 27,85 / 29,79 / 31,42 | 60 / 0 | 50,000 |
+| 33 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Oui | GPU native | Multithread | DebugOptimized | interpreter | 42,57 | 38,83 / 42,65 / 46,09 | 60 / 0 | 50,000 |
+| 34 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Multithread | DebugOptimized | dynarec | 112,95 | 39,27 / 50,66 / 80,32 | 60 / 0 | 50,000 |
+| 35 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Multithread | Release | interpreter | 44,49 | 41,91 / 44,53 / 50,46 | 60 / 0 | 50,000 |
+| 36 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | GPU native | Multithread | Release | dynarec | 138,53 | 56,43 / 81,72 / 106,17 | 60 / 0 | 50,000 |
+| 37 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Oui | WPF | Synchrone | Debug | interpreter | 4,25 | 5,75 / 5,91 / 6,08 | 0 / 60 | 50,000 |
+| 38 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Synchrone | Debug | dynarec | 26,25 | 26,94 / 27,74 / 28,38 | 0 / 60 | 50,000 |
+| 39 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Synchrone | DebugOptimized | interpreter | 41,08 | 39,12 / 40,59 / 41,45 | 0 / 60 | 50,000 |
+| 40 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Synchrone | DebugOptimized | dynarec | 95,51 | 34,17 / 48,27 / 83,54 | 0 / 60 | 50,000 |
+| 41 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Synchrone | Release | interpreter | 42,01 | 33,35 / 37,88 / 45,12 | 0 / 60 | 50,000 |
+| 42 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Synchrone | Release | dynarec | 101,45 | 52,72 / 57,72 / 61,25 | 0 / 60 | 50,000 |
+| 43 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Multithread | Debug | interpreter | 3,99 | 5,05 / 5,16 / 5,30 | 0 / 60 | 50,000 |
+| 44 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Multithread | Debug | dynarec | 26,37 | 27,23 / 28,47 / 30,00 | 0 / 60 | 50,000 |
+| 45 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Multithread | DebugOptimized | interpreter | 40,52 | 40,88 / 42,36 / 44,98 | 0 / 60 | 50,000 |
+| 46 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Multithread | DebugOptimized | dynarec | 115,16 | 37,29 / 45,00 / 50,77 | 0 / 60 | 50,000 |
+| 47 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Multithread | Release | interpreter | 46,07 | 40,86 / 44,10 / 47,22 | 0 / 60 | 50,000 |
+| 48 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Direct3D 11 | Oui | WPF | Multithread | Release | dynarec | 105,97 | 58,74 / 82,56 / 107,52 | 0 / 60 | 50,000 |
+| 49 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | GPU native | Synchrone | Debug | interpreter | 4,04 | 5,76 / 5,82 / 5,93 | 60 / 0 | 50,000 |
+| 50 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | GPU native | Synchrone | Debug | dynarec | 26,12 | 28,58 / 29,11 / 29,70 | 60 / 0 | 50,000 |
+| 51 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | GPU native | Synchrone | DebugOptimized | interpreter | 43,59 | 40,70 / 41,21 / 42,01 | 60 / 0 | 50,000 |
+| 52 | Crazy Taxi v1.000 (2000) (Europe) | OpenGL | Non | GPU native | Synchrone | DebugOptimized | dynarec | 103,99 | 18,77 / 37,83 / 77,22 | 60 / 0 | 50,000 |
+| 53 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | GPU native | Synchrone | Release | interpreter | 48,29 | 43,82 / 45,44 / 46,84 | 60 / 0 | 50,000 |
+| 54 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | GPU native | Synchrone | Release | dynarec | 87,19 | 49,79 / 74,04 / 101,45 | 60 / 0 | 50,000 |
+| 55 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | GPU native | Multithread | Debug | interpreter | 4,13 | 5,72 / 5,86 / 5,97 | 60 / 0 | 50,000 |
+| 56 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | GPU native | Multithread | Debug | dynarec | 29,10 | 27,69 / 28,31 / 29,60 | 60 / 0 | 50,000 |
+| 57 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | GPU native | Multithread | DebugOptimized | interpreter | 43,63 | 37,93 / 41,31 / 44,65 | 60 / 0 | 50,000 |
+| 58 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | GPU native | Multithread | DebugOptimized | dynarec | 117,06 | 44,82 / 68,20 / 97,86 | 60 / 0 | 50,000 |
+| 59 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | GPU native | Multithread | Release | interpreter | 47,61 | 44,71 / 46,01 / 47,73 | 60 / 0 | 50,000 |
+| 60 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | GPU native | Multithread | Release | dynarec | 101,93 | 45,56 / 71,42 / 104,69 | 60 / 0 | 50,000 |
+| 61 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | WPF | Synchrone | Debug | interpreter | 3,89 | 6,11 / 6,17 / 6,24 | 0 / 60 | 50,000 |
+| 62 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | WPF | Synchrone | Debug | dynarec | 25,59 | 26,06 / 27,43 / 28,69 | 0 / 60 | 50,000 |
+| 63 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | WPF | Synchrone | DebugOptimized | interpreter | 43,50 | 38,97 / 43,03 / 47,04 | 0 / 60 | 50,000 |
+| 64 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | WPF | Synchrone | DebugOptimized | dynarec | 95,74 | 64,20 / 74,30 / 85,24 | 0 / 60 | 50,000 |
+| 65 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | WPF | Synchrone | Release | interpreter | 43,44 | 39,05 / 45,17 / 51,36 | 0 / 60 | 50,000 |
+| 66 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | WPF | Synchrone | Release | dynarec | 91,10 | 70,99 / 82,40 / 94,59 | 0 / 60 | 50,000 |
+| 67 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | WPF | Multithread | Debug | interpreter | 4,07 | 5,47 / 5,73 / 5,89 | 0 / 60 | 50,000 |
+| 68 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | WPF | Multithread | Debug | dynarec | 26,40 | 26,74 / 27,35 / 27,73 | 0 / 60 | 50,000 |
+| 69 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | WPF | Multithread | DebugOptimized | interpreter | 45,68 | 37,10 / 41,77 / 47,78 | 0 / 60 | 50,000 |
+| 70 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | WPF | Multithread | DebugOptimized | dynarec | 94,68 | 75,70 / 86,77 / 96,82 | 0 / 60 | 50,000 |
+| 71 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Non | WPF | Multithread | Release | interpreter | 45,61 | 35,83 / 44,25 / 50,31 | 0 / 60 | 50,000 |
+| 72 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Non | WPF | Multithread | Release | dynarec | 92,91 | 58,00 / 79,17 / 98,29 | 0 / 60 | 50,000 |
+| 73 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Synchrone | Debug | interpreter | 4,06 | 5,62 / 5,70 / 5,85 | 60 / 0 | 50,000 |
+| 74 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Synchrone | Debug | dynarec | 28,34 | 26,92 / 27,76 / 29,15 | 60 / 0 | 50,000 |
+| 75 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | GPU native | Synchrone | DebugOptimized | interpreter | 42,88 | 39,17 / 42,65 / 44,97 | 60 / 0 | 50,000 |
+| 76 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Synchrone | DebugOptimized | dynarec | 98,22 | 90,00 / 93,74 / 100,38 | 60 / 0 | 50,000 |
+| 77 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | GPU native | Synchrone | Release | interpreter | 46,86 | 44,37 / 46,00 / 49,65 | 60 / 0 | 50,000 |
+| 78 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Synchrone | Release | dynarec | 91,65 | 48,55 / 71,54 / 95,48 | 60 / 0 | 50,000 |
+| 79 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Multithread | Debug | interpreter | 3,98 | 5,62 / 5,83 / 5,98 | 60 / 0 | 50,000 |
+| 80 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Multithread | Debug | dynarec | 29,32 | 25,92 / 28,21 / 30,35 | 60 / 0 | 50,000 |
+| 81 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Multithread | DebugOptimized | interpreter | 44,66 | 39,11 / 40,97 / 44,08 | 60 / 0 | 50,000 |
+| 82 | Shenmue II v1.001 (2001)(Sega)(PAL)(M4) | OpenGL | Oui | GPU native | Multithread | DebugOptimized | dynarec | 104,84 | 40,24 / 50,39 / 67,99 | 60 / 0 | 50,000 |
+| 83 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | GPU native | Multithread | Release | interpreter | 46,33 | 42,93 / 44,74 / 48,64 | 60 / 0 | 50,000 |
+| 84 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | GPU native | Multithread | Release | dynarec | 80,27 | 43,89 / 67,67 / 94,78 | 60 / 0 | 50,000 |
+| 85 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | WPF | Synchrone | Debug | interpreter | 3,94 | 5,75 / 5,79 / 5,85 | 0 / 60 | 50,000 |
+| 86 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | WPF | Synchrone | Debug | dynarec | 25,45 | 26,63 / 27,47 / 29,05 | 0 / 60 | 50,000 |
+| 87 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | WPF | Synchrone | DebugOptimized | interpreter | 41,51 | 38,68 / 43,41 / 46,30 | 0 / 60 | 50,000 |
+| 88 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | WPF | Synchrone | DebugOptimized | dynarec | 82,49 | 82,68 / 94,55 / 102,82 | 0 / 60 | 50,000 |
+| 89 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | WPF | Synchrone | Release | interpreter | 42,53 | 34,22 / 39,53 / 43,33 | 0 / 60 | 50,000 |
+| 90 | Shenmue II v1.001 (2001)(Sega)(PAL)(M4) | OpenGL | Oui | WPF | Synchrone | Release | dynarec | 92,65 | 77,16 / 90,69 / 101,37 | 0 / 60 | 50,000 |
+| 91 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | WPF | Multithread | Debug | interpreter | 3,65 | 6,19 / 6,33 / 6,47 | 0 / 60 | 50,000 |
+| 92 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | WPF | Multithread | Debug | dynarec | 26,85 | 26,91 / 27,98 / 29,36 | 0 / 60 | 50,000 |
+| 93 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | WPF | Multithread | DebugOptimized | interpreter | 44,01 | 39,66 / 43,16 / 45,34 | 0 / 60 | 50,000 |
+| 94 | Shenmue II v1.001 (2001)(Sega)(PAL)(M4) | OpenGL | Oui | WPF | Multithread | DebugOptimized | dynarec | 86,33 | 59,24 / 72,20 / 87,76 | 0 / 60 | 50,000 |
+| 95 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | WPF | Multithread | Release | interpreter | 45,29 | 39,47 / 44,52 / 49,08 | 0 / 60 | 50,000 |
+| 96 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | OpenGL | Oui | WPF | Multithread | Release | dynarec | 93,00 | 88,91 / 91,74 / 93,86 | 0 / 60 | 50,000 |
+| 97 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | GPU native | Synchrone | Debug | interpreter | 3,77 | 5,65 / 5,92 / 6,20 | 60 / 0 | 50,000 |
+| 98 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Synchrone | Debug | dynarec | 25,35 | 28,02 / 29,19 / 31,20 | 60 / 0 | 50,000 |
+| 99 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | GPU native | Synchrone | DebugOptimized | interpreter | 38,31 | 33,70 / 38,91 / 44,86 | 60 / 0 | 50,000 |
+| 100 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Synchrone | DebugOptimized | dynarec | 128,61 | 70,58 / 80,37 / 92,59 | 60 / 0 | 50,000 |
+| 101 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Synchrone | Release | interpreter | 44,73 | 36,83 / 41,15 / 45,97 | 60 / 0 | 50,000 |
+| 102 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Synchrone | Release | dynarec | 130,48 | 42,05 / 67,55 / 98,78 | 60 / 0 | 50,000 |
+| 103 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Multithread | Debug | interpreter | 4,21 | 5,67 / 5,85 / 6,09 | 60 / 0 | 50,000 |
+| 104 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Multithread | Debug | dynarec | 30,32 | 28,72 / 29,31 / 30,50 | 60 / 0 | 50,000 |
+| 105 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | GPU native | Multithread | DebugOptimized | interpreter | 40,10 | 38,15 / 41,72 / 46,94 | 60 / 0 | 50,000 |
+| 106 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Multithread | DebugOptimized | dynarec | 129,05 | 43,87 / 70,17 / 102,10 | 60 / 0 | 50,000 |
+| 107 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | GPU native | Multithread | Release | interpreter | 44,05 | 40,17 / 46,13 / 50,66 | 60 / 0 | 50,000 |
+| 108 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | GPU native | Multithread | Release | dynarec | 138,21 | 85,57 / 93,42 / 103,69 | 60 / 0 | 50,000 |
+| 109 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Synchrone | Debug | interpreter | 4,06 | 5,66 / 5,80 / 5,96 | 0 / 60 | 50,000 |
+| 110 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Synchrone | Debug | dynarec | 25,45 | 24,07 / 25,98 / 28,53 | 0 / 60 | 50,000 |
+| 111 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | WPF | Synchrone | DebugOptimized | interpreter | 47,15 | 31,91 / 38,89 / 44,15 | 0 / 60 | 50,000 |
+| 112 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Synchrone | DebugOptimized | dynarec | 101,13 | 64,66 / 77,83 / 86,94 | 0 / 60 | 50,000 |
+| 113 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Synchrone | Release | interpreter | 41,15 | 31,55 / 37,86 / 44,28 | 0 / 60 | 50,000 |
+| 114 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Synchrone | Release | dynarec | 106,28 | 36,19 / 40,17 / 45,60 | 0 / 60 | 50,000 |
+| 115 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | WPF | Multithread | Debug | interpreter | 4,18 | 6,06 / 6,18 / 6,31 | 0 / 60 | 50,000 |
+| 116 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Multithread | Debug | dynarec | 27,25 | 25,68 / 27,03 / 28,14 | 0 / 60 | 50,000 |
+| 117 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | WPF | Multithread | DebugOptimized | interpreter | 49,87 | 35,55 / 39,09 / 44,11 | 0 / 60 | 50,000 |
+| 118 | Shenmue II v1.001 (2001)(Sega)(PAL)(M4) | Vulkan | Non | WPF | Multithread | DebugOptimized | dynarec | 107,39 | 46,06 / 49,61 / 51,72 | 0 / 60 | 50,000 |
+| 119 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Multithread | Release | interpreter | 42,17 | 31,56 / 37,50 / 41,91 | 0 / 60 | 50,000 |
+| 120 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Non | WPF | Multithread | Release | dynarec | 108,30 | 82,55 / 90,49 / 95,17 | 0 / 60 | 50,000 |
+| 121 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | GPU native | Synchrone | Debug | interpreter | 4,16 | 6,46 / 6,58 / 6,73 | 60 / 0 | 50,000 |
+| 122 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | GPU native | Synchrone | Debug | dynarec | 29,07 | 26,25 / 27,33 / 29,47 | 60 / 0 | 50,000 |
+| 123 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | GPU native | Synchrone | DebugOptimized | interpreter | 39,22 | 41,81 / 42,92 / 45,30 | 60 / 0 | 50,000 |
+| 124 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | GPU native | Synchrone | DebugOptimized | dynarec | 132,83 | 41,47 / 69,18 / 109,23 | 60 / 0 | 50,000 |
+| 125 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | GPU native | Synchrone | Release | interpreter | 44,05 | 42,25 / 46,18 / 49,91 | 60 / 0 | 50,000 |
+| 126 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | GPU native | Synchrone | Release | dynarec | 119,53 | 47,93 / 73,44 / 106,61 | 60 / 0 | 50,000 |
+| 127 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | GPU native | Multithread | Debug | interpreter | 4,31 | 6,40 / 6,44 / 6,50 | 60 / 0 | 50,000 |
+| 128 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | GPU native | Multithread | Debug | dynarec | 30,06 | 28,53 / 29,95 / 31,08 | 60 / 0 | 50,000 |
+| 129 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | GPU native | Multithread | DebugOptimized | interpreter | 38,97 | 40,52 / 42,06 / 45,42 | 60 / 0 | 50,000 |
+| 130 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | GPU native | Multithread | DebugOptimized | dynarec | 130,38 | 40,21 / 42,99 / 49,58 | 60 / 0 | 50,000 |
+| 131 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | GPU native | Multithread | Release | interpreter | 44,19 | 44,87 / 46,05 / 48,59 | 60 / 0 | 50,000 |
+| 132 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | GPU native | Multithread | Release | dynarec | 139,46 | 42,12 / 42,58 / 43,11 | 60 / 0 | 50,000 |
+| 133 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Synchrone | Debug | interpreter | 4,16 | 6,05 / 6,10 / 6,13 | 0 / 60 | 50,000 |
+| 134 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Synchrone | Debug | dynarec | 25,49 | 27,41 / 28,18 / 28,97 | 0 / 60 | 50,000 |
+| 135 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Synchrone | DebugOptimized | interpreter | 36,35 | 34,10 / 38,29 / 41,36 | 0 / 60 | 50,000 |
+| 136 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Synchrone | DebugOptimized | dynarec | 96,99 | 68,79 / 75,94 / 84,66 | 0 / 60 | 50,000 |
+| 137 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | WPF | Synchrone | Release | interpreter | 43,88 | 38,89 / 41,40 / 46,17 | 0 / 60 | 50,000 |
+| 138 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Synchrone | Release | dynarec | 112,28 | 78,46 / 84,20 / 88,46 | 0 / 60 | 50,000 |
+| 139 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Multithread | Debug | interpreter | 4,18 | 5,96 / 6,02 / 6,11 | 0 / 60 | 50,000 |
+| 140 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Multithread | Debug | dynarec | 23,71 | 26,48 / 27,59 / 29,32 | 0 / 60 | 50,000 |
+| 141 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | WPF | Multithread | DebugOptimized | interpreter | 35,24 | 31,71 / 36,51 / 41,06 | 0 / 60 | 50,000 |
+| 142 | Shenmue II v1.001 (2001)(Sega)(PAL)(M4) | Vulkan | Oui | WPF | Multithread | DebugOptimized | dynarec | 107,39 | 43,22 / 48,54 / 53,06 | 0 / 60 | 50,000 |
+| 143 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Multithread | Release | interpreter | 38,89 | 37,72 / 40,85 / 42,97 | 0 / 60 | 50,000 |
+| 144 | Sega Rally 2 v1.001 (1999)(Sega)(PAL)[!] | Vulkan | Oui | WPF | Multithread | Release | dynarec | 117,28 | 87,88 / 96,99 / 102,75 | 0 / 60 | 50,000 |
+
+Les 144 modes ont chacun soumis 60 images et confirmé une fréquence émulée de 50 Hz. Les 72 modes GPU natifs ont chacun soumis leurs 60 images par partage GPU. Les 144 captures finales sont présentes.
+
+| Configuration | Plage des FPS moyens des 24 modes |
+| --- | ---: |
+| Debug interpréteur | 5,16 à 6,58 |
+| Debug dynarec | 25,98 à 30,35 |
+| DebugOptimized interpréteur | 36,51 à 44,69 |
+| DebugOptimized dynarec | 37,83 à 103,32 |
+| Release interpréteur | 37,50 à 48,12 |
+| Release dynarec | 40,17 à 114,36 |
+
+Les scènes jouables utilisées sont le départ de la course désert de Sega Rally 2, la première mission de Taxi 2, l’Arcade de Crazy Taxi, la chambre de Ryo dans Shenmue et son arrivée au port dans Shenmue II. Le relevé retient le jeu ayant la moyenne historique la plus basse pour chaque mode. La fenêtre courte et les scènes reconstituées limitent la comparaison directe avec les anciennes moyennes.

@@ -17,7 +17,7 @@ internal sealed partial class Sh4Cycles
 
     internal int CountCycles(ushort op) => CountCycles(_context.OpcodeTable[op]);
 
-    private int CountCycles(Sh4OpcodeDescriptor opcode)
+    internal int CountCycles(Sh4OpcodeDescriptor opcode)
     {
         int cycles = 0;
 #if !SH4_STRICT_MODE
@@ -28,12 +28,13 @@ internal sealed partial class Sh4Cycles
         }
 
 #endif
+        Sh4ExecutionUnit unit = opcode.Unit;
         if (_lastUnit == Sh4ExecutionUnit.CO
-                || opcode.Unit == Sh4ExecutionUnit.CO
-                || (_lastUnit == opcode.Unit && _lastUnit != Sh4ExecutionUnit.MT))
+                || unit == Sh4ExecutionUnit.CO
+                || (_lastUnit == unit && _lastUnit != Sh4ExecutionUnit.MT))
         {
 
-            _lastUnit = opcode.Unit;
+            _lastUnit = unit;
             cycles += opcode.IssueCycles;
         }
         else

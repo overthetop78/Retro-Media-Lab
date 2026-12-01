@@ -105,21 +105,21 @@ internal sealed class Sh4OpcodeDescriptor(
     nuint nativeInterpreterOpcode)
 {
     internal Action<Sh4Decoder, uint>? RecompilerOpcode { get; } = recompilerOpcode;
-    internal Action<Sh4Interpreter, Sh4Context, uint>? InterpreterOpcode { get; } = interpreterOpcode;
+    internal readonly Action<Sh4Interpreter, Sh4Context, uint>? InterpreterOpcode = interpreterOpcode;
     internal nuint NativeInterpreterOpcode { get; } = nativeInterpreterOpcode;
     internal uint Mask { get; } = mask;
     internal uint Value { get; } = value;
-    internal byte IssueCycles { get; } = issueCycles;
+    internal readonly byte IssueCycles = issueCycles;
     internal byte LatencyCycles { get; } = latencyCycles;
-    internal Sh4ExecutionUnit Unit { get; } = unit;
-    internal byte ExecutionType { get; } = executionType;
+    internal readonly Sh4ExecutionUnit Unit = unit;
+    internal readonly byte ExecutionType = executionType;
     internal ulong Decode { get; } = decode;
 
     internal bool SetsPc => (flags & Sh4OpcodeFlags.WritesPC) != 0;
     internal bool NeedPc => (flags & Sh4OpcodeFlags.ReadsPC) != 0;
     internal bool SetsSr => (flags & Sh4OpcodeFlags.WritesSR) != 0;
     internal bool SetsFpscr => (flags & Sh4OpcodeFlags.WritesFPSCR) != 0;
-    internal bool IsFloatingPoint => (flags & Sh4OpcodeFlags.UsesFPU) != 0;
+    internal readonly bool IsFloatingPoint = (flags & Sh4OpcodeFlags.UsesFPU) != 0;
 
     internal string Format { get; set; } = format!;
 

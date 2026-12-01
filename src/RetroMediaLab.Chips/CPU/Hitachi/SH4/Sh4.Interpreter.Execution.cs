@@ -25,20 +25,34 @@ internal partial class Sh4Interpreter
 
     internal override void Run()
     {
-        Sh4Context? previousContext = Sh4Context.ExchangeActive(Context);
+        Sh4Context context = Context;
+        Sh4Context? previousContext = Sh4Context.ExchangeActive(context);
         Instance = this;
         try
         {
-            Context.RestoreHostRoundingMode();
+            context.RestoreHostRoundingMode();
+            ref Sh4ContextData data = ref context.Data;
+            Sh4OpcodeDescriptor[] opcodes = OpcodeTable;
             do
             {
                 try
                 {
                     do
                     {
-                        ExecuteOpcode(ReadNextOpcode());
-                    } while (Context.CycleCounter > 0);
-                    Context.CycleCounter += Sh4Scheduler.TimeSlice;
+                        uint address = data.ProgramCounter;
+                        if ((address & 1) != 0 && !Mmu.Enabled)
+                            throw new Sh4InstructionException(address, Sh4ExceptionEvent.AddressErrorRead);
+
+                        data.ProgramCounter = address + 2;
+                        ushort opcode = _addressSpace.ReadGuestInstruction(address);
+                        Sh4OpcodeDescriptor descriptor = opcodes[opcode];
+                        if (descriptor.IsFloatingPoint && data.StatusRegister.Fd)
+                            throw new Sh4InstructionException(data.ProgramCounter - 2, Sh4ExceptionEvent.FpuDisabled);
+
+                        descriptor.InterpreterOpcode!(this, context, opcode);
+                        data.CycleCounter -= _cycles.CountCycles(descriptor);
+                    } while (data.CycleCounter > 0);
+                    data.CycleCounter += Sh4Scheduler.TimeSlice;
                     UpdateSystemInterrupts();
                 }
                 catch (Sh4InstructionException exception)
@@ -46,14 +60,14 @@ internal partial class Sh4Interpreter
                     RaiseException(exception.ProgramCounter, exception.Event);
                     _cycles.AddCycles(5 * InterpreterCpuRatio);
                 }
-            } while (Context.CpuRunning);
+            } while (data.CpuRunning != 0);
         }
         catch (Sh4DebuggerStopException)
         {
         }
         finally
         {
-            Context.CpuRunning = false;
+            context.CpuRunning = false;
             Instance = null;
             Sh4Context.ExchangeActive(previousContext);
         }
