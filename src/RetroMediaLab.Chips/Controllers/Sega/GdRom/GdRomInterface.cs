@@ -315,6 +315,12 @@ internal static unsafe partial class GdRomInterface
             SetState(DriveState.PioSendData);
     }
 
+    private static void EndSpiPioSlice(byte* buffer, uint size, uint offset, uint requestedLength)
+    {
+        offset = Math.Min(offset, size);
+        EndSpiPio(buffer + offset, Math.Min(requestedLength, size - offset));
+    }
+
     private static void EndSpiPioRead(uint length, DriveState nextState)
     {
         Sh4HostRuntime.Verify(length < 0xffff);
@@ -594,7 +600,7 @@ internal static unsafe partial class GdRomInterface
                         hardware->Reserved2[1] = 0;
                         hardware->ReadFlags &= 0x39;
                         Debug.WriteLine($"SPI_REQ_MODE cd-rom speed {hardware->Speed} flags {hardware->ReadFlags:x} retry {hardware->ReadRetry:x}");
-                        EndSpiPio((byte*)hardware + packet[2], packet[4]);
+                        EndSpiPioSlice((byte*)hardware, (uint)sizeof(DriveHardwareInfo), packet[2], packet[4]);
                     }
                     break;
 
@@ -684,8 +690,7 @@ internal static unsafe partial class GdRomInterface
                     status[7] = (byte)fad;
                     status[8] = 0;
                     status[9] = 0;
-                    Sh4HostRuntime.Verify(packet[2] + packet[4] < 11);
-                    EndSpiPio(&status[packet[2]], packet[4]);
+                    EndSpiPioSlice(status, 10, packet[2], packet[4]);
                     break;
                 }
 
@@ -700,7 +705,7 @@ internal static unsafe partial class GdRomInterface
                     response[4] = response[5] = response[6] = response[7] = 0;
                     response[8] = (byte)SenseAsc;
                     response[9] = (byte)SenseAscq;
-                    EndSpiPio(response, packet[4]);
+                    EndSpiPio(response, Math.Min((uint)packet[4], 10u));
                     SenseKey = 0;
                     SenseAsc = 0;
                     SenseAscq = 0;
@@ -712,9 +717,10 @@ internal static unsafe partial class GdRomInterface
                 {
                     Debug.WriteLine($"SPI_REQ_SES: status {_sectorNumber.Status}");
                     byte* session = stackalloc byte[6];
+                    new Span<byte>(session, 6).Clear();
                     GdRomMedia.GetSessionInfo(session, packet[2]);
                     session[0] = (byte)_sectorNumber.Status;
-                    EndSpiPio(session, packet[4]);
+                    EndSpiPio(session, Math.Min((uint)packet[4], 6u));
                     break;
                 }
 

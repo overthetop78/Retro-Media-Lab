@@ -152,13 +152,16 @@ internal sealed unsafe class VulkanSharedVideoFrame : IDisposable
         Barrier(_copy, _image, ImageLayout.General, ImageLayout.General,
             ExternalQueueFamily, _family, 0, AccessFlags.TransferReadBit);
         Barrier(_copy, target, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.TransferDstOptimal,
-            Vk.QueueFamilyIgnored, Vk.QueueFamilyIgnored, AccessFlags.ShaderReadBit, AccessFlags.TransferWriteBit);
+            Vk.QueueFamilyIgnored, Vk.QueueFamilyIgnored, AccessFlags.ShaderReadBit | AccessFlags.TransferWriteBit,
+            AccessFlags.TransferWriteBit, PipelineStageFlags.FragmentShaderBit | PipelineStageFlags.TransferBit,
+            PipelineStageFlags.TransferBit);
         var layers = new ImageSubresourceLayers(ImageAspectFlags.ColorBit, 0, 0, 1);
         var region = new ImageCopy { SrcSubresource = layers, DstSubresource = layers,
             Extent = new Extent3D(destination.Width, destination.Height, 1) };
         _vk.CmdCopyImage(_copy, _image, ImageLayout.General, target, ImageLayout.TransferDstOptimal, 1, &region);
         Barrier(_copy, target, ImageLayout.TransferDstOptimal, ImageLayout.ShaderReadOnlyOptimal,
-            Vk.QueueFamilyIgnored, Vk.QueueFamilyIgnored, AccessFlags.TransferWriteBit, AccessFlags.ShaderReadBit);
+            Vk.QueueFamilyIgnored, Vk.QueueFamilyIgnored, AccessFlags.TransferWriteBit, AccessFlags.ShaderReadBit,
+            PipelineStageFlags.TransferBit, PipelineStageFlags.FragmentShaderBit);
         Barrier(_copy, _image, ImageLayout.General, ImageLayout.General, _family, ExternalQueueFamily,
             AccessFlags.TransferReadBit, 0);
         Check(_vk.EndCommandBuffer(_copy));
@@ -173,7 +176,9 @@ internal sealed unsafe class VulkanSharedVideoFrame : IDisposable
     }
 
     private void Barrier(CommandBuffer command, Image image, ImageLayout oldLayout, ImageLayout newLayout, uint source, uint destination,
-        AccessFlags sourceAccess, AccessFlags destinationAccess)
+        AccessFlags sourceAccess, AccessFlags destinationAccess,
+        PipelineStageFlags sourceStage = PipelineStageFlags.AllCommandsBit,
+        PipelineStageFlags destinationStage = PipelineStageFlags.AllCommandsBit)
     {
         var barrier = new ImageMemoryBarrier
         {
@@ -182,8 +187,7 @@ internal sealed unsafe class VulkanSharedVideoFrame : IDisposable
             SrcAccessMask = sourceAccess, DstAccessMask = destinationAccess,
             SubresourceRange = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, 1)
         };
-        _vk.CmdPipelineBarrier(command, PipelineStageFlags.AllCommandsBit, PipelineStageFlags.AllCommandsBit,
-            0, 0, null, 0, null, 1, &barrier);
+        _vk.CmdPipelineBarrier(command, sourceStage, destinationStage, 0, 0, null, 0, null, 1, &barrier);
     }
 
     private void Submit(CommandBuffer command, VkSemaphore wait, VkSemaphore signal, VkFence fence)

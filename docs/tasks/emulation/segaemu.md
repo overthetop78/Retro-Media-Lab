@@ -1468,7 +1468,68 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
   - [ ] Modifier docs/emulation/dreamcast-fps.md avec les coûts et les écarts par bloc, les limites de longueur, le chaînage, l’allocation hôte et les accès mémoire.
   - [ ] Modifier docs/tasks/emulation/segaemu.md avec les changements de génération justifiés par les blocs mesurés et les dépendances matérielles des composants.
   - [ ] Modifier docs/emulation/dreamcast-fps.md avec le résultat ReadyToRun et les contraintes de compatibilité NativeAOT.
-- [ ] Isoler la reprise à froid et préserver le tampon audio.
-  - [ ] Créer dans artifacts/dreamcast-arm7-ab les relevés séparés de reconstruction des blocs SH-4, de compilation des shaders et de reconstruction des textures.
-  - [ ] Modifier AicaAudioOutput.cs, DreamcastStateSerializer.cs et les fichiers de chargement Dreamcast pour restaurer le tampon PCM partiel en gardant la lecture des savestates existants.
-  - [ ] Créer les relevés de reprise PCM et de cadence RML sur la scène tardive et une scène plus exigeante, en DebugOptimized et Release.
+- [x] Isoler la reprise à froid et préserver le tampon audio.
+  - [x] Créer dans artifacts/dreamcast-arm7-ab les relevés séparés de reconstruction des blocs SH-4, de compilation des shaders et de reconstruction des textures.
+  - [x] Modifier AicaAudioOutput.cs, DreamcastStateSerializer.cs et les fichiers de chargement Dreamcast pour restaurer le tampon PCM partiel en gardant la lecture des savestates existants.
+  - [x] Créer les relevés de reprise PCM et de cadence de la surface Vulkan RML sur la scène tardive et une scène plus exigeante, en DebugOptimized et Release.
+  - [x] Supprimer les sources, sorties de compilation et sessions temporaires du banc artifacts/dreamcast-arm7-ab/rml-surface-cadence après avoir inscrit les mesures dans docs/emulation/dreamcast-fps.md.
+
+- [ ] Traiter les points de la revue de bc77cbc64.
+  - [x] Modifier src/RetroMediaLab.Chips/Controllers/Sega/GdRom/GdRomInterface.cs pour borner les réponses PIO par la taille restante de leur tampon et initialiser la réponse de session sans disque.
+  - [x] Évaluer le chaînage des deux destinations conditionnelles avec les contrôles de cycles, de MMU et d’invalidation existants.
+    - [x] Modifier Sh4.X64Recompiler.cs pour émettre le candidat puis restaurer le code courant après la baisse mesurée sur Taxi 2.
+    - [x] Créer dans artifacts/dreamcast-arm7-ab/sh4-two-way-chain les relevés des deux jeux et candidate.patch pour l’essai combiné.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les mesures et supprimer les binaires et sessions temporaires du banc.
+  - [x] Évaluer les registres volatils dans les blocs SH-4 sans appel.
+    - [x] Créer sous artifacts/dreamcast-arm7-ab/sh4-volatile-registers/baseline le binaire Release de référence du banc ExecutionProbe.
+    - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64RegisterAllocator.cs pour étendre les pools de registres dans les blocs dont toutes les opérations sont émises sans appel, puis restaurer le code courant après les mesures.
+    - [x] Créer sous artifacts/dreamcast-arm7-ab/sh4-volatile-registers les relevés alternés de cadence, PCM, images et cycles du banc ExecutionProbe.
+    - [x] Modifier docs/emulation/dreamcast-fps.md avec les mesures et supprimer les binaires et sessions temporaires sous artifacts/dreamcast-arm7-ab/sh4-volatile-registers.
+  - [x] Évaluer deux emplacements de transfert Vulkan.
+    - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Vulkan/PvrVulkanContext.cs pour alterner deux images exportées et attendre leurs fences individuellement.
+    - [x] Modifier src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VeldridVideoSurface.cs pour conserver deux imports et réutiliser leurs ressources de copie.
+    - [x] Modifier src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VulkanSharedVideoFrame.cs et VeldridVideoSurface.cs pour attendre les copies brutes avant de libérer leur texture de destination.
+    - [x] Créer sous artifacts/dreamcast-arm7-ab/vulkan-shared-ring les relevés de cadence, fermeture, recréation de la cible et fidélité sur la surface Vulkan.
+    - [x] Restaurer les trois fichiers source après mesure, sauvegarder ring.patch et modifier docs/emulation/dreamcast-fps.md avec les résultats.
+    - [x] Supprimer RingProbe.cs, RingProbe.csproj, les binaires et les sessions temporaires sous artifacts/dreamcast-arm7-ab/vulkan-shared-ring.
+  - [ ] Modifier docs/emulation/dreamcast-fps.md avec les coûts observés dans src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrTextureCache.cs pour les verrous VRAM, les invalidations, les allocations, les transferts et la reprise après chargement.
+  - [ ] Spécialiser les barrières Vulkan de la copie locale.
+    - [ ] Modifier src/RetroMediaLab.App/Rendering/Emulation/Surfaces/VulkanSharedVideoFrame.cs pour limiter les transitions de la texture locale aux étapes transfert et fragment, avec conservation du protocole de transfert de propriété externe.
+    - [ ] Créer sous artifacts/dreamcast-catalogue les relevés de validation vidéo Vulkan et Vulkan OIT de la copie locale.
+  - [ ] Modifier src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleInterface.cs pour réutiliser les tampons de réponse jusqu’à la fin effective du DMA.
+  - [ ] Modifier src/RetroMediaLab.App/Presenters/Emulation/Machine/PeripheralScreenOverlay.cs pour réutiliser le Bitmap et le contrôle de chaque VMU, et le fichier qui définit PublishDreamcastPeripheralScreen pour ignorer les publications identiques.
+  - [ ] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.Memory.cs pour évaluer les accès RAM spécialisés d’après les adresses établies par SHIL, avec protection et invalidation du code automodifiant.
+
+- [ ] Mesurer les optimisations combinées du dynarec.
+  - [ ] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs pour combiner la réutilisation des drapeaux et le chaînage conditionnel dans un candidat de mesure.
+  - [ ] Créer sous artifacts/dreamcast-arm7-ab/sh4-combined les relevés alternés sur plusieurs jeux après chauffe, avec contrôle du PCM, des cycles et des images.
+  - [ ] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs et Sh4.SsaRegisterAllocator.cs pour réduire les écritures intermédiaires démontrées redondantes.
+  - [ ] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.SsaOptimizer.cs pour traiter les redondances SHIL établies avant émission x64.
+  - [ ] Créer sous artifacts/dreamcast-arm7-ab/rml-backend-cadence les comparatifs de scènes exigeantes sur la surface RML en Direct3D 11, OpenGL et Vulkan, avec et sans OIT, en DebugOptimized et Release.
+
+- [x] Mesurer chaque jeu Dreamcast de G:\Retro.
+  - [x] Créer les dix tableaux par jeu dans docs/emulation/dreamcast-fps-par-jeu.md à partir de la liste des disques dans G:\Retro.
+  - [x] Créer dans le dossier temporaire rml-cadence-campaign les dix savestates jouables et définir les entrées par jeu dans Run-Cadence.ps1.
+  - [x] Créer dans le dossier temporaire rml-cadence-campaign le lanceur Run-Cadence.ps1 pour exécuter chaque jeu en Debug, DebugOptimized et Release, en interpréteur et dynarec SH-4. Décliner Direct3D 11, OpenGL et Vulkan selon la présentation GPU native ou WPF, l’OIT activé ou désactivé et le rendu synchrone ou multithread. Utiliser une chauffe et une fenêtre de mesure identiques par jeu, sans limiteur de cadence. Poursuivre les essais après les plantages, blocages et incompatibilités.
+  - [x] Modifier docs/emulation/dreamcast-fps-par-jeu.md après chaque passage. Garder la configuration fixe pendant la série de jeux et choisir le disque directement dans G:\Retro.
+  - [x] Créer et actualiser docs/emulation/dreamcast-fps-par-jeu.md après chaque passage, avec un tableau par jeu, six colonnes build/moteur SH-4 et des lignes backend/OIT/présentation/multithread. Afficher Min / Moy / Max dans chaque cellule mesurée et signaler les anomalies graphiques ou audio, blocages, plantages et incompatibilités.
+  - [x] Supprimer le lanceur Run-Cadence.ps1 et les sorties temporaires du banc sous rml-cadence-campaign après la vérification des tableaux.
+
+- [x] Nettoyer les artefacts Dreamcast inutilisés.
+  - [x] Supprimer les 27 dossiers de compilation devenus obsolètes sous artifacts/dreamcast-arm7-ab. Le répertoire et les autres dossiers historiques Dreamcast et Flycast étaient absents lors de la vérification finale.
+
+- [x] Reprendre les mesures Dreamcast en PAL 50 Hz.
+  - [x] Modifier le banc sous `%TEMP%/rml-cadence-campaign` pour vérifier la fréquence émulée de chaque scène avant de mesurer et créer les savestates jouables à 50 Hz qui manquent.
+    - [x] Modifier `Program.cs` pour refuser une mesure PAL si la fréquence n’est pas à 50 Hz à la fin de la chauffe ou pendant la mesure.
+    - [x] Modifier `Program.cs` pour configurer le mode PAL avant le démarrage des nouvelles scènes.
+    - [x] Créer `crazy-taxi-arcade-pal.state` et copier la capture de course dans `artifacts/dreamcast-catalogue/screenshots/crazy-taxi/pal50-arcade.png`.
+    - [x] Modifier `Program.cs` pour charger les savestates jouables existants, appliquer la configuration PAL via les registres vidéo et écrire une copie de contrôle à 50 Hz de Taxi 2 dans `%TEMP%/rml-cadence-campaign`.
+    - [x] Modifier `Program.cs` pour sauvegarder des captures après la chauffe et à la fin de la mesure PAL, en dehors du chronométrage. Vérifier sur ces captures que Taxi 2 reste en course.
+    - [x] Créer les copies PAL restantes dans `%TEMP%/rml-cadence-campaign` et copier les captures des scènes jouables dans `artifacts/dreamcast-catalogue/screenshots`.
+    - [x] Modifier `Program.cs` et `Run-Cadence.ps1` dans `%TEMP%/rml-cadence-campaign` pour permettre une fenêtre identique sur toutes les configurations de Taxi 2, entièrement comprise dans la scène de conduite avant la fin du chrono.
+  - [x] Modifier `docs/emulation/dreamcast-fps-par-jeu.md` à mesure que les nouveaux passages terminent. Conserver tous les relevés déjà inscrits à leur fréquence d’origine et compléter les cellules en attente avec des passages vérifiés à 50 Hz.
+    - [x] Modifier `Run-Cadence.ps1` dans `%TEMP%/rml-cadence-campaign` pour sélectionner les copies PAL validées, contrôler la fréquence des mesures et conserver les résultats Vulkan WPF synchrones existants.
+    - [x] Modifier `Run-Matrix.ps1` dans `%TEMP%/rml-cadence-campaign` pour enchaîner Release, DebugOptimized et Debug en PAL avec reprise des cellules restantes. Modifier `Run-Cadence.ps1` pour transmettre la main à ce script après le dernier lot Release en cours. Le passage à DebugOptimized a été exécuté.
+    - [x] Modifier `Run-Cadence.ps1` pour isoler les DLL Veldrid dans les sorties PAL Release. Reprendre uniquement les dix cellules Direct3D 11 natives qui ont échoué sur `AdapterDescription.VendorId` et inscrire leurs mesures dans `docs/emulation/dreamcast-fps-par-jeu.md`.
+    - [x] Modifier `docs/emulation/dreamcast-fps-par-jeu.md` et ajouter sous `artifacts/dreamcast-catalogue/screenshots` les relevés et captures de la matrice PAL.
+  - [x] Modifier `docs/emulation/dreamcast-fps-anomalies.md` pour indiquer les jeux et configurations où la scène à 50 Hz ne peut pas être validée.

@@ -1300,3 +1300,54 @@ Dans la trace Direct3D 11 multithread de la reprise, le producteur passe 263,66 
 ### Reprise du tampon PCM partiel
 
 SegaEmu ajoute une section RMLPCM01 facultative à son état Dreamcast. Le chargement remet d’abord à zéro le tampon hôte, puis restaure le contenu partiel si la section existe. L’ancien état sans section reste lisible et reproduit le même PCM qu’avant la modification. Avec un nouvel état pris avant l’appel 13 741 de Space Channel 5, les 662 016 trames stéréo publiées après chargement correspondent bit pour bit à la portion correspondante de la lecture continue, sans décalage. La fenêtre exécute 3 002 737 472 cycles et la dernière image concorde. Le premier appel après chargement ne publie toujours pas d’image. Relevés sous artifacts/dreamcast-arm7-ab/pcm-state.
+
+### Cadence de la surface Vulkan RML après chargement
+
+Space Channel 5, même sauvegarde et même séquence d’entrées, dynarecs SH‑4 et ARM7, Vulkan multithread et partage GPU. Le banc héberge la surface Veldrid de RML dans une fenêtre WPF et mesure le débit des présentations acceptées, sans le limiteur de cadence de l’application complète.
+
+| Fenêtre | Images présentées | DebugOptimized | Release |
+| --- | ---: | ---: | ---: |
+| Séquence rythmique, après 300 appels de chauffe | 600 | 172,84 FPS | 179,98 FPS |
+| Scène tardive, après 900 appels de chauffe | 900 | 222,69 FPS | 220,40 FPS |
+
+Pour chacune des fenêtres, le PCM et la capture finale concordent entre configurations. Les compteurs SH‑4 concordent aussi, respectivement 3 002 737 472 et 6 005 474 944 cycles depuis la reprise. Un passage par configuration et par scène. Les journaux, captures et chronologies sont sous artifacts/dreamcast-arm7-ab/rml-surface-cadence. Le banc Direct3D 11 a échoué au chargement de Vortice dans le processus de test qui référence à la fois App et Chips. Ce passage ne mesure pas Direct3D 11 dans l’application installée.
+
+### Chaînage des deux sorties conditionnelles par la FPCB
+
+Le candidat sélectionne le PC une fois puis chaîne par la FPCB, avec retour au dispatch sur fin de tranche ou MMU active. Il conserve les liens directs existants pour les sauts statiques. Vulkan multithread et dynarecs Release, sortie CPU du banc ExecutionProbe.
+
+| Jeu | Référence | Candidat | Écart moyen |
+| --- | ---: | ---: | ---: |
+| Space Channel 5, 600 images après 300 appels de chauffe | 152,78 et 139,54 FPS | 157,89 et 163,24 FPS | +9,9 % |
+| Taxi 2, 900 images après 900 appels de chauffe | 124,76 et 130,50 FPS | 118,15 et 121,64 FPS | −6,1 % |
+
+Pour chaque jeu, le PCM intégral, le compteur de cycles et la dernière image concordent entre les passages comparables. Sur Taxi 2, le passage de création du savestate est exclu des moyennes. Le candidat est retiré du code courant et son patch est conservé sous artifacts/dreamcast-arm7-ab/sh4-two-way-chain pour l’essai combiné avec la réutilisation des drapeaux.
+
+### Registres x64 volatils dans les blocs SH-4 sans appel
+
+Le candidat ajoute R10/R11 et XMM4/XMM5 à la fin des pools pour les blocs composés exclusivement d’opérations émises en ligne qui laissent ces registres libres. Sur Space Channel 5, Vulkan multithread et dynarecs Release, 600 images après 300 appels de chauffe, les passages A/B/B/A donnent 152,42 / 150,05 / 151,61 / 150,22 FPS. La moyenne passe de 151,32 à 150,83 FPS (−0,3 %). Le PCM, les 3 002 737 472 cycles depuis chargement et la dernière image concordent. Les mesures ne justifient pas de conserver cette extension des pools. Journaux et patch sous artifacts/dreamcast-arm7-ab/sh4-volatile-registers.
+
+### Deux emplacements Vulkan pour la présentation GPU
+
+Space Channel 5, séquence rythmique, 300 appels de chauffe puis 600 présentations sur la surface Vulkan RML en dynarecs Release, multithread et sans limiteur. Le candidat alterne deux images exportées et garde les deux imports. Ordre A/B/B/A pour chaque mode.
+
+| Mode | Références | Candidats | Écart des moyennes |
+| --- | ---: | ---: | ---: |
+| Vulkan | 164,12 et 165,89 FPS | 160,43 et 178,64 FPS | +2,7 % |
+| Vulkan OIT | 176,87 et 186,94 FPS | 179,50 et 177,39 FPS | −1,9 % |
+
+Pour chaque mode, les quatre passages exécutent 3 002 737 472 cycles depuis chargement et présentent 600 images dans la fenêtre mesurée. Le PCM et les captures finales concordent. Avec le candidat, un second cœur recrée deux allocations et publie 22 images sur la même surface en 25 appels, dans les deux modes. Les plages se recouvrent et le gain n’est pas reproductible. Retour à un seul emplacement dans le code courant. Patch, journaux et captures sous artifacts/dreamcast-arm7-ab/vulkan-shared-ring.
+
+### Verrous VRAM et cache de textures PowerVR2
+
+Space Channel 5, Vulkan Release, traces échantillonnées de la séquence rythmique. Les durées inclusives ci-dessous peuvent se recouvrir. En multithread, les mises à jour et écritures appartiennent à deux threads distincts.
+
+| Chemin | Synchrone | Multithread |
+| --- | ---: | ---: |
+| Mise à jour des textures | 189,98 ms | 232,59 ms |
+| Envoi GPU depuis Update | 16,39 ms | 10,74 ms |
+| Protection de texture | 52,26 ms | 67,47 ms |
+| Ajout aux listes de pages | 38,93 ms | 58,15 ms |
+| Traitement des écritures VRAM verrouillées | 94,41 ms | 151,11 ms |
+
+Les piles ne séparent pas le temps d’attente du verrou, le parcours des pages et les appels de protection Windows. Elles ne donnent pas non plus de compteurs pour les allocations PvrVramBlock, les invalidations répétées ou les téléversements redondants. Le code alloue actuellement un PvrVramBlock avant de vérifier, sous verrou, que la texture ne possède pas déjà un bloc. Après chargement, la trace Direct3D 11 des 300 premiers appels attribue 22,51 ms à la reconstruction de textures et 5,62 ms à l’envoi GPU. Les profils Vulkan sont sous artifacts/dreamcast-arm7-ab/vulkan-thread-profile.
