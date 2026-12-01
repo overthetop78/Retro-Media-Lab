@@ -6,7 +6,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
-public sealed class DreamcastBootTests
+public sealed partial class DreamcastBootTests
 {
     [Fact]
     public void BootstrapFirmwareProvidesFormattedSystemPreferencesWithoutAFlashImage()
@@ -20,27 +20,6 @@ public sealed class DreamcastBootTests
         Assert.Equal((byte)1, bus.Read8(user + 64 + 7));
         Assert.Equal((ushort)0x9D34, bus.Read16(user + 64 + 62));
         Assert.Equal((byte)0x7F, bus.Read8(0xA021FFC0));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Sh4RotateInstructionsWrapTheOutgoingBitAndReportItInT(bool useDynarec)
-    {
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        byte[] instructions = [0x01, 0xE0, 0x05, 0x40, 0x04, 0x40, 0x04, 0x40, 0x05, 0x40];
-        instructions.CopyTo(rom, 0);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(2, useDynarec);
-        Assert.Equal(0x80000000u, machine.Cpu.Registers[0]);
-        Assert.Equal(1u, machine.Cpu.StatusRegister & 1);
-        machine.Cpu.Run(1, useDynarec);
-        Assert.Equal(1u, machine.Cpu.Registers[0]);
-        Assert.Equal(1u, machine.Cpu.StatusRegister & 1);
-        machine.Cpu.Run(2, useDynarec);
-        Assert.Equal(1u, machine.Cpu.Registers[0]);
-        Assert.Equal(0u, machine.Cpu.StatusRegister & 1);
     }
 
     [Theory]
@@ -254,23 +233,6 @@ public sealed class DreamcastBootTests
         bus.Write32(start, 1);
         bus.AdvanceInstructions(32);
         Assert.Equal(0x55667788u, bus.Read32(palette + 32));
-    }
-
-    [Fact]
-    public void HollyBusControlMasksWritesAndReportsIdleStatus()
-    {
-        ISh4Bus bus = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize]);
-        (uint Address, uint Initial, uint AfterWrite)[] registers =
-        [
-            (0xA05F6840, 0, 1), (0xA05F6844, 0, 31), (0xA05F6848, 0, 15), (0xA05F684C, 0, 3),
-            (0xA05F6880, 8, 8), (0xA05F688C, 0, 0), (0xA05F689C, 0xB, 0xB), (0xA05F68A0, 0, 0x80000000)
-        ];
-        foreach (var (address, initial, afterWrite) in registers)
-        {
-            Assert.Equal(initial, bus.Read32(address));
-            bus.Write32(address, uint.MaxValue);
-            Assert.Equal(afterWrite, bus.Read32(address));
-        }
     }
 
     [Theory]
@@ -934,29 +896,6 @@ public sealed class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void DreamcastVideoCableSenseUsesPortAInputPins(int cable)
-    {
-        const uint control = 0xFF80002C;
-        const uint data = 0xFF800030;
-        var machine = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize],
-            videoCable: (DreamcastMachine.VideoCable)cable);
-        ISh4Bus bus = machine;
-        Assert.Equal(cable << 8, bus.Read16(data) & 0x300);
-
-        bus.Write16(data, 0x0102);
-        Assert.Equal(cable << 8, bus.Read16(data) & 0x300);
-        bus.Write32(0x1F80002C, 0x00010006); // Pin 8 and pin 1 output, pin 0 input without pull-up.
-        Assert.Equal(0x00010006u, bus.Read32(control));
-        Assert.Equal(((cable & 2) << 8) | 0x0102, bus.Read16(data) & 0x0303);
-
-        machine.Cpu.Reset();
-        Assert.Equal(cable << 8, bus.Read16(data) & 0x300);
-    }
-
-    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Sh4TimerUnderflowReloadsAndPicksTheHighestPriorityChannel(bool useDynarec)
@@ -998,36 +937,6 @@ public sealed class DreamcastBootTests
         machine.Cpu.Reset();
         Assert.Equal((byte)0, bus.Read8(tmu + 4));
         Assert.Equal(uint.MaxValue, bus.Read32(tmu + 12));
-    }
-
-    [Fact]
-    public void Sh4SavesAndRestoresProcedureAndAccumulatorRegistersOnTheStack()
-    {
-        const uint stackTop = 0x8D000000;
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD117, 0xE011, 0x400A, 0xE022, 0x401A, 0xE033, 0x402A,
-            0x4102, 0x4112, 0x4122, // STS.L MACH, MACL, PR to the stack in R1
-            0xE000, 0x400A, 0x401A, 0x402A,
-            0x4126, 0x4116, 0x4106, // LDS.L restores PR, MACL, MACH in stack order
-            0x020A, 0x031A, 0x042A
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(96), stackTop);
-        var machine = new DreamcastMachine(rom);
-        ISh4Bus bus = machine;
-
-        machine.Cpu.Run(program.Length, useDynarec: true);
-
-        Assert.Equal(stackTop, machine.Cpu.Registers[1]);
-        Assert.Equal(0x11u, bus.Read32(stackTop - 4));
-        Assert.Equal(0x22u, bus.Read32(stackTop - 8));
-        Assert.Equal(0x33u, bus.Read32(stackTop - 12));
-        Assert.Equal(0x11u, machine.Cpu.Registers[2]);
-        Assert.Equal(0x22u, machine.Cpu.Registers[3]);
-        Assert.Equal(0x33u, machine.Cpu.Registers[4]);
     }
 
     [Fact]
@@ -1527,30 +1436,6 @@ public sealed class DreamcastBootTests
     }
 
     [Fact]
-    public void AicaWaveRamAndArmControlUseLittleEndianSh4BusAccesses()
-    {
-        ISh4Bus bus = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize]);
-        bus.Write32(0xA09FFFFC, 0x78563412);
-        Assert.Equal(0x3412, bus.Read16(0x009FFFFC));
-        Assert.Equal(0x78, bus.Read8(0x009FFFFF));
-        bus.Write8(0xA09FFFFD, 0xAB);
-        Assert.Equal(0x7856AB12u, bus.Read32(0x009FFFFC));
-        Assert.Equal(0x7856AB12u, bus.Read32(0x00BFFFFC));
-        bus.Write16(0xA0DFFFFE, 0x4321);
-        Assert.Equal(0x4321AB12u, bus.Read32(0x00FFFFFC));
-
-        bus.Write32(0xA0702000, 0x78563412);
-        bus.Write8(0xA0702001, 0xAB);
-        Assert.Equal(0xAB12u, bus.Read32(0x00702000));
-        Assert.Equal(0u, bus.Read16(0x00702002));
-
-        bus.Write32(0xA0702C00, 0xFFFF6DFF);
-        Assert.Equal(0x6D01u, bus.Read32(0x00702C00));
-        bus.Write8(0xA0702C00, 0);
-        Assert.Equal(0x6D00, bus.Read16(0x00702C00));
-    }
-
-    [Fact]
     public void AicaDividedTimerRaisesAnExternalInterruptUntilAcknowledgedAtTheSource()
     {
         const uint timerA = 0xA0702890;
@@ -1626,148 +1511,6 @@ public sealed class DreamcastBootTests
         Assert.Equal(1u << 10, bus.Read32(scanStatus));
     }
 
-    [Fact]
-    public void HollyDirectTextureWindowsSelectTheirVramBankOrderIndependently()
-    {
-        const uint lowerMode = 0xA05F6884;
-        const uint upperMode = 0xA05F6888;
-        const uint lowerWindow = 0x11000000;
-        const uint upperWindow = 0x13000000;
-        const uint bankedVram = 0xA5000000;
-        ISh4Bus bus = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize]);
-
-        bus.Write32(lowerWindow + 4, 0x5555AAAA);
-        Assert.Equal(0x5555AAAAu, bus.Read32(bankedVram + 0x400000));
-        bus.Write32(upperMode, 3);
-        Assert.Equal(0u, bus.Read32(lowerMode));
-        Assert.Equal(1u, bus.Read32(upperMode));
-
-        bus.Write32(upperWindow + 4, 0x12345678);
-        bus.Write8(upperWindow + 4, 0xFF);
-        bus.Write8(lowerWindow + 4, 0xAB);
-        Assert.Equal(0x12345678u, bus.Read32(bankedVram + 4));
-        Assert.Equal(0x5555AAABu, bus.Read32(upperWindow + 0x400000));
-        Assert.Equal(0x5555AAABu, bus.Read32(lowerWindow + 0x800004));
-    }
-
-    [Fact]
-    public void PowerVrConfigurationAndFogTableRetainIndependentValues()
-    {
-        const uint pvr = 0xA05F8000;
-        ISh4Bus bus = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize]);
-        Assert.Equal(7u, bus.Read32(pvr + 0x80));
-        Assert.Equal(0x00090639u, bus.Read32(pvr + 0x110));
-
-        bus.Write32(pvr + 0x30, 0x101);
-        bus.Write32(pvr + 0xB8, 0xFF07);
-        bus.Write32(pvr + 0x60, 0x80001237);
-        bus.Write32(pvr + 0x200, 0xFFFE);
-        bus.Write32(pvr + 0x3FC, 0x1234);
-        Assert.Equal(0x101u, bus.Read32(pvr + 0x30));
-        Assert.Equal(0xFF07u, bus.Read32(pvr + 0xB8));
-        Assert.Equal(0x1234u, bus.Read32(pvr + 0x60));
-        Assert.Equal(0xFFFEu, bus.Read32(pvr + 0x200));
-        Assert.Equal(0x1234u, bus.Read32(pvr + 0x3FC));
-        Assert.Throws<NotSupportedException>(() => bus.Write32(pvr + 0x400, 0));
-    }
-
-    [Fact]
-    public void PowerVrResetPreservesScanoutAndTileListInitLoadsWritePointers()
-    {
-        const uint pvr = 0xA05F8000;
-        const uint vram = 0xA5000000;
-        var machine = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize]);
-        ISh4Bus bus = machine;
-        bus.Write32(vram, 0xAABBCCDD);
-        bus.Write32(pvr + 0x40, 0x00334455);
-        bus.AdvanceInstructions(bus.InstructionsUntilEvent);
-        uint scanStatus = bus.Read32(pvr + 0x10C);
-
-        bus.Write32(pvr + 8, 3);
-        Assert.Equal(3u, bus.Read32(pvr + 8));
-        bus.Write32(pvr + 8, 0);
-        Assert.Equal(0u, bus.Read32(pvr + 8));
-        Assert.Equal(scanStatus, bus.Read32(pvr + 0x10C));
-        Assert.Equal(0x00334455u, bus.Read32(pvr + 0x40));
-        Assert.Equal(0xAABBCCDDu, bus.Read32(vram));
-
-        bus.Write32(pvr + 0x128, 0x00123400);
-        bus.Write32(pvr + 0x164, 0x00246000);
-        bus.Write32(pvr + 0x144, 1);
-        Assert.Equal(0u, bus.Read32(pvr + 0x134));
-        Assert.Equal(0u, bus.Read32(pvr + 0x138));
-        bus.Write32(pvr + 0x144, 0x80000000);
-        bus.Write32(pvr + 0x138, uint.MaxValue);
-        Assert.Equal(0x00246000u, bus.Read32(pvr + 0x134));
-        Assert.Equal(0x00123400u, bus.Read32(pvr + 0x138));
-    }
-
-    [Fact]
-    public void PowerVrAperturesShareBanksAndFramebufferCombinesBothFields()
-    {
-        var machine = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize]);
-        ISh4Bus bus = machine;
-        Assert.Equal(0x17FD11DBu, bus.Read32(0xA05F8000));
-        bus.Write32(0xA4000000, 0x07E0F800); // Bank 0: red and green.
-        bus.Write32(0xA4000004, 0x11223344); // Bank 1.
-        bus.Write32(0xA6000010, 0xFFE0F81F); // Bank 0, offset 8.
-        Assert.Equal(0x07E0F800u, bus.Read32(0xA7000000));
-        Assert.Equal(0x11223344u, bus.Read32(0x05400000));
-        Assert.Equal(0xFFE0F81Fu, bus.Read32(0xA5000008));
-
-        bus.Write32(0xA5000040, 0xFFFF001F);
-        bus.Write32(0xA5000048, 0x07FF1234);
-        bus.Write32(0xA05F8044, 5);
-        bus.Write32(0xA05F8050, 0);
-        bus.Write32(0xA05F8054, 0x40);
-        bus.Write32(0xA05F805C, (2 << 20) | (1 << 10)); // Two rows per field, one word plus padding.
-        bus.Write32(0xA05F80D0, 0x10);
-        bus.Write32(0xA05F80E8, 0);
-
-        Assert.Equal((2, 4), machine.Video.FramebufferSize);
-        uint[] pixels = new uint[8];
-        machine.Video.CopyFramebuffer(pixels);
-        Assert.Equal(new uint[]
-        {
-            0xFFF80000, 0xFF00FC00, 0xFF0000F8, 0xFFF8FCF8,
-            0xFFF800F8, 0xFFF8FC00, 0xFF1044A0, 0xFF00FCF8
-        }, pixels);
-
-        bus.Write32(0xA05F8040, 0x00123456);
-        bus.Write32(0xA05F80E8, 8);
-        machine.Video.CopyFramebuffer(pixels);
-        Assert.All(pixels, pixel => Assert.Equal(0xFF123456u, pixel));
-    }
-
-    [Theory]
-    [InlineData(16777219, 0u, 16777220, 0x1004u, 0x4u)]
-    [InlineData(16777219, 1u, 16777218, 0x1004u, 0x4u)]
-    [InlineData(-16777219, 1u, -16777218, 0x1004u, 0x4u)]
-    [InlineData(int.MaxValue, 0u, int.MaxValue, 0x1004u, 0x10044u)]
-    [InlineData(int.MaxValue, 0x80000u, int.MaxValue, 0u, 0u)]
-    [InlineData(int.MinValue, 0x80000u, int.MinValue, 0u, 0u)]
-    public void FloatAndFtrcRespectRoundingAndSignedLimits(
-        int value, uint fpscr, int expected, uint floatStatus, uint truncateStatus)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD107, 0xD208, 0x416A, 0x425A, // LDS R1,FPSCR and LDS R2,FPUL
-            0xF02D, 0x066A, 0xF03D, 0x075A, 0x086A // FLOAT, FTRC and read flags and result
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(32), fpscr);
-        BinaryPrimitives.WriteInt32LittleEndian(rom.AsSpan(36), value);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, true);
-
-        Assert.Equal(unchecked((uint)expected), machine.Cpu.Registers[7]);
-        Assert.Equal(fpscr | floatStatus, machine.Cpu.Registers[6]);
-        Assert.Equal(fpscr | truncateStatus, machine.Cpu.Registers[8]);
-    }
-
     [Theory]
     [InlineData(0x80000000u, 0u, false, 0u, true, false)]
     [InlineData(0x00000001u, 0u, true, 0u, true, false)]
@@ -1808,178 +1551,6 @@ public sealed class DreamcastBootTests
         Assert.Equal(expectedT ? 1u : 0u, machine.Cpu.Registers[4]);
         Assert.Equal(invalid ? 0x10040u : 0u, machine.Cpu.Registers[6] & 0x10040u);
         Assert.Equal(left | 0x80000000u, machine.Cpu.Registers[5]);
-    }
-
-    [Theory]
-    [InlineData(false, 0x05060704u, 1)]
-    [InlineData(false, 0x05060308u, 1)]
-    [InlineData(false, 0x05020708u, 1)]
-    [InlineData(false, 0x01060708u, 1)]
-    [InlineData(false, 0x04030201u, 0)]
-    [InlineData(true, 0x05060704u, 1)]
-    [InlineData(true, 0x05060308u, 1)]
-    [InlineData(true, 0x05020708u, 1)]
-    [InlineData(true, 0x01060708u, 1)]
-    [InlineData(true, 0x04030201u, 0)]
-    public void Sh4CmpStrComparesCorrespondingBytesAndOverwritesT(bool useDynarec, uint operand, int expected)
-    {
-        const uint left = 0x01020304;
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program = [0xD103, 0xD204, 0x0018, 0x212C, 0xE400, 0x0329];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(16), left);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(20), operand);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal((uint)expected, machine.Cpu.Registers[3]);
-        Assert.Equal(left, machine.Cpu.Registers[1]);
-        Assert.Equal(operand, machine.Cpu.Registers[2]);
-    }
-
-    [Theory]
-    [InlineData(false, 33, 6u, 6u)]
-    [InlineData(false, -1, 0xC0000001u, 0x40000001u)]
-    [InlineData(false, -32, 0xFFFFFFFFu, 0u)]
-    [InlineData(true, 33, 6u, 6u)]
-    [InlineData(true, -1, 0xC0000001u, 0x40000001u)]
-    [InlineData(true, -32, 0xFFFFFFFFu, 0u)]
-    public void Sh4VariableShiftsUseSignedDirectionAndPreserveT(
-        bool useDynarec, int count, uint arithmetic, uint logical)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program = [0xD103, 0xD204, 0x0018, 0x6313, 0x412C, 0x432D, 0x0429];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(16), 0x80000003);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(20), unchecked((uint)count));
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(arithmetic, machine.Cpu.Registers[1]);
-        Assert.Equal(logical, machine.Cpu.Registers[3]);
-        Assert.Equal(1u, machine.Cpu.Registers[4]);
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void Sh4CarryAndBorrowPropagateThroughAddSubtractAndNegate(bool useDynarec, bool carryIn)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort setInitialT = carryIn ? (ushort)0x0018 : (ushort)0x0008;
-        ushort[] program = [setInitialT, 0xE1FF, 0xE200, 0x312E, 0x6413, 0x342A, 0x632A, 0x0529];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(carryIn ? 0u : uint.MaxValue, machine.Cpu.Registers[1]);
-        Assert.Equal(uint.MaxValue, machine.Cpu.Registers[4]);
-        Assert.Equal(carryIn ? uint.MaxValue : 0u, machine.Cpu.Registers[3]);
-        Assert.Equal(carryIn ? 1u : 0u, machine.Cpu.Registers[5]);
-    }
-
-    [Theory]
-    [InlineData(false, 123456, 123)]
-    [InlineData(true, 0xFFFE0001, 0xFFFF)]
-    [InlineData(true, 17, 19)]
-    public void IntegerDivideSequenceAndLongProductsMatchTheSh4(bool useDynarec, uint dividend, uint divisor)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD01F, 0xD120, 0x4028, 0x0019, // Load divisor and dividend, SHLL16 R0, DIV0U
-            .. Enumerable.Repeat((ushort)0x3104, 16), // DIV1 R0,R1
-            0x4124, 0x611D, // ROTCL and EXTU.W R1
-            0xE2FD, 0xE707, // R2 = -3, R7 = 7
-            0x327D, 0x030A, 0x041A, // DMULS.L R7,R2, STS MACH,R3, STS MACL,R4
-            0x3275, 0x050A, 0x061A, // DMULU.L R7,R2, STS MACH,R5, STS MACL,R6
-            0x327D, 0x2277, 0x0802 // DIV0S R7,R2 and inspect Q, M and T
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x80), divisor);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x84), dividend);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(dividend / divisor, machine.Cpu.Registers[1]);
-        Assert.Equal(0xFFFFFFFFu, machine.Cpu.Registers[3]);
-        Assert.Equal(0xFFFFFFEBu, machine.Cpu.Registers[4]);
-        Assert.Equal(6u, machine.Cpu.Registers[5]);
-        Assert.Equal(0xFFFFFFEBu, machine.Cpu.Registers[6]);
-        Assert.Equal(0x101u, machine.Cpu.Registers[8] & 0x301u);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void FloatingTransfersPreserveWordsAndSelectTheAlternateRegisterBank(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD107, 0xD208, 0x066A, // MOV.L literals to R1 and R2, STS FPSCR,R6
-            0xF019, 0xF3FD, 0xF319, // FMOV.S @R1+,FR0, FSCHG, FMOV @R1+,XD2
-            0xF23A, 0xFBFD, 0xF21D, 0x045A // FMOV XD2,@R2, FRCHG, FLDS FR2,FPUL, STS FPUL,R4
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(32), 0x8C000004);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(36), 0x8C000020);
-        var machine = new DreamcastMachine(rom);
-        ISh4Bus bus = machine;
-        bus.Write32(0x8C000004, 0x3F800000);
-        bus.Write32(0x8C000008, 0x12345678);
-        bus.Write32(0x8C00000C, 0x400ABCDE);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(0x00040001u, machine.Cpu.Registers[6]);
-        Assert.Equal(0x8C000010u, machine.Cpu.Registers[1]);
-        Assert.Equal(0x12345678u, bus.Read32(0x8C000020));
-        Assert.Equal(0x400ABCDEu, bus.Read32(0x8C000024));
-        Assert.Equal(0x400ABCDEu, machine.Cpu.Registers[4]);
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void FloatingArithmeticUsesFpscrPrecisionAndRoundsTowardZero(bool useDynarec, bool wide)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD117, 0xD218, 0x426A,
-            0xF019, 0xF119, 0xF219, 0xF319,
-            0xF020, 0xF021, 0xF022, 0xF023, // (1 + 3 - 3) * 3 / 3
-            0xF023, // 1 / 3
-            0xF01D, 0x045A, 0xF11D, 0x055A, 0x066A
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(96), 0x8C000000);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(100), wide ? 0x000C0001u : 0x00040001u);
-        var machine = new DreamcastMachine(rom);
-        ISh4Bus bus = machine;
-        bus.Write32(0x8C000000, wide ? 0x3FF00000u : 0x3F800000u);
-        bus.Write32(0x8C000008, wide ? 0x40080000u : 0x40400000u);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(wide ? 0x3FD55555u : 0x3EAAAAAAu, machine.Cpu.Registers[4]);
-        Assert.Equal(wide ? 0x55555555u : 0u, machine.Cpu.Registers[5]);
-        Assert.Equal(wide ? 0x000C1005u : 0x00041005u, machine.Cpu.Registers[6]);
     }
 
     [Theory]
@@ -2116,130 +1687,6 @@ public sealed class DreamcastBootTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Sh4FscaUsesTheLowWordOfFpulAndSetsInexact(bool useDynarec)
-    {
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD105, 0x415A, 0xE200, 0xFEFD, // Load FPUL, then FSCA FPUL,DR14.
-            0xFE1D, 0x035A, 0xFF1D, 0x045A, 0x056A
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(24), 0xABCDC000);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(0xBF800000u, machine.Cpu.Registers[3]);
-        Assert.Equal(0u, machine.Cpu.Registers[4]);
-        Assert.Equal(0x00041005u, machine.Cpu.Registers[5]);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void FloatingGeometryUsesTheOppositeBankForTheMatrix(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD117, 0xFBFD, // MOV.L @(23,PC),R1, FRCHG
-            0xF019, 0xF119, 0xF219, 0xF319, 0xF419, 0xF519, 0xF619, 0xF719,
-            0xF819, 0xF919, 0xFA19, 0xFB19, 0xFC19, 0xFD19, 0xFE19, 0xFF19,
-            0xFBFD, 0xF019, 0xF119, 0xF219, 0xF319,
-            0xF1FD, // FTRV XMTRX,FV0
-            0xF01D, 0x045A, 0xF11D, 0x055A, 0xF21D, 0x065A, 0xF31D, 0x075A,
-            0xF0ED, // FIPR FV0,FV0
-            0xF31D, 0x085A, 0x096A // FLDS FR3,FPUL, STS FPUL,R8, STS FPSCR,R9
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(96), 0x8C000000);
-
-        var machine = new DreamcastMachine(rom);
-        ISh4Bus bus = machine;
-        float[] operands = [1, 2, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 5, 0, 0, 1, 1, 2, 3, 1];
-        for (int i = 0; i < operands.Length; i++)
-            bus.Write32(0x8C000000 + (uint)i * 4, BitConverter.SingleToUInt32Bits(operands[i]));
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(6f, BitConverter.UInt32BitsToSingle(machine.Cpu.Registers[4]));
-        Assert.Equal(8f, BitConverter.UInt32BitsToSingle(machine.Cpu.Registers[5]));
-        Assert.Equal(12f, BitConverter.UInt32BitsToSingle(machine.Cpu.Registers[6]));
-        Assert.Equal(1f, BitConverter.UInt32BitsToSingle(machine.Cpu.Registers[7]));
-        Assert.Equal(245f, BitConverter.UInt32BitsToSingle(machine.Cpu.Registers[8]));
-        Assert.Equal(0x00041005u, machine.Cpu.Registers[9]);
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void PrefetchTransfersBothStoreQueuesInOrder(bool useDynarec, bool translated)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD105, // MOV.L @(5,PC),R1
-            0xD206, // MOV.L @(6,PC),R2
-            0xE334, // MOV #0x34,R3
-            0x2132, // MOV.L R3,@R1
-            0x0009, // NOP
-            0x0183, // PREF @R1
-            0xF09D, // FLDI1 FR0
-            0xF18D, // FLDI0 FR1
-            0xF3FD, // FSCHG
-            0xF20A, // FMOV DR0,@R2
-            0x0009, // NOP
-            0x0283  // PREF @R2
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(24), 0xE000010C);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(28), 0xE1000420); // Main RAM mirror.
-        var machine = new DreamcastMachine(rom);
-        ISh4Bus bus = machine;
-        bus.Write32(0xFF000038, 0xFFFF000D);
-        bus.Write32(0x1F00003C, 0x0C);
-        Assert.Equal(0x0Cu, bus.Read32(0x1F000038));
-        Assert.Equal(0x0Cu, bus.Read32(0xFF00003C));
-        if (translated)
-        {
-            Assert.True(machine.Cpu.TryWritePeripheralRegister(0xF6000000, 4, 0xE0000100));
-            Assert.True(machine.Cpu.TryWritePeripheralRegister(0xF7000000, 4, 0x0C000164));
-            Assert.True(machine.Cpu.TryWritePeripheralRegister(0xF6000100, 4, 0xE1000500));
-            Assert.True(machine.Cpu.TryWritePeripheralRegister(0xF7000100, 4, 0x0D000564));
-            Assert.True(machine.Cpu.TryWritePeripheralRegister(0x1F000010, 4, 1));
-        }
-
-        for (uint word = 0; word < 8; word++)
-        {
-            bus.Write32(0xE0000000 + word * 4, 0x12340000 + word);
-            bus.Write32(0xE0000020 + word * 4, 0x56780000 + word);
-        }
-
-        Assert.Equal(0u, bus.Read32(0x0C000100));
-        Assert.Equal(0u, bus.Read32(0x0C000420));
-        machine.Cpu.Run(6, useDynarec);
-        for (uint word = 0; word < 8; word++)
-            Assert.Equal(word == 3 ? 0x34u : 0x12340000 + word, bus.Read32(0x0C000100 + word * 4));
-        Assert.Equal(0u, bus.Read32(0x0C000420));
-        Assert.True(bus.TryGetCodePageVersion(0x0C000000, out ulong versionBefore));
-        machine.Cpu.Run(6, useDynarec);
-        Assert.Equal(0u, bus.Read32(0x0C000420));
-        Assert.Equal(0x3F800000u, bus.Read32(0x0C000424));
-        for (uint word = 2; word < 8; word++)
-            Assert.Equal(0x56780000 + word, bus.Read32(0x0C000420 + word * 4));
-        Assert.True(bus.TryGetCodePageVersion(0x0C000000, out ulong versionAfter));
-        Assert.NotEqual(versionBefore, versionAfter);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public void OperandCacheMaintenanceControlsVisibilityOnTheBus(bool useDynarec)
     {
         const uint cachedAddress = 0x8C004000;
@@ -2316,40 +1763,6 @@ public sealed class DreamcastBootTests
         bus.Write8(address + 32, 3);
         machine.Cpu.Run(1, useDynarec);
         Assert.Equal(3u, machine.Cpu.Registers[4]);
-    }
-
-    [Fact]
-    public void AicaRtcCountsSecondsAndRequiresTheWriteLatch()
-    {
-        ISh4Bus bus = new DreamcastMachine(new byte[DreamcastMachine.BootRomSize]);
-        const uint high = 0xA0710000;
-        const uint low = 0xA0710004;
-        const uint control = 0xA0710008;
-
-        uint initialHigh = bus.Read32(high);
-        uint initialLow = bus.Read16(low);
-        bus.Write16(high, 0);
-        bus.Write16(low, 0);
-        Assert.Equal(initialHigh, bus.Read32(high));
-        Assert.Equal(initialLow, bus.Read16(low));
-
-        bus.Write8(control, 1);
-        bus.Write16(low, ushort.MaxValue);
-        bus.Write32(high, 0xAAAA1234);
-        bus.Write16(low, 0);
-        Assert.Equal(0x1234u, bus.Read32(high));
-        Assert.Equal(ushort.MaxValue, bus.Read16(low));
-        Assert.Equal(0u, bus.Read32(control));
-        Assert.Equal(0u, bus.Read8(low + 1));
-        bus.Write8(control + 1, 1);
-        bus.Write16(low, 0);
-        Assert.Equal(ushort.MaxValue, bus.Read16(low));
-
-        bus.AdvanceInstructions(199_999_999);
-        Assert.Equal(ushort.MaxValue, bus.Read16(low));
-        bus.AdvanceInstructions(1);
-        Assert.Equal(0x1235u, bus.Read32(high));
-        Assert.Equal((ushort)0, bus.Read16(low));
     }
 
     [Fact]
@@ -2536,159 +1949,6 @@ public sealed class DreamcastBootTests
         Assert.Equal(0u, bus.Read32(0xA05F6900));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void IndexedAndGlobalMemoryOperandsUseTheBusAndExtendSignedValues(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xD10A, 0x411E, // Load the RAM address into GBR through R1.
-            0xE080, 0xC0FF, // Store a byte at GBR + 255.
-            0xE004, 0xE280, 0x0125, 0x031D, // Store and load a word at R1 + R0.
-            0xCF01, 0xCC01, // Set and test a bit in that same byte through GBR + R0.
-            0xC502, 0x6403, 0x8414, 0x6503, 0xC4FF
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x2C), 0x8C000000);
-
-        var machine = new DreamcastMachine(rom);
-        machine.Cpu.Run(program.Length, useDynarec);
-        Assert.Equal((ushort)0xFF81, ((ISh4Bus)machine).Read16(0x0C000004));
-        Assert.Equal(0xFFFFFF80u, machine.Cpu.Registers[3]);
-        Assert.Equal(0xFFFFFF81u, machine.Cpu.Registers[4]);
-        Assert.Equal(0xFFFFFF81u, machine.Cpu.Registers[5]);
-        Assert.Equal(0xFFFFFF80u, machine.Cpu.Registers[0]);
-        Assert.Equal(0u, machine.Cpu.StatusRegister & 1u);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TrapSavesStateAndReturnExecutesDelaySlotUsingRestoredBank(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        const uint stack = 0xAC003000;
-        ushort[] program = [0xD107, 0xD208, 0x412E, 0x420E, 0xE005, 0xDF07, 0xC32A, 0x6D03];
-        ushort[] handler =
-        [
-            0x0832, 0x0942, 0x0A3A, // STC SSR,R8; STC SPC,R9; STC SGR,R10
-            0x4F33, 0x4F43, 0x4F32, // Push SSR, SPC and SGR
-            0x484E, 0x493E,         // Overwrite SPC and SSR before restoring them
-            0x7F04, 0x4F47, 0x4F37, // Skip SGR and restore SPC and SSR
-            0x002B, 0x7001           // RTE; ADD #1,R0 in the delay slot
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        for (int i = 0; i < handler.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x20), 0xA0000000);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x24), 0x40000000);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x28), stack);
-
-        var machine = new DreamcastMachine(rom);
-        var bus = (ISh4Bus)machine;
-        machine.Cpu.Run(7, useDynarec);
-        Assert.Equal(0xA0000100u, machine.Cpu.ProgramCounter);
-        Assert.Equal(0x70000000u, machine.Cpu.StatusRegister);
-        Assert.Equal(0xA8u, bus.Read32(0xFF000020));
-        Assert.Equal(0x160u, bus.Read32(0xBF000024));
-
-        machine.Cpu.Run(6, useDynarec);
-        Assert.Equal(0x40000000u, bus.Read32(stack - 4));
-        Assert.Equal(0xA000000Eu, bus.Read32(stack - 8));
-        Assert.Equal(stack, bus.Read32(stack - 12));
-
-        machine.Cpu.Run(6, useDynarec);
-        Assert.Equal(0xA0000118u, machine.Cpu.ProgramCounter);
-        Assert.Equal(0x70000000u, machine.Cpu.StatusRegister);
-        Assert.Equal(0x40000000u, machine.Cpu.Registers[8]);
-        Assert.Equal(0xA000000Eu, machine.Cpu.Registers[9]);
-        Assert.Equal(stack, machine.Cpu.Registers[10]);
-        Assert.Equal(stack, machine.Cpu.Registers[15]);
-
-        machine.Cpu.Run(1, useDynarec);
-        Assert.Equal(0xA000000Eu, machine.Cpu.ProgramCounter);
-        Assert.Equal(0x40000000u, machine.Cpu.StatusRegister);
-        Assert.Equal(6u, machine.Cpu.Registers[0]);
-
-        machine.Cpu.Run(1, useDynarec);
-        Assert.Equal(0xA0000010u, machine.Cpu.ProgramCounter);
-        Assert.Equal(6u, machine.Cpu.Registers[13]);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ResetRomWritesToDreamcastRamThroughItsMirrors(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xE001, // MOV #1,R0
-            0x7002, // ADD #2,R0
-            0x6103, // MOV R0,R1
-            0xD204, // MOV.L @(4,PC),R2
-            0xA002, // BRA +2 words
-            0x7104, // ADD #4,R1 in the delay slot
-            0xE17F, 0xE17F,
-            0x2212, // MOV.L R1,@R2
-            0x6322  // MOV.L @R2,R3
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x18), 0x8C000000);
-
-        var machine = new DreamcastMachine(rom);
-        var bus = (ISh4Bus)machine;
-        Assert.Equal(0xA0000000u, machine.Cpu.ProgramCounter);
-        Assert.Equal(0x700000F0u, machine.Cpu.StatusRegister);
-        bus.Write16(0xA0000000, 0);
-        Assert.Equal((ushort)0xE001, bus.Read16(0));
-
-        machine.Cpu.Run(5, useDynarec);
-        Assert.Equal(0xA000000Au, machine.Cpu.ProgramCounter);
-        machine.Cpu.Run(3, useDynarec);
-        Assert.Equal(0xA0000014u, machine.Cpu.ProgramCounter);
-        Assert.Equal(7u, machine.Cpu.Registers[3]);
-        Assert.Equal(7u, bus.Read32(0x0C000000));
-        Assert.Equal(7u, bus.Read32(0x0D000000));
-        Assert.Equal(7u, bus.Read32(0xAC000000));
-    }
-
-    [Fact]
-    public void Sh4RecompilesRamAfterProgramChangesThroughAnotherMirror()
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        BinaryPrimitives.WriteUInt16LittleEndian(rom, 0xD101); // MOV.L @(1,PC),R1
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2), 0x412B); // JMP @R1
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(4), 0x0009); // NOP
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(8), 0x8C000000);
-
-        var bus = new FetchCountingBus(new DreamcastMachine(rom), exposeDirectRam: true);
-        var cpu = new Sh4(bus);
-        bus.Write32(0x0C000000, 0x7002E001); // MOV #1,R0 then ADD #2,R0
-        bus.Write32(0x0C000004, 0x0009AFFC); // BRA back to the beginning, with NOP in the delay slot
-        cpu.Run(3, useDynarec: true);
-        cpu.Run(4, useDynarec: true);
-        Assert.Equal(0x8C000000u, cpu.ProgramCounter);
-        Assert.Equal(3u, cpu.Registers[0]);
-
-        int fetches = bus.OpcodeReads;
-        bus.Write8(0xAD000080, 42); // Data in the same page, outside the compiled instructions.
-        cpu.Run(4, useDynarec: true);
-        Assert.Equal(3u, cpu.Registers[0]);
-        Assert.Equal(fetches, bus.OpcodeReads);
-
-        bus.Write8(0xAD000000, 9); // Change the immediate via a different RAM mirror
-        cpu.Run(4, useDynarec: true);
-        Assert.Equal(0x8C000000u, cpu.ProgramCounter);
-        Assert.Equal(11u, cpu.Registers[0]);
-        Assert.True(bus.OpcodeReads > fetches);
-    }
-
     [Fact]
     public void Sh4ReusesTheCompiledFloatingBlockWithoutFetchingItsOpcodes()
     {
@@ -2707,59 +1967,6 @@ public sealed class DreamcastBootTests
         Assert.Equal(0, bus.OpcodeReads);
         Assert.Equal(2u, cpu.Registers[2]);
         Assert.Equal(0xA0000004u, cpu.ProgramCounter);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Sh4DelayedBranchCapturesConditionBeforeTheSlot(bool useDynarec)
-    {
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program = [0xE000, 0xE1FF, 0x200C, 0x8D01, 0x210C, 0xE202, 0xE203];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(6, useDynarec);
-
-        Assert.Equal(0u, machine.Cpu.StatusRegister & 1);
-        Assert.Equal(3u, machine.Cpu.Registers[2]);
-        Assert.Equal(0xA000000Eu, machine.Cpu.ProgramCounter);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Sh4UntakenDelayedBranchDoesNotPutTheNextBranchInADelaySlot(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program = [0x8D01, 0x8B01, 0xE201, 0xE202, 0x0000, 0xE203];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        var cpu = new Sh4(new DreamcastMachine(rom));
-
-        cpu.Run(4, useDynarec);
-
-        Assert.Equal(0u, cpu.ExceptionEvent);
-        Assert.Equal(3u, cpu.Registers[2]);
-        Assert.Equal(0xA000000Cu, cpu.ProgramCounter);
-    }
-
-    [Fact]
-    public void Sh4CompiledKnownIndirectCallCapturesTheTargetBeforeTheSlot()
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program = [0xC701, 0x6103, 0x410B, 0x7102, 0x022A];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-
-        var bus = new FetchCountingBus(new DreamcastMachine(rom));
-        var cpu = new Sh4(bus);
-        cpu.Run(5, useDynarec: true);
-
-        Assert.Equal(0xA000000Au, cpu.ProgramCounter);
-        Assert.Equal(0xA000000Au, cpu.Registers[1]);
-        Assert.Equal(0xA0000008u, cpu.Registers[2]);
     }
 
     [Fact]
@@ -2899,26 +2106,6 @@ public sealed class DreamcastBootTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Sh4LoadStatusIncrementsTheAddressInTheOutgoingRegisterBank(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program = [0xD007, 0xE255, 0x428E, 0x0009, 0x4007, 0x0182];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(32), 0xA0000024);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(36), 0x40000000);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(0x40000000u, machine.Cpu.StatusRegister);
-        Assert.Equal(0x55u, machine.Cpu.Registers[0]);
-        Assert.Equal(0xA0000028u, machine.Cpu.Registers[1]);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public void Sh4SleepAdvancesDevicesAndReturnsToTheInstructionAfterSleep(bool useDynarec)
     {
         byte[] rom = new byte[DreamcastMachine.BootRomSize];
@@ -2948,27 +2135,6 @@ public sealed class DreamcastBootTests
 
         Assert.Equal(42u, cpu.Registers[3]);
         Assert.Equal(0xA000000Au, cpu.ProgramCounter);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Sh4SignedArithmeticReportsOverflowAndClearsBothAccumulatorWords(bool useDynarec)
-    {
-        byte[] rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program = [0xD007, 0xE101, 0x301F, 0x0229, 0x301B, 0x0329, 0x3005, 0x0028, 0x040A, 0x051A];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2 * i), program[i]);
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(32), 0x7FFFFFFF);
-        var machine = new DreamcastMachine(rom);
-
-        machine.Cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(0x7FFFFFFFu, machine.Cpu.Registers[0]);
-        Assert.Equal(1u, machine.Cpu.Registers[2]);
-        Assert.Equal(1u, machine.Cpu.Registers[3]);
-        Assert.Equal(0u, machine.Cpu.Registers[4]);
-        Assert.Equal(0u, machine.Cpu.Registers[5]);
     }
 
     [Theory]
@@ -3013,36 +2179,6 @@ public sealed class DreamcastBootTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void LoadTlbCopiesCcnRegistersAndInvalidationClearsValidity(bool useDynarec)
-    {
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        rom[0] = 0x38;
-        rom[2] = 0x09;
-        var machine = new DreamcastMachine(rom);
-        var cpu = machine.Cpu;
-        const uint entryAddress = 0xF6000500;
-        const uint entryData = 0xF7000500;
-        const uint virtualPage = 0x00345027;
-        const uint physicalPageAndFlags = 0x0C001174;
-
-        Assert.True(cpu.TryWritePeripheralRegister(0x1F000000, 4, virtualPage));
-        Assert.True(cpu.TryWritePeripheralRegister(0x1F000004, 4, physicalPageAndFlags));
-        Assert.True(cpu.TryWritePeripheralRegister(0x1F000010, 4, 5 << 10));
-        cpu.Run(2, useDynarec);
-
-        Assert.True(cpu.TryReadPeripheralRegister(entryAddress, 4, out uint translation));
-        Assert.Equal(virtualPage | 0x300, translation);
-        Assert.True(cpu.TryReadPeripheralRegister(entryData, 4, out uint data));
-        Assert.Equal(physicalPageAndFlags, data);
-
-        Assert.True(cpu.TryWritePeripheralRegister(0x1F000010, 4, 4));
-        Assert.True(cpu.TryReadPeripheralRegister(entryAddress, 4, out translation));
-        Assert.Equal(virtualPage | 0x200, translation);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public void MmuTranslatesInstructionsAndDataAndRaisesWriteProtection(bool useDynarec)
     {
         var rom = new byte[DreamcastMachine.BootRomSize];
@@ -3067,35 +2203,6 @@ public sealed class DreamcastBootTests
         cpu.Step();
         Assert.Equal(0xC0u, cpu.ExceptionEvent);
         Assert.Equal(0x100u, cpu.ProgramCounter);
-        Assert.True(cpu.TryReadPeripheralRegister(0x1F00000C, 4, out uint faultAddress));
-        Assert.Equal(virtualPage, faultAddress);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MmuInstructionMissRunsTheRefillHandler(bool useDynarec)
-    {
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        BinaryPrimitives.WriteUInt16LittleEndian(rom, 0xD202); // MOV.L @(8,PC),R2
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2), 0x422E); // LDC R2,VBR
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(4), 0xD102); // MOV.L @(8,PC),R1
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(6), 0x412B); // JMP @R1
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(8), 0x0009); // NOP
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(12), 0xA0000000);
-        const uint virtualPage = 0x00400000;
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(16), virtualPage);
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x400), 0xE307); // MOV #7,R3
-        var cpu = new DreamcastMachine(rom).Cpu;
-        Assert.True(cpu.TryWritePeripheralRegister(0x1F000010, 4, 1));
-        cpu.Run(5, useDynarec: false);
-        Assert.Equal(virtualPage, cpu.ProgramCounter);
-
-        cpu.Run(2, useDynarec);
-
-        Assert.Equal(0x40u, cpu.ExceptionEvent);
-        Assert.Equal(0xA0000402u, cpu.ProgramCounter);
-        Assert.Equal(7u, cpu.Registers[3]);
         Assert.True(cpu.TryReadPeripheralRegister(0x1F00000C, 4, out uint faultAddress));
         Assert.Equal(virtualPage, faultAddress);
     }
@@ -3253,50 +2360,6 @@ public sealed class DreamcastBootTests
         Assert.Equal(0x12345678u, cpu.Registers[0]);
         Assert.Equal(0xA0000010u, cpu.ProgramCounter);
         Assert.Equal(useDynarec ? 0 : 1, bus.LongReads);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Sh4FloatingRegisterTransfersUseTheSelectedBank(bool useDynarec)
-    {
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        ushort[] program =
-        [
-            0xF29D, 0xF24D, 0xF42C, 0xF41D, 0x015A, // FLDI1, FNEG, FMOV, FLDS, STS FPUL
-            0xFBFD, 0xF29D, 0xF21D, 0x025A,         // Switch bank and read positive one
-            0xFBFD, 0xF25D, 0xF21D, 0x035A          // Restore bank and take the absolute value
-        ];
-        for (int i = 0; i < program.Length; i++)
-            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(i * 2), program[i]);
-        var cpu = new DreamcastMachine(rom).Cpu;
-
-        cpu.Run(program.Length, useDynarec);
-
-        Assert.Equal(0xBF800000u, cpu.Registers[1]);
-        Assert.Equal(0x3F800000u, cpu.Registers[2]);
-        Assert.Equal(0x3F800000u, cpu.Registers[3]);
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void Sh4IllegalOpcodeRaisesGuestExceptionAndSavesTheResumeAddress(bool useDynarec, bool delaySlot)
-    {
-        var rom = new byte[DreamcastMachine.BootRomSize];
-        BinaryPrimitives.WriteUInt16LittleEndian(rom, delaySlot ? (ushort)0xA006 : (ushort)0x0009);
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(2), 0xFFFF);
-        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100), 0x0042); // STC SPC,R0
-        var cpu = new DreamcastMachine(rom).Cpu;
-
-        cpu.Run(2, useDynarec);
-        Assert.Equal(delaySlot ? 0x1A0u : 0x180u, cpu.ExceptionEvent);
-        Assert.Equal(0x100u, cpu.ProgramCounter);
-
-        cpu.Step();
-        Assert.Equal(delaySlot ? 0xA0000000u : 0xA0000002u, cpu.Registers[0]);
     }
 
     [Fact]

@@ -498,12 +498,13 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer
             _framebuffers.RemoveAt(_framebuffers.Count - 1);
         }
         while (_framebuffers.Count < swapChainSize)
-            _framebuffers.Add(null!);
+            _framebuffers.Add(null);
         int index = GetCurrentImage();
         _framebuffers[index]?.Dispose();
         VkRenderPass renderPass = _rttPipelineManager.GetRenderPass();
-        _framebuffers[index] = device.CreateFramebufferUnique(renderPass, views, width, height, 1);
-        BeginFramebufferRenderPass(commandBuffer, renderPass, _framebuffers[index].Handle, new Extent2D(width, height));
+        var framebuffer = device.CreateFramebufferUnique(renderPass, views, width, height, 1);
+        _framebuffers[index] = framebuffer;
+        BeginFramebufferRenderPass(commandBuffer, renderPass, framebuffer.Handle, new Extent2D(width, height));
         Viewport viewport = new(0f, 0f, width, height, 1f, 0f);
         api.CmdSetViewport(commandBuffer, 0, 1, &viewport);
         SetBaseScissor();

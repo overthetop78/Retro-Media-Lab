@@ -796,14 +796,27 @@ internal static unsafe partial class PvrTextureCache
         public void Advance(int bytes) => _address += unchecked((uint)bytes);
     }
 
-    private sealed class TexturePixelWriter(ushort* destination) : IPixelWriter
+    private sealed class TexturePixelWriter : IPixelWriter
     {
-        private ushort* _destination = destination;
+        private readonly byte* _vram = PvrMemory.VramPointer;
+        private readonly uint _mask = PvrMemory.VramMask;
+        private uint _offset;
 
-        public void Write<T>(T pixel) where T : unmanaged => *_destination++ = *(ushort*)&pixel;
+        public void Write<T>(T pixel) where T : unmanaged
+        {
+            *(ushort*)(_vram + (_offset & _mask)) = *(ushort*)&pixel;
+            _offset += sizeof(ushort);
+        }
 
-        public void Advance(int bytes) => _destination = (ushort*)((byte*)_destination + bytes);
+        public void Advance(int bytes) => _offset += unchecked((uint)bytes);
+
+        public void BeginRow(uint offset, uint size)
+        {
+            _offset = offset;
+            PrepareManagedWrite(offset & _mask, size);
+        }
     }
+
 
     private delegate void LineWriter(int xmin, int xmax, ref byte* pixel, int y);
 
@@ -980,32 +993,28 @@ internal static unsafe partial class PvrTextureCache
     private static void WriteTexture(uint width, uint height, byte* data, ushort* destination, FB_W_CTRL_type control,
         uint lineStride, in PvrRect clip, Func<FB_W_CTRL_type, IPixelWriter, LineWriter> createLineWriter)
     {
-        int sourcePadding = 0;
-        int destinationPadding = 0;
         if (lineStride == 0)
-            lineStride = width * 2;
-        else if (lineStride > width * 2u)
-            destinationPadding = (int)(lineStride - width * 2);
-        else
-            sourcePadding = (int)((width * 2 - lineStride) * 2);
-        height = Math.Min(height, unchecked((uint)(clip.BottomRight().Y + 1)));
+            lineStride = width * sizeof(ushort);
 
-        int xmin = clip.Origin.X;
-        int xmax = Math.Min(clip.BottomRight().X + 1, (int)width);
-        xmax = Math.Min(xmax, (int)(lineStride / 2));
-        var pixelWriter = new TexturePixelWriter(destination + clip.Origin.Y * (width + destinationPadding / 2) + xmin);
-        data += clip.Origin.Y * (width * 2 + sourcePadding) + xmin * 2;
-        int deltaPixel = xmin + (int)Math.Min(lineStride / 2, width) - xmax;
-        destinationPadding += deltaPixel * 2;
-        sourcePadding += deltaPixel * 4;
+        int xmin = Math.Max(0, clip.Origin.X);
+        int ymin = Math.Max(0, clip.Origin.Y);
+        int xmax = Math.Min(clip.BottomRight().X + 1, (int)Math.Min(width, lineStride / sizeof(ushort)));
+        int ymax = Math.Min(clip.BottomRight().Y + 1, (int)height);
+        if (xmin >= xmax || ymin >= ymax)
+            return;
+
+        uint destinationOffset = unchecked((uint)((byte*)destination - PvrMemory.VramPointer));
+        var pixelWriter = new TexturePixelWriter();
         LineWriter lineWriter = createLineWriter(control, pixelWriter);
-        for (uint line = unchecked((uint)clip.Origin.Y); line < height; line++)
+        for (int line = ymin; line < ymax; line++)
         {
-            lineWriter(xmin, xmax, ref data, (int)line);
-            pixelWriter.Advance(destinationPadding);
-            data += sourcePadding;
+            byte* pixel = data + ((nuint)line * width + (uint)xmin) * sizeof(uint);
+            uint rowOffset = destinationOffset + (uint)line * lineStride + (uint)xmin * sizeof(ushort);
+            pixelWriter.BeginRow(rowOffset, (uint)(xmax - xmin) * sizeof(ushort));
+            lineWriter(xmin, xmax, ref pixel, line);
         }
     }
+
 
     internal static partial void WriteTextureToVram(uint width, uint height, byte* data, ushort* destination, FB_W_CTRL_type control,
         uint lineStride, in PvrRect clip, int red, int green, int blue, int alpha)

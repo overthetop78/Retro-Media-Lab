@@ -6,7 +6,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed unsafe partial class Sh4AddressSpace
 {
-    private const uint MaximumRamMask = 32 * 1024 * 1024 - 1;
     private static readonly uint[] QueueAddressTranslation = new uint[2];
 
     private void WriteTranslatedStoreQueue(uint destination, Sh4Context context, bool mmuEnabled)
@@ -35,14 +34,15 @@ internal sealed unsafe partial class Sh4AddressSpace
     private static void WriteStoreQueueRamMapped(uint destination, Sh4Context context)
     {
         nuint ram = context.StoreQueueBufferEnd + 0x0C000000;
-        uint index = (destination & MaximumRamMask) >> 5;
-        nuint address = ram + index * Sh4ContextLayout.StoreQueueSize;
+        nuint address = ram + (destination & (context.AddressSpace.RamMask & ~31u));
+        PrepareManagedWrite(address, Sh4ContextLayout.StoreQueueSize);
         GetStoreQueue(context, destination).CopyTo(new Span<byte>((void*)address, Sh4ContextLayout.StoreQueueSize));
     }
 
     private void WriteStoreQueueRamUnmapped(uint destination, Sh4Context context)
     {
         nuint address = RamBuffer + (destination & (RamMask - 31));
+        PrepareManagedWrite(address, Sh4ContextLayout.StoreQueueSize);
         GetStoreQueue(context, destination).CopyTo(new Span<byte>((void*)address, Sh4ContextLayout.StoreQueueSize));
     }
 

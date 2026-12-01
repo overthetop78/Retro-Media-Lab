@@ -320,8 +320,8 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer : PvrVulkanDrawer
         try
         {
             _rttPipelineManager?.Dispose();
-            foreach (PvrVulkanOwned<Framebuffer> framebuffer in _framebuffers)
-                framebuffer.Dispose();
+            foreach (PvrVulkanOwned<Framebuffer>? framebuffer in _framebuffers)
+                framebuffer?.Dispose();
             _colorAttachment?.Dispose();
             _depthAttachment?.Dispose();
         }
@@ -340,7 +340,7 @@ internal unsafe sealed partial class PvrVulkanTextureDrawer : PvrVulkanDrawer
     private uint _textureAddr;
     private PvrVulkanRttPipelineManager? _rttPipelineManager;
     private PvrVulkanTexture? _texture;
-    private readonly List<PvrVulkanOwned<Framebuffer>> _framebuffers = [];
+    private readonly List<PvrVulkanOwned<Framebuffer>?> _framebuffers = [];
     private PvrVulkanFramebufferAttachment? _colorAttachment;
     private PvrVulkanFramebufferAttachment? _depthAttachment;
     private PvrVulkanTextureCache? _textureCache;
