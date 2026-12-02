@@ -1,3 +1,4 @@
+using RetroMediaLab.VideoPresentation.Windows.Constants.Rendering.Emulation;
 using RetroMediaLab.App.Constants.Machine;
 using System.Globalization;
 using RetroMediaLab.Emulation;
@@ -21,7 +22,7 @@ internal static class MachinePresentationFunctions
         presentation.SizeStatus.Text = string.Format(CultureInfo.CurrentCulture, MachinePresentationConstants.SizeStatusFormat, frame.Width, frame.ImageHeight);
         presentation.FpsStatus.Text = string.Format(CultureInfo.CurrentCulture, MachinePresentationConstants.FpsStatusFormat, measuredFramesPerSecond);
         presentation.FrequencyStatus.Text = string.Format(CultureInfo.CurrentCulture, MachinePresentationConstants.FrequencyStatusFormat,
-            expectedFramesPerSecond > MachinePresentationConstants.EmptyMeasurement ? expectedFramesPerSecond : measuredFramesPerSecond);
+            expectedFramesPerSecond > MachineVideoPresentationConstants.EmptyMeasurement ? expectedFramesPerSecond : measuredFramesPerSecond);
         presentation.ExecutionStatus.Text = ProcessorStatus(executionRate, processorClockHz);
     }
 
@@ -42,7 +43,7 @@ internal static class MachinePresentationFunctions
 
     internal static string Status(VideoFrame frame, double expectedFramesPerSecond, double measuredFramesPerSecond, EmulationExecutionRate? executionRate = null)
     {
-        var frequency = expectedFramesPerSecond > MachinePresentationConstants.EmptyMeasurement ? expectedFramesPerSecond : measuredFramesPerSecond;
+        var frequency = expectedFramesPerSecond > MachineVideoPresentationConstants.EmptyMeasurement ? expectedFramesPerSecond : measuredFramesPerSecond;
         var status = string.Format(CultureInfo.CurrentCulture, MachinePresentationConstants.StatusFormat, frame.Width, frame.ImageHeight, frequency, measuredFramesPerSecond);
         return executionRate?.EffectiveMegahertz is { } megahertz
             ? status + LocExtension.Get(MachinePresentationConstants.ExecutionRateResourceKey, megahertz,

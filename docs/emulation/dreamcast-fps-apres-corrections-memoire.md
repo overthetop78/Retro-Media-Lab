@@ -580,3 +580,409 @@ Les 144 modes ont chacun soumis 60 images et confirmé une fréquence émulée d
 | Release dynarec | 40,17 à 114,36 |
 
 Les scènes jouables utilisées sont le départ de la course désert de Sega Rally 2, la première mission de Taxi 2, l’Arcade de Crazy Taxi, la chambre de Ryo dans Shenmue et son arrivée au port dans Shenmue II. Le relevé retient le jeu ayant la moyenne historique la plus basse pour chaque mode. La fenêtre courte et les scènes reconstituées limitent la comparaison directe avec les anciennes moyennes.
+
+## MMU SH-4 — lecture unique de l’ASID
+
+Sur Sega Rally 2 à 50 Hz en interpréteur Debug, le profil EventPipe sans présentation fait ressortir `LookupFast` et les recherches du TLB par taille de page. La variante lit PTEH une fois par consultation et réutilise cet ASID dans les trois recherches possibles.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 5,67 / 5,73 / 5,81 |
+| B2 | 5,95 / 6,00 / 6,10 |
+| B3 | 5,81 / 5,86 / 5,94 |
+| A4 | 5,46 / 5,63 / 5,73 |
+
+La moyenne passe de 5,68 à 5,93 FPS (+4,4 %). Chacun des quatre passages a soumis 120 images et produit le même PCM et la même capture finale. Mesure sur la course désert, Vulkan WPF synchrone, après 60 appels de chauffe.
+
+### Traduction directe des instructions en mode MMU rapide
+
+La référence inclut déjà la lecture unique de l’ASID. La variante rejoint directement `LookupFast` depuis la branche non stricte de `TranslateInstruction`. Même savestate PAL et même protocole que ci-dessus.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 5,76 / 5,82 / 5,87 |
+| B2 | 5,97 / 6,21 / 6,39 |
+| B3 | 5,86 / 6,00 / 6,09 |
+| A4 | 5,44 / 5,61 / 5,72 |
+
+La moyenne passe de 5,72 à 6,11 FPS (+6,8 %). Le nombre d’images, le PCM et la capture finale concordent pour les quatre passages.
+
+## Profil des composants communs
+
+Les profils EventPipe de Sega Rally 2 (désert) et Taxi 2 (première mission) couvrent chacun 180 appels en interpréteur SH-4 Debug à 50 Hz, sans surface de présentation. Les pourcentages comptent les échantillons de tous les threads, attentes comprises. `Sh4Scheduler.Tick` représente 2,02 % et 2,62 % en inclusif, contre 0,00 % et 0,01 % en exclusif. Les callbacks représentent 2,01 % et 2,61 % en inclusif. Les profils justifient d’examiner le travail appelé par l’ordonnanceur. Pour attribuer un coût à Holly ou au DMA, il reste à profiler une scène où leurs transferts dominent.
+
+Les piles Speedscope de Taxi 2 attribuent 6 798 ms de temps échantillonné sous `HandleCallback` à `AicaUpdate`, contre 32 ms au balayage PowerVR2. Le profil de cette scène pointe donc vers le travail ARM7 et AICA déclenché par le callback. Ces durées sont des estimations issues des piles échantillonnées.
+
+Un troisième profil a chargé le savestate original de la cinématique de Taxi 2, à 59,945 Hz, sur 180 appels en interpréteur SH-4 Debug. Ce profil sert à attribuer les coûts et reste indépendant des comparatifs PAL. `HollySystemBus.WriteArea0` représente 0,17 % en inclusif et `GdRomMedia.ReadSector` 0,01 %. Leur coût exclusif est sous la résolution d’affichage de ce relevé. La trace confirme l’activité du GD-ROM sur cette séquence et ne met pas en évidence de goulet d’étranglement dans son transfert.
+
+## ARM7 — vue des registres dans la boucle interprétée
+
+Sur la première mission de Taxi 2, le profil Debug à 50 Hz avec ARM7 interprété et SH-4 dynarec localise l’essentiel du coût ARM7 dans `RunInterpreter`. La variante réutilise la même vue de la banque de registres pour le budget courant et lit l’opcode directement dans la boucle. Le contrôle FIQ reste avant la lecture et le débit des cycles reste dans `ExecuteInstruction`.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 4,77 / 4,81 / 4,87 |
+| B2 | 4,88 / 4,92 / 4,95 |
+| B3 | 4,59 / 4,77 / 4,93 |
+| A4 | 4,73 / 4,83 / 4,94 |
+
+La moyenne passe de 4,82 à 4,85 FPS avec des écarts de sens opposé entre les deux paires. Le gain de cadence reste indémontré sur cette scène. Les quatre passages ont soumis 90 images après 30 appels de chauffe, avec le même PCM et la même capture finale. La modification simplifie le passage de l’opcode entre les deux méthodes.
+
+### Contrôle conditionnel avant le dispatch ARM7
+
+La variante vérifie les flags avant d’entrer dans le corps du décodage. Une condition fausse débite toujours six cycles. Le comparatif utilise la même scène PAL, le SH-4 dynarec et l’ARM7 interprété en Debug.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 4,53 / 4,67 / 4,78 |
+| B2 | 5,03 / 5,11 / 5,17 |
+| B3 | 5,05 / 5,08 / 5,13 |
+| A4 | 4,81 / 4,86 / 4,89 |
+
+La moyenne de 4,77 FPS passe à 5,10 FPS (+6,9 % sur les valeurs non arrondies). Les deux paires progressent. Chacun des quatre passages a produit 90 images, le même PCM et la même capture finale que la référence.
+
+Le désassemblage MinOpts de la variante Debug donne 187 octets pour `ExecuteInstruction` et 813 482 octets pour `DispatchInstruction`. Le profil EventPipe attribue 8,61 % des échantillons exclusifs au premier et 0,18 % au second. Ces chiffres identifient la taille du code à découper et distinguent le coût attribué par le profil de la taille générée. Ils ne mesurent pas les défauts de cache d’instructions.
+
+### Dispatch ARM7 par famille d’opcodes
+
+Le premier comparatif découpe le dispatch après le contrôle conditionnel. Les trois familles conservent leurs étiquettes et leurs corps de cas. Les opcodes sans cas rejoignent le même traitement d’instruction indéfinie. Protocole inchangé sur la première mission PAL de Taxi 2.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 4,74 / 4,83 / 4,96 |
+| B2 | 8,65 / 8,78 / 8,87 |
+| B3 | 8,49 / 8,89 / 9,16 |
+| A4 | 4,90 / 4,95 / 5,00 |
+
+La moyenne de 4,89 FPS passe à 8,84 FPS (+80,7 %). Les deux paires progressent. Chacun des quatre passages a produit 90 images, le même PCM et la même capture finale que la référence.
+
+Le désassemblage MinOpts confirme la compilation des quatre méthodes sur la scène. L’aiguillage fait 234 octets. Les familles font 483 407 octets pour le traitement de données et les transferts simples, 314 914 pour les transferts multiples et 650 pour les branchements et le système. La plus grosse méthode passe de 813 482 à 483 407 octets. Le gain de cadence est mesuré, sans attribution directe aux défauts de cache.
+
+Le même comparatif dans le port de Shenmue II à 50 Hz reproduit le gain en Debug, ARM7 interprété et SH-4 dynarec.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 5,21 / 5,39 / 5,53 |
+| B2 | 9,26 / 9,61 / 9,88 |
+| B3 | 9,10 / 9,44 / 9,65 |
+| A4 | 5,32 / 5,37 / 5,42 |
+
+La moyenne de 5,38 FPS passe à 9,53 FPS (+77,0 %). Les 90 images soumises, le PCM et la capture finale concordent pour les quatre passages de cette scène.
+
+### Dispatch ARM7 en DebugOptimized et Release
+
+Taxi 2 charge le même état PAL. L’ARM7 est en interpréteur et le SH-4 en dynarec. Le banc mesure 120 images après 60 appels de chauffe, en Vulkan WPF synchrone. Les deux binaires de chaque configuration utilisent les mêmes corps de cas ARM7.
+
+| Configuration | Variante | FPS min / moy / max |
+| --- | --- | ---: |
+| DebugOptimized | A1 | 19,58 / 19,84 / 20,33 |
+| DebugOptimized | B2 | 23,77 / 26,98 / 31,09 |
+| DebugOptimized | B3 | 31,11 / 31,73 / 32,49 |
+| DebugOptimized | A4 | 18,75 / 19,19 / 19,57 |
+| Release | A1 | 19,33 / 19,72 / 20,21 |
+| Release | B2 | 30,33 / 31,59 / 33,27 |
+| Release | B3 | 28,49 / 29,99 / 32,00 |
+| Release | A4 | 19,99 / 20,65 / 21,22 |
+
+Le découpage passe de 19,52 à 29,36 FPS en DebugOptimized (+50,4 %) et de 20,19 à 30,79 FPS en Release (+52,5 %). Les deux paires progressent dans chaque configuration. Les huit passages produisent chacun 120 images, la même capture finale et le même PCM.
+
+Sur 1 200 appels depuis la cinématique du premier disque de Shenmue II à 59,945 Hz en dynarec Debug, `HollySystemBus.ReadArea0` représente 0,03 % des échantillons en inclusif. Le temps propre de `GdRomMedia.ReadSector` et de `Sh4Scheduler.Tick` est sous la résolution affichée du rapport. `Arm7Di.RunDynarec` représente 3,83 % en inclusif et 1,69 % en exclusif. Ce profil confirme que les callbacks liés à l’audio ressortent davantage sur cette scène que les transferts de disque.
+
+## Taxi 2 — les quatre combinaisons CPU en Debug
+
+Même binaire, même scène PAL, Vulkan WPF synchrone, 30 appels de chauffe et 90 images mesurées. Les modes sont contrôlés par une trace séparée.
+
+| SH-4 | ARM7 | FPS min / moy / max | Images | SHA-256 PCM | SHA-256 capture |
+| --- | --- | ---: | ---: | --- | --- |
+| interpreter | interpreter | 3,75 / 3,93 / 4,09 | 90 | 90691C1EA9E60AE995B7A0BAEE0582F0AB21800AB4579F993E64A78D0A3AB06E | 39CC9C335EF271FFF9E5DCBACE5DBB575A88D5CA21F5EF9DFE51455D6071F459 |
+| interpreter | dynarec | 5,38 / 5,53 / 5,67 | 90 | 90691C1EA9E60AE995B7A0BAEE0582F0AB21800AB4579F993E64A78D0A3AB06E | 39CC9C335EF271FFF9E5DCBACE5DBB575A88D5CA21F5EF9DFE51455D6071F459 |
+| dynarec | interpreter | 8,29 / 8,38 / 8,43 | 90 | B2E27343C2F67B5811E9A4FB323FFB4CB1C7F94B0B50620AE2B207DA99388C25 | E551E67BED15497B27998595ACF6E4FD1E0D5A0DC1B1710789108165306A9C9E |
+| dynarec | dynarec | 28,62 / 29,73 / 31,33 | 90 | B2E27343C2F67B5811E9A4FB323FFB4CB1C7F94B0B50620AE2B207DA99388C25 | E551E67BED15497B27998595ACF6E4FD1E0D5A0DC1B1710789108165306A9C9E |
+
+Les quatre traces confirment les chemins attendus. Pour le SH-4, le banc relève `Sh4Interpreter.Run` ou `Sh4X64Recompiler.MainLoop`. Pour l’ARM7, il relève `Arm7Di.RunInterpreter` ou `Arm7Di.RunDynarec`.
+
+À SH-4 dynarec constant, activer le dynarec ARM7 fait passer la cadence de 8,38 à 29,73 FPS (×3,55). Avec le SH-4 interprété, elle passe de 3,93 à 5,53 FPS (×1,41). L’ARM7 interprété limite fortement cette scène lorsque le SH-4 est recompilé. Les deux moteurs ARM7 donnent les mêmes signatures PCM et image pour un même moteur SH-4. Les signatures diffèrent entre les deux moteurs SH-4 sur cette fenêtre.
+
+### Dispatch natif ARM7, deux dynarecs en Debug
+
+La variante accède directement à la table ARM7 épinglée et teste le budget puis la FIQ avant de charger le PC. Premier comparatif sur la scène PAL de Taxi 2.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 29,95 / 30,98 / 32,35 |
+| B2 | 29,25 / 30,24 / 31,06 |
+| B3 | 29,04 / 29,73 / 30,17 |
+| A4 | 27,67 / 28,73 / 30,43 |
+
+La moyenne de 29,86 FPS passe à 29,99 FPS (+0,4 %), avec des paires de sens opposé. Sur les quatre passages, les 90 images, le PCM et la capture finale concordent.
+
+Sur Shenmue II à 50 Hz, le second comparatif tourne dans le port avec les deux dynarecs.
+
+| Passage | FPS min / moy / max |
+| --- | ---: |
+| A1 | 32,68 / 33,23 / 33,54 |
+| B2 | 33,84 / 34,75 / 36,22 |
+| B3 | 33,72 / 34,24 / 35,26 |
+| A4 | 33,93 / 34,78 / 35,60 |
+
+La moyenne de 34,01 FPS passe à 34,50 FPS (+1,4 %), avec des paires de sens opposé. Les 90 images, le PCM et la capture finale concordent. Les deux scènes ne démontrent pas de gain de débit reproductible. La modification retire le pointeur mutable du dispatch.
+
+### Adressage FPCB relatif au contexte SH-4
+
+Le chemin x64 combine le masque du PC avec l’indexation x64 et retire le chargement séparé de l’adresse de la table. À table constante, `((PC >> 1) & masque) × 8` et `(PC & (masque << 1)) × 4` sélectionnent la même entrée. Les douze tests de remappage, de réutilisation et d’invalidation passent en Debug.
+
+| Jeu | A1 | B2 | B3 | A4 | Moyennes A → B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Taxi 2 | 29,30 | 30,93 | 30,09 | 29,66 | 29,48 → 30,51 FPS |
+| Sonic Adventure | 61,06 | 57,89 | 60,19 | 55,58 | 58,32 → 59,04 FPS |
+
+Les quatre passages de chaque scène soumettent 90 images et produisent le même PCM et la même capture finale. Les deux paires progressent sur Taxi 2. Sur Sonic Adventure, la dispersion empêche de conclure à un gain.
+
+### Reprise du protocole historique Taxi 2 au démarrage
+
+Le code actuel mesure 48,81 et 50,48 FPS en Debug sur 720 images après 90 appels de chauffe, au démarrage sur BIOS réel à 59,945 Hz. Direct3D 11 assure le rendu et la capture, sans surface RML. Les deux dynarecs sont actifs et le DSP est désactivé. Les deux passages produisent 595 968 trames PCM stéréo, soit 2 383 872 octets, avec la même signature. Le relevé historique comparable indiquait 43,21 FPS. Le banc a évolué entre les deux relevés, donc cette reprise montre que la baisse ne se retrouve pas sur ce protocole, sans isoler le gain d’un commit précis.
+
+## Taxi 2 — anciennes et nouvelles moyennes
+
+Deux réglages historiques par build et moteur SH-4. Les nouveaux essais reprennent la première mission à 50 Hz, ARM7 en dynarec et DSP désactivé. Les anciennes et nouvelles fenêtres suivent des scènes et durées différentes. Les numéros correspondent aux captures de `artifacts/dreamcast-catalogue/screenshots/taxi2-extremes`.
+
+| Nº | Build | SH-4 | Réglage graphique | Avant (FPS) | Maintenant (FPS) | Min. / max. actuels |
+| ---: | --- | --- | --- | ---: | ---: | ---: |
+| 1 | Debug | Interpréteur | Direct3D 11 · GPU native · sans OIT · Synchrone | 3,55 | 6,59 | 6,12 / 6,88 |
+| 2 | Debug | Interpréteur | Vulkan · GPU native · OIT · Multithread | 4,31 | 6,81 | 6,60 / 6,95 |
+| 3 | Debug | Dynarec | Vulkan · WPF · OIT · Multithread | 25,75 | 31,35 | 29,63 / 34,15 |
+| 4 | Debug | Dynarec | Direct3D 11 · GPU native · OIT · Multithread | 34,30 | 34,61 | 31,77 / 36,69 |
+| 5 | DebugOptimized | Interpréteur | Vulkan · WPF · OIT · Multithread | 35,24 | 39,55 | 36,78 / 44,36 |
+| 6 | DebugOptimized | Interpréteur | Vulkan · WPF · sans OIT · Multithread | 49,87 | 38,49 | 31,52 / 43,57 |
+| 7 | DebugOptimized | Dynarec | OpenGL · WPF · OIT · Synchrone | 105,52 | 45,83 | 38,60 / 53,11 |
+| 8 | DebugOptimized | Dynarec | Vulkan · GPU native · sans OIT · Synchrone | 183,13 | 52,94 | 41,69 / 74,85 |
+| 9 | Release | Interpréteur | Vulkan · WPF · OIT · Multithread | 41,64 | 40,30 | 35,69 / 43,78 |
+| 10 | Release | Interpréteur | Direct3D 11 · GPU native · sans OIT · Multithread | 50,53 | 49,85 | 47,18 / 51,44 |
+| 11 | Release | Dynarec | OpenGL · GPU native · OIT · Multithread | 80,27 | 89,81 | 81,97 / 96,98 |
+| 12 | Release | Dynarec | Direct3D 11 · GPU native · sans OIT · Synchrone | 201,58 | 54,38 | 50,20 / 63,10 |
+
+### Taxi 2 — capture seule, WPF et GPU natif en Release
+
+Même état PAL, deux dynarecs, rendu synchrone sans OIT. 90 appels de chauffe puis 90 appels mesurés. Ordre inversé à la seconde série.
+
+| Passe | Backend | Présentation | FPS min / moy / max | Images GPU / CPU | SHA-256 PCM |
+| ---: | --- | --- | ---: | ---: | --- |
+| 1 | Direct3D11 | capture | 63,65 / 74,09 / 106,54 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Direct3D11 | wpf | 109,78 / 118,33 / 127,31 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Direct3D11 | native | 105,33 / 110,60 / 113,61 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Vulkan | capture | 98,32 / 106,10 / 113,88 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Vulkan | wpf | 79,56 / 84,02 / 87,12 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Vulkan | native | 116,95 / 117,56 / 118,32 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Vulkan | native | 124,39 / 125,60 / 127,63 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Vulkan | wpf | 108,95 / 109,02 / 109,09 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Vulkan | capture | 108,78 / 110,03 / 112,21 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Direct3D11 | native | 90,19 / 100,75 / 114,48 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Direct3D11 | wpf | 87,98 / 99,17 / 109,90 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Direct3D11 | capture | 76,27 / 101,80 / 124,28 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+
+### Taxi 2 — capture seule, WPF et GPU natif en Debug
+
+Même état PAL, deux dynarecs, rendu synchrone sans OIT. 90 appels de chauffe puis 90 appels mesurés. Ordre inversé à la seconde série.
+
+| Passe | Backend | Présentation | FPS min / moy / max | Images GPU / CPU | SHA-256 PCM |
+| ---: | --- | --- | ---: | ---: | --- |
+| 1 | Direct3D11 | capture | 36,16 / 37,37 / 38,26 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Direct3D11 | wpf | 33,57 / 33,89 / 34,48 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Direct3D11 | native | 36,15 / 36,79 / 37,79 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Vulkan | capture | 36,16 / 36,98 / 37,58 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Vulkan | wpf | 28,50 / 30,68 / 33,60 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 1 | Vulkan | native | 36,39 / 37,40 / 38,48 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Vulkan | native | 35,37 / 36,61 / 37,29 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Vulkan | wpf | 33,09 / 34,23 / 34,99 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Vulkan | capture | 34,26 / 35,53 / 36,69 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Direct3D11 | native | 30,84 / 33,92 / 37,56 | 90 / 0 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Direct3D11 | wpf | 35,39 / 35,90 / 36,21 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+| 2 | Direct3D11 | capture | 35,23 / 36,95 / 38,16 | 0 / 90 | F0BEE057E9EAB27742586F63B282914A9336834AC56CC1F76931555F2189E0CE |
+
+### Taxi 2 — Direct3D 11 natif Release avant et après les changements CPU
+
+A utilise le banc de référence `quick-Release` du relevé du dernier commit. B utilise le banc actuel `taxi2-Release`. Même état PAL, les deux dynarecs, rendu synchrone sans OIT, 90 appels de chauffe et 120 appels mesurés.
+
+| Passe | FPS min / moy / max | SHA-256 PCM | SHA-256 capture |
+| --- | ---: | --- | --- |
+| quick 1 | 96,13 / 101,42 / 108,60 | 8FFB47516026C589E45D82F062243CC596C6DD78412DDFF832ABB74BFD54B890 | 7E3FD643A3B920AEB33E0EB6530CC442D066A35381A926BE112E56BA31663B18 |
+| taxi2 2 | 116,09 / 120,51 / 124,08 | 8FFB47516026C589E45D82F062243CC596C6DD78412DDFF832ABB74BFD54B890 | 7E3FD643A3B920AEB33E0EB6530CC442D066A35381A926BE112E56BA31663B18 |
+| taxi2 3 | 111,68 / 115,74 / 120,61 | 8FFB47516026C589E45D82F062243CC596C6DD78412DDFF832ABB74BFD54B890 | 7E3FD643A3B920AEB33E0EB6530CC442D066A35381A926BE112E56BA31663B18 |
+| quick 4 | 105,45 / 110,27 / 117,71 | 8FFB47516026C589E45D82F062243CC596C6DD78412DDFF832ABB74BFD54B890 | 7E3FD643A3B920AEB33E0EB6530CC442D066A35381A926BE112E56BA31663B18 |
+
+La référence donne 105,85 FPS en moyenne et le worktree 118,13 FPS (+11,6 %). Les deux paires progressent et les signatures PCM et image concordent. L’écart 201,58 → 54,38 FPS ne se reproduit pas en comparant ces deux binaires sur la même scène et la même fenêtre.
+
+### Restauration groupée des chemins en baisse
+
+Le lot restaure les accesseurs de décodage et le calcul préalable des cycles SH-4, l’accès historique aux registres généraux de l’interpréteur, et l’assemblage historique des descripteurs du pipeline Vulkan sans OIT. Les tests existants passent en Debug (70 sur 70). Ces tests couvrent les comportements SH-4 et les scénarios dynarec sélectionnés. La récupération des FPS et l’effet graphique du rétablissement Vulkan restent à mesurer après reconstruction.
+
+## Taxi 2 — moyennes après restauration
+
+Pour chaque build et moteur SH-4, une paire reprend la moyenne historique la plus basse puis la plus élevée. Même état de jeu à 50 Hz, ARM7 en dynarec et DSP désactivé. Mesure sur quatre fenêtres de 30 appels après 90 appels de chauffe. Captures sous `artifacts/dreamcast-catalogue/screenshots/taxi2-extremes-restauration`.
+
+| Mode | Jeu | Backend | OIT | Présentation | Rendu | Build | SH-4 | Ancienne moyenne | FPS min / moy / max | Images GPU / CPU | Hz émulés |
+| ---: | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | GPU native | Multithread | Release | dynarec | 80,27 | 80,58 / 86,74 / 96,10 | 120 / 0 | 50,000 |
+| 2 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | GPU native | Synchrone | Release | dynarec | 201,58 | 107,70 / 117,83 / 125,43 | 120 / 0 | 50,000 |
+| 3 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | GPU native | Synchrone | Debug | interpreter | 3,55 | 4,96 / 5,09 / 5,22 | 120 / 0 | 50,000 |
+| 4 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | GPU native | Multithread | Debug | interpreter | 4,31 | 5,70 / 5,77 / 5,81 | 120 / 0 | 50,000 |
+| 5 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | WPF | Multithread | Debug | dynarec | 25,75 | 34,11 / 35,82 / 36,57 | 0 / 120 | 50,000 |
+| 6 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Oui | GPU native | Multithread | Debug | dynarec | 34,30 | 31,64 / 34,16 / 36,65 | 120 / 0 | 50,000 |
+| 7 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | WPF | Multithread | DebugOptimized | interpreter | 35,24 | 44,91 / 49,66 / 53,20 | 0 / 120 | 50,000 |
+| 8 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | WPF | Multithread | DebugOptimized | interpreter | 49,87 | 32,97 / 37,59 / 43,90 | 0 / 120 | 50,000 |
+| 9 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | OpenGL | Oui | WPF | Synchrone | DebugOptimized | dynarec | 105,52 | 80,99 / 87,73 / 96,24 | 0 / 120 | 50,000 |
+| 10 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Non | GPU native | Synchrone | DebugOptimized | dynarec | 183,13 | 52,88 / 65,71 / 79,20 | 120 / 0 | 50,000 |
+| 11 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Vulkan | Oui | WPF | Multithread | Release | interpreter | 41,64 | 44,94 / 50,73 / 55,28 | 0 / 120 | 50,000 |
+| 12 | Taxi 2 - Le Jeu v1.000 (2000)(Ubi Soft)(PAL)(FR)[!] | Direct3D 11 | Non | GPU native | Multithread | Release | interpreter | 50,53 | 44,22 / 48,12 / 56,27 | 120 / 0 | 50,000 |
+
+### Taxi 2 — réexécution du commit `e5f7604d4`
+
+La moyenne historique de 201,58 FPS est dans le tableau de `e5f7604d4`. Cette cellule n’a pas le marquage PAL et le relevé d’anomalies de ce commit indique 59,945 Hz pour le savestate d’origine de Taxi 2. La comparaison ci-dessous charge la scène PAL disponible à 50 Hz dans les deux versions, avec le même banc, Direct3D 11 natif synchrone sans OIT, deux dynarecs, 90 appels de chauffe et 120 appels mesurés. Chips et SegaEmu ont été reconstruits depuis `e5f7604d4` pour A. B utilise les binaires de la restauration groupée.
+
+| Version | Passe 1 | Passe 2 | Moyenne des deux passes |
+| --- | ---: | ---: | ---: |
+| `e5f7604d4` (A1, A4) | 92,48 | 97,40 | 94,94 |
+| Restauration groupée (B2, B3) | 105,09 | 99,98 | 102,54 |
+
+Les quatre passages présentent 120 images via la surface native et donnent le même SHA-256 PCM. Sur cette scène PAL, le commit du relevé historique est 8,0 % derrière la restauration groupée. Les 201,58 FPS restent à reproduire avec la scène historique.
+
+Trois états conservés produisent 59,945 Hz avec le commit historique. Après 300 appels de chauffe, `candidate.state` ne publie aucune des 600 images attendues, `gameplay/play.state` en publie 545 à 126,10 FPS et `resume/next.state` publie les 600. Sur ce dernier, la série A/B/B/A donne 171,17 / 182,35 / 158,52 / 162,44 FPS. Les moyennes sont de 166,81 FPS pour le commit historique et 170,44 FPS pour la restauration (+2,2 %). Les deux écarts par paire sont de signes opposés. Les quatre passages ont le même SHA-256 PCM et présentent 600 images natives. Journaux et captures dans `artifacts/dreamcast-video-paths/reference-e5f7604`.
+
+Le commit `e5f7604d4` contient la méthode de calcul et les paramètres de la campagne dans `dreamcast-fps-par-jeu.md`. Son arbre Git ne contient ni le projet du banc ni les savestates. Le banc actuel calcule la moyenne comme le total des images divisé par le total des durées des fenêtres. Avant durcissement, il comptait aussi les images CPU après un repli natif. Le protocole historique décrit uniquement les images acceptées par la surface native. Les quatre mesures à 59,945 Hz satisfont les deux définitions avec 600 images GPU et zéro image CPU chacune.
+
+Le diff depuis `e5f7604d4` ne touche ni SegaEmu ni le chemin Direct3D 11 spécifique. Il touche le code commun PowerVR2 (TA, RTT, rendu), les protections RAM et les accès mémoire SH-4, ainsi que l’interpréteur et le dispatch x64. La gestion des pages protégées passe du mapping RAM principal à tous ses miroirs, ce qui ajoute des appels système dans le chemin de compilation et d’invalidation. Flycast protège le mapping principal par page et déprotège les miroirs lors du reset global. Cette différence est concrète, mais son coût dans la scène historique reste à isoler.
+
+### Taxi 2 — régression à la reprise de la scène PAL en Debug
+
+Direct3D 11 natif synchrone sans OIT, ARM7 en dynarec, état `references/taxi-2/validated/play.pal.state` à 50 Hz. La fenêtre mesure 120 appels après 90 appels de chauffe.
+
+| SH‑4 | Référence `taxi2-Debug` (min / moy / max) | Build actuel |
+| --- | ---: | --- |
+| Interpréteur | 6,54 / 6,74 / 7,00 FPS | 0 image native, mesure rejetée |
+| Dynarec | 35,05 / 36,64 / 38,19 FPS | 0 image native, mesure rejetée |
+
+Sur un diagnostic de 12 appels avec les deux moteurs, le build actuel émet 12 VBlank et 10 752 échantillons stéréo (comptés en trames audio), et avance de 48 000 064 cycles. Le compteur de contextes traités par le PowerVR2 reste à sa valeur initiale, 1, et le présentateur ne reçoit aucune offre Direct3D 11. Le PC initial est `0x8C0126F0`. Il finit à `0x8C0124F2` en interpréteur et `0x8C0124F8` en dynarec. La cause reste à isoler en amont du présentateur. Les captures de la référence et les journaux sont dans `artifacts/dreamcast-video-paths`.
+
+Avec le même exécutable de diagnostic, la référence traite un contexte PowerVR2 dès le premier VBlank et un par VBlank ensuite. Le build actuel reproduit l’absence de contexte sous Vulkan. Les cycles sont identiques à chaque VBlank. Les deux PC concordent pendant les quatre premières trames et divergent à la cinquième, donc la perte du premier contexte précède la divergence de PC échantillonnée.
+
+Le registre normal d’interruptions Holly lu par le banc vaut `0x08` au chargement, puis `0x20` après chacun des quatre premiers appels dans les deux builds. Ce contrôle par VBlank ne permet pas de déduire l’ordre des interruptions entre deux lectures. Le PCM des douze premiers appels a la même empreinte dans les deux builds, `3C64411A79EDE4616D06D9ED7ABA5A1E6166460C75FF88430BAF4D278CA19C66`.
+
+La trace de registre confirme que la référence écrit `TA_OL_BASE = 0x417900`, `TA_ALLOC_CTRL = 0x1100`, `TA_LIST_CONT = 0x80000000`, puis `STARTRENDER = 0xFFFFFFFF` avant son premier VBlank. Le build actuel ne trace aucune de ces écritures pendant les quatre premiers appels. Il lève trois défauts UTLB sur `0x00005BC0` avant le premier VBlank. La référence en lève un à la même adresse après avoir émis les commandes de rendu. Le lien causal entre les défauts supplémentaires et les écritures absentes reste à démontrer. Traces complètes dans `artifacts/dreamcast-video-paths/{taxi2-Debug,current-Debug}-comparison-dynarec/render-trace.log`.
+
+Le vidage du cache Fast MMU immédiatement après chargement laisse le même défaut sur douze appels avec chacun des deux moteurs SH‑4. La trame 12 finit au même PC avec ou sans vidage pour un moteur donné. Cela exclut le seul repeuplement initial comme explication suffisante. À partir de la cinquième trame, les traces montrent également des défauts UTLB répétés autour de `0x5800`, avec des adresses différentes selon le moteur. Journaux `flush-mmu.log` dans les répertoires de comparaison du build actuel.
+
+Une variante de diagnostic qui écarte les nouvelles gardes Fast MMU sur les lectures d’instructions et les accès de données ordinaires reproduit l’absence de `STARTRENDER` pendant les quatre premiers VBlank, en interpréteur et en dynarec. Les gardes propres aux Store Queues n’ont pas été modifiées pendant cet essai. Les sources de production ont été rétablies après compilation. Les deux traces figurent sous `artifacts/dreamcast-video-paths/mmu-protection-control`.
+
+La variante qui reprend la gestion historique du cache Fast MMU et garde les protections d’accès actuelles rétablit `STARTRENDER` dès le premier VBlank dans les deux moteurs. En WPF elle publie quatre images sur quatre appels, avec quatre contextes traités en dynarec et deux en interpréteur. La variante conserve le format de stockage du masque de provenance mais le neutralise pour ce diagnostic. Le banc plat Direct3D 11 révèle aussi une `MissingFieldException` sur `Vortice.DXGI.AdapterDescription.VendorId` à la première offre native. Ce défaut de chargement du banc est déjà reproduit et résolu par la disposition des dépendances privées du lanceur RML, documentée en 8.4 du plan. Les sources de production du cache ont été restaurées après compilation de la variante.
+
+La conservation des traductions synthétiques Windows CE après réutilisation de leur emplacement UTLB suffit à restaurer les commandes de rendu sans reprendre le cache historique complet. Le correctif conserve les 64 entrées matérielles et consulte les traductions retenues après la recherche UTLB, en distinguant l’ASID et en vidant ces entrées au changement de base de tables ou au flush de la MMU. Treize tests Fast MMU ciblés passent. Le projet de tests entier reste bloqué à la compilation par une référence à `RetroMediaLab.Chips.Tests.CPU.Common` dans `Upd780C1Tests.cs`. Le ciblage temporaire du fichier Dreamcast a été retiré après l’essai.
+
+Le build corrigé présente 12 images sur 12 appels sous Direct3D 11 avec WPF dans chacun des deux moteurs SH‑4 à 50 Hz. La capture dynarec montre la scène en jeu avec la chaussée, les véhicules et le tableau de bord. Son PCM sur ces douze appels a la même empreinte que la référence dynarec. Captures dans `artifacts/dreamcast-video-paths/mmu-wince-fixed/wpf-{dynarec,interpreter}/final.png`.
+
+Avec la disposition des dépendances du lanceur, Direct3D 11 natif accepte les 120 images mesurées après 90 appels de chauffe, sans repli CPU, dans les deux moteurs. Le PCM concorde exactement avec la référence homologue. Sur cette exécution, l’interpréteur donne **3,39 / 3,40 / 3,42 FPS** contre **6,54 / 6,74 / 7,00 FPS**. Le dynarec donne **3,32 / 3,35 / 3,40 FPS** contre **35,05 / 36,64 / 38,19 FPS**. La proximité des débits des deux moteurs justifie d’isoler le coût de présentation de celui du Fast MMU avant de l’attribuer à un seul changement. Journaux et captures dans `artifacts/dreamcast-video-paths/mmu-wince-fixed/native-{dynarec,interpreter}`.
+
+Le contrôle alterné en dynarec donne **3,44 FPS** en capture seule, **3,46 FPS** avec la surface native et **3,46 FPS** en capture seule. Chaque mesure couvre les mêmes 30 trames après 45 appels de chauffe, produit 119 999 936 cycles mesurés et le même PCM. La perte est donc présente sans la surface RML. Le cœur et le rendu PowerVR exécuté en commun restent à départager. Relevés sous `artifacts/dreamcast-video-paths/mmu-wince-fixed/route-*`.
+
+La détection des entrées qui se chevauchent examine désormais les buckets des quatre tailles de page au lieu des 64 slots. Les 13 tests Fast MMU ciblés passent. Le contrôle `FAST_MMU` en fin de fenêtre indique, dans les deux moteurs, que le mode de vérification des chevauchements est inactif et que la moitié basse de la table native contient zéro page. En capture seule sur 30 appels après 45 de chauffe, le dynarec donne 3,26 puis 3,50 FPS et l’interpréteur 3,50 puis 3,53 FPS. Le PCM et les cycles concordent entre les deux builds pour chaque moteur. L’ancien relevé de 3,44 à 3,46 FPS place la nouvelle mesure dynarec dans la dispersion déjà observée. Le contrôle ne démontre aucun gain attribuable aux buckets dans cette scène.
+
+Le profil .NET du dynarec est dominé sur le fil de jeu par `Sh4X64Recompiler.MainLoop`. Il totalise environ 11,33 % des échantillons de tous les fils, contre 12,75 % pour `Program.Main`. Les autres fils attendent principalement dans le pool .NET. `LookupFast` représente 0,06 % des échantillons inclusifs du processus et `ID3D11DeviceContext.Map` 0,08 %. Le profileur .NET attribue le code x64 généré à la boucle englobante. Ces chiffres écartent un coût dominant visible dans la recherche managée ou la lecture vidéo mais ne localisent pas la faute dans le code généré. Traces et rapports sous `artifacts/dreamcast-video-paths/mmu-buckets-after`.
+
+Le profil interpréteur attribue 5,38 % des échantillons inclusifs de tous les fils à `ReadInstruction16` et 5,31 % à `LookupFast`, pour 11,47 % sous `Sh4Interpreter.Run`. Ces valeurs se recouvrent. La recherche par taille représente 1,00 % du total en exclusif et le dictionnaire de traductions Windows CE 0,71 %. Le chemin de traduction des instructions est donc prioritaire en interpréteur. La résolution par adresse du code natif reste nécessaire pour expliquer l’écart du dynarec.
+
+La réutilisation managée de la dernière traduction Windows CE de secours dans la même tranche de 1 Kio passe les 13 tests ciblés. Sur la même mesure en capture seule, l’interpréteur passe de 3,53 à **3,96 FPS** et le dynarec de 3,50 à **3,58 FPS**. Le PCM et les cycles concordent pour chaque moteur. Un seul passage a été réalisé par moteur sur ce changement. Le dynarec reste très en dessous de la référence et la table native basse reste vide en fin de fenêtre.
+
+AMD uProf en échantillonnage temporel (1 ms, PID 49196) attribue 3,817 s CPU à `LookupFast`, 1,398 s à `FindEntryByPageSize`, 1,281 s à `TranslateDataFast` et 0,553 s à `LookupForDynarec`, sur 22,622 s CPU attribuées au processus. Le jeu produit les 30 images et la même empreinte PCM. Les 25 747 relevés bruts du PID comprennent 399 adresses dans le cache x64 SH‑4 et 55 dans les 499 octets de la boucle principale. Le profil .NET ne déroulait pas correctement ces transitions. Par rapport à `67d8e08da`, le code généré actuel redirige systématiquement les adresses de données hautes vers le callback. Les recherches d’instructions et les accès de données traduits restent également coûteux. Rapport et décompte brut sous `artifacts/dreamcast-video-paths/mmu-wince-recent/uprof`. [Commande de collecte AMD](https://docs.amd.com/r/en-US/57368-uProf-user-guide/9.5.5.-Examples-Windows?contentId=Sp6BAydeWluQtZKkAu0Jqg)
+
+La voie directe P1/P2 en mode superviseur passe les 15 tests MMU du cœur actuel. En dynarec Debug, les passes A/B/B/A donnent **3,68 / 3,64 / 3,63 / 3,58 FPS** sur 30 images après 45 appels de chauffe, soit **3,63 FPS** en A et **3,64 FPS** en B à la précision du banc. Les 30 images, 119 999 936 cycles mesurés et l’empreinte PCM concordent sur les quatre passages. Cette voie directe est équivalente dans cette scène et n’explique pas l’écart historique. Les accès devant effectivement être traduits restent le prochain point à mesurer. Journaux sous `artifacts/dreamcast-video-paths/mmu-p1p2`.
+
+Sur douze trames, le diagnostic compte **4 664 645 lectures** et **2 119 390 écritures** P0 passant par une traduction Windows CE retenue de 4 Kio, PR=3 et D=1. Le filtre de provenance excluait ces pages malgré leurs droits. Le correctif remplit la table existante pour une page entière sans mapping concurrent et la vide lors d’un changement de TTB. Les restrictions d’une entrée UTLB plus petite restent prioritaires. Les 14 tests ciblés passent, dont un scénario qui publie la page, la rend non admissible via une entrée de 1 Kio puis vérifie la purge de la table au changement de TTB.
+
+La comparaison A/B/B/A sur Taxi 2 PAL en dynarec Debug, capture seule, donne **3,68 / 7,31 / 7,26 / 3,61 FPS**. Le correctif peuple 35 pages natives contre zéro. Chaque passage fournit 30 images, 119 999 936 cycles mesurés et la même empreinte PCM. Le débit mesuré passe d’environ **3,65 à 7,29 FPS**. Les 36,64 FPS de la référence native historique restent hors d’atteinte. Journal du diagnostic et résultats sous `artifacts/dreamcast-video-paths/mmu-p1p2`.
+
+Le profil AMD uProf suivant, sur le même protocole, relève 0,984 s dans `LookupFast` et 0,246 s dans `FindEntryByPageSize`, contre 3,817 s et 1,398 s avant remplissage des pages de données. Le dispatch managé reste visible avec 0,513 s dans `GetCodeByVirtualAddress` et 0,278 s dans son point d’entrée natif. Le traitement FPU managé figure également parmi les fonctions les plus coûteuses. Le débit sous collecte est de 6,63 FPS et le PCM concorde. Rapport sous `artifacts/dreamcast-video-paths/mmu-p1p2/refill-uprof`.
+
+La publication des traductions d’instructions Windows CE admissibles dans le pointeur récent permet au dispatch x64 de rejoindre directement la FPCB. La comparaison A/B/B/A isole cette publication et donne **7,03 / 9,36 / 9,40 / 7,26 FPS**, soit environ **7,15 → 9,38 FPS (+31 %)**. Les quatre passages produisent 30 images, le même PCM et 119 999 936 cycles mesurés. Les 14 tests Fast MMU ciblés passent, dont la priorité d’une entrée matérielle concurrente et l’invalidation du pointeur retenu sur changement de TTB. Journaux `instruction-*` sous `artifacts/dreamcast-video-paths/mmu-p1p2`. Ce test utilise la capture sans surface et ne rétablit pas le débit historique en présentation native.
+
+Après publication du pointeur d’instruction, AMD uProf mesure 9,829 s CPU sur le processus. La première fonction est `CanCacheRetainedWindowsCePage` (0,638 s), devant `LookupFast` (0,371 s). Les coûts FPU comprennent `FloatingBits` (0,321 s), `AddFloatingBits` (0,306 s), `ExecuteProductOrDivision` (0,305 s) et `FiniteProductOrDivisionCauses` (0,176 s). Le premier changement vise le parcours des 64 slots de la vérification d’éligibilité, qui dispose déjà d’un index par taille de page. Profil sous `artifacts/dreamcast-video-paths/mmu-p1p2/instruction-uprof`.
+
+La vérification de recouvrement par buckets passe les 14 tests ciblés. Les passages A/B/B/A donnent **9,42 / 9,07 / 9,65 / 9,53 FPS**. Le PCM, les 30 images publiées, les cycles et les 35 pages natives concordent. Les deux comparaisons évoluent en sens opposé et aucun gain n’est démontré sur cette scène. La recherche indexée est conservée. Journaux `overlap-*` sous `artifacts/dreamcast-video-paths/mmu-p1p2`.
+
+La lecture unique des bits de chacun des opérandes simple précision de FADD, FSUB, FMUL et FDIV passe les 94 cas flottants ciblés. Sur Taxi 2, A/B/B/A donne **9,74 / 9,30 / 9,98 / 9,88 FPS**, avec le même PCM, les mêmes cycles et 30 images par passage. Le gain est indémontré sur ces passages. La simplification supprime la relecture des mêmes registres avant les contrôles FPSCR, qui précèdent toujours l’écriture du résultat. Journaux `fpu-operands-*` dans le même dossier.
+
+L’accès direct borné aux bits des registres FR et XF, à disposition mémoire identique, passe séparément les 94 cas flottants du cœur actuel. En dynarec Debug, A/B/B/A donne **9,74 / 11,24 / 11,43 / 9,91 FPS**. Le débit moyen passe de **9,83 à 11,34 FPS (+15 %)** avec le même PCM, 30 images et 119 999 936 cycles mesurés à chaque passage. Journaux `fpu-registers-*` sous `artifacts/dreamcast-video-paths/mmu-p1p2`.
+
+Le calcul des causes FPSCR de FMUL/FDIV en simple précision utilise désormais des significandes de 24 bits et des produits sur 64 bits. La double précision garde le calcul sur 128 bits. Un test différentiel sur 100 000 couples d’opérandes normaux, avec multiplication, division, les deux modes DN et des cas de dépassement vers la valeur finie maximale, concorde avec le calcul précédent. Les 94 cas flottants du cœur passent également. Sur Taxi 2, A/B/B/A donne **11,21 / 11,81 / 11,76 / 11,39 FPS**. Le débit moyen passe de **11,30 à 11,79 FPS (+4,3 %)**. Les quatre passages publient 30 images, le même PCM et 119 999 936 cycles. Journaux `fpu-significands-*` sous `artifacts/dreamcast-video-paths/mmu-p1p2`.
+
+Le dynarec x64 regroupe de deux à quatre opérations FPU consécutives du même bloc dans un seul appel. Le nouveau test valide dans les deux moteurs une exception sur la deuxième opération, avec le résultat de la première conservé, le SPC exact et aucune progression après l’exception. Les 96 tests flottants ciblés passent. Le comparatif en capture seule A/B/B/A donne **11,77 / 11,88 / 11,85 / 11,79 FPS**, avec les mêmes 30 images publiées, le même PCM et les mêmes cycles mesurés. Les plages se recouvrent, sans gain de cadence démontré sur Taxi 2. Journaux `fpu-sequence-*` sous `artifacts/dreamcast-video-paths/mmu-p1p2`.
+
+Le relevé cumulé Direct3D 11 natif reprend l’état PAL de Taxi 2, 90 appels de chauffe et 120 appels mesurés répartis en fenêtres de 30. Les deux moteurs présentent les 120 images via la surface native sans repli. Les captures finales sont identiques octet pour octet à celles du premier correctif de reprise pour chaque moteur. Les deux moteurs enregistrent 480 000 192 cycles pendant la mesure et le PCM concorde avec la référence homologue.
+
+| SH‑4 en Debug | Référence `taxi2-Debug` (min / moy / max) | Reprise corrigée (moy.) | Correctifs cumulés (min / moy / max) |
+|---|---:|---:|---:|
+| Interpréteur | 6,54 / 6,74 / 7,00 | 3,40 | 4,09 / 4,12 / 4,19 |
+| Dynarec | 35,05 / 36,64 / 38,19 | 3,35 | 12,03 / 12,20 / 12,41 |
+
+Captures et chronométrage dans `artifacts/dreamcast-video-paths/mmu-wince-fixed/native-cumulative-{dynarec,interpreter}`.
+
+L’interpréteur lit désormais les instructions d’une traduction Windows CE de 4 Kio admissible depuis la même entrée récente, avec contrôle d’ASID et de privilège à la lecture. Une écriture TTB ou UTLB invalide l’entrée avant la prochaine lecture. Le test vérifie les opcodes avant et après installation d’un mapping matériel de 1 Kio dans la même page. Les 14 tests Fast MMU passent. En capture seule sur Taxi 2 PAL, A/B/B/A donne **4,01 / 5,35 / 5,53 / 4,22 FPS**, soit environ **4,12 → 5,44 FPS (+32 %)**. Le PCM, les 30 images et les 119 999 936 cycles mesurés concordent. Journaux `interpreter-fetch-*` sous `artifacts/dreamcast-video-paths/mmu-p1p2`.
+
+Les lectures et écritures interprétées en P0 consultent maintenant la table commune remplie uniquement pour les pages intégralement lisibles et inscriptibles. Le test couvre la publication sur une lecture interprétée, la réutilisation pour l’écriture et la priorité d’une entrée matérielle de 1 Kio. Les 14 tests Fast MMU passent. A/B/B/A donne **5,55 / 6,63 / 6,74 / 5,39 FPS** sur Taxi 2 PAL en capture seule. La moyenne progresse de **5,47 à 6,69 FPS (+22 %)**, avec le même PCM, 30 images et 119 999 936 cycles mesurés. Journaux `interpreter-data-*` dans le même dossier.
+
+Avec la table commune et le dernier accès instruction, le relevé natif de 120 images donne **6,79 / 6,89 / 6,97 FPS** en interpréteur et **11,59 / 12,02 / 12,43 FPS** en dynarec. Les références étaient respectivement de 6,74 et 36,64 FPS en moyenne. Les deux moteurs présentent 120 images sans repli, aux mêmes 480 000 192 cycles et avec le PCM attendu pour leur moteur. La capture dynarec est identique au relevé cumulé précédent. La capture interpréteur diffère de deux pixels sur 938 × 664, d’une unité sur le canal rouge. Captures dans `artifacts/dreamcast-video-paths/mmu-wince-fixed/native-shared-mmu-{interpreter,dynarec}`.
+
+### Appels FPU du dynarec x64 sur Taxi 2 PAL
+
+Le banc Debug avec SH-4 et ARM7 en dynarec a publié 12 images sous Direct3D 11 en capture à 50 Hz. Il a exécuté 48 000 064 cycles SH-4 et compté 1 504 006 appels managés de statut FPU. Les tailles de groupe 1 à 4 apparaissent respectivement 1 215 038, 136 414, 62 867 et 89 687 fois. Aucun trap ni masque d’activation d’exception FPSCR actif. Les 2 035 215 opérations correspondent à la somme pondérée des groupes.
+
+| Opération | Simple précision | Double précision |
+| --- | ---: | ---: |
+| FADD | 252 718 | 0 |
+| FSUB | 356 586 | 0 |
+| FMUL | 638 672 | 0 |
+| FDIV | 321 403 | 0 |
+| FCMP/EQ | 12 977 | 0 |
+| FCMP/GT | 452 043 | 72 |
+| FSQRT | 744 | 0 |
+
+Journal brut dans `artifacts/dreamcast-video-paths/mmu-wince-fixed/fpu-counts.log`. Le débit du binaire instrumenté est exclu des comparatifs. Le relevé compte les appels sans mesurer leur coût propre.
+
+FMUL simple est le premier candidat par fréquence. Partir du traitement exact des significandes et de ses résultats aux frontières avant de choisir les gardes du chemin natif. Préserver les causes et indicateurs FPSCR même lorsque les traps sont désactivés. Pour FCMP/GT simple, filtrer les exposants spéciaux avant d’utiliser UCOMISS sur les valeurs finies normales ou zéro signé, puis effacer uniquement les causes FPSCR et écrire SR.T. Laisser passer les dénormalisés, infinis et NaN dans le callback existant, ainsi que les modes et précisions non couverts. Conserver le PC de reprise et l’état SSA requis au point précis de l’opération. Vérifier SR.T et FPSCR pour les deux ordres des opérandes, les deux zéros, les limites normales, les dénormalisés, les infinis et les deux classes de NaN, avec les activations d’exception correspondantes.
+
+#### FMUL natif isolé
+
+Comparatif Debug A/B/B/A avec deux DLL Chips du même worktree, ne différant que par la sélection du chemin natif. Savestate Taxi 2 PAL, Direct3D 11 en capture, 12 appels de chauffe puis 60 images mesurées. Résultats en FPS **11,91 / 11,78 / 10,08 / 11,06**. Les quatre passages ont publié 60 images et donné les mêmes 240 000 320 cycles SH-4 et les mêmes 63 488 échantillons PCM avec empreinte identique. Ce mode du banc ne produit pas de capture finale. Les 42 tests Debug ciblant l’arithmétique flottante, FPSCR et la précision passent avec la variante.
+
+Le chemin testé gardait le callback pour les exceptions activées et les opérandes ou résultats hors de sa plage. Il calculait le produit exact en double, l’arrondissait en simple et comparait les deux pour renseigner FPSCR. Les deux passages avec cette variante sont chacun derrière leur témoin adjacent. Cette expérience ne justifie pas de conserver l’émission spécifique. Pour une variante combinée, mesurer d’abord quelles instructions dominent les groupes mixtes et vérifier que le code émis reste plus court que l’enchaînement des gardes et callbacks. Journaux `fmul-pair-*.log` et `fmul-tests.log` sous `artifacts/dreamcast-video-paths/mmu-wince-fixed`.
+
+### Identité de comparaison des réglages effectifs
+
+Le banc enregistre désormais les réglages lus après restauration, dont la région, le câble, les modes SH-4, ARM7 et DSP, le backend, l’OIT, le rendu multithread et la résolution interne. Il enregistre également les indicateurs JIT des DLL chargées, les variables de configuration .NET présentes et l’empreinte du cache shader initial géré par RML lorsqu’il existe. La valeur du cache OpenGL géré par le pilote reste hors du contrôle du banc.
+
+Le passage Debug Taxi 2 confirme région 2, PAL à 50 Hz, résolution interne de 480 lignes, D3D11 sans OIT, rendu synchrone, SH-4 et ARM7 en dynarec et DSP désactivé. En changeant uniquement la région dans le profil attendu, le banc refuse la paire avant de démarrer la mesure. Journaux `identity-effective.log` et `identity-effective-reject.log` sous `artifacts/dreamcast-video-paths/mmu-wince-fixed`.
+
+### Compteurs de cadence et échantillons mesurés
+
+Le PCM est désormais compté et haché sur les seuls appels chronométrés. Les bornes de FPS utilisent les fenêtres entièrement mesurées si la campagne en contient au moins une. La moyenne inclut la dernière fenêtre partielle et reste pondérée par la durée. Pour une campagne plus courte qu’une fenêtre, les trois valeurs utilisent cette seule fenêtre partielle. L’identité de comparaison distingue ce protocole des relevés précédents.
+
+Sur Taxi 2 PAL en Debug, le diagnostic répète deux fois la lecture du framebuffer et saute la lecture sur un appel. Il rapporte **5 appels, 5 VBlank, 4 images CPU distinctes, 0 image GPU**, sur deux fenêtres de deux appels et une queue d’un appel. Le backend mal orthographié `direct3d11` est rejeté. Le mode `none` est également rejeté par le binaire standard, qui ne sait pas couper la capture vidéo. Les journaux `counter-check*.log` sont sous `artifacts/dreamcast-video-paths/mmu-wince-fixed`. L’instrumentation est retirée et le banc normal recompilé.
+
+### Référence retenue pour Taxi 2 PAL en Debug
+
+État jouable `artifacts/dreamcast-catalogue/references/taxi-2/validated/play.pal.state`. Direct3D 11 natif, synchrone, sans OIT, à 50 Hz. La fenêtre mesure 120 images après 90 appels de chauffe.
+
+| Moteur SH-4 | Référence archivée, min / moy / max | Après corrections de traduction partagée, min / moy / max |
+|---|---:|---:|
+| Interpréteur | 6,54 / 6,74 / 7,00 | 6,79 / 6,89 / 6,97 |
+| Dynarec | 35,05 / 36,64 / 38,19 | 11,59 / 12,02 / 12,43 |
+
+Les quatre journaux confirment 120 publications natives, zéro repli CPU et la même empreinte PCM pour chaque moteur à travers les deux périodes. Les deux journaux après correction indiquent 480 000 192 cycles SH-4 mesurés. Les journaux historiques ne contiennent ni ce compteur ni le manifeste complet des DLL et des réglages. Le décalage de cadence dynarec reste un écart observé face à la référence historique. Une attribution à une modification précise exige un nouveau lot A/B/B/A avec les deux binaires caractérisés par le même protocole.
+
+Journaux archivés dans `artifacts/dreamcast-video-paths/taxi2-Debug-comparison-{interpreter,dynarec}/cadence.log` et `artifacts/dreamcast-video-paths/mmu-wince-fixed/native-shared-mmu-{interpreter,dynarec}/cadence.log`. Les 201,58 FPS Release proviennent d’une autre fenêtre à 59,945 Hz. Les futurs comparatifs utilisent le manifeste du banc actuel et restent appariés par moteur, mode graphique et savestate.
+
+#### Contrôle du cache et de la synchronisation du banc
+
+Le chemin chronométré appelle directement RunFrame sans passer par le cadenceur de RML. Le relevé distingue cet appel de la synchronisation de la surface hôte et consigne VSync et FastForward du PowerVR2. Direct3D 11 et Vulkan enregistrent l’empreinte du fichier de cache applicatif avant initialisation, ou son absence. Le cache pilote OpenGL reste inconnu et le comparateur refuse de tirer une conclusion causale de cette identité. Les résultats descriptifs restent possibles.
+
+Sur Taxi 2, le banc relève une empreinte de cache Direct3D 11 et rejette le même essai lorsqu’on présente un cache froid comme référence. Le contrôle du backend lit le type du renderer initialisé après restauration. Les journaux identity-cache-actual.log, identity-cache-reject.log et identity-backend-actual.log se trouvent dans artifacts/dreamcast-video-paths/mmu-wince-fixed.
+
+Les DLL du banc encore présentes dans les répertoires de reprise diffèrent. Celle de taxi2-Debug a pour SHA-256 F0FC012EBBA2962938A41E4BB4275825D622A6E6ABF24B0BC837FA017856E16A. Celle de mmu-wince-fixed a pour SHA-256 1A7B9552E40CFF1B0EEC26DC2477B20365CE848060C1CB3B4638C9C0444EB580. Le journal historique ne lie pas son exécution à la DLL présente aujourd’hui. Cette référence reste descriptive et les futurs comparatifs utilisent deux binaires identifiés par le même protocole.

@@ -1,3 +1,4 @@
+using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
 using RetroMediaLab.App.Services.Dialogs;
 using RetroMediaLab.Infrastructure.Settings.Emulation;
 using RetroMediaLab.App.Constants.Emulation;
@@ -12,9 +13,8 @@ using RetroMediaLab.App.Functions.Emulation.Shortcuts;
 using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Functions.Emulation.Storage;
 using RetroMediaLab.App.Functions.Emulation.Machine;
-using RetroMediaLab.App.Functions.Rendering.Emulation;
+using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Presenters.Emulation.Machine;
 using RetroMediaLab.App.Services.Emulation;
 using RetroMediaLab.App.Services.Input.GameInput;
 using System.IO;

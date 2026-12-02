@@ -1,0 +1,165 @@
+using RetroMediaLab.VideoPresentation.Windows.Constants.Rendering.Emulation;
+using System.Numerics;
+
+namespace RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.OpenGl;
+
+internal sealed class OpenGlVideoProgramUniforms
+{
+    private readonly OpenGlNativeApi _api;
+    private readonly int _adjustments;
+    private readonly int _processing;
+    private readonly int _output;
+    private readonly int _crtRaster;
+    private readonly int _crtTuning;
+    private readonly int _crtPhosphor;
+    private readonly int _crtGeometry;
+    private readonly int _vectorPhosphor;
+    private readonly int _vectorBeam;
+    private readonly int _fixedDisplay;
+    private readonly int _fixedSpatial;
+    private readonly int _fixedTechnology;
+    private readonly int _fixedTemporal;
+    private readonly int _plasmaEffect;
+    private readonly int _plasmaTemporal;
+    private readonly int _plasmaDisplay;
+    private readonly int _segmentGeometry;
+    private readonly int _segmentShape;
+    private readonly int _segmentEmission;
+    private readonly int _segmentOptical;
+    private readonly int _segmentTemporal;
+    private readonly int _segmentOptics;
+    private readonly int _general;
+    private readonly int _restoration;
+    private readonly int _signal;
+    private readonly int _vfdDisplay;
+    private readonly int _vfdStructure;
+    private readonly int _ledMatrixStructure;
+    private readonly int _dotMatrixGeometry;
+    private readonly int _dotMatrixOptics;
+    private readonly int _ePaperInkAndColor;
+    private readonly int _ePaperSurface;
+    private readonly int _ePaperTemporal;
+    private readonly int _projection;
+    private readonly int _projectionScreen;
+
+    internal OpenGlVideoProgramUniforms(OpenGlNativeApi api, uint program)
+    {
+        _api = api;
+        _adjustments = Location(OpenGlVideoUniformNames.Adjustments);
+        _processing = Location(OpenGlVideoUniformNames.Processing);
+        _output = Location(OpenGlVideoUniformNames.Output);
+        _crtRaster = Location(OpenGlVideoUniformNames.CrtRaster);
+        _crtTuning = Location(OpenGlVideoUniformNames.CrtTuning);
+        _crtPhosphor = Location(OpenGlVideoUniformNames.CrtPhosphor);
+        _crtGeometry = Location(OpenGlVideoUniformNames.CrtGeometry);
+        _vectorPhosphor = Location(OpenGlVideoUniformNames.VectorPhosphor);
+        _vectorBeam = Location(OpenGlVideoUniformNames.VectorBeam);
+        _fixedDisplay = Location(OpenGlVideoUniformNames.FixedDisplay);
+        _fixedSpatial = Location(OpenGlVideoUniformNames.FixedSpatial);
+        _fixedTechnology = Location(OpenGlVideoUniformNames.FixedTechnology);
+        _fixedTemporal = Location(OpenGlVideoUniformNames.FixedTemporal);
+        _plasmaEffect = Location(OpenGlVideoUniformNames.PlasmaEffect);
+        _plasmaTemporal = Location(OpenGlVideoUniformNames.PlasmaTemporal);
+        _plasmaDisplay = Location(OpenGlVideoUniformNames.PlasmaDisplay);
+        _segmentGeometry = Location(OpenGlVideoUniformNames.SegmentGeometry);
+        _segmentShape = Location(OpenGlVideoUniformNames.SegmentShape);
+        _segmentEmission = Location(OpenGlVideoUniformNames.SegmentEmission);
+        _segmentOptical = Location(OpenGlVideoUniformNames.SegmentOptical);
+        _segmentOptics = Location(OpenGlVideoUniformNames.SegmentOptics);
+        _segmentTemporal = Location(OpenGlVideoUniformNames.SegmentTemporal);
+        _general = Location(OpenGlVideoUniformNames.General);
+        _restoration = Location(OpenGlVideoUniformNames.Restoration);
+        _signal = Location(OpenGlVideoUniformNames.Signal);
+        _vfdDisplay = Location(OpenGlVideoUniformNames.VfdDisplay);
+        _vfdStructure = Location(OpenGlVideoUniformNames.VfdStructure);
+        _ledMatrixStructure = Location(OpenGlVideoUniformNames.LedMatrixStructure);
+        _dotMatrixGeometry = Location(OpenGlVideoUniformNames.DotMatrixGeometry);
+        _dotMatrixOptics = Location(OpenGlVideoUniformNames.DotMatrixOptics);
+        _ePaperInkAndColor = Location(OpenGlVideoUniformNames.EPaperInkAndColor);
+        _ePaperSurface = Location(OpenGlVideoUniformNames.EPaperSurface);
+        _ePaperTemporal = Location(OpenGlVideoUniformNames.EPaperTemporal);
+        _projection = Location(OpenGlVideoUniformNames.Projection);
+        _projectionScreen = Location(OpenGlVideoUniformNames.ProjectionScreen);
+
+        int Location(string name) => api.GetUniformLocation(program, name);
+    }
+
+    internal void Apply(EmulationVideoProcessingConfiguration configuration, int sourceWidth, int sourceHeight, int outputWidth, int outputHeight, bool hasHistory, double elapsedMilliseconds, long sequence, CrtSignal crtSignal, float averageLuminance, bool decodePanelOnGpu, VideoSegmentLevels? nativeSegments, EPaperRefresh refresh)
+    {
+        var adjustments = configuration.Adjustments;
+        _api.SetUniform(_adjustments,
+            configuration.DisplayTechnology is EmulationVideoDisplayTechnology.Crt or EmulationVideoDisplayTechnology.Vector
+                ? VideoBrightnessParameterFunctions.CrtBeamGain(adjustments.Brightness)
+                : EmulationImageAdjustmentFunctions.BrightnessAmount(adjustments.Brightness),
+            EmulationImageAdjustmentFunctions.ContrastGain(adjustments.Contrast),
+            EmulationImageAdjustmentFunctions.GammaParameter(adjustments.Gamma),
+            EmulationImageAdjustmentFunctions.SaturationGain(adjustments.Saturation));
+        _api.SetUniform(_processing, EmulationImageAdjustmentFunctions.SharpnessAmount(adjustments.Sharpness), (float)configuration.Sampling, sourceWidth, sourceHeight);
+        _api.SetUniform(_output, outputWidth, outputHeight, 0f, crtSignal.BeamExponent);
+
+        Set(_crtRaster, crtSignal.Raster);
+        Set(_crtTuning, crtSignal.Tuning);
+        Set(_crtPhosphor, crtSignal.Phosphor);
+        _api.SetUniform(_crtGeometry, crtSignal.Curvature, decodePanelOnGpu ? 1f : 0f, 0f, 0f);
+
+        var vector = VectorRasterVideoShader.Parameters(configuration, outputWidth, outputHeight, hasHistory, elapsedMilliseconds);
+        Set(_vectorPhosphor, vector.Phosphor);
+        Set(_vectorBeam, vector.Beam);
+
+        var fixedPixel = FixedPixelVideoShaderParameters.From(configuration, sourceWidth, sourceHeight, hasHistory, elapsedMilliseconds);
+        Set(_fixedDisplay, fixedPixel.Display);
+        Set(_fixedSpatial, fixedPixel.Spatial);
+        Set(_fixedTechnology, fixedPixel.Technology);
+        Set(_fixedTemporal, fixedPixel.Temporal);
+
+        var plasma = PlasmaVideoShaderParameters.From(configuration, hasHistory, sequence, averageLuminance);
+        Set(_plasmaEffect, plasma.Effect);
+        Set(_plasmaTemporal, plasma.Temporal);
+        Set(_plasmaDisplay, plasma.Display);
+
+
+        var segmentDisplay = SegmentDisplayVideoShaderParameters.From(configuration, hasHistory, elapsedMilliseconds, nativeSegments);
+        Set(_segmentGeometry, segmentDisplay.Geometry);
+        Set(_segmentShape, segmentDisplay.Shape);
+        Set(_segmentEmission, segmentDisplay.Emission);
+        Set(_segmentOptical, segmentDisplay.Optical);
+        Set(_segmentTemporal, segmentDisplay.Temporal);
+        Set(_segmentOptics, segmentDisplay.Optics);
+
+        Set(_general, new((float)configuration.DisplayTechnology, hasHistory ? 1f : 0f, sequence % OpenGlVideoConstants.ShaderSequenceCycle, (float)elapsedMilliseconds));
+        Set(_restoration, new(
+            0f,
+            0f,
+            configuration.Restoration.Debanding / OpenGlVideoConstants.PercentageDivisor,
+            configuration.Restoration.DetailRecovery / OpenGlVideoConstants.PercentageDivisor));
+        Set(_signal, new(
+            (float)configuration.SignalSimulation.Connection,
+            configuration.SignalSimulation.ConnectionIntensity
+                / OpenGlVideoConstants.PercentageDivisor,
+            (float)configuration.SignalSimulation.Standard,
+            configuration.SignalSimulation.StandardIntensity
+                / OpenGlVideoConstants.PercentageDivisor));
+
+        var vfd = VfdVideoShaderParameters.From(configuration, sourceWidth, sourceHeight);
+        Set(_vfdDisplay, vfd.Display);
+        Set(_vfdStructure, vfd.Structure);
+
+        var ledMatrix = LedMatrixVideoShaderParameters.From(configuration, sourceWidth, sourceHeight);
+        Set(_ledMatrixStructure, ledMatrix);
+
+        var dotMatrix = DotMatrixVideoShaderParameters.From(configuration, sourceWidth, sourceHeight);
+        Set(_dotMatrixGeometry, dotMatrix.Geometry);
+        Set(_dotMatrixOptics, dotMatrix.Optics);
+
+        var ePaper = EPaperVideoShaderParameters.From(configuration, sourceWidth, sourceHeight, refresh);
+        Set(_ePaperInkAndColor, ePaper.InkAndColor);
+        Set(_ePaperSurface, ePaper.PaperSurface);
+        Set(_ePaperTemporal, ePaper.Temporal);
+
+        var projection = ProjectionVideoParameters.From(configuration.Projection);
+        Set(_projection, projection.Optics);
+        Set(_projectionScreen, projection.Screen);
+    }
+
+    private void Set(int location, Vector4 value) => _api.SetUniform(location, value);
+}

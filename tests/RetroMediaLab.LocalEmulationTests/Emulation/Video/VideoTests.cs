@@ -1,5 +1,5 @@
-using RetroMediaLab.App.Functions.Rendering.Emulation;
-using RetroMediaLab.App.Rendering.Emulation.Processing;
+using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
+using RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing;
 using RetroMediaLab.Tests.Application.TestInfrastructure;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
@@ -393,21 +393,21 @@ public class VideoTests(RetroMediaLab.Tests.Application.TestInfrastructure.StaEx
             ColorStandards = RetroMediaLab.VideoPresentation.Enums.EmulationCrtColorStandards.Secam,
             FieldRate = RetroMediaLab.VideoPresentation.Enums.EmulationCrtFieldRate.Hz50
         };
-        var incompatible = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(receiver, source);
+        var incompatible = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(receiver, source);
         Assert.Equal(1.2f, incompatible.Tuning.X);
         Assert.Equal(0f, incompatible.Tuning.Y);
         Assert.Equal(288f / 256, incompatible.Raster.X);
         Assert.NotEqual(incompatible.SourceUv(new(.5f, .5f)),
-            RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(receiver, source with { Sequence = 3 })
+            RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(receiver, source with { Sequence = 3 })
                 .SourceUv(new(.5f, .5f)));
 
-        var wrongColor = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(
+        var wrongColor = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(
             receiver with { FieldRate = RetroMediaLab.VideoPresentation.Enums.EmulationCrtFieldRate.Hz50And60 }, source);
         Assert.Equal(0f, wrongColor.Tuning.X);
         Assert.Equal(0f, wrongColor.Tuning.Y);
         Assert.Equal(240f / 256, wrongColor.Raster.X);
 
-        var locked = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(
+        var locked = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(
             new() { Connection = EmulationCrtConnection.Composite }, source);
         Assert.Equal(0f, locked.Tuning.X);
         Assert.Equal(2f, locked.Tuning.Y);
@@ -427,25 +427,25 @@ public class VideoTests(RetroMediaLab.Tests.Application.TestInfrastructure.StaEx
         };
         var color = new System.Numerics.Vector3(.6f, .3f, .1f);
         var neighbor = new System.Numerics.Vector3(.2f, .3f, .6f);
-        var ntsc = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(oldProfile, source);
+        var ntsc = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(oldProfile, source);
         Assert.Equal(1f, ntsc.Tuning.Y);
-        var sameColor = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.Decode(color, color, (int)ntsc.Tuning.Y, 0);
+        var sameColor = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.Decode(color, color, (int)ntsc.Tuning.Y, 0);
         Assert.InRange(System.Numerics.Vector3.Distance(color, sameColor), 0f, .00001f);
-        var pal = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(oldProfile,
+        var pal = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(oldProfile,
             source with { SignalStandard = RetroMediaLab.Emulation.Enums.EmulationVideoStandard.Pal });
-        var secam = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(oldProfile,
+        var secam = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(oldProfile,
             source with { SignalStandard = RetroMediaLab.Emulation.Enums.EmulationVideoStandard.Secam, SignalFieldRate = 50 });
         Assert.Equal(2f, pal.Tuning.Y);
         Assert.Equal(3f, secam.Tuning.Y);
-        var ntscEdge = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)ntsc.Tuning.Y, 0);
-        var palEdge = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)pal.Tuning.Y, 0);
-        var secamEdge = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)secam.Tuning.Y, 0);
+        var ntscEdge = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)ntsc.Tuning.Y, 0);
+        var palEdge = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)pal.Tuning.Y, 0);
+        var secamEdge = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)secam.Tuning.Y, 0);
         Assert.NotEqual(ntscEdge, palEdge);
         Assert.NotEqual(palEdge, secamEdge);
-        Assert.NotEqual(secamEdge, RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)secam.Tuning.Y, 1));
+        Assert.NotEqual(secamEdge, RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.Decode(color, neighbor, (int)secam.Tuning.Y, 1));
 
         var forced60 = oldProfile with { FieldRate = RetroMediaLab.VideoPresentation.Enums.EmulationCrtFieldRate.Hz60 };
-        var rolled50 = RetroMediaLab.App.Rendering.Emulation.Processing.CrtSignal.From(forced60, source with { SignalFieldRate = 50, Sequence = 1 });
+        var rolled50 = RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.CrtSignal.From(forced60, source with { SignalFieldRate = 50, Sequence = 1 });
         Assert.InRange(rolled50.Tuning.X, .83f, .84f);
         Assert.InRange(rolled50.Raster.W, .79f, .81f);
     }

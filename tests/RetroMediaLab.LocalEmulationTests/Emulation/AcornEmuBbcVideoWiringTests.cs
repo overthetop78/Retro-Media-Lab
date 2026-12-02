@@ -3,7 +3,7 @@ using BbcVideo = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMi
 using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services;
 using System.Reflection;
 using Xunit;
-using RetroMediaLab.App.Functions.Rendering.Emulation;
+using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 

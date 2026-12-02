@@ -1,11 +1,11 @@
-using RetroMediaLab.App.Rendering.Emulation.Processing;
+using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
+using RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing;
 using System.Collections.Concurrent;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using RetroMediaLab.App.Interfaces.Rendering.Emulation;
-using RetroMediaLab.App.Functions.Rendering.Emulation;
-using RetroMediaLab.App.Presenters.Emulation.Machine;
+using RetroMediaLab.VideoPresentation.Windows.Interfaces.Rendering.Emulation;
+using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
 using RetroMediaLab.App.Views.Controls.Emulation.Machine;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
@@ -49,8 +49,8 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
     [Fact]
     public void TemporalResetClearsDisplayPersistenceFromBeforeSuspension()
     {
-        using var pipeline = new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
-        using var fresh = new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
+        using var pipeline = new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
+        using var fresh = new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
         var settings = new EmulationVideoProcessingConfiguration
         {
             DisplayTechnology = EmulationVideoDisplayTechnology.FixedPixel,
@@ -85,7 +85,7 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
     public async Task SoftwareWorkerDropsPendingFrameAndResetsBeforeResuming()
     {
         var pipeline = new BlockingPipeline();
-        using var worker = new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareVideoFrameProcessingWorker(pipeline);
+        using var worker = new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareVideoFrameProcessingWorker(pipeline);
         var completed = new TaskCompletionSource<CpuVideoFrameProcessingResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {

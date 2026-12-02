@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using RetroMediaLab.App.Rendering.Emulation.Processing;
+using RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing;
 
 namespace RetroMediaLab.Tests;
 

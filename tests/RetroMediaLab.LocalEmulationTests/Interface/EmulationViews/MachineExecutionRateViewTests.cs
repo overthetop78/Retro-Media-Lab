@@ -1,9 +1,9 @@
+using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using RetroMediaLab.App.Functions.Machine;
-using RetroMediaLab.App.Interfaces.Rendering.Emulation;
-using RetroMediaLab.App.Presenters.Emulation.Machine;
+using RetroMediaLab.VideoPresentation.Windows.Interfaces.Rendering.Emulation;
 using RetroMediaLab.App.Views.Controls.Emulation.Machine;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation;

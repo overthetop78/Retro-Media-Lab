@@ -1,5 +1,5 @@
 using System.Numerics;
-using RetroMediaLab.App.Rendering.Emulation.Processing;
+using RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing;
 using RetroMediaLab.VideoPresentation.Contracts;
 using RetroMediaLab.VideoPresentation.Enums;
 

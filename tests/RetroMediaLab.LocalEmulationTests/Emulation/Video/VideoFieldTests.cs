@@ -1,5 +1,5 @@
 using RetroMediaLab.VideoPresentation.Enums;
-using RetroMediaLab.App.Functions.Rendering.Emulation;
+using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 

@@ -1,4 +1,4 @@
-using RetroMediaLab.App.Rendering.Emulation.Processing;
+using RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.VideoPresentation.Contracts;

@@ -43,12 +43,6 @@ internal static class MachinePresentationConstants
     internal static string CartridgeGlyph => IconGlyphs.Controller;
     internal static string TapeGlyph => IconGlyphs.Tape;
     internal static string MemoryCardGlyph => IconGlyphs.Memory;
-    internal const double DefaultAspectRatio = 4d / 3d;
     internal const double WideToolbarMinimumWidth = 1450d;
-    internal const double EmptyMeasurement = 0d;
-    internal const int InactiveFramePending = 0;
-    internal const int ActiveFramePending = 1;
-    internal const int FrameRateWindowSeconds = 1;
-    internal const int UiFrameNotificationMilliseconds = 100;
     internal const int FirstDuplicateSuffix = 2;
 }

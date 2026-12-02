@@ -1,8 +1,9 @@
+using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
 using RetroMediaLab.VideoPresentation.Functions;
 using RetroMediaLab.VideoPresentation.Enums;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
-using RetroMediaLab.App.Functions.Rendering.Emulation;
+using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
 namespace RetroMediaLab.Tests.Emulation.Video;
 internal static class VideoProcessingScenarios
 {
@@ -24,7 +25,7 @@ internal static class VideoProcessingScenarios
         public void Send(VideoFrame frame) { LatestFrame=frame; FrameReady?.Invoke(this,frame); }
         public RetroMediaLab.Emulation.Interfaces.IEmulatedMachine Machine => RetroMediaLab.Tests.Application.TestInfrastructure.ControlledDependencies.Simulate<RetroMediaLab.Emulation.Interfaces.IEmulatedMachine>((method,_) => method.Name switch { "get_Video" => this, "get_Runtime" => _runtime, _ => throw new InvalidOperationException(method.Name) });
     }
-    private sealed class Surface(EmulationVideoRenderer renderer) : RetroMediaLab.App.Interfaces.Rendering.Emulation.IEmulationVideoSurface
+    private sealed class Surface(EmulationVideoRenderer renderer) : RetroMediaLab.VideoPresentation.Windows.Interfaces.Rendering.Emulation.IEmulationVideoSurface
     {
         public System.Windows.FrameworkElement View { get; } = new System.Windows.Controls.Border();
         public System.Windows.Media.Imaging.BitmapSource? Snapshot => null;
@@ -43,7 +44,7 @@ internal static class VideoProcessingScenarios
         var replacement = new VideoSource();
         var view = new RetroMediaLab.App.Views.Controls.Emulation.Machine.MachineView();
         var surface = new Surface(EmulationVideoRenderer.Wpf);
-        using var presenter = new RetroMediaLab.App.Presenters.Emulation.Machine.MachineVideoPresenter(
+        using var presenter = new RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine.MachineVideoPresenter(
             view, source.Machine, EmulationVideoRenderer.Wpf,
             videoProcessing: new() { Restoration = new(Deinterlacing: EmulationDeinterlacingMode.Weave) },
             createSurface: _ => surface);
@@ -222,12 +223,12 @@ internal static class VideoProcessingScenarios
         var source=new VideoSource(); var replacement=new VideoSource(); var created=new List<Surface>();
         var view=new RetroMediaLab.App.Views.Controls.Emulation.Machine.MachineView();
         var processing=new RetroMediaLab.VideoPresentation.Contracts.EmulationVideoProcessingConfiguration { Adjustments=new(Brightness:2) };
-        RetroMediaLab.App.Interfaces.Rendering.Emulation.IEmulationVideoSurface Create(EmulationVideoRenderer renderer)
+        RetroMediaLab.VideoPresentation.Windows.Interfaces.Rendering.Emulation.IEmulationVideoSurface Create(EmulationVideoRenderer renderer)
         {
             if(failure==1 && renderer!=EmulationVideoRenderer.Wpf) throw new IOException("synthetic factory failure");
             var surface=new Surface(renderer) { Fail=failure==2 && renderer!=EmulationVideoRenderer.Wpf }; created.Add(surface); return surface;
         }
-        using var presenter=new RetroMediaLab.App.Presenters.Emulation.Machine.MachineVideoPresenter(view,source.Machine,EmulationVideoRenderer.Direct3D11,processing,Create);
+        using var presenter=new RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine.MachineVideoPresenter(view,source.Machine,EmulationVideoRenderer.Direct3D11,processing,Create);
         var host = new System.Windows.Window { Content = view, Width = 320, Height = 240,
             ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
         try
@@ -254,7 +255,7 @@ internal static class VideoProcessingScenarios
     }
     public static void PipelineBrightness(int setting,byte dark,byte light)
     {
-        using var pipeline = new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
+        using var pipeline = new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
         byte[] pixels = [0,0,0,255,255,255,255,255,0,165,232,255];
         var frame = new VideoFrame(pixels,3,1,12,EmulationPixelFormat.Xrgb8888,3,17,TimeSpan.FromSeconds(1));
         var configuration = new RetroMediaLab.VideoPresentation.Contracts.EmulationVideoProcessingConfiguration { Adjustments = new(Brightness:setting) };
@@ -271,7 +272,7 @@ internal static class VideoProcessingScenarios
     }
     public static void Resize()
     {
-        using var pipeline = new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
+        using var pipeline = new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
         byte[] pixels=[0,0,255,255,0,255,0,255,255,0,0,255,255,255,255,255];
         var frame=new VideoFrame(pixels,2,2,8,EmulationPixelFormat.Xrgb8888,1,7,TimeSpan.Zero);
         var result=pipeline.Process(new(),frame,new(2,2),new(4,4));
@@ -282,9 +283,9 @@ internal static class VideoProcessingScenarios
     }
     public static void RendererRouting(EmulationVideoRenderer renderer)
     {
-        using var pipeline=RetroMediaLab.App.Factories.Rendering.Emulation.EmulationVideoProcessingPipelineFactory.Create(renderer);
+        using var pipeline=RetroMediaLab.VideoPresentation.Windows.Factories.Rendering.Emulation.EmulationVideoProcessingPipelineFactory.Create(renderer);
         Assert.Equal(renderer,pipeline.Renderer);
-        Assert.IsType<RetroMediaLab.App.Rendering.Emulation.Processing.PassthroughEmulationVideoProcessingPipeline>(pipeline);
+        Assert.IsType<RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.PassthroughEmulationVideoProcessingPipeline>(pipeline);
         var frame=new VideoFrame(new byte[]{0,0,255,255},1,1,4,EmulationPixelFormat.Xrgb8888,1,1,TimeSpan.Zero);
         Assert.Same(frame,pipeline.Process(new(),frame,new(1,1),new(2,2)));
         Assert.Throws<ArgumentException>(()=>pipeline.Process(new(),frame,new(2,2),new(2,2)));

@@ -1,8 +1,9 @@
+using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
 using RetroMediaLab.VideoPresentation.Contracts;
 using RetroMediaLab.VideoPresentation.Enums;
 using static RetroMediaLab.VideoPresentation.Enums.EmulationImageAdjustmentControls;
 using RetroMediaLab.VideoPresentation.Functions;
-using RetroMediaLab.App.Functions.Rendering.Emulation;
+using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
 namespace RetroMediaLab.Tests.Emulation.Video;
 internal static class VideoGeometryScenarios
 {
@@ -161,7 +162,7 @@ internal static class VideoGeometryScenarios
 
     public static void ProcessingOrder()
     {
-        using var pipeline=new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
+        using var pipeline=new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
         var frame=new RetroMediaLab.Emulation.Contracts.VideoFrame(new byte[]{0,0,0,255,255,255,255,255},2,1,8,RetroMediaLab.Emulation.Enums.EmulationPixelFormat.Xrgb8888,2,1,TimeSpan.Zero);
         byte[] Render(int brightness) =>
             pipeline.Process(new() { Adjustments = new(Brightness: brightness, Contrast: -20) },
@@ -183,8 +184,8 @@ internal static class VideoGeometryScenarios
     {
         var pixels = new byte[640 * 240 * 4];
         var reported = new RetroMediaLab.Emulation.Contracts.VideoFrame(pixels, 640, 240, 640 * 4, RetroMediaLab.Emulation.Enums.EmulationPixelFormat.Xrgb8888, 4f / 3f, 1, TimeSpan.Zero);
-        Assert.Equal(4d / 3d, RetroMediaLab.App.Presenters.Emulation.Machine.MachineVideoPresenter.FrameAspectRatio(reported), 6);
-        Assert.Equal(640d / 240d, RetroMediaLab.App.Presenters.Emulation.Machine.MachineVideoPresenter.FrameAspectRatio(reported with { AspectRatio = 0 }), 6);
+        Assert.Equal(4d / 3d, RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine.MachineVideoPresenter.FrameAspectRatio(reported), 6);
+        Assert.Equal(640d / 240d, RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine.MachineVideoPresenter.FrameAspectRatio(reported with { AspectRatio = 0 }), 6);
     }
     public static void Adjustments()
     {
@@ -273,7 +274,7 @@ internal static class VideoGeometryScenarios
         var oledAgain = EmulationVideoProcessingConfigurationFunctions.WithScreenType(ledAgain, EmulationVideoScreenType.Oled);
         Assert.Equal(oled.Oled, oledAgain.Oled);
 
-        using var pipeline = new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
+        using var pipeline = new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
         var frame = new RetroMediaLab.Emulation.Contracts.VideoFrame(
             new byte[] { 0, 0, 0, 255, 255, 255, 255, 255 }, 2, 1, 8,
             RetroMediaLab.Emulation.Enums.EmulationPixelFormat.Xrgb8888, 2, 1, TimeSpan.Zero);
@@ -293,13 +294,13 @@ internal static class VideoGeometryScenarios
     {
         float[] lowContrast = [0f, .125f, .75f, 1f];
         var highContrast = lowContrast.ToArray();
-        RetroMediaLab.App.Rendering.Emulation.Processing.VideoContrastParameterFunctions.Apply(lowContrast, -20);
-        RetroMediaLab.App.Rendering.Emulation.Processing.VideoContrastParameterFunctions.Apply(highContrast, 20);
+        RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.VideoContrastParameterFunctions.Apply(lowContrast, -20);
+        RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.VideoContrastParameterFunctions.Apply(highContrast, 20);
         Assert.All(lowContrast, value => Assert.InRange(value, .21f, .23f));
         Assert.Equal([0f, 0f, 1f, 1f], highContrast);
 
         float[] saturated = [.6f, .4f, .2f];
-        RetroMediaLab.App.Rendering.Emulation.Processing.VideoSaturationParameterFunctions.Apply(saturated, -20);
+        RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.VideoSaturationParameterFunctions.Apply(saturated, -20);
         Assert.All(saturated, component => Assert.Equal(saturated[0], component));
         Assert.Equal(.42808f, saturated[0], 5);
         Assert.Equal(1f, EmulationImageAdjustmentFunctions.SaturationGain(0));
@@ -307,7 +308,7 @@ internal static class VideoGeometryScenarios
         Assert.Equal("-20", EmulationImageAdjustmentFunctions.FormatSaturation(-20));
         Assert.Equal("+20", EmulationImageAdjustmentFunctions.FormatSaturation(20));
         float[] boosted = [.9f, .4f, .2f, .4f, .4f, .4f];
-        RetroMediaLab.App.Rendering.Emulation.Processing.VideoSaturationParameterFunctions.Apply(boosted, 20);
+        RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.VideoSaturationParameterFunctions.Apply(boosted, 20);
         Assert.Equal(1f, boosted[0]);
         Assert.Equal(0f, boosted[2]);
         Assert.Equal([.4f, .4f, .4f], boosted[3..]);
@@ -315,8 +316,8 @@ internal static class VideoGeometryScenarios
         float[] edge = [.25f, .25f, .25f, .75f, .75f, .75f];
         var softened = edge.ToArray();
         var sharpened = edge.ToArray();
-        RetroMediaLab.App.Rendering.Emulation.Processing.VideoSharpnessParameterFunctions.Apply(softened, 2, 1, -20);
-        RetroMediaLab.App.Rendering.Emulation.Processing.VideoSharpnessParameterFunctions.Apply(sharpened, 2, 1, 20);
+        RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.VideoSharpnessParameterFunctions.Apply(softened, 2, 1, -20);
+        RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.VideoSharpnessParameterFunctions.Apply(sharpened, 2, 1, 20);
         Assert.InRange(softened[0], .4f, .45f);
         Assert.Equal(0f, sharpened[0]);
         Assert.InRange(softened[3], .55f, .6f);
@@ -325,7 +326,7 @@ internal static class VideoGeometryScenarios
 
     public static void GammaAndSharpnessPixels()
     {
-        using var pipeline = new RetroMediaLab.App.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
+        using var pipeline = new RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.SoftwareEmulationVideoProcessingPipeline();
         var frame = new RetroMediaLab.Emulation.Contracts.VideoFrame(
             new byte[] { 0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255 }, 3, 1, 12,
             RetroMediaLab.Emulation.Enums.EmulationPixelFormat.Xrgb8888, 3, 1, TimeSpan.Zero);
@@ -349,7 +350,7 @@ internal static class VideoGeometryScenarios
         Assert.True(light[4] > 128);
         Assert.True(dark[4] < 128);
         float[] red = [1f, 0f, 0f];
-        RetroMediaLab.App.Rendering.Emulation.Processing.VideoGammaParameterFunctions.Apply(red, 240);
+        RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing.VideoGammaParameterFunctions.Apply(red, 240);
         Assert.InRange(red[0], .85f, .90f);
         Assert.Equal([0f, 0f], red[1..]);
 

@@ -1,4 +1,5 @@
-﻿using System.Windows;
+using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using RetroMediaLab.App.Contracts.Machine;
@@ -10,8 +11,7 @@ using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.App.Services.Emulation;
 using RetroMediaLab.App.Controllers.Emulation.Machine;
 using RetroMediaLab.App.Input.Mouse;
-using RetroMediaLab.App.Interfaces.Rendering.Emulation;
-using RetroMediaLab.App.Presenters.Emulation.Machine;
+using RetroMediaLab.VideoPresentation.Windows.Interfaces.Rendering.Emulation;
 using RetroMediaLab.App.Theme.Common;
 using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
