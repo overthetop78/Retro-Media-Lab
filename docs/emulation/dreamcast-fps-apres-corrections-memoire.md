@@ -1002,3 +1002,16 @@ Le passage actuel utilise aussi le dynarec ARM7 et le DSP désactivé. Il compte
 
 Le journal complet se trouve dans `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs/reference-debug-d3d11-wpf-pal50.log`. Les futurs essais A/B/B/A partiront du même état à 50 Hz, avec les mêmes entrées et les mêmes réglages hors variable testée. Voir aussi le [relevé de préparation et de validation du banc](dreamcast-reference-taxi-2.md).
 
+#### Point 2.2 — Appel géré de l’interpréteur SH‑4
+
+Taxi 2, état `taxi2-early-race-pal.state` à 50 Hz, Debug interpréteur SH‑4, ARM7 dynarec, Direct3D 11 WPF synchrone. Quatre fenêtres de 12 appels après 24 appels de chauffe. A utilise les délégués après le retrait de la table inutilisée du point 2.1. B utilise les pointeurs gérés et 213 relais, dont celui du piège du firmware.
+
+| Passage | FPS min. / moy. / max. |
+| --- | ---: |
+| A1 | 5,68 / 5,96 / 6,36 |
+| B1 | 5,75 / 6,03 / 6,39 |
+| B2 | 6,06 / 6,10 / 6,19 |
+| A2 | 5,16 / 5,35 / 5,56 |
+
+Le SHA-256 de Chips est identique entre A1 et A2, et entre B1 et B2. Le cache applicatif initial est identique dans les quatre passages. Chaque passage fournit 48 VBlank, 48 images CPU, 192 000 256 cycles SH‑4 et 41 984 trames audio. Le contenu audio et vidéo n’a pas été comparé bit à bit dans cet essai. La dispersion de A dépasse le gain de B face à A1. Les fichiers de la variante ont été restaurés et le dispatch par délégué reste en place. Journaux `sh4-dispatch-A1.log`, `sh4-dispatch-B1.log`, `sh4-dispatch-B2.log` et `sh4-dispatch-A2.log` dans `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs`.
+
