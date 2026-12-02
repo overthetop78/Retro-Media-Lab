@@ -109,10 +109,11 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                 }
                 case shop_ifb:
                 {
-                    if (Context.Mmu.Enabled)
+                    uint instruction = op.Source3.Immediate;
+                    bool protectedFallback = Context.Mmu.Enabled;
+                    if (protectedFallback)
                     {
-                        Address(CallRegisters[2], Sh4OpcodeTable.OpcodeDescriptors[op.Source3.Immediate].NativeInterpreterOpcode);
-                        Move(CallRegisters[3], unchecked(block.VirtualAddress + (uint)op.GuestOffset - (op.DelaySlot ? 1u : 0u)));
+                        Move(CallRegisters[2], unchecked(block.VirtualAddress + (uint)op.GuestOffset - (op.DelaySlot ? 1u : 0u)));
                     }
                     if (op.Source1.Immediate != 0)
                     {
@@ -121,10 +122,17 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                     }
                     Move(CallRegisters[1], op.Source3.Immediate);
                     Address(CallRegisters[0], Context.NativeAddress);
-                    if (!Context.Mmu.Enabled)
+                    if (!protectedFallback)
                         GenerateCall(Sh4OpcodeTable.OpcodeDescriptors[op.Source3.Immediate].NativeInterpreterOpcode);
                     else
-                        GenerateCall((nuint)(delegate* unmanaged<nint, ushort, nuint, uint, void>)&Sh4X64Recompiler.InterpreterFallback);
+                    {
+                        GenerateCall((nuint)(delegate* unmanaged<nint, uint, uint, int>)&Sh4X64Recompiler.InterpreterFallback);
+                        Emitter.Test(Rax, Rax, Dword);
+                        int succeeded = Emitter.ReserveJump(X64Condition.Zero);
+                        Emitter.ReleaseStack(StackAlignment);
+                        Emitter.Return();
+                        Emitter.PatchJump(succeeded, Emitter.Position);
+                    }
                     break;
                 }
                 case shop_mov64:

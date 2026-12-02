@@ -14,6 +14,96 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 public sealed partial class DreamcastBootTests
 {
     [Theory]
+    [InlineData(false, true, true, 0x12340020u, 0x7FFFFFFEu, 3, 0x12340021u, 0x7FFFFFFFu)]
+    [InlineData(true, true, false, 0x12340020u, 0x7FFFFFFEu, 3, 0x12340021u, 0x7FFFFFFFu)]
+    [InlineData(false, true, false, 0x12340020u, 0x80000001u, -3, 0x12340021u, 0x80000000u)]
+    [InlineData(true, true, true, 0x12340020u, 0x80000001u, -3, 0x12340021u, 0x80000000u)]
+    [InlineData(false, true, false, 0x12340020u, 0u, -3, 0x12340020u, 0xFFFFFFFAu)]
+    [InlineData(true, true, false, 0x12340020u, 0u, -3, 0x12340020u, 0xFFFFFFFAu)]
+    [InlineData(false, false, true, 0xABCD7FFFu, 0xFFFFFFFEu, 3, 0xABCD7FFFu, 0xFFFFFFFFu)]
+    [InlineData(true, false, false, 0xABCD7FFFu, 0xFFFFFFFEu, 3, 0xABCD7FFFu, 0xFFFFFFFFu)]
+    [InlineData(false, false, false, 0xABCD8000u, 1u, -3, 0xABCD8000u, 0u)]
+    [InlineData(true, false, true, 0xABCD8000u, 1u, -3, 0xABCD8000u, 0u)]
+    [InlineData(false, false, false, 0xABCD0000u, 0u, -3, 0xABCDFFFFu, 0xFFFFFFFAu)]
+    [InlineData(true, false, false, 0xABCD0000u, 0u, -3, 0xABCDFFFFu, 0xFFFFFFFAu)]
+    public void Sh4MultiplyAccumulateSaturatesAndPreservesDefinedMachBits(
+        bool useDynarec, bool word, bool alias, uint mach, uint macl, int operand, uint expectedMach, uint expectedMacl)
+    {
+        const uint address = 0xAC000000;
+        uint stride = word ? 2u : 4u;
+        ushort mac = (ushort)((word ? 0x400F : 0x000F) | (alias ? 0 : 0x10));
+        WithSyntheticBoot([0x420A, 0x431A, 0x0058, mac, 0x040A, 0x051A, 0xAFFE, 0x0009],
+            useDynarec, _ =>
+            {
+                var registers = Sh4FirmwareContext.Active.Registers;
+                Assert.Equal(address + (alias ? 2 * stride : stride), registers[0]);
+                if (!alias)
+                    Assert.Equal(address + 2 * stride, registers[1]);
+                Assert.Equal(expectedMach, registers[4]);
+                Assert.Equal(expectedMacl, registers[5]);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.Registers[0] = address;
+                cpu.Registers[1] = address + stride;
+                cpu.Registers[2] = mach;
+                cpu.Registers[3] = macl;
+                if (word)
+                {
+                    cpu.WriteMemory16(address, 2);
+                    cpu.WriteMemory16(address + stride, unchecked((ushort)operand));
+                }
+                else
+                {
+                    cpu.WriteMemory32(address, 2);
+                    cpu.WriteMemory32(address + stride, unchecked((uint)operand));
+                }
+            });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Sh4MultiplyAccumulatePreservesOperandsAndAccumulatorOnSecondReadFault(bool useDynarec, bool word)
+    {
+        const uint entry = 0xA0000000;
+        const uint firstAddress = 0xAC000000;
+        const uint faultAddress = 0x00400000;
+        const uint high = 0x12340020;
+        const uint low = 0x7FFFFFFE;
+        ushort mac = word ? (ushort)0x401F : (ushort)0x001F;
+        WithSyntheticBoot([0x420A, 0x431A, 0x0058, mac], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(0x40u, cpu.ReadMemory32(0xFF000024));
+            Assert.Equal(faultAddress, cpu.ReadMemory32(0xFF00000C));
+            Assert.Equal(entry + 6, cpu.Spc);
+            Assert.Equal(firstAddress, cpu.Registers[0]);
+            Assert.Equal(faultAddress, cpu.Registers[1]);
+            Assert.Equal(high, cpu.Registers[4]);
+            Assert.Equal(low, cpu.Registers[5]);
+        }, rom =>
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x400), 0x040A);
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x402), 0x051A);
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x404), 0xAFFE);
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x406), 0x0009);
+        }, () =>
+        {
+            EnableSyntheticMmu();
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.Vbr = entry;
+            cpu.Registers[0] = firstAddress;
+            cpu.Registers[1] = faultAddress;
+            cpu.Registers[2] = high;
+            cpu.Registers[3] = low;
+            cpu.WriteMemory32(firstAddress, 2);
+        });
+    }
+
+    [Theory]
     [InlineData(false, 0x8D01, 0x8B01)]
     [InlineData(true, 0x8D01, 0x8B01)]
     [InlineData(false, 0x8F01, 0xFFFD)]

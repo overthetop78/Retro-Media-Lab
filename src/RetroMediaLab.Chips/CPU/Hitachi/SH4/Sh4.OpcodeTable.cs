@@ -1234,6 +1234,27 @@ internal static unsafe partial class Sh4OpcodeTable
         }
     }
 
+    internal static int ExecuteProtectedFallback(nint contextAddress, uint opcode, uint pc)
+    {
+        Sh4Context context = Sh4Context.FromNative(contextAddress);
+        try
+        {
+            OpcodeDescriptors[opcode].InterpreterOpcode!(InterpreterForNativeEntry, context, opcode);
+            return 0;
+        }
+        catch (Sh4InstructionException exception)
+        {
+            if ((pc & 1) != 0)
+            {
+                exception.AdjustForDelaySlot();
+                pc--;
+            }
+            context.RaiseException(pc, exception.Event);
+            context.CycleCounter += 4;
+            return 1;
+        }
+    }
+
     private static Sh4Interpreter InterpreterForNativeEntry =>
 #if SH4_DYNAREC_NONE
         Sh4Interpreter.Instance!;

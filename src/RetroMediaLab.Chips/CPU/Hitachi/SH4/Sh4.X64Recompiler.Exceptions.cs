@@ -28,12 +28,8 @@ internal sealed unsafe partial class Sh4X64Recompiler
     }
 
     [UnmanagedCallersOnly]
-    internal static void InterpreterFallback(nint contextAddress, ushort opcode, nuint handler, uint pc)
-    {
-        Sh4Context context = Sh4Context.FromNative(contextAddress);
-        try { ((delegate* unmanaged<nint, uint, void>)handler)(contextAddress, opcode); }
-        catch (Sh4InstructionException exception) { HandleSh4Exception(context, exception, pc); }
-    }
+    internal static int InterpreterFallback(nint contextAddress, uint opcode, uint pc) =>
+        Sh4OpcodeTable.ExecuteProtectedFallback(contextAddress, opcode, pc);
 
     [UnmanagedCallersOnly]
     internal static void WriteStoreQueueWithMmu(uint address, nint contextAddress, uint pc)

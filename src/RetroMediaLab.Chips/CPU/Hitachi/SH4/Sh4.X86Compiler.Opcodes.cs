@@ -272,12 +272,8 @@ internal sealed unsafe partial class Sh4X86Compiler
     private static extern void AbortUnix();
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void InterpreterFallback(nint contextAddress, ushort opcode, nuint handler, uint pc)
-    {
-        Sh4Context context = Sh4Context.FromNative(contextAddress);
-        try { ((delegate* unmanaged[Fastcall]<nint, uint, void>)handler)(contextAddress, opcode); }
-        catch (Sh4InstructionException exception) { HandleSh4Exception(context, exception, pc); }
-    }
+    private static int InterpreterFallback(nint contextAddress, uint opcode, uint pc) =>
+        Sh4OpcodeTable.ExecuteProtectedFallback(contextAddress, opcode, pc);
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
     private static void WriteStoreQueueWithMmu(uint address, nint contextAddress, uint pc)
@@ -294,20 +290,30 @@ internal sealed unsafe partial class Sh4X86Compiler
             case shop_ifb:
             {
                 uint instruction = opcode.Source3.Immediate;
-                if (MmuEnabled)
-                {
-                    EmitPushImmediate((uint)Sh4OpcodeTable.OpcodeDescriptors[instruction].NativeInterpreterOpcode);
-                    EmitPushImmediate(GuestAddress(block, opcode, 1));
-                }
                 if (opcode.Source1.IsImmediate && opcode.Source1.Immediate != 0)
                     StoreAbsoluteImmediate(Context.NativeAddress + Sh4ContextLayout.Pc,
                         opcode.Source2.Immediate);
-                Emitter.MoveImmediate((long)Context.NativeAddress, Rcx, Dword);
-                Emitter.MoveImmediate(instruction, Rdx, Dword);
                 if (!MmuEnabled)
+                {
+                    Emitter.MoveImmediate((long)Context.NativeAddress, Rcx, Dword);
+                    Emitter.MoveImmediate(instruction, Rdx, Dword);
                     GenerateCall(Sh4OpcodeTable.OpcodeDescriptors[instruction].NativeInterpreterOpcode);
+                }
                 else
-                    GenerateCall((nuint)(delegate* unmanaged[Fastcall]<nint, ushort, nuint, uint, void>)&InterpreterFallback);
+                {
+                    FreezeXmm();
+                    EmitPushImmediate(GuestAddress(block, opcode, 1));
+                    EmitPushImmediate(instruction);
+                    EmitPushImmediate((uint)Context.NativeAddress);
+                    CallAbsolute((nuint)(delegate* unmanaged[Cdecl]<nint, uint, uint, int>)&InterpreterFallback);
+                    RegisterImmediate(X64Arithmetic.Add, 12, Rsp, Dword);
+                    ThawXmm();
+                    Emitter.Test(Rax, Rax, Dword);
+                    int succeeded = ReserveShortJump(X64Condition.Zero);
+                    MoveFromMemory(Rcx, PcAddress);
+                    JumpAbsolute(_noUpdate);
+                    Bind(succeeded);
+                }
                 break;
             }
 

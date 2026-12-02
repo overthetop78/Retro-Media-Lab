@@ -1096,39 +1096,45 @@ internal partial class Sh4Interpreter
     {
         int n = GetN(opcode);
         int m = GetM(opcode);
-        if (context.StatusRegister.S)
+        int rn = unchecked((short)context.ReadMemory16(context.GeneralRegister(n)));
+        uint secondAddress = unchecked(context.GeneralRegister(m) + (n == m ? 2u : 0u));
+        int rm = unchecked((short)context.ReadMemory16(secondAddress));
+        context.GeneralRegister(n) += 2;
+        context.GeneralRegister(m) += 2;
+        long product = (long)rn * rm;
+
+        if (!context.StatusRegister.S)
         {
-            Sh4HostRuntime.Die("mac.w @<REG_M>+,@<REG_N>+ : S=1");
+            context.Mac = unchecked(context.Mac + (ulong)product);
+            return;
         }
-        else
-        {
-            int rm,rn;
-
-            rn = (int)(short)context.ReadMemory16(context.GeneralRegister(n));
-            rm = (int)(short)context.ReadMemory16(context.GeneralRegister(m) + (n == m ? 2u : 0u));
-
-            context.GeneralRegister(n) += 2;
-            context.GeneralRegister(m) += 2;
-
-            int mul = rm * rn;
-            context.Mac = unchecked(context.Mac + (ulong)((long)mul));
-        }
+        long sum = unchecked((int)context.Macl) + product;
+        long bounded = Math.Clamp(sum, (long)int.MinValue, (long)int.MaxValue);
+        if (bounded != sum)
+            context.Mach |= 1u;
+        context.Macl = unchecked((uint)bounded);
     }
 
     internal partial void Execute_i0000_nnnn_mmmm_1111(Sh4Context context, uint opcode)
     {
         int n = GetN(opcode);
         int m = GetM(opcode);
-        int rm, rn;
-
-        Sh4HostRuntime.Verify(!context.StatusRegister.S);
-
-        rm = unchecked((int)context.ReadMemory32(context.GeneralRegister(m)));
-        rn = unchecked((int)context.ReadMemory32(context.GeneralRegister(n) + (n == m ? 4u : 0u)));
-        context.GeneralRegister(m) += 4;
+        int rn = unchecked((int)context.ReadMemory32(context.GeneralRegister(n)));
+        uint secondAddress = unchecked(context.GeneralRegister(m) + (n == m ? 4u : 0u));
+        int rm = unchecked((int)context.ReadMemory32(secondAddress));
         context.GeneralRegister(n) += 4;
+        context.GeneralRegister(m) += 4;
+        long product = (long)rn * rm;
 
-        context.Mac = unchecked(context.Mac + (ulong)((long)rm * (long)rn));
+        if (!context.StatusRegister.S)
+        {
+            context.Mac = unchecked(context.Mac + (ulong)product);
+            return;
+        }
+        long accumulator = ((long)unchecked((short)context.Mach) << 32) | context.Macl;
+        long saturated = Math.Clamp(accumulator + product, -(1L << 47), (1L << 47) - 1);
+        context.Macl = unchecked((uint)saturated);
+        context.Mach = (context.Mach & 0xffff0000u) | (unchecked((uint)(saturated >> 32)) & 0xffffu);
     }
 
     internal partial void Execute_i0000_nnnn_mmmm_0111(Sh4Context context, uint opcode)
