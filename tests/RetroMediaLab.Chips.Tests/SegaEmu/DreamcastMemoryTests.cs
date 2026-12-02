@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -6,6 +8,73 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    [Theory]
+    [InlineData(0, 0x11)]
+    [InlineData(1, 0x11)]
+    [InlineData(2, 0x11)]
+    [InlineData(3, 0x11)]
+    [InlineData(0, 0x12)]
+    [InlineData(1, 0x12)]
+    [InlineData(2, 0x12)]
+    [InlineData(3, 0x12)]
+    [InlineData(0, 0x13)]
+    [InlineData(1, 0x13)]
+    [InlineData(2, 0x13)]
+    [InlineData(3, 0x13)]
+    public unsafe void Arm7LdmWithPcRestoresUserStatusAndBank(int addressing, int mode)
+    {
+        const uint baseAddress = 0x100;
+        const uint savedStatus = 0xA0000090;
+        bool increment = (addressing & 1) != 0;
+        bool before = (addressing & 2) != 0;
+        uint first = increment ? baseAddress : baseAddress - 8;
+        if (increment == before)
+            first += 4;
+
+        var registers = Arm7Di.Reg.ToArray();
+        var previous = (Arm7Di.ArmMode, Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable);
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint oldMask = platform.AramMask;
+        bool ownsRam = AicaInterface.Ram == null;
+        if (ownsRam)
+            AicaInterface.RamRegion.Allocate(4096);
+        platform.AramMask = 4095;
+        uint firstWord = AicaArmMemory.ReadMemory<uint>(first);
+        uint secondWord = AicaArmMemory.ReadMemory<uint>(first + 4);
+        try
+        {
+            Arm7Di.ArmMode = mode;
+            Arm7Di.Reg[1].I = baseAddress;
+            Arm7Di.Reg[13].I = 0x200;
+            Arm7Di.Reg[(int)Arm7Register.R13_USR].I = 0x304;
+            Arm7Di.Reg[(int)Arm7Register.RN_SPSR].I = savedStatus;
+            AicaArmMemory.WriteMemory(first, 0x12345678u);
+            AicaArmMemory.WriteMemory(first + 4, 0x407u);
+
+            Arm7Di.Interpret(0xE8718001u | ((uint)addressing << 23));
+
+            Assert.Equal(0x12345678u, Arm7Di.Reg[0].I);
+            Assert.Equal(increment ? baseAddress + 8 : baseAddress - 8, Arm7Di.Reg[1].I);
+            Assert.Equal(0x404u, Arm7Di.ArmNextPC);
+            Assert.Equal(0x408u, Arm7Di.Reg[15].I);
+            Assert.Equal(0x10, Arm7Di.ArmMode);
+            Assert.Equal(savedStatus, Arm7Di.Reg[(int)Arm7Register.RN_CPSR].I);
+            Assert.False(Arm7Di.ArmIrqEnable);
+            Assert.True(Arm7Di.ArmFiqEnable);
+            Assert.Equal(0x304u, Arm7Di.Reg[13].I);
+        }
+        finally
+        {
+            AicaArmMemory.WriteMemory(first, firstWord);
+            AicaArmMemory.WriteMemory(first + 4, secondWord);
+            platform.AramMask = oldMask;
+            if (ownsRam)
+                AicaInterface.RamRegion.Free();
+            registers.AsSpan().CopyTo(Arm7Di.Reg);
+            (Arm7Di.ArmMode, Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable) = previous;
+        }
+    }
+
     [Fact]
     public void Sh4OpcodeCyclePenaltiesFollowMmuAndExecutionUnitTransitions()
     {

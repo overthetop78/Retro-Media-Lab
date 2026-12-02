@@ -1,4 +1,5 @@
 #define ARM7_CPU_READ_MEMORY_QUICK
+using System.Numerics;
 using static RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7.Arm7Register;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
@@ -85,9 +86,22 @@ internal static partial class Arm7Di
 
             if (cond_res)
             {
-                switch (opcode_hash)
-                {
+                if (opcode_hash < 0x800)
+                    DispatchDataAndSingleTransfer(opcode_hash, opcode, registers, ref clockTicks);
+                else if (opcode_hash < 0xa00)
+                    DispatchMultipleTransfer(opcode_hash, opcode, registers, ref clockTicks);
+                else
+                    DispatchBranchAndSystem(opcode_hash, opcode, registers, ref clockTicks);
+            }
+        }
+    }
 
+    private static void DispatchDataAndSingleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
                     case 0x000:
                     case 0x008:
                     {
@@ -18884,6 +18898,19 @@ internal static partial class Arm7Di
                     }
                     break;
 
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private static void DispatchMultipleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
                     case 0x800:
                     case 0x801:
                     case 0x802:
@@ -18909,9 +18936,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -18922,217 +18952,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -19169,9 +18989,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -19183,231 +19006,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -19445,9 +19044,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -19458,120 +19060,18 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -19582,67 +19082,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -19650,9 +19090,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -19663,75 +19106,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -19742,30 +19128,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -19776,22 +19150,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
                         if ((opcode & 32768) != 0)
@@ -19830,9 +19189,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -19844,127 +19206,18 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -19976,71 +19229,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -20048,9 +19237,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -20062,80 +19254,19 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -20147,31 +19278,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -20183,23 +19301,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
                         if ((opcode & 32768) != 0)
@@ -20237,9 +19339,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -20250,217 +19355,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -20497,9 +19392,12 @@ internal static partial class Arm7Di
                         uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
                         CpuBitsSet[(int)((opcode >> 8) & 255)]));
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -20511,231 +19409,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -20773,9 +19447,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -20786,119 +19463,17 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -20909,67 +19484,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -20977,9 +19492,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -20990,75 +19508,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -21069,30 +19530,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -21103,22 +19552,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         if ((opcode & 32768) != 0)
                         {
@@ -21156,9 +19590,12 @@ internal static partial class Arm7Di
                         uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
                         CpuBitsSet[(int)((opcode >> 8) & 255)]));
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -21170,127 +19607,18 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -21302,71 +19630,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -21374,9 +19638,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -21388,80 +19655,19 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -21473,31 +19679,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -21509,23 +19702,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         if ((opcode & 32768) != 0)
                         {
@@ -21566,9 +19743,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -21579,217 +19759,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -21826,9 +19796,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -21840,231 +19813,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -22102,9 +19851,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -22115,120 +19867,18 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -22239,67 +19889,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -22307,9 +19897,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -22320,76 +19913,19 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -22400,30 +19936,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -22434,22 +19958,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
                         if ((opcode & 32768) != 0)
@@ -22488,9 +19997,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -22502,127 +20014,18 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -22634,71 +20037,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -22706,9 +20045,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -22720,80 +20062,19 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -22805,31 +20086,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -22841,23 +20109,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
                         if ((opcode & 32768) != 0)
@@ -22895,9 +20147,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -22908,217 +20163,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -23155,9 +20200,12 @@ internal static partial class Arm7Di
                         uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
                         CpuBitsSet[(int)((opcode >> 8) & 255)]));
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -23169,231 +20217,7 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((8))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((9))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((10))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((11))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((12))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((13))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((14))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             CPUWriteMemory(address, registers[15].I+4);
@@ -23431,9 +20255,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -23444,120 +20271,18 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -23568,67 +20293,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -23636,9 +20301,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -23649,76 +20317,19 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -23729,30 +20340,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     clockTicks += 1 + CPUUpdateTicksAccess32(address);
@@ -23763,22 +20362,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         if ((opcode & 32768) != 0)
                         {
@@ -23816,9 +20400,12 @@ internal static partial class Arm7Di
                         uint temp = (uint)(registers[(int)(baseRegister)].I + 4*(CpuBitsSet[(int)(opcode & 0xFF)] +
                         CpuBitsSet[(int)((opcode >> 8) & 255)]));
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x00FFu;
+                        while (mask != 0)
                         {
-                            CPUWriteMemory(address, registers[(int)((0))].I);
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            CPUWriteMemory(address, registers[register].I);
                             if ((offset == 0))
                             {
                                 registers[(int)(baseRegister)].I = (uint)(temp);
@@ -23830,127 +20417,18 @@ internal static partial class Arm7Di
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((1))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((2))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((3))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((4))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((5))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((6))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            CPUWriteMemory(address, registers[(int)((7))].I);
-                            if ((offset == 0))
-                            {
-                                registers[(int)(baseRegister)].I = (uint)(temp);
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            }
-                            address += (uint)(4);
-                        };
+                        }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode == 0x11)
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R8_FIQ))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[(int)R8_FIQ + (register - 8)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -23962,71 +20440,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R9_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R10_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R11_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R12_FIQ))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #else
@@ -24034,9 +20448,12 @@ internal static partial class Arm7Di
 #endif
                         {
 
-                            if ((opcode & (256)) != 0)
+                            uint maskR8ToR12 = opcode & 0x1F00u;
+                            while (maskR8ToR12 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((8))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                maskR8ToR12 &= maskR8ToR12 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -24048,80 +20465,19 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((9))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((10))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((11))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((12))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                         if (ArmMode != 0x10 && ArmMode != 0x1f)
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((R13_USR))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[(int)R13_USR + (register - 13)].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -24133,31 +20489,18 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((R14_USR))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         else
 #endif
                         {
 
-                            if ((opcode & (8192)) != 0)
+                            uint maskR13ToR14 = opcode & 0x6000u;
+                            while (maskR13ToR14 != 0)
                             {
-                                CPUWriteMemory(address, registers[(int)((13))].I);
+                                int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                maskR13ToR14 &= maskR13ToR14 - 1;
+                                CPUWriteMemory(address, registers[register].I);
                                 if ((offset == 0))
                                 {
                                     registers[(int)(baseRegister)].I = (uint)(temp);
@@ -24169,23 +20512,7 @@ internal static partial class Arm7Di
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                CPUWriteMemory(address, registers[(int)((14))].I);
-                                if ((offset == 0))
-                                {
-                                    registers[(int)(baseRegister)].I = (uint)(temp);
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                }
-                                address += (uint)(4);
-                            };
+                            }
                         }
                         if ((opcode & 32768) != 0)
                         {
@@ -24226,9 +20553,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -24237,189 +20567,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -24458,9 +20606,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -24469,189 +20620,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -24694,9 +20663,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -24705,189 +20677,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -24904,9 +20694,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -24915,106 +20708,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25023,59 +20728,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #else
@@ -25083,9 +20736,12 @@ internal static partial class Arm7Di
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25094,68 +20750,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25164,28 +20771,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25194,20 +20791,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                         }
                     }
@@ -25240,9 +20824,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -25251,189 +20838,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -25453,9 +20858,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -25464,106 +20872,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25572,59 +20892,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #else
@@ -25632,9 +20900,12 @@ internal static partial class Arm7Di
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25643,68 +20914,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25713,28 +20935,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -25743,20 +20955,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
                             if (!((opcode & (1u << baseRegister)) != 0))
@@ -25788,9 +20987,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -25799,189 +21001,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -26020,9 +21040,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -26031,189 +21054,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -26254,9 +21095,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -26265,189 +21109,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -26464,9 +21126,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -26475,106 +21140,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -26583,67 +21160,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -26652,68 +21180,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -26722,28 +21201,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -26752,20 +21221,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                         }
                     }
@@ -26798,9 +21254,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -26809,189 +21268,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -27011,9 +21288,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -27022,106 +21302,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -27130,67 +21322,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -27199,68 +21342,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -27269,28 +21363,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -27299,20 +21383,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
                             if (!((opcode & (1u << baseRegister)) != 0))
@@ -27346,9 +21417,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -27357,189 +21431,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -27578,9 +21470,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -27589,189 +21484,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -27814,9 +21527,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -27825,189 +21541,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -28024,9 +21558,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -28035,106 +21572,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28143,67 +21592,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28212,68 +21612,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28282,28 +21633,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28312,20 +21653,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                         }
                     }
@@ -28358,9 +21686,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -28369,189 +21700,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -28571,9 +21720,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -28582,106 +21734,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28690,67 +21754,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28759,68 +21774,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28829,28 +21795,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -28859,20 +21815,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
                             if (!((opcode & (1u << baseRegister)) != 0))
@@ -28904,9 +21847,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -28915,189 +21861,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -29136,9 +21900,12 @@ internal static partial class Arm7Di
                         clockTicks += 2;
                         int offset = 0;
 
-                        if ((opcode & (1)) != 0)
+                        uint mask = opcode & 0x7FFFu;
+                        while (mask != 0)
                         {
-                            registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                            int register = BitOperations.TrailingZeroCount(mask);
+                            mask &= mask - 1;
+                            registers[register].I = (uint)(CPUReadMemory(address));
                             if ((offset) != 0)
                             clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                             else
@@ -29147,189 +21914,7 @@ internal static partial class Arm7Di
                                 offset = 1;
                             }
                             address += (uint)(4);
-                        };
-
-                        if ((opcode & (2)) != 0)
-                        {
-                            registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4)) != 0)
-                        {
-                            registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8)) != 0)
-                        {
-                            registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16)) != 0)
-                        {
-                            registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (32)) != 0)
-                        {
-                            registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (64)) != 0)
-                        {
-                            registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (128)) != 0)
-                        {
-                            registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (256)) != 0)
-                        {
-                            registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (512)) != 0)
-                        {
-                            registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (1024)) != 0)
-                        {
-                            registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (2048)) != 0)
-                        {
-                            registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (4096)) != 0)
-                        {
-                            registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (8192)) != 0)
-                        {
-                            registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
-
-                        if ((opcode & (16384)) != 0)
-                        {
-                            registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                            if ((offset) != 0)
-                            clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                            else
-                            {
-                                clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                offset = 1;
-                            }
-                            address += (uint)(4);
-                        };
+                        }
                         if ((opcode & 32768) != 0)
                         {
                             registers[15].I = (uint)(CPUReadMemory(address));
@@ -29370,9 +21955,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -29381,189 +21969,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -29580,9 +21986,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -29591,106 +22000,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -29699,67 +22020,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -29768,68 +22040,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -29838,28 +22061,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -29868,20 +22081,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                         }
                     }
@@ -29914,9 +22114,12 @@ internal static partial class Arm7Di
                         if ((opcode & 0x8000) != 0)
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x7FFFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -29925,189 +22128,7 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (256)) != 0)
-                            {
-                                registers[(int)((8))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (512)) != 0)
-                            {
-                                registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (1024)) != 0)
-                            {
-                                registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (2048)) != 0)
-                            {
-                                registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4096)) != 0)
-                            {
-                                registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8192)) != 0)
-                            {
-                                registers[(int)((13))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16384)) != 0)
-                            {
-                                registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
                             registers[15].I = (uint)(CPUReadMemory(address));
                             if ((offset == 0))
@@ -30127,9 +22148,12 @@ internal static partial class Arm7Di
                         else
                         {
 
-                            if ((opcode & (1)) != 0)
+                            uint mask = opcode & 0x00FFu;
+                            while (mask != 0)
                             {
-                                registers[(int)((0))].I = (uint)(CPUReadMemory(address));
+                                int register = BitOperations.TrailingZeroCount(mask);
+                                mask &= mask - 1;
+                                registers[register].I = (uint)(CPUReadMemory(address));
                                 if ((offset) != 0)
                                 clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                 else
@@ -30138,106 +22162,18 @@ internal static partial class Arm7Di
                                     offset = 1;
                                 }
                                 address += (uint)(4);
-                            };
-
-                            if ((opcode & (2)) != 0)
-                            {
-                                registers[(int)((1))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (4)) != 0)
-                            {
-                                registers[(int)((2))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (8)) != 0)
-                            {
-                                registers[(int)((3))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (16)) != 0)
-                            {
-                                registers[(int)((4))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (32)) != 0)
-                            {
-                                registers[(int)((5))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (64)) != 0)
-                            {
-                                registers[(int)((6))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
-
-                            if ((opcode & (128)) != 0)
-                            {
-                                registers[(int)((7))].I = (uint)(CPUReadMemory(address));
-                                if ((offset) != 0)
-                                clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                else
-                                {
-                                    clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                    offset = 1;
-                                }
-                                address += (uint)(4);
-                            };
+                            }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode == 0x11)
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((R8_FIQ))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[(int)R8_FIQ + (register - 8)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -30246,67 +22182,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((R9_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((R10_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((R11_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((R12_FIQ))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (256)) != 0)
+                                uint maskR8ToR12 = opcode & 0x1F00u;
+                                while (maskR8ToR12 != 0)
                                 {
-                                    registers[(int)((8))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR8ToR12);
+                                    maskR8ToR12 &= maskR8ToR12 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -30315,68 +22202,19 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (512)) != 0)
-                                {
-                                    registers[(int)((9))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (1024)) != 0)
-                                {
-                                    registers[(int)((10))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (2048)) != 0)
-                                {
-                                    registers[(int)((11))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
-
-                                if ((opcode & (4096)) != 0)
-                                {
-                                    registers[(int)((12))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
 #if ARM7_CPU_READ_MEMORY_QUICK
                             if (ArmMode != 0x10 && ArmMode != 0x1f)
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((R13_USR))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[(int)R13_USR + (register - 13)].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -30385,28 +22223,18 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((R14_USR))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
                             else
 #endif
                             {
 
-                                if ((opcode & (8192)) != 0)
+                                uint maskR13ToR14 = opcode & 0x6000u;
+                                while (maskR13ToR14 != 0)
                                 {
-                                    registers[(int)((13))].I = (uint)(CPUReadMemory(address));
+                                    int register = BitOperations.TrailingZeroCount(maskR13ToR14);
+                                    maskR13ToR14 &= maskR13ToR14 - 1;
+                                    registers[register].I = (uint)(CPUReadMemory(address));
                                     if ((offset) != 0)
                                     clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
                                     else
@@ -30415,20 +22243,7 @@ internal static partial class Arm7Di
                                         offset = 1;
                                     }
                                     address += (uint)(4);
-                                };
-
-                                if ((opcode & (16384)) != 0)
-                                {
-                                    registers[(int)((14))].I = (uint)(CPUReadMemory(address));
-                                    if ((offset) != 0)
-                                    clockTicks += 1 + CPUUpdateTicksAccessSeq32(address);
-                                    else
-                                    {
-                                        clockTicks += 1 + CPUUpdateTicksAccess32(address);
-                                        offset = 1;
-                                    }
-                                    address += (uint)(4);
-                                };
+                                }
                             }
 
                             if (!((opcode & (1u << baseRegister)) != 0))
@@ -30437,6 +22252,19 @@ internal static partial class Arm7Di
                     }
                     break;
 
+                    default:
+                        UndefinedDispatchOpcode(opcode);
+                        break;
+            }
+        }
+    }
+
+    private static void DispatchBranchAndSystem(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
+    {
+        unchecked
+        {
+            switch (opcode_hash)
+            {
                     case 0xa00:
                     case 0xa01:
                     case 0xa02:
@@ -31308,15 +23136,18 @@ internal static partial class Arm7Di
                     break;
 #endif
                     default:
-#if DEV_VERSION
-                    if ((Arm7Debugger.SystemVerbose & Arm7Debugger.VerboseUndefined) != 0)
-                    System.Diagnostics.Trace.TraceInformation($"Undefined ARM instruction {opcode:x8} at {ArmNextPC-4:x8}");
-#endif
-                    CPUUndefinedException();
-                    break;
-
-                }
+                        UndefinedDispatchOpcode(opcode);
+                        break;
             }
         }
+    }
+
+    private static void UndefinedDispatchOpcode(uint opcode)
+    {
+#if DEV_VERSION
+        if ((Arm7Debugger.SystemVerbose & Arm7Debugger.VerboseUndefined) != 0)
+        System.Diagnostics.Trace.TraceInformation($"Undefined ARM instruction {opcode:x8} at {ArmNextPC-4:x8}");
+#endif
+        CPUUndefinedException();
     }
 }
