@@ -152,7 +152,7 @@ internal partial class Sh4Interpreter
         int m = GetM(opcode);
 
         uint addr = context.GeneralRegister(n) - 1;
-        context.WriteMemory8(unchecked(context.GeneralRegister(n) + uint.MaxValue), unchecked((byte)(context.GeneralRegister(m))));
+        context.WriteMemory8(addr, unchecked((byte)context.GeneralRegister(m)));
         context.GeneralRegister(n) = addr;
     }
 
@@ -623,9 +623,9 @@ internal partial class Sh4Interpreter
         uint target = context.GeneralRegister(n) + context.ProgramCounter +2;
         uint returnAddress = context.ProgramCounter + 2;
 
+        context.ProcedureRegister = returnAddress;
         ExecuteBranchDelaySlot();
 
-        context.ProcedureRegister = returnAddress;
         context.ProgramCounter = target;
         _debugger.SubroutineCall();
     }
@@ -664,13 +664,9 @@ internal partial class Sh4Interpreter
 
     internal partial void Execute_i1000_1111_iiii_iiii(Sh4Context context, uint opcode)
     {
-        if (!context.StatusRegister.T)
-        {
-
-            uint target = BranchTargetSigned8(context, opcode);
-            ExecuteBranchDelaySlot();
-            context.ProgramCounter = target;
-        }
+        uint target = context.StatusRegister.T ? context.ProgramCounter + 2 : BranchTargetSigned8(context, opcode);
+        ExecuteBranchDelaySlot();
+        context.ProgramCounter = target;
     }
 
     internal partial void Execute_i1000_1001_iiii_iiii(Sh4Context context, uint opcode)
@@ -684,13 +680,9 @@ internal partial class Sh4Interpreter
 
     internal partial void Execute_i1000_1101_iiii_iiii(Sh4Context context, uint opcode)
     {
-        if (context.StatusRegister.T)
-        {
-
-            uint target = BranchTargetSigned8(context, opcode);
-            ExecuteBranchDelaySlot();
-            context.ProgramCounter = target;
-        }
+        uint target = context.StatusRegister.T ? BranchTargetSigned8(context, opcode) : context.ProgramCounter + 2;
+        ExecuteBranchDelaySlot();
+        context.ProgramCounter = target;
     }
 
     private static uint BranchTargetSigned12(Sh4Context context, uint opcode)
@@ -709,9 +701,9 @@ internal partial class Sh4Interpreter
     {
         uint returnAddress = context.ProgramCounter + 2;
         uint target = BranchTargetSigned12(context, opcode);
+        context.ProcedureRegister = returnAddress;
         ExecuteBranchDelaySlot();
 
-        context.ProcedureRegister = returnAddress;
         context.ProgramCounter = target;
         _debugger.SubroutineCall();
     }
@@ -739,9 +731,9 @@ internal partial class Sh4Interpreter
 
         uint returnAddress = context.ProgramCounter + 2;
         uint target = context.GeneralRegister(n);
+        context.ProcedureRegister = returnAddress;
         ExecuteBranchDelaySlot();
 
-        context.ProcedureRegister = returnAddress;
         context.ProgramCounter = target;
         _debugger.SubroutineCall();
     }

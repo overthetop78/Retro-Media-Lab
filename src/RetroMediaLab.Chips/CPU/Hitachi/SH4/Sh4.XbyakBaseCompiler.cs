@@ -404,6 +404,13 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     second = MapRegister(operation.Source2);
                 else
                     Emitter.MoveImmediate(operation.Source2.Immediate, second, Dword);
+                if (first == second)
+                {
+                    if (destination != first)
+                        Emitter.Move(first, destination, Dword);
+                    Emitter.Shift(X64Shift.RotateRight, 16, destination, Dword);
+                    break;
+                }
                 if (destination == second)
                 {
                     Emitter.Shift(X64Shift.Left, 16, destination, Dword);

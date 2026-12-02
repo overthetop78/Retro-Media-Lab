@@ -248,3 +248,98 @@ Taxi 2 PAL 50 Hz, D3D11 WPF synchrone, SH-4, ARM7 et DSP en dynarec. Même sauve
 
 Un passage par build. Les trois moyennes baissent. Cette comparaison ne sépare pas le coût des conversions, celui des autres changements et la dispersion entre passages. Journaux `fpscr-fcnv-bits-{Debug,DebugOptimized,Release}.log`.
 
+### 2.8 — Transferts MOV
+
+- [x] Modifier `Sh4.Interpreter.IntegerOpcodes.cs` pour utiliser le local addr du MOV.B pré-décrémenté et vérifier dans `DreamcastBootTests.CurrentCore.cs` la valeur source, la mémoire voisine et les registres en cas de registre partagé.
+
+Deux tests Debug passent sur SegaEmu. MOV.B R8,@-R8 écrit 0x82 à 0xAC001081 et laisse R8 à cette adresse. Les trois octets voisins et R9 conservent leur valeur. Journal `validation-2.8-mov-predec.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour MOV.B/W/L post-incrémenté avec registres identiques et distincts, extension de signe, mémoire intacte et registre témoin.
+
+Les deux moteurs passent les trois séquences en Debug. Chaque séquence couvre les registres distincts et partagés. Journal `validation-2.8-mov-postinc.log`.
+- [x] Modifier `DreamcastBootTests.CurrentCore.cs` pour couvrir MOV.W, MOV.L et MOVA relatifs au PC avec déplacement maximal et instructions à deux octets de la frontière de mot long.
+
+Les deux moteurs passent le test Debug. Avec le déplacement 0xFF, MOV.L charge 0x87654321, MOVA produit 0xA0000404 et MOV.W étend 0x8001 en 0xFFFF8001. Journal `validation-2.8-mov-pc.log`.
+- [x] Étendre `IndexedAndGlobalMemoryOperandsUseTheBusAndExtendSignedValues` dans `DreamcastBootTests.CurrentCore.cs` aux transferts longs indexés et au déplacement GBR maximal avec contrôle des adresses écrites.
+
+Deux tests Debug passent. La RAM contient 0xFFFFFF80 aux adresses physiques correspondant à R1 + 8 et à GBR + 0x3FC après les écritures longues. Les lectures correspondantes restituent la même valeur. Journal `validation-2.8-mov-index-gbr.log`.
+- [x] Ajouter dans `DreamcastBootTests.CurrentCore.cs` les fautes TLB sur MOV.L post-incrémenté et pré-décrémenté. Vérifier TEA, EXPEVT, SPC et les registres dans les deux moteurs.
+
+Quatre exécutions Debug réussies. Les deux moteurs signalent EXPEVT 0x40 en lecture et 0x60 en écriture, avec TEA = 0x00400000 et SPC = 0xA0000000. R8 et R9 gardent leur valeur antérieure. Journal `validation-2.8-mov-tlb.log`.
+- [x] Compléter `Sh4CarryAndBorrowPropagateThroughAddSubtractAndNegate` dans `DreamcastBootTests.CurrentCore.cs` avec ADDC, SUBC et NEGC sur un registre partagé et les deux états initiaux de T.
+
+Les quatre cas Debug passent. ADDC double 0x80000000 et ajoute T, puis SUBC et NEGC consomment chacun la retenue précédente. Les valeurs intermédiaires et T sont vérifiés après chaque instruction. Journal `validation-2.8-carry-alias.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour CMP/HS, GE, HI et GT aux bornes signées et sur opérandes identiques, avec contrôle de T et des registres sources.
+
+Les deux moteurs passent les huit comparaisons du nouveau vecteur en Debug. Les dix cas CMP/STR existants passent également. Journal `validation-2.8-cmp-entier.log`.
+- [x] Modifier `DreamcastBootTests.CurrentCore.cs` pour vérifier AND, XOR, OR, NOT sur registre partagé, les masques immédiats et la conservation de T avant TST.
+
+Deux tests Debug passent, avec T initial à 0 puis à 1 dans chacun des deux moteurs. La séquence logique conserve T et les deux TST immédiats donnent successivement 1 et 0. Journal `validation-2.8-logique.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour compter les accès octet au bus Holly de TST.B, AND.B, XOR.B et OR.B à des adresses distinctes avec le traçage existant.
+
+Les deux moteurs passent en Debug sur quatre adresses non assignées de la zone MMIO Holly. TST.B produit une seule lecture et aucune écriture. AND.B, XOR.B et OR.B produisent chacun une lecture et une écriture de huit bits. Journal `validation-2.8-rmw-bus.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour EXTS, EXTU, SWAP et XTRCT avec mots et octets distincts, signes négatifs, alias et contrôle de T.
+- [x] Corriger le cas des deux sources identiques de XTRCT dans `Sh4.XbyakBaseCompiler.cs`. Le dynarec produit 0xABCDABCD au lieu de 0xABCD1234. Rejouer le test des deux moteurs.
+
+Le décalage gauche détruisait la valeur nécessaire au décalage droit lorsque les deux sources occupaient le même registre. Une rotation native de 16 bits échange les demi-mots. Les deux tests Debug x64 passent après correction, y compris XTRCT à sources distinctes. Journaux `validation-2.8-ext-swap-xtrct.log` et `validation-2.8-ext-swap-xtrct-corrige.log`.
+- [x] Compléter `Sh4VariableShiftsUseSignedDirectionAndPreserveT` dans `DreamcastBootTests.CurrentCore.cs` pour les comptes 0, +1, ±31 et +32 dans les deux moteurs.
+
+16 cas Debug réussis. Chaque moteur exécute SHAD et SHLD avec les comptes 0, ±1, ±31, ±32 et +33. Pour -32, SHAD propage le signe et SHLD donne zéro. Pour +32, les deux conservent la valeur. R2 et le bit T gardent leurs valeurs. Journal `validation-2.8-shad-shld.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour les six décalages fixes SHLL/SHLR de 2, 8 et 16 bits, avec contrôle du résultat et de T après chaque instruction.
+
+Les deux tests Debug passent. Chaque moteur exécute les six instructions avec T à 0 puis à 1. Les 24 résultats et les 24 lectures de T concordent avec les valeurs attendues. Journal `validation-2.8-shll-shlr.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour ROTCL, ROTCR, SHLL, SHLR et SHAR avec lecture du bit sortant après chaque instruction et les deux valeurs entrantes de T.
+
+Quatre tests Debug réussis sur les deux moteurs, rotations ordinaires incluses. ROTCL et ROTCR injectent T dans le registre et le remplacent par le bit sortant. SHLL, SHLR et SHAR publient également le bit sortant. Journal `validation-2.8-rotations-retenue.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour MUL.L, MULS.W et MULU.W en contrôlant MACL, MACH, T et les deux sources après les produits.
+
+Les deux moteurs passent le nouveau vecteur en Debug. Avec 0x1234FFFE et 3, MACL vaut successivement 0x369EFFFA, 0xFFFFFFFA et 0x0002FFFA. MACH et T conservent leurs valeurs après chaque produit. Les trois cas antérieurs de division et de produits longs passent également. Journal `validation-2.8-produits-entiers.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` avec deux séquences DIV0S/U et trois DIV1, en contrôlant le reste partiel et Q/M/T à chaque étape dans les deux moteurs.
+- [x] Modifier `Sh4.SsaRegisterAllocator.cs` pour synchroniser SR avec le helper natif DIV1 avant sa lecture et sa modification de Q. Rejouer les deux séquences et le quotient complet.
+
+En Debug x64, STC SR lisait Q=0 après le premier DIV1 non signé au lieu de Q=1 en dynarec. La synchronisation ciblée de reg_sr_status avant DIV1 corrige cette lecture. Les cinq tests passent après correction, y compris les restes et Q/M/T des deux séquences. Journaux `validation-2.8-div1-etapes.log` et `validation-2.8-div1-sr.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour BSRF et JSR dont le slot change le registre cible, puis vérifier PR, le retour par RTS et les deux effets des slots.
+
+Deux tests Debug passent. Chaque moteur exécute JSR et BSRF vers PC+12 malgré le changement de cible dans le slot. RTS revient à PC+4 après son propre slot. Journal `validation-2.8-jsr-bsrf.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour BT, BF, BT/S et BF/S, pris et non pris, avec contrôle du chemin exécuté et du bit T après le branchement.
+
+Les seize combinaisons instruction, T initial et moteur passent en Debug. Un compteur distingue les deux chemins et MOVT contrôle si la modification de T immédiatement après le branchement a été exécutée. Journal `validation-2.8-branches-conditionnelles.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour BRA, BRAF, JMP et BSR, avec contrôle du slot, du chemin atteint et de PR, puis rejouer les validations des interruptions et de SLEEP.
+
+Huit tests Debug réussis. Les deux moteurs exécutent les quatre branchements vers la cible attendue et seul BSR remplace PR. Les six tests existants de TRAPA/RTE, IRQ après slot et réveil par Holly passent. Journal `validation-2.8-branches-irq.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour LDC/STC SR avec tous les bits en entrée, SET/CLRS, SET/CLRT, DIV0U et NOP. Vérifier le mot SR complet après chaque opération.
+
+Quatre tests Debug réussis. LDC/STC SR restitue 0x700083F3 après écriture de 0xFFFFFFFF, puis DIV0U laisse 0x700080F2. Les instantanés intermédiaires vérifient les changements de S et T. Le test du post-incrément dans la banque sortante passe également. Journal `validation-2.8-sr-masque.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour les transferts directs et mémoire de SGR et DBR, avec contrôle du contenu RAM et des adresses avant et après lecture.
+
+Les deux tests Debug passent. Les valeurs distinctes de SGR et DBR sont empilées, puis rechargées dans les registres opposés. Les contrôles portent sur les deux mots RAM, les adresses intermédiaires et finales et les copies directes. Journal `validation-2.8-sgr-dbr.log`.
+- [x] Compléter `OperandCacheMaintenanceControlsVisibilityOnTheBus` dans `DreamcastBootTests.CurrentCore.cs` pour OCBWB et OCBP sur ligne propre après écriture par le miroir non caché.
+
+Interpréteur Debug SH4_STRICT_MODE. Après écriture de 0x44 par le miroir non caché, OCBWB conserve la ligne propre contenant 3 et la RAM à 0x44. OCBP invalide la ligne et la lecture suivante retrouve 0x44. Le test existant des lignes sales passe en Debug standard. Journaux `validation-2.8-cache-propre-strict.log` et `validation-2.8-cache-propre.log`.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` pour MOVCA.L sur adresse non cachée en fin de ligne et sur page non traduite. Vérifier la RAM, les registres et les informations de faute.
+
+Quatre tests Debug réussis. MOVCA.L écrit le mot à 0xAC00401C et préserve les voisins. Sur la page non traduite, les deux moteurs signalent EXPEVT 0x60, TEA 0x0040001C et SPC 0xA0000000 avant le marqueur suivant. Les tests TAS.B existants passent également. Journal `validation-2.8-movca.log`.
+- [x] Modifier `DynarecFetchesNewCodeAfterVirtualPageRemap` dans `DreamcastBootTests.CurrentCore.cs` pour charger les deux traductions par LDTLB invité et vérifier la réutilisation puis le remplacement du bloc compilé.
+
+Les deux cas Debug x64 passent, via les tableaux UTLB et via LDTLB. À adresse virtuelle identique, la première traduction réutilise le bloc et donne R0=1. La deuxième exécute un bloc distinct et donne R0=4, avec EXPEVT nul. Journal `validation-2.8-ldtlb-remap.log`.
+- [x] Compléter `FloatingTransfersPreserveWordsAndSelectTheAlternateRegisterBank` dans `DreamcastBootTests.CurrentCore.cs` pour lire les deux mots de XD via FRCHG, puis retrouver FR0 et vérifier FR/SZ après le retour de banque.
+
+Les deux moteurs passent en Debug après déplacement des constantes de la ROM synthétique au-delà des instructions ajoutées. Les deux mots de XD restent distincts, FR0 retrouve 0x3F800000 et FPSCR vaut 0x00140001. Journal `validation-2.8-fmov-banques.log`.
+- [x] Compléter `Sh4FscaUsesTheLowWordOfFpul` dans `DreamcastBootTests.CurrentCore.cs` pour comparer deux FPUL de même angle avec FR et SZ activés et désactivés, puis rejouer le vecteur FTRV/FIPR existant.
+
+Quatre tests Debug réussis. Les deux moteurs donnent sin = -1 et cos = +0 pour 0xABCDC000 et 0x1234C000 dans les quatre combinaisons FR/SZ. FPSCR est préservé. Le vecteur matriciel FTRV suivi de FIPR FV0,FV0 passe également. Le premier paquet TA historique de Chaos 0 reste à comparer. Journal `validation-2.8-geometrie-fr-sz.log`.
+
+### 2.8 — Paquet de référence de Chaos 0
+
+- [x] Reporter dans ce suivi les huit mots des deux traces historiques retrouvées dans la sortie du banc du 29 novembre (appel 7202). Après 2 868 paquets identiques, les deux moteurs exécutent PREF au PC 0x8C03757C vers la Store Queue 0xE0000000. Le premier écart apparaît au mot d’index 2.
+- [x] Ajouter dans les journaux de session Sonic Adventure la capture du paquet sur la version actuelle et comparer ses huit mots à la référence interpréteur.
+
+| Moteur historique | Mots du paquet TA, dans l’ordre |
+| --- | --- |
+| Interpréteur | `808C000E C8800000 200824E4 880D95FC 43AF6937 438A100A 3C108A79 3F800000` |
+| Dynarec avant correction | `808C000E C8800000 2008241B 88054420 43B15F05 43895F05 BB22FBB4 3F800000` |
+- [x] Modifier artifacts/emulation-cadence/Program.cs pour relire LeftY et reconstruire la sauvegarde Sonic Adventure avec les entrées historiques des 7200 appels.
+Reprise de la sauvegarde reconstruite au 7200e appel, en PAL. Les deux moteurs exécutent deux VBlank et 7 999 936 cycles SH-4. Les 3 430 paquets de la Store Queue de l’interpréteur sont intégralement identiques au préfixe du dynarec, adresse et huit mots compris. Le dynarec a soumis 12 257 paquets à cette échéance. Le paquet numéro 2 869 est identique entre moteurs mais diffère de la référence historique. Les trois mots 43AF6937 438A100A 3C108A79 sont absents des deux traces. La sauvegarde reconstruite montre Chaos 0 avant le combat et ne reproduit donc pas encore le paquet historique. Traces conservées dans session/sega/dreamcast/sonic-adventure/logs/ta-7202-{interpreter,dynarec}.log. La sonde de production a été retirée.
+- [x] Reconstituer la sauvegarde du protocole original avec les sources précédant la correction FMOV, puis la relire dans les deux moteurs actuels. Garder la sauvegarde et les entrées dans la session Sonic Adventure.
+Validation sur la sauvegarde du banc original, reconstruite en exécutant le commit 3dbb0a8ec jusqu’à l’appel 7200 (1,82 % de pixels éclairés, empreinte vidéo 101B405E1CFA500A). SHA-256 de states/menu.state : CC9C4A632EF6344186B8AECD6D0E7452DBD42CEDEBFAAE0F934E275E100A191C. Les journaux ta-originalstate-interpreter.log et ta-originalstate-dynarec.log contiennent exactement les huit mots historiques de référence à E0000000, suivis du même sommet E0000020, lui aussi identique aux huit mots historiques. Le rang dans ces traces partielles diffère du rang global historique. Contrôle de fidélité, sans conclusion de cadence.
+FMAC, FSQRT et FSRRA : dix cas réussis dans le journal validation-2.8-fmac-fsrra.log, Debug x64, interpréteur et dynarec. FMAC est exercé par le mot F21E dans FloatingSquareRootAndMultiplyAccumulate. Pour les instructions sans double précision, le résultat sous PR=1 est indéfini selon Renesas (SH-4 Software Manual, §2, FPSCR). Aucune valeur numérique ni exception invitée imposée par ces vecteurs pour ce mode.
+

@@ -53,6 +53,10 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
         {
             FlushAllRegisters(hard: false);
         }
+        else if (opcode.Operation == shop_div1)
+        {
+            FlushRegister(reg_sr_status, hard: true);
+        }
         else if (opcode.Operation == shop_sync_sr)
         {
             FlushRegister(reg_sr_status, hard: true);
