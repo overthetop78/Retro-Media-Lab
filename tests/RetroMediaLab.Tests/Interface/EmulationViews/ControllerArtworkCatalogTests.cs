@@ -59,7 +59,8 @@ public sealed class ControllerArtworkCatalogTests
             var zones = definition.GetType().GetProperty(ZonesPropertyName)?.GetValue(definition) as IEnumerable;
             Assert.NotNull(zones);
             var key = entry.GetType().GetProperty("Key")?.GetValue(entry) as string;
-            if (key is EmulationControllerVisualIds.SonyEyeToy or EmulationControllerVisualIds.SonySingStar or EmulationControllerVisualIds.SonyUsbKeyboard
+            if (key is EmulationControllerVisualIds.DreamcastKeyboard
+                or EmulationControllerVisualIds.SonyEyeToy or EmulationControllerVisualIds.SonySingStar or EmulationControllerVisualIds.SonyUsbKeyboard
                 or EmulationControllerVisualIds.SonySingStarWireless or EmulationControllerVisualIds.SonySocomHeadset
                 or EmulationControllerVisualIds.SonyLogitechVantage or EmulationControllerVisualIds.SonyRockBandMicrophone
                 or EmulationControllerVisualIds.SonyGuitarHeroMicrophone)

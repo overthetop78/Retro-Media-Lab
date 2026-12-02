@@ -529,31 +529,6 @@ public sealed partial class DreamcastBootTests
         Assert.Equal(0u, bus.Read32(interruptStatus) & 7);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void DreamcastFramesFollowTheScanGeneratorAndDrainAica(bool useDynarec)
-    {
-        var boot = new byte[DreamcastMachine.BootRomSize];
-        boot[0] = 0xFE;
-        boot[1] = 0xAF; // BRA back to the reset address.
-        boot[2] = 0x09; // NOP in the delay slot.
-        var machine = new DreamcastMachine(boot);
-        ISh4Bus bus = machine;
-        bus.Write32(0xA05F80DC, 0x03FF03FF);
-        var samples = new short[2048];
-        Assert.InRange(machine.Video.VerticalRefreshRate, 59.8, 60.0);
-
-        int first = machine.ExecuteFrame(samples, useDynarec);
-        Assert.Equal(1u, machine.Video.ScanFieldCount);
-        int second = machine.ExecuteFrame(samples, useDynarec);
-        Assert.Equal(2u, machine.Video.ScanFieldCount);
-        Assert.Equal(0u, machine.Video.VerticalBlankCount);
-        Assert.InRange(first, 736, 737);
-        Assert.InRange(second, 736, 738);
-        Assert.Equal(0, machine.ReadAudio(samples));
-    }
-
     [Fact]
     public void PowerVrRenderBlendsBothTrianglesOfATexturedQuad()
     {

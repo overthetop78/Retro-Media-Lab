@@ -879,6 +879,47 @@ public sealed partial class DreamcastBootTests
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DreamcastFramesFollowTheScanGeneratorAndDrainAica(bool useDynarec)
+    {
+        WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, core =>
+        {
+            Assert.InRange(core.FramesPerSecond, 59.8, 60.0);
+            Assert.True(core.TryDequeueAudio(out _));
+            Assert.False(core.TryDequeueAudio(out _));
+
+            int vblanks = 0;
+            void CountVblank(DreamcastEvent _, nint argument) => vblanks++;
+            DreamcastEvents.Listen(DreamcastEvent.VBlank, CountVblank);
+            try
+            {
+                const int framesToMeasure = 8;
+                const int aicaBlockFrames = 512;
+                int audioFrames = 0;
+                for (int frame = 1; frame <= framesToMeasure; frame++)
+                {
+                    core.RunFrame();
+                    Assert.Equal(frame, vblanks);
+                    Assert.True(core.TryDequeueAudio(out var audio));
+                    Assert.NotNull(audio);
+                    Assert.True(audio.FrameCount > 0);
+                    Assert.Equal(0, audio.FrameCount % aicaBlockFrames);
+                    audioFrames += audio.FrameCount;
+                    Assert.False(core.TryDequeueAudio(out _));
+                }
+                // AICA publishes complete blocks. The two endpoints may have different pending samples.
+                double expected = framesToMeasure * core.SampleRate / core.FramesPerSecond;
+                Assert.InRange(Math.Abs(audioFrames - expected), 0, aicaBlockFrames);
+            }
+            finally
+            {
+                DreamcastEvents.Unlisten(DreamcastEvent.VBlank, CountVblank);
+            }
+        });
+    }
+
     [Fact]
     public void PowerVrScanClockAndInterlaceUpdateTheFrameRate()
     {

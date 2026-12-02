@@ -181,7 +181,9 @@ internal sealed class MachineVideoPresenter : IDisposable
         RequestCurrentFrame();
     }
 
-    internal void SetRenderer(EmulationVideoRenderer renderer)
+    internal void SetRenderer(EmulationVideoRenderer renderer) => SetRenderer(renderer, null);
+
+    private void SetRenderer(EmulationVideoRenderer renderer, VideoFrame? fallback)
     {
         if (_surface.Renderer == renderer) return;
         var replacement = CreateSurface(renderer);
@@ -193,7 +195,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             lock (_surfaceGate)
             {
                 previous = _surface;
-                lastFrame = _machine.Video.LatestFrame;
+                lastFrame = _machine.Video.LatestFrame ?? fallback;
                 lastFrame ??= previous switch
                 {
                     VeldridVideoSurface veldrid => veldrid.ReadSnapshotSource(),
@@ -682,8 +684,7 @@ internal sealed class MachineVideoPresenter : IDisposable
     private void FallbackAfterGpuFailure(VideoFrame frame)
     {
         if (_disposed) return;
-        SetRenderer(EmulationVideoRenderer.Wpf);
-        QueueFrame(_machine.Video.LatestFrame ?? frame);
+        SetRenderer(EmulationVideoRenderer.Wpf, frame);
     }
 
     private void FrameCompleted(VideoFrame frame)
