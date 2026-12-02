@@ -45,7 +45,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
     internal void BeginOperation(Sh4ShilOpcode opcode, int index)
     {
         _operationIndex = index;
-        if (opcode.Operation == shop_ifb)
+        if (opcode.Operation is shop_ifb or shop_guard_sr)
         {
             FlushAllRegisters(hard: true);
         }
@@ -292,7 +292,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
         for (int i = _operationIndex + 1; i < _block.Opcodes.Count; i++)
         {
             var opcode = _block.Opcodes[i];
-            if (opcode.Operation == shop_ifb || (mmu.Enabled && opcode.Operation is shop_readm or shop_writem or shop_pref))
+            if ((opcode.Operation is shop_ifb or shop_guard_sr) || (mmu.Enabled && opcode.Operation is shop_readm or shop_writem or shop_pref))
                 return true;
             if (opcode.Operation == shop_sync_sr && (register == reg_sr_status
                     || register is >= reg_r0 and <= reg_r7 or >= reg_r0_Bank and <= reg_r7_Bank))

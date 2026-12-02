@@ -1032,3 +1032,19 @@ Le désassemblage JIT, compilé sans tiering pour examiner MinOpts et FullOpts, 
 
 En Debug, les trois scénarios de RTE passent dans les deux moteurs SH‑4. Le slot incrémente R0 dans la banque restaurée et préserve celui du gestionnaire. Avec la MMU active, l’instruction du slot est lue en zone superviseur et charge la valeur de la page utilisateur. Avec une IRQ Holly pendante, le slot s’exécute avant l’IRQ, qui sauvegarde le PC cible de `RTE` dans SPC. Les journaux `sh4-rte-restored-bank.log`, `sh4-rte-user-data.log` et `sh4-rte-pending-interrupt.log` sont dans `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs`.
 
+#### Point 2.5 — Coût de la garde FPU
+
+Taxi 2, `taxi2-early-race-pal.state` à 50 Hz, Debug, dynarecs SH‑4 et ARM7, Direct3D 11 WPF synchrone sans OIT. Le même binaire a exécuté quatre passages. A omettait uniquement l’émission de la garde FD, B l’activait. La sonde a ensuite été retirée et le banc normal reconstruit.
+
+| Passage | FPS min. / moy. / max. |
+| --- | ---: |
+| A1 | 29,98 / 31,84 / 32,45 |
+| B1 | 26,78 / 31,01 / 33,23 |
+| B2 | 29,89 / 31,52 / 32,36 |
+| A2 | 28,90 / 30,94 / 32,41 |
+
+Chaque passage compte 200 appels, 200 VBlank, 200 images CPU, 799 999 872 cycles SH‑4 et 176 640 trames audio. Les moyennes B se situent dans l’intervalle entre A1 et A2. Cet essai ne met pas en évidence de coût net. Les journaux `sh4-fd-measure-*.log` sont dans le dossier du jeu.
+
+Le projet de vérification x86 compile et le test d’architecture confirme un processus x86. SegaEmu s’arrête dans `Sh4WindowsFaultHandler.InstallForEmbeddedMachine()` avant l’exécution du dynarec. Le journal est `sh4-slot-x86-rebuild.log`. Les résultats fonctionnels x64 figurent dans `sh4-illegal-delay-slot.log`, `sh4-fd-guard.log` et `sh4-slot-privilege.log`.
+
+Le banc isolé a compilé et démarré sous le runtime .NET x86. Il a atteint l’initialisation mémoire dans Chips, qui appelle le fournisseur de flash Dreamcast avant de lancer le SH-4. Le banc doit fournir ce contrat hôte pour exécuter les deux cas de slot. Le projet temporaire a été supprimé.

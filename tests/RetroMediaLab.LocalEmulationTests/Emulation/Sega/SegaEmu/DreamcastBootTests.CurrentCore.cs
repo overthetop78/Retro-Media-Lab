@@ -14,6 +14,115 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 public sealed partial class DreamcastBootTests
 {
     [Theory]
+    [InlineData(false, 0x8D01, 0x8B01)]
+    [InlineData(true, 0x8D01, 0x8B01)]
+    [InlineData(false, 0x8F01, 0xFFFD)]
+    [InlineData(true, 0x8F01, 0xFFFD)]
+    [InlineData(false, 0xB006, 0xFFFF)]
+    [InlineData(true, 0xB006, 0xFFFF)]
+    [InlineData(false, 0xA006, 0xD001)]
+    [InlineData(true, 0xA006, 0xD001)]
+    public void Sh4IllegalDelaySlotSavesGuestState(bool useDynarec, ushort branch, ushort slot)
+    {
+        const uint entry = 0xA0000000;
+        const uint stack = 0xAC003000;
+        const uint status = 0x600000F0;
+        WithSyntheticBoot([branch, slot, 0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(0x1A0u, cpu.ReadMemory32(0xFF000024));
+            Assert.Equal(entry, cpu.Spc);
+            Assert.Equal(status | (branch == 0x8F01 ? 1u : 0u), cpu.Ssr);
+            Assert.Equal(stack, cpu.Sgr);
+            Assert.Equal(entry + 0x100, cpu.ProgramCounter);
+            Assert.Equal(branch == 0xB006 ? entry + 4 : 0u, cpu.ProcedureRegister);
+        }, rom =>
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100), 0xAFFE);
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0009);
+        }, beforeFrame: () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.SetBootStatus(status, branch == 0x8F01, 0x00040001);
+            cpu.Vbr = entry;
+            cpu.Registers[15] = stack;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Sh4DisabledFpuSavesTheFaultingPcAndPreservesEarlierEffects(bool useDynarec, bool delaySlot)
+    {
+        const uint entry = 0xA0000000;
+        WithSyntheticBoot([delaySlot ? (ushort)0xB006 : (ushort)0xE82A, 0xF08D], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(delaySlot ? 0x820u : 0x800u, cpu.ReadMemory32(0xFF000024));
+            Assert.Equal(delaySlot ? entry : entry + 2, cpu.Spc);
+            Assert.Equal(entry + 0x100, cpu.ProgramCounter);
+            if (delaySlot)
+                Assert.Equal(entry + 4, cpu.ProcedureRegister);
+            else
+                Assert.Equal(42u, cpu.Registers[8]);
+        }, rom =>
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100), 0xAFFE);
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0009);
+        }, beforeFrame: () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.SetBootStatus(0x600080F0, false, 0x00040001);
+            cpu.Vbr = entry;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    public void Sh4DelaySlotChecksPrivilegeButAllowsGbr(bool useDynarec, bool supervisor, bool gbr)
+    {
+        const uint entry = 0x0C001000;
+        const uint vectorBase = 0xA0000000;
+        uint status = supervisor ? 0x400000F0u : 0x000000F0u;
+        WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            if (supervisor || gbr)
+            {
+                Assert.Equal(entry + 4, cpu.ProgramCounter);
+                Assert.Equal(gbr ? 0x12345678u : status, cpu.Registers[8]);
+                return;
+            }
+            Assert.Equal(0x1A0u, cpu.ReadMemory32(0xFF000024));
+            Assert.Equal(vectorBase + 0x100, cpu.ProgramCounter);
+            Assert.Equal(entry, cpu.Spc);
+            Assert.Equal(0u, cpu.Registers[8]);
+        }, rom =>
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100), 0xAFFE);
+            BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0009);
+        }, beforeFrame: () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.WriteMemory16(entry, 0xA000);
+            cpu.WriteMemory16(entry + 2, gbr ? (ushort)0x0812 : (ushort)0x0802);
+            cpu.WriteMemory16(entry + 4, 0xAFFE);
+            cpu.WriteMemory16(entry + 6, 0x0009);
+            cpu.Gbr = 0x12345678;
+            cpu.Vbr = vectorBase;
+            cpu.SetBootStatus(status, false, 0x00040001);
+            cpu.ProgramCounter = entry;
+        });
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ReturnFromExceptionDeliversPendingInterruptAfterItsSlot(bool useDynarec)

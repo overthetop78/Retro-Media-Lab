@@ -517,7 +517,6 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
     internal nuint GetCodeByVirtualAddress(uint address) => _blocks.GetCodeByVirtualAddress(address);
     internal ushort ReadInstruction16(uint pc) => _addressSpace.ReadGuestInstruction(pc);
     internal void RaiseReadAddressError(uint pc) => Context.RaiseException(pc, Sh4ExceptionEvent.AddressErrorRead);
-    internal void RaiseFpuDisabled(uint pc) => Context.RaiseException(pc, Sh4ExceptionEvent.FpuDisabled);
     internal string Disassemble(uint pc, ushort opcode) => OpcodeTable[opcode].Disassemble(pc, opcode, Context);
     internal string GetWritableDataPath(string name) => Sh4Platform.GetWritableDataPath(name);
 }

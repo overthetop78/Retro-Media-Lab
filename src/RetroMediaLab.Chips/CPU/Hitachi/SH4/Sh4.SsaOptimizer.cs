@@ -369,7 +369,7 @@ internal sealed partial class Sh4SsaOptimizer
             var opcode = _block.Opcodes[index];
             var operation = opcode.Operation;
             bool dead = false;
-            if (operation == shop_ifb || (Driver.Mmu.Enabled && operation is shop_readm or shop_writem))
+            if ((operation is shop_ifb or shop_guard_sr) || (Driver.Mmu.Enabled && operation is shop_readm or shop_writem))
             {
                 Array.Fill(lastVersions, uint.MaxValue);
                 continue;
@@ -525,7 +525,7 @@ internal sealed partial class Sh4SsaOptimizer
                     definition = i;
 
                 if (redefinition == -1 && (DefinesHigherVersion(opcode.Destination, alias)
-                    || DefinesHigherVersion(opcode.Destination2, alias) || opcode.Operation == shop_ifb))
+                    || DefinesHigherVersion(opcode.Destination2, alias) || opcode.Operation is shop_ifb or shop_guard_sr))
                     redefinition = i;
 
                 var operand = UsesRegisterValue(opcode.Source1, value) ? opcode.Source1

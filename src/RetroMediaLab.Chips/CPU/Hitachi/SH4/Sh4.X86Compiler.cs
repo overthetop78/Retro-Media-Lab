@@ -106,21 +106,6 @@ internal sealed unsafe partial class Sh4X86Compiler
         Unwinder.Start(PositionAddress);
         RecordInheritedProlog();
         CheckBlock(forceChecks, block);
-        if (MmuEnabled && block.HasFpuOperation)
-        {
-            MoveFromMemory(Rax, StatusAddress);
-            Emitter.Append([0xA9]);
-            AppendDword(0x8000);
-            int fpuEnabled = ReserveShortJump(X64Condition.Zero);
-            EmitPushImmediate((uint)Sh4ExceptionEvent.FpuDisabled);
-            EmitPushImmediate(block.VirtualAddress);
-            CallAbsolute((nuint)(delegate* unmanaged[Cdecl]<uint, uint, void>)&RaiseException);
-            RegisterImmediate(X64Arithmetic.Add, 8, Rsp, Dword);
-            MoveFromMemory(Rcx, PcAddress);
-            JumpAbsolute(_noUpdate);
-            Bind(fpuEnabled);
-        }
-
         MoveFromMemory(Rax, CycleCounterAddress);
         Emitter.Test(Rax, Rax, Dword);
         int noUpdate = ReserveShortJump(X64Condition.Greater);

@@ -927,18 +927,24 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                         UpdateBlockCycles(block, opcode);
 
                         var descriptor = driver.OpcodeTable[opcode];
-                        if (!block.HasFpuOperation && descriptor.IsFloatingPoint)
+                        if (_state.Cpu.IsDelaySlot && descriptor.IsAlwaysIllegalInDelaySlot(opcode))
                         {
-                            if (driver.Context.StatusRegister.Fd)
-                            {
-                                driver.RaiseFpuDisabled(driver.Context.ProgramCounter);
-                                return false;
-                            }
-                            block.HasFpuOperation = true;
+                            Decode_illegalOp(opcode);
+                            _state.Cpu.ProgramCounter += 2;
+                            break;
                         }
 
-                        if (_state.Cpu.IsDelaySlot && descriptor.SetsPc)
-                            throw new InvalidOperationException("Fatal: SH4 branch instruction in delay slot");
+                        if (_state.Cpu.IsDelaySlot && Sh4OpcodeDescriptor.IsPrivilegedOpcode(opcode))
+                            Emit(shop_guard_sr, default, Imm(pc - 2), Imm((uint)Sh4ExceptionEvent.SlotIllegalInstruction), source3: Imm(0x40000000));
+
+                        if (descriptor.IsFloatingPoint && (!block.HasFpuOperation || _state.Cpu.IsDelaySlot))
+                        {
+                            uint resume = _state.Cpu.IsDelaySlot ? pc - 2 : pc;
+                            var exception = _state.Cpu.IsDelaySlot
+                                ? Sh4ExceptionEvent.SlotFpuDisabled : Sh4ExceptionEvent.FpuDisabled;
+                            Emit(shop_guard_sr, default, Imm(resume), Imm((uint)exception), source3: Imm(0x8000));
+                            block.HasFpuOperation = true;
+                        }
 
                         if (descriptor.RecompilerOpcode is not { } decode)
                         {

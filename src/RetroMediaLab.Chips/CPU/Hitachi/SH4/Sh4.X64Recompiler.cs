@@ -85,18 +85,6 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         _currentOperation = -1;
         CheckBlock(forceChecks, block);
         Emitter.AllocateStack(StackAlignment);
-        int exitBlock = -1;
-        if (Context.Mmu.Enabled && block.HasFpuOperation)
-        {
-            Address(Rax, Context.NativeAddress + Sh4ContextLayout.SrStatus);
-            Emitter.TestMemoryImmediate(0x8000, Rax, 0, Dword);
-            int enabled = Emitter.ReserveShortJump(X64Condition.Zero);
-            Move(CallRegisters[0], block.VirtualAddress);
-            Move(CallRegisters[1], (uint)Sh4ExceptionEvent.FpuDisabled);
-            GenerateCall(Sh4Interrupts.RaiseExceptionEntry);
-            exitBlock = Emitter.ReserveJump();
-            Emitter.PatchShortJump(enabled, Emitter.Position);
-        }
         Emitter.BinaryMemoryImmediate(X64Arithmetic.Subtract, unchecked((int)block.GuestCycles), R15, (int)Sh4ContextLayout.CycleCounter, Dword);
         _allocator.Allocate(block);
         for (_currentOperation = 0; _currentOperation < block.Opcodes.Count; _currentOperation++)
@@ -105,6 +93,20 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
             _allocator.BeginOperation(op, _currentOperation);
             switch (op.Operation)
             {
+                case shop_guard_sr:
+                {
+                    Address(Rax, Context.NativeAddress + Sh4ContextLayout.SrStatus);
+                    Emitter.TestMemoryImmediate(unchecked((int)op.Source3.Immediate), Rax, 0, Dword);
+                    int enabled = Emitter.ReserveJump(op.Source2.Immediate == (uint)Sh4ExceptionEvent.SlotIllegalInstruction
+                        ? X64Condition.NotZero : X64Condition.Zero);
+                    Move(CallRegisters[0], op.Source1.Immediate);
+                    Move(CallRegisters[1], op.Source2.Immediate);
+                    GenerateCall(Sh4Interrupts.RaiseExceptionEntry);
+                    Emitter.ReleaseStack(StackAlignment);
+                    Emitter.Return();
+                    Emitter.PatchJump(enabled, Emitter.Position);
+                    break;
+                }
                 case shop_ifb:
                 {
                     if (Context.Mmu.Enabled)
@@ -339,8 +341,6 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                 Sh4HostRuntime.Die("Invalid block end type");
                 break;
         }
-        if (exitBlock >= 0)
-            Emitter.PatchJump(exitBlock, Emitter.Position);
         Emitter.ReleaseStack(StackAlignment);
         Emitter.Return();
         Ready();

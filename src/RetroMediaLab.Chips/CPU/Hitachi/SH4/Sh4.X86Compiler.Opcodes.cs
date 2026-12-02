@@ -468,6 +468,26 @@ internal sealed unsafe partial class Sh4X86Compiler
                 break;
 
 #if !CANONICAL_TEST
+            case shop_illegal:
+            {
+                bool delaySlot = opcode.Source2.Immediate != 0;
+                uint pc = opcode.Source1.Immediate;
+                EmitGuestException(delaySlot ? unchecked(pc - 2) : pc,
+                    delaySlot ? Sh4ExceptionEvent.SlotIllegalInstruction : Sh4ExceptionEvent.IllegalInstruction);
+                break;
+            }
+
+            case shop_guard_sr:
+            {
+                MoveFromMemory(Rax, StatusAddress);
+                Emitter.Append([0xA9]);
+                AppendDword(opcode.Source3.Immediate);
+                int enabled = ReserveShortJump(opcode.Source2.Immediate == (uint)Sh4ExceptionEvent.SlotIllegalInstruction
+                    ? X64Condition.NotZero : X64Condition.Zero);
+                EmitGuestException(opcode.Source1.Immediate, (Sh4ExceptionEvent)opcode.Source2.Immediate);
+                Bind(enabled);
+                break;
+            }
             case shop_sync_sr:
                 GenerateCdeclCall(Sh4Context.UpdateSrEntry);
                 break;
@@ -612,6 +632,16 @@ internal sealed unsafe partial class Sh4X86Compiler
     {
         Emitter.Append([prefix, 0x0f]);
         EmitAbsoluteInteger(opcode, register, address);
+    }
+
+    private void EmitGuestException(uint pc, Sh4ExceptionEvent exception)
+    {
+        EmitPushImmediate((uint)exception);
+        EmitPushImmediate(pc);
+        CallAbsolute((nuint)(delegate* unmanaged[Cdecl]<uint, uint, void>)&RaiseException);
+        RegisterImmediate(X64Arithmetic.Add, 8, Rsp, Dword);
+        MoveFromMemory(Rcx, PcAddress);
+        JumpAbsolute(_noUpdate);
     }
 
     private void StoreAbsoluteImmediate(nuint address, uint value)

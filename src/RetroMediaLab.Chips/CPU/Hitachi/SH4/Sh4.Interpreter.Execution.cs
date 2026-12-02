@@ -145,7 +145,11 @@ internal partial class Sh4Interpreter
     {
         try
         {
-            ExecuteOpcode(ReadNextOpcode());
+            ushort opcode = ReadNextOpcode();
+            if (OpcodeTable[opcode].IsAlwaysIllegalInDelaySlot(opcode)
+                || (!Context.StatusRegister.MD && Sh4OpcodeDescriptor.IsPrivilegedOpcode(opcode)))
+                throw new Sh4InstructionException(Context.ProgramCounter - 2, Sh4ExceptionEvent.IllegalInstruction);
+            ExecuteOpcode(opcode);
         }
         catch (Sh4InstructionException exception)
         {
