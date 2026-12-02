@@ -13,6 +13,8 @@ internal sealed partial class Sh4Cycles
         true, false, true, false, true, false, true, false, true,
         false, false, false, false, false, false, false, false, false,
     ];
+
+    internal static bool IsMemoryExecutionType(byte executionType) => IsMemoryOperation[executionType];
 #endif
 
     internal int CountCycles(ushort op) => CountCycles(_context.OpcodeTable[op]);
@@ -21,7 +23,7 @@ internal sealed partial class Sh4Cycles
     {
         int cycles = 0;
 #if !SH4_STRICT_MODE
-        if (IsMemoryOperation[opcode.ExecutionType])
+        if (opcode.IsMemoryOperation)
         {
             if (++_memoryOperations < 4)
                 cycles = _context.Mmu.Enabled ? 5 : 2;

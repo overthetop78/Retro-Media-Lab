@@ -7,6 +7,33 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 public sealed class DreamcastMemoryTests
 {
     [Fact]
+    public void Sh4OpcodeCyclePenaltiesFollowMmuAndExecutionUnitTransitions()
+    {
+        const ushort load = 0x6002;
+        const ushort nop = 0x0009;
+        const ushort div0u = 0x0019;
+        const ushort sleep = 0x001B;
+        var context = new Sh4AddressSpace().RecompilerContext;
+        var enabled = typeof(Sh4Mmu).GetProperty(nameof(Sh4Mmu.Enabled),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var cycles = new Sh4Cycles();
+        cycles.Initialize(context);
+
+        int[] penalties = new int[5];
+        bool[] mmuStates = [false, true, false, true, false];
+        for (int i = 0; i < penalties.Length; i++)
+        {
+            enabled.SetValue(context.Mmu, mmuStates[i]);
+            penalties[i] = cycles.CountCycles(load);
+        }
+        Assert.Equal(new[] { 3, 6, 3, 1, 1 }, penalties);
+
+        cycles.Reset();
+        ushort[] sequence = [nop, div0u, div0u, sleep, nop, nop, sleep];
+        Assert.Equal(new[] { 1, 0, 1, 4, 1, 0, 4 }, sequence.Select(cycles.CountCycles));
+    }
+
+    [Fact]
     public void Sh4FloatingPointDefaultsAreAppliedIndependentlyOnEachThread()
     {
         if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)

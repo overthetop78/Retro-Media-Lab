@@ -1015,3 +1015,16 @@ Taxi 2, état `taxi2-early-race-pal.state` à 50 Hz, Debug interpréteur SH‑4,
 
 Le SHA-256 de Chips est identique entre A1 et A2, et entre B1 et B2. Le cache applicatif initial est identique dans les quatre passages. Chaque passage fournit 48 VBlank, 48 images CPU, 192 000 256 cycles SH‑4 et 41 984 trames audio. Le contenu audio et vidéo n’a pas été comparé bit à bit dans cet essai. La dispersion de A dépasse le gain de B face à A1. Les fichiers de la variante ont été restaurés et le dispatch par délégué reste en place. Journaux `sh4-dispatch-A1.log`, `sh4-dispatch-B1.log`, `sh4-dispatch-B2.log` et `sh4-dispatch-A2.log` dans `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs`.
 
+#### Point 2.3 — Classification des accès mémoire SH‑4
+
+Taxi 2 à 50 Hz, interpréteur SH‑4, dynarec ARM7, Direct3D 11 WPF synchrone. A lit la table de classification pour chaque opcode. B lit le booléen calculé à la création du descripteur. Chaque passage mesure 48 appels après 24 appels de chauffe.
+
+| Build | A1 | B1 | B2 | A2 |
+| --- | ---: | ---: | ---: | ---: |
+| Debug, FPS moyens | 6,22 | 6,19 | 6,49 | 6,35 |
+| DebugOptimized, FPS moyens | 43,17 | 43,61 | 41,76 | 39,68 |
+
+Les huit passages comptent chacun 48 VBlank, 48 images CPU, 192 000 256 cycles SH‑4 et 41 984 trames audio. Les variations restent dans la dispersion de ces passages. Le test autonome valide cinq lectures avec bascules de la MMU et les transitions MT, EX et CO. Le test temporaire en pas à pas valide la lecture du slot, le PC cible et un débit de 24 cycles. Le PCM et les pixels n’ont pas été comparés bit à bit dans cette série. Les journaux `sh4-cycles-*.log`, `sh4-cycle-transitions.log` et `sh4-cycle-delay-slot.log` sont dans le même dossier que les mesures de 2.2.
+
+Le désassemblage JIT, compilé sans tiering pour examiner MinOpts et FullOpts, confirme que `CountCycles()` passe de 387 à 339 octets en Debug et de 195 à 138 octets en DebugOptimized. La taille de `Run()` reste respectivement de 1 103 et 715 octets. Les quatre fichiers `sh4-cycles-jit-*.txt` sont dans le dossier des journaux. Le changement de 2.3 est conservé après les contrôles fonctionnels. Aucun gain de FPS reproductible n’est établi.
+

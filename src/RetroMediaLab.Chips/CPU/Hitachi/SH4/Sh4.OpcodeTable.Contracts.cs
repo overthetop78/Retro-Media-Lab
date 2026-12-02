@@ -113,9 +113,23 @@ internal sealed class Sh4OpcodeDescriptor(
     internal byte LatencyCycles { get; } = latencyCycles;
     internal readonly Sh4ExecutionUnit Unit = unit;
     internal readonly byte ExecutionType = executionType;
+#if !SH4_STRICT_MODE
+    internal readonly bool IsMemoryOperation = Sh4Cycles.IsMemoryExecutionType(executionType);
+#endif
     internal ulong Decode { get; } = decode;
 
     internal bool SetsPc => (flags & Sh4OpcodeFlags.WritesPC) != 0;
+    internal bool IsAlwaysIllegalInDelaySlot(ushort opcode) => (SetsPc && opcode != 0x001B)
+        || (opcode & 0xF000) == 0xD000
+        || (opcode & 0xF000) == 0x9000
+        || (opcode & 0xFF00) == 0xC700
+        || opcode is 0xFFFD or 0xFFFF;
+    internal static bool IsPrivilegedOpcode(ushort opcode) => opcode is 0x001B or 0x002B or 0x0038
+        || (opcode & 0xF0FF) is 0x0002 or 0x0022 or 0x0032 or 0x0042 or 0x003A or 0x00FA
+            or 0x4003 or 0x4023 or 0x4033 or 0x4043 or 0x4032 or 0x40F2
+            or 0x4007 or 0x4027 or 0x4037 or 0x4047 or 0x4036 or 0x40F6
+            or 0x400E or 0x402E or 0x403E or 0x404E or 0x403A or 0x40FA
+        || (opcode & 0xF08F) is 0x0082 or 0x4083 or 0x4087 or 0x408E;
     internal bool NeedPc => (flags & Sh4OpcodeFlags.ReadsPC) != 0;
     internal bool SetsSr => (flags & Sh4OpcodeFlags.WritesSR) != 0;
     internal bool SetsFpscr => (flags & Sh4OpcodeFlags.WritesFPSCR) != 0;
