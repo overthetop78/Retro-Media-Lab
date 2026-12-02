@@ -30,6 +30,8 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         Emitter.BinaryLoad(X64Arithmetic.Compare, R10, Sh4Mmu.RecentAddressOffset, R8, Dword);
         int differentPage = Emitter.ReserveShortJump(X64Condition.NotZero);
         Emitter.Load(R11, sizeof(uint), Rdx, Dword);
+        Emitter.TestImmediate(0x100, Rdx, Dword);
+        int invalidEntry = Emitter.ReserveShortJump(X64Condition.Zero);
         Emitter.TestImmediate(2, Rdx, Dword);
         int shared = Emitter.ReserveShortJump(X64Condition.NotZero);
         Address(R9, Context.Mmu.PageTableEntryHighPointer);
@@ -47,6 +49,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         Emitter.PatchShortJump(noRecentEntry, Emitter.Position);
         Emitter.PatchShortJump(differentPage, Emitter.Position);
         Emitter.PatchShortJump(differentAsid, Emitter.Position);
+        Emitter.PatchShortJump(invalidEntry, Emitter.Position);
     }
 #endif
 

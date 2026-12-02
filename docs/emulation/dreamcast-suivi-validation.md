@@ -367,6 +367,17 @@ Désassemblage x64 du point 3.1 puis du 3.2 sur ces vecteurs, compilation par ni
 Taxi 2 PAL à 50 Hz, DebugOptimized, 24 appels de chauffe puis 96 mesurés. FPS min/moy/max : A1 28,83/29,15/29,40 ; B1 29,60/31,13/31,94 ; B2 26,72/28,68/30,24 ; A2 26,91/28,19/29,43. A est le dispatch du 3.1, B ajoute uniquement l’extraction des décalages. Les quatre passages ont produit les mêmes empreintes PCM et PNG, 96 publications, 384 000 064 cycles et 84 480 trames audio. Les moyennes par paire progressent de 6,8 % et de 1,7 %. La baisse de taille est établie ; le gain de débit isolé reste incertain.
 Contrôle complémentaire du bus sur deux copies de diagnostic. Les huit entrées de lecture et écriture ARM7 déclenchent une exception dès le premier accès. Les 10 080 vecteurs aboutissent sur les deux versions avec la même empreinte. La séquence bus de ces instructions arithmétiques à opcode injecté est vide dans les deux cas. Journal validation-3.2-bus.log.
 
+### 4.1 — Validité des traductions rapides
+
+Validation après réutilisation des nœuds : quatre tests FastTlb réussis et quatre essais de traduction et remappage sur machine complète réussis en Debug. Le scénario de 65 538 remplacements conserve un seul emplacement alloué. FastMmuTranslatesInstructionsAndData vérifie ensuite le rejet du fetch, de la lecture et de l’écriture après invalidation, dans les deux moteurs. Les quatre essais complets passent, journal artifacts/emulation-cadence/mmu-4.1-invalid.log. Le test utilise la surcharge TranslateData avec paramètre booléen explicite pour éviter une résolution ambiguë par réflexion.
+
+- [x] Modifier Sh4.FastMmu.cs pour retirer les identités ancienne et nouvelle lors de la synchronisation UTLB, rejeter V=0 et effacer les plages natives concernées.
+- [x] Modifier Sh4.X64Recompiler.MainLoop.cs pour vérifier V avant utilisation de la traduction récente.
+- [x] Modifier Sh4.MmuCore.cs pour purger les traductions dérivées à la désérialisation rapide.
+- [x] Ajouter dans DreamcastMemoryTests.cs les contrôles du remplacement, des plages natives de 64 Kio et de la restauration. Les trois tests FastTlb passent en Debug. Journal artifacts/emulation-cadence/mmu-4.1-tests.log.
+- [x] Vérifier le scénario existant DynarecFetchesNewCodeAfterVirtualPageRemap dans DreamcastBootTests.CurrentCore.cs avec les corrections 4.1. Les variantes LDTLB et registres mémoire exécutent MOV #4 après remappage, après avoir exécuté MOV #1 et retrouvé le même bloc physique initial. FastMmuTranslatesInstructionsAndData passe aussi dans les deux moteurs. Quatre essais Debug réussis après le raccordement du résolveur WinCE, journal artifacts/emulation-cadence/mmu-4.1-machine.log.
+- [x] Modifier Sh4.FastMmu.cs pour réutiliser les nœuds retirés afin que les réécritures répétées d’une même case UTLB ne consomment pas la capacité du cache. Ajouter dans DreamcastMemoryTests.cs un contrôle dépassant 65 536 synchronisations de cette même case.
+
 ### 3.3 — Frontière ARM7/AICA
 
 - [x] Ajouter dans DreamcastMemoryTests.cs un scénario avec fetch en RAM, condition fausse, report du budget et FIQ de part et d’autre de l’échéance.

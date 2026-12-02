@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -8,6 +9,108 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    [Fact]
+    public void FastTlbRepeatedReplacementReusesCacheStorage()
+    {
+        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+            .CreateDelegate<Func<int, bool>>(mmu);
+        var find = typeof(Sh4Mmu).GetMethod("FindEntry", flags)!
+            .CreateDelegate<Func<uint, int>>(mmu);
+        for (int i = 0; i < 65538; i++)
+        {
+            uint page = (i & 1) == 0 ? 0x10000u : 0x30000u;
+            mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = page, Data = 0x0C001110 };
+            synchronize(0);
+            Assert.True(find(page) >= 0);
+            Assert.Equal(-1, find(page ^ 0x20000u));
+        }
+        Assert.Equal(1, (int)typeof(Sh4Mmu).GetField("_fullTableSize", flags)!.GetValue(mmu)!);
+    }
+
+    [Fact]
+    public void FastTlbRestoreDiscardsDerivedTranslations()
+    {
+        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+            .CreateDelegate<Func<int, bool>>(mmu);
+        var find = typeof(Sh4Mmu).GetMethod("FindEntry", flags)!
+            .CreateDelegate<Func<uint, int>>(mmu);
+        var pages = (uint[])typeof(Sh4Mmu).GetField("_addressLookupTable", flags)!.GetValue(mmu)!;
+        mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x10000, Data = 0x0C001110 };
+        synchronize(0);
+        using var state = new MemoryStream();
+        using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, leaveOpen: true))
+            mmu.Serialize(writer);
+        mmu.UnifiedTlb[0].Address = 0x30000;
+        synchronize(0);
+        pages[0x30] = 0x0C001000;
+        state.Position = 0;
+        using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, leaveOpen: true))
+            mmu.Deserialize(reader, 856);
+        Assert.Equal(state.Length, state.Position);
+        Assert.Equal(0x10000u, mmu.UnifiedTlb[0].Address);
+        Assert.Equal(-1, find(0x30000));
+        Assert.Equal(0u, pages[0x30]);
+        synchronize(0);
+        Assert.True(find(0x10000) >= 0);
+    }
+
+    [Fact]
+    public void FastTlbReplacementClearsBothNativeRangesAndPreservesNeighbor()
+    {
+        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+            .CreateDelegate<Func<int, bool>>(mmu);
+        var pages = (uint[])typeof(Sh4Mmu).GetField("_addressLookupTable", flags)!.GetValue(mmu)!;
+        mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x10000, Data = 0x0C000180 };
+        synchronize(0);
+        Array.Fill(pages, 0x0C000000u, 0x10, 0x31);
+        mmu.UnifiedTlb[0].Address = 0x30000;
+        synchronize(0);
+        Assert.All(pages[0x10..0x20], value => Assert.Equal(0u, value));
+        Assert.All(pages[0x30..0x40], value => Assert.Equal(0u, value));
+        Assert.Equal(0x0C000000u, pages[0x40]);
+        Array.Fill(pages, 0x0C000000u, 0x30, 0x10);
+        mmu.UnifiedTlb[0].Data &= ~0x100u;
+        synchronize(0);
+        Assert.All(pages[0x30..0x40], value => Assert.Equal(0u, value));
+        Assert.Equal(0x0C000000u, pages[0x40]);
+    }
+
+    [Fact]
+    public void FastTlbReplacementRemovesOldIdentityAndRejectsInvalidEntries()
+    {
+        var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+            .CreateDelegate<Func<int, bool>>(mmu);
+        var find = typeof(Sh4Mmu).GetMethod("FindEntry", flags)!
+            .CreateDelegate<Func<uint, int>>(mmu);
+        mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x10000, Data = 0x0C001110 };
+        mmu.UnifiedTlb[1] = new Sh4TlbEntry { Address = 0x20000, Data = 0x0C002110 };
+        synchronize(0);
+        synchronize(1);
+        Assert.True(find(0x10000) >= 0);
+        Assert.True(find(0x20000) >= 0);
+        mmu.UnifiedTlb[0].Address = 0x30000;
+        synchronize(0);
+        Assert.Equal(-1, find(0x10000));
+        Assert.True(find(0x30000) >= 0);
+        Assert.True(find(0x20000) >= 0);
+        mmu.UnifiedTlb[0].Data &= ~0x100u;
+        synchronize(0);
+        Assert.Equal(-1, find(0x30000));
+        Assert.True(find(0x20000) >= 0);
+    }
+
     [Fact]
     public unsafe void Arm7PendingFiqIsTakenOnlyWhenTheNextFetchIsDue()
     {

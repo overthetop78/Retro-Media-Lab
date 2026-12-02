@@ -1386,6 +1386,23 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(0u, cpu.ReadMemory32(0xFF000024));
             Assert.Equal(virtualPage + 6, cpu.ProgramCounter);
             Assert.Equal(0u, cpu.ReadMemory32(uncachedRam));
+            cpu.WriteMemory32(0xF6000000, virtualPage);
+            cpu.WriteMemory32(0xF7000000, physicalPage);
+            const System.Reflection.BindingFlags internalInstance =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            object memory = cpu.AddressSpace.GetType().GetField("_memory", internalInstance)!
+                .GetValue(cpu.AddressSpace)!;
+            object mmu = memory.GetType().GetProperty("Mmu", internalInstance)!.GetValue(memory)!;
+            var instruction = mmu.GetType().GetMethod("TranslateInstruction", internalInstance)!;
+            object?[] fetchArguments = [virtualPage, 0u];
+            Assert.NotEqual(0, Convert.ToInt32(instruction.Invoke(mmu, fetchArguments)));
+            var data = mmu.GetType().GetMethod("TranslateData", internalInstance, null,
+                [typeof(uint), typeof(bool), typeof(uint).MakeByRefType()], null)!;
+            foreach (bool write in new[] { false, true })
+            {
+                object?[] arguments = [virtualPage, write, 0u];
+                Assert.NotEqual(0, Convert.ToInt32(data.Invoke(mmu, arguments)));
+            }
         }, rom =>
         {
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(8), virtualPage);

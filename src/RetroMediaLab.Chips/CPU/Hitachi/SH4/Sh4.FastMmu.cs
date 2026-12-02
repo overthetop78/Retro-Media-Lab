@@ -17,6 +17,43 @@ internal sealed partial class Sh4Mmu
     private readonly LinkedTlbEntry[] _fullTable = GC.AllocateArray<LinkedTlbEntry>(65536, pinned: true);
     private readonly int[] _entryBuckets = new int[BucketCount];
     private int _fullTableSize;
+    private int _freeEntry;
+    private readonly Sh4TlbEntry[] _publishedUnifiedEntries = new Sh4TlbEntry[64];
+
+    private void InvalidateNativePages(in Sh4TlbEntry entry)
+    {
+        uint mask = PageMasks[entry.PageSize];
+        uint firstPage = ((entry.VirtualPageNumber << 10) & mask) >> 12;
+        uint lastPage = (((entry.VirtualPageNumber << 10) & mask) | ~mask) >> 12;
+        Array.Clear(_addressLookupTable, (int)firstPage, (int)(lastPage - firstPage + 1));
+    }
+
+    private void RemoveCachedIdentity(in Sh4TlbEntry identity)
+    {
+        int bucket = BucketIndex(identity.VirtualPageNumber << 10, identity.PageSize, identity.Asid);
+        int previous = 0;
+        int current = _entryBuckets[bucket];
+        while (current != 0)
+        {
+            ref LinkedTlbEntry node = ref _fullTable[current - 1];
+            int next = node.Next;
+            if (node.Entry.VirtualPageNumber == identity.VirtualPageNumber
+                && node.Entry.PageSize == identity.PageSize
+                && node.Entry.Asid == identity.Asid && node.Entry.Shared == identity.Shared)
+            {
+                if (previous == 0)
+                    _entryBuckets[bucket] = next;
+                else
+                    _fullTable[previous - 1].Next = next;
+                node.Entry = default;
+                node.Next = _freeEntry;
+                _freeEntry = current;
+            }
+            else
+                previous = current;
+            current = next;
+        }
+    }
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)]
     private unsafe struct RecentTranslation
     {
@@ -49,19 +86,29 @@ internal sealed partial class Sh4Mmu
 
     private void CacheEntry(in Sh4TlbEntry entry)
     {
-        if (entry.PageSize == 0 || _fullTableSize >= _fullTable.Length)
+        if (entry.PageSize == 0 || (_freeEntry == 0 && _fullTableSize >= _fullTable.Length))
             return;
 
         int bucket = BucketIndex(entry.VirtualPageNumber << 10, entry.PageSize, entry.Asid);
-        _fullTable[_fullTableSize].Entry = entry;
-        _fullTable[_fullTableSize].Next = _entryBuckets[bucket];
-        _entryBuckets[bucket] = ++_fullTableSize;
+        int slot;
+        if (_freeEntry != 0)
+        {
+            slot = _freeEntry;
+            _freeEntry = _fullTable[slot - 1].Next;
+        }
+        else
+            slot = ++_fullTableSize;
+        _fullTable[slot - 1].Entry = entry;
+        _fullTable[slot - 1].Next = _entryBuckets[bucket];
+        _entryBuckets[bucket] = slot;
     }
 
     private void FlushCache()
     {
         _fullTableSize = 0;
+        _freeEntry = 0;
         Array.Clear(_entryBuckets);
+        Array.Clear(_publishedUnifiedEntries);
     }
 
     private int FindEntryByPageSize(uint address, int size)
@@ -73,7 +120,7 @@ internal sealed partial class Sh4Mmu
         for (int index = _entryBuckets[bucket]; index != 0; index = _fullTable[index - 1].Next)
         {
             ref Sh4TlbEntry entry = ref _fullTable[index - 1].Entry;
-            if (entry.VirtualPageNumber == vpn && entry.PageSize == size && (entry.Shared || entry.Asid == asid))
+            if (entry.Valid && entry.VirtualPageNumber == vpn && entry.PageSize == size && (entry.Shared || entry.Asid == asid))
                 return index - 1;
         }
 
@@ -95,6 +142,15 @@ internal sealed partial class Sh4Mmu
         uint mask = PageMasks[entry.PageSize];
         entry.VirtualPageNumber &= mask >> 10;
         entry.PhysicalPageNumber &= mask >> 10;
+
+        _recent[0] = default;
+        InvalidateNativePages(_publishedUnifiedEntries[index]);
+        InvalidateNativePages(entry);
+        RemoveCachedIdentity(_publishedUnifiedEntries[index]);
+        RemoveCachedIdentity(entry);
+        _publishedUnifiedEntries[index] = entry;
+        if (!entry.Valid)
+            return true;
 
         SetRecent(ref entry, mask, entry.VirtualPageNumber << 10);
 
@@ -131,7 +187,7 @@ internal sealed partial class Sh4Mmu
         {
             ref Sh4TlbEntry recent = ref *translation.Entry;
             uint asid = _registers.PageTableEntryHigh & 0xFF;
-            if (translation.Address == (address & translation.Mask) && (recent.Asid == asid || recent.Shared))
+            if (recent.Valid && translation.Address == (address & translation.Mask) && (recent.Asid == asid || recent.Shared))
             {
                 entry = recent;
                 physicalAddress = (recent.PhysicalPageNumber << 10) | (address & ~translation.Mask);
@@ -156,13 +212,11 @@ internal sealed partial class Sh4Mmu
             _registers.PageTableEntryLow = resolved.Data;
             _registers.PageTableEntryAssistance = resolved.Assistance;
             _registers.PageTableEntryHigh = resolved.Address;
+            SynchronizeUnifiedFast(replacement);
             uint mask = PageMasks[resolved.PageSize];
-            SetRecent(ref resolved, mask, address & mask);
-            resolved.PhysicalPageNumber &= mask >> 10;
             entry = resolved;
             physicalAddress = (resolved.PhysicalPageNumber << 10) | (address & ~mask);
 
-            CacheEntry(resolved);
             _context.CycleCounter -= 164;
             return Sh4MmuError.None;
         }

@@ -472,6 +472,8 @@ internal sealed partial class Sh4Mmu
             for (int index = 0; index < 64; index++)
                 reader.ReadUInt32();
         }
+        if (FastMmu)
+            FlushTableFast();
     }
 
     private static void WriteEntries(BinaryWriter writer, ReadOnlySpan<Sh4TlbEntry> entries)
