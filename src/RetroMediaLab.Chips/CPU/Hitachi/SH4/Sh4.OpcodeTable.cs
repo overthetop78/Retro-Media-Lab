@@ -1005,33 +1005,33 @@ internal static unsafe partial class Sh4OpcodeTable
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_mmmm_0000(context, opcode),
-            Mask_n_m, 0xF000, UsesFPU, "fadd <FREG_M_SD_F>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
-            dec_Bin_frNfrM(shop_fadd), Native_i1111_nnnn_mmmm_0000),
+            Mask_n_m, 0xF000, UsesFPU | ReadsPC, "fadd <FREG_M_SD_F>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
+            0, Native_i1111_nnnn_mmmm_0000),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_mmmm_0001(context, opcode),
-            Mask_n_m, 0xF001, UsesFPU, "fsub <FREG_M_SD_F>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
-            dec_Bin_frNfrM(shop_fsub), Native_i1111_nnnn_mmmm_0001),
+            Mask_n_m, 0xF001, UsesFPU | ReadsPC, "fsub <FREG_M_SD_F>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
+            0, Native_i1111_nnnn_mmmm_0001),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_mmmm_0010(context, opcode),
-            Mask_n_m, 0xF002, UsesFPU, "fmul <FREG_M_SD_F>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
-            dec_Bin_frNfrM(shop_fmul), Native_i1111_nnnn_mmmm_0010),
+            Mask_n_m, 0xF002, UsesFPU | ReadsPC, "fmul <FREG_M_SD_F>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
+            0, Native_i1111_nnnn_mmmm_0010),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_mmmm_0011(context, opcode),
-            Mask_n_m, 0xF003, UsesFPU, "fdiv <FREG_M_SD_F>,<FREG_N>", 1, 13, Sh4ExecutionUnit.FE, 37,
-            dec_Bin_frNfrM(shop_fdiv), Native_i1111_nnnn_mmmm_0011),
+            Mask_n_m, 0xF003, UsesFPU | ReadsPC, "fdiv <FREG_M_SD_F>,<FREG_N>", 1, 13, Sh4ExecutionUnit.FE, 37,
+            0, Native_i1111_nnnn_mmmm_0011),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_mmmm_0100(context, opcode),
-            Mask_n_m, 0xF004, UsesFPU, "fcmp/eq <FREG_M>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
-            dec_cmp(shop_fseteq, PRM_FRN, PRM_FRM), Native_i1111_nnnn_mmmm_0100),
+            Mask_n_m, 0xF004, UsesFPU | ReadsPC, "fcmp/eq <FREG_M>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
+            0, Native_i1111_nnnn_mmmm_0100),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_mmmm_0101(context, opcode),
-            Mask_n_m, 0xF005, UsesFPU, "fcmp/gt <FREG_M>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
-            dec_cmp(shop_fsetgt, PRM_FRN, PRM_FRM), Native_i1111_nnnn_mmmm_0101),
+            Mask_n_m, 0xF005, UsesFPU | ReadsPC, "fcmp/gt <FREG_M>,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
+            0, Native_i1111_nnnn_mmmm_0101),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_mmmm_0110(context, opcode),
@@ -1080,12 +1080,12 @@ internal static unsafe partial class Sh4OpcodeTable
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_1011_1101(context, opcode),
-            Mask_n, 0xF0BD, UsesFPU, "fcnvds <DR_N>,FPUL", 1, 4, Sh4ExecutionUnit.FE, 38,
+            Mask_nh3bit, 0xF0BD, UsesFPU | ReadsPC, "fcnvds <DR_N>,FPUL", 1, 4, Sh4ExecutionUnit.FE, 38,
             0, Native_i1111_nnnn_1011_1101),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_1010_1101(context, opcode),
-            Mask_n, 0xF0AD, UsesFPU, "fcnvsd FPUL,<DR_N>", 1, 4, Sh4ExecutionUnit.FE, 38,
+            Mask_nh3bit, 0xF0AD, UsesFPU | ReadsPC, "fcnvsd FPUL,<DR_N>", 1, 4, Sh4ExecutionUnit.FE, 38,
             0, Native_i1111_nnnn_1010_1101),
         new(
             null,
@@ -1110,8 +1110,8 @@ internal static unsafe partial class Sh4OpcodeTable
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_0010_1101(context, opcode),
-            Mask_n, 0xF02D, UsesFPU, "float FPUL,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
-            dec_Fill(DM_UnaryOp, PRM_FRN, PRM_FPUL, shop_cvt_i2f_n), Native_i1111_nnnn_0010_1101),
+            Mask_n, 0xF02D, UsesFPU | ReadsPC, "float FPUL,<FREG_N>", 1, 4, Sh4ExecutionUnit.FE, 36,
+            0, Native_i1111_nnnn_0010_1101),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_0100_1101(context, opcode),
@@ -1130,13 +1130,13 @@ internal static unsafe partial class Sh4OpcodeTable
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_0110_1101(context, opcode),
-            Mask_n, 0xF06D, UsesFPU, "fsqrt <FREG_N>", 1, 23, Sh4ExecutionUnit.FE, 41,
-            dec_Un_frNfrN(shop_fsqrt), Native_i1111_nnnn_0110_1101),
+            Mask_n, 0xF06D, UsesFPU | ReadsPC, "fsqrt <FREG_N>", 1, 23, Sh4ExecutionUnit.FE, 41,
+            0, Native_i1111_nnnn_0110_1101),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_0011_1101(context, opcode),
-            Mask_n, 0xF03D, UsesFPU, "ftrc <FREG_N>, FPUL", 1, 4, Sh4ExecutionUnit.FE, 38,
-            dec_Fill(DM_UnaryOp, PRM_FPUL, PRM_FRN, shop_cvt_f2i_t), Native_i1111_nnnn_0011_1101),
+            Mask_n, 0xF03D, UsesFPU | ReadsPC, "ftrc <FREG_N>, FPUL", 1, 4, Sh4ExecutionUnit.FE, 38,
+            0, Native_i1111_nnnn_0011_1101),
         new(
             null,
             static (interpreter, context, opcode) => interpreter.Execute_i1111_nnnn_0000_1101(context, opcode),
@@ -1233,6 +1233,9 @@ internal static unsafe partial class Sh4OpcodeTable
             }
         }
     }
+
+    internal static bool IsFloatingCompare(uint opcode) => (opcode & 0xF00F) is 0xF004 or 0xF005;
+    internal static bool RequiresProtectedFallback(uint opcode) => IsFloatingCompare(opcode) || (opcode & 0xF00F) is >= 0xF000 and <= 0xF003 || (opcode & 0xF0FF) is 0xF02D or 0xF03D or 0xF06D || (opcode & Mask_nh3bit) is 0xF0AD or 0xF0BD;
 
     internal static int ExecuteProtectedFallback(nint contextAddress, uint opcode, uint pc)
     {

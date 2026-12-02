@@ -192,14 +192,6 @@ internal sealed partial class Sh4SsaOptimizer
                     shop_xtrct => Evaluate_xtrct(first, second),
                     shop_div32p2 => Evaluate_div32p2(unchecked((int)first), unchecked((int)second), third),
                     shop_fneg => BitConverter.SingleToUInt32Bits(Evaluate_fneg(firstFloat)),
-                    shop_fadd => BitConverter.SingleToUInt32Bits(Evaluate_fadd(firstFloat, secondFloat)),
-                    shop_fsub => BitConverter.SingleToUInt32Bits(Evaluate_fsub(firstFloat, secondFloat)),
-                    shop_fmul => BitConverter.SingleToUInt32Bits(Evaluate_fmul(firstFloat, secondFloat)),
-                    shop_fdiv => BitConverter.SingleToUInt32Bits(Evaluate_fdiv(firstFloat, secondFloat)),
-                    shop_cvt_i2f_n => BitConverter.SingleToUInt32Bits(Evaluate_cvt_i2f_n(first)),
-                    shop_cvt_i2f_z => BitConverter.SingleToUInt32Bits(Evaluate_cvt_i2f_z(first)),
-                    shop_fsqrt => BitConverter.SingleToUInt32Bits(Evaluate_fsqrt(firstFloat)),
-                    shop_cvt_f2i_t => Evaluate_cvt_f2i_t(firstFloat),
                     shop_fsrra => BitConverter.SingleToUInt32Bits(Evaluate_fsrra(firstFloat)),
                     shop_fabs => BitConverter.SingleToUInt32Bits(Evaluate_fabs(firstFloat)),
                     shop_fmac => BitConverter.SingleToUInt32Bits(Evaluate_fmac(firstFloat, secondFloat, thirdFloat)),
@@ -235,12 +227,19 @@ internal sealed partial class Sh4SsaOptimizer
         InsertMove(high, new(value));
     }
 
+    private static bool HasScalarFpscrEffects(Sh4ShilOperation operation) =>
+        operation is shop_fadd or shop_fsub or shop_fmul or shop_fdiv or shop_fsqrt
+            or shop_cvt_i2f_n or shop_cvt_i2f_z or shop_cvt_f2i_t;
+
     private unsafe void PropagateConstants()
     {
         for (_operationIndex = 0; _operationIndex < _block.Opcodes.Count; _operationIndex++)
         {
             var opcode = _block.Opcodes[_operationIndex];
             var operation = opcode.Operation;
+            // A constant numerical result still has instruction-specific floating-point status.
+            if (HasScalarFpscrEffects(operation))
+                continue;
             if (operation is not (shop_setab or shop_setae or shop_setgt or shop_setge or shop_sub or shop_fsetgt
                 or shop_fseteq or shop_fdiv or shop_fsub or shop_fmac))
                 PropagateOperand(ref opcode.Source1);
@@ -321,7 +320,7 @@ internal sealed partial class Sh4SsaOptimizer
             else if (!ExecuteConstantOperation(opcode))
             {
                 if (operation is shop_and or shop_or or shop_xor or shop_add or shop_mul_s16 or shop_mul_u16
-                    or shop_mul_i32 or shop_test or shop_seteq or shop_fseteq or shop_fadd or shop_fmul
+                    or shop_mul_i32 or shop_test or shop_seteq or shop_fseteq
                     or shop_mul_u64 or shop_mul_s64 or shop_adc or shop_setpeq)
                 {
                     if (opcode.Source1.IsImmediate && opcode.Source2.IsRegister)
@@ -369,7 +368,8 @@ internal sealed partial class Sh4SsaOptimizer
             var opcode = _block.Opcodes[index];
             var operation = opcode.Operation;
             bool dead = false;
-            if ((operation is shop_ifb or shop_guard_sr) || (Driver.Mmu.Enabled && operation is shop_readm or shop_writem))
+            if ((operation is shop_ifb or shop_guard_sr) || HasScalarFpscrEffects(operation)
+                || (Driver.Mmu.Enabled && operation is shop_readm or shop_writem))
             {
                 Array.Fill(lastVersions, uint.MaxValue);
                 continue;

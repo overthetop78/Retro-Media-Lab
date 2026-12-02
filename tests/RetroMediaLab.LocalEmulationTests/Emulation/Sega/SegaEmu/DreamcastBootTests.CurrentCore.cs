@@ -14,6 +14,705 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 public sealed partial class DreamcastBootTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IntegerToFloatPublishesCauseAndPreservesStickyFlags(bool useDynarec)
+    {
+        foreach (var (value, mode, high, low, cause) in new (int, uint, uint, uint, uint)[]
+        {
+            (0, 0, 0, 0, 0),
+            (int.MinValue, 0, 0xCF000000, 0, 0),
+            (int.MaxValue, 0, 0x4F000000, 0, 0x1004),
+            (int.MaxValue, 1, 0x4EFFFFFF, 0, 0x1004),
+            (16777219, 0, 0x4B800002, 0, 0x1004),
+            (-16777219, 1, 0xCB800001, 0, 0x1004),
+            (int.MaxValue, 0x80000, 0x41DFFFFF, 0xFFC00000, 0)
+        })
+        {
+            WithSyntheticBoot([0x415A, 0xF10D, 0x405A, 0xF02D, 0xF01D, 0x085A, 0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009],
+                useDynarec, _ =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    Assert.Equal(high, cpu.Registers[8]);
+                    Assert.Equal(low, cpu.Registers[9]);
+                    Assert.Equal(cause | 0x20u, cpu.Registers[10] & 0x3F07Cu);
+                }, beforeFrame: () =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    cpu.SetBootStatus(0x600000F0, true, mode | 0x8020);
+                    cpu.Registers[0] = unchecked((uint)value);
+                    cpu.Registers[1] = 0;
+                });
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PrecisionConversionPublishesResultAndFlags(bool useDynarec)
+    {
+        foreach (var (narrow, source, expected, mode, flags) in new (bool, ulong, ulong, uint, uint)[]
+        {
+            (false, 0x3F800001, 0x3FF0000020000000, 0, 0),
+            (false, 0x80000000, 0x8000000000000000, 0, 0),
+            (false, 0x80000001, 0x8000000000000000, 0x40000, 0),
+            (false, 0x7FBFFFFF, 0x7FF7FFFFFFFFFFFF, 0, 0),
+            (false, 0x7FC00001, 0x7FF7FFFFFFFFFFFF, 0, 0x10040),
+            (true, 0x3FF0000020000000, 0x3F800001, 0, 0),
+            (true, 0x3FF0000030000000, 0x3F800002, 0, 0x1004),
+            (true, 0x3FF0000030000000, 0x3F800001, 1, 0x1004),
+            (true, 0x36A0000000000000, 1, 0, 0),
+            (true, 0x36A0000000000000, 0, 0x40000, 0x300C),
+            (true, 0x47F0000000000000, 0x7F800000, 0, 0x5014),
+            (true, 0x47F0000000000000, 0x7F7FFFFF, 1, 0x5014),
+            (true, 0xFFF8000000000001, 0x7FBFFFFF, 0, 0x10040)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, narrow ? (ushort)0xF0BD : (ushort)0xF0AD,
+                0x085A, 0xF01D, 0x095A, 0xF11D, 0x0A5A, 0x0B6A, 0xAFFE, 0x0009], useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                ulong pair = ((ulong)cpu.Registers[9] << 32) | cpu.Registers[10];
+                Assert.Equal(narrow ? source : expected, pair);
+                Assert.Equal((uint)(narrow ? expected : source), cpu.Registers[8]);
+                Assert.Equal(flags | 0x20u, cpu.Registers[11] & 0x3F07Cu);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, 0x88020u | mode);
+                cpu.Registers[0] = (uint)(source >> 32);
+                cpu.Registers[1] = (uint)source;
+                cpu.Registers[2] = (uint)source;
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OverwrittenConstantFpuResultStillPublishesInvalid(bool useDynarec)
+    {
+        WithSyntheticBoot([0xF08D, 0xF18D, 0xF013, 0xF09D, 0x096A, 0xF01D, 0x085A, 0xAFFE, 0x0009],
+            useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(0x3F800000u, cpu.Registers[8]);
+                Assert.Equal(0x10060u, cpu.Registers[9] & 0x3F07Cu);
+            }, beforeFrame: () => Sh4FirmwareContext.Active.SetBootStatus(0x600000F0, true, 0x8020u));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PrecisionConversionTrapsBeforeDestination(bool useDynarec)
+    {
+        const uint entry = 0xA0000000;
+        foreach (var (opcode, fpscr, exception, cause) in new (ushort, uint, uint, uint)[]
+        {
+            (0xF0AD, 0, 0x180, 0), (0xF0BD, 0, 0x180, 0),
+            (0xF1AD, 0x80000, 0x180, 0), (0xF1BD, 0x80000, 0x180, 0),
+            (0xF0AD, 0x80000, 0x120, 0x20000), (0xF0BD, 0x80000, 0x120, 0x20000)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, opcode, 0xAFFE, 0x0009],
+                useDynarec, _ =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    Assert.Equal(exception, cpu.ReadMemory32(0xFF000024));
+                    Assert.Equal(entry + 10, cpu.Spc);
+                    Assert.Equal(1u, cpu.Registers[8]);
+                    Assert.Equal(0u, cpu.Registers[9]);
+                    Assert.Equal(2u, cpu.Registers[10]);
+                    Assert.Equal(cause | 0x20u, cpu.Registers[11] & 0x3F07Cu);
+                }, rom =>
+                {
+                    ushort[] handler = [0x085A, 0xF01D, 0x095A, 0xF11D, 0x0A5A, 0x0B6A, 0xAFFE, 0x0009];
+                    for (int i = 0; i < handler.Length; i++)
+                        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
+                }, () =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    cpu.SetBootStatus(0x600000F0, true, fpscr | 0x20u);
+                    cpu.Vbr = entry;
+                    cpu.Registers[0] = 0;
+                    cpu.Registers[1] = 2;
+                    cpu.Registers[2] = 1;
+                });
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FtrcUsesTruncatedBoundsAndGuestInvalid(bool useDynarec)
+    {
+        foreach (var (wide, high, low, result, invalid) in new (bool, uint, uint, uint, bool)[]
+        {
+            (false, 0xBFC00000, 0, uint.MaxValue, false),
+            (false, 1, 0, 0, false),
+            (false, 0x4F000000, 0, int.MaxValue, true),
+            (false, 0xCF000000, 0, 0x80000000, false),
+            (false, 0x7FBFFFFF, 0, 0x80000000, true),
+            (true, 0x41DFFFFF, uint.MaxValue, int.MaxValue, false),
+            (true, 0xC1E00000, 0x001FFFFF, 0x80000000, false),
+            (true, 0xC1E00000, 0x00200000, 0x80000000, true),
+            (true, 0x7FF00000, 1, 0x80000000, true)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0xF03D, 0x085A, 0x096A, 0xAFFE, 0x0009],
+                useDynarec, _ =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    Assert.Equal(result, cpu.Registers[8]);
+                    Assert.Equal(invalid ? 0x10060u : 0x20u, cpu.Registers[9] & 0x3F07Cu);
+                }, beforeFrame: () =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u);
+                    cpu.Registers[0] = high;
+                    cpu.Registers[1] = low;
+                });
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ConversionTrapInDelaySlotPreservesFrAndFpul(bool useDynarec, bool truncate)
+    {
+        const uint entry = 0xA0000000;
+        const uint fr = 0x7F800000;
+        const uint fpul = 0x01000003;
+        WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xA001, truncate ? (ushort)0xF03D : (ushort)0xF02D,
+            0x0009, 0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(0x120u, cpu.ReadMemory32(0xFF000024));
+            Assert.Equal(entry + 6, cpu.Spc);
+            Assert.Equal(fpul, cpu.Registers[8]);
+            Assert.Equal(fr, cpu.Registers[9]);
+            Assert.Equal(truncate ? 0x10060u : 0x1024u, cpu.Registers[10] & 0x3F07Cu);
+        }, rom =>
+        {
+            ushort[] handler = [0x085A, 0xF01D, 0x095A, 0x0A6A, 0xAFFE, 0x0009];
+            for (int i = 0; i < handler.Length; i++)
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
+        }, () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.SetBootStatus(0x600000F0, true, 0x8020u | (truncate ? 0x800u : 0x80u));
+            cpu.Vbr = entry;
+            cpu.Registers[0] = fr;
+            cpu.Registers[1] = fpul;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, false, true)]
+    [InlineData(true, true, false, true)]
+    public void Sh4FloatingComparePublishesInvalidBeforeChangingT(
+        bool useDynarec, bool greaterThan, bool signaling, bool trap)
+    {
+        const uint entry = 0xA0000000;
+        const uint enableInvalid = 1u << 11;
+        const uint invalidBits = (1u << 16) | (1u << 6);
+        bool invalid = greaterThan || signaling;
+        ushort comparison = greaterThan ? (ushort)0xF015 : (ushort)0xF014;
+        WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, comparison, 0x026A, 0x0329, 0xAFFE, 0x0009],
+            useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(trap ? 0x120u : 0u, cpu.ReadMemory32(0xFF000024));
+                if (trap)
+                    Assert.Equal(entry + 8, cpu.Spc);
+                Assert.Equal(invalid ? invalidBits : 0u, cpu.Registers[2] & invalidBits);
+                Assert.Equal(trap ? 1u : 0u, cpu.Registers[3]);
+            }, rom =>
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100), 0x026A);
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0329);
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x104), 0xAFFE);
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x106), 0x0009);
+            }, () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, 0x00040001 | (trap ? enableInvalid : 0));
+                cpu.Vbr = entry;
+                cpu.Registers[0] = signaling ? 0x7FC00000u : 0x7FBFFFFFu;
+                cpu.Registers[1] = 0x3F800000;
+            });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Sh4FloatingCompareDoubleInDelaySlotClearsCauseWithoutClearingFlag(bool useDynarec, bool trap)
+    {
+        const uint entry = 0xA0000000;
+        const uint enableInvalid = 1u << 11;
+        const uint causeInvalid = 1u << 16;
+        const uint flagInvalid = 1u << 6;
+        WithSyntheticBoot(
+            [0x405A, 0xF00D, 0x415A, 0xF10D, 0xF20D, 0xF30D, 0xB000, 0xF025,
+             0x046A, 0x0529, 0x425A, 0xF00D, 0xF024, 0x066A, 0x0729, 0xAFFE, 0x0009],
+            useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(trap ? 0x120u : 0u, cpu.ReadMemory32(0xFF000024));
+                Assert.Equal(entry + 16, cpu.ProcedureRegister);
+                Assert.Equal(causeInvalid | flagInvalid, cpu.Registers[4] & (causeInvalid | flagInvalid));
+                Assert.Equal(trap ? 1u : 0u, cpu.Registers[5]);
+                if (trap)
+                    Assert.Equal(entry + 12, cpu.Spc);
+                else
+                {
+                    Assert.Equal(flagInvalid, cpu.Registers[6] & (causeInvalid | flagInvalid));
+                    Assert.Equal(1u, cpu.Registers[7]);
+                }
+            }, rom =>
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100), 0x046A);
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x102), 0x0529);
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x104), 0xAFFE);
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x106), 0x0009);
+            }, () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, 0x000C0001 | (trap ? enableInvalid : 0));
+                cpu.Vbr = entry;
+                cpu.Registers[0] = 0x7FF7FFFF;
+                cpu.Registers[1] = 0;
+                cpu.Registers[2] = 0x80000000;
+            });
+    }
+
+    [Theory]
+    [InlineData(false, 0x80000000u, 0u, 0xF014, 1u)]
+    [InlineData(true, 0x80000000u, 0u, 0xF014, 1u)]
+    [InlineData(false, 0x40000000u, 0x3F800000u, 0xF015, 1u)]
+    [InlineData(true, 0x40000000u, 0x3F800000u, 0xF015, 1u)]
+    [InlineData(true, 0xBF800000u, 0x40000000u, 0xF015, 0u)]
+    public void Sh4FloatingCompareNormalOperandsWriteTAndClearCause(
+        bool useDynarec, uint left, uint right, int opcode, uint expectedT)
+    {
+        const uint fpscr = 0x00050041;
+        WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, (ushort)opcode, 0x026A, 0x0329, 0xAFFE, 0x0009],
+            useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(0x00040041u, cpu.Registers[2]);
+                Assert.Equal(expectedT, cpu.Registers[3]);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, false, fpscr);
+                cpu.Registers[0] = left;
+                cpu.Registers[1] = right;
+            });
+    }
+
+    [Theory]
+    [InlineData(false, 0xF024, 0u)]
+    [InlineData(true, 0xF024, 0u)]
+    [InlineData(false, 0xF025, 1u)]
+    [InlineData(true, 0xF025, 1u)]
+    public void Sh4FloatingCompareDoubleNormalOperandsUseTheLowWord(bool useDynarec, int opcode, uint expectedT)
+    {
+        WithSyntheticBoot(
+            [0x405A, 0xF00D, 0xF20D, 0x415A, 0xF10D, 0x425A, 0xF30D, (ushort)opcode,
+             0x046A, 0x0529, 0xAFFE, 0x0009], useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(0x000C0041u, cpu.Registers[4]);
+                Assert.Equal(expectedT, cpu.Registers[5]);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, false, 0x000D0041);
+                cpu.Registers[0] = 0x3FF00000;
+                cpu.Registers[1] = 1;
+                cpu.Registers[2] = 0;
+            });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void FloatingDivisionByZeroPublishesCauseEvenInDelaySlot(bool useDynarec, bool delaySlot)
+    {
+        const uint fpscr = 0x00040001;
+        ushort branchOrNop = delaySlot ? (ushort)0xA001 : (ushort)0x0009;
+        WithSyntheticBoot([0xD207, 0x426A, 0xF09D, 0xF18D, 0x7B01, branchOrNop, 0xF013, 0x7A01,
+            0xF01D, 0x085A, 0x096A, 0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(0x7F800000u, cpu.Registers[8]);
+            Assert.Equal(fpscr | (1u << 15) | (1u << 5), cpu.Registers[9]);
+            Assert.Equal(delaySlot ? 0u : 1u, cpu.Registers[10]);
+            Assert.Equal(1u, cpu.Registers[11]);
+            Assert.Equal(0u, cpu.ReadMemory32(0xFF000024));
+        }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(32), fpscr));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FloatingDivisionByZeroTrapsBeforeWritingFr(bool useDynarec, bool delaySlot)
+    {
+        const uint entry = 0xA0000000;
+        WithSyntheticBoot([0xF09D, 0xF18D, delaySlot ? (ushort)0xA001 : (ushort)0x0009,
+            0xF013, 0x0009, 0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(0x120u, cpu.ReadMemory32(0xFF000024));
+            Assert.Equal(entry + (delaySlot ? 4u : 6u), cpu.Spc);
+            Assert.Equal(0x3F800000u, cpu.Registers[8]);
+            Assert.Equal(0x8020u, cpu.Registers[9] & 0x3F07Cu);
+        }, rom =>
+        {
+            ushort[] handler = [0xF01D, 0x085A, 0x096A, 0xAFFE, 0x0009];
+            for (int i = 0; i < handler.Length; i++)
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
+        }, () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.SetBootStatus(0x600000F0, true, 0x00040401);
+            cpu.Vbr = entry;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void FloatingDivisionOfNormalOperandsPreservesSignAndLowWord(bool useDynarec, bool wide)
+    {
+        WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, 0xF20D, 0x435A, 0xF30D,
+            0xF023, 0xF01D, 0x085A, 0xF11D, 0x095A, 0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(wide ? 0xBFF80000u : 0xBFC00001u, cpu.Registers[8]);
+            Assert.Equal(1u, cpu.Registers[9]);
+        }, beforeFrame: () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.SetBootStatus(0x600000F0, true, wide ? 0x000C0000u : 0x00040000u);
+            cpu.Registers[0] = wide ? 0xC0080000u : 0xC0400001u;
+            cpu.Registers[1] = 1;
+            cpu.Registers[2] = 0x40000000;
+            cpu.Registers[3] = 0;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false, 0)]
+    [InlineData(false, true, 0)]
+    [InlineData(true, false, 0)]
+    [InlineData(true, true, 0)]
+    [InlineData(false, false, 1)]
+    [InlineData(false, true, 1)]
+    [InlineData(true, false, 1)]
+    [InlineData(true, true, 1)]
+    [InlineData(false, false, 2)]
+    [InlineData(false, true, 2)]
+    [InlineData(true, false, 2)]
+    [InlineData(true, true, 2)]
+    [InlineData(false, false, 3)]
+    [InlineData(false, true, 3)]
+    [InlineData(true, false, 3)]
+    [InlineData(true, true, 3)]
+    [InlineData(false, false, 4)]
+    [InlineData(false, true, 4)]
+    [InlineData(true, false, 4)]
+    [InlineData(true, true, 4)]
+    public void DivisionPublishesGuestQuietNaN(bool useDynarec, bool wide, int operands)
+    {
+        WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF20D, 0x425A, 0xF10D, 0xF30D,
+            0xF023, 0xF01D, 0x085A, 0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(wide ? 0x7FF7FFFFu : 0x7FBFFFFFu, cpu.Registers[8]);
+            Assert.Equal(wide ? uint.MaxValue : 0u, cpu.Registers[9]);
+            Assert.Equal(operands == 2 ? 0x20u : 0x10060u, cpu.Registers[10] & 0x3F07Cu);
+        }, beforeFrame: () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.SetBootStatus(0x600000F0, true, (wide ? 0x000C0000u : 0x00040000u) | 0x8020u);
+            uint magnitude = operands == 1 ? (wide ? 0x7FF00000u : 0x7F800000u) : 0;
+            cpu.Registers[0] = magnitude | 0x80000000u;
+            cpu.Registers[1] = magnitude;
+            cpu.Registers[2] = 0;
+            if (operands >= 2)
+            {
+                uint quiet = wide ? 0x7FF10000u : 0x7F900000u;
+                uint signaling = wide ? 0x7FF80000u : 0x7FC00000u;
+                cpu.Registers[0] = operands == 3 ? signaling : quiet;
+                cpu.Registers[1] = operands == 4 ? signaling : 0x40000000u;
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void DivisionSpecialOperandsReplaceCauseAndPreserveSign(bool useDynarec, bool wide)
+    {
+        uint inf = wide ? 0x7FF00000u : 0x7F800000u;
+        const uint sign = 0x80000000u;
+        const uint two = 0x40000000u;
+        foreach (var (n, d, dn, expected, cause) in new (uint, uint, bool, uint, uint)[]
+        {
+            (sign, two, false, sign, 0), (two | sign, inf, false, sign, 0),
+            (inf, sign, false, inf | sign, 0), (inf | sign, two, false, inf | sign, 0),
+            (two, sign | 1, true, inf | sign, 0x8020), (sign | 1, two, true, sign, 0),
+            (two, 1, false, two, 0x20000)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF20D, 0x425A, 0xF10D, 0xF30D,
+                0xF023, 0xF01D, 0x085A, 0x096A, 0xAFFE, 0x0009], useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(expected, cpu.Registers[8]);
+                Assert.Equal(cause | 0x40u, cpu.Registers[9] & 0x3F07Cu);
+                Assert.Equal(cause == 0x20000 ? 0x120u : 0u, cpu.ReadMemory32(0xFF000024));
+            }, rom =>
+            {
+                ushort[] handler = [0xF01D, 0x085A, 0x096A, 0xAFFE, 0x0009];
+                for (int i = 0; i < handler.Length; i++)
+                    BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
+            }, () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, 0x10040u | (wide ? 0x80000u : 0u) | (dn ? 0x40000u : 0u));
+                cpu.Vbr = 0xA0000000;
+                cpu.Registers[0] = n;
+                cpu.Registers[1] = d;
+                cpu.Registers[2] = 0;
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData(0xF010, 0x3F800000u, 0x33000000u)]
+    [InlineData(0xF011, 0x3F800000u, 0x33000000u)]
+    [InlineData(0xF012, 0x3F800001u, 0x3F800001u)]
+    [InlineData(0xF013, 0x3F800000u, 0x40400000u)]
+    public void ArithmeticWithEnabledInexactTrapsBeforeDestination(ushort opcode, uint leftInexact, uint rightInexact)
+    {
+        const uint entry = 0xA0000000;
+        foreach (bool useDynarec in new[] { false, true })
+        foreach (bool inexact in new[] { false, true })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0xA001, opcode, 0x0009, 0xAFFE, 0x0009],
+                useDynarec, _ =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    Assert.Equal(0x120u, cpu.ReadMemory32(0xFF000024));
+                    Assert.Equal(entry + 8, cpu.Spc);
+                    Assert.Equal(inexact ? leftInexact : 0x3F800000u, cpu.Registers[8]);
+                    Assert.Equal(inexact ? 0x1024u : 0x20u, cpu.Registers[9] & 0x3F07Cu);
+                }, rom =>
+                {
+                    ushort[] handler = [0xF01D, 0x085A, 0x096A, 0xAFFE, 0x0009];
+                    for (int i = 0; i < handler.Length; i++)
+                        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x100 + i * 2), handler[i]);
+                }, () =>
+                {
+                    var cpu = Sh4FirmwareContext.Active;
+                    cpu.SetBootStatus(0x600000F0, true, 0x480A0u);
+                    cpu.Vbr = entry;
+                    cpu.Registers[0] = inexact ? leftInexact : 0x3F800000u;
+                    cpu.Registers[1] = inexact ? rightInexact : 0x40000000u;
+                });
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void NormalDivisionPublishesOnlyCurrentCauses(bool useDynarec, bool wide, bool flushSubnormal = false)
+    {
+        uint one = wide ? 0x3FF00000u : 0x3F800000u;
+        uint three = wide ? 0x40080000u : 0x40400000u;
+        uint tiny = wide ? 0x00100000u : 0x00800000u;
+        foreach (var (n, d, expected, low, status) in new (uint, uint, uint, uint, uint)[]
+        {
+            (one, one, one, 0, 0),
+            (one, three, wide ? 0x3FD55555u : 0x3EAAAAABu, wide ? 0x55555555u : 0, 0x1004),
+            (three, tiny, wide ? 0x7FE80000u : 0x7F400000u, 0, 0),
+            (0x41000000, tiny, wide ? 0x7FF00000u : 0x7F800000u, 0, 0x5014),
+            (tiny, three, flushSubnormal ? 0u : wide ? 0x00055555u : 0x002AAAABu,
+                wide && !flushSubnormal ? 0x55555555u : 0, 0x300C)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF20D, 0x425A, 0xF10D, 0xF30D,
+                0xF023, 0xF01D, 0x085A, 0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(expected, cpu.Registers[8]);
+                Assert.Equal(low, cpu.Registers[9]);
+                Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | (flushSubnormal ? 0x40000u : 0u) | 0x8020u);
+                cpu.Registers[0] = n;
+                cpu.Registers[1] = d;
+                cpu.Registers[2] = 0;
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void SquareRootPublishesCurrentCause(bool useDynarec, bool wide)
+    {
+        uint inf = wide ? 0x7FF00000u : 0x7F800000u;
+        uint nan = wide ? 0x7FF7FFFFu : 0x7FBFFFFFu;
+        foreach (var (operand, high, low, status) in new (uint, uint, uint, uint)[]
+        {
+            (wide ? 0x40100000u : 0x40800000u, 0x40000000, 0, 0),
+            (0x40000000, wide ? 0x3FF6A09Eu : 0x3FB504F3u, wide ? 0x667F3BCDu : 0, 0x1004),
+            (0x80000000, 0x80000000, 0, 0), (inf, inf, 0, 0),
+            (0xC0000000, nan, wide ? uint.MaxValue : 0, 0x10040),
+            (nan, nan, wide ? uint.MaxValue : 0, 0),
+            (inf | (wide ? 0x80000u : 0x400000u), nan, wide ? uint.MaxValue : 0, 0x10040)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0xF06D, 0xF01D, 0x085A,
+                0xF11D, 0x095A, 0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(high, cpu.Registers[8]);
+                Assert.Equal(low, cpu.Registers[9]);
+                Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u);
+                cpu.Registers[0] = operand;
+                cpu.Registers[1] = 0;
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FloatingMultiplyPublishesCurrentCause(bool useDynarec, bool wide)
+    {
+        uint infinity = wide ? 0x7FF00000u : 0x7F800000u;
+        uint minimumNormal = wide ? 0x00100000u : 0x00800000u;
+        foreach (var (left, right, high, low, status, mode) in new (uint, uint, uint, uint, uint, uint)[]
+        {
+            (0, infinity, wide ? 0x7FF7FFFFu : 0x7FBFFFFFu, wide ? uint.MaxValue : 0, 0x10040, 0),
+            (0x80000000, 0x40000000, 0x80000000, 0, 0, 0),
+            (0x80000000, 0x80000000, 0, 0, 0, 0),
+            (0x40000000, 0x40000000, wide ? 0x40100000u : 0x40800000u, 0, 0, 0),
+            (infinity - minimumNormal, 0x40000000, infinity, 0, 0x5014, 0),
+            (infinity - minimumNormal, 0x40000000, infinity - 1, wide ? uint.MaxValue : 0, 0x5014, 1),
+            (infinity - minimumNormal, 0x40000000, infinity, 0, 0x5014, 0x40000),
+            (minimumNormal, minimumNormal, 0, 0, 0x300C, 0),
+            (minimumNormal, wide ? 0x3FE00000u : 0x3F000000u, minimumNormal >> 1, 0, 0, 0),
+            (minimumNormal, wide ? 0x3FE00000u : 0x3F000000u, 0, 0, 0x300C, 0x40000)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, 0xF20D,
+                0x435A, 0xF30D, 0xF022, 0xF01D, 0x085A, 0xF11D, 0x095A,
+                0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
+                Assert.Equal(high, cpu.Registers[8]);
+                Assert.Equal(low, cpu.Registers[9]);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u | mode);
+                cpu.Registers[0] = left;
+                cpu.Registers[1] = 0;
+                cpu.Registers[2] = right;
+                cpu.Registers[3] = 0;
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FloatingAddSubtractPublishesCurrentCause(bool useDynarec, bool wide)
+    {
+        uint infinity = wide ? 0x7FF00000u : 0x7F800000u;
+        uint minimumNormal = wide ? 0x00100000u : 0x00800000u;
+        uint one = wide ? 0x3FF00000u : 0x3F800000u;
+        uint halfUlp = wide ? 0x3CA00000u : 0x33800000u;
+        uint quietNaN = wide ? 0x7FF7FFFFu : 0x7FBFFFFFu;
+        foreach (bool subtract in new[] { false, true })
+        foreach (var (left, addend, high, low, status, mode) in new (uint, uint, uint, uint, uint, uint)[]
+        {
+            (one, one, 0x40000000, 0, 0, 0),
+            (one, one | 0x80000000, 0, 0, 0, 0x40000),
+            (one, halfUlp, one, 0, 0x1004, 0),
+            (quietNaN, one, quietNaN, wide ? uint.MaxValue : 0, 0, 0),
+            (one, infinity | (minimumNormal >> 1), quietNaN, wide ? uint.MaxValue : 0, 0x10040, 0),
+            (0x80000000, 0x80000000, 0x80000000, 0, 0, 0),
+            (0x80000000, 0, 0, 0, 0, 0),
+            (one, minimumNormal | 0x80000000, one - 1, wide ? uint.MaxValue : 0, 0x1004, 1),
+            (minimumNormal + 1, minimumNormal | 0x80000000, 1, 0, 0, 0),
+            (minimumNormal + 1, minimumNormal | 0x80000000, 0, 0, 0x300C, 0x40000),
+            (infinity, infinity | 0x80000000, wide ? 0x7FF7FFFFu : 0x7FBFFFFFu, wide ? uint.MaxValue : 0, 0x10040, 0),
+            (infinity - minimumNormal, infinity - minimumNormal, infinity, 0, 0x5014, 0)
+        })
+        {
+            WithSyntheticBoot([0x405A, 0xF00D, 0x415A, 0xF10D, 0x425A, 0xF20D,
+                0x435A, 0xF30D, subtract ? (ushort)0xF021 : (ushort)0xF020, 0xF01D, 0x085A, 0xF11D, 0x095A,
+                0x0A6A, 0xAFFE, 0x0009], useDynarec, _ =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                Assert.Equal(status | 0x20u, cpu.Registers[10] & 0x3F07Cu);
+                Assert.Equal(high, cpu.Registers[8]);
+                Assert.Equal(low, cpu.Registers[9]);
+            }, beforeFrame: () =>
+            {
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.SetBootStatus(0x600000F0, true, (wide ? 0x80000u : 0u) | 0x8020u | mode);
+                cpu.Registers[0] = left;
+                cpu.Registers[1] = 0;
+                cpu.Registers[2] = subtract ? addend ^ 0x80000000u : addend;
+                cpu.Registers[3] = 0;
+            });
+        }
+    }
+
+    [Theory]
     [InlineData(false, true, true, 0x12340020u, 0x7FFFFFFEu, 3, 0x12340021u, 0x7FFFFFFFu)]
     [InlineData(true, true, false, 0x12340020u, 0x7FFFFFFEu, 3, 0x12340021u, 0x7FFFFFFFu)]
     [InlineData(false, true, false, 0x12340020u, 0x80000001u, -3, 0x12340021u, 0x80000000u)]

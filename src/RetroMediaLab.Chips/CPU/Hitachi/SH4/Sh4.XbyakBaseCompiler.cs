@@ -646,6 +646,208 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             Emitter.Append([(byte)rex]);
     }
 
+    protected int GeneratePrecisionConversion(uint opcode)
+    {
+        bool narrow = (opcode & 0xff) == 0xbd;
+        X64Register cpu = ArchX64 ? R15 : Rcx;
+        if (!ArchX64)
+            Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
+        int fpscr = (int)Sh4ContextLayout.Fpscr;
+        int fpul = (int)Sh4ContextLayout.Fpul;
+        int high = (int)Sh4ContextLayout.FloatingRegisters + (int)((opcode >> 8) & 14) * 4;
+        Emitter.TestMemoryImmediate(1 << 19, cpu, fpscr, Dword);
+        int illegal = Emitter.ReserveJump(X64Condition.Zero);
+        int enabled = -1;
+        if (narrow)
+        {
+            Emitter.TestMemoryImmediate(7 << 7, cpu, fpscr, Dword);
+            enabled = Emitter.ReserveJump(X64Condition.NotZero);
+        }
+        int exponentMask = narrow ? 0x7ff00000 : 0x7f800000;
+        Emitter.Load(cpu, narrow ? high : fpul, Rax, Dword);
+        MoveGeneralToFloat(0, Rax);
+        Emitter.BinaryImmediate(X64Arithmetic.And, exponentMask, Rax, Dword);
+        int tiny = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.BinaryImmediate(X64Arithmetic.Compare, exponentMask, Rax, Dword);
+        int nonfinite = Emitter.ReserveJump(X64Condition.Zero);
+        if (narrow)
+        {
+            Emitter.Load(cpu, high + 4, Rax, Dword);
+            MoveGeneralToFloat(1, Rax);
+            EmitSseRegister(0x66, 0x62, 1, 0);
+            EmitScalarInstructionWithStatus(0xf2, 0x5a, 1); // CVTSD2SS
+            if (!ArchX64)
+                Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
+            MoveFloatToGeneral(Rax, 0);
+            Emitter.Store(Rax, cpu, fpul, Dword);
+        }
+        else
+        {
+            EmitSseRegister(0xf3, 0x5a, 0, 0); // CVTSS2SD is exact for every normal binary32.
+            Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
+            MoveFloatToGeneral(Rax, 0);
+            Emitter.Store(Rax, cpu, high + 4, Dword);
+            EmitSseRegister(0, 0xc6, 0, 0);
+            Emitter.Append([0x55]);
+            MoveFloatToGeneral(Rax, 0);
+            Emitter.Store(Rax, cpu, high, Dword);
+        }
+        int done = Emitter.ReserveJump();
+        Emitter.PatchJump(illegal, Emitter.Position);
+        Emitter.PatchJump(tiny, Emitter.Position);
+        Emitter.PatchJump(nonfinite, Emitter.Position);
+        if (narrow)
+            Emitter.PatchJump(enabled, Emitter.Position);
+        return done;
+    }
+
+    protected int GenerateTruncateToInteger(uint opcode)
+    {
+        X64Register cpu = ArchX64 ? R15 : Rcx;
+        if (!ArchX64)
+        {
+            Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
+            Emitter.Push(Rax);
+        }
+        Emitter.StoreMxcsr(Rsp, 0);
+        int n = (int)((opcode >> 8) & 15);
+        int file = (int)Sh4ContextLayout.FloatingRegisters;
+        int fpscr = (int)Sh4ContextLayout.Fpscr;
+        Emitter.TestMemoryImmediate(1 << 19, cpu, fpscr, Dword);
+        int wide = Emitter.ReserveJump(X64Condition.NotZero);
+        Emitter.Load(cpu, file + n * 4, Rax, Dword);
+        MoveGeneralToFloat(0, Rax);
+        EmitSseRegister(0xf3, 0x2c, (int)Rax, 0);
+        int converted = Emitter.ReserveJump();
+        Emitter.PatchJump(wide, Emitter.Position);
+        int high = file + (n & ~1) * 4;
+        Emitter.Load(cpu, high + 4, Rax, Dword);
+        MoveGeneralToFloat(0, Rax);
+        Emitter.Load(cpu, high, Rax, Dword);
+        MoveGeneralToFloat(1, Rax);
+        EmitSseRegister(0x66, 0x62, 0, 1);
+        EmitSseRegister(0xf2, 0x2c, (int)Rax, 0);
+        Emitter.PatchJump(converted, Emitter.Position);
+        Emitter.LoadMxcsr(Rsp, 0);
+        if (!ArchX64)
+            Emitter.Pop(Rdx);
+        // SSE uses INT_MIN both for a valid result and for every invalid conversion.
+        Emitter.BinaryImmediate(X64Arithmetic.Compare, int.MinValue, Rax, Dword);
+        int ambiguous = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
+        Emitter.Store(Rax, cpu, (int)Sh4ContextLayout.Fpul, Dword);
+        int done = Emitter.ReserveJump();
+        Emitter.PatchJump(ambiguous, Emitter.Position);
+        return done;
+    }
+
+    protected int GenerateIntegerConversion(uint opcode)
+    {
+        X64Register cpu = ArchX64 ? R15 : Rcx;
+        if (!ArchX64)
+            Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
+        int fpscr = (int)Sh4ContextLayout.Fpscr;
+        int n = (int)((opcode >> 8) & 15);
+        int file = (int)Sh4ContextLayout.FloatingRegisters;
+        Emitter.TestMemoryImmediate(1 << 7, cpu, fpscr, Dword);
+        int enabled = Emitter.ReserveJump(X64Condition.NotZero);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
+        Emitter.Load(cpu, (int)Sh4ContextLayout.Fpul, Rdx, Dword);
+        Emitter.TestMemoryImmediate(1 << 19, cpu, fpscr, Dword);
+        int wide = Emitter.ReserveJump(X64Condition.NotZero);
+
+        if (!ArchX64)
+            Emitter.Push(Rax);
+        Emitter.StoreMxcsr(Rsp, 0);
+        EmitSseRegister(0xf3, 0x2a, 0, (int)Rdx); // CVTSI2SS
+        EmitSseRegister(0xf3, 0x2c, (int)Rax, 0); // CVTTSS2SI
+        Emitter.LoadMxcsr(Rsp, 0);
+        // CVTTSS2SI returns INT_MIN for +2^31, which differs from every positive input.
+        Emitter.Binary(X64Arithmetic.Compare, Rdx, Rax, Dword);
+        if (!ArchX64)
+            Emitter.Pop(Rdx);
+        int exact = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Or, (1 << 12) | (1 << 2), cpu, fpscr, Dword);
+        Emitter.PatchJump(exact, Emitter.Position);
+        MoveFloatToGeneral(Rax, 0);
+        Emitter.Store(Rax, cpu, file + n * 4, Dword);
+        int singleDone = Emitter.ReserveJump();
+
+        Emitter.PatchJump(wide, Emitter.Position);
+        EmitSseRegister(0xf2, 0x2a, 0, (int)Rdx); // CVTSI2SD is exact for every Int32.
+        int destination = file + (n & ~1) * 4;
+        MoveFloatToGeneral(Rax, 0);
+        Emitter.Store(Rax, cpu, destination + 4, Dword);
+        EmitSseRegister(0, 0xc6, 0, 0);
+        Emitter.Append([0x55]);
+        MoveFloatToGeneral(Rax, 0);
+        Emitter.Store(Rax, cpu, destination, Dword);
+        Emitter.PatchJump(singleDone, Emitter.Position);
+        int done = Emitter.ReserveJump();
+        Emitter.PatchJump(enabled, Emitter.Position);
+        return done;
+    }
+
+    protected void EmitScalarWithStatus(bool wide, bool squareRoot, uint opcode)
+    {
+        byte instruction = (opcode & 15) switch
+        {
+            0 => 0x58, // ADD
+            1 => 0x5c, // SUB
+            2 => 0x59, // MUL
+            3 => 0x5e, // DIV
+            _ when squareRoot => 0x51,
+            _ => throw new ArgumentOutOfRangeException(nameof(opcode))
+        };
+        EmitScalarInstructionWithStatus(wide ? (byte)0xf2 : (byte)0xf3, instruction, squareRoot ? 0 : 1);
+    }
+
+    private void EmitScalarInstructionWithStatus(byte prefix, byte instruction, int source)
+    {
+        // The x64 block prologue reserves at least eight bytes. No call uses this space here.
+        if (!ArchX64)
+        {
+            Emitter.Push(Rax);
+            Emitter.Push(Rax);
+        }
+        Emitter.StoreMxcsr(Rsp, 0);
+        Emitter.Load(Rsp, 0, Rax, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.And, ~0x3f, Rax, Dword);
+        Emitter.Store(Rax, Rsp, 4, Dword);
+        Emitter.LoadMxcsr(Rsp, 4);
+        EmitSseRegister(prefix, instruction, 0, source);
+        Emitter.StoreMxcsr(Rsp, 4);
+        Emitter.Load(Rsp, 4, Rdx, Dword);
+        Emitter.LoadMxcsr(Rsp, 0);
+        if (!ArchX64)
+        {
+            Emitter.Pop(Rax);
+            Emitter.Pop(Rax);
+        }
+
+        X64Register statusBase = ArchX64 ? R15 : Rcx;
+        int offset = ArchX64 ? (int)Sh4ContextLayout.Fpscr : 0;
+        if (!ArchX64)
+            Emitter.MoveImmediate((long)(Context.NativeAddress + Sh4ContextLayout.Fpscr), Rcx, Dword);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), statusBase, offset, Dword);
+        // Normal inputs can only raise precision, underflow, or overflow.
+        Emitter.BinaryImmediate(X64Arithmetic.And, 0x38, Rdx, Dword);
+        int exact = Emitter.ReserveJump(X64Condition.Zero);
+        EmitArithmeticFlag(5, Sh4FpuCause.Inexact, statusBase, offset);
+        EmitArithmeticFlag(4, Sh4FpuCause.Underflow, statusBase, offset);
+        EmitArithmeticFlag(3, Sh4FpuCause.Overflow, statusBase, offset);
+        Emitter.PatchJump(exact, Emitter.Position);
+    }
+
+    private void EmitArithmeticFlag(int hostBit, Sh4FpuCause cause, X64Register statusBase, int offset)
+    {
+        Emitter.Move(Rdx, Rax, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.And, 1 << hostBit, Rax, Dword);
+        int clear = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.Or, ((int)cause << 12) | ((int)cause << 2), statusBase, offset, Dword);
+        Emitter.PatchJump(clear, Emitter.Position);
+    }
+
     protected void MoveFloatRegister(int target, int source) => EmitSseRegister(0xF3, 0x10, target, source);
     protected void MoveGeneralToFloat(int target, X64Register source) => EmitSseRegister(0x66, 0x6E, target, (int)source);
     protected void MoveFloatToGeneral(X64Register target, int source) => EmitSseRegister(0x66, 0x7E, source, (int)target);

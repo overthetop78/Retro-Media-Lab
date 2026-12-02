@@ -271,7 +271,7 @@ internal sealed unsafe partial class Sh4X86Compiler
     [DllImport("libc", EntryPoint = "abort", CallingConvention = CallingConvention.Cdecl)]
     private static extern void AbortUnix();
 
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static int InterpreterFallback(nint contextAddress, uint opcode, uint pc) =>
         Sh4OpcodeTable.ExecuteProtectedFallback(contextAddress, opcode, pc);
 
@@ -290,10 +290,13 @@ internal sealed unsafe partial class Sh4X86Compiler
             case shop_ifb:
             {
                 uint instruction = opcode.Source3.Immediate;
+                bool floatingCompare = Sh4OpcodeTable.IsFloatingCompare(instruction);
+                int nativeEnd = floatingCompare ? GenerateNativeCompare(instruction)
+                    : Sh4OpcodeTable.RequiresProtectedFallback(instruction) ? GenerateScalarArithmetic(instruction) : -1;
                 if (opcode.Source1.IsImmediate && opcode.Source1.Immediate != 0)
                     StoreAbsoluteImmediate(Context.NativeAddress + Sh4ContextLayout.Pc,
                         opcode.Source2.Immediate);
-                if (!MmuEnabled)
+                if (!MmuEnabled && !Sh4OpcodeTable.RequiresProtectedFallback(instruction))
                 {
                     Emitter.MoveImmediate((long)Context.NativeAddress, Rcx, Dword);
                     Emitter.MoveImmediate(instruction, Rdx, Dword);
@@ -314,6 +317,8 @@ internal sealed unsafe partial class Sh4X86Compiler
                     JumpAbsolute(_noUpdate);
                     Bind(succeeded);
                 }
+                if (nativeEnd >= 0)
+                    Emitter.PatchJump(nativeEnd, Emitter.Position);
                 break;
             }
 
@@ -638,6 +643,135 @@ internal sealed unsafe partial class Sh4X86Compiler
     {
         Emitter.Append([prefix, 0x0f]);
         EmitAbsoluteInteger(opcode, register, address);
+    }
+
+    private int GenerateScalarArithmetic(uint opcode)
+    {
+        if ((opcode & 0xF0FF) == 0xF02D)
+            return GenerateIntegerConversion(opcode);
+        if ((opcode & 0xF0FF) == 0xF03D)
+            return GenerateTruncateToInteger(opcode);
+        if ((opcode & 0xF0FF) is 0xF0AD or 0xF0BD)
+            return GeneratePrecisionConversion(opcode);
+        bool squareRoot = (opcode & 0xF0FF) == 0xF06D;
+        MoveFromMemory(Rax, Context.NativeAddress + Sh4ContextLayout.Fpscr);
+        Emitter.BinaryImmediate(X64Arithmetic.And, (squareRoot ? 1 : 7) << 7, Rax, Dword);
+        int enabledException = Emitter.ReserveJump(X64Condition.NotZero);
+        MoveFromMemory(Rax, Context.NativeAddress + Sh4ContextLayout.Fpscr);
+        Emitter.BinaryImmediate(X64Arithmetic.And, 1 << 19, Rax, Dword);
+        int doublePrecision = Emitter.ReserveJump(X64Condition.NotZero);
+        Span<int> exceptional = stackalloc int[squareRoot ? 6 : 8];
+        EmitScalarArithmetic(opcode, false, squareRoot, exceptional[..(exceptional.Length / 2)]);
+        int singleDone = Emitter.ReserveJump();
+        Emitter.PatchJump(doublePrecision, Emitter.Position);
+        EmitScalarArithmetic(opcode, true, squareRoot, exceptional[(exceptional.Length / 2)..]);
+        Emitter.PatchJump(singleDone, Emitter.Position);
+        int done = Emitter.ReserveJump();
+        Emitter.PatchJump(enabledException, Emitter.Position);
+        foreach (int jump in exceptional)
+            Emitter.PatchJump(jump, Emitter.Position);
+        return done;
+    }
+
+    private void EmitScalarArithmetic(uint opcode, bool wide, bool squareRoot, Span<int> exceptional)
+    {
+        nuint file = Context.NativeAddress + Sh4ContextLayout.FloatingRegisters;
+        var destination = file + (((opcode >> 8) & (wide ? 14u : 15u)) * sizeof(uint));
+        int mask = wide ? 0x7ff00000 : 0x7f800000;
+        for (int operand = 0; operand < (squareRoot ? 1 : 2); operand++)
+        {
+            var address = operand == 0 ? destination : file + (((opcode >> 4) & (wide ? 14u : 15u)) * sizeof(uint));
+            if ((opcode & 15) <= 2)
+            {
+                LoadFiniteOperand(address, operand, wide, exceptional.Slice(operand * 2, 2));
+                continue;
+            }
+            MoveFromMemory(Rax, address);
+            if (squareRoot)
+            {
+                Emitter.Test(Rax, Rax, Dword);
+                exceptional[2] = Emitter.ReserveJump(X64Condition.Sign);
+            }
+            Emitter.BinaryImmediate(X64Arithmetic.And, mask, Rax, Dword);
+            exceptional[operand * 2] = Emitter.ReserveJump(X64Condition.Zero);
+            Emitter.BinaryImmediate(X64Arithmetic.Compare, mask, Rax, Dword);
+            exceptional[operand * 2 + 1] = Emitter.ReserveJump(X64Condition.Zero);
+            EmitAbsoluteSse(0x66, 0x6e, operand, wide ? address + 4 : address);
+            if (wide)
+            {
+                EmitAbsoluteSse(0x66, 0x6e, 2, address);
+                EmitSseRegister(0x66, 0x62, operand, 2);
+            }
+        }
+        EmitScalarWithStatus(wide, squareRoot, opcode);
+        if (wide)
+        {
+            EmitAbsoluteSse(0x66, 0x7e, 0, destination + 4);
+            EmitSseRegister(0, 0xc6, 0, 0);
+            Emitter.Append([0x55]); // SHUFPS broadcasts word 1 (the high half of DR).
+        }
+        EmitAbsoluteSse(0x66, 0x7e, 0, destination);
+    }
+
+    private int GenerateNativeCompare(uint opcode)
+    {
+        nuint fpscr = Context.NativeAddress + Sh4ContextLayout.Fpscr;
+        MoveFromMemory(Rax, fpscr);
+        Emitter.BinaryImmediate(X64Arithmetic.And, 1 << 19, Rax, Dword);
+        int doublePrecision = Emitter.ReserveJump(X64Condition.NotZero);
+        Span<int> fallback = stackalloc int[8];
+        EmitCompareOperands(opcode, wide: false, fallback[..4]);
+        int singleDone = Emitter.ReserveJump();
+
+        Emitter.PatchJump(doublePrecision, Emitter.Position);
+        EmitCompareOperands(opcode, wide: true, fallback[4..]);
+        Emitter.PatchJump(singleDone, Emitter.Position);
+        Emitter.SetCondition((opcode & 1) != 0 ? X64Condition.Above : X64Condition.Zero, Rax);
+        Emitter.MoveExtend(Rax, Rax, Byte, Dword, signed: false);
+        MoveToMemory(TAddress, Rax);
+        MemoryImmediate(X64Arithmetic.And, fpscr, unchecked((uint)~(0x3f << 12)), Dword);
+        int done = Emitter.ReserveJump();
+        foreach (int jump in fallback)
+            Emitter.PatchJump(jump, Emitter.Position);
+        return done;
+    }
+
+    private void EmitCompareOperands(uint opcode, bool wide, Span<int> fallback)
+    {
+        uint left = (opcode >> 8) & (wide ? 14u : 15u);
+        uint right = (opcode >> 4) & (wide ? 14u : 15u);
+        nuint registers = Context.NativeAddress + Sh4ContextLayout.FloatingRegisters;
+        LoadFiniteOperand(registers + left * sizeof(uint), 0, wide, fallback[..2]);
+        LoadFiniteOperand(registers + right * sizeof(uint), 1, wide, fallback[2..]);
+        EmitSseRegister(wide ? (byte)0x66 : (byte)0, 0x2e, 0, 1);
+    }
+
+    private void LoadFiniteOperand(nuint address, int xmm, bool wide, Span<int> fallback)
+    {
+        MoveFromMemory(Rax, address);
+        Emitter.Move(Rax, Rdx, Dword);
+        Emitter.Shift(X64Shift.Left, 1, Rdx, Dword);
+        if (wide)
+        {
+            MoveFromMemory(Rcx, address + 4);
+            Emitter.Binary(X64Arithmetic.Or, Rcx, Rdx, Dword);
+        }
+        int zero = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.Move(Rax, Rdx, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.And, wide ? 0x7ff00000 : 0x7f800000, Rdx, Dword);
+        fallback[0] = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.BinaryImmediate(X64Arithmetic.Compare, wide ? 0x7ff00000 : 0x7f800000, Rdx, Dword);
+        fallback[1] = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.PatchJump(zero, Emitter.Position);
+
+        if (wide)
+        {
+            EmitAbsoluteSse(0x66, 0x6e, xmm, address + 4);
+            MoveGeneralToFloat(2, Rax);
+            EmitSseRegister(0x66, 0x62, xmm, 2);
+        }
+        else
+            MoveGeneralToFloat(xmm, Rax);
     }
 
     private void EmitGuestException(uint pc, Sh4ExceptionEvent exception)

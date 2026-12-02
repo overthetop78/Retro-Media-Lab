@@ -95,10 +95,30 @@ internal struct Sh4Fpscr
     internal bool Sz { readonly get => (Full & (1u << 20)) != 0; set => SetBit(20, value); }
     internal bool Fr { readonly get => (Full & (1u << 21)) != 0; set => SetBit(21, value); }
 
+    internal bool PublishCauses(Sh4FpuCause causes)
+    {
+        const uint exceptionMask = 0x1f;
+        uint bits = (uint)causes;
+        Full = (Full & ~(0x3fu << 12)) | (bits << 12) | ((bits & exceptionMask) << 2);
+        return (causes & Sh4FpuCause.Error) != 0 || (bits & exceptionMask & (Full >> 7)) != 0;
+    }
+
     private readonly bool GetBit(int bit) => (Full & (1u << bit)) != 0;
     private void SetBit(int bit, bool enabled) => SetField(bit, 1, enabled ? 1u : 0);
     private void SetField(int bit, uint mask, uint value) =>
         Full = (Full & ~(mask << bit)) | ((value & mask) << bit);
+}
+
+[Flags]
+internal enum Sh4FpuCause : uint
+{
+    None = 0,
+    Inexact = 1 << 0,
+    Underflow = 1 << 1,
+    Overflow = 1 << 2,
+    DivideByZero = 1 << 3,
+    Invalid = 1 << 4,
+    Error = 1 << 5,
 }
 
 internal abstract partial class Sh4Executor

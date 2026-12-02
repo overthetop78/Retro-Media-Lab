@@ -1,0 +1,250 @@
+# Suivi des corrections et validations Dreamcast
+
+Le [plan d’optimisation](dreamcast-plan-optimisation.md) fixe le périmètre, l’ordre et les critères de validation. Ce suivi conserve les résultats et les interventions supplémentaires rendues nécessaires par les essais.
+
+## Résultats
+
+Les journaux cités se trouvent dans `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs`.
+
+| Point | Validation |
+| --- | --- |
+| 1.1 à 1.3 | Taxi 2 PAL à 50 Hz sur SegaEmu complet. Identité des essais, rejet des écarts de configuration, déduplication et comptage des publications vérifiés. [Référence Taxi 2](dreamcast-reference-taxi-2.md) · [Relevé de cadence](dreamcast-fps-apres-corrections-memoire.md). |
+| 2.1 | Démarrage, pas à pas et repli LDTLB vérifiés sur deux répétitions dans le même processus. Journal `revalidation-2.1-lifecycle.log`. |
+| 2.2 | Douze tests Debug passent avec les délégués. Le comparatif déjà consigné ne démontre pas de gain du pointeur managé. Journal `revalidation-2.2-dispatch.log`. |
+| 2.3 | Débit de 24 cycles pour une lecture RAM en slot sur la machine complète. Transitions MMU et alternance MT/EX/CO vérifiées. Le comparatif consigné ne démontre pas de gain reproductible. Journaux `revalidation-2.3-slot-cycles.log` et `revalidation-2.3-penalties.log`. |
+| 2.4 | Six cas RTE passent dans les deux moteurs, dont l’interruption pendante et le fetch privilégié. Journal `revalidation-2.4-rte.log`. |
+| 2.5 | Vingt-deux cas passent sur SegaEmu x64. Le banc Chips x86 confirme les événements invités 0x1A0 et 0x820. Les quatre mesures de la garde FD sont dans le [relevé de cadence](dreamcast-fps-apres-corrections-memoire.md). Journal `revalidation-2.5-machine.log`. |
+| 2.6 | Vingt-trois cas passent sur SegaEmu x64 Debug, dont vingt cas MAC et trois cas complémentaires de MMU et de repli. Journal `validation-2.6-mac-fallback.log`. |
+| 2.7 | Douze cas FCMP passent en simple et double précision. Le calcul expérimental BigInteger a été retiré et les émissions natives de FADD, FSUB, FMUL et FDIV ont été rétablies. Sur ce worktree, quarante tests arithmétiques, FCMP et MAC passent sur SegaEmu x64 Debug. Ce contrôle fonctionnel ne mesure pas les FPS. Journaux `validation-2.7-fcmp-all.log` et `revalidation-apres-retrait-bigint.log`. |
+
+## Corrections supplémentaires déclenchées par les tests
+
+- [x] **2.5.** Corriger `shop_illegal` dans `Sh4.X86Compiler.Opcodes.cs`. Le slot avec l’opcode 0xFFFD provoquait une violation d’accès dans le chemin canonique. Le backend émet désormais l’appel Cdecl et reprend au vecteur invité. Le test s’exécute dans Chips seul, car le gestionnaire Windows embarqué de SegaEmu refuse x86. La machine complète a été vérifiée sous x64.
+- [x] **2.6.** Corriger la frontière native/managée dans `Sh4.OpcodeTable.cs` et les émetteurs SH‑4. La faute MMU à la seconde lecture de MAC faisait planter le CLR lorsque l’exception traversait un second point d’entrée natif. Le handler reste dans la même transition et renvoie un statut au bloc compilé pour rejoindre le vecteur invité. Les quatre cas de faute passent sur SegaEmu x64.
+- [x] **2.6, contrôle complémentaire.** Le banc Chips x86 confirme pour MAC.W et MAC.L une faute MMU à la seconde lecture. EXPEVT vaut 0x40, SPC vaut 0xAC000000 et TEA vaut 0x00400000. Les deux registres opérandes et MACH/MACL sont préservés. Le projet de test temporaire a été supprimé.
+
+## Validation restante du 2.7
+
+- [x] Modifier `Sh4.Interpreter.Fpu.cs`, `Sh4.OpcodeTable.cs` et les émetteurs concernés pour publier les indicateurs FPSCR prescrits. Garder les opérations natives dans les cas architecturalement équivalents, y compris les comparaisons. Réserver les chemins spécialisés aux cas qui en ont besoin. Vérifier si MXCSR permet d’attribuer les indicateurs à l’instruction correcte tout en préservant l’état hôte et les règles SH‑4 d’arrondi, de NaN, de DN et de trap.
+- [x] Compléter `DreamcastBootTests.CurrentCore.cs` avec les vecteurs manquants pour FADD, FSUB, FMUL, FDIV, FSQRT et les conversions concernées. Vérifier dans les deux moteurs les indicateurs, le PC et les destinations préservées lors d’un trap. [Manuel Renesas, chapitre 6](https://www.renesas.com/en/document/mas/sh-4-software-manual?language=en#page=149).
+- [x] Ajouter à ce suivi le comparatif de débit avant/après de chaque groupe de corrections en Debug, DebugOptimized et Release sur SegaEmu complet, à scène et réglages identiques.
+
+### Évaluation de MXCSR pour le 2.7
+
+Dans `Sh4.CoreRegisters.cs`, `SetHostRoundingMode` configure déjà l’arrondi et le traitement des dénormalisés par thread. Sous Windows, il passe par `ControlFloatingPoint`. Sous POSIX x86/x64, il charge un MXCSR avec exceptions hôtes masquées. Les blocs SH‑4 ne capturent actuellement aucun statut MXCSR autour des opérations scalaires. Les indicateurs hôtes sont collants. Un relevé en fin de bloc ne permet donc pas de déduire le champ Cause de chaque instruction invitée. [Intel SDM, MXCSR](https://cdrdv2-public.intel.com/843823/253665-sdm-vol-1-dec-24.pdf#page=252).
+
+- [x] Ajouter dans le banc de cadence une sonde temporaire de l’émission scalaire x86/x64. Sauvegarder MXCSR, effacer ses six bits de statut en conservant les contrôles, exécuter une seule opération SSE masquée, lire le statut puis restaurer MXCSR avant tout retour au code managé. Vérifier la restauration avec des flags sentinelles. Retirer la sonde après validation.
+- [x] Dans le suivi, comparer les résultats de la sonde aux causes SH‑4. La correspondance candidate des bits MXCSR 5, 4, 3, 2 et 0 est respectivement I, U, O, Z et V. Le bit 1 signale un opérande dénormalisé côté hôte et doit être interprété selon l’opération invitée et DN. Les NaN invités, les traps forcés et la publication du résultat seulement après la décision de trap nécessitent leurs propres gardes. Inclure un cas exact immédiatement après un cas inexact pour contrôler l’attribution des causes.
+
+
+Résultat de la sonde en Debug sous Windows. Les processus x64 et x86 renvoient les mêmes six bits pour chaque opération. Le test vérifie la restauration de la valeur sentinelle 0x1F95 avant de recharger le MXCSR hôte. Aucun projet temporaire ne subsiste.
+
+| Opération SSE scalaire | Statut MXCSR sur x64 et x86 |
+| --- | ---: |
+| 1 + 1 | 0x00 |
+| 1 + plus petit sous-normal | 0x22 |
+| Plus grand fini × 2 | 0x28 |
+| Plus petit normal × plus petit normal | 0x30 |
+| 1 ÷ 0 | 0x04 |
+| 0 ÷ 0 | 0x01 |
+| 1 ÷ 3 | 0x20 |
+| 1 ÷ 1, immédiatement après 1 ÷ 3 | 0x00 |
+
+Sur les opérandes normaux et les zéros de cette sonde, les bits mesurés correspondent à I, U+I, O+I, Z et V selon le calcul. Le cas sous-normal montre une différence concrète. SSE signale un opérande dénormalisé et un résultat inexact (0x22), alors que FADD doit signaler E avec DN=0 et traiter cet opérande comme un zéro signé avec DN=1. Les bits SSE ne suffisent donc qu’après classification des opérandes.
+
+- [x] Ajouter à `X64Emitter.cs` les encodages mémoire STMXCSR et LDMXCSR utilisés par x86 et x64, puis les vérifier avec la sonde temporaire avant de les introduire dans les blocs SH-4.
+- [x] Modifier `Sh4.X64Recompiler.cs` pour restaurer la comparaison native FCMP en simple précision pour zéro et les valeurs normales. Vérifier la remise à zéro de Cause, la conservation de Flag et le résultat dans T. Les NaN, dénormalisés, infinis et la double précision utilisent le repli protégé. Dix-sept cas passent en Debug sur SegaEmu x64, dont cinq nouveaux contrôles des valeurs normales, zéros signés, Cause et Flag. Journal validation-2.7-fcmp-native-x64.log. Le débit du nouveau chemin reste à mesurer.
+
+### Référence de débit avant raccordement arithmétique FPSCR
+
+Taxi 2 PAL à 50 Hz sur SegaEmu complet, état taxi2-early-race-pal.state, Direct3D 11 WPF synchrone sans OIT, dynarecs SH‑4, ARM7 et DSP. Les opérations arithmétiques binaires sont encore natives, FCMP utilise le repli protégé. Cinquante appels de chauffe, puis dix fenêtres de vingt appels.
+
+| Configuration | FPS min. / moy. / max. | VBlank / images CPU | Cycles SH‑4 | Journal |
+| --- | ---: | ---: | ---: | --- |
+| Debug | 19,93 / 20,67 / 21,66 | 200 / 200 | 799 999 872 | fpscr-native-baseline-Debug.log |
+| DebugOptimized | 62,95 / 69,92 / 76,16 | 200 / 200 | 799 999 872 | fpscr-native-baseline-DebugOptimized.log |
+| Release | 63,63 / 68,74 / 73,53 | 200 / 200 | 799 999 872 | fpscr-native-baseline-Release.log |
+
+- [x] Modifier `Sh4.X86Compiler.Opcodes.cs` pour émettre FCMP en SSE dans les cas ordinaires en simple et double précision. Vérifier T et FPSCR dans Chips x86 avec un cas double qui dépend du mot bas. Les quatre cas Chips x86 Debug passent. Cause est effacé, Flag est préservé et les deux comparaisons doubles distinguent les mots bas.
+
+- [x] Étendre dans `Sh4.X64Recompiler.cs` la comparaison native aux doubles normaux et aux zéros. Vérifier dans `DreamcastBootTests.CurrentCore.cs` une comparaison dont le résultat dépend du mot bas de l’opérande double. 21 cas FCMP passent en Debug sur SegaEmu x64. Journal validation-2.7-fcmp-native-double.log.
+
+### Relevé après restauration du chemin natif de FCMP
+
+Même jeu, état et fenêtre que la référence ci-dessus. Comparaison descriptive de deux compilations. Les identités de plusieurs DLL ont changé lors de la reconstruction. Une seule paire par configuration ne permet pas de mesurer la dispersion.
+
+| Configuration | Avant min. / moy. / max. | Après min. / moy. / max. | Journal après |
+| --- | ---: | ---: | --- |
+| Debug | 19,93 / 20,67 / 21,66 | 24,74 / 25,79 / 26,61 | fpscr-native-fcmp-Debug.log |
+| DebugOptimized | 62,95 / 69,92 / 76,16 | 41,56 / 64,45 / 81,83 | fpscr-native-fcmp-DebugOptimized.log |
+| Release | 63,63 / 68,74 / 73,53 | 45,98 / 70,67 / 83,81 | fpscr-native-fcmp-Release.log |
+
+### 2.7 — Effets FPSCR et optimisation SSA
+
+- [x] Consigner dans `docs/emulation/dreamcast-suivi-validation.md` le comportement de `RemoveDeadCode` pour le FCMP actuel. Le décodeur produit `shop_ifb`. En remontant le bloc, `RemoveDeadCode` conserve cette opération et réinitialise les versions de registres suivies. La comparaison reste donc présente pour l’émission native même si une instruction suivante écrase T.
+- [x] Dans `Sh4.SsaOptimizer.cs`, lors du raccordement des opérations arithmétiques au FPSCR, préserver leurs effets sur Cause, Flag et les exceptions invitées jusque dans les blocs où le résultat numérique est constant ou écrasé. La propagation actuelle peut calculer `shop_fadd` et `shop_fmul` à la compilation.
+
+Le compilateur SSA conserve maintenant FADD, FSUB, FMUL, FDIV, FSQRT et les conversions scalaires après propagation des constantes et élimination des résultats inutilisés. Compilation Debug de RetroMediaLab.Chips réussie. La publication des causes par ces opérations, la vérification des exceptions au PC invité et le coût de cette conservation restent à valider avant de cocher cette action.
+
+- [x] Modifier `Sh4.Interpreter.Fpu.cs` pour publier la division par zéro d’un opérande normal avant l’écriture de FR ou DR. Adapter `DreamcastBootTests.CurrentCore.cs` pour vérifier séparément l’interruption activée et le résultat infini avec interruption masquée, y compris dans un slot.
+
+FDIV, numérateur normal et diviseur nul. En Debug x64, les quatre cas simple précision passent sur l’interpréteur (exception masquée ou activée, avec ou sans slot). Les quatre échouent sur le chemin natif du dynarec. Journal `validation-2.7-fdiv-zero.log`. Les appels existants au handler FDIV depuis un bloc recompilé utilisent désormais la frontière protégée. La division scalaire émise en natif reste à raccorder. Compilation Debug Chips réussie après cette modification.
+- [x] Raccorder FDIV dans `Sh4.OpcodeTable.cs`, `Sh4.X64Recompiler.cs` et `Sh4.X86Compiler.Opcodes.cs` pour émettre DIVSS/DIVSD pour les opérandes normaux et traiter les diviseurs nuls avec le handler protégé. Rejouer les huit scénarios FDIV.
+
+SegaEmu Debug x64. Les huit cas FDIV avec diviseur nul et les quatre cas d’arithmétique existants passent (`validation-2.7-fdiv-native.log`). Quatre cas supplémentaires vérifient le quotient signé en simple et double précision et le bit bas du résultat double (`validation-2.7-fdiv-normal.log`). Le coût en jeu, l’exécution sur hôte x86 et les autres causes FPSCR restent à vérifier.
+- [x] Enregistrer `validation-2.7-fdiv-x86.log` pour les quotients normaux, divisions par zéro et exceptions en slot, dans les deux précisions sur le dynarec x86. Supprimer le programme temporaire après exécution.
+
+Huit contrôles Chips x86 réussis. En double précision le quotient conserve le mot bas 00000001. SPC vaut AC000002 sur FDIV et AC000000 en slot.
+
+- [x] Ajouter à ce suivi le débit après FDIV sur la même sauvegarde Taxi 2, en Debug, DebugOptimized et Release.
+
+Taxi 2 PAL 50 Hz, D3D11/WPF synchrone, sans OIT, trois moteurs en dynarec. Après 50 appels de chauffe, chaque essai compte 200 VBlank, 200 images CPU, 799 999 872 cycles SH-4 et 176 640 trames audio. Les colonnes donnent les FPS minimum / moyen / maximum.
+
+| Configuration | Avant (FCMP) | Après (SSA et FDIV) |
+| --- | ---: | ---: |
+| Debug | 24,74 / 25,79 / 26,61 | 25,56 / 27,96 / 29,50 |
+| DebugOptimized | 41,56 / 64,45 / 81,83 | 64,13 / 72,76 / 95,00 |
+| Release | 45,98 / 70,67 / 83,81 | 67,02 / 72,94 / 81,50 |
+
+Une paire par configuration. La variation du débit inclut la dispersion entre passages et les changements SSA. Journaux `fpscr-native-fcmp-*` et `fpscr-native-fdiv-*`.
+
+- [x] Modifier `Sh4.Interpreter.Fpu.cs` pour publier V avant le résultat de FDIV sur deux zéros ou deux infinis. Vérifier les mots du NaN invité et les bits FPSCR dans `DreamcastBootTests.CurrentCore.cs` sur les deux moteurs et dans les deux précisions.
+
+Journal `validation-2.7-fdiv-invalid.log`. En Debug x64, les huit cas indéterminés produisent le NaN invité, remplacent Cause.Z par Cause.V et conservent Flag.Z. Les douze contrôles FDIV précédents repassent.
+
+- [x] Étendre le traitement FDIV dans `Sh4.Interpreter.Fpu.cs` aux NaN SH-4 silencieux et signalants. Tester le résultat et FPSCR dans `DreamcastBootTests.CurrentCore.cs` avec les deux moteurs.
+
+Journal `validation-2.7-fdiv-nan.log`. Les 32 cas FDIV passent en Debug x64. Le NaN silencieux efface la cause antérieure et conserve Flag.Z. Un NaN signalant dans le numérateur ou le diviseur positionne Cause.V et Flag.V, y compris si l’autre opérande est un NaN silencieux.
+
+- [x] Dans `Sh4.Interpreter.Fpu.cs`, appliquer la table FDIV §9.30 aux zéros, infinis et opérandes dénormalisés selon DN. Valider les résultats signés et le remplacement de Cause dans `DreamcastBootTests.CurrentCore.cs`.
+
+Journal `validation-2.7-fdiv-special.log`. 36 tests Debug x64 réussis. Les quatre nouveaux tests exécutent sept vecteurs chacun (interpréteur/dynarec × simple/double). Les résultats couvrent le zéro et l’infini signés, le diviseur dénormalisé avec DN actif ou inactif et la conservation du drapeau V antérieur. Référence : [Renesas, FDIV §9.30](https://www.renesas.com/en/document/mas/sh-4-software-manual?language=en#page=288).
+
+- [x] Dans `Sh4.Interpreter.Fpu.cs`, calculer quotient et reste des significandes pour les divisions normales et publier les causes avant la destination. Dans les deux compilateurs x86, envoyer les modes Enable.O/U/I au chemin protégé. Vérifier la conservation de FR et de SPC sur une division exacte avec exception activée.
+
+Journal `validation-2.7-fdiv-enable.log`. Huit vérifications Debug x64 réussies. En slot, 1/2 déclenche le trap avec Cause vide et 1/3 avec Cause.I, en conservant FR et le PC du branchement. Le chemin natif ordinaire avec Enable.O/U/I à zéro doit encore publier les indicateurs du quotient.
+
+- [x] Modifier `Sh4.XbyakBaseCompiler.cs` et les deux émetteurs FDIV pour isoler MXCSR autour de DIVSS/DIVSD, restaurer le contexte hôte et publier O/U/I dans FPSCR. Tester les résultats exacts, inexacts, les limites et la conservation des flags invités.
+
+Journal `validation-2.7-fdiv-mxcsr.log`. Les quatre tests x64 couvrent chacun cinq quotients avec contrôle des bits résultat, Cause et Flag. En x86, 1/3 donne 3EAAAAAB ou 3FD55555_55555555 et Cause.I/Flag.I dans les deux précisions (`validation-2.7-fdiv-mxcsr-x86.log`). Coût de cette séquence native en jeu encore inconnu.
+
+- [x] Ajouter à ce suivi le relevé Taxi 2 après les corrections FDIV sur NaN, dénormalisés et arrondis, avec les mêmes trois builds et les compteurs d’émulation.
+
+Taxi 2 PAL 50 Hz, même sauvegarde, Direct3D 11/WPF synchrone sans OIT, SH-4/ARM7/DSP dynarec. Chaque passage compte 50 appels de chauffe puis 200 VBlank, 200 publications CPU, 799 999 872 cycles et 176 640 trames audio.
+
+| Configuration | Avant (min / moy / max) | Après (min / moy / max) | Écart des moyennes |
+| --- | ---: | ---: | ---: |
+| Debug | 25,56 / 27,96 / 29,50 | 26,05 / 27,34 / 28,41 | −2,2 % |
+| DebugOptimized | 64,13 / 72,76 / 95,00 | 59,54 / 68,65 / 78,27 | −5,6 % |
+| Release | 67,02 / 72,94 / 81,50 | 63,12 / 71,03 / 80,31 | −2,6 % |
+
+Une paire par build. Le lot inclut toutes les corrections FDIV depuis le relevé précédent. Sa dispersion et le coût propre de MXCSR restent à isoler. Journaux `fpscr-native-fdiv-*` et `fpscr-fdiv-status-*`.
+
+- [x] Raccorder FSQRT au FPSCR dans `Sh4.Interpreter.Fpu.cs`, la table d’opcodes et les émetteurs x86/x64. Vérifier les résultats et causes en simple et double précision dans `DreamcastBootTests.CurrentCore.cs`.
+
+Debug x64 : 28 vecteurs FSQRT (sept opérandes, deux précisions, deux moteurs). Lot initial 16/18 ; les deux attentes antérieures ignoraient Cause.I et Flag.I pour √2. Quotient de racine arrondi vers zéro conservé bit à bit. Après correction de cette attente, les deux tests repassent. Journaux `validation-2.7-fsqrt.log` et `validation-2.7-fsqrt-repeat.log`. Validation x86, traps FSQRT et coût en jeu encore ouverts.
+
+- [x] Enregistrer `validation-2.7-fsqrt-x86.log` pour √2 et √4 avec et sans Enable.I en simple et double précision. Vérifier le PC sauvegardé en slot, puis supprimer le programme de contrôle temporaire.
+
+Huit contrôles Chips x86 réussis. √2 publie Cause.I et Flag.I ; √4 est exact. Avec Enable.I, les deux opérations préservent la destination et déclenchent EXPEVT 0x120. Le test en slot sauvegarde AC000000, l’adresse du branchement.
+
+- [x] Ajouter au suivi le relevé après FSQRT dans les trois configurations sur Taxi 2, en contrôlant l’identité de chaque passage et les compteurs.
+
+Taxi 2, PAL 50 Hz, D3D11/WPF synchrone sans OIT, trois moteurs en dynarec. Identités comparées dans les journaux `fpscr-fdiv-status-*` et `fpscr-fsqrt-status-*`. Les différences portent sur les empreintes des binaires et leurs MVID. 200 VBlank, 200 publications CPU, 799 999 872 cycles et 176 640 trames audio par passage après 50 appels de chauffe.
+
+| Configuration | Avant FSQRT, min / moy / max | Après FSQRT, min / moy / max | Écart des moyennes |
+| --- | ---: | ---: | ---: |
+| Debug | 26,05 / 27,34 / 28,41 | 24,30 / 26,51 / 29,09 | −3,0 % |
+| DebugOptimized | 59,54 / 68,65 / 78,27 | 44,98 / 66,09 / 83,13 | −3,7 % |
+| Release | 63,12 / 71,03 / 80,31 | 39,44 / 64,20 / 83,34 | −9,6 % |
+
+Une paire par configuration. La chute du minimum Release justifie un contrôle apparié avant toute attribution au chemin FSQRT.
+
+- [x] Consigner le contrôle Release A/B/B/A du descripteur FSQRT avec Taxi 2, restaurer `Sh4.OpcodeTable.cs` à l’octet près et vérifier les identités des paires.
+
+Taxi 2 PAL, Release dynarec D3D11/WPF. A = descripteur FSQRT avec publication FPSCR. B = ancien décodage SHIL de FSQRT dans le même worktree. Les identités de chaque paire A/A et B/B concordent. Entre A et B, seuls le hachage et le MVID de Chips diffèrent.
+
+| Ordre | Passages successifs, FPS moyens | Débit A agrégé | Débit B agrégé |
+| --- | --- | ---: | ---: |
+| A/B/B/A | 70,58 / 75,17 / 74,19 / 67,08 | 68,79 | 74,68 |
+| B/A/A/B | 71,06 / 79,59 / 71,55 / 72,09 | 75,36 | 71,57 |
+
+Le débit agrégé est 400 VBlank divisés par la somme des deux durées. Le sens de l’écart s’inverse. Les huit passages ont les mêmes compteurs, sans empreinte PCM ou vidéo dans ces journaux. Le descripteur corrigé est restauré et le banc Release reconstruit. Journaux `fpscr-fsqrt-release-abba-*` et `fpscr-fsqrt-release-baab-*`.
+
+### 2.7 — Multiplication flottante SH-4
+
+Le chemin ordinaire du dynarec émet MULSS ou MULSD. L’interpréteur calcule le produit exact des significandes sur 128 bits et partage la publication des indicateurs de résultat avec FDIV. En Debug x64, les quatre couples moteur/précision passent chacun quatre vecteurs FMUL (zéro × infini, résultat exact, dépassement et sous-dépassement). Les assertions contrôlent les mots de destination, le remplacement de Cause et la conservation du Flag antérieur. Journaux `validation-2.7-fmul.log` et `validation-2.7-fmul-normal.log`. Le second journal couvre les seize exécutions. La mesure de coût, les traps FMUL et la validation x86 restent à effectuer.
+
+Le dynarec x86 passe huit cas FMUL en simple et double précision. Le produit normal conserve le bit faible, le produit par zéro conserve le signe, et une exception activée préserve la destination avec SPC sur l’instruction ou sur le branchement pour un slot de délai. En Debug x64, huit tests du cœur SegaEmu vérifient les traps en slot de FDIV et FMUL, pour des résultats exacts et inexacts, avec les deux moteurs. Journaux `validation-2.7-fmul-x86.log` et `validation-2.7-fmul-enabled.log`.
+
+Taxi 2 PAL à 50 Hz, D3D11/WPF synchrone, sans OIT, sur la sauvegarde et la fenêtre précédentes. Chaque ligne représente 200 VBlank et 799 999 872 cycles SH-4 après 50 appels de chauffe.
+
+| Build dynarec | Avant FMUL, FPS moyens | Après FMUL, FPS min / moy / max |
+| --- | ---: | ---: |
+| Debug | 26,51 | 19,47 / 21,64 / 23,31 |
+| DebugOptimized | 66,09 | 62,37 / 71,70 / 82,16 |
+| Release | 64,20 | 64,16 / 73,55 / 84,00 |
+
+Les valeurs avant FMUL proviennent du relevé après FSQRT. Un seul passage par build après FMUL. L’attribution des écarts exige des passages appariés. Journaux `fpscr-fmul-{Debug,DebugOptimized,Release}.log`.
+
+- [x] Consigner dans ce suivi le contrôle Debug A/B/B/A du descripteur FMUL, les identités des binaires et les compteurs de Taxi 2, puis vérifier la restauration du descripteur et du banc.
+
+Avec A (FMUL corrigé) et B (ancien descripteur SHIL), le débit Debug agrégé est de 20,82 contre 24,26 FPS en A/B/B/A (−14,1 %), puis 22,02 contre 26,29 en B/A/A/B (−16,2 %). Seuls le hachage et le MVID de Chips distinguent les identités A et B. Le hachage du binaire reconstruit correspond à A. Les huit passages mesurent 200 VBlank et 799 999 872 cycles. Le coût concerne le chemin FMUL complet. Journaux `fpscr-fmul-debug-paire-*`.
+
+Les 32 exécutions FMUL en Debug x64 (deux précisions, deux moteurs, huit vecteurs) passent, incluant la troncature en débordement et le sous-normal exact avec DN désactivé puis activé. Journal `validation-2.7-fmul-dn-rm.log`.
+
+- [x] Modifier la garde native de FMUL dans Sh4.X64Recompiler.cs et Sh4.X86Compiler.Opcodes.cs pour accepter les deux zéros signés avec un second opérande fini normal ou nul. Garder la validation des deux opérandes, les traps et les indicateurs. Vérifier les vecteurs et mesurer le coût dans Taxi 2.
+
+La garde accepte les zéros signés et les nombres normaux des deux opérandes. Les non-finis et dénormalisés gardent le traitement spécialisé. Les 40 exécutions FMUL sur le cœur SegaEmu x64 et huit cas du dynarec x86 passent. Les six tests FDIV complémentaires passent (30 exécutions), dont le débordement et le sous-dépassement double précision avec DN à 0 et à 1. Journaux `validation-2.7-fmul-zero-signe.log`, `validation-2.7-fmul-zero-x86.log` et `validation-2.7-fdiv-dn.log`.
+
+| Taxi 2 PAL, Debug dynarec | Ancienne garde, FPS agrégés | Nouvelle garde, FPS agrégés | Écart |
+| --- | ---: | ---: | ---: |
+| Ancienne / nouvelle / nouvelle / ancienne | 21,98 | 28,07 | +27,7 % |
+| Nouvelle / ancienne / ancienne / nouvelle | 20,38 | 24,96 | +22,5 % |
+
+Même état, même cache applicatif initial, mêmes entrées et mêmes compteurs sur huit passages. Seuls le hachage et le MVID de Chips diffèrent. Les deux binaires publient FPSCR. Le hachage du binaire en place correspond à la nouvelle garde. Journaux `fpscr-fmul-zero-[1-8]-*.log`. Les débits concernent cette scène en Debug.
+
+- [x] Raccorder FADD et FSUB dans Sh4.Interpreter.Fpu.cs, Sh4.OpcodeTable.cs et les émetteurs x86/x64, puis comparer résultat et FPSCR dans DreamcastBootTests.CurrentCore.cs en simple et double précision.
+
+FADD/FSUB utilisent ADDSS/ADDSD et SUBSS/SUBSD sur les opérandes finis normaux ou nuls lorsque les exceptions O/U/I sont désactivées. L’interpréteur aligne les significandes avec trois bits de garde, d’arrondi et de retenue des bits perdus. Les deux moteurs publient les causes avant l’écriture du résultat. Sur x64, 96 exécutions couvrent les deux opérations et précisions, les deux moteurs, les NaN invités, les zéros signés, les annulations, les débordements, DN et les deux arrondis. Seize contrôles des slots portent sur les quatre opérations arithmétiques. Sur le dynarec x86, seize exécutions FADD/FSUB vérifient le calcul ordinaire et les exceptions activées en slot et hors slot. Journaux `validation-2.7-addsub-special-slot.log` et `validation-2.7-addsub-x86.log`.
+
+| Taxi 2 PAL, D3D11/WPF, dynarec | FPS minimum | FPS moyens | FPS maximum |
+| --- | ---: | ---: | ---: |
+| Debug | 21,33 | 25,26 | 27,29 |
+| DebugOptimized | 57,23 | 65,24 | 80,84 |
+| Release | 59,96 | 65,54 | 83,27 |
+
+Un passage par build après FADD/FSUB, 50 appels de chauffe, 200 VBlank, 799 999 872 cycles. Le coût propre aux deux instructions reste à isoler. Journaux `fpscr-fadd-fsub-{Debug,DebugOptimized,Release}.log`.
+
+- [x] Raccorder FLOAT dans Sh4.Interpreter.Fpu.cs, Sh4.OpcodeTable.cs et les émetteurs x86/x64. Vérifier FR/DR, FPSCR et la destination avant trap dans DreamcastBootTests.CurrentCore.cs.
+
+- [x] Raccorder FTRC dans Sh4.Interpreter.Fpu.cs, Sh4.OpcodeTable.cs et les émetteurs x86/x64. Vérifier les bornes de troncature, Cause.V, Flag.V et le maintien de FPUL sur exception dans DreamcastBootTests.CurrentCore.cs.
+
+FLOAT et FTRC du SH-4 conservent leurs conversions SSE sur x86/x64 dans le chemin ordinaire. FLOAT distingue un entier exact d’une valeur arrondie et publie Cause.I et Flag.I. En double précision, tout entier signé de 32 bits est exact. FTRC publie Cause.V pour un NaN ou une troncature hors intervalle. Le résultat ambigu INT_MIN du convertisseur SSE passe par le traitement protégé qui distingue le résultat valide et la saturation. Référence [Renesas, FLOAT §9.35 et FTRC §9.46](https://www.renesas.com/en/document/mas/sh-4-software-manual?language=en).
+
+Sur x64 Debug, 14 vecteurs FLOAT, 18 vecteurs FTRC et six enchaînements FLOAT/FTRC passent. Quatre essais en slot vérifient FR, FPUL, SPC, EXPEVT et FPSCR à l’entrée du gestionnaire dans les deux moteurs. Sur x86 Debug, huit exécutions par instruction couvrent simple/double, conversion ordinaire et exception en slot et hors slot. Journaux `validation-2.7-ftrc.log`, `validation-2.7-conversion-slot.log`, `validation-2.7-float-x86.log` et `validation-2.7-ftrc-x86.log`.
+
+| Taxi 2 PAL, D3D11/WPF, dynarec | Avant, FPS moyens | Après, FPS min / moy / max |
+| --- | ---: | ---: |
+| Debug | 25,26 | 23,41 / 25,40 / 26,35 |
+| DebugOptimized | 65,24 | 41,00 / 63,48 / 78,43 |
+| Release | 65,54 | 60,14 / 69,53 / 80,21 |
+
+Un passage par build après FLOAT/FTRC sur la sauvegarde précédente. Les trois passages rapportent 200 VBlank et 799 999 872 cycles. Le comparatif ne mesure pas isolément le coût des conversions. Journaux `fpscr-float-ftrc-{Debug,DebugOptimized,Release}.log`.
+
+- [x] Raccorder FCNVSD et FCNVDS dans Sh4.Interpreter.Fpu.cs, Sh4.OpcodeTable.cs et les émetteurs x86/x64. Vérifier les résultats, les modes réservés et les traps avant écriture dans DreamcastBootTests.CurrentCore.cs.
+
+- [x] Modifier les accès aux bits de DR dans Sh4.Interpreter.Fpu.cs pour préserver les NaN invités des opérations du point 2.7 sur x86. Le contrôle du qNaN 7FF7FFFFFFFFFFFF échoue sur les six opcodes F020, F021, F022, F023, F06D et F024 avec Cause.V erronée.
+
+Les 113 tests de la série FPU x64 ont réussi. Après regroupement de la publication des causes, les 20 tests ciblés ont réussi, y compris le résultat constant écrasé dans les deux moteurs. Sur hôte x86, les six opérations ont été contrôlées avec les deux encodages NaN invités. Journaux `validation-2.7-fpu-integrale.log`, `validation-2.7-fpu-finale.log` et `validation-2.7-fpu-nans-x86.log`.
+
+Taxi 2 PAL 50 Hz, D3D11 WPF synchrone, SH-4, ARM7 et DSP en dynarec. Même sauvegarde et 50 appels de chauffe. Chaque passage mesure 200 VBlank, 200 publications CPU et 799 999 872 cycles.
+
+| Build | Moyenne précédente | FPS minimum / moyen / maximum après FCNV et correction des NaN x86 |
+|---|---:|---:|
+| Debug | 25,40 | 21,49 / 22,41 / 23,65 |
+| DebugOptimized | 63,48 | 38,64 / 59,27 / 75,42 |
+| Release | 69,53 | 51,04 / 64,60 / 79,73 |
+
+Un passage par build. Les trois moyennes baissent. Cette comparaison ne sépare pas le coût des conversions, celui des autres changements et la dispersion entre passages. Journaux `fpscr-fcnv-bits-{Debug,DebugOptimized,Release}.log`.
+

@@ -88,6 +88,18 @@ internal sealed class X64Emitter
         if (b == 4) Byte(0x24); // RSP/R12 base, no index.
         Integer(unchecked((uint)displacement), shortDisplacement ? 1 : 4);
     }
+    internal void LoadMxcsr(X64Register @base, int displacement) => MxcsrMemory(2, @base, displacement);
+
+    internal void StoreMxcsr(X64Register @base, int displacement) => MxcsrMemory(3, @base, displacement);
+
+    private void MxcsrMemory(int extension, X64Register @base, int displacement)
+    {
+        Prefix(X64Width.Dword, null, @base, memory: true);
+        Byte(0x0F);
+        Byte(0xAE);
+        Memory(extension, @base, displacement);
+    }
+
     private static int ImmediateBytes(X64Width width) => width switch
     {
         X64Width.Byte => 1, X64Width.Word => 2, _ => 4
