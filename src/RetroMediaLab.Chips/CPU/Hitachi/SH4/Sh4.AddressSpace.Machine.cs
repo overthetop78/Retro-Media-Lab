@@ -39,12 +39,6 @@ internal sealed unsafe partial class Sh4AddressSpace
     internal HollySystemBus SystemBus { get; } = new();
 
     internal Sh4OpcodeDescriptor[] OpcodeTable => Sh4OpcodeTable.OpcodeDescriptors;
-    internal Action<Sh4Context, uint>[] InterpreterHandlers { get; } =
-        Array.ConvertAll<Sh4OpcodeDescriptor, Action<Sh4Context, uint>>(Sh4OpcodeTable.OpcodeDescriptors, static descriptor =>
-        {
-            var handler = descriptor.InterpreterOpcode!;
-            return (Sh4Context context, uint opcode) => handler(Sh4DreamcastRuntime.Interpreter, context, opcode);
-        });
 
     internal void BindRecompilerContext()
     {

@@ -391,7 +391,6 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     internal Sh4Mmu Mmu => addressSpace.Mmu;
     internal Sh4Scheduler Scheduler => addressSpace.Scheduler;
     internal Sh4OpcodeDescriptor[] OpcodeTable => addressSpace.OpcodeTable;
-    internal Action<Sh4Context, uint> GetInterpreterOpcode(ushort opcode) => addressSpace.InterpreterHandlers[opcode];
 
     internal void Clear() => Raw.Clear();
 
