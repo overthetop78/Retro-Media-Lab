@@ -986,3 +986,19 @@ Le chemin chronométré appelle directement RunFrame sans passer par le cadenceu
 Sur Taxi 2, le banc relève une empreinte de cache Direct3D 11 et rejette le même essai lorsqu’on présente un cache froid comme référence. Le contrôle du backend lit le type du renderer initialisé après restauration. Les journaux identity-cache-actual.log, identity-cache-reject.log et identity-backend-actual.log se trouvent dans artifacts/dreamcast-video-paths/mmu-wince-fixed.
 
 Les DLL du banc encore présentes dans les répertoires de reprise diffèrent. Celle de taxi2-Debug a pour SHA-256 F0FC012EBBA2962938A41E4BB4275825D622A6E6ABF24B0BC837FA017856E16A. Celle de mmu-wince-fixed a pour SHA-256 1A7B9552E40CFF1B0EEC26DC2477B20365CE848060C1CB3B4638C9C0444EB580. Le journal historique ne lie pas son exécution à la DLL présente aujourd’hui. Cette référence reste descriptive et les futurs comparatifs utilisent deux binaires identifiés par le même protocole.
+
+#### Référence Taxi 2 à 50 Hz avec le banc reconstruit
+
+Édition française PAL, première mission, sauvegarde `taxi2-early-race-pal.state`, sans entrée. Le banc mesure dix fenêtres de 20 appels après 50 appels de chauffe, sans limiteur hôte. La fréquence émulée reste à 50 Hz pendant la mesure.
+
+| Configuration | Historique, min. / moy. / max. | Référence actuelle, min. / moy. / max. |
+| --- | ---: | ---: |
+| Debug, dynarec SH‑4, Direct3D 11 WPF, sans OIT, synchrone | 29,21 / 30,71 / 31,57 | 29,38 / 31,18 / 32,60 |
+| Revalidation machine complète, Debug, dynarecs SH‑4 / ARM7 / DSP AICA, Direct3D 11 WPF, sans OIT, synchrone | — | 24,78 / 27,70 / 30,90 |
+
+Le relevé machine complète utilise le même état PAL à 50 Hz, 50 appels de chauffe et 10 fenêtres de 20 appels. Il mesure 200 VBlank, 200 images CPU et 799 999 872 cycles. Le DSP natif diffère du relevé précédent. Voir [le protocole et les journaux de revalidation](dreamcast-reference-taxi-2.md#revalidation-du-point-11-sur-la-machine-complète) et [le tableau historique par jeu](dreamcast-fps-par-jeu.md).
+
+Le passage actuel utilise aussi le dynarec ARM7 et le DSP désactivé. Il compte 200 appels, 200 VBlank, 200 images CPU et 799 999 872 cycles SH‑4 en 6,4150573 secondes. Les valeurs historiques proviennent du [tableau par jeu](dreamcast-fps-par-jeu.md). L’écart brut est de +0,47 FPS en moyenne. La sauvegarde historique est indisponible et les résultats ne permettent pas d’isoler un changement du code.
+
+Le journal complet se trouve dans `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs/reference-debug-d3d11-wpf-pal50.log`. Les futurs essais A/B/B/A partiront du même état à 50 Hz, avec les mêmes entrées et les mêmes réglages hors variable testée. Voir aussi le [relevé de préparation et de validation du banc](dreamcast-reference-taxi-2.md).
+
