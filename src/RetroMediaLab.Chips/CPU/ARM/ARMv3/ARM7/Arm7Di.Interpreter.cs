@@ -96,6 +96,66 @@ internal static partial class Arm7Di
         }
     }
 
+    private static uint ShiftImmediate(uint operand, int type, int shift, bool carryIn, out bool carry)
+    {
+        if (shift == 0)
+        {
+            switch (type)
+            {
+                case 0:
+                    carry = carryIn;
+                    return operand;
+                case 1:
+                    carry = (int)operand < 0;
+                    return 0;
+                case 2:
+                    carry = (int)operand < 0;
+                    return carry ? uint.MaxValue : 0;
+                default:
+                    carry = (operand & 1) != 0;
+                    return (operand >> 1) | (carryIn ? 0x80000000u : 0u);
+            }
+        }
+
+        carry = ((operand >> (type == 0 ? 32 - shift : shift - 1)) & 1) != 0;
+        return type switch
+        {
+            0 => operand << shift,
+            1 => operand >> shift,
+            2 => (uint)((int)operand >> shift),
+            _ => BitOperations.RotateRight(operand, shift)
+        };
+    }
+
+    private static uint ShiftRegister(uint operand, int type, int shift, bool carryIn, out bool carry)
+    {
+        if (shift == 0)
+        {
+            carry = type == 3 ? (int)operand < 0 : carryIn;
+            return operand;
+        }
+
+        if (shift < 32)
+            return ShiftImmediate(operand, type, shift, carryIn, out carry);
+
+        switch (type)
+        {
+            case 0:
+                carry = shift == 32 && (operand & 1) != 0;
+                return 0;
+            case 1:
+                carry = shift == 32 && (int)operand < 0;
+                return 0;
+            case 2:
+                carry = (int)operand < 0;
+                return carry ? uint.MaxValue : 0;
+            default:
+                uint rotated = BitOperations.RotateRight(operand, shift);
+                carry = (int)rotated < 0;
+                return rotated;
+        }
+    }
+
     private static void DispatchDataAndSingleTransfer(int opcode_hash, uint opcode, Span<Arm7RegisterPair> registers, ref int clockTicks)
     {
         unchecked
@@ -109,21 +169,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -169,21 +215,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -230,29 +262,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -299,28 +309,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -367,33 +356,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -440,33 +403,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -513,36 +450,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -589,31 +497,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -733,21 +617,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -788,21 +658,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -844,29 +700,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -908,28 +742,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -971,33 +784,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1039,33 +826,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1107,36 +868,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1178,31 +910,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1665,21 +1373,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1708,21 +1402,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -1752,29 +1432,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -1804,28 +1462,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1855,33 +1492,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1911,33 +1522,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -1967,36 +1552,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2026,31 +1582,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2136,21 +1668,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2183,21 +1701,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -2231,29 +1735,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -2287,28 +1769,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2342,33 +1803,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2402,33 +1837,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2462,36 +1871,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2525,31 +1905,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -2683,19 +2039,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -2728,19 +2072,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -2773,23 +2105,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -2824,26 +2140,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -2879,27 +2176,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -2935,27 +2212,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -2991,30 +2248,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3050,28 +2284,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3163,19 +2376,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3220,19 +2421,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3277,23 +2466,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3340,26 +2513,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3407,27 +2561,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3475,27 +2609,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3543,30 +2657,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3614,28 +2705,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3751,19 +2821,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3796,19 +2854,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3841,23 +2887,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3892,26 +2922,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -3947,27 +2958,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4003,27 +2994,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4059,30 +3030,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4118,28 +3066,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4231,19 +3158,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4288,19 +3203,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4345,23 +3248,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4408,26 +3295,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4475,27 +3343,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4543,27 +3391,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4611,30 +3439,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4682,28 +3487,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4819,19 +3603,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4864,19 +3636,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4909,23 +3669,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -4960,26 +3704,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5015,27 +3740,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5071,27 +3776,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5127,30 +3812,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5186,28 +3848,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5299,19 +3940,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5356,19 +3985,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5413,23 +4030,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5476,26 +4077,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5543,27 +4125,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5611,27 +4173,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5679,30 +4221,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5750,28 +4269,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5929,19 +4427,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -5974,19 +4460,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6019,23 +4493,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6070,26 +4528,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6125,27 +4564,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6181,27 +4600,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6237,30 +4636,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6296,28 +4672,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6409,19 +4764,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6466,19 +4809,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6523,23 +4854,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6586,26 +4901,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6653,27 +4949,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6721,27 +4997,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6789,30 +5045,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -6860,28 +5093,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7045,19 +5257,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7090,19 +5290,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7135,23 +5323,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7186,26 +5358,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7241,27 +5394,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7297,27 +5430,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7353,30 +5466,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7412,28 +5502,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7525,19 +5594,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7582,19 +5639,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7639,23 +5684,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7702,26 +5731,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7769,27 +5779,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7837,27 +5827,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7905,30 +5875,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -7976,28 +5923,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8161,19 +6087,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8206,19 +6120,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8251,23 +6153,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8302,26 +6188,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8357,27 +6224,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8413,27 +6260,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8469,30 +6296,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8528,28 +6332,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8641,19 +6424,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8698,19 +6469,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8755,23 +6514,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8818,26 +6561,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8885,27 +6609,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -8953,27 +6657,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -9021,30 +6705,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -9092,28 +6753,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -9284,21 +6924,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -9336,21 +6962,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -9389,29 +7001,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -9450,28 +7040,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -9510,33 +7079,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -9575,33 +7118,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -9640,36 +7157,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -9708,31 +7196,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -9850,21 +7314,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -9902,21 +7352,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -9955,29 +7391,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -10016,28 +7430,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -10076,33 +7469,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -10141,33 +7508,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -10206,36 +7547,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -10274,31 +7586,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -10424,19 +7712,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -10491,19 +7767,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -10558,23 +7822,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -10631,26 +7879,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -10708,27 +7937,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -10786,27 +7995,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -10864,30 +8053,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -10945,28 +8111,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11115,19 +8260,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11182,19 +8315,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11249,23 +8370,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11322,26 +8427,7 @@ internal static partial class Arm7Di
                         int baseRegister = (int)((opcode >> 16) & 0x0F);
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11399,27 +8485,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11477,27 +8543,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else value = (uint)(0);
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11555,30 +8601,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                            }
-                            else value = (uint)(0);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11636,28 +8659,7 @@ internal static partial class Arm7Di
                         int shift = (int)(registers[(int)((opcode >> 8)&15)].B.B0);
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out _);
                         if (dest == 15)
                         {
 
@@ -11811,21 +8813,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -11857,21 +8845,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -11904,29 +8878,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -11959,28 +8911,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12013,33 +8944,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12072,33 +8977,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12131,36 +9010,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12193,31 +9043,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12309,21 +9135,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12358,21 +9170,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -12408,29 +9206,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -12466,28 +9242,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12523,33 +9278,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12585,33 +9314,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12647,36 +9350,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12712,31 +9386,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12833,21 +9483,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -12876,21 +9512,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -12920,29 +9542,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -12972,28 +9572,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13023,33 +9602,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13079,33 +9632,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13135,36 +9662,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13194,31 +9692,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13304,21 +9778,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13350,21 +9810,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -13397,29 +9843,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -13452,28 +9876,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13506,33 +9909,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13565,33 +9942,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13624,36 +9975,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13686,31 +10008,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13803,21 +10101,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -13849,21 +10133,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -13896,29 +10166,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -13951,28 +10199,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14005,33 +10232,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14064,33 +10265,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14123,36 +10298,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14185,31 +10331,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14301,21 +10423,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14350,21 +10458,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -14400,29 +10494,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -14458,28 +10530,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14515,33 +10566,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14577,33 +10602,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14639,36 +10638,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14704,31 +10674,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14825,21 +10771,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -14868,21 +10800,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -14912,29 +10830,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -14964,28 +10860,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15015,33 +10890,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15071,33 +10920,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15127,36 +10950,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15186,31 +10980,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15296,21 +11066,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                value = (uint)(v << shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15342,21 +11098,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(v >> shift);
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(0);
-                            C_OUT = ((registers[(int)(opcode & 0x0F)].I & 0x80000000)) != 0;
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -15389,29 +11131,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                value = (uint)((int)v >> (int)shift);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
 
                         if (dest == 15)
                         {
@@ -15444,28 +11164,7 @@ internal static partial class Arm7Di
                         int shift = (int)((opcode >> 7) & 0x1F);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                value = (uint)(((v << (32 - shift)) |
-                                (v >> shift)));
-                            }
-                        }
-                        else
-                        {
-
-                            {
-                                uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
-                                C_OUT = ((v  & 1)) != 0;
-                                value = (uint)(((v >> 1) |
-                                (shift << 31)));
-                            }
-                        }
+                        uint value = ShiftImmediate(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15498,33 +11197,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 1) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (32 - shift)) & 1) != 0;
-                                    value = (uint)(v << shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 0, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15557,33 +11230,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            if (shift == 32)
-                            {
-                                value = (uint)(0);
-                                C_OUT = (registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0;
-                            }
-                            else if (shift < 32)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(v >> shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 1, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15616,36 +11263,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if (shift < 32)
-                        {
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = (((int)v >> (int)(shift - 1)) & 1) != 0;
-                                    value = (uint)((int)v >> (int)shift);
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            }
-                        }
-                        else
-                        {
-                            if ((registers[(int)(opcode & 0x0F)].I & 0x80000000) != 0)
-                            {
-                                value = (uint)(0xFFFFFFFF);
-                                C_OUT = true;
-                            }
-                            else
-                            {
-                                value = (uint)(0);
-                                C_OUT = false;
-                            }
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 2, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 
@@ -15678,31 +11296,7 @@ internal static partial class Arm7Di
                         registers[15].I += (uint)(4);
                         int dest = (int)((opcode>>12) & 15);
                         bool C_OUT = registers[(int)RN_PSR_FLAGS].FLG.C;
-                        uint value;
-                        if ((shift) != 0)
-                        {
-                            shift &= 0x1f;
-                            if ((shift) != 0)
-                            {
-
-                                {
-                                    uint v = (uint)(registers[(int)(opcode & 0x0f)].I);
-                                    C_OUT = ((v >> (shift - 1)) & 1) != 0;
-                                    value = (uint)(((v << (32 - shift)) |
-                                    (v >> shift)));
-                                }
-                            }
-                            else
-                            {
-                                value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                                C_OUT = (value & 0x80000000) != 0;
-                            }
-                        }
-                        else
-                        {
-                            value = (uint)(registers[(int)(opcode & 0x0F)].I);
-                            C_OUT = (value & 0x80000000) != 0;
-                        }
+                        uint value = ShiftRegister(registers[(int)(opcode & 15)].I, 3, shift, registers[(int)RN_PSR_FLAGS].FLG.C, out C_OUT);
                         if (dest == 15)
                         {
 

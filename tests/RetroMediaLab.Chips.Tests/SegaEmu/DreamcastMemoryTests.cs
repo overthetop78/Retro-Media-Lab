@@ -6,8 +6,65 @@ using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
-public sealed class DreamcastMemoryTests
-{
+    [Theory]
+    [InlineData(0xE1B00061u, false, 1u, true, 6u)]
+    [InlineData(0xE1B00061u, true, 0x80000001u, true, 6u)]
+    [InlineData(0xE1B0021Fu, false, 0x208u, false, 7u)]
+    public void Arm7MovsReadsCarryAndPipelinePc(uint opcode, bool carryIn, uint expected, bool carryOut, uint cycles)
+    {
+        var before = Arm7Di.Reg.ToArray();
+        try
+        {
+            Arm7Di.Reg[1].I = 3;
+            Arm7Di.Reg[2].I = 1;
+            Arm7Di.Reg[15].I = 0x100;
+            Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C = carryIn;
+            uint ticks = Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I;
+            Arm7Di.Interpret(opcode);
+            Assert.Equal(expected, Arm7Di.Reg[0].I);
+            Assert.Equal(carryOut, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C);
+            Assert.Equal(unchecked(ticks - cycles), Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I);
+        }
+        finally
+        {
+            before.AsSpan().CopyTo(Arm7Di.Reg);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0, true, 0x80000001u, true)]
+    [InlineData(0, 1, false, 2u, true)]
+    [InlineData(0, 31, false, 0x80000000u, false)]
+    [InlineData(0, 32, false, 0u, true)]
+    [InlineData(0, 33, true, 0u, false)]
+    [InlineData(1, 32, false, 0u, true)]
+    [InlineData(2, 255, false, uint.MaxValue, true)]
+    [InlineData(3, 32, false, 0x80000001u, true)]
+    [InlineData(3, 33, false, 0xC0000000u, true)]
+    public void Arm7MovsRegisterShift(int type, int amount, bool carryIn, uint expected, bool carryOut)
+    {
+        var previous = Arm7Di.Reg.ToArray();
+        try
+        {
+            Arm7Di.Reg[1].I = 0x80000001;
+            Arm7Di.Reg[2].I = (uint)amount;
+            Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C = carryIn;
+            uint ticks = Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I;
+            Arm7Di.Interpret(0xE1B00211u | ((uint)type << 5));
+            Assert.Equal(expected, Arm7Di.Reg[0].I);
+            Assert.Equal(carryOut, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.C);
+            Assert.Equal(expected == 0, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.Z);
+            Assert.Equal((int)expected < 0, Arm7Di.Reg[(int)Arm7Register.RN_PSR_FLAGS].FLG.N);
+            Assert.Equal(unchecked(ticks - 7), Arm7Di.Reg[(int)Arm7Register.CYCL_CNT].I);
+            Assert.Equal(0x80000001u, Arm7Di.Reg[1].I);
+            Assert.Equal((uint)amount, Arm7Di.Reg[2].I);
+        }
+        finally
+        {
+            previous.AsSpan().CopyTo(Arm7Di.Reg);
+        }
+    }
+
     [Theory]
     [InlineData(0, 0x11)]
     [InlineData(1, 0x11)]
