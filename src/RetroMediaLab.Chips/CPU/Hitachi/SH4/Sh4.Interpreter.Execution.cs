@@ -159,13 +159,15 @@ internal partial class Sh4Interpreter
         }
     }
 
-    internal void ExecuteReturnFromExceptionDelaySlot()
+    internal bool ExecuteReturnFromExceptionDelaySlot()
     {
         try
         {
             ushort opcode = ReadNextOpcode();
             Context.StatusRegister.SetFull(Context.Ssr);
+            bool interruptPending = Context.UpdateStatusRegister();
             ExecuteOpcode(opcode);
+            return interruptPending;
         }
         catch (Sh4InstructionException)
         {

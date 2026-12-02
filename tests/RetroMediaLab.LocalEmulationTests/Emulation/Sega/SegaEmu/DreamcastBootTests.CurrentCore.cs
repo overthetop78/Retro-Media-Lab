@@ -16,6 +16,67 @@ public sealed partial class DreamcastBootTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void ReturnFromExceptionDeliversPendingInterruptAfterItsSlot(bool useDynarec)
+    {
+        const uint entry = 0xA0000000;
+        const uint returnAddress = entry + 4;
+        const int interruptVector = 0x600;
+        WithSyntheticBoot([0x002B, 0xE02A, 0xE063, 0xAFFE, 0x0009], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(0x320u, cpu.ReadMemory32(0xFF000028));
+            Assert.Equal(returnAddress, cpu.Spc);
+            Assert.Equal(returnAddress, cpu.Registers[10]);
+            Assert.Equal(42u, cpu.Registers[8]);
+        }, rom =>
+        {
+            ushort[] handler = [0x0882, 0x0A42, 0xAFFE, 0x0009];
+            for (int i = 0; i < handler.Length; i++)
+                BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(interruptVector + i * 2), handler[i]);
+        }, beforeFrame: () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.SetBootStatus(0x700000F0, false, 0x00040001);
+            cpu.Vbr = entry;
+            cpu.Spc = returnAddress;
+            cpu.Ssr = 0x40000000;
+            cpu.WriteMemory32(0xA05F6930, 1u << 14);
+            RetroMediaLab.Chips.Dreamcast.Holly.HollyFirmware.RaiseGdRomDmaInterrupt();
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReturnFromExceptionFetchesSlotAsSupervisorAndLoadsUserData(bool useDynarec)
+    {
+        const uint userPage = 0x00400000;
+        const uint physicalPage = 0x0C002000;
+        const uint ram = 0xAC002000;
+        const uint data = 0x12345678;
+        WithSyntheticBoot([0x002B, 0x6082], useDynarec, _ =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            Assert.Equal(userPage, cpu.ProgramCounter);
+            Assert.Equal(data, cpu.Registers[0]);
+        }, beforeFrame: () =>
+        {
+            var cpu = Sh4FirmwareContext.Active;
+            cpu.WriteMemory16(ram, 0xAFFE);
+            cpu.WriteMemory16(ram + 2, 0x0009);
+            cpu.WriteMemory32(ram + 16, data);
+            EnableSyntheticMmu();
+            cpu.WriteMemory32(0xF6000000, userPage | 0x100u);
+            cpu.WriteMemory32(0xF7000000, physicalPage | 0x170u);
+            cpu.Registers[8] = userPage + 16;
+            cpu.Spc = userPage;
+            cpu.Ssr = 0;
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void Sh4RotateInstructionsWrapTheOutgoingBitAndReportItInT(bool useDynarec)
     {
         ushort[] program =

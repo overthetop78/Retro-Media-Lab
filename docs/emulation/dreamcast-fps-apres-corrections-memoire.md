@@ -1028,3 +1028,7 @@ Les huit passages comptent chacun 48 VBlank, 48 images CPU, 192 000 256 cycles S
 
 Le désassemblage JIT, compilé sans tiering pour examiner MinOpts et FullOpts, confirme que `CountCycles()` passe de 387 à 339 octets en Debug et de 195 à 138 octets en DebugOptimized. La taille de `Run()` reste respectivement de 1 103 et 715 octets. Les quatre fichiers `sh4-cycles-jit-*.txt` sont dans le dossier des journaux. Le changement de 2.3 est conservé après les contrôles fonctionnels. Aucun gain de FPS reproductible n’est établi.
 
+#### Point 2.4 — Banque de registres dans le slot de RTE
+
+En Debug, les trois scénarios de RTE passent dans les deux moteurs SH‑4. Le slot incrémente R0 dans la banque restaurée et préserve celui du gestionnaire. Avec la MMU active, l’instruction du slot est lue en zone superviseur et charge la valeur de la page utilisateur. Avec une IRQ Holly pendante, le slot s’exécute avant l’IRQ, qui sauvegarde le PC cible de `RTE` dans SPC. Les journaux `sh4-rte-restored-bank.log`, `sh4-rte-user-data.log` et `sh4-rte-pending-interrupt.log` sont dans `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs`.
+

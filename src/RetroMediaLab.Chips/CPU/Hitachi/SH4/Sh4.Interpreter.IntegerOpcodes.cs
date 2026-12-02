@@ -633,9 +633,9 @@ internal partial class Sh4Interpreter
     internal partial void Execute_i0000_0000_0010_1011(Sh4Context context, uint opcode)
     {
         uint target = context.Spc;
-        Instance!.ExecuteReturnFromExceptionDelaySlot();
+        bool interruptPending = Instance!.ExecuteReturnFromExceptionDelaySlot();
         context.ProgramCounter = target;
-        if (context.UpdateStatusRegister())
+        if (interruptPending)
             _interrupts.Update();
         _debugger.SubroutineReturn();
     }
