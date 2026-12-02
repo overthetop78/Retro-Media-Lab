@@ -320,6 +320,16 @@ internal static unsafe partial class DreamcastNvMemory
     internal static partial void WriteFlash(uint address, uint data, uint size) => _flash.Write(address, data, size);
     internal static partial Span<byte> GetFlashData() => _flash.Data;
     internal static partial uint ReadBios(uint address, uint size) => _rom.Read(address, size);
+
+    internal static bool TryReadRomLiteral(uint offset, uint size, out uint value)
+    {
+        value = 0;
+        if (_rom is not DreamcastRomChip rom || offset + size > Math.Min(rom.Size, 0x200000u))
+            return false;
+        value = rom.Read(offset, size);
+        value = size switch { 1 => unchecked((uint)(sbyte)value), 2 => unchecked((uint)(short)value), _ => value };
+        return true;
+    }
     internal static partial void WriteAwBios(uint address, uint data, uint size) =>
         ((DreamcastWritableChip)_rom).Write(address, data, size);
     internal static partial Span<byte> GetBiosData() => _rom.Data;

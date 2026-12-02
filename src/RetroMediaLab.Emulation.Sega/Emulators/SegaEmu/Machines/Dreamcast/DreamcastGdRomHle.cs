@@ -95,6 +95,8 @@ internal static unsafe partial class DreamcastGdRomHle
             _state.Result[3] = (uint)Wait.GDC_WAIT_INTERNAL;
             GdRomFirmware.DriveStatus = GdRomFirmware.DriveStandby;
             _state.Status = ReturnValue.GDC_COMPLETE;
+            _state.DmaTransferEnded = true;
+            HollyFirmware.RaiseGdRomDmaInterrupt();
         }
         _state.Result[2] = (_state.MultiReadTotal - _state.MultiReadCount) * 2048;
         return GetGdRomTicks();
@@ -458,7 +460,7 @@ internal static unsafe partial class DreamcastGdRomHle
                 Debug.WriteLine($"GDROM: REQ_MODE dest:{destination:x}");
                 Context.WriteMemory32(destination, hardware.Speed);
                 Context.WriteMemory32(destination + 4, (uint)((hardware.StandbyHigh << 8) | hardware.StandbyLow));
-                Context.WriteMemory32(destination + 8, hardware.ReadFlags);
+                Context.WriteMemory32(destination + 8, (uint)(hardware.ReadFlags & GdRomFirmware.HardwareInfo.ReadFlagsMask));
                 Context.WriteMemory32(destination + 12, hardware.ReadRetry);
                 _state.Result[2] = 0xa;
                 break;

@@ -209,13 +209,13 @@ internal sealed partial class DreamcastFlashChip
                 {
                     if (address >= WriteProtectSize)
                     {
-                        (int offset, int count) = (address & ~0x1fffu) switch
+                        (int offset, int count) = address switch
                         {
-                            0x00000 => (0, 0x10000),
-                            0x10000 => (0x10000, 0x8000),
-                            0x18000 => (0x18000, 0x2000),
-                            0x1a000 => (0, 0),
-                            0x1c000 => (0x1c000, 0x4000),
+                            < 0x10000 => (0, 0x10000),
+                            < 0x18000 => (0x10000, 0x8000),
+                            < 0x1a000 => (0x18000, 0x2000),
+                            < 0x1c000 => (0, 0),
+                            < 0x20000 => (0x1c000, 0x4000),
                             _ => (0, 0),
                         };
                         Trace.TraceInformation($"Erase Sector {address:X8}!");

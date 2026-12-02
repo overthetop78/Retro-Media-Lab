@@ -11,6 +11,9 @@ internal sealed partial class Sh4DmaRegisters
     private const uint TransferEnd = 2;
     private const uint AddressError = 4;
     private const uint OperationAddress = 0xFFA00040;
+    private static readonly int BurstWriteCycles = (int)Sh4Scheduler.CyclesForTransfer(BurstBytes, 640_000_000);
+    internal int Channel2ScheduleId { get; private set; } = -1;
+    internal bool Channel2StopRequested { get; set; }
 
     internal uint Channel2Control => Registers[11];
 
@@ -24,9 +27,10 @@ internal sealed partial class Sh4DmaRegisters
 
     internal unsafe void StartChannel2()
     {
+        if (SB_C2DST != 0)
+            return;
         uint operation = Registers[16];
         uint source = Registers[8] & 0x1FFFFFE0;
-        uint destination = SB_C2DSTAT & 0x01FFFFE0;
         uint length = SB_C2DLEN;
 
         if ((operation & OperationMask) != 0x8201)
@@ -43,64 +47,64 @@ internal sealed partial class Sh4DmaRegisters
             return;
         }
 
+        SB_C2DST = 1;
         Debug.WriteLine($">> DMAC: Ch2 DMA SRC={source:X} DST={SB_C2DSTAT:X} LEN={SB_C2DLEN:X}");
-        if ((destination & 0x01000000) == 0)
+        Channel2StopRequested = false;
+        _memory.Scheduler.Request(Channel2ScheduleId, BurstWriteCycles);
+    }
+
+    private int RunChannel2(int tag, int cycles, int jitter, nint argument)
+    {
+        uint bursts = Channel2StopRequested ? 1u : 1u + (uint)jitter / (uint)BurstWriteCycles;
+        TransferChannel2(Math.Min(SB_C2DLEN, bursts * BurstBytes));
+        if (SB_C2DLEN != 0)
         {
-            uint offset = source & _memory.RamMask;
-            if (offset + length > _memory.RamSize)
-            {
-                uint firstLength = _memory.RamSize - offset;
-                PvrMemory.TaWrite(destination, (Sh4StoreQueueBuffer*)_memory.GetMemoryPointer(source, firstLength), firstLength / BurstBytes);
-                length -= firstLength;
-                source += firstLength;
-            }
-
-            PvrMemory.TaWrite(destination, (Sh4StoreQueueBuffer*)_memory.GetMemoryPointer(source, length), length / BurstBytes);
-            source += length;
-        }
-        else
-        {
-            bool use64BitPath = ((SB_C2DSTAT & 0x02000000) != 0
-                ? SB_LMMODE1
-                : SB_LMMODE0) == 0;
-
-            if (use64BitPath)
-            {
-                destination = (destination & 0x00FFFFFF) | 0xA4000000;
-                uint offset = source & _memory.RamMask;
-                if (offset + length > _memory.RamSize)
-                {
-                    uint firstLength = _memory.RamSize - offset;
-                    _memory.CopyBlockWithoutMmu(destination, source, firstLength);
-                    length -= firstLength;
-                    source += firstLength;
-                    destination += firstLength;
-                }
-
-                _memory.CopyBlockWithoutMmu(destination, source, length);
-                source += length;
-                destination += length;
-            }
+            if (Channel2StopRequested)
+                SB_C2DST = 0;
             else
-            {
-                destination = (destination & 0x00FFFFFF) | 0xA5000000;
-                while (length > 0)
-                {
-                    PvrMemory.Write32(destination, _memory.Read32WithoutMmu(source), internalWrite: false);
-                    length -= 4;
-                    source += 4;
-                    destination += 4;
-                }
-            }
-
-            SB_C2DSTAT = destination;
+                _memory.Scheduler.Request(Channel2ScheduleId, BurstWriteCycles - jitter % BurstWriteCycles);
+            return 0;
         }
 
         Registers[11] |= TransferEnd;
-        Registers[10] = 0;
         SB_C2DST = 0;
-        SB_C2DLEN = 0;
         HollyInterruptController.RaiseInterrupt(HollyInterruptId.Ch2Dma);
+        return 0;
+    }
+
+    private unsafe void TransferChannel2(uint bytes)
+    {
+        uint address = SB_C2DSTAT;
+        bool texture = (address & 0x01000000) != 0;
+        bool linear = ((address & 0x02000000) != 0 ? SB_LMMODE1 : SB_LMMODE0) == 0;
+        uint remaining = bytes;
+        while (remaining != 0)
+        {
+            uint source = Registers[8] & 0x1FFFFFE0;
+            uint count = Math.Min(remaining, _memory.RamSize - (source & _memory.RamMask));
+            if (!texture)
+            {
+                var data = (Sh4StoreQueueBuffer*)_memory.GetMemoryPointer(source, count);
+                PvrMemory.TaWrite(address & 0x01FFFFE0, data, count / BurstBytes);
+            }
+            else
+            {
+                uint offset = address & 0x00FFFFFF;
+                count = Math.Min(count, 0x01000000u - offset);
+                if (linear)
+                    _memory.CopyBlockWithoutMmu(0xA4000000 | offset, source, count);
+                else
+                    for (uint i = 0; i < count; i += sizeof(uint))
+                        PvrMemory.Write32(0xA5000000 + offset + i, _memory.Read32WithoutMmu(source + i), internalWrite: false);
+                address = (address & 0xFF000000) | ((offset + count) & 0x00FFFFFF);
+                SB_C2DSTAT = address;
+            }
+
+            Registers[8] += count;
+            Registers[10] = (Registers[10] - count / BurstBytes) & 0xFFFFFF;
+            SB_C2DLEN -= count;
+            remaining -= count;
+        }
     }
 
     private void WriteChannelControl(int channel, uint value)
@@ -210,6 +214,8 @@ internal sealed partial class Sh4DmaRegisters
     internal override void Initialize()
     {
         base.Initialize();
+        if (Channel2ScheduleId < 0)
+            Channel2ScheduleId = _memory.Scheduler.Register(0, RunChannel2);
         SetReadWrite(0xFFA00000, 4);
         SetReadWrite(0xFFA00004, 4);
         SetReadWrite(0xFFA00008, 4, 0x00FFFFFF);
@@ -232,5 +238,20 @@ internal sealed partial class Sh4DmaRegisters
 
         SetReadWrite(OperationAddress, 4, 0x00008307);
         Reset();
+    }
+
+    internal override void Reset()
+    {
+        base.Reset();
+        if (Channel2ScheduleId >= 0)
+            _memory.Scheduler.Request(Channel2ScheduleId, -1);
+        Channel2StopRequested = false;
+    }
+
+    internal override void Terminate()
+    {
+        _memory.Scheduler.Unregister(Channel2ScheduleId);
+        Channel2ScheduleId = -1;
+        base.Terminate();
     }
 }

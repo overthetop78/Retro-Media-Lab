@@ -37,6 +37,8 @@ internal enum HollyInterruptId
     ExpPci = (int)HollyInterruptType.External | 0x03,
     PrimNoMem = (int)HollyInterruptType.Error | 0x02,
     MatrNoMem = (int)HollyInterruptType.Error | 0x03,
+    PvrDmaInvalidAddress = (int)HollyInterruptType.Error | 0x06,
+    PvrDmaOverrun = (int)HollyInterruptType.Error | 0x07,
     MapleInvalidAddress = (int)HollyInterruptType.Error | 0x08,
     MapleOverrun = (int)HollyInterruptType.Error | 0x09,
     MapleFifo = (int)HollyInterruptType.Error | 0x0a,

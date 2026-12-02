@@ -58,6 +58,14 @@ public readonly struct DreamcastFirmwareFlash
     public Span<byte> Data => _chip.Data;
     public const int PartitionCount = DreamcastFlashChip.PartitionCount;
 
+    public bool CanProgram(uint offset, uint size)
+    {
+        ulong end = (ulong)offset + size;
+        GetPartitionInfo(DreamcastFlashChip.FactoryPartition, out int factory, out int length);
+        return end <= (uint)Data.Length
+            && (size == 0 || end <= (uint)factory || offset >= (uint)(factory + length));
+    }
+
     public void GetPartitionInfo(int partition, out int offset, out int size) =>
         ((DreamcastFlashChip)_chip).GetPartitionInfo(partition, out offset, out size);
 

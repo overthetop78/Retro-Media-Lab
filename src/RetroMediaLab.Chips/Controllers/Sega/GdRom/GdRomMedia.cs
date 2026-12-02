@@ -303,6 +303,27 @@ public static unsafe class GdRomMedia
         info[5] = (byte)fad;
     }
 
+    internal static bool ContainsSectorRange(uint fad, uint count)
+    {
+        MountedDisc? disc = CurrentDisc;
+        if (disc is null)
+            return false;
+        if (count == 0)
+            return true;
+        ulong endExclusive = (ulong)fad + count;
+        foreach (GdRomMediaTrack track in disc.Tracks)
+        {
+            if (track.StartFad > fad)
+                return false;
+            if (track.EndFadExclusive <= fad)
+                continue;
+            fad = track.EndFadExclusive;
+            if (fad >= endExclusive)
+                return true;
+        }
+        return false;
+    }
+
     public static uint GetTrackNumber(uint fad, out uint elapsed)
     {
         MountedDisc? disc = Volatile.Read(ref _disc);

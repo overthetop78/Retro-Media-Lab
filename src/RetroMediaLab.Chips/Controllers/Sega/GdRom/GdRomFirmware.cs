@@ -53,6 +53,7 @@ public static unsafe class GdRomFirmware
         public ref byte Speed => ref GdRomInterface.HleHardware.Speed;
         public ref byte StandbyHigh => ref GdRomInterface.HleHardware.StandbyHigh;
         public ref byte StandbyLow => ref GdRomInterface.HleHardware.StandbyLow;
+        public const byte ReadFlagsMask = 0x39;
         public ref byte ReadFlags => ref GdRomInterface.HleHardware.ReadFlags;
         public ref byte ReadRetry => ref GdRomInterface.HleHardware.ReadRetry;
     }

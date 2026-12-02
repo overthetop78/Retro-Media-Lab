@@ -871,7 +871,7 @@ public sealed partial class DreamcastBootTests
     [Fact]
     public void Sh4InterpreterExecutesTheNextBranchAfterAnUntakenDelayedBranch()
     {
-        WithSyntheticBoot([0x8D01, 0x8B01, 0xE201, 0xE202, 0x0000, 0xE203,
+        WithSyntheticBoot([0x8D01, 0x0009, 0x8B01, 0xE201, 0x0000, 0xE203,
             0xAFFE, 0x0009], false, _ =>
         {
             var cpu = Sh4FirmwareContext.Active;
@@ -1129,6 +1129,10 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
+    [InlineData(false, true, true, 0x7FFFu, 0x7FFFFFFAu, 3, 0x7FFFu, 0x7FFFFFFFu)]
+    [InlineData(true, true, true, 0x7FFFu, 0x7FFFFFFAu, 3, 0x7FFFu, 0x7FFFFFFFu)]
+    [InlineData(false, false, true, 0x7FFFu, 0xFFFFFFFAu, 3, 0x7FFFu, 0xFFFFFFFFu)]
+    [InlineData(true, false, true, 0x7FFFu, 0xFFFFFFFAu, 3, 0x7FFFu, 0xFFFFFFFFu)]
     [InlineData(false, true, true, 0x12340020u, 0x7FFFFFFEu, 3, 0x12340021u, 0x7FFFFFFFu)]
     [InlineData(true, true, false, 0x12340020u, 0x7FFFFFFEu, 3, 0x12340021u, 0x7FFFFFFFu)]
     [InlineData(false, true, false, 0x12340020u, 0x80000001u, -3, 0x12340021u, 0x80000000u)]
@@ -1545,8 +1549,59 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    [Fact]
-    public void AicaDividedTimerLatchesExternalInterruptUntilSourceIsCleared()
+    [Theory]
+    [InlineData(OptionConstants.Interpreter)]
+    [InlineData(OptionConstants.Dynarec)]
+    public void Arm7ObservesAicaTimerBetweenSuccessiveAudioSamples(string armMode)
+    {
+        const uint waveRam = 0xA0800000;
+        const uint timerA = 0xA0702890;
+        uint[] observations = new uint[4];
+        WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
+        {
+            Assert.Equal(new uint[] { 0x40, uint.MaxValue, 0x40, 0x41 }, observations);
+        }, beforeFrame: () =>
+        {
+            var bus = Sh4FirmwareContext.Active;
+            uint[] armProgram =
+            [
+                0xE59F0020, // LDR r0,[pc,#32] : timer A address
+                0xE3A02C01, // MOV r2,#0x100
+                0xE5D01000, // LDRB r1,[r0]
+                0xE5821000, // STR r1,[r2]
+                0xE5D03000, // poll: LDRB r3,[r0]
+                0xE1530001, // CMP r3,r1
+                0x0AFFFFFC, // BEQ poll
+                0xE5823004, // STR r3,[r2,#4]
+                0xEAFFFFFE, // B .
+                0, 0x00802890
+            ];
+            bus.WriteMemory8(0xA0702C00, 1);
+            for (int i = 0; i < armProgram.Length; i++)
+                bus.WriteMemory32(waveRam + (uint)i * 4, armProgram[i]);
+            bus.WriteMemory32(waveRam + 0x100, uint.MaxValue);
+            bus.WriteMemory32(waveRam + 0x104, uint.MaxValue);
+            bus.WriteMemory16(timerA, 0x40);
+            bus.WriteMemory8(0xA0702C00, 0);
+            void Observe(int index, int deadline)
+            {
+                int timer = bus.RegisterTimer(0, (_, _, _, _) =>
+                {
+                    observations[index] = bus.ReadMemory32(waveRam + 0x100);
+                    observations[index + 1] = bus.ReadMemory32(waveRam + 0x104);
+                    return 0;
+                });
+                bus.RequestTimer(timer, deadline);
+            }
+            Observe(0, 7000);
+            Observe(2, 11000);
+        }, armMode: armMode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AicaDividedTimerLatchesExternalInterruptUntilSourceIsCleared(bool useDynarec)
     {
         const uint timerA = 0xA0702890;
         const uint mainEnable = 0xA07028B4;
@@ -1561,7 +1616,7 @@ public sealed partial class DreamcastBootTests
         const int interruptVector = 0x600;
         uint[] observed = new uint[12];
         int observations = 0;
-        WithSyntheticBoot([0xD001, 0x400E, 0xAFFE, 0x0009], false, _ =>
+        WithSyntheticBoot([0xD001, 0x400E, 0xAFFE, 0x0009], useDynarec, _ =>
         {
             Assert.Equal(2, observations);
             Assert.Equal(
@@ -1652,7 +1707,7 @@ public sealed partial class DreamcastBootTests
     [Theory]
     [InlineData(0x8C0FFFE0u, 64u, 0x11223344u)]
     [InlineData(0x8C100000u, 32u, 0x55667788u)]
-    public void PowerVrPaletteDmaIgnoresProgrammedProtectionOnCurrentCore(uint source, uint length, uint firstWord)
+    public void PowerVrPaletteDmaReportsTheFirstProtectedBurstAndCanRetry(uint source, uint length, uint firstWord)
     {
         const uint boundary = 0x8C100000;
         const uint palette = 0xA05F9000;
@@ -1668,6 +1723,17 @@ public sealed partial class DreamcastBootTests
             bus.WriteMemory32(0xA05F7C04, source);
             bus.WriteMemory32(0xA05F7C08, length);
             bus.WriteMemory32(0xA05F7C14, 1);
+            bus.WriteMemory32(0xA05F7C18, 1);
+            uint copied = boundary - source;
+            uint error = copied == 0 ? 1u << 6 : 1u << 7;
+            Assert.Equal(error, bus.ReadMemory32(0xA05F6908) & 0xC0u);
+            Assert.Equal(0u, bus.ReadMemory32(0xA05F6900) & dmaEnd);
+            Assert.Equal(copied, bus.ReadMemory32(0xA05F7CF8));
+            Assert.Equal((source & 0x1FFFFFFFu) + copied, bus.ReadMemory32(0xA05F7CF4));
+            Assert.Equal((palette & 0x1FFFFFFFu) + copied, bus.ReadMemory32(0xA05F7CF0));
+            Assert.Equal(0u, bus.ReadMemory32(palette + copied));
+            bus.WriteMemory32(0xA05F6908, error);
+            bus.WriteMemory32(0xA05F7C80, 0x67024140);
             bus.WriteMemory32(0xA05F7C18, 1);
             Assert.Equal(firstWord, bus.ReadMemory32(palette));
             Assert.Equal(0x55667788u, bus.ReadMemory32(palette + (boundary - source)));
@@ -2448,7 +2514,8 @@ public sealed partial class DreamcastBootTests
             var cpu = Sh4FirmwareContext.Active;
             Assert.Equal(wide ? 0x3FD55555u : 0x3EAAAAAAu, cpu.Registers[4]);
             Assert.Equal(wide ? 0x55555555u : 0u, cpu.Registers[5]);
-            Assert.Equal(fpscr, cpu.Registers[6]);
+            const uint inexactCauseAndFlag = (1u << 12) | (1u << 2);
+            Assert.Equal(fpscr | inexactCauseAndFlag, cpu.Registers[6]);
         }, rom =>
         {
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(96), source);
@@ -3880,7 +3947,7 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null)
+    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null, string? armMode = null, bool supplyFlash = true, string? dspMode = null, Action<byte[]>? initializeFlash = null)
     {
         string directory = Directory.CreateTempSubdirectory("rml-dreamcast-boot-").FullName;
         try
@@ -3894,18 +3961,25 @@ public sealed partial class DreamcastBootTests
             File.WriteAllBytes(bootPath, rom);
             var flash = new byte[128 * 1024];
             Array.Fill(flash, byte.MaxValue);
-            File.WriteAllBytes(flashPath, flash);
+            initializeFlash?.Invoke(flash);
+            if (supplyFlash)
+                File.WriteAllBytes(flashPath, flash);
 
             var firmware = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                [SegaFirmware.All.Single(slot => slot.FileName == SegaFirmware.DreamcastBootRom).FieldId] = bootPath,
-                [SegaFirmware.All.Single(slot => slot.FileName == SegaFirmware.DreamcastFlashRom).FieldId] = flashPath
+                [SegaFirmware.All.Single(slot => slot.FileName == SegaFirmware.DreamcastBootRom).FieldId] = bootPath
             };
+            if (supplyFlash)
+                firmware[SegaFirmware.All.Single(slot => slot.FileName == SegaFirmware.DreamcastFlashRom).FieldId] = flashPath;
             var options = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [OptionConstants.DreamcastRendererKey] = "Direct3D11",
                 [OptionConstants.DreamcastThreadedRenderingKey] = "disabled"
             };
+            if (dspMode is not null)
+                options["segaemu_" + OptionConstants.DreamcastDsp] = dspMode;
+            if (armMode is not null)
+                options["segaemu_" + OptionConstants.DreamcastArm7] = armMode;
             using var core = new ManagedCore { DreamcastUseDynarec = useDynarec };
             core.Initialize(new MachineConfiguration(ModelConstants.Dreamcast, "segaemu", options,
                 FirmwarePaths: firmware), Path.Combine(directory, "session"));

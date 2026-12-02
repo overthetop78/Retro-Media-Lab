@@ -11,6 +11,15 @@ internal sealed partial class Sh4InterruptControllerRegisters
     internal uint PriorityA => GetValue(PriorityAAddress);
     internal uint PriorityB => GetValue(PriorityBAddress);
     internal uint PriorityC => GetValue(PriorityCAddress);
+    internal bool IndependentPins => (GetValue(InterruptControlAddress) & 0x80) != 0;
+
+    private void WriteInterruptControl(uint address, ushort value)
+    {
+        bool previousMode = IndependentPins;
+        SetValue(address, 0x8000u | ((uint)value & 0x4380));
+        if (previousMode != IndependentPins)
+            _interrupts.RebuildSortedInterruptTable();
+    }
 
     private void WritePriorityA(uint address, ushort value)
     {
@@ -23,6 +32,7 @@ internal sealed partial class Sh4InterruptControllerRegisters
 
     private void WritePriorityB(uint address, ushort value)
     {
+        value &= 0xFFF0;
         if (GetValue(PriorityBAddress) != value)
         {
             SetValue(PriorityBAddress, value);
@@ -44,7 +54,7 @@ internal sealed partial class Sh4InterruptControllerRegisters
     internal override void Initialize()
     {
         base.Initialize();
-        SetReadWrite(InterruptControlAddress, 2, 0x4380);
+        SetWriteHandler16(InterruptControlAddress, WriteInterruptControl);
         SetWriteHandler16(PriorityAAddress, WritePriorityA);
         SetWriteHandler16(PriorityBAddress, WritePriorityB);
         SetWriteHandler16(PriorityCAddress, WritePriorityC);
@@ -56,6 +66,7 @@ internal sealed partial class Sh4InterruptControllerRegisters
     internal override void Reset()
     {
         base.Reset();
+        SetValue(InterruptControlAddress, 0x8000);
         _interrupts.Reset();
     }
 

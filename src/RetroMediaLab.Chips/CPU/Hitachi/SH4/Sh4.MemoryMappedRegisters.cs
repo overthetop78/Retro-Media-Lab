@@ -592,6 +592,7 @@ internal sealed partial class Sh4AddressSpace
 
         int registersHandler = RegisterHandler(ReadP4Register<byte>, ReadP4Register<ushort>, ReadP4Register<uint>,
             WriteP4Register<byte>, WriteP4Register<ushort>, WriteP4Register<uint>);
+        MapHandler(registersHandler, 0x1F, 0x1F);
         MapHandler(registersHandler, 0xFF, 0xFF);
     }
 

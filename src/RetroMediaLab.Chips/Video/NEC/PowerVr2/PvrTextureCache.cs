@@ -804,8 +804,13 @@ internal static unsafe partial class PvrTextureCache
 
         public void Write<T>(T pixel) where T : unmanaged
         {
-            *(ushort*)(_vram + (_offset & _mask)) = *(ushort*)&pixel;
-            _offset += sizeof(ushort);
+            uint offset = _offset & _mask;
+            if (offset <= _mask - ((uint)sizeof(T) - 1))
+                *(T*)(_vram + offset) = pixel;
+            else
+                for (uint i = 0; i < sizeof(T); i++)
+                    _vram[(offset + i) & _mask] = ((byte*)&pixel)[i];
+            _offset += (uint)sizeof(T);
         }
 
         public void Advance(int bytes) => _offset += unchecked((uint)bytes);
@@ -991,14 +996,15 @@ internal static unsafe partial class PvrTextureCache
     }
 
     private static void WriteTexture(uint width, uint height, byte* data, ushort* destination, FB_W_CTRL_type control,
-        uint lineStride, in PvrRect clip, Func<FB_W_CTRL_type, IPixelWriter, LineWriter> createLineWriter)
+        uint lineStride, in PvrRect clip, Func<FB_W_CTRL_type, IPixelWriter, LineWriter> createLineWriter,
+        uint bytesPerPixel = sizeof(ushort))
     {
         if (lineStride == 0)
-            lineStride = width * sizeof(ushort);
+            lineStride = width * bytesPerPixel;
 
         int xmin = Math.Max(0, clip.Origin.X);
         int ymin = Math.Max(0, clip.Origin.Y);
-        int xmax = Math.Min(clip.BottomRight().X + 1, (int)Math.Min(width, lineStride / sizeof(ushort)));
+        int xmax = Math.Min(clip.BottomRight().X + 1, (int)Math.Min(width, lineStride / bytesPerPixel));
         int ymax = Math.Min(clip.BottomRight().Y + 1, (int)height);
         if (xmin >= xmax || ymin >= ymax)
             return;
@@ -1009,8 +1015,8 @@ internal static unsafe partial class PvrTextureCache
         for (int line = ymin; line < ymax; line++)
         {
             byte* pixel = data + ((nuint)line * width + (uint)xmin) * sizeof(uint);
-            uint rowOffset = destinationOffset + (uint)line * lineStride + (uint)xmin * sizeof(ushort);
-            pixelWriter.BeginRow(rowOffset, (uint)(xmax - xmin) * sizeof(ushort));
+            uint rowOffset = destinationOffset + (uint)line * lineStride + (uint)xmin * bytesPerPixel;
+            pixelWriter.BeginRow(rowOffset, (uint)(xmax - xmin) * bytesPerPixel);
             lineWriter(xmin, xmax, ref pixel, line);
         }
     }
@@ -1053,6 +1059,10 @@ internal static unsafe partial class PvrTextureCache
                 else
                     WriteTexture(width, height, data, destination, control, lineStride, clip,
                         (register, writer) => new LineWriter1555(register, writer, red, green, blue, alpha, true).Write);
+                break;
+            case 6:
+                WriteTexture(width, height, data, destination, control, lineStride, clip,
+                    (_, writer) => new LineWriter8888(writer, red, green, blue, alpha).Write, LineWriter8888.BytesPerPixel);
                 break;
             default:
                 Trace.TraceError($"Invalid/unsupported texture format: {control.fb_packmode}");

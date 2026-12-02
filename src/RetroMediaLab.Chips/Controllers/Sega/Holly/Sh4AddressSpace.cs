@@ -24,6 +24,9 @@ internal sealed unsafe partial class Sh4AddressSpace
     private static readonly Action<uint, uint>?[] WriteHandlers32 = new Action<uint, uint>?[HandlerCount];
     private static readonly nuint[] MemoryInformation = new nuint[0x100];
 
+    internal static bool IsMappedHandler(uint address, int handler) =>
+        MemoryInformation[address >> 24] == (nuint)handler;
+
     internal nuint ReadConstant(uint address, out bool isMemory, int size)
     {
         uint page = address >> 24;

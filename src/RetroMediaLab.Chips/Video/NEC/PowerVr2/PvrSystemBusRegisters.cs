@@ -11,10 +11,9 @@ internal static unsafe partial class PvrSystemBusRegisters
     private static void WriteSbChannel2Start(uint address, uint data)
     {
         if ((data & 1) != 0)
-        {
-            SB_C2DST = 1;
             Sh4DreamcastRuntime.AddressSpace.DmaRegisters.StartChannel2();
-        }
+        else if (SB_C2DST != 0)
+            Sh4DreamcastRuntime.AddressSpace.DmaRegisters.Channel2StopRequested = true;
     }
 
     private static void DoPvrDma()
@@ -29,14 +28,37 @@ internal static unsafe partial class PvrSystemBusRegisters
         if (0x8201 != (operation & 0xFFFF8201))
         {
             Trace.TraceInformation($"DMAC: DMAOR has invalid settings ({operation:X}) !");
+            SB_PDST = 0;
             return;
         }
 
+        uint first = 0x08000000 | ((SB_PDAPRO & 0x7f) << 20);
+        uint end = 0x08100000 + (((SB_PDAPRO >> 8) & 0x7f) << 20);
+        SB_PDSTARD = source;
+        SB_PDSTAPD = destination;
+        SB_PDLEND = 0;
+        if (source < first || source >= end || (source >> 26) != 3)
+        {
+            SB_PDST = 0;
+            HollyInterruptController.RaiseInterrupt(HollyInterruptId.PvrDmaInvalidAddress);
+            return;
+        }
+        uint allowed = Math.Min(length, end - source);
         Debug.WriteLine($"PVR-DMA {source:x} {(SB_PDDIR != 0 ? "<-" : "->")} {destination:x} len {length:x}");
         if (SB_PDDIR != 0)
-            memory.CopyBlockWithoutMmu(source, destination, length);
+            memory.CopyBlockWithoutMmu(source, destination, allowed);
         else
-            memory.CopyBlockWithoutMmu(destination, source, length);
+            memory.CopyBlockWithoutMmu(destination, source, allowed);
+
+        SB_PDSTARD += allowed;
+        SB_PDSTAPD += allowed;
+        SB_PDLEND = allowed;
+        if (allowed < length)
+        {
+            SB_PDST = 0;
+            HollyInterruptController.RaiseInterrupt(HollyInterruptId.PvrDmaOverrun);
+            return;
+        }
 
         dmaRegisters[0] = source + length;
         dmaRegisters[3] |= 2;

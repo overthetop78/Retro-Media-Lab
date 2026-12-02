@@ -258,12 +258,16 @@ internal static unsafe partial class GdRomInterface
 
         internal DriveState NextState;
         internal bool IsEmpty => _size == 0;
-        internal bool AtEnd => _index == _size;
-        internal uint Size => _size * sizeof(ushort);
+        internal bool AtEnd => _index == WordCount;
+        private uint WordCount => (_size + 1) / sizeof(ushort);
+        internal uint Size => _size;
+        internal uint RemainingBytes => _size - Math.Min(_size, _index * sizeof(ushort));
+        internal ushort PhaseLimit;
 
         internal void Clear()
         {
             NextState = DriveState.WaitCmd;
+            PhaseLimit = 0;
             _size = 0;
             _index = 0;
         }
@@ -281,7 +285,9 @@ internal static unsafe partial class GdRomInterface
         internal void ResetSize(uint size)
         {
             _index = 0;
-            _size = size / sizeof(ushort);
+            _size = size;
+            if ((size & 1) != 0)
+                _data[size / sizeof(ushort)] = 0;
         }
     }
 

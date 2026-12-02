@@ -39,15 +39,21 @@ internal static unsafe partial class AicaSoundGenerator
 
         Channel.StepAll(ref mixLeft, ref mixRight);
 
-        if (_cddaIndex >= CddaSize)
+        if (_cddaIndex >= CddaSize && GdRomAudio.CddaPlaying)
         {
             _cddaIndex = 0;
             fixed (short* sector = CddaSector)
                 GdRomAudio.ReadCddaSector(sector);
         }
-        int externalLeft = CddaSector[_cddaIndex];
-        int externalRight = CddaSector[_cddaIndex + 1];
-        _cddaIndex += 2;
+        int externalLeft = 0;
+        int externalRight = 0;
+        if (_cddaIndex < CddaSize && !GdRomAudio.CddaPaused)
+        {
+            externalLeft = CddaSector[_cddaIndex++];
+            externalRight = CddaSector[_cddaIndex++];
+            if (_cddaIndex == CddaSize)
+                GdRomAudio.CompleteCddaSector();
+        }
 
         AicaDspOutputVolumeRegister* volume = AicaMemory.DspOutVolume;
         VolumePan(externalLeft, volume[16].EFSDL, volume[16].EFPAN, ref mixLeft, ref mixRight);

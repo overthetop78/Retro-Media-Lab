@@ -89,6 +89,8 @@ internal static unsafe partial class AicaSoundGenerator
 
     internal static void Init()
     {
+        Array.Clear(CddaSector);
+        _cddaIndex = CddaSize;
         Channel.InitAll();
         Beep.Init();
         AicaDsp.Init();

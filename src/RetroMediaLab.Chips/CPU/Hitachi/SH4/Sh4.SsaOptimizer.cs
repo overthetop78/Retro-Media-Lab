@@ -281,7 +281,13 @@ internal sealed partial class Sh4SsaOptimizer
                     nuint pointer = 0;
                     bool isRam = false;
                     uint physicalAddress = 0;
-                    if (operation == shop_readm && _block.ReadOnly
+                    if (operation == shop_readm && (address >> 12) == (_block.VirtualAddress >> 12)
+                        && Driver.AddressSpace.SystemBus.TryReadBootLiteral(address, opcode.Size, out uint literal))
+                    {
+                        ReplaceByMove(opcode, literal);
+                        _constantValues[new RegisterValue(opcode.Destination)] = literal;
+                    }
+                    else if (operation == shop_readm && _block.ReadOnly
                         && (address >> 12) >= (_block.VirtualAddress >> 12)
                         && (address >> 12) <= ((_block.VirtualAddress + _block.GuestCodeSize - 1) >> 12)
                         && opcode.Size <= 4

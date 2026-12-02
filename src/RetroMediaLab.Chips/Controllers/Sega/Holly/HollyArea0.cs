@@ -14,6 +14,15 @@ internal sealed unsafe partial class HollySystemBus
     private static int _area0Handler;
     private static int _area0MirrorHandler;
 
+    internal bool TryReadBootLiteral(uint address, uint size, out uint value)
+    {
+        value = 0;
+        if (address >> 24 != 0xA0 || size is not (1 or 2 or 4)
+            || (address & (size - 1)) != 0 || !Sh4AddressSpace.IsMappedHandler(address, _area0Handler))
+            return false;
+        return DreamcastNvMemory.TryReadRomLiteral(address & 0x00FFFFFF, size, out value);
+    }
+
     private static T ReadArea0<T>(uint physicalAddress, Sh4PlatformSystem system, bool mirror)
         where T : unmanaged, IBinaryInteger<T>
     {

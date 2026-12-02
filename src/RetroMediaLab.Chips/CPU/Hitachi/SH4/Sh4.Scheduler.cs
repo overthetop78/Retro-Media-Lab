@@ -8,6 +8,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
     private const int SaveVersion19 = 814;
     private const int SaveVersion31 = 826;
     internal const int SaveVersion58 = 853;
+    internal const int Channel2SaveVersion = 856;
 
     private record struct Entry(Sh4SchedulerCallback? Callback, nint Argument, int Tag, int Start, int End);
 
@@ -188,6 +189,9 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         Serialize(writer, SaveSlots.AicaDma);
         Serialize(writer, SaveSlots.RenderEnd);
         Serialize(writer, SaveSlots.VBlank);
+        var dma = context.AddressSpace.DmaRegisters;
+        Serialize(writer, dma.Channel2ScheduleId);
+        writer.Write(dma.Channel2StopRequested);
     }
 
     internal void DeserializeState(BinaryReader reader, int version)
@@ -209,5 +213,17 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
         Deserialize(reader, SaveSlots.RenderEnd);
         Deserialize(reader, SaveSlots.VBlank);
+        var dma = context.AddressSpace.DmaRegisters;
+        if (version >= Channel2SaveVersion)
+        {
+            Deserialize(reader, dma.Channel2ScheduleId);
+            dma.Channel2StopRequested = reader.ReadBoolean();
+        }
+        else
+        {
+            ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[dma.Channel2ScheduleId];
+            entry.Start = entry.End = -1;
+            dma.Channel2StopRequested = false;
+        }
     }
 }

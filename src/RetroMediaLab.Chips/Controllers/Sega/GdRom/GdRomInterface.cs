@@ -34,6 +34,24 @@ internal static unsafe partial class GdRomInterface
     private static ByteCountRegister _byteCount;
     private static DriveHardwareInfo _hardware;
 
+    internal static bool CddaPaused => _cdda.Status == CddaStatus.Paused;
+    internal static bool CddaPlaying => _cdda.Status == CddaStatus.Playing;
+
+    internal static void CompleteCddaSector()
+    {
+        if (!CddaPlaying || _cdda.CurrentAddress.Fad < _cdda.EndAddress.Fad)
+            return;
+        if (_cdda.Repeats == 0)
+        {
+            _cdda.Status = CddaStatus.Terminated;
+            _sectorNumber.Status = GD_PAUSE;
+            return;
+        }
+        if (_cdda.Repeats != 15)
+            _cdda.Repeats--;
+        _cdda.CurrentAddress.Fad = _cdda.StartAddress.Fad;
+    }
+
     internal static partial void ReadCddaSector(short* sector)
     {
         if (_cdda.Status == CddaStatus.Playing)
@@ -48,20 +66,6 @@ internal static unsafe partial class GdRomInterface
             else
             {
                 _cdda.CurrentAddress.Fad++;
-                if (_cdda.CurrentAddress.Fad >= _cdda.EndAddress.Fad)
-                {
-                    if (_cdda.Repeats == 0)
-                    {
-                        _cdda.Status = CddaStatus.Terminated;
-                        _sectorNumber.Status = GD_PAUSE;
-                    }
-                    else
-                    {
-                        if (_cdda.Repeats != 15)
-                            _cdda.Repeats--;
-                        _cdda.CurrentAddress.Fad = _cdda.StartAddress.Fad;
-                    }
-                }
             }
         }
         else
@@ -133,7 +137,8 @@ internal static unsafe partial class GdRomInterface
             writer.Write((int)NextState);
             writer.Write(_index);
             writer.Write(_size);
-            writer.Write(MemoryMarshal.AsBytes(_data.AsSpan())[..(int)_size]);
+            writer.Write(MemoryMarshal.AsBytes(_data.AsSpan())[..(int)Size]);
+            writer.Write(PhaseLimit);
         }
 
         internal void Deserialize(BinaryReader reader, int version)
@@ -141,10 +146,15 @@ internal static unsafe partial class GdRomInterface
             NextState = (DriveState)reader.ReadInt32();
             _index = reader.ReadUInt32();
             _size = reader.ReadUInt32();
-            if (_size > Capacity / sizeof(ushort) || _index > _size)
+            uint storedSize = _size;
+            if (version < 855)
+                _size = checked(storedSize * sizeof(ushort));
+            if (_size > Capacity || _index > WordCount)
                 throw new InvalidDataException("Invalid GD-ROM PIO buffer state");
             Span<byte> data = MemoryMarshal.AsBytes(_data.AsSpan());
-            reader.BaseStream.ReadExactly(version < 849 ? data : data[..(int)_size]);
+            data.Clear();
+            reader.BaseStream.ReadExactly(version < 849 ? data : data[..(int)storedSize]);
+            PhaseLimit = version >= 855 ? reader.ReadUInt16() : (ushort)0;
         }
     }
 
@@ -166,6 +176,7 @@ internal static unsafe partial class GdRomInterface
                 break;
 
             case DriveState.WaitPacket:
+                Pio.PhaseLimit = 0;
                 Sh4HostRuntime.Verify(previous == DriveState.ProcessAta);
                 _packet.Index = 0;
                 _interruptReason.CoD = 1;
@@ -183,8 +194,9 @@ internal static unsafe partial class GdRomInterface
 
             case DriveState.PioGetData:
             case DriveState.PioSendData:
-                _byteCount.Full = (ushort)Pio.Size;
-                _interruptReason.Io = 1;
+                _byteCount.Full = (ushort)(Pio.PhaseLimit == 0 ? Pio.RemainingBytes
+                    : Math.Min(Pio.RemainingBytes, Pio.PhaseLimit));
+                _interruptReason.Io = state == DriveState.PioSendData ? 1u : 0u;
                 _interruptReason.CoD = 0;
                 _status.Drq = 1;
                 _status.Bsy = 0;
@@ -598,7 +610,7 @@ internal static unsafe partial class GdRomInterface
                         hardware->Reserved1 = 0;
                         hardware->Reserved2[0] = 0;
                         hardware->Reserved2[1] = 0;
-                        hardware->ReadFlags &= 0x39;
+                        hardware->ReadFlags &= GdRomFirmware.HardwareInfo.ReadFlagsMask;
                         Debug.WriteLine($"SPI_REQ_MODE cd-rom speed {hardware->Speed} flags {hardware->ReadFlags:x} retry {hardware->ReadRetry:x}");
                         EndSpiPioSlice((byte*)hardware, (uint)sizeof(DriveHardwareInfo), packet[2], packet[4]);
                     }
@@ -617,11 +629,22 @@ internal static unsafe partial class GdRomInterface
                     else if (read.Header == 1 || read.Subheader == 1 || read.Other == 1 || read.Data == 0)
                         Trace.TraceWarning($"GDROM: *FIXME* ADD MORE CD READ SETTINGS head {read.Header} subh {read.Subheader} other {read.Other} data {read.Data} type {read.ExpectedDataType}");
 
-                    _readParameters.StartSector = GetFad(&packet[2], read.ParameterType != 0);
-                    if (packet[0] == SPI_CD_READ)
-                        _readParameters.RemainingSectors = (uint)((packet[8] << 16) | (packet[9] << 8) | packet[10]);
-                    else
-                        _readParameters.RemainingSectors = (uint)((packet[6] << 8) | packet[7]);
+                    uint start = GetFad(&packet[2], read.ParameterType != 0);
+                    uint count = packet[0] == SPI_CD_READ
+                        ? (uint)((packet[8] << 16) | (packet[9] << 8) | packet[10])
+                        : (uint)((packet[6] << 8) | packet[7]);
+                    if (!GdRomMedia.ContainsSectorRange(start, count))
+                    {
+                        bool loaded = GdRomMedia.IsLoaded();
+                        SenseKey = loaded ? 5 : 2;
+                        SenseAsc = loaded ? 0x21 : 0x3A;
+                        SenseAscq = 0;
+                        _status.Check = 1;
+                        SetState(DriveState.ProcessPacketDone);
+                        break;
+                    }
+                    _readParameters.StartSector = start;
+                    _readParameters.RemainingSectors = count;
                     _readParameters.SectorType = sectorSize;
 
                     Debug.WriteLine($"SPI_CD_READ - Sector={_readParameters.StartSector} Size={_readParameters.RemainingSectors}/{_readParameters.SectorType} DMA={_features.Dma}");
@@ -633,6 +656,7 @@ internal static unsafe partial class GdRomInterface
                     else
                     {
                         Dma.Clear();
+                        Pio.PhaseLimit = (ushort)(_byteCount.Full & 0xFFFE);
                         SetState(DriveState.ReadSectorPio);
                     }
                     break;
@@ -875,18 +899,22 @@ internal static unsafe partial class GdRomInterface
             case GD_DATA:
                 if (size != 2)
                     Trace.TraceInformation("GDROM: Bad size on DATA REG Read");
-                if (Pio.AtEnd)
+                if (_state != DriveState.PioSendData || Pio.AtEnd)
                 {
                     Trace.TraceInformation("GDROM: Illegal Read From DATA (underflow)");
                 }
                 else
                 {
                     uint value = Pio.Read();
-                    _byteCount.Full -= sizeof(ushort);
+                    _byteCount.Full -= (ushort)Math.Min((int)_byteCount.Full, sizeof(ushort));
                     if (Pio.AtEnd)
                     {
                         Sh4HostRuntime.Verify(Pio.NextState != DriveState.PioSendData);
                         SetState(Pio.NextState);
+                    }
+                    else if (_byteCount.Full == 0)
+                    {
+                        SetState(DriveState.PioSendData);
                     }
                     return value;
                 }
@@ -942,6 +970,7 @@ internal static unsafe partial class GdRomInterface
                 else if (_state == DriveState.PioGetData)
                 {
                     Pio.Write((ushort)data);
+                    _byteCount.Full -= (ushort)Math.Min((int)_byteCount.Full, sizeof(ushort));
                     if (Pio.AtEnd)
                     {
                         Sh4HostRuntime.Verify(Pio.NextState != DriveState.PioGetData);

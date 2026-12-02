@@ -326,7 +326,7 @@ internal sealed partial class HollyRegisters
         SetWriteOnly<uint>(SB_G1CWC_addr);
         SetWriteOnly<uint>(SB_G1GDRC_addr);
         SetWriteOnly<uint>(SB_G1GDWC_addr);
-        SetReadWrite(SB_G1SYSM_addr, sizeof(uint));
+        SetReadOnly<uint>(SB_G1SYSM_addr);
         SetWriteOnly<uint>(SB_G1CRDYC_addr);
         SetWriteOnly<uint>(SB_GDAPRO_addr);
         SetReadOnly<uint>(SB_GDSTARD_addr);
@@ -378,7 +378,11 @@ internal sealed partial class HollyRegisters
         SetReadWrite(SB_PDDIR_addr, sizeof(uint), 1);
         SetReadWrite(SB_PDTSEL_addr, sizeof(uint), 1);
         SetReadWrite(SB_PDEN_addr, sizeof(uint), 1);
-        SetWriteOnly<uint>(SB_PDAPRO_addr);
+        SetWriteOnly<uint>(SB_PDAPRO_addr, (_, value) =>
+        {
+            if ((value >> 16) == 0x6702)
+                SB_PDAPRO = value & 0x7f7f;
+        });
         SetReadOnly<uint>(SB_PDSTAPD_addr);
         SetReadOnly<uint>(SB_PDSTARD_addr);
         SetReadOnly<uint>(SB_PDLEND_addr);

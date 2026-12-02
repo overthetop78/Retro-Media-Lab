@@ -6,6 +6,96 @@ using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
+public sealed class DreamcastMemoryTests
+{
+    [Fact]
+    public unsafe void Arm7PendingFiqIsTakenOnlyWhenTheNextFetchIsDue()
+    {
+        var run = typeof(Arm7Di).GetMethod("RunInterpreter",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .CreateDelegate<Action<uint>>();
+        var registers = Arm7Di.Reg.ToArray();
+        var previous = (Arm7Di.Enabled, Arm7Di.Arm7ClockTicks, Arm7Di.ArmMode,
+            Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable);
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint oldMask = platform.AramMask;
+        bool ownsRam = AicaInterface.Ram == null;
+        if (ownsRam)
+            AicaInterface.RamRegion.Allocate(4096);
+        platform.AramMask = 4095;
+        uint first = AicaArmMemory.ReadMemory<uint>(0x100);
+        uint vector = AicaArmMemory.ReadMemory<uint>(0x1C);
+        uint branch = AicaArmMemory.ReadMemory<uint>(0x20);
+        uint store = AicaArmMemory.ReadMemory<uint>(0x28);
+        uint swi = AicaArmMemory.ReadMemory<uint>(0x2C);
+        var irqState = (AicaArmMemory.E68kOutput, AicaArmMemory.AicaInterrupt);
+        try
+        {
+            Arm7Di.Reg.Clear();
+            Arm7Di.Enabled = true;
+            Arm7Di.ArmMode = 0x10;
+            Arm7Di.ArmFiqEnable = true;
+            Arm7Di.ArmNextPC = 0x100;
+            Arm7Di.Arm7ClockTicks = 0;
+            AicaArmMemory.WriteMemory(0x100, 0x03A00001u); // MOVEQ r0,#1 with Z clear
+            AicaArmMemory.WriteMemory(0x1C, 0xE1A0100Fu); // MOV r1,pc
+
+            run(1);
+            Assert.Equal(0u, Arm7Di.Reg[0].I);
+            Assert.Equal(0x104u, Arm7Di.ArmNextPC);
+            Assert.Equal(5, Arm7Di.Arm7ClockTicks);
+
+            Arm7Di.Reg[(int)Arm7Register.INTR_PEND].I = 1;
+            run(5);
+            Assert.Equal(0, Arm7Di.Arm7ClockTicks);
+            Assert.Equal(0x10, Arm7Di.ArmMode);
+            Assert.Equal(0x104u, Arm7Di.ArmNextPC);
+
+            run(1);
+            Assert.Equal(0x11, Arm7Di.ArmMode);
+            Assert.Equal(0x108u, Arm7Di.Reg[14].I);
+            Assert.Equal(0x24u, Arm7Di.Reg[1].I);
+            Assert.Equal(0x20u, Arm7Di.ArmNextPC);
+            Assert.Equal(5, Arm7Di.Arm7ClockTicks);
+            AicaArmMemory.WriteMemory(0x20, 0xEA000000u); // B 0x28
+            AicaArmMemory.WriteMemory(0x2C, 0xEF000000u); // SWI 0
+            AicaArmMemory.WriteMemory(0x28, 0xE5823000u); // STR r3,[r2]
+            Arm7Di.Reg[2].I = 0x802D04; // AICA interrupt acknowledge
+            Arm7Di.Reg[3].I = 1;
+            AicaArmMemory.AicaInterrupt = false;
+            AicaArmMemory.E68kOutput = true;
+            run(6);
+            Assert.Equal(0x28u, Arm7Di.ArmNextPC);
+            Assert.Equal(8, Arm7Di.Arm7ClockTicks);
+            run(8);
+            Assert.True(AicaArmMemory.E68kOutput);
+            Assert.Equal(0x28u, Arm7Di.ArmNextPC);
+            run(1);
+            Assert.False(AicaArmMemory.E68kOutput);
+            Assert.Equal(0x2Cu, Arm7Di.ArmNextPC);
+            Assert.Equal(8, Arm7Di.Arm7ClockTicks);
+            run(9);
+            Assert.Equal(0x13, Arm7Di.ArmMode);
+            Assert.Equal(8u, Arm7Di.ArmNextPC);
+            Assert.Equal(8, Arm7Di.Arm7ClockTicks);
+        }
+        finally
+        {
+            AicaArmMemory.WriteMemory(0x100, first);
+            AicaArmMemory.WriteMemory(0x1C, vector);
+            AicaArmMemory.WriteMemory(0x20, branch);
+            AicaArmMemory.WriteMemory(0x2C, swi);
+            AicaArmMemory.WriteMemory(0x28, store);
+            (AicaArmMemory.E68kOutput, AicaArmMemory.AicaInterrupt) = irqState;
+            platform.AramMask = oldMask;
+            if (ownsRam)
+                AicaInterface.RamRegion.Free();
+            registers.AsSpan().CopyTo(Arm7Di.Reg);
+            (Arm7Di.Enabled, Arm7Di.Arm7ClockTicks, Arm7Di.ArmMode,
+                Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable) = previous;
+        }
+    }
+
     [Theory]
     [InlineData(0xE1B00061u, false, 1u, true, 6u)]
     [InlineData(0xE1B00061u, true, 0x80000001u, true, 6u)]

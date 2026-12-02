@@ -1048,3 +1048,23 @@ Chaque passage compte 200 appels, 200 VBlank, 200 images CPU, 799 999 872 cycles
 Le projet de vérification x86 compile et le test d’architecture confirme un processus x86. SegaEmu s’arrête dans `Sh4WindowsFaultHandler.InstallForEmbeddedMachine()` avant l’exécution du dynarec. Le journal est `sh4-slot-x86-rebuild.log`. Les résultats fonctionnels x64 figurent dans `sh4-illegal-delay-slot.log`, `sh4-fd-guard.log` et `sh4-slot-privilege.log`.
 
 Le banc isolé a compilé et démarré sous le runtime .NET x86. Il a atteint l’initialisation mémoire dans Chips, qui appelle le fournisseur de flash Dreamcast avant de lancer le SH-4. Le banc doit fournir ce contrat hôte pour exécuter les deux cas de slot. Le projet temporaire a été supprimé.
+
+#### Contrôle sous charge concurrente après les corrections Dreamcast
+
+Taxi 2 PAL à 50 Hz, première mission, Debug, Direct3D 11 WPF synchrone sans OIT, sans limiteur hôte. Un autre jeu tournait sur le PC pendant les nouveaux passages. La suite de tests était terminée. Chaque ligne reprend sa sauvegarde, ses deux ROM, son cache applicatif initial et sa fenêtre historiques.
+
+| SH-4 / ARM7 / DSP | Ancien min / moy / max | Actuel min / moy / max | Écart moyen brut |
+| --- | ---: | ---: | ---: |
+| Interpréteur / dynarec / désactivé | 5,16 / 5,35 / 5,56 | 4,73 / 4,83 / 4,93 | −9,7 % |
+| Dynarec / dynarec / dynarec | 24,78 / 27,70 / 30,90 | 20,90 / 22,63 / 23,94 | −18,3 % |
+
+Les compteurs correspondent exactement aux références respectives pour les VBlank, images, cycles SH-4 et trames audio. L’interpréteur a publié 48 images et le dynarec 200. Un seul passage par mode sous charge différente ne permet pas d’attribuer la baisse au code. Journaux sous artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs, fichiers controle-charge-sh4-dispatch-A2.log et controle-charge-revalidation-machine-1.1.log.
+
+#### Répétition du contrôle Taxi 2 en Debug
+
+| Configuration SH-4 / ARM7 / DSP | Passage précédent min / moy / max | Répétition min / moy / max | Référence antérieure (moy.) |
+| --- | ---: | ---: | ---: |
+| Interpréteur / dynarec / désactivé | 4,73 / 4,83 / 4,93 | 5,23 / 5,33 / 5,46 | 5,35 |
+| Dynarec / dynarec / dynarec | 20,90 / 22,63 / 23,94 | 25,09 / 27,20 / 27,91 | 27,70 |
+
+Même sauvegarde, mêmes binaires, même surface WPF et mêmes fenêtres. Les empreintes PCM et les compteurs d’images, de cycles et de trames audio concordent pour chaque paire. Les journaux de répétition portent le préfixe controle-charge-reprise dans le dossier de journaux de Taxi 2. La charge externe du second passage n’a pas été mesurée.

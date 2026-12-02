@@ -72,9 +72,16 @@ internal sealed partial class Sh4Interrupts(Sh4Context context, Sh4Debugger debu
             for (int id = 0; id < Sources.Length; id++)
             {
                 Source source = Sources[id];
+                // Active-low pins: 1001 asserts IRL1 and IRL2, 1011 IRL2, 1101 IRL1.
+                if (source.Register == PriorityRegister.Irl && _registers.IndependentPins)
+                {
+                    source = source.Event == Sh4ExceptionEvent.ExtInterruptB
+                        ? new(PriorityRegister.Irl, 0, Sh4ExceptionEvent.ExtInterrupt8)
+                        : new(PriorityRegister.Irl, 4, Sh4ExceptionEvent.ExtInterrupt5);
+                }
                 uint priority = source.Register switch
                 {
-                    PriorityRegister.Irl => 0x0246,
+                    PriorityRegister.Irl => _registers.IndependentPins ? 0xA7u : 0x0246u,
                     PriorityRegister.A => _registers.PriorityA,
                     PriorityRegister.B => _registers.PriorityB,
                     _ => _registers.PriorityC

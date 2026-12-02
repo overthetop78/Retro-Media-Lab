@@ -209,9 +209,14 @@ internal static unsafe partial class DreamcastReios
                 uint destination = r[5];
                 uint size = r[6];
                 Debug.WriteLine($"reios_sys_flashrom: FLASHROM_READ offs {offset:x} dest {destination:x8} size {size:x}");
+                if ((ulong)offset + size > (uint)_flashRom.Data.Length)
+                {
+                    r[0] = uint.MaxValue;
+                    break;
+                }
                 for (uint i = 0; i < size; i++)
                     Context.WriteMemory8(destination++, _flashRom.Read8(offset + i));
-                r[0] = 0;
+                r[0] = size;
                 break;
             }
             case 2:
@@ -220,6 +225,11 @@ internal static unsafe partial class DreamcastReios
                 uint source = r[5];
                 uint size = r[6];
                 Debug.WriteLine($"reios_sys_flashrom: FLASHROM_WRITE offs {offset:x} src {source:x8} size {size:x}");
+                if (!_flashRom.CanProgram(offset, size))
+                {
+                    r[0] = uint.MaxValue;
+                    break;
+                }
                 for (uint i = 0; i < size; i++)
                     _flashRom.Data[(int)(offset + i)] &= Context.ReadMemory8(source + i);
                 r[0] = size;
@@ -233,7 +243,7 @@ internal static unsafe partial class DreamcastReios
                 for (int partition = 0; partition < DreamcastFirmwareFlash.PartitionCount; partition++)
                 {
                     _flashRom.GetPartitionInfo(partition, out int partitionOffset, out int size);
-                    if (offset == (uint)partitionOffset)
+                    if (offset == (uint)partitionOffset && _flashRom.CanProgram(offset, (uint)size))
                     {
                         found = true;
                         _flashRom.Data.Slice((int)offset, size).Fill(0xff);
