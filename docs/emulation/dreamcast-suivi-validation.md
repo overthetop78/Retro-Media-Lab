@@ -467,3 +467,16 @@ Debug, projet LocalEmulationTests compilé en entier, filtre DreamcastBootTests 
     | Dynarec x64 | 228 864 | 140 | 152 953 | 2 |
 
     En 260 appels, SegaEmu mesure 260 VBlank à 50 Hz. Flycast livre 458 656 positions en interpréteur et 458 655 en dynarec et son interface libretro annonce 59,827 Hz. Ces appels ne constituent pas une fenêtre de débit comparable. Le tableau porte uniquement sur le préfixe audio commun. Exports sous `session/sega/dreamcast/space-channel-5/logs`, fichiers `active-segaemu-*.pcm` et `warm-flycast-*.pcm`.
+
+### 4.2 — Pages partagées et ASID
+
+- [x] Modifier Sh4.FastMmu.cs pour indexer les seaux par VPN et taille et utiliser Match dans les recherches et la traduction récente.
+- [x] Modifier Match dans Sh4.MmuCore.cs pour accepter les pages partagées, les ASID identiques et le cas MD=1 avec SV=1.
+- [x] Ajouter les contrôles des pages partagées et des quatre couples MD/SV dans DreamcastMemoryTests.cs. Neuf tests FastTlb passent en Debug, journal artifacts/emulation-cadence/mmu-4.2-tests.log.
+- [x] Compléter DreamcastMemoryTests.cs avec deux entrées privées de même VPN sous des ASID distincts. Les lectures alternent entre les deux physiques et l’invalidation d’une entrée préserve l’autre. Dix tests FastTlb passent en Debug.
+- [x] Ajouter les résultats des quatre essais machine FastMmuTranslatesInstructionsAndData et DynarecFetchesNewCodeAfterVirtualPageRemap dans ce suivi. Ils passent en Debug avec le hachage sans ASID et Match, journal artifacts/emulation-cadence/mmu-4.2-machine.log.
+- [x] Ajouter au banc unique Program.cs le relevé des chaînes MMU puis écrire les résultats Sega Rally 2 dans ce suivi.
+
+Le passage actuel termine 1 800 appels et publie MMU_CHAINS,entries=1,buckets=1,max=1. La sauvegarde mmu-chains.state contient 27 520 927 octets. Le processus termine avec code 0 et disparaît. Il s’agit d’un instantané du cache au démarrage Windows CE. Le relevé historique de course décrit ci-dessous couvre les publications pendant la course. Aucun gain FPS n’est déduit de ces contrôles.
+
+Le relevé historique décrit dans le plan porte sur 3 265 768 publications UTLB avec chaîne de longueur 1, depuis une sauvegarde PAL de course en interpréteur Debug/Vulkan WPF. La trace synchrone exclut toute interprétation de ses FPS. Le contrôle actuel repart du démarrage, en Debug dynarec/Direct3D 11 WPF, et atteint le 900e appel avec une capture du démarrage Windows CE. Les deux périmètres seront indiqués explicitement dans le relevé.

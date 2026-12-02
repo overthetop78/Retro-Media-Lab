@@ -138,9 +138,8 @@ internal sealed partial class Sh4Mmu
         uint mask = PageMasks[entry.PageSize];
         if (((entry.VirtualPageNumber << 10) & mask) == (address & mask))
         {
-            bool needAsid = !entry.Shared && (!KernelMode || (_registers.MmuControl & 0x100) == 0);
-            if (!needAsid || entry.Asid == (_registers.PageTableEntryHigh & 0xFF))
-                return true;
+            return entry.Shared || entry.Asid == (_registers.PageTableEntryHigh & 0xFF)
+                || ((_registers.MmuControl & 0x100) != 0 && KernelMode);
         }
 
         return false;

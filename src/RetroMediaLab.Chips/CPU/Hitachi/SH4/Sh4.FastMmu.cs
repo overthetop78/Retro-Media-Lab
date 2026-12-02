@@ -30,7 +30,7 @@ internal sealed partial class Sh4Mmu
 
     private void RemoveCachedIdentity(in Sh4TlbEntry identity)
     {
-        int bucket = BucketIndex(identity.VirtualPageNumber << 10, identity.PageSize, identity.Asid);
+        int bucket = BucketIndex(identity.VirtualPageNumber << 10, identity.PageSize);
         int previous = 0;
         int current = _entryBuckets[bucket];
         while (current != 0)
@@ -81,15 +81,15 @@ internal sealed partial class Sh4Mmu
             _recent[0] = new RecentTranslation { Entry = pointer, Mask = mask, Address = address };
     }
 
-    private static int BucketIndex(uint address, int size, uint asid) =>
-        (int)(((address >> 20) ^ (address >> 12) ^ (address | asid | ((uint)size << 8))) & (BucketCount - 1));
+    private static int BucketIndex(uint address, int size) =>
+        (int)(((address >> 20) ^ (address >> 12) ^ (address | ((uint)size << 8))) & (BucketCount - 1));
 
     private void CacheEntry(in Sh4TlbEntry entry)
     {
         if (entry.PageSize == 0 || (_freeEntry == 0 && _fullTableSize >= _fullTable.Length))
             return;
 
-        int bucket = BucketIndex(entry.VirtualPageNumber << 10, entry.PageSize, entry.Asid);
+        int bucket = BucketIndex(entry.VirtualPageNumber << 10, entry.PageSize);
         int slot;
         if (_freeEntry != 0)
         {
@@ -115,12 +115,11 @@ internal sealed partial class Sh4Mmu
     {
         int shift = size switch { 1 => 2, 2 => 6, 3 => 10, _ => 0 };
         uint vpn = address >> (10 + shift) << shift;
-        uint asid = _registers.PageTableEntryHigh & 0xFF;
-        int bucket = BucketIndex(vpn << 10, size, asid);
+        int bucket = BucketIndex(vpn << 10, size);
         for (int index = _entryBuckets[bucket]; index != 0; index = _fullTable[index - 1].Next)
         {
             ref Sh4TlbEntry entry = ref _fullTable[index - 1].Entry;
-            if (entry.Valid && entry.VirtualPageNumber == vpn && entry.PageSize == size && (entry.Shared || entry.Asid == asid))
+            if (entry.PageSize == size && Match(address, entry))
                 return index - 1;
         }
 
@@ -186,8 +185,7 @@ internal sealed partial class Sh4Mmu
         if (translation.Entry != null)
         {
             ref Sh4TlbEntry recent = ref *translation.Entry;
-            uint asid = _registers.PageTableEntryHigh & 0xFF;
-            if (recent.Valid && translation.Address == (address & translation.Mask) && (recent.Asid == asid || recent.Shared))
+            if (translation.Address == (address & translation.Mask) && Match(address, recent))
             {
                 entry = recent;
                 physicalAddress = (recent.PhysicalPageNumber << 10) | (address & ~translation.Mask);

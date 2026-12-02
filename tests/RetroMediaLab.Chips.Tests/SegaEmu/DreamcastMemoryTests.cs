@@ -10,6 +10,95 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 public sealed class DreamcastMemoryTests
 {
     [Fact]
+    public void FastTlbPrivateEntriesAtSameVpnRemainDistinct()
+    {
+        var memory = new Sh4AddressSpace();
+        var mmu = memory.RecompilerContext.Mmu;
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+            .CreateDelegate<Func<int, bool>>(mmu);
+        mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x10001, Data = 0x0C001110 };
+        mmu.UnifiedTlb[1] = new Sh4TlbEntry { Address = 0x10002, Data = 0x0C002110 };
+        synchronize(0);
+        synchronize(1);
+        foreach (uint asid in new uint[] { 1, 2, 1, 2 })
+        {
+            memory.CacheRegisters.PageTableEntryHigh = asid;
+            Assert.Equal(Sh4MmuError.None, mmu.LookupFull(0x10004, out _, out uint physical));
+            Assert.Equal(0x0C000004u + asid * 0x1000, physical);
+        }
+        mmu.UnifiedTlb[0].Data &= ~0x100u;
+        synchronize(0);
+        memory.CacheRegisters.PageTableEntryHigh = 2;
+        Assert.Equal(Sh4MmuError.None, mmu.LookupFull(0x10004, out _, out uint remaining));
+        Assert.Equal(0x0C002004u, remaining);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public unsafe void FastTlbSupervisorOverrideRequiresSvAndMd(bool supervisor, bool sv, bool expected)
+    {
+        var memory = new Sh4AddressSpace();
+        var context = memory.RecompilerContext;
+        var mmu = context.Mmu;
+        void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
+        context.BindNativeAddress((nuint)storage);
+        try
+        {
+            context.Status.MD = supervisor;
+            memory.CacheRegisters.MmuControl = sv ? 0x100u : 0u;
+            memory.CacheRegisters.PageTableEntryHigh = 2;
+            var entry = new Sh4TlbEntry { Address = 0x10001, Data = 0x0C001110 };
+            Assert.Equal(expected, mmu.Match(0x10000, entry));
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+                .CreateDelegate<Func<int, bool>>(mmu);
+            var find = typeof(Sh4Mmu).GetMethod("FindEntry", flags)!
+                .CreateDelegate<Func<uint, int>>(mmu);
+            mmu.UnifiedTlb[0] = entry;
+            synchronize(0);
+            Assert.Equal(expected, find(0x10000) >= 0);
+        }
+        finally
+        {
+            context.BindNativeAddress(0);
+            NativeMemory.Free(storage);
+        }
+    }
+
+    [Fact]
+    public void FastTlbSharedEntryRemainsVisibleUnderAnotherAsid()
+    {
+        var memory = new Sh4AddressSpace();
+        var mmu = memory.RecompilerContext.Mmu;
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+            .CreateDelegate<Func<int, bool>>(mmu);
+        var find = typeof(Sh4Mmu).GetMethod("FindEntry", flags)!
+            .CreateDelegate<Func<uint, int>>(mmu);
+        mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x10001, Data = 0x0C001112 };
+        mmu.UnifiedTlb[1] = new Sh4TlbEntry { Address = 0x20002, Data = 0x0C002110 };
+        synchronize(0);
+        synchronize(1);
+        memory.CacheRegisters.PageTableEntryHigh = 2;
+        Assert.True(find(0x10000) >= 0);
+        Assert.True(find(0x20000) >= 0);
+        Assert.Equal(Sh4MmuError.None, mmu.LookupFull(0x20004, out _, out uint privateAddress));
+        Assert.Equal(0x0C002004u, privateAddress);
+        memory.CacheRegisters.PageTableEntryHigh = 3;
+        Assert.True(find(0x10000) >= 0);
+        Assert.Equal(-1, find(0x20000));
+        Assert.Equal(Sh4MmuError.None, mmu.LookupFull(0x10004, out _, out uint sharedAddress));
+        Assert.Equal(0x0C001004u, sharedAddress);
+    }
+
+    [Fact]
     public void FastTlbRepeatedReplacementReusesCacheStorage()
     {
         var mmu = new Sh4AddressSpace().RecompilerContext.Mmu;
