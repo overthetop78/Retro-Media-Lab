@@ -168,6 +168,46 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
         if (updates.IsEmpty)
             return;
 
+        if (updates.Length == 1)
+        {
+            ref readonly PvrVulkanDescriptorWrite update = ref updates[0];
+            if (update.Image is { } singleImage)
+            {
+                WriteDescriptorSet write = new()
+                {
+                    SType = StructureType.WriteDescriptorSet,
+                    DstSet = update.Set,
+                    DstBinding = update.Binding,
+                    DstArrayElement = update.ArrayElement,
+                    DescriptorCount = 1,
+                    DescriptorType = update.Type,
+                    PImageInfo = &singleImage
+                };
+                Api.UpdateDescriptorSets(Handle, 1, &write, 0, null);
+                return;
+            }
+            if (update.Buffer is { } singleBuffer)
+            {
+                WriteDescriptorSet write = new()
+                {
+                    SType = StructureType.WriteDescriptorSet,
+                    DstSet = update.Set,
+                    DstBinding = update.Binding,
+                    DstArrayElement = update.ArrayElement,
+                    DescriptorCount = 1,
+                    DescriptorType = update.Type,
+                    PBufferInfo = &singleBuffer
+                };
+                Api.UpdateDescriptorSets(Handle, 1, &write, 0, null);
+                return;
+            }
+        }
+
+        UpdateMultipleDescriptorSets(updates);
+    }
+
+    private void UpdateMultipleDescriptorSets(ReadOnlySpan<PvrVulkanDescriptorWrite> updates)
+    {
         const int stackLimit = 16;
         bool useStack = updates.Length <= stackLimit;
         Span<WriteDescriptorSet> writes = useStack
@@ -182,7 +222,7 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
         {
             for (int i = 0; i < updates.Length; i++)
             {
-                PvrVulkanDescriptorWrite update = updates[i];
+                ref readonly PvrVulkanDescriptorWrite update = ref updates[i];
                 WriteDescriptorSet write = new()
                 {
                     SType = StructureType.WriteDescriptorSet,

@@ -1694,3 +1694,15 @@ Skies PAL, Debug normal, SH-4/ARM7 dynarec, DSP désactivé, Vulkan OIT natif sy
 | Diagnostic 1 Kio | 64,84 / 64,84 / 64,84 | 60 / 0 | Maximum 216 283, capacité 64 ; 120 dépassements après fermeture |
 
 Même PCM, 239 999 872 cycles et 52 736 trames audio par canal. PNG normal identique avec/sans diagnostic et au relevé natif de 9.6. Les deux dernières lectures sont restituées à l’arrêt après achèvement, portant le compteur de 118 à 120 sans avancer l’émulation. Pas de conclusion de gain sur ces essais uniques ; la valeur historique 824 082 ne décrit pas cette sauvegarde actuelle. Sources : artifacts/dreamcast-memory-validation/vk-oit-overflow.
+
+### Point 9.8 — contrôle des descripteurs Vulkan
+
+Skies of Arcadia PAL 50 Hz, scène stage4 conservée, SH-4 et ARM7 dynarec, DSP désactivé, GPU natif, rendu synchrone. Contrôles instrumentés, 180 appels de chauffe et une fenêtre de 60 publications. Machine SegaEmu complète avec surface VideoPresentation du banc, hors interface RML complète et hors cadence physique du moniteur.
+
+| Configuration | Min / moyen / max (publications/s) | GPU / VBlank | Cycles SH-4 | Trames audio |
+| --- | ---: | ---: | ---: | ---: |
+| Debug, Vulkan | 64,92 / 64,92 / 64,92 | 60 / 60 | 239 999 872 | 52 736 |
+| Debug, Vulkan OIT | 64,55 / 64,55 / 64,55 | 60 / 60 | 239 999 872 | 52 736 |
+| Chips DebugOptimized, reste Debug, Vulkan | 186,68 / 186,68 / 186,68 | 60 / 60 | 239 999 872 | 52 736 |
+
+Une seule fenêtre par passage : minimum et maximum sont donc identiques à la moyenne. Même PCM 93A23E60227BE2D1CD67BCD8D4362544EF262F95D72120375A6575CA229D08FE. Capture OIT identique au contrôle 9.7. Ces passages vérifient les sept tailles de mises à jour prescrites ; ils ne démontrent aucun gain de FPS. Sources : artifacts/dreamcast-memory-validation/vk-descriptor-write/*/run.log.
