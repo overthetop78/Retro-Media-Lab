@@ -148,9 +148,11 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void HollySortDmaFollowsLinksAndSubmitsEveryBurst(bool wideShifted)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void HollySortDmaFollowsLinksAndSubmitsEveryBurst(bool wideShifted, bool wrap)
     {
         var ram = new byte[1024];
         ram[0] = wideShifted ? (byte)4 : (byte)128;
@@ -166,12 +168,18 @@ public sealed partial class DreamcastBootTests
         {
             var bus = Sh4FirmwareContext.Active;
             const uint table = 0x0C012000;
+            uint packetBase = wrap ? 0x0CFFFF60u : table;
             for (int i = 0; i < ram.Length; i += sizeof(uint))
-                bus.WriteMemory32(table + (uint)i, BinaryPrimitives.ReadUInt32LittleEndian(ram.AsSpan(i)));
+                bus.WriteMemory32(packetBase + (uint)i, BinaryPrimitives.ReadUInt32LittleEndian(ram.AsSpan(i)));
+            if (wrap)
+            {
+                bus.WriteMemory32(table, BinaryPrimitives.ReadUInt32LittleEndian(ram));
+                bus.WriteMemory32(table + 4, BinaryPrimitives.ReadUInt32LittleEndian(ram.AsSpan(4)));
+            }
 
             bus.WriteMemory32(0xA05F8144, 0x80000000); // TA_LIST_INIT
             bus.WriteMemory32(0xA05F6810, table);
-            bus.WriteMemory32(0xA05F6814, table);
+            bus.WriteMemory32(0xA05F6814, packetBase);
             bus.WriteMemory32(0xA05F6818, wideShifted ? 1u : 0u);
             bus.WriteMemory32(0xA05F681C, wideShifted ? 1u : 0u);
             bus.WriteMemory32(0xA05F6820, 1);

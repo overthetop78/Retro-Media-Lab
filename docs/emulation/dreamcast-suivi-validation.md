@@ -696,3 +696,17 @@ Après restauration exacte des deux fichiers projet, quatre contrôles normaux p
 Les trois tests de composant passent (plan-5.1-component-tests.log), dont croissance de liste, requête émise dans le callback, annulation/réinscription et restauration du format par slot. Le test de rebouclage place Now64 à 0xFFFFFFF0 : première échéance à 32 cycles, livraison à 42 (jitter 10), seconde à 64 livrée à 65 ; l'horloge 64 bits reste monotone, sans modifier le format de 12 octets par slot.
 
 Cinq tests machine passent (plan-5.1-machine-tests.log) : ordre et jitter en interpréteur/dynarec, puis annulation du dernier slot et de soi-même, inscription d'un remplacement et retour positif sans résurrection ; restauration complète dans les deux moteurs et état CH2/compatibilité ancienne. TimeSlice=448 et l'ordre des slots restent inchangés. Aucun tas ni optimisation de coût inclusif ajoutés.
+
+## Point 5.2 — Tri DMA circulaire et listes cycliques
+
+- [x] Fermer les frontières du tri DMA avant sa validation.
+  - [x] Modifier PvrSystemBusRegisters.cs : lire table et entêtes à travers la RAM circulaire, mémoriser le lien avant envoi et remettre les rafales au TA en portions contiguës, avec assemblage local uniquement pour une rafale fractionnée.
+  - [x] Modifier les deux tests existants HollySortDmaFollowsLinkedPacketsBeforeCompleting et HollySortDmaFollowsLinksAndSubmitsEveryBurst : ajouter la variante dont les quatre rafales traversent la fin RAM et vérifier l'intégralité des octets remis au TA dans les deux formats de lien.
+  - [x] Modifier PvrSystemBusRegisters.cs et le test IRQ existant : détecter les revisites paquet/position physique de table, conserver SDST occupé et SDSTAW inchangé sans IRQ finale, puis confirmer que RunFrame peut continuer.
+  - [x] Modifier ce suivi avec les résultats des contrôles du tri DMA ; ne pas inventer de délai ni de terminaison réussie pour un cycle.
+
+5.2 terminé : neuf cas Debug passent (plan-5.2-sort-tests.log), avec les deux formats de lien, les variantes normales et celles commençant dans la dernière rafale RAM, l'acquittement IRQ et une liste cyclique. Le test de paramètres TA compare chacun des 256 octets transmis, et pas uniquement la ligne d'interruption.
+
+La table et les deux mots de métadonnées sont lus sans sortir de la RAM. La longueur et le prochain lien sont mémorisés avant l'envoi au TA ; les unités restent des rafales de 32 octets. L'envoi utilise les plages contiguës, avec un tampon local pour une éventuelle rafale fractionnée. Les marqueurs 1/2, le mode SDLAS, SDDIV et l'incrément final de 32 de SDSTAW restent conservés.
+
+La revisite du couple paquet/position physique de table est signalée par Debug.WriteLine : SDST reste à 1, SDSTAW ne progresse pas et aucune IRQ de succès n'est produite. Le test effectue ensuite RunFrame et confirme que l'émulation rend la main. Aucun délai supplémentaire ni transfert réussi artificiel n'est ajouté pour une liste cyclique.

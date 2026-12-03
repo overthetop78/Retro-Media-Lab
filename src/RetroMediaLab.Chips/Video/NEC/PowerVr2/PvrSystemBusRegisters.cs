@@ -78,15 +78,52 @@ internal static unsafe partial class PvrSystemBusRegisters
 
     private static uint CalculateStartLinkAddress()
     {
-        uint ramMask = Sh4DreamcastRuntime.AddressSpace.RamMask;
-        byte* table = (byte*)Unsafe.AsPointer(ref Sh4AddressSpace.MainRam[SB_SDSTAW & ramMask]);
-        uint result;
-        if (SB_SDWLT == 0)
-            result = ((ushort*)table)[SB_SDDIV];
-        else
-            result = ((uint*)table)[SB_SDDIV];
+        bool wide = SB_SDWLT != 0;
+        uint result = ReadSortRam(unchecked(SB_SDSTAW + SB_SDDIV * (wide ? 4u : 2u)), wide);
         SB_SDDIV++;
         return result;
+    }
+
+    private static uint ReadSortRam(uint address, bool wide)
+    {
+        var memory = Sh4DreamcastRuntime.AddressSpace;
+        uint offset = address & memory.RamMask;
+        uint size = wide ? 4u : 2u;
+        if (size <= memory.RamSize - offset)
+        {
+            byte* pointer = (byte*)Unsafe.AsPointer(ref Sh4AddressSpace.MainRam[offset]);
+            return wide ? Unsafe.ReadUnaligned<uint>(pointer) : Unsafe.ReadUnaligned<ushort>(pointer);
+        }
+        uint value = 0;
+        for (int i = 0; i < size; i++)
+            value |= (uint)Sh4AddressSpace.MainRam[(offset + (uint)i) & memory.RamMask] << (8 * i);
+        return value;
+    }
+
+    private static void SubmitSortBursts(uint offset, uint count)
+    {
+        var memory = Sh4DreamcastRuntime.AddressSpace;
+        const uint burstSize = 32;
+        while (count != 0)
+        {
+            uint contiguous = Math.Min(count, (memory.RamSize - offset) / burstSize);
+            if (contiguous != 0)
+            {
+                PowerVr2Ta.VertexData((Sh4StoreQueueBuffer*)Unsafe.AsPointer(ref Sh4AddressSpace.MainRam[offset]), contiguous);
+                offset = (offset + contiguous * burstSize) & memory.RamMask;
+                count -= contiguous;
+            }
+            else
+            {
+                Sh4StoreQueueBuffer burst = default;
+                byte* data = (byte*)&burst;
+                for (uint i = 0; i < burstSize; i++)
+                    data[i] = Sh4AddressSpace.MainRam[(offset + i) & memory.RamMask];
+                PowerVr2Ta.VertexData(&burst, 1);
+                offset = (offset + burstSize) & memory.RamMask;
+                count--;
+            }
+        }
     }
 
     private static void DoSortDma()
@@ -94,6 +131,7 @@ internal static unsafe partial class PvrSystemBusRegisters
         Debug.WriteLine($"Sort-DMA SB_SDSTAW {SB_SDSTAW:x} SB_SDDIV {SB_SDDIV:x} SB_SDBAAW {SB_SDBAAW:x}");
         SB_SDDIV = 0;
         uint linkAddress = CalculateStartLinkAddress();
+        var visited = new HashSet<(uint Packet, uint Table)>();
 
         while (linkAddress != 2)
         {
@@ -104,9 +142,15 @@ internal static unsafe partial class PvrSystemBusRegisters
 
             uint ramMask = Sh4DreamcastRuntime.AddressSpace.RamMask;
             uint effectiveAddress = (SB_SDBAAW + linkAddress) & ramMask;
-            uint* link = (uint*)Unsafe.AsPointer(ref Sh4AddressSpace.MainRam[effectiveAddress]);
-            linkAddress = link[0x1C >> 2];
-            PowerVr2Ta.VertexData((Sh4StoreQueueBuffer*)link, link[0x18 >> 2]);
+            uint tablePosition = unchecked(SB_SDSTAW + SB_SDDIV * (SB_SDWLT == 0 ? 2u : 4u)) & ramMask;
+            if (!visited.Add((effectiveAddress, tablePosition)))
+            {
+                Debug.WriteLine($"Sort-DMA cyclic list at {effectiveAddress:X8}, table {tablePosition:X8}");
+                return;
+            }
+            uint burstCount = ReadSortRam(unchecked(effectiveAddress + 0x18), wide: true);
+            linkAddress = ReadSortRam(unchecked(effectiveAddress + 0x1C), wide: true);
+            SubmitSortBursts(effectiveAddress, burstCount);
             if (linkAddress == 1)
                 linkAddress = CalculateStartLinkAddress();
         }
@@ -119,7 +163,10 @@ internal static unsafe partial class PvrSystemBusRegisters
     private static void WriteSbSortDmaStart(uint address, uint data)
     {
         if ((data & 1) != 0)
+        {
+            SB_SDST = 1;
             DoSortDma();
+        }
     }
 
     internal static partial void Init()

@@ -1941,9 +1941,11 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void HollySortDmaFollowsLinkedPacketsBeforeCompleting(bool wideShifted)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void HollySortDmaFollowsLinkedPacketsBeforeCompleting(bool wideShifted, bool wrap)
     {
         const uint table = 0x8C012000;
         const uint tableRegister = 0xA05F6810;
@@ -1952,14 +1954,15 @@ public sealed partial class DreamcastBootTests
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
             var bus = Sh4FirmwareContext.Active;
+            uint packetBase = wrap ? 0x8CFFFF60u : table;
             bus.WriteMemory32(table, wideShifted ? 4u : 0x00020080u);
             bus.WriteMemory32(table + 4, wideShifted ? 2u : 0u);
-            bus.WriteMemory32(table + 0x98, 4);
-            bus.WriteMemory32(table + 0x9C, wideShifted ? 8u : 0x100u);
-            bus.WriteMemory32(table + 0x118, 4);
-            bus.WriteMemory32(table + 0x11C, 1);
+            bus.WriteMemory32(packetBase + 0x98, 4);
+            bus.WriteMemory32(packetBase + 0x9C, wideShifted ? 8u : 0x100u);
+            bus.WriteMemory32(packetBase + 0x118, 4);
+            bus.WriteMemory32(packetBase + 0x11C, 1);
             bus.WriteMemory32(tableRegister, table);
-            bus.WriteMemory32(0xA05F6814, table);
+            bus.WriteMemory32(0xA05F6814, packetBase);
             bus.WriteMemory32(0xA05F6818, wideShifted ? 1u : 0u);
             bus.WriteMemory32(0xA05F681C, wideShifted ? 1u : 0u);
             bus.WriteMemory32(0xA05F6820, 1);
@@ -1977,7 +1980,7 @@ public sealed partial class DreamcastBootTests
         const uint start = 0xA05F6820;
         const uint status = 0xA05F6900;
         const uint completion = 1u << 20;
-        WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
+        WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
         {
             var bus = Sh4FirmwareContext.Active;
             bus.WriteMemory32(table, 2);
@@ -1988,6 +1991,18 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(0u, bus.ReadMemory32(start));
             Assert.Equal(completion, bus.ReadMemory32(status) & completion);
             bus.WriteMemory32(status, completion);
+            Assert.Equal(0u, bus.ReadMemory32(status) & completion);
+            bus.WriteMemory32(table, 0x80);
+            bus.WriteMemory32(table + 0x98, 0);
+            bus.WriteMemory32(table + 0x9C, 0x80);
+            bus.WriteMemory32(tableRegister, table);
+            bus.WriteMemory32(0xA05F6814, table);
+            bus.WriteMemory32(start, 1);
+            Assert.Equal(1u, bus.ReadMemory32(start));
+            Assert.Equal(0x0C012000u, bus.ReadMemory32(tableRegister));
+            Assert.Equal(0u, bus.ReadMemory32(status) & completion);
+            core.RunFrame();
+            Assert.Equal(1u, bus.ReadMemory32(start));
             Assert.Equal(0u, bus.ReadMemory32(status) & completion);
         });
     }
