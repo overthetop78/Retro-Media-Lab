@@ -3615,6 +3615,8 @@ public sealed partial class DreamcastBootTests
             bus.WriteMemory32(tags | 8, tag | 1);
             Assert.Equal(tag | 1, bus.ReadMemory32(tags));
             Assert.Equal(0xDEADBEEFu, bus.ReadMemory32(ram));
+            Assert.Equal(0xDEADBEEFu,
+                BinaryPrimitives.ReadUInt32LittleEndian(bus.AddressSpace.GetMemory(ram & 0x1FFFFFFF, 4)));
 
             bus.WriteMemory32(data + 4, 0xAABBCCDD);
             bus.WriteMemory32(tags, 0);
@@ -3731,6 +3733,8 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(3u, cpu.Registers[10]);
             Assert.Equal(0x44u, cpu.Registers[11]);
             Assert.Equal(0x44u, cpu.Registers[12]);
+            Assert.Equal(0x44u,
+                BinaryPrimitives.ReadUInt32LittleEndian(cpu.AddressSpace.GetMemory(uncachedAddress & 0x1FFFFFFF, 4)));
         }, rom => BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(64), cachedAddress), () =>
         {
             var cpu = Sh4FirmwareContext.Active;

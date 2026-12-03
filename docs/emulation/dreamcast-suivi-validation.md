@@ -666,3 +666,20 @@ Les buffers GD-ROM restent sous fixed jusqu'au retour de WriteBlockWithoutMmu, e
 Échec de protection : le test fait pointer temporairement le calcul de la première plage vers zéro, puis la notification fatale lève une exception contrôlée avant DebugBreak. Les champs et la notification sont restaurés dans finally. Le bit reste vrai après cet échec, la vraie page reste RO, puis le reset réussi déprotège les quatre miroirs et efface le bit. Aucun nouveau hook ni changement du traitement des erreurs de production. RamWriteAccess et la voie POSIX restent inchangés.
 
 Le test temporaire a été supprimé après utilisation du BIOS synthétique préexistant ; la DLL de tests est reconstruite sans erreur (plan-4.6-test-cleanup-build.log). Ce point réduit le travail du reset et ne revendique pas de gain de FPS en jeu.
+
+## Point 4.7 — Distinction caches, RAM et MMIO
+
+- [x] Compléter et valider les tests de cache existants.
+  - [x] Modifier DreamcastBootTests.CurrentCore.cs : vérifier directement les octets RAM après le writeback du tableau P4 et après OCBWB/OCBP/OCBI, en conservant les attentes de données déjà présentes.
+  - [x] Modifier temporairement les deux fichiers projet Chips et LocalEmulationTests pour définir SH4_STRICT_MODE, exécuter les tests existants IC/OC/P4/ORA/OIX et TAS, puis restaurer leurs octets et reconstruire la DLL normale dans finally ; consigner les résultats sans modifier le cache de production.
+
+4.7, premier lot strict : cinq succès et deux échecs (plan-4.7-strict-cache-tests.log). Les quatre tests IC/OC/P4 passent. Le test ORA/OIX échoue car la plage RAM interne 7C000000–7FFFFFFF est traitée comme une ligne du cache externe avant son handler de RAM interne. Le manuel Renesas SH7750 §4.3.6 décrit un accès direct à la RAM interne avec ses alias ; §4.3.7 décrit OIX. Flycast sh4_cache.h conserve une sélection générique cachedArea et l'exception de traduction, ce qui ne suffit pas à garantir le routage RAM interne de notre handler. Référence : https://www.renesas.com/en/document/mah/sh7750-sh7750s-sh7750r-group-users-manual-hardware (pages 123–124 imprimées).
+
+L'autre échec est TAS en interpréteur strict, test ajouté au filtre à titre de contrôle : octet externe encore nul après une écriture dans une ligne copy-back. Aucune modification TAS n'a été apportée pendant ce point ; ce résultat est conservé séparément et n'est pas présenté comme un test réussi. Aucun repli interpréteur, désactivation de cache ou changement d'attente de test pour le masquer.
+
+- [x] 4.7 — Corriger le routage RAM interne révélé par le test ORA/OIX demandé.
+  - [x] Modifier Sh4.Cache.cs/TranslateAddress pour router la plage 7C000000–7FFFFFFF vers son handler RAM interne existant, sans remplissage/writeback de cache externe ni traduction MMU ; revalider les tests IC/OC/P4 et ORA/OIX en strict, puis restaurer les projets et revalider TAS dans son mode normal préexistant.
+
+4.7 terminé : cinq tests stricts IC/OC/P4/ORA/OIX passent (plan-4.7-strict-cache-final.log). Les deux lectures directes de RAM vérifient les données réellement publiées après writeback ; les attentes antérieures sont conservées. Les modes ORA/OIX retrouvent leurs alias en utilisant le handler interne existant, tandis que les accès aux autres zones passent toujours par le cache strict, ses tags et ses opérations de maintenance.
+
+Après restauration exacte des deux fichiers projet, quatre contrôles normaux passent, dont les deux cas TAS interpréteur/dynarec (plan-4.7-normal-final.log). Aucun fichier projet n'est conservé modifié. La limitation TAS en interpréteur strict du premier lot reste consignée comme échec distinct ; elle n'est pas déclarée corrigée et n'a pas donné lieu à une réécriture hors des contrôles IC/OC/RAM interne prescrits ici.

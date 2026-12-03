@@ -446,10 +446,14 @@ internal sealed class Sh4OperandCache
         bool userMode = !Context.Status.MD;
         if (userMode && (address & 0x80000000) != 0)
             return Sh4MmuError.BadAddress;
+        // The operand-RAM window is decoded by its own ORA/OIX handler, not by
+        // a tagged external-memory cache line.
+        if ((address & 0xFC000000) == 0x7C000000)
+            return Sh4MmuError.None;
         uint control = Registers.CacheControl;
         cached = (control & 1) != 0 && Sh4Cache.IsCachedArea(area);
         copyBack = write && (area == 4 ? (control & 4) != 0 : (control & 2) == 0);
-        if ((Registers.MmuControl & 1) == 0 || !Sh4Cache.IsTranslatedArea(area) || (address & 0xFC000000) == 0x7C000000)
+        if ((Registers.MmuControl & 1) == 0 || !Sh4Cache.IsTranslatedArea(area))
             return Sh4MmuError.None;
 
         Sh4MmuError error = Mmu.LookupFull(address, out Sh4TlbEntry entry, out physical);
