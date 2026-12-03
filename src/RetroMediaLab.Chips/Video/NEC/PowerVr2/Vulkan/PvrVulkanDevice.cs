@@ -168,45 +168,38 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
         if (updates.IsEmpty)
             return;
 
-        if (updates.Length == 1)
+        if (updates.Length != 1)
         {
-            ref readonly PvrVulkanDescriptorWrite update = ref updates[0];
-            if (update.Image is { } singleImage)
-            {
-                WriteDescriptorSet write = new()
-                {
-                    SType = StructureType.WriteDescriptorSet,
-                    DstSet = update.Set,
-                    DstBinding = update.Binding,
-                    DstArrayElement = update.ArrayElement,
-                    DescriptorCount = 1,
-                    DescriptorType = update.Type,
-                    PImageInfo = &singleImage
-                };
-                Api.UpdateDescriptorSets(Handle, 1, &write, 0, null);
-                return;
-            }
-            if (update.Buffer is { } singleBuffer)
-            {
-                WriteDescriptorSet write = new()
-                {
-                    SType = StructureType.WriteDescriptorSet,
-                    DstSet = update.Set,
-                    DstBinding = update.Binding,
-                    DstArrayElement = update.ArrayElement,
-                    DescriptorCount = 1,
-                    DescriptorType = update.Type,
-                    PBufferInfo = &singleBuffer
-                };
-                Api.UpdateDescriptorSets(Handle, 1, &write, 0, null);
-                return;
-            }
+            UpdateDescriptorSetBatch(updates);
+            return;
         }
 
-        UpdateMultipleDescriptorSets(updates);
+        ref readonly PvrVulkanDescriptorWrite update = ref updates[0];
+        DescriptorImageInfo image = default;
+        DescriptorBufferInfo buffer = default;
+        WriteDescriptorSet write = new()
+        {
+            SType = StructureType.WriteDescriptorSet,
+            DstSet = update.Set,
+            DstBinding = update.Binding,
+            DstArrayElement = update.ArrayElement,
+            DescriptorCount = 1,
+            DescriptorType = update.Type
+        };
+        if (update.Image is { } imageInfo)
+        {
+            image = imageInfo;
+            write.PImageInfo = &image;
+        }
+        else if (update.Buffer is { } bufferInfo)
+        {
+            buffer = bufferInfo;
+            write.PBufferInfo = &buffer;
+        }
+        Api.UpdateDescriptorSets(Handle, 1, &write, 0, null);
     }
 
-    private void UpdateMultipleDescriptorSets(ReadOnlySpan<PvrVulkanDescriptorWrite> updates)
+    private void UpdateDescriptorSetBatch(ReadOnlySpan<PvrVulkanDescriptorWrite> updates)
     {
         const int stackLimit = 16;
         bool useStack = updates.Length <= stackLimit;

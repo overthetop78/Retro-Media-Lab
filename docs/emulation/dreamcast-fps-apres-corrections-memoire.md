@@ -1706,3 +1706,5 @@ Skies of Arcadia PAL 50 Hz, scène stage4 conservée, SH-4 et ARM7 dynarec, DSP 
 | Chips DebugOptimized, reste Debug, Vulkan | 186,68 / 186,68 / 186,68 | 60 / 60 | 239 999 872 | 52 736 |
 
 Une seule fenêtre par passage : minimum et maximum sont donc identiques à la moyenne. Même PCM 93A23E60227BE2D1CD67BCD8D4362544EF262F95D72120375A6575CA229D08FE. Capture OIT identique au contrôle 9.7. Ces passages vérifient les sept tailles de mises à jour prescrites ; ils ne démontrent aucun gain de FPS. Sources : artifacts/dreamcast-memory-validation/vk-descriptor-write/*/run.log.
+
+Contrôle complémentaire 17.2 (pas un benchmark comparatif) : même scène, Debug, Vulkan normal/OIT natif synchrone, 12 appels de chauffe puis une fenêtre de 12. Min / moyen / max : Vulkan 44,34 / 44,34 / 44,34 ; OIT 35,63 / 35,63 / 35,63 publications/s. Les deux passages conservent 48 000 064 cycles, 12 GPU/VBlank et PCM 2EFE5C76952E7614D27754C6E359B3AD9213B48E1842C9CD7D5385B9DD6594AB. Fenêtre différente du 9.8, aucune comparaison causale. Journaux : artifacts/dreamcast-memory-validation/vk-descriptor-write/point17.2.
