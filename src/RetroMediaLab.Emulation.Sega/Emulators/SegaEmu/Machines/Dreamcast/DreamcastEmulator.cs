@@ -13,6 +13,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
+    private DreamcastVblankProducer? _vblankProducer;
     private const string Hks0100ProductId = "HDR-0094";
     private readonly Hks0100TouchScreen _touchScreen = new();
     internal static readonly DreamcastEmulator Instance = new();
@@ -348,6 +349,7 @@ internal sealed partial class DreamcastEmulator
 
     internal partial void Reset(bool hard)
     {
+        DrainVblankProducer();
         if (hard)
         {
             DreamcastHost.EndNetworkHandshake?.Invoke();
@@ -748,7 +750,8 @@ internal sealed partial class DreamcastEmulator
         {
             try
             {
-                _runner.Term();
+                try { StopVblankProducer(); }
+                finally { _runner.Term(); }
             }
             finally
             {
@@ -760,15 +763,22 @@ internal sealed partial class DreamcastEmulator
     internal partial void Stop()
     {
         if (_state != State.Running)
+        {
+            StopVblankProducer();
             return;
+        }
         if (DreamcastOptions.GGPOEnable.Value)
             DreamcastHost.EndNetworkHandshake?.Invoke();
 
-        lock (_mutex)
+        try
         {
-            _state = State.Loaded;
-            GetSh4Executor().Stop();
+            lock (_mutex)
+            {
+                _state = State.Loaded;
+                GetSh4Executor().Stop();
+            }
         }
+        finally { StopVblankProducer(); }
         if (DreamcastOptions.ThreadedRendering.Value && !DreamcastOptions.VblankPacing.Value)
         {
             try
@@ -855,6 +865,7 @@ internal sealed partial class DreamcastEmulator
 
     internal partial void LoadState(DreamcastStateDeserializer reader)
     {
+        DrainVblankProducer();
         if (!PvrMachineLink.HasPreloadedCustomTextures())
         {
             PvrMachineLink.TerminateCustomTextures();
@@ -919,6 +930,8 @@ internal sealed partial class DreamcastEmulator
 
     internal partial void Start()
     {
+        if (!DreamcastOptions.ThreadedRendering.Value || !DreamcastOptions.VblankPacing.Value)
+            StopVblankProducer();
         if (_state == State.Running)
             return;
         if (_state != State.Loaded)
@@ -1003,6 +1016,8 @@ internal sealed partial class DreamcastEmulator
 
     internal partial bool Render()
     {
+        if (!DreamcastOptions.ThreadedRendering.Value || !DreamcastOptions.VblankPacing.Value)
+            StopVblankProducer();
         if (!DreamcastOptions.ThreadedRendering.Value)
         {
             if (_stopRequested)
@@ -1029,48 +1044,69 @@ internal sealed partial class DreamcastEmulator
 
     private bool RenderVblankBudget()
     {
-        if (_state != State.Running)
-            return false;
-
-        bool producerStopped = false;
-        Task execution = Task.Run(() =>
+        DreamcastVblankProducer producer;
+        long generation;
+        lock (_mutex)
         {
-            try
-            {
-                Run();
-            }
-            finally
-            {
-                Volatile.Write(ref producerStopped, true);
-                PvrMachineLink.WakeRenderConsumer();
-            }
-        });
+            if (_state != State.Running)
+                return false;
+            producer = _vblankProducer ??= new DreamcastVblankProducer(
+                Run, CancelVblankExecution, PvrMachineLink.WakeRenderConsumer);
+            generation = producer.Request();
+        }
         Exception? renderFailure = null;
         try
         {
-            PvrMachineLink.RenderUntilProducerStops(() => Volatile.Read(ref producerStopped));
+            PvrMachineLink.RenderUntilProducerStops(() => producer.IsCompleted(generation));
         }
         catch (Exception error)
         {
             renderFailure = error;
             _state = State.Error;
-            GetSh4Executor().Stop();
-            PvrMachineLink.CancelEmulationWait();
+            CancelVblankExecution();
             throw;
         }
         finally
         {
+            bool producerFailed = true;
             try
             {
-                execution.GetAwaiter().GetResult();
+                producer.Complete(generation);
+                producerFailed = false;
             }
             catch (Exception executionFailure) when (renderFailure is not null)
             {
                 throw new AggregateException(renderFailure, executionFailure);
             }
+            finally
+            {
+                if (producerFailed || renderFailure is not null || _state == State.Error)
+                {
+                    _state = State.Error;
+                    StopVblankProducer();
+                }
+            }
         }
 
         return true;
+    }
+
+    private void CancelVblankExecution()
+    {
+        try { GetSh4Executor().Stop(); }
+        finally { PvrMachineLink.CancelEmulationWait(); }
+    }
+
+    private void StopVblankProducer() => Interlocked.Exchange(ref _vblankProducer, null)?.Dispose();
+
+    private void DrainVblankProducer()
+    {
+        try { _vblankProducer?.Drain(); }
+        catch
+        {
+            StopVblankProducer();
+            throw;
+        }
     }
 
     internal partial void VBlank()

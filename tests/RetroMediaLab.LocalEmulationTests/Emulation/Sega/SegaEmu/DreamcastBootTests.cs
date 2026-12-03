@@ -627,7 +627,8 @@ public sealed partial class DreamcastBootTests
     }
 
     private static void WithRttReadback(ushort[] program,
-        Action<RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore> verify)
+        Action<RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore> verify,
+        bool threadedRendering = false)
     {
         WithSyntheticBoot(program, false, core =>
         {
@@ -654,11 +655,13 @@ public sealed partial class DreamcastBootTests
             {
                 readback.Value = previous;
             }
-        });
+        }, threadedRendering: threadedRendering);
     }
 
-    [Fact]
-    public void PowerVrRenderWritesTheClippedBackgroundBeforeSignalingCompletion()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PowerVrRenderWritesTheClippedBackgroundBeforeSignalingCompletion(bool threadedRendering)
     {
         const uint target = 0xA4001000;
         const uint interruptStatus = 0xA05F6900;
@@ -690,11 +693,13 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(7u, bus.ReadMemory32(interruptStatus) & 7);
             bus.WriteMemory32(interruptStatus, 7);
             Assert.Equal(0u, bus.ReadMemory32(interruptStatus) & 7);
-        });
+        }, threadedRendering);
     }
 
-    [Fact]
-    public void PowerVrRenderBlendsBothTrianglesOfATexturedQuad()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PowerVrRenderBlendsBothTrianglesOfATexturedQuad(bool threadedRendering)
     {
         const uint fifo = 0x12000000;
         const uint framebuffer = 0xA4001000;
@@ -744,7 +749,7 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(blended, bus.ReadMemory32(framebuffer + 4 * 128 + 16));
             Assert.Equal(0xFF0000FFu, bus.ReadMemory32(framebuffer + 4 * 128 + 20));
             Assert.Equal(7u, bus.ReadMemory32(0xA05F6900) & 7);
-        });
+        }, threadedRendering);
     }
 
     [Theory]

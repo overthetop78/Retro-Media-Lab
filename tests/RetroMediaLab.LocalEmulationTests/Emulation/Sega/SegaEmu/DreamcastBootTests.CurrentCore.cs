@@ -2211,15 +2211,23 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void DreamcastFramesFollowTheScanGeneratorAndDrainAica(bool useDynarec)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void DreamcastFramesFollowTheScanGeneratorAndDrainAica(bool useDynarec, bool injectProducerFailure)
     {
         WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, core =>
         {
             Assert.InRange(core.FramesPerSecond, 59.8, 60.0);
             Assert.True(core.TryDequeueAudio(out _));
             Assert.False(core.TryDequeueAudio(out _));
+
+            var machine = DreamcastEmulator.Instance;
+            var producerField = typeof(DreamcastEmulator).GetField("_vblankProducer",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var firstProducer = Assert.IsType<DreamcastVblankProducer>(producerField.GetValue(machine));
+            int threadId = firstProducer.ThreadId;
+            Assert.True(firstProducer.IsAlive);
 
             int vblanks = 0;
             void CountVblank(DreamcastEvent _, nint argument) => vblanks++;
@@ -2232,6 +2240,8 @@ public sealed partial class DreamcastBootTests
                 for (int frame = 1; frame <= framesToMeasure; frame++)
                 {
                     core.RunFrame();
+                    Assert.Same(firstProducer, producerField.GetValue(machine));
+                    Assert.Equal(threadId, firstProducer.ThreadId);
                     Assert.Equal(frame, vblanks);
                     Assert.True(core.TryDequeueAudio(out var audio));
                     Assert.NotNull(audio);
@@ -2248,7 +2258,50 @@ public sealed partial class DreamcastBootTests
             {
                 DreamcastEvents.Unlisten(DreamcastEvent.VBlank, CountVblank);
             }
-        });
+            machine.Stop();
+            Assert.False(firstProducer.IsAlive);
+            Assert.Null(producerField.GetValue(machine));
+            machine.Start();
+            core.RunFrame();
+            var secondProducer = Assert.IsType<DreamcastVblankProducer>(producerField.GetValue(machine));
+            Assert.NotSame(firstProducer, secondProducer);
+            Assert.True(secondProducer.IsAlive);
+            machine.Stop();
+            Assert.False(secondProducer.IsAlive);
+            Assert.Null(producerField.GetValue(machine));
+            machine.Stop();
+            Assert.False(secondProducer.IsAlive);
+            if (injectProducerFailure)
+            {
+                const System.Reflection.BindingFlags producerFlags = System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.NonPublic;
+                var producerType = typeof(DreamcastVblankProducer);
+                var cancel = (Action)producerType.GetField("_cancel", producerFlags)!.GetValue(secondProducer)!;
+                var wake = (Action)producerType.GetField("_wake", producerFlags)!.GetValue(secondProducer)!;
+                var expectedFailure = new InvalidOperationException(nameof(injectProducerFailure));
+                machine.Start();
+                using var failedProducer = new DreamcastVblankProducer(() => throw expectedFailure, cancel, wake);
+                producerField.SetValue(machine, failedProducer);
+                var observed = Assert.Throws<InvalidOperationException>(() => core.RunFrame());
+                Assert.Same(expectedFailure, observed);
+                Assert.False(failedProducer.IsAlive);
+                Assert.Null(producerField.GetValue(machine));
+
+                using var entered = new ManualResetEventSlim();
+                using var release = new ManualResetEventSlim();
+                var consumerFailure = new InvalidOperationException(nameof(DreamcastVblankProducer));
+                using var cancelFailureProducer = new DreamcastVblankProducer(
+                    () => { entered.Set(); release.Wait(); },
+                    () => { release.Set(); throw consumerFailure; },
+                    () => { });
+                long generation = cancelFailureProducer.Request();
+                Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+                var cancellation = Assert.Throws<InvalidOperationException>(() => cancelFailureProducer.Dispose());
+                Assert.Same(consumerFailure, cancellation);
+                Assert.False(cancelFailureProducer.IsAlive);
+                Assert.True(cancelFailureProducer.IsCompleted(generation));
+            }
+        }, threadedRendering: true);
     }
 
     [Theory]

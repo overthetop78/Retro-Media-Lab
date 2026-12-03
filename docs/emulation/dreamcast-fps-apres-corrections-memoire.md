@@ -1442,3 +1442,18 @@ PNG commun B97EB94783363FD8891A523266FE451E36A3A489097779A8DA99EDBF743F41AF ; PC
 7.5, champs TA par contexte, même Skies PAL : **42,03 / 45,95 / 51,77 FPS** ; PCM, PNG, 600 images/VBlank, 2 400 000 064 cycles et 529 408 trames audio par canal identiques à HEAD sur l’état disponible. Journal ta-skies-context/cadence.log.
 
 7.5, régions et file TA finales, même Skies PAL : **47,75 / 52,66 / 56,37 FPS**, 600 images/VBlank, 2 400 000 064 cycles, 529 408 trames audio par canal. PNG et PCM identiques à la variante TA de HEAD. Source : artifacts/dreamcast-memory-validation/ta-skies-final/cadence.log. Les passages uniques et leur variation ne permettent pas d’attribuer un gain chiffré.
+
+### 8.1 — Producteur permanent, comparaison A/B/B/A
+
+Skies of Arcadia PAL 50 Hz, Debug, SH-4/ARM7 dynarec, DSP désactivé, D3D11 WPF multithread sans OIT. Même état disponible interactive-reference-stage4.state ; 180 appels de chauffe puis 300 mesurés. Un seul banc, mêmes DLL Chips et App, contrôlées par empreinte avant chaque passage. A = tâche par trame (DreamcastEmulator.cs de 997029f25), B = producteur permanent courant.
+
+| Passage | Variante | FPS min / moyen / max | Images / VBlank | Cycles SH-4 | Trames audio par canal |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Tâche par trame | 49,65 / 52,23 / 54,89 | 300 / 300 | 1 199 999 808 | 264 704 |
+| B2 | Producteur permanent | 51,23 / 53,15 / 55,15 | 300 / 300 | 1 199 999 808 | 264 704 |
+| B3 | Producteur permanent | 51,94 / 53,47 / 56,74 | 300 / 300 | 1 199 999 808 | 264 704 |
+| A4 | Tâche par trame | 51,87 / 53,55 / 55,22 | 300 / 300 | 1 199 999 808 | 264 704 |
+
+Moyennes des passages : A 52,89 FPS, B 53,31 FPS (+0,79 % observé). Cet écart est inférieur à la variation entre les références A1/A4 ; aucun gain de débit démontré. Les quatre captures PNG concordent : A341F58872EB0A94091A7C79FE06DFA3270CEAE2BA0F936F3BE8A216AA4F26C2. PCM commun : E3AE4C90161CC63EF6F23AB6E8FAB5F06CB1A2FDE0BB634A348F38D77BD20641. Cycles, images, VBlank et audio identiques. Les valeurs historiques du plan restent distinctes de ce protocole/état courant.
+
+Journaux run.log et images final.png : artifacts/dreamcast-memory-validation/vblank-producer-ab/{A1,B2,B3,A4}. Variantes conservées sous old/new ; empreintes des trois binaires communs dans common-binaries.json. Le thread est réutilisé entre générations et joint à la pause, comme vérifié par les tests ; le code du producteur ne crée plus de Task par trame.
