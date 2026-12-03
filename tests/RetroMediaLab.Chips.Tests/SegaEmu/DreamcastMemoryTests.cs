@@ -14,6 +14,72 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    [Theory]
+    [InlineData(0, 4096)]
+    [InlineData(1, 459600)]
+    [InlineData(2, 1500000)]
+    public unsafe void RenderDoneUsesSh4SchedulerDeadlineAndJitter(int mode, int expected)
+    {
+        var space = new Sh4AddressSpace();
+        var cpu = space.RecompilerContext;
+        var scheduler = space.Scheduler;
+        var oldSystem = space.Platform.System;
+        int oldRenderId = PvrScanGenerator.RenderEndScheduleId;
+        void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
+        cpu.BindNativeAddress((nuint)storage);
+        Sh4Context? oldActive = Sh4Context.ExchangeActive(cpu);
+        TaContext? first = null, second = null;
+        int id = -1;
+        try
+        {
+            space.Platform.System = Sh4PlatformSystem.Dreamcast;
+            var calls = new List<(int Cycles, int Jitter, ulong Clock)>();
+            id = scheduler.Register(0, (_, cycles, jitter, _) =>
+            {
+                calls.Add((cycles, jitter, scheduler.Now64()));
+                return 0;
+            });
+            PvrScanGenerator.RenderEndScheduleId = id;
+            if (mode != 0)
+            {
+                first = new TaContext();
+                first.Allocate();
+                first.Tad.ThdData = first.Tad.ThdRoot + (mode == 1 ? 64 : 20000);
+                if (mode == 1)
+                {
+                    second = new TaContext();
+                    second.Allocate();
+                    second.Tad.ThdData = second.Tad.ThdRoot + 32;
+                    first.NextContext = second;
+                }
+            }
+            ulong start = scheduler.Now64();
+            PvrScanGenerator.ScheduleRenderDone(first);
+            Assert.Equal(expected, cpu.SchedulerNext);
+            cpu.SchedulerNext -= expected - 1;
+            scheduler.Tick(expected - 1);
+            Assert.Empty(calls);
+            cpu.SchedulerNext--;
+            scheduler.Tick(1);
+            Assert.Empty(calls);
+            cpu.SchedulerNext--;
+            scheduler.Tick(1);
+            Assert.Equal(new[] { (expected, 1, start + (ulong)expected + 1) }, calls);
+            Assert.False(scheduler.IsScheduled(id));
+        }
+        finally
+        {
+            first?.Dispose();
+            second?.Dispose();
+            if (id != -1) scheduler.Unregister(id);
+            PvrScanGenerator.RenderEndScheduleId = oldRenderId;
+            space.Platform.System = oldSystem;
+            Sh4Context.ExchangeActive(oldActive);
+            cpu.BindNativeAddress(0);
+            NativeMemory.Free(storage);
+        }
+    }
+
     private sealed class TaTextureTestBackend(Func<TSP, TCW, int, PvrBaseTextureCacheData?> resolve)
         : PvrRenderBackend
     {

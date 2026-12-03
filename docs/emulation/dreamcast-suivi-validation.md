@@ -1193,3 +1193,37 @@ Validation finale 7.4 : 155 réussites, zéro échec, en Debug et DebugOptimized
 Validation finale 7.5 : 186 tests mémoire réussis dans chaque build Debug et DebugOptimized. Le contrôle TaRequestsKeepListOrderPaletteChangesAndInheritedStripTextures résout la liste translucide avant la liste opaque malgré l’ordre de stockage des listes, n’émet qu’une demande pour deux strips héritées, affecte les bons objets texture et observe le noir puis le blanc après écriture du registre palette entre les deux résolutions. Les trois variantes de géométrie et les deux scénarios de file sont valides ; cinq tests machine préexistants ciblés sont aussi valides. Après correction du nettoyage si Thread.Start échoue, les deux cas de file sont à nouveau réussis dans chaque build. Les deux états de jeu comparés gardent images et PCM identiques à leur référence TA HEAD ; les valeurs historiques différentes du plan restent conservées sans être présentées comme reproduites. Aucun gain chiffré n’est conclu de passages uniques. Le chevauchement de décodage reste conditionné à la validation des autres lecteurs VRAM, sans activation supplémentaire ici.
 
 Le 21.1 est enregistré séparément dans le commit 3ed6d5954. Les journaux plan-21.1-guard-Debug.log et plan-21.1-guard-DebugOptimized.log transcrivent les résultats déjà obtenus avant suppression du test temporaire ; aucun passage supplémentaire n’est revendiqué.
+
+## Point 7.6 — Cadence SPG et présentation
+
+- [x] Vérifier HBlank, VBlank et entrelacement après changement de géométrie.
+  - [x] Modifier tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/DreamcastBootTests.CurrentCore.cs, PowerVrVBlankInterruptsLatchAndAcknowledgeIndependently : conserver les assertions initiales, changer à chaud hcount/vcount/entrelacement, vérifier le comparateur HBlank, les deux IRQ VBlank, leur acquittement séparé et l’alternance du champ dans les deux moteurs SH-4 ; exécuter les tests PowerVR du banc en Debug.
+
+7.6, première sous-tâche : HBlank sur ligne 4, VBlank-in sur ligne 8, VBlank-out sur ligne 16, acquittement séparé des trois bits et alternance du champ vérifiés sur trois champs dans les deux moteurs SH-4 après changement de géométrie. Le premier essai utilisait par erreur hcount=2699, hors du champ de 10 bits : seule la donnée du test a été corrigée en 269. Les deux cas passent ensuite ; les 18 autres tests PowerVR du premier lot étaient déjà réussis. Aucun code de production modifié. Journal plan-7.6-scan-detail.log.
+
+- [x] Vérifier ScheduleRenderDone par le scheduler SH-4.
+  - [x] Modifier tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs : enregistrer un rappel instrumenté dans le scheduler du contexte actif, appeler ScheduleRenderDone sans contexte, avec deux passes de 64+32 octets et avec une taille plafonnée ; vérifier 4096/459600/1500000 cycles, absence de rappel avant terme et jitter de 1 au premier cycle après échéance. Restaurer contexte actif et identifiant de rappel, libérer les allocations dans finally ; exécuter les tests mémoire en Debug et DebugOptimized.
+
+7.6, deuxième sous-tâche : les trois délais ScheduleRenderDone sont vérifiés par le scheduler du contexte SH-4 actif : 4096 sans contexte, 459600 pour deux passes de 64+32 octets, 1500000 au plafond. Aucun rappel avant le terme ni à l’échéance exacte ; premier rappel un cycle après avec jitter=1, délai et horloge exacts. Les 189 tests mémoire passent en Debug et DebugOptimized. Les allocations de contexte et les identifiants empruntés sont restaurés/libérés dans finally. Le vrai rappel Holly est traité ensuite, comme prévu au plan.
+
+- [x] Vérifier les trois IRQ du vrai rappel de fin de rendu.
+  - [x] Modifier tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/DreamcastBootTests.CurrentCore.cs, dans le scénario SPG existant pour les deux moteurs : lancer STARTRENDER, vérifier les bits de fin de rendu immédiatement à zéro, les attendre après exécution du scheduler puis les acquitter indépendamment ; exécuter les deux cas Debug concernés.
+
+7.6, troisième sous-tâche : STARTRENDER laisse les trois bits Holly à zéro pendant la commande ; leur livraison par le vrai rappel après exécution du scheduler et leur acquittement séparé sont validés en interpréteur et dynarec Debug. Journal plan-7.6-render-irq-Debug.log. Aucun remplacement du vrai rappel ni changement de temporisation de production.
+
+- [x] Vérifier la reprise du champ et de la mesure pistolet.
+  - [x] Modifier tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/DreamcastBootTests.CurrentCore.cs dans le scénario SPG existant : mettre une mesure pistolet en attente, capturer par DreamcastStateFiles, comparer une trame continue à sa reprise, vérifier champ, IRQ acquittées, mesure pendante et SPG_TRIGGER_POS ; exécuter les deux moteurs en Debug.
+
+7.6, quatrième sous-tâche : le scénario existant sauvegarde un champ entrelacé avec une mesure pistolet pendante, via DreamcastStateFiles.Capture/Restore. Les deux moteurs restaurent le champ, les IRQ acquittées et la ligne de mesure pendante. La trame suivante retrouve exactement le champ, les trois IRQ SPG et SPG_TRIGGER_POS de la lecture continue. Les deux cas Debug passent (plan-7.6-scan-state-Debug.log).
+
+- [x] Exécuter le scénario SPG et savestate dans les deux modes de rendu.
+  - [x] Modifier tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/DreamcastBootTests.CurrentCore.cs : décliner le scénario existant en quatre couples SH-4/rendu, passer le mode au helper existant WithSyntheticBoot et vérifier son application avant et après restauration ; exécuter les quatre cas Debug.
+
+7.6, cinquième sous-tâche : les quatre couples interpréteur/dynarec × rendu synchrone/multithread passent en Debug. Le scénario vérifie le mode effectivement appliqué avant et après restauration, les champs, les IRQ SPG et de fin de rendu, les acquittements et la mesure pistolet. Journal plan-7.6-render-modes-Debug.log. Le helper conserve le mode synchrone par défaut pour tous ses autres appelants.
+
+- [x] Comparer les bornes de livraison SPG entre modes de rendu.
+  - [x] Modifier tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/DreamcastBootTests.CurrentCore.cs, dans le test existant de géométrie SPG : conserver les assertions de fréquence et comparer six sondes du scheduler autour des lignes 4/8/16, en synchrone et multithread pour chaque moteur SH-4 ; vérifier les cycles et les masques Holly identiques, désinscrire les rappels créés dans finally et exécuter les deux cas Debug.
+
+7.6, sixième sous-tâche : deux tests Debug réussis, un par moteur SH-4, comparent chacun six sondes en rendu synchrone puis multithread. Les sondes encadrent les lignes 4, 8 et 16 avec une marge de 449 cycles autour des échéances ; elles relèvent l’horloge du scheduler et les bits Holly. Les séquences de cycles concordent exactement entre les modes ; masques observés : 0, 0x20, 0x20, 0x28, 0x28, 0x38. Le rappel contrôle aussi horloge écoulée = délai demandé + jitter. Les rappels sont désinscrits dans finally. Journal plan-7.6-scan-boundaries-Debug.log.
+
+Validation finale 7.6 : les six sous-tâches sont réalisées. Les arrondis entiers, les échéances et le jitter de production ne sont pas modifiés. Les 189 tests mémoire passent dans les deux builds ; quatre combinaisons CPU/rendu valident la reprise du champ, de la mesure pistolet et des IRQ ; les deux comparaisons de sondes valident l’identité temporelle entre modes. Aucun benchmark supplémentaire ni modification de production dans ce point.

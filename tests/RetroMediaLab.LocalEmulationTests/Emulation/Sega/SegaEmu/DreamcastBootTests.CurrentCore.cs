@@ -2076,9 +2076,11 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void PowerVrVBlankInterruptsLatchAndAcknowledgeIndependently(bool useDynarec)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void PowerVrVBlankInterruptsLatchAndAcknowledgeIndependently(bool useDynarec, bool threadedRendering)
     {
         const uint blankInterruptLines = 0xA05F80CC;
         const uint normalInterrupts = 0xA05F6900;
@@ -2087,8 +2089,9 @@ public sealed partial class DreamcastBootTests
         const uint scanInterrupts = scanIn | scanOut;
         const uint resetPc = 0xA0000000;
         const int interruptVector = 0x600;
-        WithSyntheticBoot([0xD001, 0x400E, 0xAFFE, 0x0009], useDynarec, _ =>
+        WithSyntheticBoot([0xD001, 0x400E, 0xAFFE, 0x0009], useDynarec, core =>
         {
+            Assert.Equal(threadedRendering, DreamcastOptions.ThreadedRendering.Value);
             var bus = Sh4FirmwareContext.Active;
             Assert.Equal(0x320u, bus.ReadMemory32(0xFF000028));
             Assert.Equal(resetPc + 4, bus.Spc);
@@ -2098,6 +2101,96 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(scanOut, bus.ReadMemory32(normalInterrupts) & scanInterrupts);
             bus.WriteMemory32(normalInterrupts, scanOut);
             Assert.Equal(0u, bus.ReadMemory32(normalInterrupts) & scanInterrupts);
+
+            const uint scanControl = 0xA05F80D0;
+            const uint scanLoad = 0xA05F80D8;
+            const uint readControl = 0xA05F8044;
+            const uint hblankInterrupt = 0xA05F80C8;
+            const uint scanStatus = 0xA05F810C;
+            const uint interlace = 1u << 4;
+            const uint hblank = 1u << 5;
+            const uint allScanInterrupts = scanInterrupts | hblank;
+            bus.WriteMemory32(0xA05F6930, 0);
+            uint control = bus.ReadMemory32(scanControl) & ~interlace;
+            bus.WriteMemory32(scanControl, control);
+            bus.WriteMemory32(readControl, bus.ReadMemory32(readControl) | (1u << 23));
+            bus.WriteMemory32(scanLoad, (31u << 16) | 269u);
+            bus.WriteMemory32(hblankInterrupt, 4);
+            bus.WriteMemory32(blankInterruptLines, (16u << 16) | 8u);
+            Assert.Equal(200_000_000d / (32 * 2_000), core.FramesPerSecond);
+            bus.WriteMemory32(scanControl, control | interlace);
+            Assert.Equal(200_000_000d / (32 * 1_000), core.FramesPerSecond);
+            uint previousField = (bus.ReadMemory32(scanStatus) >> 10) & 1;
+            for (int field = 0; field < 3; field++)
+            {
+                bus.WriteMemory32(normalInterrupts, allScanInterrupts);
+                Assert.Equal(0u, bus.ReadMemory32(normalInterrupts) & allScanInterrupts);
+                core.RunFrame();
+                uint currentField = (bus.ReadMemory32(scanStatus) >> 10) & 1;
+                Assert.Equal(previousField ^ 1, currentField);
+                previousField = currentField;
+                Assert.Equal(allScanInterrupts, bus.ReadMemory32(normalInterrupts) & allScanInterrupts);
+                uint remaining = allScanInterrupts;
+                foreach (uint interrupt in new[] { hblank, scanIn, scanOut })
+                {
+                    bus.WriteMemory32(normalInterrupts, interrupt);
+                    remaining &= ~interrupt;
+                    Assert.Equal(remaining, bus.ReadMemory32(normalInterrupts) & allScanInterrupts);
+                }
+            }
+
+            const uint renderInterrupts = 7;
+            bus.WriteMemory32(normalInterrupts, renderInterrupts);
+            bus.WriteMemory32(0xA05F8014, 1);
+            Assert.Equal(0u, bus.ReadMemory32(normalInterrupts) & renderInterrupts);
+            for (int frame = 0; frame < 32 && (bus.ReadMemory32(normalInterrupts) & renderInterrupts) != renderInterrupts; frame++)
+                core.RunFrame();
+            Assert.Equal(renderInterrupts, bus.ReadMemory32(normalInterrupts) & renderInterrupts);
+            uint remainingRender = renderInterrupts;
+            foreach (uint interrupt in new[] { 1u, 2u, 4u })
+            {
+                bus.WriteMemory32(normalInterrupts, interrupt);
+                remainingRender &= ~interrupt;
+                Assert.Equal(remainingRender, bus.ReadMemory32(normalInterrupts) & renderInterrupts);
+            }
+
+            const uint triggerPosition = 0xA05F80C4;
+            const System.Reflection.BindingFlags scanFlags = System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.NonPublic;
+            Type scanGenerator = typeof(Sh4FirmwareContext).Assembly.GetType(
+                "RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrScanGenerator", throwOnError: true)!;
+            var measure = scanGenerator.GetMethod("ReadLightgunPosition", scanFlags)!
+                .CreateDelegate<Action<int, int>>();
+            var pendingLine = scanGenerator.GetField("_lightgunLine", scanFlags)!;
+            bus.WriteMemory32(normalInterrupts, allScanInterrupts | renderInterrupts);
+            measure(123, 8);
+            uint savedLine = (uint)pendingLine.GetValue(null)!;
+            Assert.InRange(savedLine, 0u, 31u);
+            uint savedField = (bus.ReadMemory32(scanStatus) >> 10) & 1;
+            uint savedTrigger = bus.ReadMemory32(triggerPosition);
+            byte[] saved = DreamcastStateFiles.Capture();
+            core.RunFrame();
+            var continuous = ((bus.ReadMemory32(scanStatus) >> 10) & 1,
+                bus.ReadMemory32(normalInterrupts) & (allScanInterrupts | renderInterrupts),
+                bus.ReadMemory32(triggerPosition));
+            Assert.Equal(savedField ^ 1, continuous.Item1);
+            Assert.Equal(allScanInterrupts, continuous.Item2);
+            Assert.NotEqual(savedTrigger, continuous.Item3);
+            Assert.Equal(0xFFFFu, (uint)pendingLine.GetValue(null)!);
+
+            DreamcastStateFiles.Restore(DreamcastEmulator.Instance, saved);
+            Assert.Equal(threadedRendering, DreamcastOptions.ThreadedRendering.Value);
+            bus = Sh4FirmwareContext.Active;
+            Assert.Equal(savedField, (bus.ReadMemory32(scanStatus) >> 10) & 1);
+            Assert.Equal(savedTrigger, bus.ReadMemory32(triggerPosition));
+            Assert.Equal(0u, bus.ReadMemory32(normalInterrupts) & (allScanInterrupts | renderInterrupts));
+            Assert.Equal(savedLine, (uint)pendingLine.GetValue(null)!);
+            core.RunFrame();
+            var resumed = ((bus.ReadMemory32(scanStatus) >> 10) & 1,
+                bus.ReadMemory32(normalInterrupts) & (allScanInterrupts | renderInterrupts),
+                bus.ReadMemory32(triggerPosition));
+            Assert.Equal(continuous, resumed);
+            Assert.Equal(0xFFFFu, (uint)pendingLine.GetValue(null)!);
         }, rom =>
         {
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(8), 0x40000000);
@@ -2108,12 +2201,13 @@ public sealed partial class DreamcastBootTests
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(interruptVector + 8), 0xA05F810C);
         }, () =>
         {
+            Assert.Equal(threadedRendering, DreamcastOptions.ThreadedRendering.Value);
             var bus = Sh4FirmwareContext.Active;
             bus.Vbr = resetPc;
             bus.WriteMemory32(blankInterruptLines, (3u << 16) | 1u);
             bus.WriteMemory32(0xA05F6930, scanIn);
             Assert.Equal(0u, bus.ReadMemory32(normalInterrupts) & scanInterrupts);
-        });
+        }, threadedRendering: threadedRendering);
     }
 
     [Theory]
@@ -2157,10 +2251,12 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    [Fact]
-    public void PowerVrScanClockAndInterlaceUpdateTheFrameRate()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PowerVrScanClockAndInterlaceUpdateTheFrameRate(bool useDynarec)
     {
-        WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
+        WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, core =>
         {
             const uint frameBufferReadControl = 0xA05F8044;
             const uint scanControl = 0xA05F80D0;
@@ -2184,6 +2280,54 @@ public sealed partial class DreamcastBootTests
             bus.WriteMemory32(scanControl, control | interlace);
             Assert.Equal((double)mainClock / (lines * (fullClockLineCycles / 2)), core.FramesPerSecond);
         });
+
+        List<(int Tag, ulong Cycles, uint Interrupts)> Observe(bool threaded)
+        {
+            const int schedulerTimeSlice = 448;
+            var samples = new List<(int, ulong, uint)>();
+            WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, core =>
+            {
+                Assert.Equal(threaded, DreamcastOptions.ThreadedRendering.Value);
+                var cpu = Sh4FirmwareContext.Active;
+                cpu.WriteMemory32(0xA05F6930, 0);
+                cpu.WriteMemory32(0xA05F80D0, cpu.ReadMemory32(0xA05F80D0) & ~(1u << 4));
+                cpu.WriteMemory32(0xA05F8044, cpu.ReadMemory32(0xA05F8044) | (1u << 23));
+                cpu.WriteMemory32(0xA05F80D8, (31u << 16) | 269u);
+                cpu.WriteMemory32(0xA05F80C8, 4);
+                cpu.WriteMemory32(0xA05F80CC, (16u << 16) | 8u);
+                cpu.WriteMemory32(0xA05F6900, 0x38);
+                ulong start = Sh4Machine.GetClockCycles();
+                var timers = new List<int>();
+                try
+                {
+                    int tag = 0;
+                    foreach (int line in new[] { 4, 8, 16 })
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        int delay = line * 2000 + side * (schedulerTimeSlice + 1);
+                        int id = cpu.RegisterTimer(++tag, (number, cycles, jitter, _) =>
+                        {
+                            ulong elapsed = Sh4Machine.GetClockCycles() - start;
+                            Assert.Equal((ulong)(cycles + jitter), elapsed);
+                            samples.Add((number, elapsed, cpu.ReadMemory32(0xA05F6900) & 0x38));
+                            return 0;
+                        });
+                        timers.Add(id);
+                        cpu.RequestTimer(id, delay);
+                    }
+                    core.RunFrame();
+                    Assert.Equal(6, samples.Count);
+                    Assert.Equal(new uint[] { 0, 0x20, 0x20, 0x28, 0x28, 0x38 }, samples.Select(sample => sample.Item3));
+                }
+                finally
+                {
+                    foreach (int id in timers) cpu.UnregisterTimer(id);
+                }
+            }, threadedRendering: threaded);
+            return samples;
+        }
+
+        Assert.Equal(Observe(false), Observe(true));
     }
 
     [Fact]
@@ -4471,7 +4615,7 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null, string? armMode = null, bool supplyFlash = true, string? dspMode = null, Action<byte[]>? initializeFlash = null)
+    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null, string? armMode = null, bool supplyFlash = true, string? dspMode = null, Action<byte[]>? initializeFlash = null, bool threadedRendering = false)
     {
         string directory = Directory.CreateTempSubdirectory("rml-dreamcast-boot-").FullName;
         try
@@ -4498,7 +4642,7 @@ public sealed partial class DreamcastBootTests
             var options = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [OptionConstants.DreamcastRendererKey] = "Direct3D11",
-                [OptionConstants.DreamcastThreadedRenderingKey] = "disabled"
+                [OptionConstants.DreamcastThreadedRenderingKey] = threadedRendering ? "enabled" : "disabled"
             };
             if (dspMode is not null)
                 options["segaemu_" + OptionConstants.DreamcastDsp] = dspMode;
