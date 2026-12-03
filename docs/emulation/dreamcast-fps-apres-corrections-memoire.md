@@ -1484,3 +1484,29 @@ Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, rendu synchrone sans 
 OpenGL/Vulkan : 479 999 744 cycles, 120 VBlank, 105 472 trames audio par canal ; PCM commun 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72. Sources : artifacts/dreamcast-memory-validation/gpu-native-close/{OpenGl,Vulkan,Direct3D11}/run.log et screenshots. Le banc STA OpenGL rétablit le contexte producteur après création de la fenêtre ; l’échec initial reste consigné sans modification du renderer de production. Les PNG entre API sont conservés séparément ; aucune identité visuelle inter-backends n’est affirmée à partir du seul PCM.
 
 D3D11 avec le chargeur privé existant du lanceur : **58,79 / 58,93 / 59,07 FPS**, 120 images GPU et zéro CPU mesurée. Même PCM, mêmes 479 999 744 cycles, 120 VBlank et 105 472 trames audio par canal que les deux autres backends. Le refus pendant la chauffe donne une trame propriétaire valide, le snapshot GPU est écrit, puis une dernière image est soumise avant la fermeture normale. Source : artifacts/dreamcast-memory-validation/gpu-native-close/Direct3D11-private/run.log et screenshots. PNG : D436AE0A938CD46D7EB27B236AF47B7A06A18F4FA037BC5E97570B0B7BB3D55B. Copie temporaire supprimée dans finally après attente du processus ; banc unique reconstruit depuis sa source restaurée. L’invocation GUI initiale a été corrigée pour attendre la sortie via dotnet retromedialab.dll.
+
+## Point 9.1 — Copie directe D3D11 contre quad
+
+Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, WPF synchrone, 180 appels de chauffe puis 120 mesurés. Un seul binaire instrumenté ; choix quad/copie fixé à la création du renderer, sources restaurées après compilation.
+
+| Backend | Quad : min / moyen / max | Copie : min / moyen / max |
+| --- | --- | --- |
+| D3D11 | 43,96 / 46,36 / 49,03 | 45,51 / 46,39 / 47,31 |
+| D3D11 OIT | 43,90 / 44,65 / 45,42 | 40,94 / 42,10 / 43,32 |
+
+CAPTURE_PATH confirme la copie dans les deux cas. PNG identiques entre quad et copie pour chaque backend ; PCM commun 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72, 479 999 744 cycles, 120 images/VBlank et 105 472 trames audio par canal dans les quatre passages. Une paire par mode : aucun gain de débit démontré ; l’écart OIT n’est pas attribuable avec certitude à cette modification sur ce seul passage. Journaux et captures sous artifacts/dreamcast-memory-validation/d3d11-copy-ab/{Direct3D11,Direct3D11Oit}-{quad,copy}. Le dossier bin temporaire et le script ont été supprimés ; le binaire Chips non instrumenté est reconstruit.
+
+## Point 9.1 — Lecture WPF synchrone / différée, A/B/B/A
+
+Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, D3D11 sans OIT et rendu synchrone. Même surface WPF asynchrone dans les deux modes, 180 appels de chauffe puis 120 mesurés ; même binaire avec activation explicite de la lecture différée.
+
+| Passage | FPS min / moyen / max | Octets alloués sur la mesure | Vidéo ms/trame | Retard de séquence |
+| --- | --- | ---: | ---: | --- |
+| A1 synchrone | 38,31 / 38,64 / 38,97 | 444 732 520 | 3,532 | 0 |
+| B2 différé | 40,25 / 41,67 / 43,20 | 418 024 840 | 2,022 | 1 |
+| B3 différé | 39,11 / 40,60 / 42,21 | 427 400 928 | 2,261 | 1 |
+| A4 synchrone | 36,76 / 38,22 / 39,79 | 454 889 400 | 3,553 | 0 |
+
+Moyennes A 38,43 et B 41,135 FPS, soit +7,04 % observés ici. Même PCM 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72 ; 479 999 744 cycles, 120 images/VBlank, 105 472 trames audio par canal dans les quatre passages. Les PNG synchrones sont à la séquence 300, les différés à 299 : ils ne représentent pas la même image temporelle. Le test de scanout vérifie séparément les pixels et les métadonnées exactes sur refus. Résultats et captures : artifacts/dreamcast-memory-validation/wpf-deferred-ab/{A1,B2,B3,A4}. Program.cs restauré, script supprimé, banc reconstruit sans instrumentation. Ce protocole mesure la surface directe du banc, pas le présentateur complet de RML.
+
+Validation des limites 9.1 : le scénario synthétique existant vérifie en Debug les deux champs, les quatre bordures, deux slots de dimensions différentes et leurs séquences/horodatages, le refus d’une troisième demande, deux lectures successives et le refus des lectures après destruction de la sortie avec une demande encore en file. Le MSAA est inactif sur ce chemin (SampleDescription.Count=1). Journal : artifacts/emulation-cadence/plan-9.1-boundary-tests.log. Aucun benchmark supplémentaire lancé pour ces contrôles.

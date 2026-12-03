@@ -593,6 +593,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
         {
             if (DreamcastSettings.RaHardcoreMode)
                 throw new NotSupportedException();
+            _dreamcastVideo?.InvalidateFrameReadbacks();
             DreamcastStateFiles.Restore(dreamcast, state.ToArray());
         }
         else if (_system!.LoadState(state.ToArray()) == 0)

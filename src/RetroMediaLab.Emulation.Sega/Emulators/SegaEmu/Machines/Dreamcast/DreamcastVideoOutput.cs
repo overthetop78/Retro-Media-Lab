@@ -72,20 +72,35 @@ internal sealed class DreamcastVideoOutput : IDisposable
     }
 
     internal bool TryPresentBorrowed(long sequence, TimeSpan timestamp, BorrowedVideoFramePresenter present,
-        out VideoFrame? fallback)
+        out VideoFrame? fallback, bool allowDeferred = false)
     {
         fallback = null;
-        byte[]? pixels = ReadPixels(_getBorrowedPixels, out int width, out int height);
+        byte[]? pixels;
+        int width, height;
+        long completedSequence = sequence;
+        TimeSpan completedTimestamp = timestamp;
+        if (allowDeferred && _output.TryReadQueuedVideoFrame(sequence, timestamp, out pixels,
+            out width, out height, out completedSequence, out completedTimestamp, _getBorrowedPixels))
+        {
+            if (pixels is null) return true;
+        }
+        else
+        {
+            _output.InvalidateFrameReadbacks();
+            pixels = ReadPixels(_getBorrowedPixels, out width, out height);
+        }
         if (pixels is null)
             return false;
         int pitch = checked(width * sizeof(uint));
         ReadOnlySpan<byte> image = pixels.AsSpan(0, checked(pitch * height));
-        if (present(image, width, height, pitch, sequence, timestamp))
+        if (present(image, width, height, pitch, completedSequence, completedTimestamp))
             return true;
         fallback = new VideoFrame(image.ToArray(), width, height, pitch,
-            EmulationPixelFormat.Xrgb8888, (float)width / height, sequence, timestamp);
+            EmulationPixelFormat.Xrgb8888, (float)width / height, completedSequence, completedTimestamp);
         return false;
     }
+
+    internal void InvalidateFrameReadbacks() => _output.InvalidateFrameReadbacks();
 
     private byte[]? ReadPixels(Func<int, byte[]>? getDestination, out int width, out int height)
     {

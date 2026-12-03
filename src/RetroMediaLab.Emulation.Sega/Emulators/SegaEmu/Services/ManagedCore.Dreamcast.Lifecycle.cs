@@ -61,6 +61,7 @@ internal sealed partial class ManagedCore
     {
         DreamcastEmulator machine = _dreamcast!;
         machine.Stop();
+        _dreamcastVideo?.InvalidateFrameReadbacks();
         if (hard)
         {
             machine.UnloadGame();

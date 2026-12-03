@@ -207,7 +207,14 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
         .ToArray();
     VideoFrame? IEmulationVideo.LatestFrame => LatestVideoFrame;
     bool IEmulationVideo.TrySetBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter,
-        EventHandler<VideoFrame>? fallback)
+        EventHandler<VideoFrame>? fallback) => RegisterBorrowedFramePresenter(presenter, fallback, null);
+
+    bool IEmulationVideo.TrySetBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter,
+        EventHandler<VideoFrame>? fallback, Func<bool>? allowDeferred) =>
+        RegisterBorrowedFramePresenter(presenter, fallback, allowDeferred);
+
+    private bool RegisterBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter,
+        EventHandler<VideoFrame>? fallback, Func<bool>? allowDeferred)
     {
         if (Configuration.Model != ModelConstants.Dreamcast
             || _core is not RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore managed)
@@ -220,7 +227,11 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
             _borrowedFramePresenter = presenter;
             _borrowedFrameFallback = presenter is null ? null : fallback;
             managed.SetBorrowedFramePresenter(presenter is null ? null : PresentBorrowedFrame,
-                presenter is null ? null : CanPresentBorrowedFrame);
+                presenter is null ? null : CanPresentBorrowedFrame,
+                presenter is null || allowDeferred is null ? null : () =>
+                {
+                    lock (_videoGate) return CanPresentBorrowedFrame() && allowDeferred();
+                });
         }
         return true;
     }

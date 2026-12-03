@@ -18,6 +18,24 @@ internal unsafe partial class PvrDx11Renderer
     private ID3D11Texture2D? _captureTexture;
     private ID3D11RenderTargetView? _captureTarget;
     private ID3D11Texture2D? _captureStagingTexture;
+    private ID3D11Texture2D? _rttReadbackTexture;
+    private ID3D11Texture2D? _framebufferReadbackTexture;
+    private sealed class FrameReadbackSlot : IDisposable
+    {
+        internal ID3D11Texture2D? Texture;
+        internal ID3D11Query? Completion;
+        internal int Width, Height;
+        internal long Sequence;
+        internal TimeSpan Timestamp;
+
+        public void Dispose()
+        {
+            try { Reset(ref Texture); }
+            finally { Reset(ref Completion); }
+        }
+    }
+    private readonly FrameReadbackSlot[] _frameReadbacks = [new(), new()];
+    private int _frameReadbackHead, _frameReadbackCount;
     private ID3D11Texture2D? _sharedCaptureTexture;
     private ID3D11RenderTargetView? _sharedCaptureTarget;
     private IDXGIKeyedMutex? _sharedCaptureMutex;
@@ -176,8 +194,20 @@ internal unsafe partial class PvrDx11Renderer
         }
         finally
         {
-            ReleaseSharedCapture();
-            ReleaseCaptureTextures();
+            try
+            {
+                ReleaseSharedCapture();
+                ReleaseCaptureTextures();
+            }
+            finally
+            {
+                try { InvalidateFrameReadbacks(); }
+                finally
+                {
+                    try { Reset(ref _rttReadbackTexture); }
+                    finally { Reset(ref _framebufferReadbackTexture); }
+                }
+            }
             Reset(ref _vtxConstants);
             Reset(ref _pxlConstants);
             Reset(ref FbTex);
@@ -972,20 +1002,16 @@ internal unsafe partial class PvrDx11Renderer
             desc.Format = Format.B8G8R8A8_UNorm;
             desc.CPUAccessFlags = CpuAccessFlags.Read;
 
-            var result = Device.CreateTexture2D(desc, out ID3D11Texture2D? stagingTex);
-            using (stagingTex)
+            if (!EnsureVramReadbackTexture(ref _rttReadbackTexture, desc))
+                return;
+            var stagingTex = _rttReadbackTexture!;
             {
-                if (result.Failure)
-                {
-                    PvrRuntime.Log.Warn("Staging RTT texture creation failed");
-                    return;
-                }
                 DeviceContext.CopyResource(stagingTex, _rttTexture);
 
                 using var pixels = new PvrPixelBuffer<uint>();
                 pixels.Init(w, h);
                 byte* p = (byte*)pixels.Data();
-                result = DeviceContext.Map(stagingTex, 0, MapMode.Read, MapFlags.None, out MappedSubresource mapped);
+                var result = DeviceContext.Map(stagingTex, 0, MapMode.Read, MapFlags.None, out MappedSubresource mapped);
                 if (result.Failure)
                 {
                     PvrRuntime.Log.Warn("Failed to map staging RTT texture");
@@ -1131,20 +1157,16 @@ internal unsafe partial class PvrDx11Renderer
         desc.Format = Format.B8G8R8A8_UNorm;
         desc.CPUAccessFlags = CpuAccessFlags.Read;
 
-        var result = Device.CreateTexture2D(desc, out ID3D11Texture2D? stagingTex);
-        using (stagingTex)
+        if (!EnsureVramReadbackTexture(ref _framebufferReadbackTexture, desc))
+            return;
+        var stagingTex = _framebufferReadbackTexture!;
         {
-            if (result.Failure)
-            {
-                PvrRuntime.Log.Warn("Staging RTT texture creation failed");
-                return;
-            }
             DeviceContext.CopyResource(stagingTex, fbTexture);
 
             using var pixels = new PvrPixelBuffer<uint>();
             pixels.Init(width, height);
             byte* p = (byte*)pixels.Data();
-            result = DeviceContext.Map(stagingTex, 0, MapMode.Read, MapFlags.None, out MappedSubresource mapped);
+            var result = DeviceContext.Map(stagingTex, 0, MapMode.Read, MapFlags.None, out MappedSubresource mapped);
             if (result.Failure)
             {
                 PvrRuntime.Log.Warn("Failed to map staging RTT texture");
@@ -1174,6 +1196,19 @@ internal unsafe partial class PvrDx11Renderer
             PvrTextureCache.WriteFramebuffer(width, height, (byte*)pixels.Data(), texAddress, RendContext.FbWCtrl,
                 lineStride, finalClip, 2, 1, 0, 3);
         }
+    }
+
+    private bool EnsureVramReadbackTexture(ref ID3D11Texture2D? texture, Texture2DDescription description)
+    {
+        if (texture is not null && texture.Description.Equals(description))
+            return true;
+        Reset(ref texture);
+        var result = Device.CreateTexture2D(description, out texture);
+        if (result.Success && texture is not null)
+            return true;
+        Reset(ref texture);
+        PvrRuntime.Log.Warn("Staging RTT texture creation failed");
+        return false;
     }
 
     internal override bool GetLastFrame(List<byte> data, ref int width, ref int height)
@@ -1240,23 +1275,96 @@ internal unsafe partial class PvrDx11Renderer
 
         try
         {
-            int pitch = checked(width * sizeof(uint));
-            int byteCount = checked(pitch * height);
-            byte[] pixels = getDestination?.Invoke(byteCount) ?? GC.AllocateUninitializedArray<byte>(byteCount);
-            ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, byteCount);
-            for (int row = 0; row < height; row++)
-            {
-                var source = new ReadOnlySpan<uint>((byte*)mapped.DataPointer + row * mapped.RowPitch, width);
-                var destination = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels.AsSpan(row * pitch, pitch));
-                for (int column = 0; column < width; column++)
-                    destination[column] = source[column] | 0xff000000u;
-            }
-            return pixels;
+            return CopyMappedFrame(mapped, width, height, getDestination);
         }
         finally
         {
             DeviceContext.Unmap(_captureStagingTexture!, 0);
         }
+    }
+
+    private static byte[] CopyMappedFrame(in MappedSubresource mapped, int width, int height,
+        Func<int, byte[]>? getDestination)
+    {
+        int pitch = checked(width * sizeof(uint));
+        int byteCount = checked(pitch * height);
+        byte[] pixels = getDestination?.Invoke(byteCount) ?? GC.AllocateUninitializedArray<byte>(byteCount);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, byteCount);
+        for (int row = 0; row < height; row++)
+        {
+            var source = new ReadOnlySpan<uint>((byte*)mapped.DataPointer + row * mapped.RowPitch, width);
+            var destination = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan(row * pitch, pitch));
+            for (int column = 0; column < width; column++)
+                destination[column] = source[column] | 0xff000000u;
+        }
+        return pixels;
+    }
+
+    internal bool EnqueueFrameReadback(long sequence, TimeSpan timestamp)
+    {
+        if (!FrameRenderedOnce || _frameReadbackCount == _frameReadbacks.Length)
+            return false;
+        var (width, height) = CaptureDimensions(0, 0);
+        if (!EnsureCaptureTextures(width, height)) return false;
+        var slot = _frameReadbacks[(_frameReadbackHead + _frameReadbackCount) % _frameReadbacks.Length];
+        bool queued = false;
+        try
+        {
+            var description = _captureStagingTexture!.Description;
+            if (slot.Texture is not null && !slot.Texture.Description.Equals(description))
+                slot.Dispose();
+            if (slot.Texture is null)
+                Device.CreateTexture2D(description, out slot.Texture).CheckError();
+            slot.Completion ??= Device.CreateQuery(QueryType.Event);
+            CopyCaptureToStaging(slot.Texture!, width, height);
+            DeviceContext.End(slot.Completion);
+            DeviceContext.Flush();
+            slot.Width = width;
+            slot.Height = height;
+            slot.Sequence = sequence;
+            slot.Timestamp = timestamp;
+            _frameReadbackCount++;
+            queued = true;
+            return true;
+        }
+        finally { if (!queued) slot.Dispose(); }
+    }
+
+    internal byte[]? ReadQueuedVideoFrame(out int width, out int height, out long sequence,
+        out TimeSpan timestamp, Func<int, byte[]>? getDestination = null, bool wait = false)
+    {
+        width = height = 0;
+        sequence = 0;
+        timestamp = default;
+        if (_frameReadbackCount == 0) return null;
+        var slot = _frameReadbacks[_frameReadbackHead];
+        width = slot.Width;
+        height = slot.Height;
+        sequence = slot.Sequence;
+        timestamp = slot.Timestamp;
+        if (!wait)
+        {
+            var ready = DeviceContext.GetData(slot.Completion!, nint.Zero, 0, AsyncGetDataFlags.DoNotFlush);
+            ready.CheckError();
+            if (ready.Code != 0) return null;
+        }
+        var result = DeviceContext.Map(slot.Texture!, 0, MapMode.Read,
+            wait ? MapFlags.None : MapFlags.DoNotWait, out MappedSubresource mapped);
+        if (result == Vortice.DXGI.ResultCode.WasStillDrawing) return null;
+        result.CheckError();
+        byte[] pixels;
+        try { pixels = CopyMappedFrame(mapped, width, height, getDestination); }
+        finally { DeviceContext.Unmap(slot.Texture!, 0); }
+        _frameReadbackHead = (_frameReadbackHead + 1) % _frameReadbacks.Length;
+        _frameReadbackCount--;
+        return pixels;
+    }
+
+    internal void InvalidateFrameReadbacks()
+    {
+        _frameReadbackHead = _frameReadbackCount = 0;
+        try { _frameReadbacks[0].Dispose(); }
+        finally { _frameReadbacks[1].Dispose(); }
     }
 
     internal bool TryPresentSharedFrame(Func<nint, int, int, bool> present)
@@ -1328,13 +1436,27 @@ internal unsafe partial class PvrDx11Renderer
         mapped = default;
         if (!EnsureCaptureTextures(width, height))
             return false;
-
-        DrawCaptureTexture(_captureTarget!, width, height);
-        DeviceContext.CopyResource(_captureStagingTexture!, _captureTexture!);
+        CopyCaptureToStaging(_captureStagingTexture!, width, height);
         var result = DeviceContext.Map(_captureStagingTexture!, 0, MapMode.Read, MapFlags.None, out mapped);
         if (result.Failure)
             PvrRuntime.Log.Warn("Failed to map staging screenshot texture");
         return result.Success;
+    }
+
+    private void CopyCaptureToStaging(ID3D11Texture2D staging, int width, int height)
+    {
+        if (FbTex is { } source && !PvrConfiguration.Rotate90
+            && source.Description is var description
+            && description.Width == (uint)width && description.Height == (uint)height
+            && description.Format == Format.B8G8R8A8_UNorm
+            && description.MipLevels == 1 && description.ArraySize == 1
+            && description.SampleDescription.Count == 1 && description.SampleDescription.Quality == 0)
+            DeviceContext.CopyResource(staging, source);
+        else
+        {
+            DrawCaptureTexture(_captureTarget!, width, height);
+            DeviceContext.CopyResource(staging, _captureTexture!);
+        }
     }
 
     private void DrawCaptureTexture(ID3D11RenderTargetView target, int width, int height)

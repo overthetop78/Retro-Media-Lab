@@ -2590,6 +2590,7 @@ public sealed partial class DreamcastBootTests
     [Fact]
     public void PowerVrInterlacedScanoutPublishesBothFields()
     {
+        RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameOutput? closedOutput = null;
         const uint framebuffer = 0xA5000000;
         const uint readControl = 0xA05F8044;
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
@@ -2659,7 +2660,96 @@ public sealed partial class DreamcastBootTests
             Assert.NotEqual(video.Sequence, blanked.Sequence);
             int center = (blanked.Height / 2) * blanked.Pitch + (blanked.Width / 2) * sizeof(uint);
             Assert.Equal(0x00123456u, BinaryPrimitives.ReadUInt32LittleEndian(blanked.Pixels.Span[center..]) & 0x00FFFFFFu);
+            foreach (int corner in new[] { 0, (blanked.Width - 1) * 4,
+                (blanked.Height - 1) * blanked.Pitch, (blanked.Height - 1) * blanked.Pitch + (blanked.Width - 1) * 4 })
+                Assert.Equal(0x00123456u, BinaryPrimitives.ReadUInt32LittleEndian(blanked.Pixels.Span[corner..]) & 0x00FFFFFFu);
             Assert.Equal(expected, refused!.Pixels.ToArray());
+            byte[] expectedDeferred = blanked.Pixels.ToArray();
+            int deferredCalls = 0;
+            core.SetBorrowedFramePresenter((ReadOnlySpan<byte> image, int width, int height,
+                int pitch, long sequence, TimeSpan timestamp) =>
+            {
+                deferredCalls++;
+                Assert.Equal(expectedDeferred, image.ToArray());
+                return false;
+            }, allowDeferred: static () => true);
+            try
+            {
+                core.RunFrame();
+                Assert.Equal(0, deferredCalls);
+                Assert.Null(core.LatestVideoFrame);
+                var submitted = Assert.IsType<AudioChunk>(core.LatestAudioChunk);
+                var timeout = Stopwatch.StartNew();
+                while (deferredCalls == 0 && timeout.Elapsed < TimeSpan.FromSeconds(5)) core.RunFrame();
+                Assert.Equal(1, deferredCalls);
+                var deferredFallback = Assert.IsType<VideoFrame>(core.LatestVideoFrame);
+                Assert.Equal(submitted.Sequence, deferredFallback.Sequence);
+                Assert.Equal(submitted.Timestamp, deferredFallback.Timestamp);
+                Assert.Equal(expectedDeferred, deferredFallback.Pixels.ToArray());
+
+                core.SetBorrowedFramePresenter((ReadOnlySpan<byte> image, int width, int height,
+                    int pitch, long sequence, TimeSpan timestamp) =>
+                {
+                    deferredCalls++;
+                    return true;
+                }, allowDeferred: static () => true);
+                timeout.Restart();
+                while (deferredCalls == 1 && timeout.Elapsed < TimeSpan.FromSeconds(5)) core.RunFrame();
+                Assert.True(deferredCalls > 1);
+                Assert.Equal(expectedDeferred, deferredFallback.Pixels.ToArray());
+            }
+            finally { core.SetBorrowedFramePresenter(null); }
+            core.RunFrame();
+            var current = Assert.IsType<VideoFrame>(core.LatestVideoFrame);
+            const System.Reflection.BindingFlags readbackFlags = System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            object outputOwner = typeof(ManagedCore).GetField("_dreamcastVideo", readbackFlags)!.GetValue(core)!;
+            closedOutput = (RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameOutput)
+                outputOwner.GetType().GetField("_output", readbackFlags)!.GetValue(outputOwner)!;
+            object renderer = typeof(RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameOutput).Assembly
+                .GetType("RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrRenderer")!
+                .GetField("Backend", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!;
+            var rendererType = renderer.GetType();
+            var enqueue = rendererType.GetMethod("EnqueueFrameReadback", readbackFlags)!;
+            var read = rendererType.GetMethod("ReadQueuedVideoFrame", readbackFlags)!;
+            var invalidate = rendererType.GetMethod("InvalidateFrameReadbacks", readbackFlags)!;
+            var widthField = rendererType.GetField("Width", readbackFlags)!;
+            var heightField = rendererType.GetField("Height", readbackFlags)!;
+            uint oldWidth = (uint)widthField.GetValue(renderer)!;
+            uint oldHeight = (uint)heightField.GetValue(renderer)!;
+            object texture = rendererType.GetField("FbTex", readbackFlags)!.GetValue(renderer)!;
+            var description = (Vortice.Direct3D11.Texture2DDescription)texture.GetType().GetProperty("Description")!.GetValue(texture)!;
+            Assert.Equal(1u, description.SampleDescription.Count);
+            try
+            {
+                invalidate.Invoke(renderer, null);
+                Assert.True((bool)enqueue.Invoke(renderer, [9001L, TimeSpan.FromSeconds(1)])!);
+                widthField.SetValue(renderer, checked(oldWidth * 2));
+                heightField.SetValue(renderer, checked(oldHeight * 2));
+                Assert.True((bool)enqueue.Invoke(renderer, [9002L, TimeSpan.FromSeconds(2)])!);
+                Assert.False((bool)enqueue.Invoke(renderer, [9003L, TimeSpan.FromSeconds(3)])!);
+                object?[] firstArgs = [0, 0, 0L, TimeSpan.Zero, null, true];
+                var firstPixels = Assert.IsType<byte[]>(read.Invoke(renderer, firstArgs));
+                Assert.Equal(current.Width, firstArgs[0]);
+                Assert.Equal(current.Height, firstArgs[1]);
+                Assert.Equal(9001L, firstArgs[2]);
+                Assert.Equal(TimeSpan.FromSeconds(1), firstArgs[3]);
+                Assert.Equal(current.Pixels.ToArray(), firstPixels);
+                object?[] secondArgs = [0, 0, 0L, TimeSpan.Zero, null, true];
+                var secondPixels = Assert.IsType<byte[]>(read.Invoke(renderer, secondArgs));
+                Assert.Equal(current.Width * 2, secondArgs[0]);
+                Assert.Equal(current.Height * 2, secondArgs[1]);
+                Assert.Equal(9002L, secondArgs[2]);
+                Assert.Equal(TimeSpan.FromSeconds(2), secondArgs[3]);
+                Assert.Equal(checked(current.Width * current.Height * 16), secondPixels.Length);
+                Assert.Equal(0x00123456u, BinaryPrimitives.ReadUInt32LittleEndian(secondPixels) & 0x00FFFFFFu);
+            }
+            finally
+            {
+                widthField.SetValue(renderer, oldWidth);
+                heightField.SetValue(renderer, oldHeight);
+                invalidate.Invoke(renderer, null);
+            }
         }, beforeFrame: () =>
         {
             var bus = Sh4FirmwareContext.Active;
@@ -2717,6 +2807,16 @@ public sealed partial class DreamcastBootTests
                 video.TrySetBorrowedFramePresenter(null);
                 video.FrameReady -= presentation;
             }
+            Assert.True(closedOutput!.TryReadQueuedVideoFrame(9999, TimeSpan.FromSeconds(9),
+                out var pending, out _, out _, out _, out _));
+            Assert.Null(pending);
+        }, afterDispose: () =>
+        {
+            Assert.NotNull(closedOutput);
+            Assert.False(closedOutput.TryReadQueuedVideoFrame(10000, TimeSpan.FromSeconds(10),
+                out var pixels, out _, out _, out _, out _));
+            Assert.Null(pixels);
+            Assert.Null(closedOutput.ReadVideoFrame(out _, out _));
         });
     }
 
@@ -4848,7 +4948,7 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null, string? armMode = null, bool supplyFlash = true, string? dspMode = null, Action<byte[]>? initializeFlash = null, bool threadedRendering = false, Action<ManagedCore, SegaMachine>? verifyVideoSubscribers = null)
+    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null, string? armMode = null, bool supplyFlash = true, string? dspMode = null, Action<byte[]>? initializeFlash = null, bool threadedRendering = false, Action<ManagedCore, SegaMachine>? verifyVideoSubscribers = null, Action? afterDispose = null)
     {
         string directory = Directory.CreateTempSubdirectory("rml-dreamcast-boot-").FullName;
         try
@@ -4883,6 +4983,7 @@ public sealed partial class DreamcastBootTests
                 options["segaemu_" + OptionConstants.DreamcastArm7] = armMode;
             var core = new ManagedCore { DreamcastUseDynarec = useDynarec };
             SegaMachine? owner = null;
+            bool verified = false;
             try
             {
                 var configuration = new MachineConfiguration(ModelConstants.Dreamcast, "segaemu", options,
@@ -4897,11 +4998,13 @@ public sealed partial class DreamcastBootTests
                     owner = new SegaMachine(Guid.NewGuid(), configuration, core, [], session, deleteSession: _ => { });
                     verifyVideoSubscribers(core, owner);
                 }
+                verified = true;
             }
             finally
             {
                 if (owner is not null) owner.DisposeAsync().AsTask().GetAwaiter().GetResult();
                 else core.Dispose();
+                if (verified) afterDispose?.Invoke();
             }
         }
         finally

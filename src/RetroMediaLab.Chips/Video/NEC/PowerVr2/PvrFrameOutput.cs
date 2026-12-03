@@ -154,6 +154,28 @@ public sealed class PvrFrameOutput : IDisposable
         return null;
     }
 
+    // True identifies the supported deferred path, including a request whose pixels are not ready yet.
+    public bool TryReadQueuedVideoFrame(long requestedSequence, TimeSpan requestedTimestamp,
+        out byte[]? pixels, out int width, out int height, out long sequence, out TimeSpan timestamp,
+        Func<int, byte[]>? getDestination = null)
+    {
+        pixels = null;
+        width = height = 0;
+        sequence = 0;
+        timestamp = default;
+        if (!_initialized || PvrRenderer.Backend is not PvrDx11Renderer renderer)
+            return false;
+        pixels = renderer.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
+        renderer.EnqueueFrameReadback(requestedSequence, requestedTimestamp);
+        return true;
+    }
+
+    public void InvalidateFrameReadbacks()
+    {
+        if (_initialized && PvrRenderer.Backend is PvrDx11Renderer renderer)
+            renderer.InvalidateFrameReadbacks();
+    }
+
     public void Dispose()
     {
         if (!_initialized)

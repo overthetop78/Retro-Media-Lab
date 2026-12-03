@@ -15,6 +15,10 @@ public interface IEmulationVideo
     // fallback is the caller-owned FrameReady subscription; any other subscriber requires owned pixels.
     bool TrySetBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter,
         EventHandler<VideoFrame>? fallback = null) => false;
+    // Permission to defer is opt-in; implementations without that capability keep their synchronous path.
+    bool TrySetBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter,
+        EventHandler<VideoFrame>? fallback, Func<bool>? allowDeferred) =>
+        TrySetBorrowedFramePresenter(presenter, fallback);
     event EventHandler<VideoFrame>? FrameReady;
     IReadOnlyList<EmulationPeripheralScreen> PeripheralScreens => [];
     event EventHandler? PeripheralScreensChanged { add { } remove { } }
