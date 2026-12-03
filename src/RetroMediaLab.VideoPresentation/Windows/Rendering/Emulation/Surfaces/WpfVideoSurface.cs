@@ -41,6 +41,12 @@ internal sealed class WpfVideoSurface : IEmulationVideoSurface
 
     public FrameworkElement View => _image;
     public BitmapSource? Snapshot => _bitmap;
+    public Task<BitmapSource?> CaptureSnapshotAsync()
+    {
+        BitmapSource? snapshot = _bitmap?.CloneCurrentValue();
+        snapshot?.Freeze();
+        return Task.FromResult(snapshot);
+    }
     public EmulationVideoRenderer Renderer => EmulationVideoRenderer.Wpf;
     public IntPtr InputHandle => IntPtr.Zero;
     public EmulationVideoProcessingConfiguration VideoProcessing => _videoProcessing;

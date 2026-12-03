@@ -1273,3 +1273,65 @@ Validation finale 8.1 : un seul worker par instance active, une demande Run par 
   - [x] Modifier tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/DreamcastBootTests.CurrentCore.cs avec quatre tests ciblés : réenfilage depuis un autre thread pendant une action, fermeture d’une file non consommée, fermeture au milieu d’un lot extrait et absence d’allocation au repos. Joindre les threads créés dans finally et fermer le runner ; construire le module puis exécuter les quatre cas Debug.
 
 Validation finale 8.2 : les quatre tests ciblés passent en Debug (plan-8.2-runner-tests-Debug.log). Le réenfilage depuis un autre thread durant une action est consommé au passage suivant, donc hors du verrou du lot courant. Term annule la file non extraite et les actions restantes du lot déjà extrait, sans rejouer ces actions après Init. Les 1024 passages à vide après chauffe n’allouent aucun octet sur le thread mesuré. Les threads de test sont joints dans finally. Le module compile en Debug sans erreur ; aucun benchmark FPS supplémentaire réalisé pour ce point.
+
+## Point 8.3 — Présentation CPU empruntée
+
+- [x] Faire écrire les backends dans la destination fournie.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrFrameOutput.cs, Direct3D11/PvrDx11Renderer.cs et Vulkan/PvrVulkanContext.cs : ajouter un fournisseur optionnel de tableau XRGB, conserver le point d’entrée propriétaire existant, accepter une capacité supérieure sans écrire après width×height×4 et refuser une capacité insuffisante ; préserver les finally de démappage et compiler Chips en Debug.
+
+8.3, première sous-tâche : surcharge publique conservant ReadVideoFrame(out width,out height), plus fournisseur optionnel de destination. D3D11 et Vulkan écrivent exactement width×height×4 octets même si la capacité est supérieure ; une capacité insuffisante est rejetée. Les démappages restent dans finally et le chemin propriétaire conserve son allocation exacte. Chips compile en Debug sans erreur (plan-8.3-destination-build.log). Le raccordement au rappel de présentation suit, sans encore changer les consommateurs.
+
+- [x] Proposer le rappel CPU synchrone et son repli propriétaire.
+  - [x] Modifier src/RetroMediaLab.Emulation/Interfaces/IEmulationVideo.cs avec un délégué nommé ReadOnlySpan et un enregistrement optionnel par défaut ; modifier DreamcastVideoOutput.cs pour réutiliser sa destination CPU et ne copier vers une trame propriétaire qu’en cas de refus ; modifier ManagedCore.Dreamcast.Video.cs pour proposer ce rappel après les chemins GPU et conserver le repli sans seconde capture. Construire le SDK requis puis SegaEmu en Debug.
+
+8.3, deuxième sous-tâche : SDK et module Sega compilés en Debug sans erreur (plan-8.3-sdk-build.log et plan-8.3-callback-build.log). Le tampon est réutilisé après le retour synchrone ; un refus produit une copie propriétaire de la même capture. Le raccordement des abonnés reste la sous-tâche suivante.
+
+- [x] Associer le présentateur emprunté à son seul abonné de repli.
+  - [x] Modifier src/RetroMediaLab.Emulation.Sega/Common/Services/Machine.cs : enregistrer le rappel et son abonné, autoriser l’emprunt uniquement si cet abonné est seul, revérifier sous verrou lors du rappel et conserver la publication propriétaire pour les autres abonnés. Modifier Machine.Commands.cs au seul point de publication pour utiliser le nouvel événement à accesseurs et détacher le rappel lors de la fermeture. Préciser le contrat dans IEmulationVideo.cs ; compiler SegaEmu en Debug.
+
+8.3, troisième sous-tâche : module Debug compilé sans erreur. L’éligibilité compare le délégué complet à l’unique abonné associé ; un deuxième abonnement, même identique, force le chemin propriétaire. Le rappel revérifie cette condition sous le verrou des abonnements. Les scénarios de pixels et d’abonnements seront exécutés aux sous-tâches de tests prescrites.
+
+- [x] Préserver la copie immédiate et la restitution du worker existant.
+  - [x] Valider src/RetroMediaLab.VideoPresentation/Windows/Rendering/Emulation/Processing/SoftwareVideoFrameProcessingWorker.cs : SubmitBorrowed copie déjà dans ArrayPool avant son retour ; remplacement et suspension rendent le tampon en attente, ProcessPending le rend dans finally sauf transfert au résultat propriétaire IDisposable. Conserver cette implémentation existante sans réappliquer le patch ; construire App en Debug comme demandé.
+
+8.3, quatrième sous-tâche : implémentation déjà présente conservée ; App Debug compile sans erreur (plan-8.3-app-build.log). Le résultat conserve la location lorsqu’il expose le même tableau, sinon le tableau de travail est rendu dans finally.
+
+- [x] Raccorder le rappel au présentateur WPF.
+  - [x] Modifier src/RetroMediaLab.VideoPresentation/Windows/Presenters/Emulation/Machine/MachineVideoPresenter.cs : enregistrer le rappel associé à VideoFrameReady, le détacher avec les rappels GPU, refuser si la surface WPF ne peut pas consommer le span, si le désentrelacement est actif ou si le ratio nécessite une disposition ; utiliser TryPresentBorrowed déjà présent dans WpfVideoSurface.cs et compiler App en Debug.
+
+8.3, cinquième sous-tâche : App Debug compile sans erreur (plan-8.3-presenter-build.log). Le changement de machine et Dispose passent déjà par DisconnectSharedVideo, qui détache maintenant aussi ce rappel.
+
+- [x] Conserver le transfert de propriété déjà présent dans le résultat WPF.
+  - [x] Valider SoftwareVideoFrameProcessingWorker.cs et WpfVideoSurface.cs : TransferPixels compare l’identité du tableau XRGB ; CpuVideoFrameProcessingResult.Dispose rend uniquement la location transférée. WritePixels est protégé par finally et les résultats abandonnés sont libérés. Ces chemins existants sont conservés ; la compilation App Debug précédente les couvre.
+
+- [x] Vérifier les trames empruntées en vol.
+  - [x] Modifier tests/RetroMediaLab.Tests/Interface/EmulationViews/HiddenMachineRenderingTests.cs avec un test autonome du worker : deux soumissions empruntées successives de tailles différentes, source à offset non nul et pitch paddé, première trame conservée pendant la seconde, source réécrite après chaque soumission ; vérifier pixels, pitch et SourceFrame, puis libérer les résultats et le worker dans finally. Exécuter le groupe HiddenMachineRendering en Debug.
+
+8.3, septième sous-tâche : les 10 tests HiddenMachineRendering passent en Debug (plan-8.3-hidden-tests.log). Le nouveau test conserve le premier résultat durant la seconde soumission et vérifie les deux tailles/pitchs, les pixels après réécriture de la source et les métadonnées SourceFrame sans pixels empruntés.
+
+- [x] Conserver l’annulation des publications WPF déjà implémentée.
+  - [x] Valider WpfVideoSurface.cs : SuspendPresentation et Dispose invalident la version puis appellent AbortPendingPublications ; chaque DispatcherOperation rend son résultat sur Completed/Aborted et le rappel dispose en finally. L’échange atomique du tableau interdit une double restitution. Les 10 tests HiddenMachineRendering précédents passent en Debug ; aucun second patch identique ajouté.
+
+- [x] Comparer les pixels empruntés à la capture propriétaire du cœur.
+  - [x] Modifier le scénario de scanout existant dans tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/DreamcastBootTests.CurrentCore.cs pour comparer les pixels des deux chemins et vérifier qu’un refus conserve une trame propriétaire lisible après la capture suivante ; exécuter uniquement ce scénario Debug.
+
+8.3, neuvième sous-tâche : le test de scanout D3D11 existant passe en Debug (plan-8.3-scanout-test.log). Image empruntée identique à la propriétaire, LatestVideoFrame nul après acceptation, repli sur refus et pixels du repli inchangés après une image différente. Le premier essai conservait l’ancien numéro de séquence dans l’attente du blanking ; l’attente compare maintenant la dernière capture intermédiaire, sans changer l’assertion matérielle.
+
+- [x] Vérifier la politique des abonnés sur le scanout existant.
+  - [x] Modifier DreamcastBootTests.CurrentCore.cs : prolonger le scénario existant avec le wrapper Machine propriétaire du même cœur, un présentateur associé puis un second abonné ; vérifier emprunt, repli propriétaire, retour à l’emprunt et pixels identiques. Ajouter au helper existant le transfert explicite de propriété du cœur au wrapper pour qu’un seul propriétaire le ferme dans finally ; exécuter ce seul scénario Debug.
+
+8.3, dixième sous-tâche : le scanout existant passe en Debug avec le wrapper Machine (plan-8.3-subscribers-test.log). Un seul abonné associé accepte l’emprunt ; un second impose LatestFrame propriétaire sans appeler le présentateur ; son retrait rétablit l’emprunt. Pixels identiques dans les trois cas, fermeture unique par le propriétaire dans finally.
+
+- [x] Mesurer la paire WPF asynchrone prescrite.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-8.3-wpf-ab.ps1 pour adapter le Program.cs du banc unique : Application WPF explicite, sélection propriétaire/empruntée par variable, comptage des callbacks, allocations et pompage du dispatcher ; construire un seul binaire Debug puis restaurer immédiatement les octets de Program.cs dans finally.
+  - [x] Exécuter ce binaire dans les deux modes sur Skies PAL 50 Hz, D3D11 WPF asynchrone rendu synchrone, 180 appels de chauffe puis 300 mesurés ; conserver relevés et PNG sous artifacts/dreamcast-memory-validation/wpf-borrowed-ab, comparer PCM/cycles/pixels et reporter les valeurs mesurées dans le suivi et le relevé FPS.
+  - [x] Supprimer le script temporaire après usage ; conserver les résultats et le banc unique, sans autre campagne.
+
+8.3, paire prescrite : propriétaire 37,94 / 39,21 / 41,86 FPS et 2 654 214 296 octets ; emprunté 36,95 / 39,03 / 42,34 FPS et 2 120 111 408 octets, 479 rappels acceptés sur 480 appels. Réduction d’allocation de 534 102 888 octets (20,12 %), sans gain de FPS démontré sur cette seule paire. Les deux passages conservent 300 images/VBlank mesurés, 1 199 999 808 cycles et 264 704 trames audio par canal. PNG commun 5534B51D75E220BB7B0D7605516A2EF8ACBE43C0749DC4DC1FF82E0D624FA287 ; PCM commun E3AE4C90161CC63EF6F23AB6E8FAB5F06CB1A2FDE0BB634A348F38D77BD20641. État courant identique aux contrôles récents ; les chiffres historiques écrits dans le plan restent distincts. Le banc appelle la surface directement ; le wrapper est couvert par le test précédent. Program.cs restauré immédiatement après compilation, ressources fermées dans finally, script supprimé.
+
+- [ ] Terminer les garanties de capture WPF du point 8.3.
+  - [x] Modifier WpfVideoSurface.cs pour fournir une capture explicite clonée et figée, indépendante des WritePixels suivants ; prolonger le test existant SoftwareWorkerDropsPendingFrameAndResetsBeforeResuming dans HiddenMachineRenderingTests.cs avec une présentation empruntée, une capture lue après réutilisation et redimensionnement de la source, et comparaison des pixels. Conserver la restitution existante des résultats et exécuter le groupe HiddenMachineRendering en Debug.
+  - [x] Modifier le test de scanout existant dans DreamcastBootTests.CurrentCore.cs pour vérifier par identité que le tableau privé de capture est réutilisé après chauffe et après refus, et que la trame publique de repli ne l’expose pas ; exécuter le scénario Debug.
+  - [x] Modifier ce suivi et le relevé FPS avec les validations finales, confirmer la réutilisation des tableaux du chemin direct sans copie de restitution supplémentaire, puis cocher le point seulement si tous ses critères sont établis.
+
+Validation finale 8.3 : le scénario scanout complet passe (plan-8.3-buffer-reuse-test.log) et conserve le même tableau privé entre capture empruntée et refus ; la trame publique de repli possède un autre tableau et reste lisible après la capture suivante. Sur le chemin synchrone accepté à dimensions stables, ReadPixels fournit ce tableau existant aux backends ; aucune nouvelle image plein écran n’est créée par ce chemin. Le worker copie dans une location immédiatement, puis la transfère au résultat sans copie lorsque le pipeline restitue une vue XRGB de ce tableau. La surface le rend après WritePixels/abandon ; les traitements qui créent leur propre image conservent leur tableau propriétaire. Les captures explicites WPF sont clonées et figées. Le test différé relit les couleurs initiales après remplacement par une image de dimensions différentes et après réutilisation de la source. Le groupe WPF passe ses 10 cas ; les erreurs, suspensions, remplacements et fermetures gardent les finally de restitution. Les mesures d’allocations globales ne constituent pas une mesure du temps propre du GC. Aucun bénéfice de FPS n’est affirmé sur cette paire. Les résultats restent ici et dans le relevé FPS ; le texte original du plan reste inchangé hors cases.

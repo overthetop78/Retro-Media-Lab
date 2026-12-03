@@ -9,6 +9,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using SegaFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
+using SegaMachine = RetroMediaLab.Emulation.Sega.Common.Services.Machine;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
@@ -2613,16 +2614,52 @@ public sealed partial class DreamcastBootTests
             Assert.True(green, "Le champ vert est absent.");
 
             var bus = Sh4FirmwareContext.Active;
+            byte[] expected = video.Pixels.ToArray();
+            byte[]? borrowed = null;
+            VideoFrame? refused = null;
+            core.SetBorrowedFramePresenter((ReadOnlySpan<byte> image, int width, int height,
+                int pitch, long sequence, TimeSpan timestamp) =>
+            {
+                Assert.Equal(video.Width, width);
+                Assert.Equal(video.Height, height);
+                Assert.Equal(video.Pitch, pitch);
+                borrowed = image.ToArray();
+                return true;
+            });
+            try
+            {
+                bus.WriteMemory32(framebuffer, bus.ReadMemory32(framebuffer));
+                for (int attempt = 0; attempt < 4 && borrowed is null; attempt++) core.RunFrame();
+                Assert.Equal(expected, borrowed);
+                Assert.Null(core.LatestVideoFrame);
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.NonPublic;
+                object output = typeof(ManagedCore).GetField("_dreamcastVideo", flags)!.GetValue(core)!;
+                var bufferField = output.GetType().GetField("_borrowedPixels", flags)!;
+                byte[] reusedBuffer = Assert.IsType<byte[]>(bufferField.GetValue(output));
+
+                core.SetBorrowedFramePresenter((ReadOnlySpan<byte> image, int width, int height,
+                    int pitch, long sequence, TimeSpan timestamp) => false);
+                bus.WriteMemory32(framebuffer, bus.ReadMemory32(framebuffer));
+                for (int attempt = 0; attempt < 4 && core.LatestVideoFrame is null; attempt++) core.RunFrame();
+                refused = Assert.IsType<VideoFrame>(core.LatestVideoFrame);
+                Assert.Equal(expected, refused.Pixels.ToArray());
+                Assert.Same(reusedBuffer, bufferField.GetValue(output));
+                Assert.True(System.Runtime.InteropServices.MemoryMarshal.TryGetArray(refused.Pixels, out var owned));
+                Assert.NotSame(reusedBuffer, owned.Array);
+            }
+            finally { core.SetBorrowedFramePresenter(null); }
             bus.WriteMemory32(0xA05F8040, 0x00123456);
             bus.WriteMemory32(0xA05F80E8, 8);
             bus.WriteMemory32(framebuffer + 4, 0);
-            for (int frame = 0; frame < 4 && core.LatestVideoFrame?.Sequence == video.Sequence; frame++)
+            for (int frame = 0; frame < 4 && core.LatestVideoFrame?.Sequence == refused!.Sequence; frame++)
                 core.RunFrame();
 
             var blanked = Assert.IsType<VideoFrame>(core.LatestVideoFrame);
             Assert.NotEqual(video.Sequence, blanked.Sequence);
             int center = (blanked.Height / 2) * blanked.Pitch + (blanked.Width / 2) * sizeof(uint);
             Assert.Equal(0x00123456u, BinaryPrimitives.ReadUInt32LittleEndian(blanked.Pixels.Span[center..]) & 0x00FFFFFFu);
+            Assert.Equal(expected, refused!.Pixels.ToArray());
         }, beforeFrame: () =>
         {
             var bus = Sh4FirmwareContext.Active;
@@ -2636,6 +2673,50 @@ public sealed partial class DreamcastBootTests
             bus.WriteMemory32(framebuffer + 4, 0x07E007E0);
             bus.WriteMemory32(framebuffer + 8, 0xF800F800);
             bus.WriteMemory32(framebuffer + 12, 0x07E007E0);
+        }, verifyVideoSubscribers: (core, machine) =>
+        {
+            byte[] expected = Assert.IsType<VideoFrame>(core.LatestVideoFrame).Pixels.ToArray();
+            int calls = 0;
+            EventHandler<VideoFrame> presentation = (_, _) => { };
+            EventHandler<VideoFrame> observer = (_, _) => { };
+            var video = machine.Video;
+            video.FrameReady += presentation;
+            try
+            {
+                Assert.True(video.TrySetBorrowedFramePresenter((ReadOnlySpan<byte> pixels, int width,
+                    int height, int pitch, long sequence, TimeSpan timestamp) =>
+                {
+                    Assert.Equal(expected, pixels.ToArray());
+                    calls++;
+                    return true;
+                }, presentation));
+                void RequestScanout()
+                {
+                    var bus = Sh4FirmwareContext.Active;
+                    bus.WriteMemory32(framebuffer, bus.ReadMemory32(framebuffer));
+                    core.RunFrame();
+                }
+                for (int attempt = 0; attempt < 4 && calls == 0; attempt++) RequestScanout();
+                Assert.True(calls > 0);
+                Assert.Null(video.LatestFrame);
+                int beforeObserver = calls;
+                video.FrameReady += observer;
+                try
+                {
+                    for (int attempt = 0; attempt < 4 && video.LatestFrame is null; attempt++) RequestScanout();
+                    Assert.Equal(beforeObserver, calls);
+                    Assert.Equal(expected, Assert.IsType<VideoFrame>(video.LatestFrame).Pixels.ToArray());
+                }
+                finally { video.FrameReady -= observer; }
+                for (int attempt = 0; attempt < 4 && calls == beforeObserver; attempt++) RequestScanout();
+                Assert.True(calls > beforeObserver);
+                Assert.Null(video.LatestFrame);
+            }
+            finally
+            {
+                video.TrySetBorrowedFramePresenter(null);
+                video.FrameReady -= presentation;
+            }
         });
     }
 
@@ -4767,7 +4848,7 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null, string? armMode = null, bool supplyFlash = true, string? dspMode = null, Action<byte[]>? initializeFlash = null, bool threadedRendering = false)
+    private static void WithSyntheticBoot(ushort[] program, bool useDynarec, Action<ManagedCore> verify, Action<byte[]>? initializeRom = null, Action? beforeFrame = null, string? armMode = null, bool supplyFlash = true, string? dspMode = null, Action<byte[]>? initializeFlash = null, bool threadedRendering = false, Action<ManagedCore, SegaMachine>? verifyVideoSubscribers = null)
     {
         string directory = Directory.CreateTempSubdirectory("rml-dreamcast-boot-").FullName;
         try
@@ -4800,13 +4881,28 @@ public sealed partial class DreamcastBootTests
                 options["segaemu_" + OptionConstants.DreamcastDsp] = dspMode;
             if (armMode is not null)
                 options["segaemu_" + OptionConstants.DreamcastArm7] = armMode;
-            using var core = new ManagedCore { DreamcastUseDynarec = useDynarec };
-            core.Initialize(new MachineConfiguration(ModelConstants.Dreamcast, "segaemu", options,
-                FirmwarePaths: firmware), Path.Combine(directory, "session"));
-            beforeFrame?.Invoke();
-            core.RunFrame();
-
-            verify(core);
+            var core = new ManagedCore { DreamcastUseDynarec = useDynarec };
+            SegaMachine? owner = null;
+            try
+            {
+                var configuration = new MachineConfiguration(ModelConstants.Dreamcast, "segaemu", options,
+                    FirmwarePaths: firmware);
+                string session = Path.Combine(directory, "session");
+                core.Initialize(configuration, session);
+                beforeFrame?.Invoke();
+                core.RunFrame();
+                verify(core);
+                if (verifyVideoSubscribers is not null)
+                {
+                    owner = new SegaMachine(Guid.NewGuid(), configuration, core, [], session, deleteSession: _ => { });
+                    verifyVideoSubscribers(core, owner);
+                }
+            }
+            finally
+            {
+                if (owner is not null) owner.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                else core.Dispose();
+            }
         }
         finally
         {

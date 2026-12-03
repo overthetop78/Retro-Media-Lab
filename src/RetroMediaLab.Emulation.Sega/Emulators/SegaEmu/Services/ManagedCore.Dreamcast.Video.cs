@@ -12,7 +12,9 @@ internal sealed partial class ManagedCore
     private SharedPresenter<D3D11VideoFrame>? _d3d11FramePresenter;
     private SharedPresenter<OpenGlVideoFrame>? _openGlFramePresenter;
     private SharedPresenter<VulkanVideoFrame>? _vulkanFramePresenter;
+    private BorrowedPresenter? _borrowedFramePresenter;
     private sealed record SharedPresenter<TFrame>(Func<TFrame, bool> Present, Func<bool>? Available);
+    private sealed record BorrowedPresenter(BorrowedVideoFramePresenter Present, Func<bool>? Available);
 
     internal void SetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available = null) =>
         Volatile.Write(ref _d3d11FramePresenter, presenter is null ? null : new(presenter, available));
@@ -22,6 +24,9 @@ internal sealed partial class ManagedCore
 
     internal void SetVulkanFramePresenter(Func<VulkanVideoFrame, bool>? presenter, Func<bool>? available) =>
         Volatile.Write(ref _vulkanFramePresenter, presenter is null ? null : new(presenter, available));
+
+    internal void SetBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter, Func<bool>? available = null) =>
+        Volatile.Write(ref _borrowedFramePresenter, presenter is null ? null : new(presenter, available));
 
     private void InitializeDreamcastVideo()
     {
@@ -71,6 +76,15 @@ internal sealed partial class ManagedCore
             && _dreamcastVideo?.TryPresentVulkan(_sequence, _timestamp, vulkan.Present) == true)
         {
             LatestVideoFrame = null;
+            return;
+        }
+
+        var borrowed = Volatile.Read(ref _borrowedFramePresenter);
+        if (borrowed is not null && borrowed.Available?.Invoke() != false && _dreamcastVideo is { } output)
+        {
+            bool accepted = output.TryPresentBorrowed(_sequence, _timestamp, borrowed.Present, out var fallback);
+            if (accepted) LatestVideoFrame = null;
+            else if (fallback is not null) LatestVideoFrame = fallback;
             return;
         }
 

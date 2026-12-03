@@ -1,5 +1,6 @@
 using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
 using RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Processing;
+using RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Surfaces;
 using System.Collections.Concurrent;
 using System.Windows;
 using System.Windows.Controls;
@@ -103,12 +104,87 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
             }, field);
             reused.AsSpan().Fill(0);
             pipeline.Release.Set();
-            var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            using var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Same(field, result.SourceFrame);
             Assert.Equal(new byte[] { 54, 123, 200, 255 }, result.ProcessedFrame!.Pixels.ToArray());
             Assert.Equal(new[] { (1L, 0), (3L, 1) }, pipeline.Processed.ToArray());
         }
         finally { pipeline.Release.Set(); }
+
+        await sta.RunAsync(async () =>
+        {
+            using var surface = new WpfVideoSurface();
+            byte[] source = [99, 99, 1, 2, 3, 255, 88, 88, 88, 88, 4, 5, 6, 255, 77, 77, 77, 77];
+            var metadata = Frame(10) with { Pixels = ReadOnlyMemory<byte>.Empty, Height = 2, Pitch = 8 };
+            Assert.True(surface.TryPresentBorrowed(source.AsSpan(2, 16), metadata));
+            Array.Clear(source);
+            await Until(() => surface.Snapshot is not null);
+            var delayed = await surface.CaptureSnapshotAsync();
+            Assert.NotNull(delayed);
+            Assert.True(delayed.IsFrozen);
+            Assert.True(surface.TryPresentBorrowed(new byte[] { 10, 20, 30, 255, 40, 50, 60, 255 },
+                metadata with { Width = 2, Height = 1, Pitch = 8, Sequence = 11 }));
+            await Until(() => surface.Snapshot?.PixelWidth == 2);
+            byte[] saved = new byte[8];
+            delayed.CopyPixels(saved, 4, 0);
+            Assert.Equal(new byte[] { 1, 2, 3, 255, 4, 5, 6, 255 }, saved);
+            byte[] current = new byte[8];
+            surface.Snapshot!.CopyPixels(current, 8, 0);
+            Assert.Equal(new byte[] { 10, 20, 30, 255, 40, 50, 60, 255 }, current);
+        });
+    }
+
+    [Fact]
+    public async Task BorrowedFramesKeepTheirPixelsUntilEachResultIsReleased()
+    {
+        var pipeline = new BlockingPipeline();
+        var worker = new SoftwareVideoFrameProcessingWorker(pipeline);
+        CpuVideoFrameProcessingResult? first = null, second = null;
+        pipeline.Release.Set();
+        try
+        {
+            byte[] storage = Enumerable.Range(0, 40).Select(i => (byte)i).ToArray();
+            byte[] expectedFirst = storage.AsSpan(3, 16).ToArray();
+            var firstMetadata = Frame(1) with { Pixels = ReadOnlyMemory<byte>.Empty,
+                Width = 1, Height = 2, Pitch = 8 };
+            var firstReady = new TaskCompletionSource<CpuVideoFrameProcessingResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Assert.True(worker.SubmitBorrowed(new(), firstMetadata, storage.AsSpan(3, 16), new(1, 2), 0,
+                result => firstReady.SetResult(result)));
+            storage.AsSpan().Fill(200);
+            first = await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Null(first.Error);
+            Assert.Same(firstMetadata, first.SourceFrame);
+            Assert.Equal(8, first.ProcessedFrame!.Pitch);
+            Assert.Equal(expectedFirst, first.ProcessedFrame.Pixels.ToArray());
+
+            byte[] expectedSecond = storage.AsSpan(5, 12).ToArray();
+            var secondMetadata = Frame(2) with { Pixels = ReadOnlyMemory<byte>.Empty,
+                Width = 2, Height = 1, Pitch = 12 };
+            var secondReady = new TaskCompletionSource<CpuVideoFrameProcessingResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Assert.True(worker.SubmitBorrowed(new(), secondMetadata, storage.AsSpan(5, 12), new(2, 1), 0,
+                result => secondReady.SetResult(result)));
+            storage.AsSpan().Clear();
+            second = await secondReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Null(second.Error);
+            Assert.Same(secondMetadata, second.SourceFrame);
+            Assert.Equal(12, second.ProcessedFrame!.Pitch);
+            Assert.Equal(expectedSecond, second.ProcessedFrame.Pixels.ToArray());
+            Assert.Equal(expectedFirst, first.ProcessedFrame.Pixels.ToArray());
+            Assert.True(first.SourceFrame.Pixels.IsEmpty);
+            Assert.True(second.SourceFrame.Pixels.IsEmpty);
+        }
+        finally
+        {
+            pipeline.Release.Set();
+            try { worker.Dispose(); }
+            finally
+            {
+                first?.Dispose();
+                second?.Dispose();
+                pipeline.Entered.Dispose();
+                pipeline.Release.Dispose();
+            }
+        }
     }
 
     private sealed class Surface(EmulationVideoRenderer renderer) : IEmulationVideoSurface

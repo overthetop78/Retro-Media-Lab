@@ -1323,11 +1323,11 @@ internal sealed unsafe partial class PvrVulkanContext
     internal bool GetLastFrame(List<byte> data, ref int width, ref int height) =>
         ReadLastFrame(data, ref width, ref height, out _);
 
-    internal byte[]? ReadVideoFrame(out int width, out int height)
+    internal byte[]? ReadVideoFrame(out int width, out int height, Func<int, byte[]>? getDestination = null)
     {
         width = 0;
         height = 0;
-        ReadLastFrame(null, ref width, ref height, out byte[]? frame);
+        ReadLastFrame(null, ref width, ref height, out byte[]? frame, getDestination);
         return frame;
     }
 
@@ -1356,7 +1356,8 @@ internal sealed unsafe partial class PvrVulkanContext
         Api.CmdEndRenderPass(command);
     }
 
-    private bool ReadLastFrame(List<byte>? data, ref int width, ref int height, out byte[]? frame)
+    private bool ReadLastFrame(List<byte>? data, ref int width, ref int height, out byte[]? frame,
+        Func<int, byte[]>? getDestination = null)
     {
         frame = null;
         if (_lastFrameView.Handle == 0)
@@ -1430,8 +1431,10 @@ internal sealed unsafe partial class PvrVulkanContext
             if (data is null)
             {
                 int sourceStride = nativeRgb8 ? 3 : 4;
-                frame = GC.AllocateUninitializedArray<byte>(checked(width * height * 4));
-                for (int destination = 0; destination < frame.Length; destination += 4, pixels += sourceStride)
+                int byteCount = checked(width * height * sizeof(uint));
+                frame = getDestination?.Invoke(byteCount) ?? GC.AllocateUninitializedArray<byte>(byteCount);
+                ArgumentOutOfRangeException.ThrowIfLessThan(frame.Length, byteCount);
+                for (int destination = 0; destination < byteCount; destination += 4, pixels += sourceStride)
                 {
                     frame[destination] = pixels[2];
                     frame[destination + 1] = pixels[1];

@@ -83,7 +83,7 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
                         CommonCoreHostFunctions.MachineExecution.PublishOutputs(this, ref videoSequence,
                             static machine => machine._core.LatestVideoFrame,
                             static machine => machine._core.TryDequeueAudio(out var audio) ? audio : null,
-                            static (machine, video) => machine.VideoFrameReady?.Invoke(machine, video),
+                            static (machine, video) => machine.PublishVideoFrame(video),
                             publishAudio);
 
                         if (frameTimer is null)
@@ -153,7 +153,11 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
                 () => _audio.Dispose(),
                 DeleteSessionDirectory).ConfigureAwait(false);
         }
-        finally { _disposed = true; }
+        finally
+        {
+            ((IEmulationVideo)this).TrySetBorrowedFramePresenter(null);
+            _disposed = true;
+        }
     }
 
     private void DeleteSessionDirectory()

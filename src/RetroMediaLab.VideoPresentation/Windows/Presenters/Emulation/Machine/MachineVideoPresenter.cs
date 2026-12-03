@@ -432,6 +432,10 @@ internal sealed class MachineVideoPresenter : IDisposable
 
     private void ConnectSharedVideo(IEmulatedMachine machine)
     {
+        machine.Video.TrySetBorrowedFramePresenter(
+            (ReadOnlySpan<byte> pixels, int width, int height, int pitch, long sequence, TimeSpan timestamp) =>
+                TryPresentBorrowedFrame(machine, pixels, width, height, pitch, sequence, timestamp),
+            VideoFrameReady);
         machine.Video.TrySetD3D11FramePresenter(
             frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
                 (surface, metadata) => surface is VeldridVideoSurface d3d11 && d3d11.TryPresentD3D11(frame, metadata)),
@@ -448,9 +452,33 @@ internal sealed class MachineVideoPresenter : IDisposable
 
     private static void DisconnectSharedVideo(IEmulatedMachine machine)
     {
+        machine.Video.TrySetBorrowedFramePresenter(null);
         machine.Video.TrySetD3D11FramePresenter(null);
         machine.Video.TrySetOpenGlFramePresenter(null);
         machine.Video.TrySetVulkanFramePresenter(null);
+    }
+
+    private bool TryPresentBorrowedFrame(IEmulatedMachine machine, ReadOnlySpan<byte> pixels,
+        int width, int height, int pitch, long sequence, TimeSpan timestamp)
+    {
+        if (_disposed || !_presentationEnabled || !Monitor.TryEnter(_surfaceGate)) return false;
+        var metadata = new VideoFrame(ReadOnlyMemory<byte>.Empty, width, height, pitch,
+            EmulationPixelFormat.Xrgb8888, (float)width / height, sequence, timestamp);
+        try
+        {
+            if (_disposed || !_presentationEnabled || !ReferenceEquals(_machine, machine)
+                || _surface is not WpfVideoSurface { CanPresentBorrowed: true } wpf
+                || EmulationVideoProcessingConfigurationFunctions.DeinterlacingForDisplay(_videoProcessing)
+                    != EmulationDeinterlacingMode.Off
+                || FrameAspectRatio(metadata) != Volatile.Read(ref _layoutImageAspect))
+                return false;
+            PrepareHistory(Volatile.Read(ref _presentationGeneration));
+            if (!wpf.TryPresentBorrowed(pixels, metadata)) return false;
+        }
+        finally { Monitor.Exit(_surfaceGate); }
+        UpdateFrameRate(metadata);
+        NotifyFrameCompleted(metadata);
+        return true;
     }
 
     private bool CanPresentSharedFrame(IEmulatedMachine machine, EmulationVideoRenderer renderer)

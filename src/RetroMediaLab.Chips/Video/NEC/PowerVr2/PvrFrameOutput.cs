@@ -130,16 +130,19 @@ public sealed class PvrFrameOutput : IDisposable
         return true;
     }
 
-    public byte[]? ReadVideoFrame(out int width, out int height)
+    public byte[]? ReadVideoFrame(out int width, out int height) => ReadVideoFrame(out width, out height, null);
+
+    // The provider owns the array; only Width * Height * sizeof(uint) bytes are written.
+    public byte[]? ReadVideoFrame(out int width, out int height, Func<int, byte[]>? getDestination)
     {
         if (_initialized && PvrRenderer.Backend is PvrDx11Renderer renderer)
-            return renderer.ReadVideoFrame(out width, out height);
+            return renderer.ReadVideoFrame(out width, out height, getDestination);
         if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
         {
             var context = PvrVulkanContext.Instance;
             try
             {
-                return context.ReadVideoFrame(out width, out height);
+                return context.ReadVideoFrame(out width, out height, getDestination);
             }
             finally
             {

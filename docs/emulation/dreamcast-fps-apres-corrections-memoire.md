@@ -1457,3 +1457,16 @@ Skies of Arcadia PAL 50 Hz, Debug, SH-4/ARM7 dynarec, DSP désactivé, D3D11 WPF
 Moyennes des passages : A 52,89 FPS, B 53,31 FPS (+0,79 % observé). Cet écart est inférieur à la variation entre les références A1/A4 ; aucun gain de débit démontré. Les quatre captures PNG concordent : A341F58872EB0A94091A7C79FE06DFA3270CEAE2BA0F936F3BE8A216AA4F26C2. PCM commun : E3AE4C90161CC63EF6F23AB6E8FAB5F06CB1A2FDE0BB634A348F38D77BD20641. Cycles, images, VBlank et audio identiques. Les valeurs historiques du plan restent distinctes de ce protocole/état courant.
 
 Journaux run.log et images final.png : artifacts/dreamcast-memory-validation/vblank-producer-ab/{A1,B2,B3,A4}. Variantes conservées sous old/new ; empreintes des trois binaires communs dans common-binaries.json. Le thread est réutilisé entre générations et joint à la pause, comme vérifié par les tests ; le code du producteur ne crée plus de Task par trame.
+
+## Point 8.3 — WPF asynchrone propriétaire / emprunté
+
+Skies of Arcadia PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, D3D11 sans OIT, rendu synchrone et présentation WPF asynchrone. Même binaire, même état interactive-reference-stage4.state, 180 appels de chauffe puis 300 mesurés. Une seule paire prescrite, sans conclusion de gain de débit.
+
+| Chemin | FPS min / moyen / max | Octets alloués sur les 480 appels | Rappels empruntés acceptés |
+| --- | --- | ---: | ---: |
+| Propriétaire | 37,94 / 39,21 / 41,86 | 2 654 214 296 | 0 |
+| Emprunté | 36,95 / 39,03 / 42,34 | 2 120 111 408 | 479 |
+
+Économie de 534 102 888 octets (20,12 %). Les deux passages produisent 300 images/VBlank mesurés, 1 199 999 808 cycles et 264 704 trames audio par canal. PNG commun : 5534B51D75E220BB7B0D7605516A2EF8ACBE43C0749DC4DC1FF82E0D624FA287 ; PCM commun : E3AE4C90161CC63EF6F23AB6E8FAB5F06CB1A2FDE0BB634A348F38D77BD20641. Sources : artifacts/dreamcast-memory-validation/wpf-borrowed-ab/{owned,borrowed}/run.log et screenshots. Program.cs restauré après compilation, script temporaire supprimé. Ce banc consomme directement la surface ; la politique des abonnés Machine est vérifiée séparément dans le test de scanout existant.
+
+Validation complémentaire 8.3 : 10 tests WPF réussis, dont deux résultats empruntés simultanément conservés, offset/pitch paddé et changement de taille ; capture explicite clonée/figée relue après réutilisation. Le scanout D3D11 confirme les mêmes pixels en propriétaire/emprunté, le repli sur refus, le maintien du tableau privé réutilisé et son absence dans la trame publique. Le second abonné force le chemin propriétaire puis son retrait rétablit le rappel. Détails et journaux dans dreamcast-suivi-validation.md.

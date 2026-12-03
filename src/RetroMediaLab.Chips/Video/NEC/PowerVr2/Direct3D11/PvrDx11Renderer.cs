@@ -1232,7 +1232,7 @@ internal unsafe partial class PvrDx11Renderer
         return true;
     }
 
-    internal byte[]? ReadVideoFrame(out int width, out int height)
+    internal byte[]? ReadVideoFrame(out int width, out int height, Func<int, byte[]>? getDestination = null)
     {
         (width, height) = CaptureDimensions(0, 0);
         if (!FrameRenderedOnce || !TryMapFrame(width, height, out MappedSubresource mapped))
@@ -1241,7 +1241,9 @@ internal unsafe partial class PvrDx11Renderer
         try
         {
             int pitch = checked(width * sizeof(uint));
-            byte[] pixels = GC.AllocateUninitializedArray<byte>(checked(pitch * height));
+            int byteCount = checked(pitch * height);
+            byte[] pixels = getDestination?.Invoke(byteCount) ?? GC.AllocateUninitializedArray<byte>(byteCount);
+            ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, byteCount);
             for (int row = 0; row < height; row++)
             {
                 var source = new ReadOnlySpan<uint>((byte*)mapped.DataPointer + row * mapped.RowPitch, width);

@@ -1,5 +1,9 @@
 namespace RetroMediaLab.Emulation.Interfaces;
 
+/// <summary>Les pixels sont empruntés uniquement jusqu’au retour du rappel synchrone.</summary>
+public delegate bool BorrowedVideoFramePresenter(ReadOnlySpan<byte> pixels, int width, int height,
+    int pitch, long sequence, TimeSpan timestamp);
+
 public interface IEmulationVideo
 {
     VideoFrame? LatestFrame { get; }
@@ -8,6 +12,9 @@ public interface IEmulationVideo
     bool TrySetOpenGlFramePresenter(Func<OpenGlVideoFrame, bool>? presenter, Func<bool>? available = null) => false;
     // Accept only after queuing the ready wait and the ownership return that signals Released.
     bool TrySetVulkanFramePresenter(Func<VulkanVideoFrame, bool>? presenter, Func<bool>? available = null) => false;
+    // fallback is the caller-owned FrameReady subscription; any other subscriber requires owned pixels.
+    bool TrySetBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter,
+        EventHandler<VideoFrame>? fallback = null) => false;
     event EventHandler<VideoFrame>? FrameReady;
     IReadOnlyList<EmulationPeripheralScreen> PeripheralScreens => [];
     event EventHandler? PeripheralScreensChanged { add { } remove { } }

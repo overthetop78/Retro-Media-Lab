@@ -135,7 +135,39 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
         remove { if (_core is SegaEmuCore core) core.PeripheralScreensChanged -= value; }
     }
 
-    public event EventHandler<VideoFrame>? VideoFrameReady;
+    private readonly object _videoGate = new();
+    private EventHandler<VideoFrame>? _videoFrameReady;
+    private EventHandler<VideoFrame>? _borrowedFrameFallback;
+    private BorrowedVideoFramePresenter? _borrowedFramePresenter;
+    public event EventHandler<VideoFrame>? VideoFrameReady
+    {
+        add { lock (_videoGate) _videoFrameReady += value; }
+        remove { lock (_videoGate) _videoFrameReady -= value; }
+    }
+
+    private void PublishVideoFrame(VideoFrame frame)
+    {
+        EventHandler<VideoFrame>? handlers;
+        lock (_videoGate) handlers = _videoFrameReady;
+        handlers?.Invoke(this, frame);
+    }
+
+    private bool CanPresentBorrowedFrame()
+    {
+        lock (_videoGate)
+            return !_disposed && _borrowedFramePresenter is not null
+                && _borrowedFrameFallback is not null && _videoFrameReady == _borrowedFrameFallback;
+    }
+
+    private bool PresentBorrowedFrame(ReadOnlySpan<byte> pixels, int width, int height,
+        int pitch, long sequence, TimeSpan timestamp)
+    {
+        lock (_videoGate)
+        {
+            if (!CanPresentBorrowedFrame()) return false;
+            return _borrowedFramePresenter!(pixels, width, height, pitch, sequence, timestamp);
+        }
+    }
     public event EventHandler<AudioChunk>? AudioChunkReady;
     IReadOnlyList<EmulationMedia> IEmulationMedia.MountedMedia => _mountedCommonMedia.ToArray();
     async ValueTask IEmulationMedia.InsertAsync(EmulationMedia media, CancellationToken cancellationToken)
@@ -174,6 +206,24 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
         .Select(option => option with { CurrentValue = _currentOptions.GetValueOrDefault(option.Key, option.DefaultValue), Values = option.Values.ToArray(), RequiresRestart = option.RequiresRestart || _runtimePolicy?.RequiresOptionRestart(Configuration, option.Key) == true })
         .ToArray();
     VideoFrame? IEmulationVideo.LatestFrame => LatestVideoFrame;
+    bool IEmulationVideo.TrySetBorrowedFramePresenter(BorrowedVideoFramePresenter? presenter,
+        EventHandler<VideoFrame>? fallback)
+    {
+        if (Configuration.Model != ModelConstants.Dreamcast
+            || _core is not RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore managed)
+            return false;
+        if (presenter is not null && (fallback is null || fallback.GetInvocationList().Length != 1))
+            return false;
+        lock (_videoGate)
+        {
+            if (_disposed && presenter is not null) return false;
+            _borrowedFramePresenter = presenter;
+            _borrowedFrameFallback = presenter is null ? null : fallback;
+            managed.SetBorrowedFramePresenter(presenter is null ? null : PresentBorrowedFrame,
+                presenter is null ? null : CanPresentBorrowedFrame);
+        }
+        return true;
+    }
     bool IEmulationVideo.TrySetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available)
     {
         if (Configuration.Model != ModelConstants.Dreamcast
