@@ -24,7 +24,34 @@ internal static unsafe partial class MapleInterface
     internal static int SchedulerId => _schedulerId;
 
     internal static bool DdtPendingReset;
-    internal static readonly List<(uint Address, uint[] Payload)> DmaOut = new();
+    internal static readonly List<(uint Address, int Start, int Count)> DmaOut = new();
+    private static uint[] _replyWords = [];
+    private static int _replyWordCount;
+
+    internal static void ClearDmaReplies()
+    {
+        DmaOut.Clear();
+        _replyWordCount = 0;
+    }
+
+    internal static Span<uint> ReserveDmaReply(uint address, int count)
+    {
+        if ((uint)count > DmaOutputWordCount)
+            throw new System.IO.InvalidDataException("Maple DMA reply length");
+        int start = _replyWordCount;
+        int end = checked(start + count);
+        if (end > _replyWords.Length)
+        {
+            int growth = _replyWords.Length <= Array.MaxLength / 2 ? _replyWords.Length * 2 : Array.MaxLength;
+            Array.Resize(ref _replyWords, Math.Max(end, Math.Max(DmaOutputWordCount, growth)));
+        }
+        DmaOut.Add((address, start, count));
+        _replyWordCount = end;
+        return _replyWords.AsSpan(start, count);
+    }
+
+    internal static ReadOnlySpan<uint> GetDmaReply(int start, int count) =>
+        _replyWords.AsSpan(start, count);
     internal static bool SdckbOccupied;
 
     internal static partial void VBlank()
@@ -180,7 +207,7 @@ internal static unsafe partial class MapleInterface
                     {
                         Trace.TraceWarning($"MAPLE ERROR : INVALID SB_MDSTAR value 0x{address:X}");
                         SB_MDST = 0;
-                        DmaOut.Clear();
+                        ClearDmaReplies();
                         return;
                     }
                     uint rawHeader = data != null ? data[0] : Sh4DreamcastRuntime.AddressSpace.Read32WithoutMmu(address + 8);
@@ -221,20 +248,21 @@ internal static unsafe partial class MapleInterface
                         {
                             HollyInterruptController.RaiseInterrupt(MapleOverrun);
                             SB_MDST = 0;
-                            DmaOut.Clear();
+                            ClearDmaReplies();
                             return;
                         }
 #endif
                         if (swapMsb)
                             for (uint i = 0; i < outputLength / 4; i++)
                                 output[i] = BinaryPrimitives.ReverseEndianness(output[i]);
-                        DmaOut.Add((header2, new ReadOnlySpan<uint>(output, (int)(outputLength / 4)).ToArray()));
+                        int wordCount = checked((int)(outputLength / sizeof(uint)));
+                        new ReadOnlySpan<uint>(output, wordCount).CopyTo(ReserveDmaReply(header2, wordCount));
                     }
                     else
                     {
                         if (port != 5 && command != 1)
                             Trace.TraceInformation($"MAPLE: Unknown device bus {bus} port {port} cmd {command} reci {recipient}");
-                        DmaOut.Add((header2, [uint.MaxValue]));
+                        ReserveDmaReply(header2, 1)[0] = uint.MaxValue;
                     }
 
                     address += (2 + payloadLength) * sizeof(uint);
@@ -287,15 +315,24 @@ internal static unsafe partial class MapleInterface
     {
         if ((SB_MDEN & 1) != 0)
         {
-            foreach (var (address, payload) in DmaOut)
+            foreach (var (address, start, count) in DmaOut)
             {
-                uint size = (uint)payload.Length * sizeof(uint);
-                if (address == 0 || (address >> 26) != 3 || size > 0x10000000u - address
-                    || Sh4DreamcastRuntime.AddressSpace.GetMemoryPointer(address, 1) == null)
+                if (address == 0)
                 {
                     HollyInterruptController.RaiseInterrupt(MapleOverrun);
                     continue;
                 }
+                if (count == 0)
+                    continue;
+                uint size = (uint)count * sizeof(uint);
+                if ((address >> 26) != 3 || size > 0x10000000u - address
+                    || Sh4DreamcastRuntime.AddressSpace.GetMemoryPointer(address, 1) == null
+                    || Sh4DreamcastRuntime.AddressSpace.GetMemoryPointer(address + size - 1, 1) == null)
+                {
+                    HollyInterruptController.RaiseInterrupt(MapleOverrun);
+                    continue;
+                }
+                ReadOnlySpan<uint> payload = GetDmaReply(start, count);
                 fixed (uint* data = payload)
                     Sh4DreamcastRuntime.AddressSpace.WriteBlockWithoutMmu(address, data, size);
             }
@@ -307,7 +344,7 @@ internal static unsafe partial class MapleInterface
             Trace.TraceInformation("WARNING: MAPLE DMA ABORT");
             SB_MDST = 0;
         }
-        DmaOut.Clear();
+        ClearDmaReplies();
         return 0;
     }
 
@@ -342,7 +379,7 @@ internal static unsafe partial class MapleInterface
         SB_MSHTCL = 0;
         SB_MDAPRO = 0x00007f00;
         SB_MMSEL = 1;
-        DmaOut.Clear();
+        ClearDmaReplies();
         _reconnectTime = 0;
     }
 

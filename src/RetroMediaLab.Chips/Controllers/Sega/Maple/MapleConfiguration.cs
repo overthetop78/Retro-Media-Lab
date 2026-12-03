@@ -319,11 +319,11 @@ internal static partial class MapleConfiguration
         writer.Write(MapleInterface.DdtPendingReset);
         writer.Write(MapleInterface.SdckbOccupied);
         writer.Write((uint)MapleInterface.DmaOut.Count);
-        foreach (var (address, payload) in MapleInterface.DmaOut)
+        foreach (var (address, start, count) in MapleInterface.DmaOut)
         {
             writer.Write(address);
-            writer.Write((uint)payload.Length);
-            foreach (uint value in payload)
+            writer.Write((uint)count);
+            foreach (uint value in MapleInterface.GetDmaReply(start, count))
                 writer.Write(value);
         }
         for (int bus = 0; bus < MapleDevices.PortCount; bus++)
@@ -349,15 +349,17 @@ internal static partial class MapleConfiguration
         MapleInterface.DdtPendingReset = reader.ReadBoolean();
         if (version >= 842)
             MapleInterface.SdckbOccupied = reader.ReadBoolean();
-        MapleInterface.DmaOut.Clear();
+        MapleInterface.ClearDmaReplies();
         if (version >= 818)
         {
             uint size = reader.ReadUInt32();
             for (uint i = 0; i < size; i++)
             {
                 uint address = reader.ReadUInt32();
-                uint[] words = new uint[reader.ReadUInt32()];
-                MapleInterface.DmaOut.Add((address, words));
+                uint wordCount = reader.ReadUInt32();
+                if (wordCount > MapleInterface.DmaOutputWordCount)
+                    throw new InvalidDataException("Maple DMA reply length");
+                Span<uint> words = MapleInterface.ReserveDmaReply(address, (int)wordCount);
                 for (int word = 0; word < words.Length; word++)
                     words[word] = reader.ReadUInt32();
             }
