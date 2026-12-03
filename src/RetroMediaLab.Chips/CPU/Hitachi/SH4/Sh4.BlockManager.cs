@@ -284,8 +284,16 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
         ProtectedBlocks = 0;
         UnprotectedBlocks = 0;
 
-        SetRamProtection(0, addressSpace.RamSize, readOnly: false);
-        Array.Clear(_lockedCodePages);
+        int first = Array.IndexOf(_lockedCodePages, true);
+        while (first >= 0)
+        {
+            int end = first + 1;
+            while (end < _lockedCodePages.Length && _lockedCodePages[end])
+                end++;
+            SetRamProtection((uint)first * PageSize, (uint)(end - first) * PageSize, readOnly: false);
+            Array.Clear(_lockedCodePages, first, end - first);
+            first = Array.IndexOf(_lockedCodePages, true, end);
+        }
     }
 
     public void LockPage(uint address, uint size)

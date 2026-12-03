@@ -653,3 +653,16 @@ Contrôle Skies avec la seule ancienne version de Sh4AddressSpace.cs : même ima
 QACR : le chemin sans MMU sélectionnait toujours la traduction de la banque zéro et choisissait son handler rapide en ignorant QACR1. Les deux traductions sont désormais mises à jour ; les zones différentes prennent le handler générique existant, les zones identiques conservent leurs chemins natifs spécialisés. Le test natif envoie la banque 1 à un handler de zone 5 puis la banque 0 en RAM, sans mélange des données. Le premier essai de ce test n'avait pas installé le mapping RAM de lecture ; son initialisation est corrigée, sans modifier la valeur attendue.
 
 Les buffers GD-ROM restent sous fixed jusqu'au retour de WriteBlockWithoutMmu, et WriteStoreQueueWithoutMmu maintient son span fixé pendant la copie. Le fichier Plan45Temporary.cs utilisant le BIOS synthétique du helper est supprimé et sa DLL reconstruite (plan-4.5-test-cleanup-build.log, zéro erreur). Aucun changement de cycles, d'interruption ou de largeur de registre Holly ; aucune expérimentation de performance ajoutée.
+
+## Point 4.6 — Reset des protections RAM
+
+- [x] Réaliser le reset par suites de pages verrouillées.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.BlockManager.cs : parcourir les suites de bits vrais, appeler SetRamProtection pour chaque suite et effacer ses bits seulement après le retour réussi ; conserver RamWriteAccess et la voie POSIX.
+  - [x] Créer temporairement DreamcastBootTests.Plan46Temporary.cs : VirtualQuery sur les quatre miroirs Windows, cas aucun/un/contigus/disjoints/toute RAM, déprotection après écriture et second reset ; injecter un échec VirtualProtect à adresse nulle avec notification levant une exception avant DebugBreak, restaurer les champs dans finally, puis vérifier un reset réussi.
+  - [x] Supprimer le fichier de test temporaire et reconstruire sa DLL après les contrôles ; inscrire les résultats dans ce suivi avant de cocher le point original.
+
+4.6 terminé : dix contrôles machine passent (plan-4.6-machine-tests.log), dont six scénarios VirtualQuery Windows x64 sur les quatre miroirs RAM : aucun bit, une page, deux pages contiguës, deux disjointes, toute la RAM et échec suivi de reprise. Les protections observées sont RO avant reset, RW après reset ou écriture préparée, et RW sur la page témoin ; le second reset vide reste correct. La RAM entièrement verrouillée est traitée comme une seule suite, donc un appel par miroir.
+
+Échec de protection : le test fait pointer temporairement le calcul de la première plage vers zéro, puis la notification fatale lève une exception contrôlée avant DebugBreak. Les champs et la notification sont restaurés dans finally. Le bit reste vrai après cet échec, la vraie page reste RO, puis le reset réussi déprotège les quatre miroirs et efface le bit. Aucun nouveau hook ni changement du traitement des erreurs de production. RamWriteAccess et la voie POSIX restent inchangés.
+
+Le test temporaire a été supprimé après utilisation du BIOS synthétique préexistant ; la DLL de tests est reconstruite sans erreur (plan-4.6-test-cleanup-build.log). Ce point réduit le travail du reset et ne revendique pas de gain de FPS en jeu.
