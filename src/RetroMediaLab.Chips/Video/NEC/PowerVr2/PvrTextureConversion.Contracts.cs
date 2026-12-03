@@ -76,9 +76,9 @@ internal sealed unsafe class PvrPixelBuffer<T> : IDisposable where T : unmanaged
 
     internal void SetMipmap(int level)
     {
-        uint offset = 0;
-        for (int i = 0; i < level; i++)
-            offset += 1u << (2 * i);
+        if ((uint)level > 10)
+            throw new ArgumentOutOfRangeException(nameof(level));
+        uint offset = (uint)(((1UL << (2 * level)) - 1) / 3);
         _currentMipmap = _currentLine = _currentPixel = _bufferStart + offset;
         _pixelsPerLine = 1u << level;
     }

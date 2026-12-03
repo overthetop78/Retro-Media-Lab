@@ -13,7 +13,10 @@ internal static unsafe partial class PvrTextureConversion
     internal static readonly uint[] PaletteHash256 = new uint[4];
     internal static readonly uint[] PaletteHash16 = new uint[64];
 
-    private static readonly uint[,,] Detwiddle = new uint[2, 11, 1024];
+    private const int CoordinateBits = 10;
+    private const int CoordinateCount = 1 << CoordinateBits;
+    private static readonly uint[] DetwiddleX = new uint[(CoordinateBits + 1) * CoordinateCount];
+    private static readonly uint[] DetwiddleY = new uint[(CoordinateBits + 1) * CoordinateCount];
 
     static PvrTextureConversion()
     {
@@ -23,8 +26,9 @@ internal static unsafe partial class PvrTextureConversion
             uint ySize = 1u << s;
             for (uint i = 0; i < xSize; i++)
             {
-                Detwiddle[0, s, i] = TwiddleSlow(i, 0, xSize, ySize);
-                Detwiddle[1, s, i] = TwiddleSlow(0, i, ySize, xSize);
+                int index = (s << CoordinateBits) + (int)i;
+                DetwiddleX[index] = TwiddleSlow(i, 0, xSize, ySize);
+                DetwiddleY[index] = TwiddleSlow(0, i, ySize, xSize);
             }
         }
     }
@@ -142,8 +146,6 @@ internal static unsafe partial class PvrTextureConversion
         int b = y + u * 110 / 64;
         return TPacker.Pack(Math.Clamp(r, 0, 255), Math.Clamp(g, 0, 255), Math.Clamp(b, 0, 255), 0xFF);
     }
-
-    private static uint Twop(uint x, uint y, int bcx, int bcy) => Detwiddle[0, bcy, x] + Detwiddle[1, bcx, y];
 
     private interface IConvert<T> where T : unmanaged
     {
@@ -321,18 +323,52 @@ internal static unsafe partial class PvrTextureConversion
         }
     }
 
+    private static void DecodeSmallMip<T, TConverter>(PvrPixelBuffer<T> destination,
+        byte* input, uint size, bool vectorQuantized)
+        where T : unmanaged where TConverter : IConvert<T>
+    {
+        byte* raw = stackalloc byte[8];
+        if (vectorQuantized)
+        {
+            raw = VqCodebook + *input * 8;
+        }
+        else
+        {
+            int bitsPerPixel = 64 / (int)(TConverter.Xpp * TConverter.Ypp);
+            int bytes = checked(((int)(size * size) * bitsPerPixel + 7) / 8);
+            new Span<byte>(raw, 8).Clear();
+            new ReadOnlySpan<byte>(input, bytes).CopyTo(new Span<byte>(raw, bytes));
+        }
+
+        using var tile = new PvrPixelBuffer<T>();
+        tile.Init(TConverter.Xpp, TConverter.Ypp);
+        TConverter.Convert(tile, raw);
+        for (uint row = 0; row < size; row++)
+            new ReadOnlySpan<T>(tile.Data(0, row), (int)size)
+                .CopyTo(new Span<T>(destination.Data(0, row), (int)size));
+    }
+
     private static void TextureTwiddle<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height)
         where T : unmanaged where TConverter : IConvert<T>
     {
+        if (width == height && width <= TConverter.Xpp && height <= TConverter.Ypp
+            && (width < TConverter.Xpp || height < TConverter.Ypp))
+        {
+            DecodeSmallMip<T, TConverter>(buffer, input, width, vectorQuantized: false);
+            return;
+        }
+
         buffer.Amove(0, 0);
-        uint divider = TConverter.Xpp * TConverter.Ypp;
-        int bcx = BitOperations.Log2(width);
-        int bcy = BitOperations.Log2(height);
+        int tileShift = BitOperations.TrailingZeroCount(TConverter.Xpp * TConverter.Ypp);
+        int xBase = BitOperations.Log2(height) << CoordinateBits;
+        int yBase = BitOperations.Log2(width) << CoordinateBits;
         for (uint y = 0; y < height; y += TConverter.Ypp)
         {
+            uint rowBits = DetwiddleY[yBase + (int)y];
             for (uint x = 0; x < width; x += TConverter.Xpp)
             {
-                byte* source = &input[(Twop(x, y, bcx, bcy) / divider) << 3];
+                uint tileIndex = (DetwiddleX[xBase + (int)x] + rowBits) >> tileShift;
+                byte* source = input + (tileIndex << 3);
                 TConverter.Convert(buffer, source);
                 buffer.RmoveX(TConverter.Xpp);
             }
@@ -343,15 +379,24 @@ internal static unsafe partial class PvrTextureConversion
     private static void TextureVq<T, TConverter>(PvrPixelBuffer<T> buffer, byte* input, uint width, uint height)
         where T : unmanaged where TConverter : IConvert<T>
     {
+        if (width == height && width <= TConverter.Xpp && height <= TConverter.Ypp
+            && (width < TConverter.Xpp || height < TConverter.Ypp))
+        {
+            DecodeSmallMip<T, TConverter>(buffer, input, width, vectorQuantized: true);
+            return;
+        }
+
         buffer.Amove(0, 0);
-        uint divider = TConverter.Xpp * TConverter.Ypp;
-        int bcx = BitOperations.Log2(width);
-        int bcy = BitOperations.Log2(height);
+        int tileShift = BitOperations.TrailingZeroCount(TConverter.Xpp * TConverter.Ypp);
+        int xBase = BitOperations.Log2(height) << CoordinateBits;
+        int yBase = BitOperations.Log2(width) << CoordinateBits;
         for (uint y = 0; y < height; y += TConverter.Ypp)
         {
+            uint rowBits = DetwiddleY[yBase + (int)y];
             for (uint x = 0; x < width; x += TConverter.Xpp)
             {
-                byte code = input[Twop(x, y, bcx, bcy) / divider];
+                uint tileIndex = (DetwiddleX[xBase + (int)x] + rowBits) >> tileShift;
+                byte code = input[tileIndex];
                 TConverter.Convert(buffer, &VqCodebook[code * 8]);
                 buffer.RmoveX(TConverter.Xpp);
             }

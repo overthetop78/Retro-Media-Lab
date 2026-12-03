@@ -511,7 +511,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                         if (i == 0)
                         {
                             using var levelZero = new PvrPixelBuffer<uint>();
-                            levelZero.Init(2, 2, false);
+                            levelZero.Init(2, 2);
                             if (Tcw.PixelFmt == (uint)PixelFormat.PixelYUV)
                                 address = StartAddress + PvrTextureCache.VqMipPoint[1];
                             convert32(levelZero, vram + address, 2, 2);
@@ -584,7 +584,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
                         if (i == 0)
                         {
                             using var levelZero = new PvrPixelBuffer<ushort>();
-                            levelZero.Init(2, 2, false);
+                            levelZero.Init(2, 2);
                             convert16(levelZero, vram + address, 2, 2);
                             *pixels16.Data() = *levelZero.Data(1, 1);
                             continue;

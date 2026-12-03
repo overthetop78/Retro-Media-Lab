@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Numerics;
+using System.Reflection;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
@@ -12,6 +14,155 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    public static IEnumerable<object[]> PaletteMipCases =>
+        from pal4 in new[] { false, true }
+        from vq in new[] { false, true }
+        from dimensions in new (uint Width, uint Height)[] { (1, 1), (2, 2), (4, 4), (8, 8), (8, 1024), (1024, 8) }
+        select new object[] { pal4, vq, dimensions.Width, dimensions.Height };
+
+    [Theory]
+    [MemberData(nameof(PaletteMipCases))]
+    public unsafe void PaletteMipTilesMatchMortonOracleAndPreserveSentinels(bool pal4, bool vq,
+        uint width, uint height)
+    {
+        uint[] previous16 = PvrTextureConversion.Palette16Ram.ToArray();
+        uint[] previous32 = PvrTextureConversion.Palette32Ram.ToArray();
+        uint oldIndex = PvrTextureConversion.PaletteIndex;
+        byte* oldCodebook = PvrTextureConversion.VqCodebook;
+        try
+        {
+            for (int i = 0; i < 256; i++)
+            {
+                PvrTextureConversion.Palette16Ram[i] = (uint)(0x1000 + i);
+                PvrTextureConversion.Palette32Ram[i] = 0xFF000000u | (uint)(i * 0x010101);
+            }
+            PvrTextureConversion.PaletteIndex = 0;
+            uint tileWidth = pal4 ? 4u : 2u, tileHeight = 4;
+            int length = vq ? (int)((width * height + tileWidth * tileHeight - 1) / (tileWidth * tileHeight))
+                : (int)((width * height * (pal4 ? 4u : 8u) + 7) / 8);
+            byte[] input = new byte[length], dictionary = new byte[2048];
+            for (int i = 0; i < length; i++)
+                input[i] = vq ? (i % 2 == 0 ? (byte)0 : (byte)255)
+                    : pal4 ? (byte)(((i * 3 + 1) & 15) | (((i * 5 + 10) & 15) << 4)) : (byte)(i * 17 + 3);
+            for (int i = 0; i < 8; i++)
+            {
+                dictionary[i] = pal4 ? (byte)((2 * i) | ((2 * i + 1) << 4)) : (byte)(i * 41 + 1);
+                dictionary[255 * 8 + i] = pal4 ? (byte)((15 - 2 * i) | ((14 - 2 * i) << 4))
+                    : (byte)(255 - i * 23);
+            }
+            var oracle = typeof(PvrTextureConversion).GetMethod("TwiddleSlow", BindingFlags.NonPublic | BindingFlags.Static)!
+                .CreateDelegate<Func<uint, uint, uint, uint, uint>>();
+            var format = PvrTextureConversion.Formats[(int)(pal4 ? PixelFormat.PixelPal4 : PixelFormat.PixelPal8)];
+            fixed (byte* bytes = input)
+            fixed (byte* book = dictionary)
+            {
+                PvrTextureConversion.VqCodebook = book;
+                VerifyPaletteTile(vq ? format.Vq32! : format.Tw32!, bytes, input, dictionary,
+                    pal4, vq, width, height, oracle, i => PvrTextureConversion.Palette32Ram[i], 0xD00DFEEDu);
+                VerifyPaletteTile(vq ? format.Vq! : format.Tw!, bytes, input, dictionary,
+                    pal4, vq, width, height, oracle, i => (ushort)PvrTextureConversion.Palette16Ram[i], (ushort)0xA55A);
+            }
+        }
+        finally
+        {
+            previous16.CopyTo(PvrTextureConversion.Palette16Ram, 0);
+            previous32.CopyTo(PvrTextureConversion.Palette32Ram, 0);
+            PvrTextureConversion.PaletteIndex = oldIndex;
+            PvrTextureConversion.VqCodebook = oldCodebook;
+        }
+    }
+
+    private static unsafe void VerifyPaletteTile<T>(PvrTextureConverter<T> convert, byte* source,
+        byte[] input, byte[] dictionary, bool pal4, bool vq, uint width, uint height,
+        Func<uint, uint, uint, uint, uint> oracle, Func<int, T> color, T sentinel)
+        where T : unmanaged, IEquatable<T>
+    {
+        int level = Math.Max(1, BitOperations.Log2(width));
+        uint stride = 1u << level, offset = 0;
+        for (int i = 0; i < level; i++) offset += 1u << (2 * i);
+        uint required = offset + (height - 1) * stride + width;
+        uint allocationSide = 1, total = 1;
+        while (total <= required)
+        {
+            allocationSide *= 2;
+            total = (uint)((4UL * allocationSide * allocationSide - 1) / 3);
+        }
+        using var buffer = new PvrPixelBuffer<T>();
+        buffer.Init(allocationSide, allocationSide, true);
+        Span<T> all = new(buffer.Data(), (int)total);
+        all.Fill(sentinel);
+        T[] expected = new T[total];
+        Array.Fill(expected, sentinel);
+        buffer.SetMipmap(level);
+        convert(buffer, source, width, height);
+        uint tileWidth = pal4 ? 4u : 2u, tileHeight = 4;
+        var xs = (uint[])typeof(PvrTextureConversion).GetField("DetwiddleX", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        var ys = (uint[])typeof(PvrTextureConversion).GetField("DetwiddleY", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        for (uint y = 0; y < height; y++)
+        for (uint x = 0; x < width; x++)
+        {
+            uint morton = oracle(x, y, width, height);
+            Assert.Equal(morton, xs[(BitOperations.Log2(height) << 10) + (int)x]
+                + ys[(BitOperations.Log2(width) << 10) + (int)y]);
+            byte packed;
+            uint index;
+            if (vq)
+            {
+                uint tile = oracle(x / tileWidth * tileWidth, y / tileHeight * tileHeight, width, height)
+                    / (tileWidth * tileHeight);
+                uint within = oracle(x % tileWidth, y % tileHeight, tileWidth, tileHeight);
+                packed = dictionary[input[tile] * 8 + (pal4 ? within / 2 : within)];
+                index = pal4 ? (uint)(packed >> (int)((within & 1) * 4)) & 15 : packed;
+            }
+            else
+            {
+                packed = input[pal4 ? morton / 2 : morton];
+                index = pal4 ? (uint)(packed >> (int)((morton & 1) * 4)) & 15 : packed;
+            }
+            expected[offset + y * stride + x] = color((int)index);
+        }
+        Assert.True(all.SequenceEqual(expected), $"{typeof(T).Name} {width}x{height}, PAL{(pal4 ? 4 : 8)}, VQ={vq}");
+    }
+
+    [Fact]
+    public unsafe void MipmapOffsetsUseDestinationPixelsForAllElevenLevels()
+    {
+        VerifyMipmapOffsets(0xD00DFEEDu, value => (uint)value);
+        VerifyMipmapOffsets((ushort)0xA55A, value => (ushort)value);
+    }
+
+    private static unsafe void VerifyMipmapOffsets<T>(T sentinel, Func<int, T> value)
+        where T : unmanaged, IEquatable<T>
+    {
+        const uint total = 1398101;
+        using var buffer = new PvrPixelBuffer<T>();
+        buffer.Init(1024, 1024, true);
+        T* first = buffer.Data();
+        Span<T> all = new(first, (int)total);
+        all.Fill(sentinel);
+        T[] expected = new T[total];
+        Array.Fill(expected, sentinel);
+        uint offset = 0;
+        for (int level = 0; level <= 10; level++)
+        {
+            uint side = 1u << level;
+            buffer.SetMipmap(level);
+            Assert.Equal((nuint)(first + offset), (nuint)buffer.Data());
+            Assert.Equal((nuint)(first + offset + side * side - 1), (nuint)buffer.Data(side - 1, side - 1));
+            buffer.Prel(0, 0, value(level + 1));
+            buffer.Prel(side - 1, side - 1, value(level + 0x100));
+            expected[offset] = value(level + 1);
+            expected[offset + side * side - 1] = value(level + 0x100);
+            offset += side * side;
+        }
+        Assert.Equal(total, offset);
+        Assert.True(all.SequenceEqual(expected));
+        nuint last = (nuint)buffer.Data();
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetMipmap(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetMipmap(11));
+        Assert.Equal(last, (nuint)buffer.Data());
+    }
+
     private sealed unsafe class DecodedTexture(TSP tsp, TCW tcw) : PvrBaseTextureCacheData(tsp, tcw, 0)
     {
         internal uint[] Pixels = [];
