@@ -1329,6 +1329,17 @@ public sealed class DreamcastMemoryTests
             Assert.Equal(0x55443322u, readWindowsCe(0x0cfffffd));
             Assert.Equal(0x66554433u, readWindowsCe(0x0cfffffe));
             Assert.Equal(0x77665544u, readWindowsCe(0x0cffffff));
+            Assert.Equal(0x5544, memory.Read16(0x0cffffff));
+            Assert.Equal(0x66554433u, memory.Read<uint>(0x0cfffffe));
+            Assert.Equal(0x8877665544332211ul, memory.Read<ulong>(0x0cfffffc));
+            memory.Write(0x0cffffff, (ushort)0xa1b2);
+            Assert.Equal(0xb2, memory.Read8(0x0cffffff));
+            Assert.Equal(0xa1, memory.Read8(0x0d000000));
+            memory.Write(0x0cfffffe, 0x10203040u);
+            Assert.Equal(0x10203040u, memory.Read32(0x0cfffffe));
+            memory.Write(0x0cfffffc, 0x0123456789abcdeful);
+            Assert.Equal(0x0123456789abcdeful, memory.Read64(0x0cfffffc));
+            Assert.Equal(0x01234567u, memory.Read32(0x0d000000));
             uint source = mirroredSource ? mirror : contiguous;
             uint destination = mirroredSource ? contiguous : mirror;
             memory.Write32WithoutMmu(source, 0x12345678);
@@ -1342,6 +1353,39 @@ public sealed class DreamcastMemoryTests
             Assert.Equal(0xABCDEF01u, memory.Read32WithoutMmu(destination + 4));
             Assert.Equal(0x11223344u, memory.Read32WithoutMmu(destination - 4));
             Assert.Equal(0x55667788u, memory.Read32WithoutMmu(destination + 8));
+
+            var reads = new List<(int Width, uint Address)>();
+            var writes = new List<(int Width, uint Address, uint Value)>();
+            int handler = memory.RegisterHandler(
+                address => { reads.Add((1, address)); return 0x80; },
+                address => { reads.Add((2, address)); return 0x8001; },
+                address => { reads.Add((4, address)); return 0xDEADBEEF; },
+                (address, value) => writes.Add((1, address, value)),
+                (address, value) => writes.Add((2, address, value)),
+                (address, value) => writes.Add((4, address, value)));
+            memory.MapHandler(handler, 0x20, 0x20);
+            Assert.Equal((sbyte)-128, memory.Read<sbyte>(0x20000000));
+            Assert.Equal((short)-32767, memory.Read<short>(0x20000000));
+            Assert.Equal(0x8001, memory.Read16(0x20000000));
+            Assert.Equal(0xDEADBEEFDEADBEEFul, memory.Read64(0x20000000));
+            Assert.Equal(new[] { (1, 0x20000000u), (2, 0x20000000u), (2, 0x20000000u),
+                (4, 0x20000000u), (4, 0x20000004u) }, reads);
+            memory.Write8(0x20000000, 0x12);
+            memory.Write16(0x20000000, 0x3456);
+            memory.Write32(0x20000000, 0x789ABCDE);
+            memory.Write64(0x20000000, 0x0123456789ABCDEF);
+            Assert.Equal(new[] { (1, 0x20000000u, 0x12u), (2, 0x20000000u, 0x3456u),
+                (4, 0x20000000u, 0x789ABCDEu), (4, 0x20000000u, 0x89ABCDEFu),
+                (4, 0x20000004u, 0x01234567u) }, writes);
+            memory.MapBlock(memory.RamBuffer, 0x1F, 0x1F, ramSize - 1);
+            memory.Write32(0x1FFFFFFC, 0x11223344);
+            reads.Clear();
+            Assert.Equal(0xDEADBEEF11223344ul, memory.Read64(0x1FFFFFFC));
+            Assert.Equal(new[] { (4, 0x20000000u) }, reads);
+            writes.Clear();
+            memory.Write64(0x1FFFFFFC, 0x55667788AABBCCDD);
+            Assert.Equal(0xAABBCCDDu, memory.Read32(0x1FFFFFFC));
+            Assert.Equal(new[] { (4, 0x20000000u, 0x55667788u) }, writes);
         }
         finally
         {

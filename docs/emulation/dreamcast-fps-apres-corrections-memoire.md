@@ -1112,3 +1112,45 @@ Moyennes pondérées par la durée des deux passages de chaque variante :
 | Release | dynarec | 86.25 | 90.87 | 5.36 % |
 
 Chaque passage retrouve 96 appels, 96 VBlank, 96 images CPU, 384 000 064 cycles SH-4 et 84 480 trames audio. Les empreintes PCM et PNG concordent dans chaque groupe. Deux empreintes Chips distinctes sont présentes ; aucune autre différence d'identité n'a été relevée. Les fluctuations entre passages empêchent de conclure à un gain ou à une régression confirmés sur ce lot. Les captures sont dans artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/images et les journaux dans son dossier logs. La première tentative A/A involontaire a été invalidée et n'est pas conservée comme référence de performances.
+
+## Point 4.4 — coût du contrôle de frontière (Sonic / Chaos 0)
+
+PAL 50 Hz, SH-4 interpréteur, ARM7 dynarec, DSP désactivé, D3D11/WPF synchrone. A : seul Sh4AddressSpace.cs revient à b895c91f6 ; B : contrôles de frontière courants. Tous les autres fichiers sont identiques. Chaque passage recharge la même sauvegarde, restaure le même cache applicatif, chauffe 120 appels et mesure 96 appels en quatre fenêtres de 24. Ces relevés servent à mesurer le coût de la correction, pas à revendiquer un gain global. La référence Skies reste à rétablir.
+
+| Scène | Build | Passage | FPS min / moyen / max | Images | Cycles SH-4 | PCM SHA256 | PNG SHA256 |
+|---|---|---|---|---:|---:|---|---|
+| Sonic / Chaos 0 | Debug | A1 | 9.85 / 10.25 / 10.68 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+| Sonic / Chaos 0 | Debug | B1 | 9.31 / 9.57 / 9.84 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+| Sonic / Chaos 0 | Debug | B2 | 10.00 / 10.36 / 10.81 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+| Sonic / Chaos 0 | Debug | A2 | 9.62 / 9.98 / 10.59 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+| Sonic / Chaos 0 | DebugOptimized | A1 | 71.49 / 80.10 / 87.93 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+| Sonic / Chaos 0 | DebugOptimized | B1 | 71.23 / 78.57 / 90.71 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+| Sonic / Chaos 0 | DebugOptimized | B2 | 75.21 / 83.24 / 90.56 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+| Sonic / Chaos 0 | DebugOptimized | A2 | 74.24 / 80.53 / 85.61 | 96 | 384000064 | CEFCDC484705B6B5502E0F3AE84591EB621792F661083451203D7D7B75DCF314 | 6BD5A93890892F72C70EFC99D34BB66E10D38B5D56542D2A2025DA723ED3CF21 |
+
+| Build | Ancien A : min / moyen / max | Nouveau B : min / moyen / max | Écart des moyennes | Contrôle fonctionnel |
+|---|---|---|---:|---|
+| Debug | 9.62 / 10.12 / 10.68 | 9.31 / 9.95 / 10.81 | -1.66 % | Images, PCM, cycles concordants |
+| DebugOptimized | 71.49 / 80.31 / 87.93 | 71.23 / 80.84 / 90.71 | +0.65 % | Images, PCM, cycles concordants |
+
+## Point 4.4 — Skies / premier combat récupéré
+
+PAL 50 Hz, SH-4 interpréteur, ARM7 dynarec, DSP désactivé, D3D11/WPF synchrone. Même état interactive-reference-stage4.state pour tous les passages ; 120 appels de chauffe puis 96 mesurés en quatre fenêtres de 24. A : seul Sh4AddressSpace.cs de b895c91f6 ; B : code courant. Cache applicatif restauré avant chaque passage. La capture de préparation confirme un combat rendu sur le pont du navire.
+
+| Build | Passage | FPS min / moyen / max | PCM SHA256 | PNG SHA256 | Compteurs |
+|---|---|---|---|---|---|
+| Debug | A1 | 9.16 / 9.72 / 10.32 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=9.8814363,vblank/s=9.16/9.72/10.32 |
+| Debug | B1 | 8.90 / 9.85 / 10.78 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=9.743181700000001,vblank/s=8.90/9.85/10.78 |
+| Debug | B2 | 7.95 / 8.77 / 9.32 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=10.9433825,vblank/s=7.95/8.77/9.32 |
+| Debug | A2 | 8.19 / 8.82 / 9.80 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=10.8883343,vblank/s=8.19/8.82/9.80 |
+| DebugOptimized | A1 | 63.23 / 68.49 / 72.38 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=1.4016383000000001,vblank/s=63.23/68.49/72.38 |
+| DebugOptimized | B1 | 60.47 / 68.61 / 73.52 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=1.3991415999999999,vblank/s=60.47/68.61/73.52 |
+| DebugOptimized | B2 | 59.35 / 64.64 / 68.83 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=1.4852001,vblank/s=59.35/64.64/68.83 |
+| DebugOptimized | A2 | 53.88 / 61.61 / 65.99 | FE12212059ECAAA18C81EC9C41840C6C086DF4A1EF50A2E9B5A10CB19ACBAE9D | 0B491790DE370A71A0591AD85D18078745985F7B4E4A345DC1CCD45061D1DCBD | EMULATION,appels=96,vblank=96,cycles=383999616,cpu=96,gpu=0,secondes=1.5580935,vblank/s=53.88/61.61/65.99 |
+
+| Build | Ancien A : min / moyen / max | Nouveau B : min / moyen / max | Écart des moyennes |
+|---|---|---|---:|
+| Debug | 8.19 / 9.24 / 10.32 | 7.95 / 9.28 / 10.78 | 0.40 % |
+| DebugOptimized | 53.88 / 64.87 / 72.38 | 59.35 / 66.57 / 73.52 | 2.61 % |
+
+Les huit passages retrouvent le même PCM, la même capture finale et les mêmes compteurs : 96 appels, 96 VBlank, 96 images CPU et 383 999 616 cycles SH-4. Pour chaque build, seules les identités binaire et MVID de Chips varient entre A et B. Les résultats se recouvrent et la différence change selon les paires : aucun gain ou recul confirmé n'est annoncé. Les captures et les journaux sont conservés dans le dossier du jeu ; le script et les sources de comparaison temporaires ont été supprimés.

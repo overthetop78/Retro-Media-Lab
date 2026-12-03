@@ -106,10 +106,12 @@ internal sealed unsafe partial class Sh4AddressSpace
         nuint pointer = mapping & ~(nuint)HandlerMax;
         if (pointer != 0)
         {
-            int shift = (int)(mapping & HandlerMax);
-            address <<= shift;
-            address >>= shift;
-            return *(T*)(pointer + address);
+            uint mask = uint.MaxValue >> (int)(mapping & HandlerMax);
+            uint offset = address & mask;
+            uint remaining = (mask & 0x00ffffff) - (offset & 0x00ffffff);
+            if ((uint)sizeof(T) - 1 > remaining)
+                return ReadAcrossMemoryBoundary<T>(address);
+            return *(T*)(pointer + offset);
         }
 
         int id = (int)mapping;
@@ -140,11 +142,16 @@ internal sealed unsafe partial class Sh4AddressSpace
         nuint pointer = mapping & ~(nuint)HandlerMax;
         if (pointer != 0)
         {
-            int shift = (int)(mapping & HandlerMax);
-            address <<= shift;
-            address >>= shift;
-            PrepareManagedWrite(pointer + address, (uint)sizeof(T));
-            *(T*)(pointer + address) = value;
+            uint mask = uint.MaxValue >> (int)(mapping & HandlerMax);
+            uint offset = address & mask;
+            uint remaining = (mask & 0x00ffffff) - (offset & 0x00ffffff);
+            if ((uint)sizeof(T) - 1 > remaining)
+            {
+                WriteAcrossMemoryBoundary(address, value);
+                return;
+            }
+            PrepareManagedWrite(pointer + offset, (uint)sizeof(T));
+            *(T*)(pointer + offset) = value;
             return;
         }
 
@@ -173,6 +180,67 @@ internal sealed unsafe partial class Sh4AddressSpace
         }
     }
 
+    private T ReadAcrossMemoryBoundary<T>(uint address) where T : unmanaged
+    {
+        T value = default;
+        byte* output = (byte*)&value;
+        uint remaining = (uint)sizeof(T);
+        while (remaining != 0)
+        {
+            nuint pointer = GetBlockMapping(address, out uint contiguous);
+            uint count = Math.Min(remaining, contiguous);
+            if (pointer != 0)
+                Unsafe.CopyBlockUnaligned(output, (void*)pointer, count);
+            else if (count >= sizeof(uint))
+            {
+                count = sizeof(uint);
+                *(uint*)output = Read32(address);
+            }
+            else if (count >= sizeof(ushort))
+            {
+                count = sizeof(ushort);
+                *(ushort*)output = Read16(address);
+            }
+            else
+                *output = Read8(address);
+            output += count;
+            address = unchecked(address + count);
+            remaining -= count;
+        }
+        return value;
+    }
+
+    private void WriteAcrossMemoryBoundary<T>(uint address, T value) where T : unmanaged
+    {
+        byte* source = (byte*)&value;
+        uint remaining = (uint)sizeof(T);
+        while (remaining != 0)
+        {
+            nuint pointer = GetBlockMapping(address, out uint contiguous);
+            uint count = Math.Min(remaining, contiguous);
+            if (pointer != 0)
+            {
+                PrepareManagedWrite(pointer, count);
+                Unsafe.CopyBlockUnaligned((void*)pointer, source, count);
+            }
+            else if (count >= sizeof(uint))
+            {
+                count = sizeof(uint);
+                Write32(address, *(uint*)source);
+            }
+            else if (count >= sizeof(ushort))
+            {
+                count = sizeof(ushort);
+                Write16(address, *(ushort*)source);
+            }
+            else
+                Write8(address, *source);
+            source += count;
+            address = unchecked(address + count);
+            remaining -= count;
+        }
+    }
+
     private static void PrepareManagedWrite(nuint address, uint size)
     {
         if (!OperatingSystem.IsWindows())
@@ -198,7 +266,10 @@ internal sealed unsafe partial class Sh4AddressSpace
         if (pointer == 0)
             return ReadHandlers16[(int)mapping]!(address);
 
-        uint offset = address & (uint.MaxValue >> (int)(mapping & HandlerMax));
+        uint mask = uint.MaxValue >> (int)(mapping & HandlerMax);
+        uint offset = address & mask;
+        if ((offset & 0x00ffffff) == (mask & 0x00ffffff))
+            return ReadAcrossMemoryBoundary<ushort>(address);
         return *(ushort*)(pointer + offset);
     }
     internal uint Read32(uint address) => Read<uint>(address);

@@ -587,3 +587,50 @@ Les dix cas machine passent dans plan-4.3-final-machine-tests.log : P0/P3, TEA/P
 4.3, dernier contrôle : le test autonome des quatre mappings 1 Kio couvre désormais RO/clean, RW/dirty, RW/clean et RO/dirty, avec fetch/lecture/écriture et non-publication en case native 4 Kio (plan-4.3-one-kib-attributes-tests.log). Le test temporaire d'exécution de la seconde sous-page a été supprimé et la DLL de tests reconstruite sans erreur (plan-4.3-test-cleanup-build.log). Les droits, multi-hit, ASID, TEA/PTEH/EXPEVT et les mappings P3 ont leurs preuves précédentes. Aucun support x86 supplémentaire n'a été ajouté.
 
 La référence wince-warning-pal.state (27 522 463 octets) est conservée à côté de mmu-chains.state, sans écrasement de celle-ci ; journal plan-4.3-wince-save.log. Ce nouvel état est un écran actif de Windows CE/Sega Rally 2, pas une course. Il permet de poursuivre sans rejouer le démarrage bloqué anciennement.
+
+## Point 4.4 — Frontières des accès directs
+
+- [x] Modifier Sh4AddressSpace.cs et DreamcastMemoryTests.cs : accès rapide limité au minimum de la vue de 16 Mio et du masque du mapping ; chemin par portions contiguës uniquement lorsqu'un accès commencé en mémoire ordinaire franchit cette limite. Préparation de chaque plage écrite ; branche MMIO d'origine inchangée.
+- [x] Compléter le test de miroirs existant : lectures/écritures 16, 32 et 64 bits, extension de signe des lectures, largeurs MMIO 8/16/32 et ordre des deux transactions 32 bits pour 64 bits, puis passage mémoire ordinaire vers handler. Les deux cas passent (plan-4.4-boundaries-tests.log).
+- [x] Mesurer les deux variantes sur les scènes de référence : créer uniquement les sources MSBuild et binaires temporaires de comparaison dans references, ajouter chaque résultat au relevé existant, puis supprimer ces fichiers temporaires et rétablir les DLL du code courant dans finally.
+
+La frontière de chaque mapping est une puissance de deux : mask & 0x00ffffff permet de calculer sa distance à la fin de vue sans consulter MemoryInformation une deuxième fois sur le chemin courant. Aucun dispatch 8/32 spécialisé supplémentaire n'est ajouté sans profil prouvant un appelant chaud.
+
+- [x] 4.4 — Préparer une référence Skies exploitable avant les mesures.
+  - [x] Créer session/sega/dreamcast/skies-of-arcadia/inputs/recover-reference.json dans le banc : pressions Start/A depuis la sauvegarde PAL conservée ; sauvegarder la progression dans states/recovered-reference-candidate.state et sa capture dans screenshots, sans écraser les états antérieurs.
+  - [x] Après contrôle de l'image, utiliser uniquement une scène rendue pour la comparaison ; un écran noir ne constitue pas une référence de performances valide.
+
+Les anciennes captures video-reference-candidate sont grises et le contrôle actuel de pal-title-candidate donne un écran noir. Ces états ne sont pas assimilés au combat historique supprimé ; aucun chiffre issu de cette préparation n'est ajouté au tableau de gains.
+  - [x] Modifier le relevé SH4_STATE existant de artifacts/emulation-cadence/Program.cs pour inclure VBR et INTEVT : la référence récupérée reste noire à PC=8C00FA00, SPC=8C2E23D8 et EXPEVT=20 ; identifier le vecteur réellement exécuté avant de modifier le cœur ou d'utiliser cet état comme référence.
+  - [x] Créer une nouvelle référence froide PAL de Skies dans states/cold-current-pal.state avec le BIOS réel et les entrées conservées, pour distinguer l'état ancien bloqué dans le vecteur d'interruption (VBR=8C00F400, INTEVT=320) d'une anomalie du code courant ; conserver le résultat et sa capture sans contourner l'interruption.
+
+4.4, références : Sonic/Chaos 0 est confirmé visuellement en PAL 50 Hz. Pour Skies, le démarrage froid progresse bien jusqu'aux logos Sega/Overworks, puis les références continuées donnent encore une image noire sous D3D11 et Vulkan. Le PC à l'entrée d'un vecteur d'interruption en fin de RunFrame ne prouve pas à lui seul un blocage CPU ; aucun masquage d'IRQ ou autre contournement n'a été appliqué. La comparaison Sonic peut être effectuée indépendamment ; la validation complète 4.4 reste ouverte pour Skies.
+
+- [x] 4.4 — Mesurer Sonic avant/après dans les deux builds, sans changer les autres composants.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-4.4-cadence.ps1 et references/plan-4.4-comparison : compiler uniquement Sh4AddressSpace.cs du commit b895c91f6 comme variante A, garder le code courant comme B ; exécuter A/B/B/A en Debug puis DebugOptimized, sur Chaos 0, 120 appels de chauffe et 96 mesurés. Inscrire chaque relevé dans dreamcast-fps-apres-corrections-memoire.md, vérifier images/PCM/cycles et conserver logs/captures.
+  - [x] Supprimer le script et les sources de comparaison temporaires après les essais, restaurer le cache initial et reconstruire les DLL courantes dans finally ; ne pas conclure à un gain si la différence reste dans la dispersion.
+
+4.4, Sonic : huit passages A/B/B/A terminés et inscrits progressivement dans dreamcast-fps-apres-corrections-memoire.md. Moyennes pondérées : Debug 10,12 → 9,95 FPS (-1,66 %), DebugOptimized 80,31 → 80,84 (+0,65 %). Images, PCM et cycles concordent dans les huit passages ; chaque build contient deux empreintes Chips distinctes et aucune autre différence d'identité. Le signe varie selon les paires et l'écart reste dans la dispersion : aucun gain ou recul confirmé n'est annoncé. Les deux DLL courantes ont été reconstruites ; script et sources de comparaison temporaires supprimés, cache restauré.
+
+- [x] 4.4 — Contrôle limité de la référence Skies noire.
+  - [x] Compiler temporairement Sh4AddressSpace.cs de b895c91f6 en DebugOptimized, rejouer la référence Skies noire et comparer l'image/PCM au code courant ; restaurer les DLL courantes et supprimer sources/targets temporaires dans finally. Ce contrôle doit déterminer si les bornes du 4.4 causent l'anomalie, avant toute modification d'un autre composant.
+
+Contrôle Skies avec la seule ancienne version de Sh4AddressSpace.cs : même image noire EEBCD5F3… et même PCM/cycles sur la sauvegarde cold-current-pal-later.state (plan-4.4-baseline-state.log). Le correctif de frontière n'est donc pas la cause de cette image. Les DLL courantes sont restaurées et le répertoire temporaire a été supprimé.
+
+- [x] 4.4 — Contrôle des moteurs sur la référence Skies, sans modification de production.
+  - [x] Rejouer cold-current-pal-later.state avec SH-4 interpréteur et ARM7 dynarec, puis inspecter la capture ; si nécessaire contrôler ARM7 interpréteur. Consigner le résultat afin de localiser l'écart avant tout correctif du cœur.
+
+- [x] 4.4 — Terminer la progression Skies vers une scène jouable.
+  - [x] Créer states/interactive-reference-stage4.state avec 6 000 appels depuis stage3, en conservant les pressions A dans inputs/recover-dialogues-long.json ; conserver le journal et la capture et vérifier la scène avant les mesures.
+
+4.4, progression Skies : les contrôles interpréteur et dynarec de cold-current-pal-later.state montrent le globe après 120 appels supplémentaires. Les images noires précédentes correspondent donc à une transition observée, sans preuve de blocage. Aucun correctif CPU, ARM7, IRQ ou GPU ajouté pour cette préparation. Les états stage1 à stage3 conservent la progression de la cinématique (navire et lune) ; ils ne sont pas déclarés scènes jouables. Le diagnostic VBR/INTEVT est terminé et conservé dans le banc.
+
+- [x] 4.4 — Mesurer le premier combat Skies récupéré.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-4.4-skies.ps1 et references/plan-4.4-skies : comparer uniquement Sh4AddressSpace.cs de b895c91f6 au code courant en A/B/B/A, Debug puis DebugOptimized, 120 appels de chauffe et 96 mesurés ; publier chaque résultat dans le relevé existant.
+  - [x] Supprimer le script et les sources temporaires, restaurer le cache et les DLL courantes dans finally ; comparer les empreintes des images, du PCM et les cycles avant de valider 4.4.
+
+4.4, référence jouable : interactive-reference-stage4.state est sauvegardé après progression continue et pressions A conservées. La capture montre le premier combat sur le pont du navire, avec Aika et la commande Attack. Le comparatif utilise cet état sans entrées supplémentaires ; les images de cinématique antérieures ne sont pas substituées à une scène jouable.
+
+4.4, banc Skies : la première invocation MSBuild incluait deux fois Sh4AddressSpace.cs ; le remplacement de Compile est corrigé par son nom de fichier. La tentative suivante utilisait deux DLL identiques à cause du cache incrémental : le contrôle les a rejetées avant toute mesure. Les essais retenus reconstruisent explicitement les deux variantes. Sur A1/B1 Debug, seules les empreintes binaire/MVID de Chips diffèrent ; même état, même cache, même PCM, même image, mêmes 383 999 616 cycles pour 96 VBlank. Aucune modification du cœur supplémentaire pour résoudre ces erreurs de banc.
+
+4.4 terminé : les deux cas de frontières passent ; les huit passages Sonic et les huit passages Skies ont des images/PCM/cycles identiques pour chaque scène. Skies : Debug 9,24 → 9,28 FPS, DebugOptimized 64,87 → 66,57 FPS, écarts non démontrés au-delà de la dispersion. La source et les DLL courantes sont reconstruites dans les deux builds après suppression des sources/targets/scripts temporaires (plan-4.4-Debug-cleanup-rebuild.log et plan-4.4-DebugOptimized-cleanup-rebuild.log). Aucun fallback interpréteur ajouté, aucune spécialisation 8/32 sans profil, aucune modification d'un autre composant pendant ce point.
