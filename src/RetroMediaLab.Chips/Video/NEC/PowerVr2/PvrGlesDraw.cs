@@ -687,6 +687,207 @@ internal unsafe partial class PvrOpenGlRenderer
     }
 
     private PvrGlFramebuffer? _captureFramebuffer;
+    private uint _capturePixelFormat;
+    private sealed class PackReadbackSlot
+    {
+        internal uint Buffer;
+        internal int Capacity, Width, Height;
+        internal uint Format;
+        internal nint Fence;
+        internal long Sequence;
+        internal TimeSpan Timestamp;
+    }
+    private readonly PackReadbackSlot[] _packReadbacks = [new(), new()];
+    private int _packReadbackHead, _packReadbackCount;
+    private bool? _supportsPackReadback;
+    private sealed record CpuReadback(byte[] Pixels, int Width, int Height, long Sequence, TimeSpan Timestamp);
+    private readonly Queue<CpuReadback> _packOverflow = new();
+    private bool _packSynchronousFallback;
+
+    internal bool SupportsQueuedReadback => _supportsPackReadback ??= PvrGl.SupportsPackReadback();
+
+    internal void EnqueueFrameReadback(long sequence, TimeSpan timestamp)
+    {
+        if (!SupportsQueuedReadback)
+            return;
+        if (_packSynchronousFallback || _packReadbackCount == _packReadbacks.Length)
+        {
+            // A finite asynchronous ring cannot accept another image while every slot is busy.
+            // Preserve it through the existing synchronous path, behind all older GPU requests.
+            if (!_packSynchronousFallback)
+                PvrRuntime.Log.Warn("OpenGL readback queue full: preserving frames through ordered synchronous fallback.");
+            _packSynchronousFallback = true;
+            byte[]? pixels = ReadVideoFrame(out int capturedWidth, out int capturedHeight, null);
+            if (pixels is not null)
+                _packOverflow.Enqueue(new(pixels, capturedWidth, capturedHeight, sequence, timestamp));
+            return;
+        }
+        var slot = _packReadbacks[(_packReadbackHead + _packReadbackCount) % _packReadbacks.Length];
+        slot.Sequence = sequence;
+        slot.Timestamp = timestamp;
+        int width = 0, height = 0;
+        bool queued = false;
+        try
+        {
+            queued = ReadLastFrame(null, ref width, ref height, null, true, null, out _, slot);
+            if (queued) _packReadbackCount++;
+        }
+        finally
+        {
+            if (!queued) ClearPackFence(slot);
+        }
+    }
+
+    internal byte[]? ReadQueuedVideoFrame(out int width, out int height, out long sequence,
+        out TimeSpan timestamp, Func<int, byte[]>? getDestination)
+    {
+        width = height = 0;
+        sequence = 0;
+        timestamp = default;
+        if (_packReadbackCount == 0)
+        {
+            if (_packOverflow.TryPeek(out var captured))
+            {
+                byte[] result;
+                if (getDestination is null)
+                    result = captured.Pixels;
+                else
+                {
+                    result = getDestination(captured.Pixels.Length);
+                    ArgumentOutOfRangeException.ThrowIfLessThan(result.Length, captured.Pixels.Length);
+                    captured.Pixels.CopyTo(result, 0);
+                }
+                width = captured.Width;
+                height = captured.Height;
+                sequence = captured.Sequence;
+                timestamp = captured.Timestamp;
+                _packOverflow.Dequeue();
+                return result;
+            }
+            return null;
+        }
+        var slot = _packReadbacks[_packReadbackHead];
+        uint status = PvrGl.PollCaptureFence(slot.Fence);
+        const uint timeoutExpired = 0x911b, alreadySignaled = 0x911a, conditionSatisfied = 0x911c;
+        if (status == timeoutExpired)
+            return null;
+        if (status is not (alreadySignaled or conditionSatisfied))
+            throw new PvrRendererException("OpenGL frame readback fence failed.");
+        int length = checked(slot.Width * slot.Height * sizeof(uint));
+        byte[] destination = getDestination?.Invoke(length) ?? GC.AllocateUninitializedArray<byte>(length);
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length);
+        int previous = 0;
+        PvrGl.GetIntegerv(PvrGl.PixelPackBufferBinding, &previous);
+        try
+        {
+            PvrGl.BindBuffer(PvrGl.PixelPackBuffer, slot.Buffer);
+            void* mapped = PvrGl.MapPackReadback(length);
+            if (mapped == null)
+                throw new PvrRendererException("OpenGL frame readback mapping failed.");
+            try
+            {
+                new ReadOnlySpan<byte>(mapped, length).CopyTo(destination);
+            }
+            finally
+            {
+                if (!PvrGl.UnmapPackReadback())
+                    throw new PvrRendererException("OpenGL frame readback buffer became invalid.");
+            }
+        }
+        finally
+        {
+            PvrGl.BindBuffer(PvrGl.PixelPackBuffer, (uint)previous);
+        }
+        ConvertCapturePixels(destination, length, slot.Format);
+        width = slot.Width;
+        height = slot.Height;
+        sequence = slot.Sequence;
+        timestamp = slot.Timestamp;
+        nint fence = slot.Fence;
+        slot.Fence = 0;
+        PvrGl.DeleteCaptureFence(fence);
+        _packReadbackHead = (_packReadbackHead + 1) % _packReadbacks.Length;
+        _packReadbackCount--;
+        return destination;
+    }
+
+    internal void InvalidateFrameReadbacks()
+    {
+        try { ClearPackFences(_packReadbacks, 0); }
+        finally
+        {
+            _packReadbackHead = _packReadbackCount = 0;
+            _packOverflow.Clear();
+            _packSynchronousFallback = false;
+        }
+    }
+
+    private static void ClearPackFences(PackReadbackSlot[] slots, int index)
+    {
+        try { ClearPackFence(slots[index]); }
+        finally
+        {
+            if (index + 1 < slots.Length) ClearPackFences(slots, index + 1);
+        }
+    }
+
+    private static void ClearPackFence(PackReadbackSlot slot)
+    {
+        nint fence = slot.Fence;
+        slot.Fence = 0;
+        if (fence != 0) PvrGl.DeleteCaptureFence(fence);
+    }
+
+    protected void ReleaseCaptureReadbacks()
+    {
+        static void Release(PackReadbackSlot[] slots, int index)
+        {
+            var slot = slots[index];
+            try
+            {
+                try { ClearPackFence(slot); }
+                finally
+                {
+                    uint buffer = slot.Buffer;
+                    slot.Buffer = 0;
+                    slot.Capacity = 0;
+                    if (buffer != 0) PvrGl.DeleteBuffers(1, &buffer);
+                }
+            }
+            finally
+            {
+                if (index + 1 < slots.Length) Release(slots, index + 1);
+            }
+        }
+        try { Release(_packReadbacks, 0); }
+        finally
+        {
+            _packReadbackHead = _packReadbackCount = 0;
+            _packOverflow.Clear();
+            _packSynchronousFallback = false;
+            _supportsPackReadback = null;
+            var framebuffer = _captureFramebuffer;
+            _captureFramebuffer = null;
+            framebuffer?.Dispose();
+        }
+    }
+
+    private static void ConvertCapturePixels(byte[] destination, int length, uint format)
+    {
+        for (int i = 0; i < length; i += sizeof(uint))
+        {
+            if (format == PvrGl.Rgba)
+                (destination[i], destination[i + 2]) = (destination[i + 2], destination[i]);
+            destination[i + 3] = 255;
+        }
+    }
+
+    internal byte[]? ReadVideoFrame(out int width, out int height, Func<int, byte[]>? getDestination)
+    {
+        width = height = 0;
+        return ReadLastFrame(null, ref width, ref height, null, true, getDestination, out byte[]? result)
+            ? result : null;
+    }
 
     internal override bool GetLastFrame(List<byte> data, ref int width, ref int height) =>
         ReadLastFrame(data, ref width, ref height, null);
@@ -702,8 +903,14 @@ internal unsafe partial class PvrOpenGlRenderer
     }
 
     private bool ReadLastFrame(List<byte>? data, ref int width, ref int height,
-        Func<uint, nint, int, int, bool>? present)
+        Func<uint, nint, int, int, bool>? present) =>
+        ReadLastFrame(data, ref width, ref height, present, false, null, out _);
+
+    private bool ReadLastFrame(List<byte>? data, ref int width, ref int height,
+        Func<uint, nint, int, int, bool>? present, bool directXrgb, Func<int, byte[]>? getXrgbDestination,
+        out byte[]? xrgb, PackReadbackSlot? queued = null)
     {
+        xrgb = null;
         PvrGlContext gl = PvrGles.Gl;
         PvrGlFramebuffer? framebuffer = gl.Ofbo2.Ready ? gl.Ofbo2.Framebuffer : gl.Ofbo.Framebuffer;
         if (framebuffer == null)
@@ -729,6 +936,17 @@ internal unsafe partial class PvrOpenGlRenderer
                 width = adjustedWidth;
         }
 
+        int previousPack = 0, previousPbo = 0, previousRead = 0, previousDraw = 0;
+        int* previousViewport = stackalloc int[4];
+        bool separateFramebuffer = gl.Major >= 3;
+        PvrGl.GetIntegerv(PvrGl.PackAlignment, &previousPack);
+        PvrGl.GetIntegerv(PvrGl.FramebufferBinding, &previousDraw);
+        PvrGl.GetIntegerv(PvrGl.ViewportState, previousViewport);
+        if (separateFramebuffer)
+        {
+            PvrGl.GetIntegerv(PvrGl.ReadFramebufferBinding, &previousRead);
+            PvrGl.GetIntegerv(PvrGl.PixelPackBufferBinding, &previousPbo);
+        }
         try
         {
             if (_captureFramebuffer is null || _captureFramebuffer.GetWidth() != width || _captureFramebuffer.GetHeight() != height
@@ -738,6 +956,7 @@ internal unsafe partial class PvrOpenGlRenderer
                 _captureFramebuffer = null;
                 previous?.Dispose();
                 _captureFramebuffer = new PvrGlFramebuffer(width, height, false, present is not null);
+                _capturePixelFormat = (uint)(gl.IsGles ? PvrGl.Rgba : PvrGl.Bgra);
             }
             _captureFramebuffer.Bind();
             PvrGl.Viewport(0, 0, width, height);
@@ -767,8 +986,45 @@ internal unsafe partial class PvrOpenGlRenderer
                 }
             }
 
-            CollectionsMarshal.SetCount(data!, width * height * 3);
             PvrGl.PixelStorei(PvrGl.PackAlignment, 1);
+            if (separateFramebuffer)
+                PvrGl.BindBuffer(PvrGl.PixelPackBuffer, 0);
+            if (directXrgb)
+            {
+                int length = checked(width * height * sizeof(uint));
+                if (queued is not null)
+                {
+                    if (queued.Buffer == 0)
+                    {
+                        uint buffer = 0;
+                        PvrGl.GenBuffers(1, &buffer);
+                        queued.Buffer = buffer;
+                    }
+                    PvrGl.BindBuffer(PvrGl.PixelPackBuffer, queued.Buffer);
+                    if (queued.Capacity != length)
+                    {
+                        PvrGl.BufferData(PvrGl.PixelPackBuffer, length, null, PvrGl.DynamicCopy);
+                        queued.Capacity = length;
+                    }
+                    PvrGl.ReadPixels(0, 0, width, height, _capturePixelFormat, PvrGl.UnsignedByte, null);
+                    queued.Width = width;
+                    queued.Height = height;
+                    queued.Format = _capturePixelFormat;
+                    queued.Fence = PvrGl.CreateCaptureFence();
+                    if (queued.Fence == 0)
+                        throw new PvrRendererException("OpenGL frame readback fence creation failed.");
+                    PvrGl.FlushCapture();
+                    return true;
+                }
+                byte[] destination = getXrgbDestination?.Invoke(length) ?? GC.AllocateUninitializedArray<byte>(length);
+                ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length);
+                fixed (byte* pixels = destination)
+                    PvrGl.ReadPixels(0, 0, width, height, _capturePixelFormat, PvrGl.UnsignedByte, pixels);
+                ConvertCapturePixels(destination, length, _capturePixelFormat);
+                xrgb = destination;
+                return true;
+            }
+            CollectionsMarshal.SetCount(data!, width * height * 3);
             fixed (byte* output = CollectionsMarshal.AsSpan(data))
             {
                 if (gl.IsGles)
@@ -796,7 +1052,29 @@ internal unsafe partial class PvrOpenGlRenderer
         }
         finally
         {
-            RestoreCurrentFramebuffer();
+            try
+            {
+                PvrGl.PixelStorei(PvrGl.PackAlignment, previousPack);
+                if (separateFramebuffer)
+                    PvrGl.BindBuffer(PvrGl.PixelPackBuffer, (uint)previousPbo);
+            }
+            finally
+            {
+                try
+                {
+                    if (separateFramebuffer)
+                    {
+                        PvrGl.BindFramebuffer(PvrGl.ReadFramebuffer, (uint)previousRead);
+                        PvrGl.BindFramebuffer(PvrGl.DrawFramebuffer, (uint)previousDraw);
+                    }
+                    else
+                        PvrGl.BindFramebuffer(PvrGl.Framebuffer, (uint)previousDraw);
+                }
+                finally
+                {
+                    PvrGl.Viewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
+                }
+            }
         }
         PvrGles.Check();
         return true;

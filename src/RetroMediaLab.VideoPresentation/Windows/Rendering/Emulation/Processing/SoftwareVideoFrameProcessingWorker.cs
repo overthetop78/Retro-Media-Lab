@@ -137,20 +137,26 @@ internal sealed class SoftwareVideoFrameProcessingWorker : IDisposable
 
             lock (_gate)
             {
-                if (_disposed || _pending is not null)
+                if (_disposed)
                 {
                     result.Dispose();
                     continue;
                 }
-                _running = false;
             }
             try { work.Completed(result); }
             catch
             {
-                result.Dispose();
+                WorkItem? pending;
+                lock (_gate)
+                {
+                    _running = false;
+                    pending = _pending;
+                    _pending = null;
+                }
+                try { result.Dispose(); }
+                finally { pending?.ReleasePixels(); }
                 throw;
             }
-            return;
         }
     }
 

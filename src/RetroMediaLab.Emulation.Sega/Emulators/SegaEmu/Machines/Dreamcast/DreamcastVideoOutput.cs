@@ -37,7 +37,8 @@ internal sealed class DreamcastVideoOutput : IDisposable
             _output.Initialize(width, height, backend, _surface?.Window ?? 0,
                 openGl ? _surface!.GetOpenGlProcAddress : null);
             _directXrgb = backend is PvrFrameBackend.Direct3D11 or PvrFrameBackend.Direct3D11Oit
-                or PvrFrameBackend.Vulkan or PvrFrameBackend.VulkanOit;
+                or PvrFrameBackend.Vulkan or PvrFrameBackend.VulkanOit
+                or PvrFrameBackend.OpenGl or PvrFrameBackend.OpenGlOit;
             initialized = true;
         }
         finally

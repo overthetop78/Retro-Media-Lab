@@ -1193,9 +1193,7 @@ internal unsafe partial class PvrOpenGlRenderer
     {
         try
         {
-            var framebuffer = _captureFramebuffer;
-            _captureFramebuffer = null;
-            framebuffer?.Dispose();
+            ReleaseCaptureReadbacks();
         }
         finally
         {

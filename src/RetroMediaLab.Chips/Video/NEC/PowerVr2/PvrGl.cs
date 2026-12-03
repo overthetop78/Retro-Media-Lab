@@ -72,6 +72,12 @@ internal sealed unsafe class PvrGl
     internal const int OneMinusSrcAlpha = 0x0303;
     internal const int OneMinusSrcColor = 0x0301;
     internal const int PackAlignment = 0x0d05;
+    internal const int PixelPackBuffer = 0x88eb;
+    internal const int PixelPackBufferBinding = 0x88ed;
+    internal const int ReadFramebufferBinding = 0x8caa;
+    internal const int DrawFramebufferBinding = 0x8ca6;
+    internal const int ViewportState = 0x0ba2;
+    internal const int Bgra = 0x80e1;
     internal const int PrimitiveRestart = 0x8f9d;
     internal const int R32Ui = 0x8236;
     internal const int ReadFramebuffer = 0x8ca8;
@@ -200,6 +206,9 @@ internal sealed unsafe class PvrGl
     private nint _ProvokingVertex;
     private nint _ReadPixels;
     private nint _FenceSync;
+    private nint _ClientWaitSync;
+    private nint _MapBufferRange;
+    private nint _UnmapBuffer;
     private nint _DeleteSync;
     private nint _Flush;
     private nint _RenderbufferStorage;
@@ -718,6 +727,24 @@ internal sealed unsafe class PvrGl
     }
 
     private const uint SyncGpuCommandsComplete = 0x9117;
+
+    internal static bool SupportsPackReadback()
+    {
+        var api = Current;
+        return !PvrGles.Gl.IsGles && PvrGles.Gl.Major >= 3 && SupportsCaptureFence()
+            && api.Lookup(ref api._ClientWaitSync, "glClientWaitSync") != 0
+            && api.Lookup(ref api._MapBufferRange, "glMapBufferRange") != 0
+            && api.Lookup(ref api._UnmapBuffer, "glUnmapBuffer") != 0;
+    }
+
+    internal static uint PollCaptureFence(nint fence) =>
+        ((delegate* unmanaged<nint, uint, ulong, uint>)Current._ClientWaitSync)(fence, 0, 0);
+
+    internal static void* MapPackReadback(int length) =>
+        ((delegate* unmanaged<uint, nint, nint, uint, void*>)Current._MapBufferRange)(PixelPackBuffer, 0, length, 1);
+
+    internal static bool UnmapPackReadback() =>
+        ((delegate* unmanaged<uint, byte>)Current._UnmapBuffer)(PixelPackBuffer) != 0;
 
     internal static nint CreateCaptureFence() =>
         ((delegate* unmanaged<uint, uint, nint>)Current._FenceSync)(SyncGpuCommandsComplete, 0);

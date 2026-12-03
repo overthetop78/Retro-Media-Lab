@@ -83,6 +83,41 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
     }
 
     [Fact]
+    public async Task SoftwareWorkerPublishesCompletedFrameWhileNewerFrameWaits()
+    {
+        var pipeline = new BlockingPipeline();
+        var worker = new SoftwareVideoFrameProcessingWorker(pipeline);
+        var completed = new ConcurrentQueue<long>();
+        void Complete(CpuVideoFrameProcessingResult result)
+        {
+            using (result)
+            {
+                Assert.Null(result.Error);
+                completed.Enqueue(result.ProcessedFrame!.Sequence);
+            }
+        }
+        try
+        {
+            worker.Submit(new(), Frame(1), new(1, 1), 0, Complete);
+            await Until(() => pipeline.Entered.IsSet);
+            worker.Submit(new(), Frame(2), new(1, 1), 0, Complete);
+            pipeline.Release.Set();
+            await Until(() => completed.Count == 2);
+            Assert.Equal(new long[] { 1, 2 }, completed.ToArray());
+        }
+        finally
+        {
+            pipeline.Release.Set();
+            try { worker.Dispose(); }
+            finally
+            {
+                pipeline.Entered.Dispose();
+                pipeline.Release.Dispose();
+            }
+        }
+    }
+
+    [Fact]
     public async Task SoftwareWorkerDropsPendingFrameAndResetsBeforeResuming()
     {
         var pipeline = new BlockingPipeline();

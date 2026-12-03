@@ -1521,3 +1521,58 @@ Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, même surface native/
 | D3D11 OIT | 56,62 / 56,83 / 57,05 | 53,06 / 53,41 / 53,77 | 50,95 / 50,97 / 50,99 | 50,55 / 52,40 / 54,40 |
 
 Aucun gain de débit établi ; les références OIT varient elles-mêmes de 56,83 à 52,40 FPS. Chaque passage mesure 120 images GPU, zéro CPU, 479 999 744 cycles, 120 VBlank et 105 472 trames audio par canal. Même PCM 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72. Captures identiques par backend. Les logs B2 montrent les deux refus puis 149/148 acceptations par slot ; B3 150/149. Tous ferment après une nouvelle soumission GPU après le snapshot. Sources restaurées, script et binaire temporaire supprimés. Résultats : artifacts/dreamcast-memory-validation/d3d11-keyed-ab/{Direct3D11,Direct3D11Oit}-{A1,B2,B3,A4}.
+
+### Point 9.3 — OpenGL RGB / XRGB, Debug
+
+Skies of Arcadia PAL 50 Hz, même état interactive-reference-stage4.state, dynarec SH-4/ARM7, DSP désactivé, WPF synchrone. 180 appels de chauffe, 120 mesurés ; un passage par mode, aucun gain causal conclu.
+
+| Backend | RGB min / moy / max | XRGB min / moy / max |
+| --- | ---: | ---: |
+| OpenGL | 48,71 / 49,90 / 51,15 | 53,11 / 55,13 / 57,30 |
+| OpenGL OIT | 43,07 / 45,79 / 48,88 | 51,22 / 51,75 / 52,29 |
+
+Chaque passage : 120 images/VBlank, 479 999 744 cycles SH-4, 105 472 trames audio par canal ; mêmes PCM et captures dans chaque backend. Mire asymétrique correcte. Sources temporaires restaurées, binaire privé et script supprimés. Journaux et captures : artifacts/dreamcast-memory-validation/gl-xrgb-ab.
+
+Point 9.3, contrôle PBO : la référence OpenGL WPF synchrone sur la même fenêtre donne **46,59 / 46,78 / 46,96 FPS**, 114 179 872 octets alloués sur les 300 appels. Le passage différé échoue au contrôle du retard constant (1 puis 2 appels pendant la mesure) : **pas de FPS différés validés ni de gain annoncé**. Les pixels et horodatages 220/221 concordent. Les passages OIT de ce comparatif restent à faire après résolution de ce critère. Journaux/captures sous artifacts/dreamcast-memory-validation/gl-pbo-ab ; sources temporaires restaurées et binaires privés supprimés.
+
+### Point 9.3 — Comparaison non bloquante, deux et trois PBO
+
+Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, même état et même surface WPF synchrone. 180 appels de chauffe, 120 mesurés. Ordre sync → 2 → 3 → 3 → 2 → sync. Instrumentation identique ; pas de limiteur pour ces débits. Le compositeur n’est pas pompé dans cette série de débit ; les mesures de présentation réelle sont distinctes et suivent.
+
+| Backend | Sync A1 | 2 PBO B2 | 3 PBO C3 | 3 PBO C4 | 2 PBO B5 | Sync A6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| OpenGL | 44,75 / 46,14 / 47,62 | 46,01 / 48,79 / 51,93 | 50,63 / 52,18 / 53,84 | 46,82 / 49,22 / 51,87 | 47,20 / 49,67 / 52,40 | 44,47 / 46,16 / 47,98 |
+| OpenGL OIT | 41,98 / 43,04 / 44,15 | 47,55 / 48,04 / 48,55 | 47,86 / 49,04 / 50,29 | 50,77 / 51,10 / 51,43 | 49,30 / 49,51 / 49,73 | 40,49 / 41,80 / 43,21 |
+
+Cellules : FPS min / moyen / max. Sur les paires, débits moyens OpenGL : sync 46,15 ; deux PBO 49,23 ; trois PBO 50,70. OIT : 42,42 ; 48,78 ; 50,07. Le supplément trois contre deux reste faible devant les variations entre passages ; aucune supériorité nette du troisième slot n’est établie.
+
+Chaque passage : 120 publications pendant la mesure, 120 VBlank, 479 999 744 cycles SH-4, 105 472 trames audio par canal, même PCM 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72. Après drainage final sans nouvel appel d’émulation : toutes les images réellement produites (séquences 2 à 300) sont contiguës, sans doublon. Les pixels et timestamps de chaque séquence sont identiques aux références synchrones par backend. Le premier appel ne produit pas d’image, y compris en synchrone.
+
+Retard de récupération observé : OpenGL deux PBO 20 ms en B2, 40 ms en B5 ; trois PBO 20 ms sur C3/C4. OIT deux et trois PBO : 40 ms. Il s’agit du retard de récupération, pas du retard du compositeur ni d’une mesure acoustique. Journaux, captures et relevés par étape sous artifacts/dreamcast-memory-validation/gl-pbo-comparison.
+
+#### Présentation WPF réelle, distincte de la récupération GPU
+
+Même état Skies PAL, dynarec Debug, 180 appels de chauffe puis 120 mesurés. Limiteur à 50 Hz demandé pour ces contrôles, mais les passages qui restent sous 50 ne sont pas déclarés à vitesse réelle. Sortie audio WasapiAudioOutput réelle, réglage de latence 50 ms, libérée à la fermeture. Instrumentation de WritePixels dans une DLL temporaire ; aucun hook conservé en production.
+
+Le contrôle WPF **synchrone** avec Dispatcher actif atteint seulement 13,72–14,65 publications/s suivant le backend/mode ; le traitement bitmap coûte environ 50 ms. Il ne valide donc pas une lecture audio/vidéo fluide à 50 Hz. Cette limite ne vient pas du seul retard PBO.
+
+Le chemin WPF **asynchrone utilisé par RML** a révélé une famine : le worker jetait un résultat terminé lorsqu’une autre demande attendait. Avant correction, seuls 3 à 8 bitmaps étaient actualisés sur 300 appels. Le test autonome ajouté reproduit l’échec ; après correction du worker commun, les 12 tests HiddenMachineRenderingTests passent. Le worker publie maintenant chaque résultat terminé, puis traite la demande suivante ; la coalescence des demandes non commencées reste conservée afin de ne pas accumuler une latence sans limite.
+
+| Backend / récupération | Publications CPU min / moy / max (par seconde) | Bitmaps effectivement mis à jour sur le passage complet | Récupération GPU (ms) | Récupération → bitmap WPF min / moy / max (ms) | Intervalle compositeur min / moy / max (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OpenGL synchrone | 42,84 / 43,92 / 45,06 | 191 | 0 | 50,54 / 78,95 / 167,62 | 17,03 / 52,54 / 126,67 |
+| OpenGL 2 PBO | 48,52 / 48,85 / 49,19 | 177 | 20 | 58,88 / 77,40 / 162,71 | 33,95 / 53,96 / 129,08 |
+| OpenGL 3 PBO | 44,50 / 45,35 / 46,23 | 179 | 20 | 52,26 / 81,22 / 154,08 | 23,30 / 55,48 / 127,97 |
+| OpenGL OIT synchrone | 40,83 / 42,12 / 43,48 | 201 | 0 | 55,13 / 79,59 / 159,49 | 39,43 / 52,53 / 147,23 |
+| OpenGL OIT 2 PBO | 45,58 / 47,16 / 48,85 | 183 | 40 | 51,35 / 77,41 / 135,27 | 31,53 / 51,93 / 98,84 |
+| OpenGL OIT 3 PBO | 47,89 / 49,43 / 51,06 | 181 | 40 | 48,36 / 75,79 / 149,79 | 28,67 / 49,84 / 114,29 |
+
+**Ces débits CPU ne sont pas les FPS affichés.** Les bitmaps et le compositeur sont mesurés séparément ; leurs intervalles restent irréguliers en Debug. Les demandes intermédiaires peuvent encore être coalescées par le worker WPF lorsqu’il n’arrive pas à traiter toutes les images. Il ne s’agit pas de pertes dans le flux PBO : les 299 images produites, leurs pixels et timestamps sont restitués dans l’ordre et correspondent exactement à la référence par backend. Les six passages ont le même PCM et les mêmes cycles que les séries précédentes ; les snapshots WPF finaux concordent par backend.
+
+La récupération n’ajoute pas de dérive au timestamp invité : elle conserve celui de chaque image, avec 20 ou 40 ms de retard sur ces passages. La file audio hôte moyenne varie de 29,51 à 59,78 ms. À partir des timestamps et des frames en file, l’estimation « position audio moins image du compositeur » moyenne vaut respectivement +38,37 / +35,39 / +52,67 ms en OpenGL sync/2/3, et +40,91 / +69,78 / +57,09 ms en OIT. Cette estimation **exclut la file WASAPI/pilote/périphérique et ne mesure pas acoustiquement le son entendu**. Une synchronisation perceptive parfaite n’est donc pas certifiée ; le coût WPF et ses irrégularités restent visibles indépendamment des PBO.
+
+Choix : conserver **deux PBO** sur le chemin WPF asynchrone déjà explicitement autorisé par le présentateur ; aucun troisième slot ajouté par défaut. Le gain de débit de capture/publication est retrouvé dans les deux sens et dans le contrôle asynchrone ; la voie synchrone reste disponible et utilisée pour les consommateurs qui n’autorisent pas la lecture différée ou les contextes incompatibles. Pas de généralisation du gain aux FPS réellement affichés.
+
+Saturation vérifiée séparément, sans nouveau benchmark : deux ou trois slots remplis, puis une demande supplémentaire. Les trois/quatre images sont toutes restituées avec les bons pixels, timestamps et ordre, sans duplication, en OpenGL normal et OIT. Le repli synchrone n’est utilisé que si les slots sont encore tous occupés après la tentative de récupération ; il conserve alors les images derrière les requêtes GPU plus anciennes. Ce cas peut attendre dans glReadPixels, mais aucun appel d’attente systématique de fence n’a été introduit.
+
+Résultats : artifacts/dreamcast-memory-validation/gl-pbo-comparison, préfixes throughput-, realtime-, realtime-async-, realtime-async-after- et saturation-. Les contrôles de présentation après correction ne sont pas confondus avec le comparatif de capture avant correction.

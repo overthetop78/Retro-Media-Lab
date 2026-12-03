@@ -695,29 +695,36 @@ internal sealed unsafe class PvrOpenGl4Renderer : PvrOpenGlRenderer
     {
         try
         {
-            PvrGl4.TermABuffer();
-            PvrGlCache cache = PvrGlCache.Instance;
-            fixed (uint* stencil = &PvrGl4.StencilTextureId)
-                cache.DeleteTextures(1, stencil);
-            PvrGl4.StencilTextureId = 0;
-            fixed (uint* depth = &PvrGl4.DepthTextureId)
-                cache.DeleteTextures(1, depth);
-            PvrGl4.DepthTextureId = 0;
-            fixed (uint* opaque = PvrGl4.OpaqueTextureId)
-                cache.DeleteTextures(2, opaque);
-            PvrGl4.OpaqueTextureId[0] = PvrGl4.OpaqueTextureId[1] = 0;
-            fixed (uint* fbo = PvrGl4.GeometryFbo)
-                PvrGl.DeleteFramebuffers(2, fbo);
-            PvrGl4.GeometryFbo[0] = PvrGl4.GeometryFbo[1] = 0;
-            fixed (uint* samplers = PvrGl4.TextureSamplers)
-                PvrGl.DeleteSamplers(2, samplers);
-            PvrGl4.TextureSamplers[0] = PvrGl4.TextureSamplers[1] = 0;
-            PvrGles.TexCache.Clear();
-            PvrGles.TermGlCommon();
+            ReleaseCaptureReadbacks();
         }
         finally
         {
-            PvrGl4.Term();
+            try
+            {
+                PvrGl4.TermABuffer();
+                PvrGlCache cache = PvrGlCache.Instance;
+                fixed (uint* stencil = &PvrGl4.StencilTextureId)
+                    cache.DeleteTextures(1, stencil);
+                PvrGl4.StencilTextureId = 0;
+                fixed (uint* depth = &PvrGl4.DepthTextureId)
+                    cache.DeleteTextures(1, depth);
+                PvrGl4.DepthTextureId = 0;
+                fixed (uint* opaque = PvrGl4.OpaqueTextureId)
+                    cache.DeleteTextures(2, opaque);
+                PvrGl4.OpaqueTextureId[0] = PvrGl4.OpaqueTextureId[1] = 0;
+                fixed (uint* fbo = PvrGl4.GeometryFbo)
+                    PvrGl.DeleteFramebuffers(2, fbo);
+                PvrGl4.GeometryFbo[0] = PvrGl4.GeometryFbo[1] = 0;
+                fixed (uint* samplers = PvrGl4.TextureSamplers)
+                    PvrGl.DeleteSamplers(2, samplers);
+                PvrGl4.TextureSamplers[0] = PvrGl4.TextureSamplers[1] = 0;
+                PvrGles.TexCache.Clear();
+                PvrGles.TermGlCommon();
+            }
+            finally
+            {
+                PvrGl4.Term();
+            }
         }
     }
 
