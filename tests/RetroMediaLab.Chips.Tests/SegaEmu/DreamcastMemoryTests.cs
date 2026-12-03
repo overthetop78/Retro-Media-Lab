@@ -11,6 +11,52 @@ public sealed class DreamcastMemoryTests
 {
     [Theory]
     [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(511)]
+    [InlineData(512)]
+    public void AicaPartialAudioResumesAtTheExactStereoSample(int cut)
+    {
+        var field = typeof(AicaAudioOutput).GetField("_submit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var previous = (AicaAudioOutput.SubmitSamples?)field.GetValue(null);
+        using var original = new MemoryStream();
+        using (var writer = new BinaryWriter(original, System.Text.Encoding.UTF8, true))
+            AicaAudioOutput.WritePendingSamples(writer);
+        var output = new List<short>();
+        try
+        {
+            AicaAudioOutput.Bind(samples => output.AddRange(samples.ToArray()));
+            void Emit(int index) => AicaAudioOutput.WriteSample((short)(-index - 1), (short)(index + 1));
+            for (int i = 0; i < cut; i++)
+                Emit(i);
+            using var state = new MemoryStream();
+            using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, true))
+                AicaAudioOutput.WritePendingSamples(writer);
+            output.Clear();
+            for (int i = cut; i < cut + 1024; i++)
+                Emit(i);
+            short[] continuous = output.ToArray();
+            output.Clear();
+            AicaAudioOutput.Reset();
+            state.Position = 0;
+            using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, true))
+                AicaAudioOutput.ReadPendingSamples(reader);
+            for (int i = cut; i < cut + 1024; i++)
+                Emit(i);
+            Assert.Equal(2048, continuous.Length);
+            Assert.Equal(continuous, output.ToArray());
+            Assert.Contains(continuous, sample => sample != 0);
+        }
+        finally
+        {
+            AicaAudioOutput.Bind(previous);
+            original.Position = 0;
+            using var reader = new BinaryReader(original, System.Text.Encoding.UTF8, true);
+            AicaAudioOutput.ReadPendingSamples(reader);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
     [InlineData(3)]
     public unsafe void AicaDspMemoryCallsPreserveSamplesAndAddressInputs(int shift)
     {
