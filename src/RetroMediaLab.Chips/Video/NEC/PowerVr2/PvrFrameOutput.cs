@@ -15,7 +15,11 @@ public enum PvrFrameBackend
 }
 
 public readonly record struct PvrVulkanFrameOffer(nint Memory, nint Ready, nint Released, ulong AllocationSize,
-    uint MemoryTypeIndex, Guid AllocationId, Guid PhysicalDeviceId, Guid DriverId, int Width, int Height);
+    uint MemoryTypeIndex, Guid AllocationId, Guid PhysicalDeviceId, Guid DriverId, int Width, int Height)
+{
+    public int Slot { get; init; }
+    public long Generation { get; init; }
+}
 
 public readonly record struct PvrD3D11FrameOffer(nint SharedHandle, int Width, int Height, int Slot,
     long Generation, ulong AcquireKey, Action? Acquired);
@@ -136,6 +140,13 @@ public sealed class PvrFrameOutput : IDisposable
         ArgumentNullException.ThrowIfNull(present);
         return _initialized && PvrRenderer.Backend is PvrOpenGlRenderer renderer
             && renderer.TryPresentSharedFrame(present);
+    }
+
+    // Select before rendering so acquisition and presentation use the same path.
+    public void PrepareSharedVulkanPresentation(bool available)
+    {
+        if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
+            PvrVulkanContext.Instance.PrepareSharedPresentation(available);
     }
 
     // True means the consumer has queued the ready wait and will signal Released after returning ownership.

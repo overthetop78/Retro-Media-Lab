@@ -697,6 +697,8 @@ internal sealed unsafe partial class PvrVulkanContext
 
     internal void Present()
     {
+        if (_lastFrameOffscreen)
+            return;
         if (_renderDone)
         {
             try
@@ -810,9 +812,14 @@ internal sealed unsafe partial class PvrVulkanContext
 
     internal void PresentFrame(Image image, ImageView imageView, in Extent2D extent, float aspectRatio)
     {
+        _lastFrameImage = image;
         _lastFrameView = imageView;
         _lastFrameExtent = extent;
         _lastFrameAspectRatio = aspectRatio;
+        _lastFrameOffscreen = System.Threading.Volatile.Read(ref _sharedPresentationRequested)
+            && _sharedFrameApiAvailable && PvrHostOverlay.Frontend is null && IsValid();
+        if (_lastFrameOffscreen)
+            return;
         if (imageView.Handle != 0 && IsValid())
         {
             try
@@ -852,6 +859,8 @@ internal sealed unsafe partial class PvrVulkanContext
 
     private void Term()
     {
+        _sharedPresentationRequested = _lastFrameOffscreen = false;
+        _lastFrameImage = default;
         _lastFrameView = default;
         try
         {
@@ -910,7 +919,8 @@ internal sealed unsafe partial class PvrVulkanContext
                     Reset(ref _quadRotatePipeline);
                     _shaderManager?.Term();
                     _shaderManager = null;
-                    Reset(ref _sharedFrame);
+                    try { Reset(ref _sharedFrames[0]); }
+                    finally { Reset(ref _sharedFrames[1]); }
                     Reset(ref _descriptorPool);
                     ClearOwned(_commandBuffers);
                     ClearOwned(_commandPools);
@@ -1092,7 +1102,20 @@ internal sealed unsafe partial class PvrVulkanContext
     }
 
     private bool _sharedFrameApiAvailable;
-    private SharedFrameResources? _sharedFrame;
+    private bool _sharedPresentationRequested;
+    private bool _lastFrameOffscreen;
+    private Image _lastFrameImage;
+
+    internal void PrepareSharedPresentation(bool available)
+    {
+        // An image already acquired by the window path must still be presented.
+        if (_renderDone)
+            Present();
+        System.Threading.Volatile.Write(ref _sharedPresentationRequested, available);
+    }
+    private readonly SharedFrameResources?[] _sharedFrames = new SharedFrameResources?[2];
+    private int _nextSharedFrame;
+    private static long _sharedGeneration;
 
     private sealed class SharedFrameResources : IDisposable
     {
@@ -1108,6 +1131,7 @@ internal sealed unsafe partial class PvrVulkanContext
         internal readonly bool Rotate;
         internal Semaphore Pending;
         internal bool Submitted;
+        internal readonly long Generation = System.Threading.Interlocked.Increment(ref _sharedGeneration);
 
         internal SharedFrameResources(PvrVulkanContext context, Extent2D extent, bool rotate)
         {
@@ -1142,15 +1166,7 @@ internal sealed unsafe partial class PvrVulkanContext
 
         public void Dispose()
         {
-            Buffer?.Dispose();
-            Pool?.Dispose();
-            Fence?.Dispose();
-            Drawer?.Dispose();
-            Pipeline?.Dispose();
-            Framebuffer?.Dispose();
-            RenderPass?.Dispose();
-            View?.Dispose();
-            Frame?.Dispose();
+            DisposeCaptureObjects(Buffer, Pool, Fence, Drawer, Pipeline, Framebuffer, RenderPass, View, Frame);
         }
     }
 
@@ -1159,7 +1175,13 @@ internal sealed unsafe partial class PvrVulkanContext
 
     private void DrainSharedFrame()
     {
-        if (_sharedFrame is not { Submitted: true } shared)
+        try { DrainSharedFrame(_sharedFrames[0]); }
+        finally { DrainSharedFrame(_sharedFrames[1]); }
+    }
+
+    private void DrainSharedFrame(SharedFrameResources? shared)
+    {
+        if (shared is not { Submitted: true })
             return;
         PvrVk.ResultCheck(_device!.WaitForFences([shared.Fence.Handle], true, ulong.MaxValue), "Shared Vulkan frame fence");
         if (shared.Pending.Handle == 0)
@@ -1178,14 +1200,15 @@ internal sealed unsafe partial class PvrVulkanContext
             return false;
         var extent = new Extent2D((uint)width, (uint)height);
         bool rotate = PvrConfiguration.Rotate90;
-        if (_sharedFrame is not { } shared || shared.Frame.Extent.Width != extent.Width
+        int slot = _nextSharedFrame;
+        if (_sharedFrames[slot] is not { } shared || shared.Frame.Extent.Width != extent.Width
             || shared.Frame.Extent.Height != extent.Height || shared.Rotate != rotate)
         {
-            DrainSharedFrame();
-            Reset(ref _sharedFrame);
+            DrainSharedFrame(_sharedFrames[slot]);
+            Reset(ref _sharedFrames[slot]);
             try
             {
-                shared = _sharedFrame = new SharedFrameResources(this, extent, rotate);
+                shared = _sharedFrames[slot] = new SharedFrameResources(this, extent, rotate);
             }
             catch (Exception ex) when (ex is PvrVulkanException or InvalidOperationException)
             {
@@ -1213,8 +1236,10 @@ internal sealed unsafe partial class PvrVulkanContext
         SubmitSharedFrame(command, shared.Pending, frame.Ready, shared.Fence.Handle);
         shared.Submitted = true;
         shared.Pending = frame.Ready;
+        _nextSharedFrame = (slot + 1) % _sharedFrames.Length;
         bool accepted = present(new(frame.MemoryHandle, frame.ReadyHandle, frame.ReleasedHandle, frame.AllocationSize,
-            frame.MemoryTypeIndex, frame.AllocationId, frame.PhysicalDeviceId, frame.DriverId, width, height));
+            frame.MemoryTypeIndex, frame.AllocationId, frame.PhysicalDeviceId, frame.DriverId, width, height)
+            { Slot = slot, Generation = shared.Generation });
         if (accepted)
             shared.Pending = frame.Released;
         return accepted;
@@ -1482,6 +1507,13 @@ internal sealed unsafe partial class PvrVulkanContext
     private void DrawCapture(CommandBuffer command, VkRenderPass renderPass, Framebuffer framebuffer,
         PvrVulkanQuadPipeline pipeline, PvrVulkanQuadDrawer drawer, int width, int height)
     {
+        if (_lastFrameOffscreen && _vendorId == VendorNvidia && _lastFrameImage.Handle != 0)
+        {
+            var barrier = MakeImageBarrier(_lastFrameImage, AccessFlags.ColorAttachmentWriteBit, AccessFlags.ShaderReadBit,
+                ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal);
+            PvrVk.PipelineBarrier(command, PipelineStageFlags.ColorAttachmentOutputBit,
+                PipelineStageFlags.FragmentShaderBit, barrier);
+        }
         ClearValue clear = default;
         var info = new RenderPassBeginInfo
         {

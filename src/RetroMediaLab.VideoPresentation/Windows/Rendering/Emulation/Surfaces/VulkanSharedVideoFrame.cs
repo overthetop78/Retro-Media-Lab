@@ -36,6 +36,7 @@ internal sealed unsafe class VulkanSharedVideoFrame : IDisposable
 
     internal bool Matches(VulkanVideoFrame frame) =>
         Identity.AllocationId == frame.AllocationId
+        && Identity.Slot == frame.Slot && Identity.Generation == frame.Generation
         && Identity.Width == frame.Width && Identity.Height == frame.Height
         && Identity.PhysicalDeviceId == frame.PhysicalDeviceId && Identity.DriverId == frame.DriverId;
 

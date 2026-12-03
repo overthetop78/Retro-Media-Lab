@@ -147,6 +147,8 @@ internal sealed partial class ManagedCore
         PollDreamcastInput();
         DreamcastNetwork.Poll();
         _dreamcastAudioSamples = 0;
+        var vulkan = Volatile.Read(ref _vulkanFramePresenter);
+        _dreamcastVideo?.PrepareVulkanSharedPresentation(vulkan is not null && vulkan.Available?.Invoke() != false);
         machine.Render();
         return _dreamcastAudioSamples / 2;
     }

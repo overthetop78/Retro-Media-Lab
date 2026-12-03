@@ -24,6 +24,9 @@ internal sealed class DreamcastVideoOutput : IDisposable
 
     internal double VerticalRefreshRate => _output.VerticalRefreshRate;
 
+    internal void PrepareVulkanSharedPresentation(bool available) =>
+        _output.PrepareSharedVulkanPresentation(available);
+
     internal void Initialize(PvrFrameBackend backend)
     {
         const int width = 640;
@@ -63,7 +66,7 @@ internal sealed class DreamcastVideoOutput : IDisposable
     internal bool TryPresentVulkan(long sequence, TimeSpan timestamp, Func<VulkanVideoFrame, bool> presenter) =>
         _output.TryPresentSharedVulkanFrame(frame => presenter(new(frame.Memory, frame.Ready, frame.Released,
             frame.AllocationSize, frame.MemoryTypeIndex, frame.AllocationId, frame.PhysicalDeviceId, frame.DriverId,
-            frame.Width, frame.Height, sequence, timestamp)));
+            frame.Width, frame.Height, sequence, timestamp) { Slot = frame.Slot, Generation = frame.Generation }));
 
     internal bool TryPresentOpenGl(long sequence, TimeSpan timestamp, Func<OpenGlVideoFrame, bool> presenter)
     {

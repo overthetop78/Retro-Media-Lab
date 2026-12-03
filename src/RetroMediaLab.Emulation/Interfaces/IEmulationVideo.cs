@@ -44,4 +44,8 @@ public readonly record struct OpenGlVideoFrame(nint Context, int PixelFormat, ui
 }
 
 public readonly record struct VulkanVideoFrame(nint Memory, nint Ready, nint Released, ulong AllocationSize,
-    uint MemoryTypeIndex, Guid AllocationId, Guid PhysicalDeviceId, Guid DriverId, int Width, int Height, long Sequence, TimeSpan Timestamp);
+    uint MemoryTypeIndex, Guid AllocationId, Guid PhysicalDeviceId, Guid DriverId, int Width, int Height, long Sequence, TimeSpan Timestamp)
+{
+    public int Slot { get; init; }
+    public long Generation { get; init; }
+}

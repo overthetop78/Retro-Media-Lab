@@ -1612,3 +1612,49 @@ Contrôle de recréation, séparé du benchmark : une capture de séquence 91 re
 Contrôle explicite court : après l’appel 40, la capture courante SegaEmu reçoit les véritables séquence/horodatage du cœur. Elle retourne la trame 40 à 0,8 s, 480×640, avec les pixels de la référence synchrone, alors que la file différée contient encore une requête. Le nombre de requêtes reste inchangé. Aucun nouveau benchmark de 120 images n’est utilisé pour ce contrôle.
 
 Résultats et images : artifacts/dreamcast-memory-validation/vk-readback-ab, vk-readback-recreate et vk-readback-explicit. Le premier lancement avait omis les dépendances natives vma/glslang dans la copie privée du banc : copie corrigée à partir des dépendances installées, sans modifier l’initialisation de production. Sources du banc restaurées ; copies binaires et sources temporaires supprimées après usage. La présentation de la swapchain cachée reste conservée : son traitement appartient au 9.6.
+
+### 9.6 — Deux emplacements Vulkan natifs
+
+Dreamcast entière SegaEmu dans le banc, Skies of Arcadia PAL 50 Hz, Debug normal, dynarec SH-4/ARM7, DSP désactivé, rendu synchrone, présentation GPU native, sans limiteur hôte. 180 appels de chauffe puis 60 mesurés ; un intervalle par backend. Aucune conclusion de gain avant/après.
+
+| Backend | Min / Moy / Max publications GPU/s | GPU / CPU | Cycles SH-4 | Audio par canal |
+|---|---:|---:|---:|---:|
+| Vulkan | 60,01 / 60,01 / 60,01 | 60 / 0 | 239 999 872 | 52 736 |
+| Vulkan OIT | 62,30 / 62,30 / 62,30 | 60 / 0 | 239 999 872 | 52 736 |
+
+Chaque slot reprend après son premier refus et refuse une ancienne génération sans consommer la vraie offre. Imports autonomes confirmés, même PCM 93A23E60227BE2D1CD67BCD8D4362544EF262F95D72120375A6575CA229D08FE. Journaux et captures dans artifacts/dreamcast-memory-validation/vk-shared-slots. Les débits comptent les publications acceptées, pas la fréquence de l’écran ; la machine émulée reste à 50 Hz. L’essai initial chargé avec une ancienne DLL SegaEmu n’est pas un relevé de performances et a été écarté.
+
+### 9.6 — Sortie Vulkan hors swapchain, premier comparatif
+
+Même scène Skies PAL 50 Hz, Debug normal, dynarec SH-4/ARM7, DSP désactivé, rendu synchrone et surface native du banc. 180 appels de chauffe, 120 mesurés, fenêtres de 60. Un passage par mode ; comparaison répétée encore à effectuer avant conclusion de gain/régression.
+
+| Backend | Voie cachée : Min / Moy / Max | Hors swapchain : Min / Moy / Max |
+|---|---:|---:|
+| Vulkan | 60,95 / 61,40 / 61,87 | 62,14 / 62,78 / 63,43 |
+| Vulkan OIT | 60,26 / 60,94 / 61,63 | 54,88 / 56,81 / 58,88 |
+
+Unités : publications GPU/s, pas FPS du moniteur. Les quatre passages publient 120 GPU, zéro CPU pendant la mesure, mêmes 479 999 744 cycles, 105 472 trames audio par canal et PCM. PNG finaux et captures CPU après refus identiques par backend. 297 offres hors swapchain et zéro variation d’index WSI, contre zéro/148 pour les témoins. Journaux et images : artifacts/dreamcast-memory-validation/vk-offscreen-ab. La baisse OIT de ce passage reste explicitement visible dans le relevé.
+
+### 9.6 — A/B/B/A et attente CPU du producteur
+
+Skies PAL, Debug normal, dynarec SH-4/ARM7, DSP désactivé, surface native, rendu synchrone. 120 chauffe + 120 mesurés. A=caché, B=hors swapchain. Cache initial identique par backend.
+
+| Backend | A1 Min/Moy/Max | B2 Min/Moy/Max | B3 Min/Moy/Max | A4 Min/Moy/Max | Débit agrégé A→B | Attente CPU A→B, µs/trame |
+|---|---:|---:|---:|---:|---:|---:|
+| Vulkan | 48,05 / 53,12 / 59,38 | 53,59 / 58,25 / 63,80 | 55,89 / 57,97 / 60,21 | 51,54 / 55,71 / 60,61 | 54,38 → 58,11 | 13,41 → 9,93 |
+| Vulkan OIT | 53,28 / 53,99 / 54,72 | 53,79 / 56,50 / 59,49 | 55,48 / 57,26 / 59,17 | 55,51 / 57,99 / 60,70 | 55,92 → 56,88 | 12,41 → 9,22 |
+
+Publications GPU/s, débits agrégés calculés sur la somme des durées. Huit fois 120 GPU/zéro CPU, cycles et PCM identiques, captures identiques par backend. La baisse OIT du passage unique précédent n’est pas reproduite. L’attente ne couvre que AcquireNextImage et les fences du producteur ; elle exclut les autres attentes CPU et les temps GPU. Sources : artifacts/dreamcast-memory-validation/vk-offscreen-abba. Couche Khronos absente dans vulkaninfo ; aucune certification par cette couche.
+
+### 9.6 — Timestamps des commandes GPU
+
+Même protocole à 120 chauffe/120 mesurés. Instrumentation temporaire, retirée après usage ; 64 bits valides, période de 1 ns. Mesure des commandes du producteur uniquement, hors WSI et RML.
+
+| Backend / voie | Passes cachées / durée moyenne µs | Passes partagées / durée moyenne µs | Min / Moy / Max publications GPU/s instrumentées |
+|---|---:|---:|---:|
+| Vulkan caché | 60 / 20,43 | 120 / 22,54 | 57,28 / 60,25 / 63,53 |
+| Vulkan hors swapchain | 0 / — | 120 / 24,01 | 57,29 / 59,14 / 61,10 |
+| Vulkan OIT caché | 60 / 24,81 | 120 / 28,00 | 57,49 / 59,85 / 62,40 |
+| Vulkan OIT hors swapchain | 0 / — | 120 / 26,72 | 56,89 / 59,51 / 62,37 |
+
+120 GPU/zéro CPU, cycles et PCM identiques dans les quatre passages, captures identiques par backend au lot A/B/B/A. Ces mesures instrumentées uniques ne remplacent pas ce lot répété pour juger la cadence. Sources : artifacts/dreamcast-memory-validation/vk-offscreen-gpu. Aucun diagnostic par couche Khronos absente n’est revendiqué.

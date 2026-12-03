@@ -53,7 +53,8 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
     private long _historySequence;
     private WriteableBitmap? _snapshot;
     private VideoFrame? _snapshotSourceFrame;
-    private VulkanSharedVideoFrame? _vulkanSharedFrame;
+    private readonly VulkanSharedVideoFrame?[] _vulkanSharedFrames = new VulkanSharedVideoFrame?[2];
+    private readonly long[] _vulkanSharedGenerations = new long[2];
     private bool _vulkanSharingUnavailable;
     private sealed class D3D11FrameImport : IDisposable
     {
@@ -218,17 +219,21 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
         {
             if (!CanPresentVulkan)
                 return false;
+            if ((uint)shared.Slot >= (uint)_vulkanSharedFrames.Length
+                || shared.Generation < _vulkanSharedGenerations[shared.Slot])
+                return false;
 
             EnsureDevice();
             if (_vulkanSharingUnavailable)
                 return false;
-            if (_vulkanSharedFrame is not { } imported || !imported.Matches(shared))
+            if (_vulkanSharedFrames[shared.Slot] is not { } imported || !imported.Matches(shared))
             {
-                _vulkanSharedFrame?.Dispose();
-                _vulkanSharedFrame = null;
+                _vulkanSharedFrames[shared.Slot]?.Dispose();
+                _vulkanSharedFrames[shared.Slot] = null;
                 try
                 {
-                    imported = _vulkanSharedFrame = new(_device!, shared);
+                    imported = _vulkanSharedFrames[shared.Slot] = new(_device!, shared);
+                    _vulkanSharedGenerations[shared.Slot] = shared.Generation;
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or VeldridException)
                 {
@@ -657,7 +662,8 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
                 finally
                 {
                     EmulationVideoCleanupFunctions.RunAll(
-                        DisposeSharedTexture, () => _vulkanSharedFrame?.Dispose(), DisposeFrameResources, DisposePipelines,
+                        DisposeSharedTexture, () => _vulkanSharedFrames[0]?.Dispose(),
+                        () => _vulkanSharedFrames[1]?.Dispose(), DisposeFrameResources, DisposePipelines,
                         () => _layout?.Dispose(),
                         () => _commands?.Dispose(), () => _device?.Dispose());
                 }
