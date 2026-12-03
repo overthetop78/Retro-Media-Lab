@@ -14,6 +14,105 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
 public sealed partial class DreamcastBootTests
 {
+    private static void RunRunnerQueueActionOnForeignThread(Action action)
+    {
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception caught) { error = caught; }
+        });
+        bool started = false;
+        try
+        {
+            thread.Start();
+            started = true;
+            Assert.True(thread.Join(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            if (started && thread.IsAlive) thread.Join();
+        }
+        if (error is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+    }
+
+    [Fact]
+    public void DreamcastThreadRunnerAllowsReentrantEnqueueOutsideItsGate()
+    {
+        var runner = new DreamcastThreadRunner();
+        var calls = new List<int>();
+        runner.Init();
+        try
+        {
+            RunRunnerQueueActionOnForeignThread(() => runner.RunOnThread(() =>
+            {
+                calls.Add(1);
+                RunRunnerQueueActionOnForeignThread(() => runner.RunOnThread(() => calls.Add(2)));
+            }));
+            runner.ExecuteTasks();
+            Assert.Equal(new[] { 1 }, calls);
+            runner.ExecuteTasks();
+            Assert.Equal(new[] { 1, 2 }, calls);
+        }
+        finally { runner.Term(); }
+    }
+
+    [Fact]
+    public void DreamcastThreadRunnerCancelsQueuedWorkBeforeReinitialization()
+    {
+        var runner = new DreamcastThreadRunner();
+        int calls = 0;
+        runner.Init();
+        try
+        {
+            RunRunnerQueueActionOnForeignThread(() => runner.RunOnThread(() => calls++));
+            runner.Term();
+            runner.Init();
+            runner.ExecuteTasks();
+            Assert.Equal(0, calls);
+            runner.RunOnThread(() => calls++);
+            Assert.Equal(1, calls);
+        }
+        finally { runner.Term(); }
+    }
+
+    [Fact]
+    public void DreamcastThreadRunnerCancelsRemainingExtractedActions()
+    {
+        var runner = new DreamcastThreadRunner();
+        var calls = new List<int>();
+        runner.Init();
+        try
+        {
+            RunRunnerQueueActionOnForeignThread(() =>
+            {
+                runner.RunOnThread(() => { calls.Add(1); runner.Term(); });
+                runner.RunOnThread(() => calls.Add(2));
+            });
+            runner.ExecuteTasks();
+            Assert.Equal(new[] { 1 }, calls);
+            runner.Init();
+            runner.ExecuteTasks();
+            Assert.Equal(new[] { 1 }, calls);
+        }
+        finally { runner.Term(); }
+    }
+
+    [Fact]
+    public void DreamcastThreadRunnerDoesNotAllocateForAnEmptyQueue()
+    {
+        var runner = new DreamcastThreadRunner();
+        runner.Init();
+        try
+        {
+            runner.ExecuteTasks();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1024; i++) runner.ExecuteTasks();
+            Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        }
+        finally { runner.Term(); }
+    }
+
     [Theory]
     [InlineData(0u, 0xA4000000u, true)]
     [InlineData(1u, 0xA5000000u, true)]
