@@ -1154,3 +1154,54 @@ PAL 50 Hz, SH-4 interpréteur, ARM7 dynarec, DSP désactivé, D3D11/WPF synchron
 | DebugOptimized | 53.88 / 64.87 / 72.38 | 59.35 / 66.57 / 73.52 | 2.61 % |
 
 Les huit passages retrouvent le même PCM, la même capture finale et les mêmes compteurs : 96 appels, 96 VBlank, 96 images CPU et 383 999 616 cycles SH-4. Pour chaque build, seules les identités binaire et MVID de Chips varient entre A et B. Les résultats se recouvrent et la différence change selon les paires : aucun gain ou recul confirmé n'est annoncé. Les captures et les journaux sont conservés dans le dossier du jeu ; le script et les sources de comparaison temporaires ont été supprimés.
+
+## Point 6.1 — Fusion du calcul de voix AICA
+
+A : Channel.cs de 978556fe5 ; B : fusion courante, autres composants identiques. PAL 50 Hz, SH-4/ARM7 dynarec, DSP désactivé, Vulkan WPF synchrone. Sonic/Chaos 0 : A/B/B/A, 60 appels de chauffe puis 120 mesurés en cinq fenêtres de 24. Space Channel 5 : reprise rythmique, mêmes chauffe/fenêtres/entrées, comparaison PCM A/B sans conclusion de gain sur une seule paire. Cache applicatif restauré pour chaque passage.
+
+| Scène | Build | Passage | FPS min / moyen / max | PCM SHA256 | PNG SHA256 | Compteurs |
+|---|---|---|---|---|---|---|
+| sonic-adventure | Debug | A1 | 39.86 / 43.84 / 46.64 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.7369141999999993,vblank/s=39.86/43.84/46.64 |
+| sonic-adventure | Debug | B1 | 41.32 / 43.36 / 45.47 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.7677506999999992,vblank/s=41.32/43.36/45.47 |
+| sonic-adventure | Debug | B2 | 38.94 / 42.81 / 47.68 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.8033912999999995,vblank/s=38.94/42.81/47.68 |
+| sonic-adventure | Debug | A2 | 41.48 / 44.81 / 47.45 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.677849599999999,vblank/s=41.48/44.81/47.45 |
+| sonic-adventure | DebugOptimized | A1 | 53.91 / 63.71 / 69.20 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.8835039999999994,vblank/s=53.91/63.71/69.20 |
+| sonic-adventure | DebugOptimized | B1 | 54.46 / 65.52 / 74.40 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.8315023999999995,vblank/s=54.46/65.52/74.40 |
+| sonic-adventure | DebugOptimized | B2 | 52.80 / 64.10 / 71.98 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.8720198999999995,vblank/s=52.80/64.10/71.98 |
+| sonic-adventure | DebugOptimized | A2 | 56.46 / 60.66 / 66.89 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.9782248999999998,vblank/s=56.46/60.66/66.89 |
+| space-channel-5 | Debug | Apcm | 44.77 / 47.90 / 52.96 | 9384D63106AFE2FA2390D7B9A7C5426B388A53DE1DADF5B3F4FA0AF1333658BB | 95E72792513182C72645963F8EFC7B22CC711E58FFD34D4C6D525DBF6A9A5474 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.5051106,vblank/s=44.77/47.90/52.96 |
+| space-channel-5 | Debug | Bpcm | 45.38 / 50.07 / 53.76 | 9384D63106AFE2FA2390D7B9A7C5426B388A53DE1DADF5B3F4FA0AF1333658BB | 95E72792513182C72645963F8EFC7B22CC711E58FFD34D4C6D525DBF6A9A5474 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.3966519,vblank/s=45.38/50.07/53.76 |
+| space-channel-5 | DebugOptimized | Apcm | 59.90 / 74.86 / 98.62 | 9384D63106AFE2FA2390D7B9A7C5426B388A53DE1DADF5B3F4FA0AF1333658BB | 95E72792513182C72645963F8EFC7B22CC711E58FFD34D4C6D525DBF6A9A5474 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.6030351,vblank/s=59.90/74.86/98.62 |
+| space-channel-5 | DebugOptimized | Bpcm | 57.95 / 76.09 / 120.40 | 9384D63106AFE2FA2390D7B9A7C5426B388A53DE1DADF5B3F4FA0AF1333658BB | 95E72792513182C72645963F8EFC7B22CC711E58FFD34D4C6D525DBF6A9A5474 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.5770327000000002,vblank/s=57.95/76.09/120.40 |
+
+| Scène | Build | Ancien A : min / moyen / max | Nouveau B : min / moyen / max | Écart brut |
+|---|---|---|---|---:|
+| sonic-adventure | Debug | 39.86 / 44.32 / 47.45 | 38.94 / 43.08 / 47.68 | -2.81 % |
+| sonic-adventure | DebugOptimized | 53.91 / 62.15 / 69.20 | 52.80 / 64.80 / 74.40 | 4.27 % |
+| space-channel-5 | Debug | 44.77 / 47.90 / 52.96 | 45.38 / 50.07 / 53.76 | 4.53 % |
+| space-channel-5 | DebugOptimized | 59.90 / 74.86 / 98.62 | 57.95 / 76.09 / 120.40 | 1.65 % |
+
+Les identités ne diffèrent, dans chaque groupe, que pour le binaire/MVID Chips. Les images, le PCM et les compteurs concordent avant/après pour les deux scènes et les deux builds. Les variations restent dans la dispersion déjà observée ; aucune amélioration globale chiffrée n'est revendiquée. Le contrôle Space Channel 5 porte sur la continuité PCM et non sur la démonstration d'un gain avec une seule paire.
+### Répétition dans l'ordre inverse B/A/A/B
+
+Même protocole, même sauvegarde et mêmes empreintes des DLL courantes avant réutilisation.
+
+| Scène | Build | Passage | FPS min / moyen / max | PCM SHA256 | PNG SHA256 | Compteurs |
+|---|---|---|---|---|---|---|
+| sonic-adventure | Debug | B3 | 43.41 / 44.73 / 46.12 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.683028399999999,vblank/s=43.41/44.73/46.12 |
+| sonic-adventure | Debug | A3 | 41.89 / 43.30 / 46.22 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.7713986999999993,vblank/s=41.89/43.30/46.22 |
+| sonic-adventure | Debug | A4 | 42.06 / 43.47 / 44.52 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.760485599999999,vblank/s=42.06/43.47/44.52 |
+| sonic-adventure | Debug | B4 | 41.75 / 43.47 / 45.63 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=2.760689899999999,vblank/s=41.75/43.47/45.63 |
+| sonic-adventure | DebugOptimized | B3 | 59.91 / 64.83 / 69.46 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.8511034999999996,vblank/s=59.91/64.83/69.46 |
+| sonic-adventure | DebugOptimized | A3 | 59.97 / 63.38 / 69.00 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.8933624999999996,vblank/s=59.97/63.38/69.00 |
+| sonic-adventure | DebugOptimized | A4 | 55.15 / 64.10 / 70.81 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.8719314999999996,vblank/s=55.15/64.10/70.81 |
+| sonic-adventure | DebugOptimized | B4 | 53.89 / 61.55 / 73.77 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 | EMULATION,appels=120,vblank=120,cycles=480000192,cpu=120,gpu=0,secondes=1.9497474999999995,vblank/s=53.89/61.55/73.77 |
+
+### Sonic : huit passages par build regroupés
+
+| Build | Ancien A : min / moyen / max | Nouveau B : min / moyen / max | Écart pondéré |
+|---|---|---|---:|
+| Debug | 39.86 / 43.85 / 47.45 | 38.94 / 43.58 / 47.68 | -0.62 % |
+| DebugOptimized | 53.91 / 62.93 / 70.81 | 52.80 / 63.96 / 74.40 | 1.63 % |
+
+Chaque build contient exactement deux binaires Chips et aucune autre différence d'identité ; les seize passages Sonic gardent les mêmes PCM/images/cycles. Le signe varie selon les paires et l'ordre des lots : ni gain global ni régression reproductible ne sont établis. La fusion prescrite est conservée pour supprimer l'appel et les sorties intermédiaires, sans lui attribuer un gain FPS non démontré. Les deux comparaisons PCM Space Channel 5 restent exactes. Scripts, sources et binaires temporaires supprimés ; DLL courantes reconstruites et caches restaurés.

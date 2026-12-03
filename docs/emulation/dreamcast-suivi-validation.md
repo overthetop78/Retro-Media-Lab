@@ -768,3 +768,27 @@ La première lecture ADST après fin renvoie le latch de polling 1, la suivante 
 Deux contrôles de priorité INTC passent également (plan-5.5-priority-final.log) : les entrées TMU0, DMAC0 et VBlank sont présentées sans avancée du compteur invité, avec priorités 8/7/6. Les vecteurs successifs sont 0x400, 0x640 et 0x320 après acquittement de la source précédente, puis l'exécution reste dans la boucle normale après désactivation du dernier masque. Il s'agit du stimulus des entrées du contrôleur, pas d'une nouvelle hypothèse sur le délai des DMA/TMU.
 
 Le test temporaire et son artefact de découverte sont retirés par reconstruction de la DLL (plan-5.5-cleanup-build.log). HollyInterruptController, ses lectures avec effet, les traces à la demande et les points d'arrêt ne sont pas modifiés. Aucun surcoût de trace n'est réintroduit par défaut.
+
+## Point 6.1 — Fusion du calcul de voix AICA et du mixage
+
+- [x] Réaliser uniquement la fusion prescrite.
+  - [x] Modifier AicaSoundGenerator.Channel.cs : intégrer le corps de Step(out...) dans Step(ref mixLeft, ref mixRight), garder le sample calculé avant AEG et le second contrôle Enabled, puis le mixage commun ; ne pas changer StepAll, les 64 canaux ou Sample.
+  - [x] Étendre le test DSP de voix existant aux modes interpréteur et natif, et exécuter les tests PCM8/16, ADPCM, boucle, note-off, enveloppe, panning et LFO ; inscrire les résultats sans modifier les attentes PCM.
+- [x] Mesurer et vérifier la fidélité de la fusion.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-6.1-compare.ps1 et ses sources/binaires sous artifacts/emulation-cadence/references/plan-6.1-comparison : A est Channel.cs du commit 978556fe5, B le code fusionné ; A/B/B/A Sonic Chaos 0 en Debug et DebugOptimized, dynarec, Vulkan WPF, 60 appels de chauffe puis 120 mesurés. Inscrire chaque relevé au document FPS et comparer PCM/images/cycles.
+  - [x] Réutiliser la sauvegarde rythmique de Space Channel 5 pour comparer le PCM continu des deux variantes aux mêmes entrées ; conserver les logs et captures, supprimer script/sources de comparaison et restaurer les DLL courantes dans finally. Ne pas conserver une fusion causant une régression optimisée reproductible.
+
+6.1, première validation : onze cas Debug réussissent (plan-6.1-voice-tests.log). Les neuf cas de voix couvrent PCM8/16, ADPCM, boucle, note-off et progression des enveloppes/LFO ; le routage DSP conserve les échantillons exacts en interpréteur et en natif. Aucun changement de Sample, de l'ordre des canaux ni des sorties CDDA/EXTS.
+
+6.1, contrôles terminés : onze tests audio réussis ; huit passages Sonic et quatre passages de fidélité Space Channel 5 ont les mêmes PCM/images/cycles avant/après. La capture Space Channel 5 confirme une séquence rythmique jouable. Sonic : Debug 44,32 → 43,08 FPS (-2,81 %), DebugOptimized 62,15 → 64,80 (+4,27 %). Les écarts restent dans la dispersion ; aucune conclusion de gain n'est prise.
+
+Profil historique conservé : dreamcast-fps-apres-corrections-memoire.md distingue Arm7Di.RunDynarec inclusif (3,83 %) et exclusif (1,69 %) sur Shenmue II. Les autres captures AicaUpdate inclusives contiennent le travail ARM7 et ne constituent pas le coût propre du mixeur ; ces anciennes conditions ne sont pas assimilées à la présente fusion. Aucun gain du mixeur n'est déduit de ces pourcentages.
+
+- [x] 6.1 — Répéter dans l'ordre inverse conformément au point 1.3 pour un résultat dans la dispersion.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-6.1-reverse.ps1 et references/plan-6.1-comparison, réutiliser les DLL B courantes après contrôle de leurs empreintes, compiler seulement A, puis mesurer B/A/A/B Sonic Debug et DebugOptimized ; ajouter les résultats au relevé et restaurer DLL/cache/sources temporaires dans finally.
+
+6.1 terminé : après A/B/B/A puis B/A/A/B, Sonic donne Debug 43,85 → 43,58 FPS (-0,62 %) et DebugOptimized 62,93 → 63,96 (+1,63 %). Le signe change selon les paires et l'ordre des lots : aucune régression optimisée reproductible, aucun gain global démontré. Seules les empreintes binaire/MVID Chips changent ; deux binaires distincts par build et les mêmes PCM/images/cycles sur les seize passages.
+
+Space Channel 5 utilise rhythm-pal-12840.state du banc unique : la scène rythmique est confirmée visuellement et les deux comparaisons A/B, Debug et DebugOptimized, ont un PCM bit à bit identique aux mêmes entrées, avec les mêmes images et cycles. Les nombres déjà inscrits dans la tâche originale sont historiques ; les nouvelles valeurs sont exclusivement dans le relevé FPS. La fusion conserve l'ordre des 64 canaux, le sample avant AEG, le second contrôle Enabled et les contributions DSP ; aucun changement du mixeur final ni liste de voix actives.
+
+Les deux scripts, sources/targets et binaires temporaires sont supprimés. Les DLL courantes sont reconstruites pour Debug et DebugOptimized et leurs caches sont restaurés (plan-6.1-*-reverse-cleanup.log). Les profils inclusifs historiques sont distingués du coût propre et de l'ARM7 ; aucune part du coût ARM7 n'est attribuée au mixeur.

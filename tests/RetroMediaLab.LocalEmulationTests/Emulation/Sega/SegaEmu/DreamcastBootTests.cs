@@ -1105,8 +1105,10 @@ public sealed partial class DreamcastBootTests
         }
     }
 
-    [Fact]
-    public void AicaDspRoutesAVoiceThroughMicrocodeAndReturnsItToTheStereoMixer()
+    [Theory]
+    [InlineData(OptionConstants.Interpreter)]
+    [InlineData(OptionConstants.Dynarec)]
+    public void AicaDspRoutesAVoiceThroughMicrocodeAndReturnsItToTheStereoMixer(string dspMode)
     {
         const uint aica = 0xA0700000;
         const uint program = aica + 0x3400;
@@ -1148,7 +1150,7 @@ public sealed partial class DreamcastBootTests
             });
             bus.RequestTimer(doubleEffect, 7000);
             bus.RequestTimer(clearEffect, 11000);
-        }, dspMode: OptionConstants.Interpreter);
+        }, dspMode: dspMode);
     }
 
     [Fact]

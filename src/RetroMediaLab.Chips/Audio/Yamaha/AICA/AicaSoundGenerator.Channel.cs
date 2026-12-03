@@ -380,13 +380,10 @@ internal static unsafe partial class AicaSoundGenerator
             return sample;
         }
 
-        private bool Step(out int left, out int right, out int dsp)
+        internal void Step(ref int mixLeft, ref int mixRight)
         {
             if (!Enabled)
-            {
-                left = right = dsp = 0;
-                return false;
-            }
+                return;
 
             int sample = InterpolateSample() << 4;
             sample = LowPassFilter(sample);
@@ -407,9 +404,9 @@ internal static unsafe partial class AicaSoundGenerator
             uint dr = Math.Min(VolMix.DrAtt, maxAttenuation);
             uint ds = Math.Min(VolMix.DspAtt, maxAttenuation);
 
-            left = (int)FPMul((long)sample, TlLut[offsetAttenuation + dl], 19);
-            right = (int)FPMul((long)sample, TlLut[offsetAttenuation + dr], 19);
-            dsp = (int)FPMul((long)sample, TlLut[offsetAttenuation + ds], 15);
+            int left = (int)FPMul((long)sample, TlLut[offsetAttenuation + dl], 19);
+            int right = (int)FPMul((long)sample, TlLut[offsetAttenuation + dr], 19);
+            int dsp = (int)FPMul((long)sample, TlLut[offsetAttenuation + ds], 15);
 
 #if CLIP_WARN
             Sh4HostRuntime.Verify((short)left == left);
@@ -427,14 +424,6 @@ internal static unsafe partial class AicaSoundGenerator
                 _stepStream(this);
                 Lfo.Step();
             }
-            return true;
-        }
-
-        internal void Step(ref int mixLeft, ref int mixRight)
-        {
-            if (!Step(out int left, out int right, out int dsp))
-                return;
-
             *VolMix.DspOut += dsp;
             if (left + right == 0 && !AicaConfiguration.DspEnabled)
                 left = right = dsp >> 4;
