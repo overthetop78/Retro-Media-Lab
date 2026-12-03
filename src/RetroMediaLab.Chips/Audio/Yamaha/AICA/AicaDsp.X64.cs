@@ -49,6 +49,8 @@ internal static unsafe partial class AicaDsp
             const X64Register addressRegister = R14;
             const X64Register mdec = R15;
             X64Register callArg0 = OperatingSystem.IsWindows() ? Rcx : Rdi;
+            int shiftedSlot = OperatingSystem.IsWindows() ? 32 : 0;
+            int inputsSlot = shiftedSlot + sizeof(int);
 
             Binary(X64Arithmetic.Xor, acc, acc);
             _emitter.StoreImmediate(0, Rbx, DspOperand(&_dsp->FRC_REG), Dword);
@@ -203,10 +205,10 @@ internal static unsafe partial class AicaDsp
                 {
                     if (op.MRD || op.MWT)
                     {
-                        if ((op.ADRL && op.SHIFT == 3) || op.EWT)
-                            _emitter.Push(Rdx);
+                        if (op.MWT || (op.ADRL && op.SHIFT == 3) || op.EWT)
+                            _emitter.Store(Rdx, Rsp, shiftedSlot, Dword);
                         if (op.ADRL && op.SHIFT != 3)
-                            _emitter.Push(inputs);
+                            _emitter.Store(inputs, Rsp, inputsSlot, Dword);
                     }
 
                     const X64Register address = y;
@@ -220,6 +222,7 @@ internal static unsafe partial class AicaDsp
                     }
                     if (op.MWT)
                     {
+                        _emitter.Load(Rsp, shiftedSlot, Rdx, Dword);
                         Move(callArg0, Rdx);
                         GenerateCall(PackEntry);
 
@@ -230,9 +233,9 @@ internal static unsafe partial class AicaDsp
                     if (op.MRD || op.MWT)
                     {
                         if (op.ADRL && op.SHIFT != 3)
-                            _emitter.Pop(inputs);
+                            _emitter.Load(Rsp, inputsSlot, inputs, Dword);
                         if ((op.ADRL && op.SHIFT == 3) || op.EWT)
-                            _emitter.Pop(Rdx);
+                            _emitter.Load(Rsp, shiftedSlot, Rdx, Dword);
                     }
                 }
 

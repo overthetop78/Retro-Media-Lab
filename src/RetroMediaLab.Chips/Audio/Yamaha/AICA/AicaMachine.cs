@@ -16,6 +16,8 @@ public static class AicaMachine
     {
         AicaConfiguration.DspEnabled = enabled;
 #if !AICA_DSP_DYNAREC_NONE
+        if (useDynarec && !AicaDsp.UseDynarec)
+            AicaDsp.State.Dirty = true;
         AicaDsp.UseDynarec = useDynarec;
 #endif
     }

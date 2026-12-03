@@ -10,6 +10,178 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 public sealed class DreamcastMemoryTests
 {
     [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public unsafe void AicaDspMemoryCallsPreserveSamplesAndAddressInputs(int shift)
+    {
+        if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
+            return;
+        byte[] registers = AicaMemory.RegisterBytes.ToArray();
+        AicaDsp.DspState saved = AicaDsp.State;
+        bool enabled = AicaConfiguration.DspEnabled;
+        bool native = AicaDsp.UseDynarec;
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint savedRamSize = platform.AramSize;
+        uint savedRamMask = platform.AramMask;
+        bool ownsRam = AicaInterface.Ram == null;
+        byte[]? ram = ownsRam ? null : new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
+        bool initialized = false;
+        try
+        {
+            if (ownsRam)
+            {
+                platform.AramSize = 2 * 1024 * 1024;
+                platform.AramMask = platform.AramSize - 1;
+                AicaInterface.RamRegion.Allocate(AicaInterface.RamSize);
+            }
+            AicaDsp.Init();
+            initialized = true;
+            AicaMemory.RegisterBytes.Clear();
+            new Span<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).Clear();
+            AicaDsp.State.RBP = 0x2000;
+            AicaDsp.State.MIXS[3] = 0x20000;
+            AicaMemory.DspData->COEF[0] = 0x4000;
+            AicaMemory.DspData->MADRS[0] = 0x100;
+            *(ushort*)(AicaInterface.Ram + 0x2200) = 0x5555;
+            uint* program = AicaMemory.DspData->MPRO;
+            program[1] = 0xB180;
+            program[2] = 2;
+            program[5] = 0xB180;
+            program[6] = (uint)(0xF082 | (shift << 4)); // MRD + MWT + EWT + ADRL, table.
+            program[14] = 0xA002; // Read back the stored sample.
+            program[21] = 0x0042; // Delayed input into MEMS[1].
+            AicaDsp.DspState before = AicaDsp.State;
+            byte[] beforeRegisters = AicaMemory.RegisterBytes.ToArray();
+            byte[] beforeRam = new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
+            AicaMachine.ConfigureDsp(true, false);
+            AicaDsp.Step();
+            uint[] effects = new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray();
+            int[] memory = new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MEMS, 32).ToArray();
+            int[] mixes = new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MIXS, 16).ToArray();
+            byte[] delay = new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
+            uint count = AicaDsp.State.MDEC_CT;
+            Assert.NotEqual(0u, effects[0]);
+            Assert.NotEqual(0, memory[1]);
+            Assert.NotEqual((ushort)0x5555, *(ushort*)(AicaInterface.Ram + 0x2200));
+            AicaDsp.State = before;
+            beforeRegisters.CopyTo(AicaMemory.RegisterBytes);
+            beforeRam.CopyTo(new Span<byte>(AicaInterface.Ram, beforeRam.Length));
+            AicaMachine.ConfigureDsp(true, true);
+            AicaDsp.Step();
+            Assert.Equal(effects, new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray());
+            Assert.Equal(memory, new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MEMS, 32).ToArray());
+            Assert.Equal(mixes, new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MIXS, 16).ToArray());
+            Assert.Equal(delay, new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray());
+            Assert.Equal(count, AicaDsp.State.MDEC_CT);
+        }
+        finally
+        {
+            if (initialized)
+                AicaDsp.Term();
+            if (ownsRam)
+            {
+                AicaInterface.RamRegion.Free();
+                platform.AramSize = savedRamSize;
+                platform.AramMask = savedRamMask;
+            }
+            else
+                ram!.CopyTo(new Span<byte>(AicaInterface.Ram, ram!.Length));
+            registers.CopyTo(AicaMemory.RegisterBytes);
+            AicaMachine.ConfigureDsp(enabled, native);
+            AicaDsp.State = saved;
+        }
+    }
+
+    [Fact]
+    public unsafe void AicaDspRecompilesTheSecondInterpretedProgram()
+    {
+        if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
+            return;
+        byte[] registers = AicaMemory.RegisterBytes.ToArray();
+        AicaDsp.DspState saved = AicaDsp.State;
+        bool enabled = AicaConfiguration.DspEnabled;
+        bool native = AicaDsp.UseDynarec;
+        bool initialized = false;
+        try
+        {
+            AicaDsp.Init();
+            initialized = true;
+            AicaMemory.RegisterBytes.Clear();
+            uint* program = AicaMemory.DspData->MPRO;
+            AicaMemory.DspData->COEF[0] = 0x4000;
+            program[1] = 0xA000;
+            program[2] = 2;
+            program[6] = 0x1002;
+            AicaDsp.State.MEMS[0] = 0x400000;
+            AicaMachine.ConfigureDsp(true, true);
+            AicaDsp.Step();
+            Assert.NotEqual(0u, AicaMemory.DspData->EFREG[0]);
+
+            AicaMachine.ConfigureDsp(true, false);
+            program[6] = 0x1712; // P2: doubled previous accumulator to effect 7.
+            AicaDsp.WriteProg(0x3418);
+            AicaDsp.Step();
+            Assert.False(AicaDsp.State.Dirty);
+            AicaDsp.DspState before = AicaDsp.State;
+            byte[] beforeRegisters = AicaMemory.RegisterBytes.ToArray();
+            AicaDsp.Step();
+            uint[] expected = new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray();
+            uint count = AicaDsp.State.MDEC_CT;
+            Assert.NotEqual(0u, expected[7]);
+
+            AicaDsp.State = before;
+            beforeRegisters.CopyTo(AicaMemory.RegisterBytes);
+            AicaMachine.ConfigureDsp(true, true);
+            AicaDsp.Step();
+            Assert.Equal(expected, new ReadOnlySpan<uint>(AicaMemory.DspData->EFREG, 16).ToArray());
+            Assert.Equal(count, AicaDsp.State.MDEC_CT);
+
+            new Span<uint>(program, 128 * 4).Clear();
+            AicaDsp.WriteProg(0x3400);
+            AicaDsp.Step();
+            Assert.True(AicaDsp.State.Stopped);
+            Assert.False(AicaDsp.State.Dirty);
+        }
+        finally
+        {
+            if (initialized)
+                AicaDsp.Term();
+            registers.CopyTo(AicaMemory.RegisterBytes);
+            AicaMachine.ConfigureDsp(enabled, native);
+            AicaDsp.State = saved;
+        }
+    }
+
+    [Fact]
+    public void AicaDspEnteringNativeInvalidatesEvenWhenDisabled()
+    {
+        bool enabled = AicaConfiguration.DspEnabled;
+        bool native = AicaDsp.UseDynarec;
+        bool dirty = AicaDsp.State.Dirty;
+        try
+        {
+            AicaMachine.ConfigureDsp(false, false);
+            AicaDsp.State.Dirty = false;
+            AicaMachine.ConfigureDsp(false, false);
+            Assert.False(AicaDsp.State.Dirty);
+            AicaMachine.ConfigureDsp(false, true);
+            Assert.True(AicaDsp.State.Dirty);
+            Assert.False(AicaConfiguration.DspEnabled);
+            AicaDsp.State.Dirty = false;
+            AicaMachine.ConfigureDsp(true, true);
+            Assert.False(AicaDsp.State.Dirty);
+            Assert.True(AicaConfiguration.DspEnabled);
+            AicaMachine.ConfigureDsp(true, false);
+            Assert.False(AicaDsp.State.Dirty);
+        }
+        finally
+        {
+            AicaMachine.ConfigureDsp(enabled, native);
+            AicaDsp.State.Dirty = dirty;
+        }
+    }
+
+    [Theory]
     [InlineData(0u, 0u, 1u, false)]
     [InlineData(0u, 0u, 1u, true)]
     [InlineData(62u, 0u, 63u, false)]

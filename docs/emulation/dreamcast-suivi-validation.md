@@ -813,3 +813,22 @@ Les deux scripts, sources/targets et binaires temporaires sont supprimés. Les D
 6.2, SCILV : les deux scénarios machine passent (plan-6.2-scilv-tests.log), avec écritures entre les samples 1 et 2, SCPU au niveau 1 et SAMPLE_DONE au niveau 4 après acquittement du latch ARM. SCIRE ne supprime pas MCIPD ; MCIRE ne supprime pas SCIPD. L'acquittement d'une seule source laisse l'autre visible, puis les lignes reviennent à zéro. Le fichier temporaire est supprimé et la DLL reconstruite (plan-6.2-scilv-cleanup.log).
 
 6.2 terminé : neuf cas machine réussis (six timers et trois DMA internes), en complément des 24 couples timer/diviseur et des deux contrôles SCILV. DLG est borné en mots, sans changer l'ordre des samples ni les IRQ. Les sentinelles RAM et registres restent intactes, DEXE est acquitté et DMA_END est levé des deux côtés. Le test temporaire est supprimé et la DLL reconstruite sans erreur. Journaux : plan-6.2-internal-dma-tests.log et plan-6.2-dma-cleanup.log.
+
+## Point 6.3 — Transition du DSP vers le natif
+
+- [x] Invalider le programme à la transition prescrite.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs/ConfigureDsp avec le remplacement 13.1 ; conserver le choix même désactivé et ne marquer Dirty qu'à l'entrée en natif.
+  - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs/Step : conserver Dirty si Recompile échoue en ne le consommant qu'après succès.
+  - [x] Ajouter à tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs un contrôle autonome de transition et de stabilité, restaurant la configuration et l'état emprunté dans finally.
+- [x] Valider les programmes et la mémoire DSP.
+  - [x] Ajouter dans DreamcastMemoryTests.cs la comparaison P1/P2 interpréteur puis natif, sorties EFREG/MDEC_CT, MIXS/MEMS et délai ; modifier AicaDsp.X64.cs pour remplacer les push/pop temporaires par des emplacements fixes hors shadow space, avec rechargement du sample avant Pack après Unpack, conformément au point 6.3.
+  - [x] Compléter ce suivi avec les résultats DSP et le PCM de la scène audio de référence après contrôles ciblés.
+
+6.3 : les deux contrôles de transition et de second programme réussissent (plan-6.3-program-transition.log). Le programme P2 écrit une autre sortie EFREG non nulle ; les 16 EFREG et MDEC_CT concordent après retour au natif. Le programme vide arrête le DSP. Le mode identique ne réinvalide pas ; la sélection native conservée même désactivée invalide à son entrée. Dirty est consommé après compilation réussie, donc conservé en cas d'exception.
+
+- [x] 6.3 — Comparaison audio dans le banc unique.
+  - [x] Reconstruire artifacts/emulation-cadence/Cadence.csproj en Debug et exécuter rhythm-pal-12840.state de Space Channel 5 avec DSP interprété puis natif, mêmes 60 appels de chauffe et 120 appels mesurés ; enregistrer les PCM et journaux dans la session du jeu, comparer échantillons, cycles et images puis supprimer uniquement les deux fichiers PCM temporaires dans finally. Consigner le résultat dans ce suivi.
+
+6.3, mémoire : quatre tests Debug passent (plan-6.3-memory.log). Les deux variantes ADRL avec SHIFT=0 et SHIFT=3 combinent MRD/MWT/EWT au même pas impair, puis relisent le délai via MEMS[1]. Les 16 EFREG, 32 MEMS, 16 MIXS, la RAM audio entière et MDEC_CT sont identiques. Les emplacements RSP+32/+36 sous Windows sont hors shadow space, dans le cadre de 40 octets existant ; System V utilise +0/+4 dans ses 8 octets. Aucun push/pop conditionnel ne modifie l'alignement avant les callbacks. Le sample est rechargé avant Pack même après Unpack. Les données empruntées sont restaurées et le cache DSP/RAM créé par les tests est libéré dans finally.
+
+6.3 terminé, avec le remplacement rattaché 13.1 : quatre tests autonomes réussis et comparaison Space Channel 5 sur la même scène PAL 50 Hz, Debug Vulkan WPF synchrone. Les deux moteurs DSP produisent exactement les mêmes 211 968 échantillons, 120 images, 120 VBlank et 480 000 192 cycles SH-4. Capture contrôlée : Ulala en scène rythmique, View Rating 98. FPS du contrôle consignés dans le relevé séparé, sans attribution à un gain avant/après. PCM temporaires supprimés, aucune fenêtre ou processus de banc restant. Les choix persistants SegaEmu existants et l'indépendance SH-4/ARM7/DSP restent inchangés.

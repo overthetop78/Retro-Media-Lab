@@ -172,7 +172,6 @@ internal static unsafe partial class AicaDsp
     {
         if (State.Dirty)
         {
-            State.Dirty = false;
             State.Stopped = true;
             uint* program = AicaMemory.DspData->MPRO;
             for (int index = 0; index < 128 * 4; index++)
@@ -187,6 +186,7 @@ internal static unsafe partial class AicaDsp
             if (UseDynarec && !State.Stopped)
                 Recompile();
 #endif
+            State.Dirty = false;
         }
         if (State.Stopped)
             return;

@@ -1205,3 +1205,14 @@ Même protocole, même sauvegarde et mêmes empreintes des DLL courantes avant r
 | DebugOptimized | 53.91 / 62.93 / 70.81 | 52.80 / 63.96 / 74.40 | 1.63 % |
 
 Chaque build contient exactement deux binaires Chips et aucune autre différence d'identité ; les seize passages Sonic gardent les mêmes PCM/images/cycles. Le signe varie selon les paires et l'ordre des lots : ni gain global ni régression reproductible ne sont établis. La fusion prescrite est conservée pour supprimer l'appel et les sorties intermédiaires, sans lui attribuer un gain FPS non démontré. Les deux comparaisons PCM Space Channel 5 restent exactes. Scripts, sources et binaires temporaires supprimés ; DLL courantes reconstruites et caches restaurés.
+
+## Point 6.3 — DSP interprété et natif, Space Channel 5
+
+Même scène rhythm-pal-12840.state, PAL 50 Hz, Debug, SH-4/ARM7 dynarec, Vulkan WPF synchrone sans OIT, 60 appels de chauffe puis 120 mesurés. Ce contrôle compare deux moteurs DSP du code corrigé, et non les performances avant/après correction.
+
+| DSP | FPS min / moyen / max | Images / VBlank / cycles SH-4 | Trames audio |
+|---|---|---|---:|
+| Interpréteur | 37,25 / 38,22 / 39,49 | 120 / 120 / 480 000 192 | 105 984 |
+| Dynarec | 46,60 / 48,78 / 50,42 | 120 / 120 / 480 000 192 | 105 984 |
+
+PCM : aucune différence parmi 211 968 échantillons 16 bits. Empreinte 8D1F1C74889E5D10C2A36852732BCF6030B7D662AD69CDF45984996EA963878A. Image finale identique : 95E72792513182C72645963F8EFC7B22CC711E58FFD34D4C6D525DBF6A9A5474. Journaux et captures dans artifacts/emulation-cadence/session/sega/dreamcast/space-channel-5 (logs/plan-6.3-interpreter.log et logs/plan-6.3-dynarec.log). Les deux fichiers PCM temporaires sont supprimés après comparaison ; les captures et sauvegardes de référence sont conservées.
