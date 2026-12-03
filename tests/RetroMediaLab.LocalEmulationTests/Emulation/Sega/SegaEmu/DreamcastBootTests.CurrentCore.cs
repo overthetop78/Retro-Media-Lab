@@ -1815,17 +1815,21 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AicaDividedTimerLatchesExternalInterruptUntilSourceIsCleared(bool useDynarec)
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public void AicaDividedTimerLatchesExternalInterruptUntilSourceIsCleared(bool useDynarec, int timerIndex)
     {
-        const uint timerA = 0xA0702890;
+        uint timerA = 0xA0702890u + (uint)timerIndex * 4;
         const uint mainEnable = 0xA07028B4;
         const uint mainPending = 0xA07028B8;
         const uint mainClear = 0xA07028BC;
         const uint soundPending = 0xA07028A0;
         const uint externalStatus = 0xA05F6904;
-        const uint timerFlag = 1u << 6;
+        uint timerFlag = 1u << (6 + timerIndex);
         const uint sampleFlag = 1u << 10;
         const uint aicaExternal = 2;
         const uint resetPc = 0xA0000000;
@@ -1888,7 +1892,7 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(priorErrors, bus.ReadMemory32(0xA05F6908));
                 bus.WriteMemory32(externalStatus, aicaExternal);
                 observed[7] = bus.ReadMemory32(externalStatus) & aicaExternal;
-                bus.WriteMemory8(mainClear, (byte)timerFlag);
+                bus.WriteMemory16(mainClear, (ushort)timerFlag);
                 observed[8] = bus.ReadMemory32(externalStatus) & aicaExternal;
                 observed[9] = bus.ReadMemory32(mainPending);
                 observed[10] = bus.ReadMemory32(soundPending);

@@ -284,6 +284,46 @@ public sealed class DreamcastMemoryTests
         }
     }
 
+    public static IEnumerable<object[]> AicaTimerDivisors =>
+        from timer in Enumerable.Range(0, 3)
+        from divisor in Enumerable.Range(0, 8)
+        select new object[] { timer, divisor };
+
+    [Theory]
+    [MemberData(nameof(AicaTimerDivisors))]
+    public unsafe void AicaTimerOverflowsOnTheExactDividedSample(int timerIndex, int divisor)
+    {
+        byte[] previous = AicaMemory.RegisterBytes.ToArray();
+        try
+        {
+            AicaMemory.SCIPD->Full = 0;
+            AicaMemory.MCIPD->Full = 0;
+            uint address = 0x2890u + (uint)timerIndex * 4;
+            *(uint*)(AicaMemory.Registers + address) = 0xFFu | ((uint)divisor << 8);
+            var timer = new AicaTimer();
+            timer.Init(AicaMemory.Registers, (uint)timerIndex);
+            int samples = 1 << divisor;
+            for (int sample = 1; sample < samples; sample++)
+            {
+                timer.StepTimer(1);
+                Assert.Equal(0u, AicaMemory.SCIPD->Full);
+                Assert.Equal(0u, AicaMemory.MCIPD->Full);
+                Assert.Equal(0xFF, AicaMemory.Registers[address]);
+            }
+            timer.StepTimer(1);
+            Assert.Equal(0, AicaMemory.Registers[address]);
+            uint expected = 1u << (6 + timerIndex);
+            Assert.Equal(expected, AicaMemory.SCIPD->Full);
+            Assert.Equal(expected, AicaMemory.MCIPD->Full);
+            Assert.Equal((uint)samples, timer.MStep);
+            Assert.Equal(samples, timer.CStep);
+        }
+        finally
+        {
+            previous.AsSpan().CopyTo(AicaMemory.RegisterBytes);
+        }
+    }
+
     private delegate bool FastSingleArithmetic(Sh4Context context, uint opcode, uint left, uint right, out uint result);
     private delegate bool FastDoubleArithmetic(Sh4Context context, uint opcode, ulong left, ulong right, out ulong result);
 

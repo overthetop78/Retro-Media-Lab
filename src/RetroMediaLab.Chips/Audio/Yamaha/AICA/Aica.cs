@@ -90,7 +90,7 @@ internal static unsafe partial class Aica
             if (CommonData->DDIR != 0)
             {
                 uint address = ((CommonData->DMEA_hi << 16) | (CommonData->DMEA_lo << 2)) & AicaInterface.RamMask;
-                uint length = Math.Min(CommonData->DLG, AicaInterface.RamSize - address);
+                uint length = Math.Min(CommonData->DLG, (AicaInterface.RamSize - address) / sizeof(uint));
                 NativeMemory.Clear(&AicaInterface.Ram[address], length * 4);
             }
             else
@@ -104,7 +104,7 @@ internal static unsafe partial class Aica
         {
             uint waveAddress = ((CommonData->DMEA_hi << 16) | (CommonData->DMEA_lo << 2)) & AicaInterface.RamMask;
             uint registerAddress = CommonData->DRGA << 2;
-            uint length = Math.Min(CommonData->DLG, AicaInterface.RamSize - waveAddress);
+            uint length = Math.Min(CommonData->DLG, (AicaInterface.RamSize - waveAddress) / sizeof(uint));
             if (CommonData->DDIR != 0)
             {
                 for (uint i = 0; i < length; i++, waveAddress += 4, registerAddress += 4)

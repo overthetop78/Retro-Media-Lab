@@ -792,3 +792,24 @@ Profil historique conservé : dreamcast-fps-apres-corrections-memoire.md disting
 Space Channel 5 utilise rhythm-pal-12840.state du banc unique : la scène rythmique est confirmée visuellement et les deux comparaisons A/B, Debug et DebugOptimized, ont un PCM bit à bit identique aux mêmes entrées, avec les mêmes images et cycles. Les nombres déjà inscrits dans la tâche originale sont historiques ; les nouvelles valeurs sont exclusivement dans le relevé FPS. La fusion conserve l'ordre des 64 canaux, le sample avant AEG, le second contrôle Enabled et les contributions DSP ; aucun changement du mixeur final ni liste de voix actives.
 
 Les deux scripts, sources/targets et binaires temporaires sont supprimés. Les DLL courantes sont reconstruites pour Debug et DebugOptimized et leurs caches sont restaurés (plan-6.1-*-reverse-cleanup.log). Les profils inclusifs historiques sont distingués du coût propre et de l'ARM7 ; aucune part du coût ARM7 n'est attribuée au mixeur.
+
+## Point 6.2 — Timers et interruptions AICA
+
+- [x] Valider les trois timers dans la machine complète.
+  - [x] Modifier AicaDividedTimerLatchesExternalInterruptUntilSourceIsCleared dans CurrentCore.cs pour paramétrer les timers A/B/C et les bits 6/7/8, avec les deux moteurs ; garder les observations par sample et l'acquittement MCIRE.
+- [x] Valider tous les diviseurs sans dépendance de fichier.
+  - [x] Ajouter à DreamcastMemoryTests.cs un test autonome des 24 couples timer/diviseur, avec sauvegarde/restauration des registres, StepTimer(1) et vérification des deux bits pendants au sample exact.
+- [x] Valider les niveaux et les acquittements indépendants.
+  - [x] Ajouter temporairement dans CurrentCore un scénario SCILV SCPU/SAMPLE_DONE avec écriture entre deux samples, observer le niveau ARM, l'acquittement indépendant et le maintien de la source SH-4, puis supprimer la méthode et reconstruire sa DLL après utilisation du BIOS synthétique.
+- [x] Fermer la frontière du DMA interne, distinct du G2.
+  - [x] Modifier Aica.cs/AicaInternalDma pour borner DLG par les mots réellement disponibles, puis ajouter temporairement trois scénarios machine DGATE/RAM→registres/registres→RAM au dernier mot avec sentinelles, DEXE et DMA_END des deux côtés ; supprimer les tests temporaires après exécution et consigner les preuves.
+
+6.2, extension timer C : le scénario initial acquittait MCIRE par un octet, ce qui ne peut pas porter le bit 8. L'invocation de test doit utiliser une écriture 16 bits pour les trois timers ; aucun changement du routage matériel n'est requis. Quatre premiers cas passent déjà et les deux cas timer C conservent correctement leur bit tant qu'il n'a pas été acquitté.
+
+6.2, timers machine : les six cas A/B/C, interpréteur/dynarec, passent (plan-6.2-machine-timers-final.log). Les bits 6/7/8 sont présents côté ARM et SH-4, puis MCIRE relâche uniquement la source SH-4 demandée ; les observations de sample et les vecteurs restent conservés.
+
+6.2, diviseurs : les 24 cas autonomes passent (plan-6.2-timer-divisors.log). Pour chaque timer et division 1–128, SCIPD et MCIPD restent nuls avant le sample d'échéance, puis reçoivent uniquement le bit 6/7/8 ; le compteur reboucle et la phase du diviseur est réarmée. Le tableau de registres est restauré dans finally ; aucun fichier ni moteur externe n'est utilisé par ces tests conservés.
+
+6.2, SCILV : les deux scénarios machine passent (plan-6.2-scilv-tests.log), avec écritures entre les samples 1 et 2, SCPU au niveau 1 et SAMPLE_DONE au niveau 4 après acquittement du latch ARM. SCIRE ne supprime pas MCIPD ; MCIRE ne supprime pas SCIPD. L'acquittement d'une seule source laisse l'autre visible, puis les lignes reviennent à zéro. Le fichier temporaire est supprimé et la DLL reconstruite (plan-6.2-scilv-cleanup.log).
+
+6.2 terminé : neuf cas machine réussis (six timers et trois DMA internes), en complément des 24 couples timer/diviseur et des deux contrôles SCILV. DLG est borné en mots, sans changer l'ordre des samples ni les IRQ. Les sentinelles RAM et registres restent intactes, DEXE est acquitté et DMA_END est levé des deux côtés. Le test temporaire est supprimé et la DLL reconstruite sans erreur. Journaux : plan-6.2-internal-dma-tests.log et plan-6.2-dma-cleanup.log.
