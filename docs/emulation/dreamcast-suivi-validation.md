@@ -710,3 +710,33 @@ Cinq tests machine passent (plan-5.1-machine-tests.log) : ordre et jitter en int
 La table et les deux mots de métadonnées sont lus sans sortir de la RAM. La longueur et le prochain lien sont mémorisés avant l'envoi au TA ; les unités restent des rafales de 32 octets. L'envoi utilise les plages contiguës, avec un tampon local pour une éventuelle rafale fractionnée. Les marqueurs 1/2, le mode SDLAS, SDDIV et l'incrément final de 32 de SDSTAW restent conservés.
 
 La revisite du couple paquet/position physique de table est signalée par Debug.WriteLine : SDST reste à 1, SDSTAW ne progresse pas et aucune IRQ de succès n'est produite. Le test effectue ensuite RunFrame et confirme que l'émulation rend la main. Aucun délai supplémentaire ni transfert réussi artificiel n'est ajouté pour une liste cyclique.
+
+## Point 5.3 — Autres maîtres DMA
+
+- [x] Valider le canal 2 avant de poursuivre les autres maîtres.
+  - [x] Modifier DreamcastBootTests.CurrentCore.cs/Channel2DmaStopsAtTheEndOfThePhysicalRamWindow : conserver le cas de fin physique 0x10000000 et ajouter les deux modes texture au franchissement du miroir 16 Mio ; vérifier octets, SAR/TCR/CHCR, C2DLEN/C2DST et IRQ. Le prêt borné de TransferChannel2 est déjà présent et ne doit pas être réappliqué.
+- [x] Valider les copies PVR vers la palette.
+  - [x] Étendre le test palette existant à un début dans la dernière rafale du miroir RAM et inscrire son résultat ; conserver DoPvrDma/CopyBlockWithoutMmu déjà bornés.
+- [x] Corriger et valider les réponses Maple aux frontières.
+  - [x] Modifier MapleInterface.cs/Schedule pour vérifier la destination puis écrire le tableau de réponse sous fixed via WriteBlockWithoutMmu ; compléter le test Maple existant avec une réponse réelle traversant le miroir, les échéances et MDEN.
+  - [x] Modifier MapleInterface.cs/DoDma pour assembler un payload RAM fractionné dans InputBuffer déjà existant, fixé pendant RawDma ; ajouter au test Maple existant un payload traversant le miroir sans modifier les commandes ni leur résultat.
+- [x] Valider les copies GD-ROM et le recouvrement manuel.
+  - [x] Compléter les tests GD-ROM existants pour un secteur DMA à la fin RAM et un abandon par GDEN ; conserver le buffer épinglé de ScheduleGdRom.
+  - [x] Modifier ce suivi avec la preuve du recouvrement manuel déjà exécuté au 4.5, ses registres TCR/TE et son ordre séquentiel ; ne pas remplacer ce canal par une copie en bloc.
+
+5.3, canal 2 : huit cas Debug réussissent (plan-5.3-channel2-tests.log), incluant les deux formats texture au franchissement de miroir, les deux fins physiques en erreur, l'abandon/reprise et la concurrence avec DMA manuel. Aucun changement de la production CH2 déjà bornée.
+
+5.3, PVR : quatre cas Debug réussissent (plan-5.3-pvr-tests.log), avec la copie palette normale, la copie depuis la dernière rafale du miroir et les deux protections de plage. DoPvrDma conserve son helper borné actuel.
+
+5.3, Maple : cinq scénarios passent (plan-5.3-maple-final.log). La réponse de la vraie manette traverse le miroir depuis sa dernière rafale et conserve ses octets attendus ; les réponses restent absentes avant échéance, puis MDEN désactivé annule les réponses pendantes sans IRQ de succès. Le payload d'entrée fractionné utilise InputBuffer déjà existant, fixé jusqu'au retour de RawDma. Une réponse dépassant la fenêtre physique est rejetée avec MapleOverrun, sans écriture partielle ni pointeur nul. Aucun changement de délai Maple.
+
+5.3, GD-ROM : six cas passent (plan-5.3-gd-tests.log), avec les deux moteurs, le transfert normal, le départ à la dernière rafale du miroir et GDEN annulé avant échéance. GDLEND, GDSTARD, ST, les deux motifs de secteurs et les lignes IRQ/acquittements restent vérifiés. ScheduleGdRom garde son buffer fixed et son helper borné ; aucun nouveau délai G1.
+
+5.3, recouvrement manuel : les deux scénarios Plan45ManualDmaOverlapKeepsTransactionOrder déjà exécutés au 4.5 vérifient les deux directions, les mots effectivement propagés, SAR/DAR, TCR=0 et TE=1. Leur preuve est dans plan-4.5-machine-tests.log ; le fichier temporaire externe a été supprimé conformément à la règle de nettoyage. Ne pas refaire ce contrôle ni remplacer la boucle matérielle par une copie en bloc.
+
+- [x] 5.3 — Fermer également le contrôle FIFO TA à la frontière RAM.
+  - [x] Modifier le test CH2 existant pour transmettre au TA depuis la dernière rafale, comparer les 32/64 octets reçus et conserver les cas de fin physique en erreur et de miroir circulaire ; consigner le résultat avant la validation globale du point.
+
+5.3 terminé : le contrôle final CH2 ajoute les deux cas FIFO TA au franchissement de miroir et à la fin physique (six succès, plan-5.3-channel2-final.log). Tous les octets TA sont comparés ; les fenêtres texture, registres de fin, arrêt/reprise et concurrence restent couverts par le lot CH2 précédent. La validation du point réunit CH2, PVR, Maple et GD sans imposer de temporisation commune à ces contrôleurs.
+
+Les tests Maple et GD préexistants résident dans DreamcastBootTests.cs : ils sont étendus sur place, au lieu de dupliquer leur préparation dans CurrentCore.cs. Les tests de frontière CH2 et PVR restent dans CurrentCore.cs. Le seul correctif de production supplémentaire du point concerne Maple : réponses sous fixed et helper borné, payload fractionné dans le tampon d'entrée existant, plage physique vérifiée. Les chemins déjà sécurisés de CH2, PVR et GD ne sont pas réécrits.

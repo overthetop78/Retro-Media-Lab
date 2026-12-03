@@ -15,34 +15,52 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 public sealed partial class DreamcastBootTests
 {
     [Theory]
-    [InlineData(0u, 0xA4000000u)]
-    [InlineData(1u, 0xA5000000u)]
-    public void Channel2DmaStopsAtTheEndOfThePhysicalRamWindow(uint mode, uint vram)
+    [InlineData(0u, 0xA4000000u, true)]
+    [InlineData(1u, 0xA5000000u, true)]
+    [InlineData(0u, 0xA4000000u, false)]
+    [InlineData(1u, 0xA5000000u, false)]
+    [InlineData(0u, 0u, true)]
+    [InlineData(0u, 0u, false)]
+    public void Channel2DmaStopsAtTheEndOfThePhysicalRamWindow(uint mode, uint vram, bool physicalEnd)
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
         {
             var bus = Sh4FirmwareContext.Active;
-            for (uint offset = 0; offset < 32; offset += 4)
-                bus.WriteMemory32(0x0FFFFFE0 + offset, 0x12340000 + offset);
+            uint source = physicalEnd ? 0x0FFFFFE0u : 0x0CFFFFE0u;
+            for (uint offset = 0; offset < (physicalEnd ? 32u : 64u); offset += 4)
+                bus.WriteMemory32(source + offset, vram == 0 && offset % 32 == 0 ? 0x80000000u : 0x12340000 + offset);
+            if (vram == 0)
+                bus.WriteMemory32(0xA05F8144, 0x80000000);
             bus.WriteMemory32(0xA05F6888, mode);
-            bus.WriteMemory32(0xFFA00020, 0x0FFFFFE0);
+            bus.WriteMemory32(0xFFA00020, source);
             bus.WriteMemory32(0xFFA00028, 2);
             bus.WriteMemory32(0xFFA0002C, 0x12C1);
             bus.WriteMemory32(0xFFA00040, 0x8201);
-            bus.WriteMemory32(0xA05F6800, 0x13000000);
+            bus.WriteMemory32(0xA05F6800, vram == 0 ? 0x10000000u : 0x13000000u);
             bus.WriteMemory32(0xA05F6804, 64);
             bus.WriteMemory32(0xA05F6808, 1);
             core.RunFrame();
-            Assert.Equal(0x10000000u, bus.ReadMemory32(0xFFA00020));
-            Assert.Equal(1u, bus.ReadMemory32(0xFFA00028));
-            Assert.Equal(32u, bus.ReadMemory32(0xA05F6804));
+            Assert.Equal(source + (physicalEnd ? 32u : 64u), bus.ReadMemory32(0xFFA00020));
+            Assert.Equal(physicalEnd ? 1u : 0u, bus.ReadMemory32(0xFFA00028));
+            Assert.Equal(physicalEnd ? 32u : 0u, bus.ReadMemory32(0xA05F6804));
             Assert.Equal(0u, bus.ReadMemory32(0xA05F6808));
-            Assert.Equal(4u, bus.ReadMemory32(0xFFA00040) & 4u);
-            Assert.Equal(0u, bus.ReadMemory32(0xFFA0002C) & 2u);
+            Assert.Equal(physicalEnd ? 4u : 0u, bus.ReadMemory32(0xFFA00040) & 4u);
+            Assert.Equal(physicalEnd ? 0u : 2u, bus.ReadMemory32(0xFFA0002C) & 2u);
             Assert.NotEqual(0u, bus.ReadMemory32(0xA05F6900) & (1u << 19));
-            for (uint offset = 0; offset < 32; offset += 4)
-                Assert.Equal(0x12340000 + offset, bus.ReadMemory32(vram + offset));
-            Assert.Equal(0u, bus.ReadMemory32(vram + 32));
+            if (vram == 0)
+            {
+                byte[] parameters = ReadTileParameters();
+                Assert.Equal(physicalEnd ? 32 : 64, parameters.Length);
+                for (int offset = 0; offset < parameters.Length; offset += 4)
+                    Assert.Equal(offset % 32 == 0 ? 0x80000000u : 0x12340000u + (uint)offset,
+                        BinaryPrimitives.ReadUInt32LittleEndian(parameters.AsSpan(offset)));
+            }
+            else
+            {
+                for (uint offset = 0; offset < (physicalEnd ? 32u : 64u); offset += 4)
+                    Assert.Equal(0x12340000 + offset, bus.ReadMemory32(vram + offset));
+                Assert.Equal(0u, bus.ReadMemory32(vram + (physicalEnd ? 32u : 64u)));
+            }
         });
     }
 
@@ -1870,12 +1888,14 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    [Fact]
-    public void PowerVrManualDmaCopiesPaletteAndSignalsCompletion()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PowerVrManualDmaCopiesPaletteAndSignalsCompletion(bool wrap)
     {
         WithSyntheticBoot([0xAFFE, 0x0009], false, _ =>
         {
-            const uint ram = 0x8C002000;
+            uint ram = wrap ? 0x8CFFFFE0u : 0x8C002000u;
             const uint palette = 0xA05F9000;
             const uint dmaStart = 0xA05F7C18;
             const uint interruptStatus = 0xA05F6900;

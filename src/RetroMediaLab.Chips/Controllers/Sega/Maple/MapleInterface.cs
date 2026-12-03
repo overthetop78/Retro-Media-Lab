@@ -175,14 +175,16 @@ internal static unsafe partial class MapleInterface
                     }
 
                     uint* data = (uint*)Sh4DreamcastRuntime.AddressSpace.GetMemoryPointer(address + 8, payloadLength * sizeof(uint));
-                    if (data == null)
+                    if (data == null && (Sh4DreamcastRuntime.AddressSpace.GetMemoryPointer(address + 8, 1) == null
+                        || payloadLength * sizeof(uint) > 0x10000000u - (address + 8)))
                     {
                         Trace.TraceWarning($"MAPLE ERROR : INVALID SB_MDSTAR value 0x{address:X}");
                         SB_MDST = 0;
                         DmaOut.Clear();
                         return;
                     }
-                    uint frameHeader = swapMsb ? BinaryPrimitives.ReverseEndianness(data[0]) : data[0];
+                    uint rawHeader = data != null ? data[0] : Sh4DreamcastRuntime.AddressSpace.Read32WithoutMmu(address + 8);
+                    uint frameHeader = swapMsb ? BinaryPrimitives.ReverseEndianness(rawHeader) : rawHeader;
                     uint command = frameHeader & 0xff;
                     uint recipient = (frameHeader >> 8) & 0xff;
 
@@ -200,11 +202,14 @@ internal static unsafe partial class MapleInterface
                         uint outputLength;
                         fixed (uint* input = InputBuffer)
                         {
-                            if (swapMsb)
+                            if (swapMsb || data == null)
                             {
-                                input[0] = frameHeader;
-                                for (uint i = 1; i < payloadLength; i++)
-                                    input[i] = BinaryPrimitives.ReverseEndianness(data[i]);
+                                for (uint i = 0; i < payloadLength; i++)
+                                {
+                                    uint value = data != null ? data[i]
+                                        : Sh4DreamcastRuntime.AddressSpace.Read32WithoutMmu(address + 8 + i * sizeof(uint));
+                                    input[i] = swapMsb ? BinaryPrimitives.ReverseEndianness(value) : value;
+                                }
                                 data = input;
                             }
                             outputLength = device.RawDma(data, payloadLength * sizeof(uint), output);
@@ -284,14 +289,15 @@ internal static unsafe partial class MapleInterface
         {
             foreach (var (address, payload) in DmaOut)
             {
-                if (address == 0)
+                uint size = (uint)payload.Length * sizeof(uint);
+                if (address == 0 || (address >> 26) != 3 || size > 0x10000000u - address
+                    || Sh4DreamcastRuntime.AddressSpace.GetMemoryPointer(address, 1) == null)
                 {
                     HollyInterruptController.RaiseInterrupt(MapleOverrun);
                     continue;
                 }
-                uint size = (uint)payload.Length * sizeof(uint);
-                uint* destination = (uint*)Sh4DreamcastRuntime.AddressSpace.GetWritableMemoryPointer(address, size);
-                payload.AsSpan().CopyTo(new Span<uint>(destination, payload.Length));
+                fixed (uint* data = payload)
+                    Sh4DreamcastRuntime.AddressSpace.WriteBlockWithoutMmu(address, data, size);
             }
             SB_MDST = 0;
             HollyInterruptController.RaiseInterrupt(MapleDma);

@@ -43,12 +43,15 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MapleDmaReadsControllerAndReportsDisconnectedPort(bool fromVblank)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    public void MapleDmaReadsControllerAndReportsDisconnectedPort(bool fromVblank, bool wrap, bool inputWrap)
     {
-        const uint table = 0x0C002000;
-        const uint reply = 0x0C003000;
+        uint table = inputWrap ? 0x0CFFFFE0u : 0x0C002000u;
+        uint reply = wrap ? 0x0CFFFFE0u : 0x0C003000u;
         const uint status = 0xA05F6900;
         const uint mapleEnd = 1u << 12;
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
@@ -59,9 +62,12 @@ public sealed partial class DreamcastBootTests
                 Controllers = [new EmulationControllerState(1, -24 << 8, 26 << 8, 0, 0, 0x21 << 7, 0x83 << 7)]
             });
             core.RunFrame();
-            uint[] commands = [0, reply, 0x00002001, 1, reply + 128, 0x01002009, 0x01000000,
-                0x80010000, reply + 160, 0x00406001];
-            for (int i = 0; i < commands.Length; i++)
+            List<uint> commands = [inputWrap ? 6u : 0u, reply, 0x00002001];
+            if (inputWrap)
+                commands.AddRange(new uint[6]);
+            commands.AddRange([1, reply + 128, 0x01002009, 0x01000000,
+                0x80010000, reply + 160, 0x00406001]);
+            for (int i = 0; i < commands.Count; i++)
                 bus.WriteMemory32(table + (uint)(i * 4), commands[i]);
             bus.WriteMemory32(0xA05F6C04, table);
             bus.WriteMemory32(0xA05F6C10, fromVblank ? 1u : 0u);
@@ -85,6 +91,33 @@ public sealed partial class DreamcastBootTests
             Assert.Equal(mapleEnd, bus.ReadMemory32(status) & mapleEnd);
             bus.WriteMemory32(status, mapleEnd);
             Assert.Equal(0u, bus.ReadMemory32(status) & mapleEnd);
+            bus.WriteMemory32(reply, 0);
+            bus.WriteMemory32(reply + 128, 0);
+            bus.WriteMemory32(reply + 160, 0);
+            bus.WriteMemory32(0xA05F6C18, 1);
+            Assert.Equal(0u, bus.ReadMemory32(reply));
+            Assert.Equal(0u, bus.ReadMemory32(reply + 128));
+            bus.WriteMemory32(0xA05F6C14, 0);
+            core.RunFrame();
+            Assert.Equal(0u, bus.ReadMemory32(reply));
+            Assert.Equal(0u, bus.ReadMemory32(reply + 128));
+            Assert.Equal(0u, bus.ReadMemory32(reply + 160));
+            Assert.Equal(0u, bus.ReadMemory32(0xA05F6C18));
+            Assert.Equal(0u, bus.ReadMemory32(status) & mapleEnd);
+            if (!wrap && !inputWrap && !fromVblank)
+            {
+                const uint invalidReply = 0x0FFFFFE0;
+                const uint overrun = 1u << 9;
+                bus.WriteMemory32(invalidReply, 0xA5A5A5A5);
+                bus.WriteMemory32(table + 4, invalidReply);
+                bus.WriteMemory32(0xA05F6908, overrun);
+                bus.WriteMemory32(0xA05F6C14, 1);
+                bus.WriteMemory32(0xA05F6C18, 1);
+                core.RunFrame();
+                Assert.Equal(0xA5A5A5A5u, bus.ReadMemory32(invalidReply));
+                Assert.Equal(overrun, bus.ReadMemory32(0xA05F6908) & overrun);
+                Assert.Equal(0u, bus.ReadMemory32(0xA05F6C18));
+            }
         });
     }
 
@@ -1656,14 +1689,19 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void GdRomDmaCopiesToRamAndInterruptsTheSh4ThroughHolly(bool useDynarec)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void GdRomDmaCopiesToRamAndInterruptsTheSh4ThroughHolly(bool useDynarec, bool wrap, bool abort)
     {
         const uint entry = 0xA0000000;
         WithSyntheticBoot([0xD107, 0xD208, 0x412E, 0x420E, 0xAFFE, 0x0009], useDynarec, core =>
         {
             var bus = Sh4FirmwareContext.Active;
+            uint target = wrap ? 0x8CFFFFE0u : 0x8C000000u;
             try
             {
                 GdRomMedia.Mount(core, [new(2, 3, 45150, 45152, false)], (frame, destination) =>
@@ -1683,7 +1721,7 @@ public sealed partial class DreamcastBootTests
                 bus.WriteMemory32(0xA05F74B0, 0);
                 Assert.Equal(1u, bus.ReadMemory32(0xA05F74B0));
                 bus.WriteMemory32(0xA05F74B8, 0x8843407F);
-                bus.WriteMemory32(0xA05F7404, 0x8C000000);
+                bus.WriteMemory32(0xA05F7404, target);
                 bus.WriteMemory32(0xA05F7408, 4096);
                 bus.WriteMemory32(0xA05F740C, 1);
                 bus.WriteMemory32(0xA05F7414, 1);
@@ -1695,13 +1733,24 @@ public sealed partial class DreamcastBootTests
                 bus.WriteMemory32(0xA05F7418, 1);
                 Assert.Equal(0u, bus.ReadMemory32(0xA05F74F8));
                 Assert.Equal(1u, bus.ReadMemory32(0xA05F7418));
-                Assert.Equal(0u, bus.ReadMemory32(0x8C00001C));
+                Assert.Equal(0u, bus.ReadMemory32(target + 0x1C));
+                if (abort)
+                {
+                    bus.WriteMemory32(0xA05F7414, 0);
+                    core.RunFrame();
+                    Assert.Equal(0u, bus.ReadMemory32(0xA05F7418));
+                    Assert.Equal(0u, bus.ReadMemory32(0xA05F74F8));
+                    Assert.Equal(0u, bus.ReadMemory32(target + 0x1C));
+                    Assert.Equal(0u, bus.ReadMemory32(target + 0x800));
+                    Assert.Equal(0u, bus.ReadMemory32(0xA05F6900) & (1u << 14));
+                    return;
+                }
                 core.RunFrame();
                 Assert.Equal(0u, bus.ReadMemory32(0xA05F7418));
                 Assert.Equal(4096u, bus.ReadMemory32(0xA05F74F8));
-                Assert.Equal(0x0C001000u, bus.ReadMemory32(0xA05F74F4));
-                Assert.Equal(0x12121212u, bus.ReadMemory32(0x8C0007FC));
-                Assert.Equal(0x34343434u, bus.ReadMemory32(0x8C000800));
+                Assert.Equal((target & 0x1FFFFFFF) + 4096, bus.ReadMemory32(0xA05F74F4));
+                Assert.Equal(0x12121212u, bus.ReadMemory32(target + 0x7FC));
+                Assert.Equal(0x34343434u, bus.ReadMemory32(target + 0x800));
                 Assert.Equal(1u << 14, bus.ReadMemory32(0xA05F6900) & (1u << 14));
                 Assert.Equal(1u, bus.ReadMemory32(0xA05F6904) & 1);
                 Assert.Equal(0x320u, bus.ReadMemory32(0xFF000028));
