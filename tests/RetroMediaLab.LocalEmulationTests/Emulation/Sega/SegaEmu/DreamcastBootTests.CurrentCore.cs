@@ -4255,19 +4255,30 @@ public sealed partial class DreamcastBootTests
         const int samplingMargin = 1024;
         const uint resetPc = 0xA0000000;
         const int vector = 0x600;
-        (uint Start, uint Interrupt, uint Length)? beforeCompletion = null;
-        (uint Interrupt, uint Length)? afterCompletion = null;
-        uint? copiedBeforeCompletion = null;
+        (uint Start, uint Interrupt, uint Length, uint Source, uint Destination, uint Suspension, uint First, uint Last)?
+            initial = null, immediate = null, beforeCompletion = null, afterCompletion = null;
         uint? suspensionBeforeCompletion = null;
+
+        (uint, uint, uint, uint, uint, uint, uint, uint) Snapshot()
+        {
+            var bus = Sh4FirmwareContext.Active;
+            return (bus.ReadMemory32(dma + 24), bus.ReadMemory32(interruptStatus) & completion,
+                bus.ReadMemory32(dma + 8), bus.ReadMemory32(dma + 4), bus.ReadMemory32(dma),
+                bus.ReadMemory32(dma + 28) & 0x11u, bus.ReadMemory32(wave), bus.ReadMemory32(wave + length - 4));
+        }
 
         WithSyntheticBoot([0xD001, 0x400E, 0xAFFE, 0x0009], useDynarec, _ =>
         {
-            Assert.Equal((1u, 0u, 0x80000000u | length), beforeCompletion);
-            Assert.Equal((completion, 0u), afterCompletion);
-            Assert.Equal(0xABCDEF01u, copiedBeforeCompletion);
+            Assert.Equal((0u, 0u, 0x80000000u | length, system, wave, 0u, 0u, 0u), initial);
+            Assert.Equal((1u, 0u, 0x80000000u | length, system, wave, 0u, 0x10203040u, 0xABCDEF01u), immediate);
+            Assert.Equal(immediate, beforeCompletion);
+            // ReadSbAdst returns one once after completion, consuming its polling latch.
+            Assert.Equal((1u, completion, 0u, system + length, wave + length, 0x11u, 0x10203040u, 0xABCDEF01u), afterCompletion);
             Assert.Equal(1u, suspensionBeforeCompletion);
             var bus = Sh4FirmwareContext.Active;
+            Assert.Equal(0u, bus.ReadMemory32(dma + 24));
             Assert.Equal(0x11u, bus.ReadMemory32(dma + 28) & 0x11u);
+            Assert.Equal(0x10203040u, bus.ReadMemory32(wave));
             Assert.Equal(0xABCDEF01u, bus.ReadMemory32(wave + length - 4));
             Assert.Equal(wave + length, bus.ReadMemory32(dma));
             Assert.Equal(system + length, bus.ReadMemory32(dma + 4));
@@ -4286,24 +4297,25 @@ public sealed partial class DreamcastBootTests
             var bus = Sh4FirmwareContext.Active;
             bus.Vbr = resetPc;
             bus.WriteMemory32(0xA05F6930, completion);
+            bus.WriteMemory32(system, 0x10203040);
             bus.WriteMemory32(system + length - 4, 0xABCDEF01);
             bus.WriteMemory32(dma, wave);
             bus.WriteMemory32(dma + 4, system);
             bus.WriteMemory32(dma + 8, 0x80000000u | length);
             bus.WriteMemory32(dma + 20, 1);
+            initial = Snapshot();
             bus.WriteMemory32(dma + 24, 1);
+            immediate = Snapshot();
             int before = bus.RegisterTimer(0, (_, _, _, _) =>
             {
-                beforeCompletion = (bus.ReadMemory32(dma + 24),
-                    bus.ReadMemory32(interruptStatus) & completion, bus.ReadMemory32(dma + 8));
-                copiedBeforeCompletion = bus.ReadMemory32(wave + length - 4);
+                beforeCompletion = Snapshot();
                 bus.WriteMemory32(dma + 28, 1);
                 suspensionBeforeCompletion = bus.ReadMemory32(dma + 28) & 0x11u;
                 return 0;
             });
             int after = bus.RegisterTimer(0, (_, _, _, _) =>
             {
-                afterCompletion = (bus.ReadMemory32(interruptStatus) & completion, bus.ReadMemory32(dma + 8));
+                afterCompletion = Snapshot();
                 return 0;
             });
             bus.RequestTimer(before, expectedCycles - samplingMargin);

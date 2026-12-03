@@ -740,3 +740,15 @@ La revisite du couple paquet/position physique de table est signalée par Debug.
 5.3 terminé : le contrôle final CH2 ajoute les deux cas FIFO TA au franchissement de miroir et à la fin physique (six succès, plan-5.3-channel2-final.log). Tous les octets TA sont comparés ; les fenêtres texture, registres de fin, arrêt/reprise et concurrence restent couverts par le lot CH2 précédent. La validation du point réunit CH2, PVR, Maple et GD sans imposer de temporisation commune à ces contrôleurs.
 
 Les tests Maple et GD préexistants résident dans DreamcastBootTests.cs : ils sont étendus sur place, au lieu de dupliquer leur préparation dans CurrentCore.cs. Les tests de frontière CH2 et PVR restent dans CurrentCore.cs. Le seul correctif de production supplémentaire du point concerne Maple : réponses sous fixed et helper borné, payload fractionné dans le tampon d'entrée existant, plage physique vérifiée. Les chemins déjà sécurisés de CH2, PVR et GD ne sont pas réécrits.
+
+## Point 5.4 — Observation de la limitation G2/AICA
+
+- [x] Exposer les phases du transfert sans inventer un DMA progressif.
+  - [x] Modifier DreamcastBootTests.CurrentCore.cs/AicaLongG2DmaDefersCompletionUntilScheduledDeadline : capturer ADSTAR/ADSTAG/ADLEN, ADSUSP, ST, IRQ et les deux extrémités de destination avant départ, immédiatement après départ, avant échéance et après échéance ; conserver le contrôle de suspension et du vecteur invité.
+  - [x] Modifier ce suivi avec les quatre résultats AICA DMA ciblés et la distinction copie immédiate/IRQ différée. Conserver AicaInterface.cs inchangé en l'absence de trace matérielle établissant les valeurs intermédiaires, conformément au verrou de fidélité du plan.
+
+5.4, premier contrôle : les données et registres de copie concordent, mais le nouveau snapshot attendait ST=0 à la première lecture après IRQ. ReadSbAdst possède déjà une lecture avec effet : cette première lecture renvoie 1 et acquitte le latch interne ; la suivante renvoie 0. Le test doit vérifier ces deux lectures, plutôt que modifier le polling de production ou traiter cette valeur comme un DMA encore actif.
+
+5.4 terminé : quatre cas Debug passent (plan-5.4-aica-dma-final.log), avec les deux moteurs pour le transfert long et les deux directions du transfert court. Les snapshots montrent les deux mots de destination encore nuls avant départ, puis tous deux copiés immédiatement et toujours présents avant échéance ; ADSTAR/ADSTAG et ADLEN ne progressent qu'à la fin. ADSUSP passe de 0 à 1 après la demande de suspension puis à 0x11 à l'échéance. L'IRQ, son vecteur invité et les valeurs finales restent vérifiés.
+
+La première lecture ADST après fin renvoie le latch de polling 1, la suivante 0 ; les tests préservent cet effet au lieu de changer la production. Sans trace matérielle G2 établissant les rafales, priorités et valeurs intermédiaires, le verrou de fidélité du point impose de conserver AicaInterface.cs. Aucune copie progressive, nouvelle sérialisation ni hypothèse de gain FPS n'est introduite.
