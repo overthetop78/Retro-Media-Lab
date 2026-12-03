@@ -394,6 +394,8 @@ internal abstract unsafe partial class PvrVulkanOitDrawer
             {
                 api.CmdEndRenderPass(commandBuffer);
             }
+            if (current.AutoSort && current.TrCount > previous.TrCount)
+                _oitBuffers.CopyPixelCounter(commandBuffer, CommandPool!);
             previous = current;
         }
         _curMainBuffer = default;

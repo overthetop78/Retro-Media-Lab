@@ -74,6 +74,8 @@ internal sealed unsafe class PvrGl
     internal const int PackAlignment = 0x0d05;
     internal const int PixelPackBuffer = 0x88eb;
     internal const int PixelPackBufferBinding = 0x88ed;
+    internal const uint CopyReadBuffer = 0x8f36;
+    internal const uint CopyWriteBuffer = 0x8f37;
     internal const int ReadFramebufferBinding = 0x8caa;
     internal const int DrawFramebufferBinding = 0x8ca6;
     internal const int ViewportState = 0x0ba2;
@@ -148,6 +150,7 @@ internal sealed unsafe class PvrGl
     private nint _BlitFramebuffer;
     private nint _BufferData;
     private nint _BufferSubData;
+    private nint _CopyBufferSubData;
     private nint _CheckFramebufferStatus;
     private nint _Clear;
     private nint _ClearColor;
@@ -372,6 +375,13 @@ internal sealed unsafe class PvrGl
     {
         var api = Current;
         ((delegate* unmanaged<uint, nint, nint, void*, void>)api.Require(ref api._BufferSubData, "glBufferSubData"))(target, offset, size, data);
+    }
+
+    internal static void CopyBufferSubData(uint read, uint write, nint readOffset, nint writeOffset, nint size)
+    {
+        var api = Current;
+        ((delegate* unmanaged<uint, uint, nint, nint, nint, void>)api.Require(ref api._CopyBufferSubData,
+            "glCopyBufferSubData"))(read, write, readOffset, writeOffset, size);
     }
 
     internal static uint CheckFramebufferStatus(uint target)
@@ -754,6 +764,23 @@ internal sealed unsafe class PvrGl
 
     internal static uint PollCaptureFence(nint fence) =>
         ((delegate* unmanaged<nint, uint, ulong, uint>)Current._ClientWaitSync)(fence, 0, 0);
+
+    internal static bool SupportsCounterReadback()
+    {
+        var api = Current;
+        return SupportsCaptureFence()
+            && api.Lookup(ref api._ClientWaitSync, "glClientWaitSync") != 0
+            && api.Lookup(ref api._MapBufferRange, "glMapBufferRange") != 0
+            && api.Lookup(ref api._UnmapBuffer, "glUnmapBuffer") != 0
+            && api.Lookup(ref api._CopyBufferSubData, "glCopyBufferSubData") != 0
+            && api.Lookup(ref api._Finish, "glFinish") != 0;
+    }
+
+    internal static void* MapCounterReadback() =>
+        ((delegate* unmanaged<uint, nint, nint, uint, void*>)Current._MapBufferRange)(CopyReadBuffer, 0, sizeof(uint), 1);
+
+    internal static bool UnmapCounterReadback() =>
+        ((delegate* unmanaged<uint, byte>)Current._UnmapBuffer)(CopyReadBuffer) != 0;
 
     internal static void* MapPackReadback(int length) =>
         ((delegate* unmanaged<uint, nint, nint, uint, void*>)Current._MapBufferRange)(PixelPackBuffer, 0, length, 1);

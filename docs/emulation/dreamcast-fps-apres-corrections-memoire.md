@@ -1658,3 +1658,39 @@ Même protocole à 120 chauffe/120 mesurés. Instrumentation temporaire, retiré
 | Vulkan OIT hors swapchain | 0 / — | 120 / 26,72 | 56,89 / 59,51 / 62,37 |
 
 120 GPU/zéro CPU, cycles et PCM identiques dans les quatre passages, captures identiques par backend au lot A/B/B/A. Ces mesures instrumentées uniques ne remplacent pas ce lot répété pour juger la cadence. Sources : artifacts/dreamcast-memory-validation/vk-offscreen-gpu. Aucun diagnostic par couche Khronos absente n’est revendiqué.
+
+### 9.7 — Diagnostic du compteur OpenGL OIT
+
+Skies PAL 50 Hz, Dreamcast entière SegaEmu, Debug normal, SH-4/ARM7 dynarec, DSP désactivé, GL natif, rendu synchrone ; 180 chauffe + 60 mesurés. Un intervalle par passage, sans conclusion de gain/régression.
+
+| Passage | Min / Moy / Max publications GPU/s | GPU / CPU | Compteur |
+|---|---:|---:|---|
+| Référence sans diagnostic | 53,07 / 53,07 / 53,07 | 60 / 0 | Lecture absente, référence du code 9.6 |
+| Diagnostic, capacité normale | 48,32 / 48,32 / 48,32 | 60 / 0 | Aucun dépassement signalé |
+| Diagnostic, 1 Kio | 55,22 / 55,22 / 55,22 | 60 / 0 | 118 débordements ; maximum 216 283, capacité 64 |
+
+Même PCM, 239 999 872 cycles et 52 736 trames audio par canal ; PNG identique entre référence et diagnostic normal. Capture limitée différente, attendue pour cette saturation forcée. Le maximum historique 824 082 n’est pas reproduit sur l’état actuel et n’est pas présenté comme mesuré. Journaux et captures : artifacts/dreamcast-memory-validation/gl-oit-overflow.
+
+### 9.7 — Diagnostic du compteur Direct3D 11 OIT
+
+Même scène/protocole PAL Debug, dynarec SH-4/ARM7, DSP désactivé, rendu synchrone et D3D11 OIT natif ; 180 chauffe + 60 mesurés. Publications GPU/s, un intervalle par mode.
+
+| Passage | Min / Moy / Max | GPU / CPU | Compteur |
+|---|---:|---:|---|
+| Référence | 58,40 / 58,40 / 58,40 | 60 / 0 | Lecture absente |
+| Diagnostic normal | 57,00 / 57,00 / 57,00 | 60 / 0 | Aucun dépassement signalé |
+| Diagnostic 1 Kio | 58,53 / 58,53 / 58,53 | 60 / 0 | 118 débordements ; maximum 216 282, capacité 64 |
+
+Même PCM, 239 999 872 cycles et 52 736 trames audio par canal. PNG normal identique ; image limitée différente comme attendu. Pas de conclusion de gain/régression sur un seul passage. La valeur historique 824 082 ne décrit pas ce relevé actuel. Sources : artifacts/dreamcast-memory-validation/d3d11-oit-overflow.
+
+### 9.7 — Diagnostic du compteur Vulkan OIT
+
+Skies PAL, Debug normal, SH-4/ARM7 dynarec, DSP désactivé, Vulkan OIT natif synchrone ; 180 chauffe + 60 mesurés. Un intervalle par mode.
+
+| Passage | Min / Moy / Max publications GPU/s | GPU / CPU | Compteur |
+|---|---:|---:|---|
+| Référence | 61,38 / 61,38 / 61,38 | 60 / 0 | Lecture absente |
+| Diagnostic normal | 62,48 / 62,48 / 62,48 | 60 / 0 | Aucun dépassement signalé, 512 Mio alloués |
+| Diagnostic 1 Kio | 64,84 / 64,84 / 64,84 | 60 / 0 | Maximum 216 283, capacité 64 ; 120 dépassements après fermeture |
+
+Même PCM, 239 999 872 cycles et 52 736 trames audio par canal. PNG normal identique avec/sans diagnostic et au relevé natif de 9.6. Les deux dernières lectures sont restituées à l’arrêt après achèvement, portant le compteur de 118 à 120 sans avancer l’émulation. Pas de conclusion de gain sur ces essais uniques ; la valeur historique 824 082 ne décrit pas cette sauvegarde actuelle. Sources : artifacts/dreamcast-memory-validation/vk-oit-overflow.

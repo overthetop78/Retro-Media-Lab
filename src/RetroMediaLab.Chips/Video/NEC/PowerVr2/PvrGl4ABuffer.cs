@@ -10,6 +10,17 @@ internal static unsafe partial class PvrGl4
     private static readonly PvrGl4PipelineShader[] ABufferTrModvolShaders = [new(), new(), new(), new()];
     private static int _maxLayers;
     private static long _pixelBufferSize;
+    private static long _allocatedPixelBufferSize;
+    private sealed class OverflowReadback
+    {
+        internal uint Buffer;
+        internal nint Fence;
+        internal long Capacity;
+    }
+    private static readonly OverflowReadback[] OverflowReadbacks = [new(), new()];
+    private static bool _overflowReadbackReady;
+    private static bool _overflowReadbackBusyReported;
+    private static int _nextOverflowReadback;
     private static PvrGlBuffer? _quadBuffer;
     private static PvrGlBuffer? _quadIndexBuffer;
 
@@ -331,6 +342,7 @@ void main()
                     PvrGl.GenBuffers(1, pixels);
             PvrGl.BindBuffer(ShaderStorageBuffer, _pixelsBuffer);
             PvrGl.BufferData(ShaderStorageBuffer, size, null, PvrGl.DynamicCopy);
+            _allocatedPixelBufferSize = (long)size;
             PvrGl.BindBufferBase(ShaderStorageBuffer, 0, _pixelsBuffer);
             PvrGles.Check();
         }
@@ -414,6 +426,12 @@ void main()
     }
 
     internal static void TermABuffer()
+    {
+        try { ReleaseOverflowReadbacks(); }
+        finally { TermABufferResources(); }
+    }
+
+    private static void TermABufferResources()
     {
         try
         {
@@ -555,8 +573,134 @@ void main()
 
     internal static void CheckOverflowAndReset()
     {
+        if (!_overflowReadbackReady)
+        {
+            if (!PvrGl.SupportsCounterReadback())
+                throw new PvrRendererException("OpenGL OIT counter readback is unavailable");
+            _overflowReadbackReady = true;
+        }
+        int previousRead = 0, previousWrite = 0;
+        PvrGl.GetIntegerv((int)PvrGl.CopyReadBuffer, &previousRead);
+        PvrGl.GetIntegerv((int)PvrGl.CopyWriteBuffer, &previousWrite);
+        try
+        {
+            OverflowReadback? free = null;
+            foreach (var slot in OverflowReadbacks)
+            {
+                if (slot.Fence != 0)
+                {
+                    uint status = PvrGl.PollCaptureFence(slot.Fence);
+                    if (status is 0x911a or 0x911c)
+                    {
+                        try
+                        {
+                            PvrGl.BindBuffer(PvrGl.CopyReadBuffer, slot.Buffer);
+                            uint* value = (uint*)PvrGl.MapCounterReadback();
+                            if (value == null)
+                                throw new PvrRendererException("OpenGL OIT counter mapping failed");
+                            uint requested;
+                            try { requested = *value; }
+                            finally
+                            {
+                                if (!PvrGl.UnmapCounterReadback())
+                                    throw new PvrRendererException("OpenGL OIT counter data invalidated");
+                            }
+                            if (requested > slot.Capacity)
+                                PvrRuntime.Log.Warn("OpenGL OIT overflow: requested {0} fragments, capacity {1}", requested, slot.Capacity);
+                        }
+                        finally
+                        {
+                            PvrGl.DeleteCaptureFence(slot.Fence);
+                            slot.Fence = 0;
+                        }
+                    }
+                    else if (status != 0x911b)
+                        throw new PvrRendererException("OpenGL OIT counter fence failed");
+                }
+            }
+            for (int i = 0; i < OverflowReadbacks.Length; i++)
+            {
+                int index = (_nextOverflowReadback + i) % OverflowReadbacks.Length;
+                if (OverflowReadbacks[index].Fence != 0)
+                    continue;
+                free = OverflowReadbacks[index];
+                _nextOverflowReadback = (index + 1) % OverflowReadbacks.Length;
+                break;
+            }
+            if (free is not null)
+            {
+                if (free.Buffer == 0)
+                {
+                    uint buffer = 0;
+                    PvrGl.GenBuffers(1, &buffer);
+                    try
+                    {
+                        PvrGl.BindBuffer(PvrGl.CopyWriteBuffer, buffer);
+                        PvrGl.BufferData(PvrGl.CopyWriteBuffer, sizeof(uint), null, PvrGl.DynamicCopy);
+                        free.Buffer = buffer;
+                        buffer = 0;
+                    }
+                    finally { if (buffer != 0) PvrGl.DeleteBuffers(1, &buffer); }
+                }
+                PvrGl.MemoryBarrier(BufferUpdateBarrierBit);
+                PvrGl.BindBuffer(PvrGl.CopyReadBuffer, _atomicBuffer);
+                PvrGl.BindBuffer(PvrGl.CopyWriteBuffer, free.Buffer);
+                PvrGl.CopyBufferSubData(PvrGl.CopyReadBuffer, PvrGl.CopyWriteBuffer, 0, 0, sizeof(uint));
+                free.Capacity = _allocatedPixelBufferSize / 16;
+                free.Fence = PvrGl.CreateCaptureFence();
+                if (free.Fence == 0)
+                    throw new PvrRendererException("OpenGL OIT counter fence creation failed");
+                PvrGl.FlushCapture();
+                _overflowReadbackBusyReported = false;
+            }
+            else if (!_overflowReadbackBusyReported)
+            {
+                PvrRuntime.Log.Warn("OpenGL OIT counter diagnostic busy: sample not copied; rendering unchanged");
+                _overflowReadbackBusyReported = true;
+            }
+        }
+        finally
+        {
+            PvrGl.BindBuffer(PvrGl.CopyReadBuffer, (uint)previousRead);
+            PvrGl.BindBuffer(PvrGl.CopyWriteBuffer, (uint)previousWrite);
+        }
         uint maxPixelIndex = 0;
         PvrGl.BufferSubData(AtomicCounterBuffer, 0, sizeof(uint), &maxPixelIndex);
+    }
+
+    private static void ReleaseOverflowReadbacks()
+    {
+        try
+        {
+            if (OverflowReadbacks.Any(slot => slot.Fence != 0))
+                PvrGl.FinishCapture();
+        }
+        finally
+        {
+            try { ReleaseOverflowReadback(OverflowReadbacks[0]); }
+            finally
+            {
+                try { ReleaseOverflowReadback(OverflowReadbacks[1]); }
+                finally
+                {
+                    _overflowReadbackReady = _overflowReadbackBusyReported = false;
+                    _nextOverflowReadback = 0;
+                    _allocatedPixelBufferSize = 0;
+                }
+            }
+        }
+    }
+
+    private static void ReleaseOverflowReadback(OverflowReadback slot)
+    {
+        try { if (slot.Fence != 0) PvrGl.DeleteCaptureFence(slot.Fence); }
+        finally
+        {
+            slot.Fence = 0;
+            uint buffer = slot.Buffer;
+            slot.Buffer = 0;
+            if (buffer != 0) PvrGl.DeleteBuffers(1, &buffer);
+        }
     }
 
     internal static void RenderABuffer(bool lastPass)

@@ -28,7 +28,8 @@ internal unsafe sealed class PvrVulkanOitBuffers
         if (_pixelCounter == null)
         {
             _pixelCounter = new PvrVulkanBuffer(4,
-                BufferUsageFlags.StorageBufferBit | BufferUsageFlags.TransferDstBit, MemoryPropertyFlags.DeviceLocalBit);
+                BufferUsageFlags.StorageBufferBit | BufferUsageFlags.TransferDstBit | BufferUsageFlags.TransferSrcBit,
+                MemoryPropertyFlags.DeviceLocalBit);
             _pixelCounterReset = new PvrVulkanBuffer(4, BufferUsageFlags.TransferSrcBit);
             int zero = 0;
             _pixelCounterReset.Upload(sizeof(int), &zero);
@@ -69,7 +70,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
         BufferMemoryBarrier barrier = new()
         {
             SType = StructureType.BufferMemoryBarrier,
-            SrcAccessMask = AccessFlags.ShaderWriteBit,
+            SrcAccessMask = AccessFlags.ShaderWriteBit | AccessFlags.TransferReadBit,
             DstAccessMask = AccessFlags.TransferWriteBit,
             SrcQueueFamilyIndex = uint.MaxValue,
             DstQueueFamilyIndex = uint.MaxValue,
@@ -77,7 +78,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
             Offset = 0,
             Size = ulong.MaxValue
         };
-        api.CmdPipelineBarrier(commandBuffer, PipelineStageFlags.FragmentShaderBit, PipelineStageFlags.TransferBit,
+        api.CmdPipelineBarrier(commandBuffer, PipelineStageFlags.FragmentShaderBit | PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit,
             0, 0, null, 1, &barrier, 0, null);
         BufferCopy copy = new(0, 0, sizeof(int));
         api.CmdCopyBuffer(commandBuffer, _pixelCounterReset!.Buffer, _pixelCounter.Buffer, 1, &copy);
@@ -89,6 +90,12 @@ internal unsafe sealed class PvrVulkanOitBuffers
     }
 
     internal void Term()
+    {
+        try { ReleaseCounterReadbacks(); }
+        finally { TermResources(); }
+    }
+
+    private void TermResources()
     {
         _pixelBufferAddress = 0;
         try
@@ -124,6 +131,100 @@ internal unsafe sealed class PvrVulkanOitBuffers
     internal ulong GetPixelBufferAddress() => _pixelBufferAddress;
 
     internal ulong GetPixelBufferSize() => _pixelBuffer?.BufferSize ?? 0;
+
+    private readonly List<CounterReadback> _counterReadbacks = [];
+    private readonly Stack<CounterReadback> _freeCounterReadbacks = new();
+    private bool _closingReadbacks;
+
+    private sealed class CounterReadback(PvrVulkanOitBuffers owner) : IPvrVulkanDeletable
+    {
+        internal readonly PvrVulkanBuffer Buffer = new(sizeof(uint), BufferUsageFlags.TransferDstBit,
+            MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCachedBit);
+        internal ulong Capacity;
+        internal bool Pending;
+
+        // The flight manager releases this lease only after its command-pool fence.
+        public void Dispose()
+        {
+            if (!Pending) return;
+            try
+            {
+                uint requested = 0;
+                Buffer.Download(sizeof(uint), &requested);
+                if (requested > Capacity)
+                    PvrRuntime.Log.Warn("Vulkan OIT overflow: requested {0} fragments, capacity {1}", requested, Capacity);
+            }
+            finally
+            {
+                Pending = false;
+                if (!owner._closingReadbacks) owner._freeCounterReadbacks.Push(this);
+            }
+        }
+    }
+
+    internal void CopyPixelCounter(CommandBuffer commandBuffer, PvrVulkanCommandPool commandPool)
+    {
+        if (!_freeCounterReadbacks.TryPop(out var readback))
+        {
+            readback = new CounterReadback(this);
+            bool stored = false;
+            try { _counterReadbacks.Add(readback); stored = true; }
+            finally { if (!stored) readback.Buffer.Dispose(); }
+        }
+        readback.Capacity = GetPixelBufferSize() / 16;
+        commandPool.AddToFlight(readback);
+        readback.Pending = true;
+        Vk api = PvrVulkanContext.Instance.Api;
+        BufferMemoryBarrier barrier = new()
+        {
+            SType = StructureType.BufferMemoryBarrier,
+            SrcAccessMask = AccessFlags.ShaderWriteBit, DstAccessMask = AccessFlags.TransferReadBit,
+            SrcQueueFamilyIndex = uint.MaxValue, DstQueueFamilyIndex = uint.MaxValue,
+            Buffer = _pixelCounter!.Buffer, Size = sizeof(uint)
+        };
+        api.CmdPipelineBarrier(commandBuffer, PipelineStageFlags.FragmentShaderBit, PipelineStageFlags.TransferBit,
+            0, 0, null, 1, &barrier, 0, null);
+        BufferCopy copy = new(0, 0, sizeof(uint));
+        api.CmdCopyBuffer(commandBuffer, _pixelCounter.Buffer, readback.Buffer.Buffer, 1, &copy);
+        barrier.Buffer = readback.Buffer.Buffer;
+        barrier.SrcAccessMask = AccessFlags.TransferWriteBit;
+        barrier.DstAccessMask = AccessFlags.HostReadBit;
+        api.CmdPipelineBarrier(commandBuffer, PipelineStageFlags.TransferBit, PipelineStageFlags.HostBit,
+            0, 0, null, 1, &barrier, 0, null);
+    }
+
+    private void ReleaseCounterReadbacks()
+    {
+        _closingReadbacks = true;
+        try
+        {
+            if (_counterReadbacks.Any(readback => readback.Pending))
+            {
+                PvrVulkanContext.Instance.WaitIdle();
+                foreach (var readback in _counterReadbacks) readback.Dispose();
+            }
+        }
+        finally
+        {
+            List<Exception>? failures = null;
+            try
+            {
+                foreach (var readback in _counterReadbacks)
+                {
+                    readback.Pending = false;
+                    try { readback.Buffer.Dispose(); }
+                    catch (Exception exception) { (failures ??= []).Add(exception); }
+                }
+            }
+            finally
+            {
+                _counterReadbacks.Clear();
+                _freeCounterReadbacks.Clear();
+                _closingReadbacks = false;
+            }
+            if (failures is not null) throw new AggregateException(failures);
+        }
+    }
 
     private void MakePixelBuffer()
     {
