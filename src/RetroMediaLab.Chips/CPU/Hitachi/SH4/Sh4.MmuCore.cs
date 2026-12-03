@@ -147,14 +147,14 @@ internal sealed partial class Sh4Mmu
 
     internal Sh4MmuError LookupFull(uint address, out Sh4TlbEntry entry, out uint physicalAddress)
     {
-        if (FastMmu)
-            return LookupFast(address, out entry, out physicalAddress);
-
         uint control = _registers.MmuControl;
         uint counter = ((control >> 10) + 1) & 0x3F;
         if ((control >> 18 & 0x3F) == counter)
             counter = 0;
         _registers.MmuControl = (control & ~(0x3Fu << 10)) | (counter << 10);
+
+        if (FastMmu)
+            return LookupFast(address, out entry, out physicalAddress);
 
         bool found = false;
         entry = default;
@@ -193,17 +193,7 @@ internal sealed partial class Sh4Mmu
             if (error != Sh4MmuError.None)
                 return error;
 
-            uint mode = entry.Protection >> 1;
-            if (mode == 0 && !KernelMode)
-                return Sh4MmuError.Protected;
-
-            if (access == Sh4MmuAccess.DataWrite)
-            {
-                if ((entry.Protection & 1) == 0)
-                    return Sh4MmuError.Protected;
-                else if (!entry.Dirty)
-                    return Sh4MmuError.FirstWrite;
-            }
+            return CheckDataProtection(entry, access);
         }
         else
         {

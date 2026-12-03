@@ -10,6 +10,47 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 public sealed class DreamcastMemoryTests
 {
     [Theory]
+    [InlineData(0u, 0u, 1u, false)]
+    [InlineData(0u, 0u, 1u, true)]
+    [InlineData(62u, 0u, 63u, false)]
+    [InlineData(62u, 0u, 63u, true)]
+    [InlineData(63u, 0u, 0u, false)]
+    [InlineData(63u, 0u, 0u, true)]
+    [InlineData(2u, 3u, 0u, false)]
+    [InlineData(2u, 3u, 0u, true)]
+    [InlineData(4u, 3u, 5u, false)]
+    [InlineData(4u, 3u, 5u, true)]
+    [InlineData(63u, 3u, 0u, false)]
+    [InlineData(63u, 3u, 0u, true)]
+    public unsafe void FastTlbSearchAdvancesReplacementCounterOnHitAndMiss(uint counter, uint boundary, uint expected, bool hit)
+    {
+        var memory = new Sh4AddressSpace();
+        var context = memory.RecompilerContext;
+        void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
+        context.BindNativeAddress((nuint)storage);
+        try
+        {
+            context.Status.MD = true;
+            uint control = 0x200u | (counter << 10) | (boundary << 18);
+            memory.CacheRegisters.MmuControl = control;
+            if (hit)
+            {
+                context.Mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x10000, Data = 0x0C001174 };
+                context.Mmu.SynchronizeUnifiedTlb(0);
+                Assert.Equal(control, memory.CacheRegisters.MmuControl); // LDTLB itself does not advance URC.
+            }
+            Assert.Equal(hit ? Sh4MmuError.None : Sh4MmuError.TlbMiss,
+                context.Mmu.LookupFull(0x10004, out _, out _));
+            Assert.Equal((control & ~(0x3fu << 10)) | (expected << 10), memory.CacheRegisters.MmuControl);
+        }
+        finally
+        {
+            context.BindNativeAddress(0);
+            NativeMemory.Free(storage);
+        }
+    }
+
+    [Theory]
     [InlineData(848)]
     [InlineData(849)]
     [InlineData(854)]
@@ -729,6 +770,7 @@ public sealed class DreamcastMemoryTests
     {
         var memory = new Sh4AddressSpace();
         var mmu = memory.RecompilerContext.Mmu;
+        uint[] attributes = [0x40, 0x64, 0x60, 0x44]; // RO/clean, RW/dirty, RW/clean, RO/dirty.
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
@@ -738,7 +780,7 @@ public sealed class DreamcastMemoryTests
             mmu.UnifiedTlb[i] = new Sh4TlbEntry
             {
                 Address = 0x10000u + (uint)i * 1024,
-                Data = 0x0C001164u + (uint)i * 4096
+                Data = (0x0C001100u + (uint)i * 4096) | attributes[i]
             };
             synchronize(i);
         }
@@ -750,6 +792,8 @@ public sealed class DreamcastMemoryTests
                 Assert.Equal(0x0C001010u + (uint)i * 4096, instruction);
                 Assert.Equal(Sh4MmuError.None, mmu.TranslateData(address, false, out uint data));
                 Assert.Equal(instruction, data);
+                Assert.Equal(i == 1 ? Sh4MmuError.None : i == 2 ? Sh4MmuError.FirstWrite : Sh4MmuError.Protected,
+                    mmu.TranslateData(address, true, out _));
             }
         var nativeLookup = typeof(Sh4Mmu).GetMethod("LookupForDynarec", flags)!;
         var pages = (uint[])typeof(Sh4Mmu).GetField("_addressLookupTable", flags)!.GetValue(mmu)!;
