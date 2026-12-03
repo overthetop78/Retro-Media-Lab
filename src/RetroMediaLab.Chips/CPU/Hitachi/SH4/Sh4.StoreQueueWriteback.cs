@@ -17,7 +17,7 @@ internal sealed unsafe partial class Sh4AddressSpace
         }
         else
         {
-            uint queueAddress = QueueAddressTranslation[0];
+            uint queueAddress = QueueAddressTranslation[(destination >> 5) & 1];
             address = unchecked(queueAddress + (destination & ~31u));
         }
 
@@ -66,7 +66,12 @@ internal sealed unsafe partial class Sh4AddressSpace
         else
         {
             uint area = (CacheRegisters.QueueAddress0 >> 2) & 7;
+            uint secondArea = (CacheRegisters.QueueAddress1 >> 2) & 7;
             QueueAddressTranslation[0] = unchecked((area << 26) - 0xE0000000u);
+            QueueAddressTranslation[1] = unchecked((secondArea << 26) - 0xE0000000u);
+            // A shared fast handler is valid only when both banks target the same area.
+            if (area != secondArea)
+                area = uint.MaxValue;
             switch (area)
             {
                 case 3:

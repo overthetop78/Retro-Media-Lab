@@ -176,16 +176,30 @@ internal sealed partial class Sh4AddressSpace
         while (size != 0)
         {
             nuint sourcePointer = GetBlockMapping(source, out uint sourceBytes);
-            uint length = Math.Min(size, sourceBytes);
+            nuint destinationPointer = GetBlockMapping(destination, out uint destinationBytes);
+            uint length = Math.Min(size, Math.Min(sourceBytes, destinationBytes));
             if (sourcePointer != 0)
             {
-                WriteBlockWithoutMmu(destination, (uint*)sourcePointer, length);
+                if (destinationPointer != 0)
+                {
+                    PrepareManagedWrite(destinationPointer, length);
+                    NativeMemory.Copy((void*)sourcePointer, (void*)destinationPointer, length);
+                }
+                else
+                    WriteBlockWithoutMmu(destination, (uint*)sourcePointer, length);
             }
             else
             {
-                Sh4HostRuntime.Verify(length % 4 == 0);
-                for (uint i = 0; i < length; i += 4)
+                uint i = 0;
+                for (; length - i >= 4; i += 4)
                     Write32WithoutMmu(unchecked(destination + i), Read32WithoutMmu(unchecked(source + i)));
+                if (length - i >= 2)
+                {
+                    Write16WithoutMmu(unchecked(destination + i), Read16(unchecked(source + i)));
+                    i += 2;
+                }
+                if (i < length)
+                    Write8WithoutMmu(unchecked(destination + i), Read8WithoutMmu(unchecked(source + i)));
             }
 
             source = unchecked(source + length);
@@ -258,10 +272,11 @@ internal sealed partial class Sh4AddressSpace
 
         if (((address >> 26) & 7) == 3)
         {
-            if (unchecked((address & RamMask) + size) > RamSize)
+            uint offset = address & RamMask;
+            if (RamSize == 0 || offset >= RamSize || size > RamSize - offset)
                 return null;
             else
-                return (byte*)Unsafe.AsPointer(ref MainRam[address & RamMask]);
+                return (byte*)Unsafe.AsPointer(ref MainRam[offset]);
         }
 
         return null;

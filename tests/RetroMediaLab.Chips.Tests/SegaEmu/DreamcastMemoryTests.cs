@@ -1290,7 +1290,7 @@ public sealed class DreamcastMemoryTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void DmaContinuesThroughRamMirrorAtEitherEndOfTheCopy(bool mirroredSource)
+    public unsafe void DmaContinuesThroughRamMirrorAtEitherEndOfTheCopy(bool mirroredSource)
     {
         const uint ramSize = 16 * 1024 * 1024;
         const uint vramSize = 8 * 1024 * 1024;
@@ -1354,6 +1354,23 @@ public sealed class DreamcastMemoryTests
             Assert.Equal(0x11223344u, memory.Read32WithoutMmu(destination - 4));
             Assert.Equal(0x55667788u, memory.Read32WithoutMmu(destination + 8));
 
+            // Different source/destination boundaries must not extend either direct view.
+            memory.MapBlock(memory.RamBuffer + 0x200000, 0x30, 0x30, 0xFFFF);
+            for (uint i = 0; i < 12; i++)
+                memory.Write8WithoutMmu(0x0CFFFFFA + i, (byte)(0x40 + i));
+            memory.Write8WithoutMmu(0x3000FFFB, 0xA5);
+            memory.Write8WithoutMmu(0x30010008, 0x5A);
+            memory.CopyBlockWithoutMmu(0x3000FFFC, 0x0CFFFFFA, 12);
+            for (uint i = 0; i < 12; i++)
+                Assert.Equal((byte)(0x40 + i), memory.Read8WithoutMmu(0x3000FFFC + i));
+            Assert.Equal(0xA5, memory.Read8WithoutMmu(0x3000FFFB));
+            Assert.Equal(0x5A, memory.Read8WithoutMmu(0x30010008));
+            Assert.True(memory.GetMemoryPointer(0x0CFFFFFF, 1) != null);
+            Assert.True(memory.GetWritableMemoryPointer(0x0CFFFFFF, 2) == null);
+            Assert.True(memory.GetMemoryPointer(0x0C000001, uint.MaxValue) == null);
+            Assert.True(memory.GetMemoryPointer(0x20000000, 4) == null);
+            memory.WriteBlockWithoutMmu(0x20000000, null, 0);
+
             var reads = new List<(int Width, uint Address)>();
             var writes = new List<(int Width, uint Address, uint Value)>();
             int handler = memory.RegisterHandler(
@@ -1386,6 +1403,24 @@ public sealed class DreamcastMemoryTests
             memory.Write64(0x1FFFFFFC, 0x55667788AABBCCDD);
             Assert.Equal(0xAABBCCDDu, memory.Read32(0x1FFFFFFC));
             Assert.Equal(new[] { (4, 0x20000000u, 0x55667788u) }, writes);
+
+            reads.Clear();
+            writes.Clear();
+            memory.CopyBlockWithoutMmu(0x20000000, 0x20000000, 0);
+            Assert.Empty(reads);
+            Assert.Empty(writes);
+            memory.CopyBlockWithoutMmu(0x0C002000, 0x20000000, 7);
+            Assert.Equal(new[] { (4, 0x20000000u), (2, 0x20000004u), (1, 0x20000006u) }, reads);
+            Assert.Equal(0xDEADBEEFu, memory.Read32WithoutMmu(0x0C002000));
+            Assert.Equal(0x8001, memory.Read16(0x0C002004));
+            Assert.Equal(0x80, memory.Read8WithoutMmu(0x0C002006));
+            for (uint i = 0; i < 11; i++)
+                memory.Write8WithoutMmu(0x0C003000 + i, (byte)(i + 1));
+            writes.Clear();
+            memory.CopyBlockWithoutMmu(0x1FFFFFFC, 0x0C003000, 11);
+            Assert.Equal(0x04030201u, memory.Read32WithoutMmu(0x1FFFFFFC));
+            Assert.Equal(new[] { (4, 0x20000000u, 0x08070605u),
+                (2, 0x20000004u, 0x0A09u), (1, 0x20000006u, 0x0Bu) }, writes);
         }
         finally
         {
@@ -1426,7 +1461,10 @@ public sealed class DreamcastMemoryTests
             memory.ReserveAddressSpace();
             Assert.True(memory.VirtualMemoryEnabled);
             memory.InitializeMappings();
+            memory.InitializeAddressMap();
+            memory.MapBlockMirror(memory.RamBuffer, 0x0C, 0x0F, ramSize);
             memory.CacheRegisters.WriteQueueAddress(Sh4MemoryMappedRegisters.QueueAddress0, 3u << 2);
+            memory.CacheRegisters.WriteQueueAddress(Sh4MemoryMappedRegisters.QueueAddress1, 3u << 2);
 
             var context = memory.RecompilerContext;
             context.StoreQueues[..(int)burst].Fill(0x55);
@@ -1438,12 +1476,33 @@ public sealed class DreamcastMemoryTests
             Assert.True(lastBurst.SequenceEqual(context.StoreQueues[(int)burst..]));
             Assert.Equal(0, *(byte*)memory.RamBuffer);
             Assert.Equal(0, *(byte*)(memory.RamBuffer + ramSize - burst - 1));
+
+            var writes = new List<(uint Address, uint Value)>();
+            int handler = memory.RegisterHandler(_ => 0, _ => 0, _ => 0,
+                (_, _) => { }, (_, _) => { }, (address, value) => writes.Add((address, value)));
+            memory.MapHandler(handler, 0x14, 0x14);
+            memory.CacheRegisters.WriteQueueAddress(Sh4MemoryMappedRegisters.QueueAddress1, 5u << 2);
+            write = (delegate* unmanaged<uint, nint, void>)context.StoreQueueWriter;
+            write(0xE0000020, (nint)context.NativeAddress);
+            Assert.Equal(8, writes.Count);
+            for (uint word = 0; word < 8; word++)
+                Assert.Equal((0x14000020 + word * 4, 0xA6A6A6A6u), writes[(int)word]);
+            write(0xE0000100, (nint)context.NativeAddress);
+            Assert.Equal(0x55555555u, memory.Read32WithoutMmu(0x0C000100));
+            Assert.Equal(8, writes.Count);
         }
         finally
         {
-            memory.ReleaseAddressSpace();
-            (platform.RamSize, platform.RamMask, platform.VramSize, platform.VramMask,
-                platform.AramSize, platform.AramMask) = previous;
+            try
+            {
+                memory.TerminateAddressMap();
+            }
+            finally
+            {
+                memory.ReleaseAddressSpace();
+                (platform.RamSize, platform.RamMask, platform.VramSize, platform.VramMask,
+                    platform.AramSize, platform.AramMask) = previous;
+            }
         }
     }
 
