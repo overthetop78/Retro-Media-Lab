@@ -234,6 +234,8 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
             pixels = connected;
             pixelOffset = 0;
         }
+        nint previousDc = WglGetCurrentDC();
+        nint previousContext = WglGetCurrentContext();
         if (!WglMakeCurrent(_dc, _context))
             throw new InvalidOperationException("OpenGL could not activate its rendering context.");
         try
@@ -301,7 +303,11 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
             _snapshotConfiguration = gpuConfiguration;
             _snapshot = null;
         }
-        finally { WglMakeCurrent(IntPtr.Zero, IntPtr.Zero); }
+        finally
+        {
+            if (!WglMakeCurrent(previousDc, previousContext))
+                throw new InvalidOperationException("OpenGL could not restore the previous context after CPU presentation.");
+        }
     }
 
     internal bool CanPresentSharedOpenGl => !_disposed && _dc != 0
@@ -403,7 +409,46 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
             }
             finally
             {
-                try { if (copySubmitted) GlFinish(); }
+                try
+                {
+                    if (copySubmitted)
+                    {
+                        nint returnedFence = 0;
+                        nint deleteAddress = 0;
+                        bool transferred = false;
+                        try
+                        {
+                            if (shared.ReturnFence is not null)
+                            {
+                                nint fenceAddress = WglGetProcAddress("glFenceSync");
+                                deleteAddress = WglGetProcAddress("glDeleteSync");
+                                if (fenceAddress is not (0 or 1 or 2 or 3 or -1)
+                                    && deleteAddress is not (0 or 1 or 2 or 3 or -1))
+                                {
+                                    const uint syncGpuCommandsComplete = 0x9117;
+                                    returnedFence = ((delegate* unmanaged<uint, uint, nint>)fenceAddress)(syncGpuCommandsComplete, 0);
+                                    if (returnedFence != 0)
+                                    {
+                                        GlFlush();
+                                        transferred = shared.ReturnFence(returnedFence);
+                                    }
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            if (!transferred)
+                            {
+                                try { GlFinish(); }
+                                finally
+                                {
+                                    if (returnedFence != 0)
+                                        ((delegate* unmanaged<nint, void>)deleteAddress)(returnedFence);
+                                }
+                            }
+                        }
+                    }
+                }
                 finally
                 {
                     if (!WglMakeCurrent(sourceDc, shared.Context))
@@ -561,6 +606,7 @@ internal sealed class OpenGlVideoSurface : HwndHost, IEmulationVideoSurface
     [DllImport("opengl32.dll", EntryPoint = "wglGetCurrentContext")] private static extern nint WglGetCurrentContext();
     [DllImport("opengl32.dll", EntryPoint = "wglGetCurrentDC")] private static extern nint WglGetCurrentDC();
     [DllImport("opengl32.dll", EntryPoint = "glFinish")] private static extern void GlFinish();
+    [DllImport("opengl32.dll", EntryPoint = "glFlush")] private static extern void GlFlush();
     [DllImport("opengl32.dll", EntryPoint = "glGetError")] private static extern uint GlGetError();
     [DllImport("opengl32.dll", EntryPoint = "glGetTexImage")] private static extern void GlGetTexImage(uint target, int level, uint format, uint type, nint pixels);
     [DllImport("opengl32.dll", EntryPoint = "wglCreateContext")] private static extern IntPtr WglCreateContext(IntPtr dc);

@@ -70,8 +70,12 @@ internal sealed class DreamcastVideoOutput : IDisposable
         if (_surface is not { OpenGlContext: not 0 } surface)
             return false;
 
-        return _output.TryPresentSharedOpenGlFrame((texture, fence, width, height) =>
-            presenter(new(surface.OpenGlContext, surface.OpenGlPixelFormat, texture, fence, width, height, sequence, timestamp)));
+        return _output.TryPresentSharedOpenGlFrame(offer =>
+            presenter(new(surface.OpenGlContext, surface.OpenGlPixelFormat, offer.Texture, offer.Fence,
+                offer.Width, offer.Height, sequence, timestamp)
+            {
+                Slot = offer.Slot, Generation = offer.Generation, ReturnFence = offer.ReturnFence
+            }));
     }
 
     internal VideoFrame? Capture(long sequence, TimeSpan timestamp)

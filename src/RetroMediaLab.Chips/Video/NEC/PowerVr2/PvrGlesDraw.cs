@@ -688,6 +688,62 @@ internal unsafe partial class PvrOpenGlRenderer
 
     private PvrGlFramebuffer? _captureFramebuffer;
     private uint _capturePixelFormat;
+    private sealed class SharedCaptureSlot(int index)
+    {
+        internal readonly int Index = index;
+        internal PvrGlFramebuffer? Framebuffer;
+        internal nint ReturnedFence;
+        internal long Generation;
+        internal int AcceptingReturn;
+        internal Func<nint, bool>? ReturnFence;
+
+        internal void BeginGeneration()
+        {
+            long generation = Generation = Interlocked.Increment(ref _sharedCaptureGeneration);
+            ReturnFence = fence => fence != 0 && Volatile.Read(ref AcceptingReturn) != 0
+                && Volatile.Read(ref Generation) == generation
+                && Interlocked.CompareExchange(ref ReturnedFence, fence, 0) == 0;
+        }
+    }
+    private readonly SharedCaptureSlot[] _sharedCaptures = [new(0), new(1)];
+    private static long _sharedCaptureGeneration;
+    private int _nextSharedCapture;
+
+    private static void WaitReturnedCapture(SharedCaptureSlot slot)
+    {
+        nint fence = Interlocked.Exchange(ref slot.ReturnedFence, 0);
+        if (fence == 0) return;
+        try { PvrGl.WaitCaptureFence(fence); }
+        finally { PvrGl.DeleteCaptureFence(fence); }
+    }
+
+    private void ReleaseSharedCaptures()
+    {
+        bool allocated = _sharedCaptures[0].Framebuffer is not null || _sharedCaptures[1].Framebuffer is not null;
+        static void DisposeSlot(SharedCaptureSlot slot)
+        {
+            Volatile.Write(ref slot.AcceptingReturn, 0);
+            var framebuffer = slot.Framebuffer;
+            slot.Framebuffer = null;
+            slot.Generation = 0;
+            slot.ReturnFence = null;
+            framebuffer?.Dispose();
+        }
+        try
+        {
+            try { WaitReturnedCapture(_sharedCaptures[0]); }
+            finally { WaitReturnedCapture(_sharedCaptures[1]); }
+        }
+        finally
+        {
+            try { if (allocated) PvrGl.FinishCapture(); }
+            finally
+            {
+                try { DisposeSlot(_sharedCaptures[0]); }
+                finally { DisposeSlot(_sharedCaptures[1]); }
+            }
+        }
+    }
     private sealed class PackReadbackSlot
     {
         internal uint Buffer;
@@ -868,7 +924,8 @@ internal unsafe partial class PvrOpenGlRenderer
             _supportsPackReadback = null;
             var framebuffer = _captureFramebuffer;
             _captureFramebuffer = null;
-            framebuffer?.Dispose();
+            try { framebuffer?.Dispose(); }
+            finally { ReleaseSharedCaptures(); }
         }
     }
 
@@ -902,13 +959,27 @@ internal unsafe partial class PvrOpenGlRenderer
         return ReadLastFrame(null, ref width, ref height, present);
     }
 
+    internal bool TryPresentSharedFrame(Func<PvrOpenGlFrameOffer, bool> present)
+    {
+        if (PvrGles.Gl.IsGles || !PvrGl.SupportsCaptureFence()) return false;
+        if (!PvrGl.SupportsSharedCaptureReturn())
+            return TryPresentSharedFrame((texture, fence, width, height) =>
+                present(new(texture, fence, width, height, 0, 0, null)));
+        var slot = _sharedCaptures[_nextSharedCapture];
+        _nextSharedCapture = (_nextSharedCapture + 1) % _sharedCaptures.Length;
+        int captureWidth = 0, captureHeight = 0;
+        return ReadLastFrame(null, ref captureWidth, ref captureHeight, null, false, null, out _,
+            shared: slot, presentShared: present);
+    }
+
     private bool ReadLastFrame(List<byte>? data, ref int width, ref int height,
         Func<uint, nint, int, int, bool>? present) =>
         ReadLastFrame(data, ref width, ref height, present, false, null, out _);
 
     private bool ReadLastFrame(List<byte>? data, ref int width, ref int height,
         Func<uint, nint, int, int, bool>? present, bool directXrgb, Func<int, byte[]>? getXrgbDestination,
-        out byte[]? xrgb, PackReadbackSlot? queued = null)
+        out byte[]? xrgb, PackReadbackSlot? queued = null, SharedCaptureSlot? shared = null,
+        Func<PvrOpenGlFrameOffer, bool>? presentShared = null)
     {
         xrgb = null;
         PvrGlContext gl = PvrGles.Gl;
@@ -949,16 +1020,34 @@ internal unsafe partial class PvrOpenGlRenderer
         }
         try
         {
-            if (_captureFramebuffer is null || _captureFramebuffer.GetWidth() != width || _captureFramebuffer.GetHeight() != height
-                || (present is not null && _captureFramebuffer.GetTexture() == 0))
+            PvrGlFramebuffer? capture;
+            if (shared is not null)
             {
-                var previous = _captureFramebuffer;
-                _captureFramebuffer = null;
-                previous?.Dispose();
-                _captureFramebuffer = new PvrGlFramebuffer(width, height, false, present is not null);
-                _capturePixelFormat = (uint)(gl.IsGles ? PvrGl.Rgba : PvrGl.Bgra);
+                WaitReturnedCapture(shared);
+                capture = shared.Framebuffer;
+                if (capture is null || capture.GetWidth() != width || capture.GetHeight() != height)
+                {
+                    if (capture is not null) PvrGl.FinishCapture();
+                    shared.Framebuffer = null;
+                    capture?.Dispose();
+                    capture = shared.Framebuffer = new PvrGlFramebuffer(width, height, false, true);
+                    shared.BeginGeneration();
+                }
             }
-            _captureFramebuffer.Bind();
+            else
+            {
+                if (_captureFramebuffer is null || _captureFramebuffer.GetWidth() != width || _captureFramebuffer.GetHeight() != height
+                    || (present is not null && _captureFramebuffer.GetTexture() == 0))
+                {
+                    var previous = _captureFramebuffer;
+                    _captureFramebuffer = null;
+                    previous?.Dispose();
+                    _captureFramebuffer = new PvrGlFramebuffer(width, height, false, present is not null);
+                    _capturePixelFormat = (uint)(gl.IsGles ? PvrGl.Rgba : PvrGl.Bgra);
+                }
+                capture = _captureFramebuffer;
+            }
+            capture.Bind();
             PvrGl.Viewport(0, 0, width, height);
             PvrGlCache.Instance.Disable(PvrGl.Blend);
             if (framebuffer.GetTexture() == 0)
@@ -970,7 +1059,7 @@ internal unsafe partial class PvrOpenGlRenderer
             fixed (float* coords = vertices)
                 gl.QuadDrawer!.Draw(framebuffer.GetTexture(), PvrConfiguration.Rotate90, false, coords);
 
-            if (present is not null)
+            if (present is not null || presentShared is not null)
             {
                 nint fence = PvrGl.CreateCaptureFence();
                 if (fence == 0)
@@ -978,7 +1067,17 @@ internal unsafe partial class PvrOpenGlRenderer
                 try
                 {
                     PvrGl.FlushCapture();
-                    return present(_captureFramebuffer.GetTexture(), fence, width, height);
+                    if (presentShared is not null)
+                    {
+                        Volatile.Write(ref shared!.AcceptingReturn, 1);
+                        try
+                        {
+                            return presentShared(new(capture.GetTexture(), fence, width, height,
+                                shared.Index, shared.Generation, shared.ReturnFence));
+                        }
+                        finally { Volatile.Write(ref shared.AcceptingReturn, 0); }
+                    }
+                    return present!(capture.GetTexture(), fence, width, height);
                 }
                 finally
                 {

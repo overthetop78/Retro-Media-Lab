@@ -1576,3 +1576,18 @@ Choix : conserver **deux PBO** sur le chemin WPF asynchrone déjà explicitement
 Saturation vérifiée séparément, sans nouveau benchmark : deux ou trois slots remplis, puis une demande supplémentaire. Les trois/quatre images sont toutes restituées avec les bons pixels, timestamps et ordre, sans duplication, en OpenGL normal et OIT. Le repli synchrone n’est utilisé que si les slots sont encore tous occupés après la tentative de récupération ; il conserve alors les images derrière les requêtes GPU plus anciennes. Ce cas peut attendre dans glReadPixels, mais aucun appel d’attente systématique de fence n’a été introduit.
 
 Résultats : artifacts/dreamcast-memory-validation/gl-pbo-comparison, préfixes throughput-, realtime-, realtime-async-, realtime-async-after- et saturation-. Les contrôles de présentation après correction ne sont pas confondus avec le comparatif de capture avant correction.
+
+### Point 9.4 — OpenGL natif : glFinish / fence de retour
+
+**Périmètre : Dreamcast entière exécutée par SegaEmu dans le banc, pas une puce seule ni l’interface RML complète. Compilation Debug normal ; SH-4 et ARM7 en dynarec ; DSP AICA désactivé ; Skies of Arcadia PAL à 50 Hz ; rendu synchrone ; présentation GPU native OpenGL, avec/sans OIT.** Même état interactive-reference-stage4.state. 180 appels de chauffe puis 120 mesurés, sans limiteur hôte. Ces FPS comptent les publications GPU acceptées par la surface native ; ce ne sont pas une mesure du scanout physique de l’écran.
+
+| Backend | glFinish min / moyen / max | Fence de retour min / moyen / max |
+| --- | ---: | ---: |
+| OpenGL | 49,92 / 51,52 / 53,22 | 52,02 / 52,21 / 52,40 |
+| OpenGL OIT | 46,41 / 48,93 / 51,73 | 51,86 / 52,22 / 52,58 |
+
+Un passage par mode, aucun gain reproductible attribué à cette paire. Les deux modes utilisent deux textures : la variable comparée est l’achèvement consommateur par glFinish ou par fence partagée. Chaque slot refuse son premier transfert pendant la chauffe ; la capture CPU de repli restaure le contexte producteur puis les offres natives reprennent. Sur les quatre mesures : 120 publications GPU et zéro CPU, 120 VBlank, 479 999 744 cycles SH-4, 105 472 trames audio par canal, même PCM 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72. Captures finales identiques par backend : E635095F97AC8B08BCE3764107D9FAD02D83E1DA3EA57892619480FDFA9B9A4A en normal, 3BE3035933076A6BCF7E0AF9837345504A8D822B74D032F442F9F04823645D60 en OIT. Les slots rendent 148/149 fences dans chaque passage moderne.
+
+Contrôle de cycle de vie séparé : le même processus ferme et ouvre OpenGL → Direct3D11 → OpenGL OIT. Chaque passage mesure 60 publications GPU, zéro CPU, 239 999 872 cycles et 52 736 trames audio par canal. PCM commun 93A23E60227BE2D1CD67BCD8D4362544EF262F95D72120375A6575CA229D08FE ; débits moyens 53,60 / 59,65 / 53,96 publications GPU/s. Les deux contextes GL consument et restituent une fence sur les deux emplacements ; fermeture de la surface au milieu de la remise de fence et réouverture validées. Aucun gain avant/après n’est déduit de ce contrôle de cycle de vie.
+
+Journaux et captures : artifacts/dreamcast-memory-validation/gl-native-switch et gl-native-fence. Program.cs restauré après compilation ; sources et copies binaires temporaires supprimées après usage. Les modes incompatibles ou anciens gardent glFinish.

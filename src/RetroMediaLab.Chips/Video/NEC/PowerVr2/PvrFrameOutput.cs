@@ -20,6 +20,9 @@ public readonly record struct PvrVulkanFrameOffer(nint Memory, nint Ready, nint 
 public readonly record struct PvrD3D11FrameOffer(nint SharedHandle, int Width, int Height, int Slot,
     long Generation, ulong AcquireKey, Action? Acquired);
 
+public readonly record struct PvrOpenGlFrameOffer(uint Texture, nint Fence, int Width, int Height,
+    int Slot, long Generation, Func<nint, bool>? ReturnFence);
+
 public sealed class PvrFrameOutput : IDisposable
 {
     private bool _initialized;
@@ -121,6 +124,14 @@ public sealed class PvrFrameOutput : IDisposable
 
     // The consumer waits on the fence in a shared context, completes its reads, then restores the caller's context.
     public bool TryPresentSharedOpenGlFrame(Func<uint, nint, int, int, bool> present)
+    {
+        ArgumentNullException.ThrowIfNull(present);
+        return _initialized && PvrRenderer.Backend is PvrOpenGlRenderer renderer
+            && renderer.TryPresentSharedFrame(present);
+    }
+
+    // A successful ReturnFence transfers the shared sync to the producer before this callback returns.
+    public bool TryPresentSharedOpenGlFrame(Func<PvrOpenGlFrameOffer, bool> present)
     {
         ArgumentNullException.ThrowIfNull(present);
         return _initialized && PvrRenderer.Backend is PvrOpenGlRenderer renderer

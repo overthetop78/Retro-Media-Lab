@@ -35,7 +35,13 @@ public readonly record struct D3D11VideoFrame(nint SharedHandle, int Width, int 
 }
 
 public readonly record struct OpenGlVideoFrame(nint Context, int PixelFormat, uint Texture, nint Fence,
-    int Width, int Height, long Sequence, TimeSpan Timestamp);
+    int Width, int Height, long Sequence, TimeSpan Timestamp)
+{
+    public int Slot { get; init; }
+    public long Generation { get; init; }
+    // True transfers ownership to the producer; otherwise the consumer retains it.
+    public Func<nint, bool>? ReturnFence { get; init; }
+}
 
 public readonly record struct VulkanVideoFrame(nint Memory, nint Ready, nint Released, ulong AllocationSize,
     uint MemoryTypeIndex, Guid AllocationId, Guid PhysicalDeviceId, Guid DriverId, int Width, int Height, long Sequence, TimeSpan Timestamp);

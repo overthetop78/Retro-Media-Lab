@@ -206,6 +206,8 @@ internal sealed unsafe class PvrGl
     private nint _ProvokingVertex;
     private nint _ReadPixels;
     private nint _FenceSync;
+    private nint _WaitSync;
+    private nint _Finish;
     private nint _ClientWaitSync;
     private nint _MapBufferRange;
     private nint _UnmapBuffer;
@@ -727,6 +729,19 @@ internal sealed unsafe class PvrGl
     }
 
     private const uint SyncGpuCommandsComplete = 0x9117;
+
+    internal static bool SupportsSharedCaptureReturn()
+    {
+        var api = Current;
+        return SupportsCaptureFence()
+            && api.Lookup(ref api._WaitSync, "glWaitSync") != 0
+            && api.Lookup(ref api._Finish, "glFinish") != 0;
+    }
+
+    internal static void WaitCaptureFence(nint fence) =>
+        ((delegate* unmanaged<nint, uint, ulong, void>)Current._WaitSync)(fence, 0, ulong.MaxValue);
+
+    internal static void FinishCapture() => ((delegate* unmanaged<void>)Current._Finish)();
 
     internal static bool SupportsPackReadback()
     {
