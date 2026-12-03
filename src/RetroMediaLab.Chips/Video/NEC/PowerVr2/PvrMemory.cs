@@ -48,10 +48,10 @@ internal static unsafe partial class PvrMemory
         _yuvIndex = 0;
     }
 
-    private static void YuvBlock8X8(byte* inputUv, byte* inputY, byte* output)
+    private static void YuvBlock8X8(byte* inputUv, byte* inputY, byte* output, uint widthInPixels)
     {
         byte* line0 = output;
-        byte* line1 = output + _yuvXSize * 2;
+        byte* line1 = output + widthInPixels * 2;
         for (int y = 0; y < 8; y += 2)
         {
             for (int x = 0; x < 8; x += 2)
@@ -76,31 +76,59 @@ internal static unsafe partial class PvrMemory
 
             inputY += 8;
             inputUv += 4;
-            line0 += _yuvXSize * 4 - 8 * 2;
-            line1 += _yuvXSize * 4 - 8 * 2;
+            line0 += widthInPixels * 4 - 8 * 2;
+            line1 += widthInPixels * 4 - 8 * 2;
         }
     }
 
-    private static void YuvBlock384(byte* input, byte* output)
+    private static void YuvBlock384(byte* input, byte* output, uint widthInPixels)
     {
         byte* inputUv = input;
         byte* inputY = input + 128;
         byte* destination = output;
 
-        YuvBlock8X8(inputUv, inputY, destination);
-        YuvBlock8X8(inputUv + 4, inputY + 64, destination + 8 * 2);
-        YuvBlock8X8(inputUv + 32, inputY + 128, destination + _yuvXSize * 8 * 2);
-        YuvBlock8X8(inputUv + 36, inputY + 192, destination + _yuvXSize * 8 * 2 + 8 * 2);
+        YuvBlock8X8(inputUv, inputY, destination, widthInPixels);
+        YuvBlock8X8(inputUv + 4, inputY + 64, destination + 8 * 2, widthInPixels);
+        YuvBlock8X8(inputUv + 32, inputY + 128, destination + widthInPixels * 8 * 2, widthInPixels);
+        YuvBlock8X8(inputUv + 36, inputY + 192, destination + widthInPixels * 8 * 2 + 8 * 2, widthInPixels);
     }
 
     private static void YuvConvertMacroBlock(byte* data)
     {
         TA_YUV_TEX_CNT++;
-        lock (PvrTextureCache.VramLock)
+        uint start = _yuvDest & VramMask;
+        uint pitch = _yuvXSize * 2;
+        uint size = VramSize;
+        byte* vram = VramPointer;
+        if ((ulong)start + 15UL * pitch + 32 <= size)
         {
+            lock (PvrTextureCache.VramLock)
+            {
+                for (uint row = 0; row < 16; row++)
+                    PvrTextureCache.PrepareManagedWrite(start + row * pitch, 32);
+                YuvBlock384(data, vram + start, _yuvXSize);
+            }
+        }
+        else
+        {
+            byte* tile = stackalloc byte[16 * 32];
+            YuvBlock384(data, tile, 16);
             for (uint row = 0; row < 16; row++)
-                PvrTextureCache.PrepareManagedWrite(_yuvDest + row * _yuvXSize * 2, 32);
-            YuvBlock384(data, VramPointer + _yuvDest);
+            {
+                uint offset = (start + row * pitch) & VramMask;
+                int first = (int)Math.Min(32u, size - offset);
+                ReadOnlySpan<byte> pixels = new(tile + row * 32, 32);
+                lock (PvrTextureCache.VramLock)
+                {
+                    PvrTextureCache.PrepareManagedWrite(offset, (uint)first);
+                    pixels[..first].CopyTo(new Span<byte>(vram + offset, first));
+                    if (first < 32)
+                    {
+                        PvrTextureCache.PrepareManagedWrite(0, (uint)(32 - first));
+                        pixels[first..].CopyTo(new Span<byte>(vram, 32 - first));
+                    }
+                }
+            }
         }
         _yuvDest += 32;
 

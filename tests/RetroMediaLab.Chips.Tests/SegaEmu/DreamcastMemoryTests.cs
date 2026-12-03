@@ -3,6 +3,7 @@ using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Dreamcast.Holly;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
 using Vk = Silk.NET.Vulkan;
@@ -11,6 +12,162 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    private sealed unsafe class YuvProtectedTexture(uint address)
+        : PvrBaseTextureCacheData(default, new TCW { TexAddr = address >> 3 }, 0)
+    {
+        internal override string GetId() => nameof(YuvProtectedTexture);
+        internal override void UploadToGpu(int width, int height, byte* pixels, bool mipmapped,
+            bool mipmapsIncluded = false) => throw new InvalidOperationException();
+    }
+
+    [Theory]
+    [InlineData(0x200u, false, false)]
+    [InlineData(0x200u, true, false)]
+    [InlineData(0x7FFFE0u, false, false)]
+    [InlineData(0x7FFFE0u, true, false)]
+    [InlineData(0x7FFFF0u, false, false)]
+    [InlineData(0x7FFFF0u, true, false)]
+    [InlineData(0x200u, false, true)]
+    [InlineData(0x7FFFF0u, true, true)]
+    public unsafe void YuvMacroblocksPreserveVramBoundsAndCompletion(uint start, bool sq, bool unsupported)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        const uint size = 8 * 1024 * 1024, mask = size - 1, yuvInterrupt = 1u << 6;
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask;
+        uint oldFrame = PvrRenderer.FrameCount, oldNormal = HollySystemBus.SB_ISTNRM;
+        var context = Sh4DreamcastRuntime.Context;
+        nuint oldContextAddress = context.NativeAddress;
+        uint oldPending = oldContextAddress == 0 ? 0u : context.PendingInterruptMask;
+        Sh4ContextData temporaryContext = default;
+        byte[] registers = (byte[])PvrRegisters.RegisterBytes.Clone();
+        using var snapshot = new MemoryStream();
+        using (var writer = new BinaryWriter(snapshot, System.Text.Encoding.UTF8, true))
+        {
+            PvrMemory.YuvSerialize(writer);
+            Sh4DreamcastRuntime.AddressSpace.Interrupts.Serialize(writer);
+        }
+        YuvProtectedTexture? first = null, last = null;
+        PvrMemory.Vram.Allocate(size);
+        try
+        {
+            if (oldContextAddress == 0)
+                context.BindNativeAddress((nuint)(&temporaryContext));
+            platform.VramSize = size;
+            platform.VramMask = mask;
+            PvrRenderer.FrameCount = 7;
+            HollySystemBus.SB_ISTNRM = 0;
+            new Span<byte>(PvrMemory.VramPointer, (int)size).Fill(0xA5);
+            byte[] expected = new byte[size];
+            Array.Fill(expected, (byte)0xA5);
+            first = new YuvProtectedTexture(0) { Dirty = 0 };
+            last = new YuvProtectedTexture(size - 128) { Dirty = 0 };
+            first.ProtectVram();
+            last.ProtectVram();
+            Assert.NotNull(first.LockBlock);
+            Assert.NotNull(last.LockBlock);
+            PvrRegisters.Write(PvrRegisters.TA_YUV_TEX_CTRL_addr,
+                new PvrRegisters.TA_YUV_TEX_CTRL_type
+                { yuv_u_size = 1, yuv_form = unsupported ? 1u : 0u }.full);
+            PvrRegisters.Write(PvrRegisters.TA_YUV_TEX_BASE_addr, start);
+            Assert.Equal(start, PvrRegisters.TA_YUV_TEX_BASE);
+
+            byte[] source = new byte[2 * 384];
+            for (int block = 0; block < 2; block++)
+            {
+                for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++)
+                {
+                    source[block * 384 + y * 8 + x] = (byte)(1 + x + y + block * 3);
+                    source[block * 384 + 64 + y * 8 + x] = (byte)(0xE0 + x + y + block * 2);
+                    for (int quadrant = 0; quadrant < 4; quadrant++)
+                        source[block * 384 + 128 + quadrant * 64 + y * 8 + x] =
+                            (byte)(0x30 + quadrant * 0x30 + ((x + 2 * y + block * 3) & 15));
+                }
+            }
+            void Submit(int burst, uint count)
+            {
+                fixed (byte* bytes = source)
+                {
+                    if (!sq)
+                        PvrMemory.TaWrite(0x12800000, (Sh4StoreQueueBuffer*)(bytes + burst * 32), count);
+                    else
+                    {
+                        Sh4StoreQueueBuffer* queues = stackalloc Sh4StoreQueueBuffer[2];
+                        for (uint i = 0; i < count; i++)
+                        {
+                            new ReadOnlySpan<byte>(bytes + (burst + i) * 32, 32)
+                                .CopyTo(new Span<byte>(queues, 32));
+                            PvrMemory.TaWriteSq(0x12800000, queues);
+                        }
+                    }
+                }
+            }
+            void CompareVram() => Assert.True(
+                new ReadOnlySpan<byte>(PvrMemory.VramPointer, (int)size).SequenceEqual(expected));
+            if (unsupported)
+            {
+                Submit(0, 16);
+                CompareVram();
+                Assert.Equal(0u, PvrRegisters.TA_YUV_TEX_CNT);
+                Assert.Equal(0u, HollySystemBus.SB_ISTNRM & yuvInterrupt);
+                Assert.Equal(0u, first.Dirty);
+                Assert.Equal(0u, last.Dirty);
+                return;
+            }
+            Submit(0, 11);
+            CompareVram();
+            Assert.Equal(0u, PvrRegisters.TA_YUV_TEX_CNT);
+            Assert.Equal(0u, HollySystemBus.SB_ISTNRM & yuvInterrupt);
+            Assert.Equal(0u, first.Dirty);
+            Assert.Equal(0u, last.Dirty);
+            for (int block = 0; block < 2; block++)
+            {
+                if (block == 0) Submit(11, 1);
+                else Submit(12, 12);
+                for (int y = 0; y < 16; y++)
+                for (int pair = 0; pair < 8; pair++)
+                {
+                    int uv = block * 384 + y / 2 * 8 + pair;
+                    int luma = block * 384 + 128 + (y / 8 * 2 + pair / 4) * 64
+                        + y % 8 * 8 + pair % 4 * 2;
+                    uint destination = (start + (uint)(block * 32 + y * 64 + pair * 4)) & mask;
+                    expected[destination] = source[uv];
+                    expected[(destination + 1) & mask] = source[luma];
+                    expected[(destination + 2) & mask] = source[uv + 64];
+                    expected[(destination + 3) & mask] = source[luma + 1];
+                }
+                CompareVram();
+                Assert.Equal((uint)block + 1, PvrRegisters.TA_YUV_TEX_CNT);
+                Assert.Equal(block == 0 ? 0u : yuvInterrupt, HollySystemBus.SB_ISTNRM & yuvInterrupt);
+                Assert.Equal(7u, first.Dirty);
+                Assert.Equal(start >= size - 32 ? 7u : 0u, last.Dirty);
+            }
+        }
+        finally
+        {
+            try
+            {
+                first?.UnprotectVram();
+                last?.UnprotectVram();
+                Sh4VirtualMemory.UnlockRegion((nuint)PvrMemory.VramPointer, size);
+                PvrMemory.Vram.Free();
+                platform.VramSize = oldSize;
+                platform.VramMask = oldMask;
+                registers.CopyTo(PvrRegisters.RegisterBytes, 0);
+                PvrRenderer.FrameCount = oldFrame;
+                HollySystemBus.SB_ISTNRM = oldNormal;
+                snapshot.Position = 0;
+                using var reader = new BinaryReader(snapshot, System.Text.Encoding.UTF8, true);
+                PvrMemory.YuvDeserialize(reader);
+                Sh4DreamcastRuntime.AddressSpace.Interrupts.Deserialize(reader);
+                context.PendingInterruptMask = oldPending;
+            }
+            finally { context.BindNativeAddress(oldContextAddress); }
+        }
+    }
+
     [Theory]
     [InlineData(0u, 0xD579u)]
     [InlineData(1u, 0xAAD9u)]
