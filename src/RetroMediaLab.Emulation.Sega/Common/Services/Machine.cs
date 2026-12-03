@@ -236,11 +236,18 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
         return true;
     }
     bool IEmulationVideo.TrySetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available)
+        => RegisterD3D11FramePresenter(presenter, available, false);
+
+    bool IEmulationVideo.TrySetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available,
+        bool keyedTransfer) => RegisterD3D11FramePresenter(presenter, available, keyedTransfer);
+
+    private bool RegisterD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available,
+        bool keyedTransfer)
     {
         if (Configuration.Model != ModelConstants.Dreamcast
             || _core is not RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore managed)
             return false;
-        managed.SetD3D11FramePresenter(presenter, available);
+        managed.SetD3D11FramePresenter(presenter, available, keyedTransfer);
         return true;
     }
     bool IEmulationVideo.TrySetOpenGlFramePresenter(Func<OpenGlVideoFrame, bool>? presenter, Func<bool>? available)

@@ -451,7 +451,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         machine.Video.TrySetD3D11FramePresenter(
             frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
                 (surface, metadata) => surface is VeldridVideoSurface d3d11 && d3d11.TryPresentD3D11(frame, metadata)),
-            () => CanPresentSharedFrame(machine, EmulationVideoRenderer.Direct3D11));
+            () => CanPresentSharedFrame(machine, EmulationVideoRenderer.Direct3D11), keyedTransfer: true);
         machine.Video.TrySetOpenGlFramePresenter(
             frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
                 (surface, metadata) => surface is OpenGlVideoSurface openGl && openGl.TryPresentSharedOpenGl(frame, metadata)),

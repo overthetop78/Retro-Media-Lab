@@ -367,6 +367,7 @@ internal sealed partial class PvrDx11Context
 
     private void HandleDeviceLost()
     {
+        bool wasOit = PvrRenderer.Backend is PvrDx11OitRenderer;
         if (_device is not null)
         {
             Result result = Device.DeviceRemovedReason;
@@ -376,6 +377,9 @@ internal sealed partial class PvrDx11Context
         Term();
         if (Init(true))
         {
+            PvrRenderer.Backend = wasOit
+                ? PvrDx11OitRenderer.Create()
+                : PvrDx11Renderer.Create();
             PvrRenderer.Init();
         }
         else

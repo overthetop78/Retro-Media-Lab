@@ -55,9 +55,24 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
     private VideoFrame? _snapshotSourceFrame;
     private VulkanSharedVideoFrame? _vulkanSharedFrame;
     private bool _vulkanSharingUnavailable;
-    private nint _sharedHandle;
-    private Texture? _sharedTexture;
-    private IDXGIKeyedMutex? _sharedMutex;
+    private sealed class D3D11FrameImport : IDisposable
+    {
+        internal nint Handle;
+        internal long Generation;
+        internal Texture? Texture;
+        internal IDXGIKeyedMutex? Mutex;
+
+        public void Dispose()
+        {
+            try { Mutex?.Dispose(); }
+            finally
+            {
+                try { Texture?.Dispose(); }
+                finally { Handle = 0; Generation = 0; Texture = null; Mutex = null; }
+            }
+        }
+    }
+    private readonly D3D11FrameImport[] _sharedImports = [new(), new()];
     private EmulationVideoProcessingSize _snapshotOutputSize;
     private EmulationVideoProcessingConfiguration _snapshotConfiguration = EmulationVideoProcessingConfigurationFunctions.Normalize(null);
     private readonly IEmulationVideoProcessingPipeline _videoProcessingPipeline;
@@ -136,28 +151,32 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
         lock (_deviceGate)
         {
             var configuration = _videoProcessing;
-            if (!CanPresentD3D11)
+            if (!CanPresentD3D11 || (uint)shared.Slot >= _sharedImports.Length)
                 return false;
 
             EnsureDevice();
+            if (_texture is not null && (_width != frame.Width || _height != frame.Height
+                || _texture.Format != Veldrid.PixelFormat.B8_G8_R8_A8_UNorm))
+                _device!.WaitForIdle();
             EnsureFrameResources(frame.Width, frame.Height, false);
             EnsurePipeline(configuration.Sampling, configuration.DisplayTechnology);
             ResizeSwapchainToClient();
-            EnsureSharedTexture(shared);
-            nint pointer = _sharedMutex!.NativePointer;
+            var imported = EnsureSharedTexture(shared);
+            nint pointer = imported.Mutex!.NativePointer;
             var acquire = (delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)(*(nint**)pointer)[8];
-            if (acquire(pointer, 0, 0) != 0)
-                return false;
             var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
+            if (acquire(pointer, shared.AcquireKey, 0) != 0)
+                return false;
             bool submitted = false;
             try
             {
+                shared.Acquired?.Invoke();
                 _device!.UpdateBuffer(_parameterBuffer!, 0, Parameters(configuration, frame.Width, frame.Height,
                     Math.Max(1, client.Width), Math.Max(1, client.Height), false, 0, frame.Sequence,
                     CrtSignal.From(configuration.Crt, frame, EmulationVideoProcessingConfigurationFunctions.EffectiveAspectRatio(configuration)),
                     0, false, null, default));
                 _commands!.Begin();
-                _commands.CopyTexture(_sharedTexture!, _texture!);
+                _commands.CopyTexture(imported.Texture!, _texture!);
                 DrawProcessedFrame(_device.MainSwapchain.Framebuffer);
                 _commands.End();
                 _device.SubmitCommands(_commands);
@@ -165,7 +184,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             }
             finally
             {
-                try { _sharedMutex.ReleaseSync(0); }
+                try { imported.Mutex.ReleaseSync(0); }
                 catch (Exception error) when (submitted)
                 {
                     System.Diagnostics.Trace.TraceWarning("D3D11 shared frame release after submission failed: {0}", error);
@@ -256,13 +275,15 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
         }
     }
 
-    private void EnsureSharedTexture(D3D11VideoFrame shared)
+    private D3D11FrameImport EnsureSharedTexture(D3D11VideoFrame shared)
     {
-        if (_sharedHandle == shared.SharedHandle && _sharedTexture is not null
-            && _sharedTexture.Width == shared.Width && _sharedTexture.Height == shared.Height)
-            return;
+        var target = _sharedImports[shared.Slot];
+        if (target.Handle == shared.SharedHandle && target.Generation == shared.Generation && target.Texture is not null
+            && target.Texture.Width == shared.Width && target.Texture.Height == shared.Height)
+            return target;
 
-        DisposeSharedTexture();
+        if (target.Texture is not null) _device!.WaitForIdle();
+        target.Dispose();
         nint pointer = _device!.GetD3D11Info().Device;
         Marshal.AddRef(pointer);
         using var device = new ID3D11Device(pointer);
@@ -270,20 +291,22 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
         bool imported = false;
         try
         {
-            _sharedMutex = opened.QueryInterface<IDXGIKeyedMutex>();
-            _sharedTexture = _device.ResourceFactory.CreateTexture((ulong)opened.NativePointer,
+            target.Mutex = opened.QueryInterface<IDXGIKeyedMutex>();
+            target.Texture = _device.ResourceFactory.CreateTexture((ulong)opened.NativePointer,
                 TextureDescription.Texture2D((uint)shared.Width, (uint)shared.Height, 1, 1,
                     Veldrid.PixelFormat.B8_G8_R8_A8_UNorm, TextureUsage.Sampled));
             imported = true;
             GC.SuppressFinalize(opened);
-            _sharedHandle = shared.SharedHandle;
+            target.Handle = shared.SharedHandle;
+            target.Generation = shared.Generation;
+            return target;
         }
         finally
         {
             if (!imported)
             {
                 opened.Dispose();
-                DisposeSharedTexture();
+                target.Dispose();
             }
         }
     }
@@ -324,10 +347,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
 
     private void DisposeSharedTexture()
     {
-        EmulationVideoCleanupFunctions.DisposeAll(new IDisposable?[] { _sharedMutex, _sharedTexture });
-        _sharedHandle = 0;
-        _sharedMutex = null;
-        _sharedTexture = null;
+        EmulationVideoCleanupFunctions.RunAll(_sharedImports[0].Dispose, _sharedImports[1].Dispose);
     }
 
     private void PresentCore(VideoFrame frame)

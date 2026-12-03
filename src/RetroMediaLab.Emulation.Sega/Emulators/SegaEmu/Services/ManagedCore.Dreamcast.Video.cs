@@ -9,17 +9,19 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 internal sealed partial class ManagedCore
 {
     private DreamcastVideoOutput? _dreamcastVideo;
-    private SharedPresenter<D3D11VideoFrame>? _d3d11FramePresenter;
+    private D3D11Presenter? _d3d11FramePresenter;
     private SharedPresenter<OpenGlVideoFrame>? _openGlFramePresenter;
     private SharedPresenter<VulkanVideoFrame>? _vulkanFramePresenter;
     private BorrowedPresenter? _borrowedFramePresenter;
     private BorrowedPresenter? _readbackPresenter;
     private sealed record SharedPresenter<TFrame>(Func<TFrame, bool> Present, Func<bool>? Available);
+    private sealed record D3D11Presenter(Func<D3D11VideoFrame, bool> Present, Func<bool>? Available, bool KeyedTransfer);
     private sealed record BorrowedPresenter(BorrowedVideoFramePresenter Present, Func<bool>? Available,
         Func<bool>? AllowDeferred);
 
-    internal void SetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available = null) =>
-        Volatile.Write(ref _d3d11FramePresenter, presenter is null ? null : new(presenter, available));
+    internal void SetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available = null,
+        bool keyedTransfer = false) =>
+        Volatile.Write(ref _d3d11FramePresenter, presenter is null ? null : new(presenter, available, keyedTransfer));
 
     internal void SetOpenGlFramePresenter(Func<OpenGlVideoFrame, bool>? presenter, Func<bool>? available) =>
         Volatile.Write(ref _openGlFramePresenter, presenter is null ? null : new(presenter, available));
@@ -66,7 +68,7 @@ internal sealed partial class ManagedCore
         }
         var presenter = Volatile.Read(ref _d3d11FramePresenter);
         if (presenter is not null && presenter.Available?.Invoke() != false
-            && _dreamcastVideo?.TryPresentD3D11(_sequence, _timestamp, presenter.Present) == true)
+            && _dreamcastVideo?.TryPresentD3D11(_sequence, _timestamp, presenter.Present, presenter.KeyedTransfer) == true)
         {
             _dreamcastVideo.InvalidateFrameReadbacks();
             LatestVideoFrame = null;

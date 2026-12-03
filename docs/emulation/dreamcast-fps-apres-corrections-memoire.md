@@ -1510,3 +1510,14 @@ Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, D3D11 sans OIT et ren
 Moyennes A 38,43 et B 41,135 FPS, soit +7,04 % observés ici. Même PCM 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72 ; 479 999 744 cycles, 120 images/VBlank, 105 472 trames audio par canal dans les quatre passages. Les PNG synchrones sont à la séquence 300, les différés à 299 : ils ne représentent pas la même image temporelle. Le test de scanout vérifie séparément les pixels et les métadonnées exactes sur refus. Résultats et captures : artifacts/dreamcast-memory-validation/wpf-deferred-ab/{A1,B2,B3,A4}. Program.cs restauré, script supprimé, banc reconstruit sans instrumentation. Ce protocole mesure la surface directe du banc, pas le présentateur complet de RML.
 
 Validation des limites 9.1 : le scénario synthétique existant vérifie en Debug les deux champs, les quatre bordures, deux slots de dimensions différentes et leurs séquences/horodatages, le refus d’une troisième demande, deux lectures successives et le refus des lectures après destruction de la sortie avec une demande encore en file. Le MSAA est inactif sur ce chemin (SampleDescription.Count=1). Journal : artifacts/emulation-cadence/plan-9.1-boundary-tests.log. Aucun benchmark supplémentaire lancé pour ces contrôles.
+
+## Point 9.2 — D3D11 natif, un slot contre deux
+
+Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, même surface native/adaptateur, dépendances privées du lanceur ; 180 appels de chauffe et 120 mesurés. A utilise le protocole ancien sur un slot, B les deux slots 0 → 1 → 0. B2 refuse le premier transfert de chaque slot pendant la chauffe, puis les réutilise.
+
+| Backend | A1 min / moyen / max | B2 avec refus | B3 | A4 |
+| --- | --- | --- | --- | --- |
+| D3D11 | 54,28 / 55,15 / 56,05 | 53,61 / 54,92 / 56,30 | 53,39 / 55,22 / 57,19 | 53,80 / 53,83 / 53,86 |
+| D3D11 OIT | 56,62 / 56,83 / 57,05 | 53,06 / 53,41 / 53,77 | 50,95 / 50,97 / 50,99 | 50,55 / 52,40 / 54,40 |
+
+Aucun gain de débit établi ; les références OIT varient elles-mêmes de 56,83 à 52,40 FPS. Chaque passage mesure 120 images GPU, zéro CPU, 479 999 744 cycles, 120 VBlank et 105 472 trames audio par canal. Même PCM 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72. Captures identiques par backend. Les logs B2 montrent les deux refus puis 149/148 acceptations par slot ; B3 150/149. Tous ferment après une nouvelle soumission GPU après le snapshot. Sources restaurées, script et binaire temporaire supprimés. Résultats : artifacts/dreamcast-memory-validation/d3d11-keyed-ab/{Direct3D11,Direct3D11Oit}-{A1,B2,B3,A4}.

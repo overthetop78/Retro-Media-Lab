@@ -9,6 +9,8 @@ public interface IEmulationVideo
     VideoFrame? LatestFrame { get; }
     double FramesPerSecond { get; }
     bool TrySetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available = null) => false;
+    bool TrySetD3D11FramePresenter(Func<D3D11VideoFrame, bool>? presenter, Func<bool>? available,
+        bool keyedTransfer) => TrySetD3D11FramePresenter(presenter, available);
     bool TrySetOpenGlFramePresenter(Func<OpenGlVideoFrame, bool>? presenter, Func<bool>? available = null) => false;
     // Accept only after queuing the ready wait and the ownership return that signals Released.
     bool TrySetVulkanFramePresenter(Func<VulkanVideoFrame, bool>? presenter, Func<bool>? available = null) => false;
@@ -24,7 +26,13 @@ public interface IEmulationVideo
     event EventHandler? PeripheralScreensChanged { add { } remove { } }
 }
 
-public readonly record struct D3D11VideoFrame(nint SharedHandle, int Width, int Height, long Sequence, TimeSpan Timestamp);
+public readonly record struct D3D11VideoFrame(nint SharedHandle, int Width, int Height, long Sequence, TimeSpan Timestamp)
+{
+    public ulong AcquireKey { get; init; }
+    public int Slot { get; init; }
+    public long Generation { get; init; }
+    public Action? Acquired { get; init; }
+}
 
 public readonly record struct OpenGlVideoFrame(nint Context, int PixelFormat, uint Texture, nint Fence,
     int Width, int Height, long Sequence, TimeSpan Timestamp);

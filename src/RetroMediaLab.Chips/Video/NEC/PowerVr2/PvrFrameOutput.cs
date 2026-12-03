@@ -17,6 +17,9 @@ public enum PvrFrameBackend
 public readonly record struct PvrVulkanFrameOffer(nint Memory, nint Ready, nint Released, ulong AllocationSize,
     uint MemoryTypeIndex, Guid AllocationId, Guid PhysicalDeviceId, Guid DriverId, int Width, int Height);
 
+public readonly record struct PvrD3D11FrameOffer(nint SharedHandle, int Width, int Height, int Slot,
+    long Generation, ulong AcquireKey, Action? Acquired);
+
 public sealed class PvrFrameOutput : IDisposable
 {
     private bool _initialized;
@@ -102,6 +105,14 @@ public sealed class PvrFrameOutput : IDisposable
 
     // The consumer borrows the DXGI handle only for this call and acquires key 0 before reading.
     public bool TryPresentSharedD3D11Frame(Func<nint, int, int, bool> present)
+    {
+        ArgumentNullException.ThrowIfNull(present);
+        return _initialized && PvrRenderer.Backend is PvrDx11Renderer renderer
+            && renderer.TryPresentSharedFrame(present);
+    }
+
+    // The consumer acknowledges acquisition and queues key 0 return before returning from this call.
+    public bool TryPresentSharedD3D11Frame(Func<PvrD3D11FrameOffer, bool> present)
     {
         ArgumentNullException.ThrowIfNull(present);
         return _initialized && PvrRenderer.Backend is PvrDx11Renderer renderer

@@ -47,8 +47,17 @@ internal sealed class DreamcastVideoOutput : IDisposable
         }
     }
 
-    internal bool TryPresentD3D11(long sequence, TimeSpan timestamp, Func<D3D11VideoFrame, bool> presenter) =>
-        _output.TryPresentSharedD3D11Frame((handle, width, height) => presenter(new(handle, width, height, sequence, timestamp)));
+    internal bool TryPresentD3D11(long sequence, TimeSpan timestamp, Func<D3D11VideoFrame, bool> presenter,
+        bool keyedTransfer = false)
+    {
+        if (!keyedTransfer)
+            return _output.TryPresentSharedD3D11Frame((handle, width, height) => presenter(new(handle, width, height, sequence, timestamp)));
+        return _output.TryPresentSharedD3D11Frame(offer => presenter(new(offer.SharedHandle, offer.Width,
+            offer.Height, sequence, timestamp)
+        {
+            AcquireKey = offer.AcquireKey, Slot = offer.Slot, Generation = offer.Generation, Acquired = offer.Acquired
+        }));
+    }
 
     internal bool TryPresentVulkan(long sequence, TimeSpan timestamp, Func<VulkanVideoFrame, bool> presenter) =>
         _output.TryPresentSharedVulkanFrame(frame => presenter(new(frame.Memory, frame.Ready, frame.Released,

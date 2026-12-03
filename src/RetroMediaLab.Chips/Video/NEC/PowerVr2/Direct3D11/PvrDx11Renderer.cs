@@ -36,10 +36,33 @@ internal unsafe partial class PvrDx11Renderer
     }
     private readonly FrameReadbackSlot[] _frameReadbacks = [new(), new()];
     private int _frameReadbackHead, _frameReadbackCount;
-    private ID3D11Texture2D? _sharedCaptureTexture;
-    private ID3D11RenderTargetView? _sharedCaptureTarget;
-    private IDXGIKeyedMutex? _sharedCaptureMutex;
-    private nint _sharedCaptureHandle;
+    private sealed class SharedCaptureSlot : IDisposable
+    {
+        internal ID3D11Texture2D? Texture;
+        internal ID3D11RenderTargetView? Target;
+        internal IDXGIKeyedMutex? Mutex;
+        internal nint Handle;
+        internal long Generation;
+        internal bool ConsumerAcquired;
+        internal readonly Action Acquired;
+
+        internal SharedCaptureSlot() => Acquired = () => Volatile.Write(ref ConsumerAcquired, true);
+
+        public void Dispose()
+        {
+            Handle = 0;
+            Generation = 0;
+            try { Reset(ref Mutex); }
+            finally
+            {
+                try { Reset(ref Target); }
+                finally { Reset(ref Texture); }
+            }
+        }
+    }
+    private readonly SharedCaptureSlot[] _sharedCaptures = [new(), new()];
+    private static long _sharedGeneration;
+    private int _nextSharedCapture;
     private int _captureWidth;
     private int _captureHeight;
 
@@ -1368,66 +1391,104 @@ internal unsafe partial class PvrDx11Renderer
     }
 
     internal bool TryPresentSharedFrame(Func<nint, int, int, bool> present)
+        => TryPresentSharedFrame(offer => present(offer.SharedHandle, offer.Width, offer.Height), false);
+
+    internal bool TryPresentSharedFrame(Func<PvrD3D11FrameOffer, bool> present, bool keyedTransfer = true)
     {
         (int width, int height) = CaptureDimensions(0, 0);
-        if (!FrameRenderedOnce || !EnsureSharedCapture(width, height))
-            return false;
-
-        IDXGIKeyedMutex mutex = _sharedCaptureMutex!;
-        nint pointer = mutex.NativePointer;
-        var acquire = (delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)(*(nint**)pointer)[8];
-        if (acquire(pointer, 0, 0) != 0)
-            return false;
-
-        try
+        if (!FrameRenderedOnce) return false;
+        int first = keyedTransfer ? _nextSharedCapture : 0;
+        for (int attempt = 0; attempt < (keyedTransfer ? _sharedCaptures.Length : 1); attempt++)
         {
-            DrawCaptureTexture(_sharedCaptureTarget!, width, height);
-            DeviceContext.Flush();
+            int index = (first + attempt) % _sharedCaptures.Length;
+            var slot = _sharedCaptures[index];
+            if (!EnsureSharedCapture(slot, width, height) || !AcquireShared(slot.Mutex!, 0, 0))
+                continue;
+            _nextSharedCapture = (index + 1) % _sharedCaptures.Length;
+            bool published = false;
+            try
+            {
+                DrawCaptureTexture(slot.Target!, width, height);
+                DeviceContext.Flush();
+                Volatile.Write(ref slot.ConsumerAcquired, false);
+                slot.Mutex!.ReleaseSync(keyedTransfer ? 1UL : 0UL);
+                published = true;
+                try
+                {
+                    return present(new(slot.Handle, width, height, index, slot.Generation,
+                        keyedTransfer ? 1UL : 0UL, keyedTransfer ? slot.Acquired : null));
+                }
+                finally
+                {
+                    if (keyedTransfer && !Volatile.Read(ref slot.ConsumerAcquired))
+                    {
+                        if (AcquireShared(slot.Mutex, 1, uint.MaxValue)) slot.Mutex.ReleaseSync(0);
+                        else PvrRuntime.Log.Warn("Failed to reclaim declined D3D11 frame");
+                    }
+                }
+            }
+            finally { if (!published) slot.Mutex!.ReleaseSync(0); }
         }
-        finally
-        {
-            mutex.ReleaseSync(0);
-        }
-
-        return present(_sharedCaptureHandle, width, height);
+        return false;
     }
 
-    private bool EnsureSharedCapture(int width, int height)
+    private static bool AcquireShared(IDXGIKeyedMutex mutex, ulong key, uint timeout)
     {
-        if (_sharedCaptureTexture is { } texture && texture.Description.Width == width
+        nint pointer = mutex.NativePointer;
+        var acquire = (delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)(*(nint**)pointer)[8];
+        return acquire(pointer, key, timeout) == 0;
+    }
+
+    private bool EnsureSharedCapture(SharedCaptureSlot slot, int width, int height)
+    {
+        if (slot.Texture is { } texture && texture.Description.Width == width
             && texture.Description.Height == height)
             return true;
 
-        ReleaseSharedCapture();
+        if (slot.Mutex is not null)
+        {
+            if (!AcquireShared(slot.Mutex, 0, 0)) return false;
+            slot.Mutex.ReleaseSync(0);
+        }
+        slot.Dispose();
         bool ready = false;
         try
         {
-            CreateTexAndRenderTarget(ref _sharedCaptureTexture, ref _sharedCaptureTarget,
+            CreateTexAndRenderTarget(ref slot.Texture, ref slot.Target,
                 width, height, ResourceOptionFlags.SharedKeyedMutex);
-            if (_sharedCaptureTexture is null || _sharedCaptureTarget is null)
+            if (slot.Texture is null || slot.Target is null)
                 return false;
 
-            using var resource = _sharedCaptureTexture.QueryInterface<IDXGIResource>();
-            _sharedCaptureMutex = _sharedCaptureTexture.QueryInterface<IDXGIKeyedMutex>();
-            _sharedCaptureHandle = resource.SharedHandle;
-            ready = _sharedCaptureHandle != 0;
+            using var resource = slot.Texture.QueryInterface<IDXGIResource>();
+            slot.Mutex = slot.Texture.QueryInterface<IDXGIKeyedMutex>();
+            slot.Handle = resource.SharedHandle;
+            slot.Generation = Interlocked.Increment(ref _sharedGeneration);
+            ready = slot.Handle != 0;
             return ready;
         }
         finally
         {
             if (!ready)
-                ReleaseSharedCapture();
+                slot.Dispose();
         }
     }
 
     private void ReleaseSharedCapture()
     {
-        _sharedCaptureHandle = 0;
-        try { Reset(ref _sharedCaptureMutex); }
+        try { ReleaseSharedCapture(_sharedCaptures[0]); }
+        finally { ReleaseSharedCapture(_sharedCaptures[1]); }
+    }
+
+    private static void ReleaseSharedCapture(SharedCaptureSlot slot)
+    {
+        try
+        {
+            if (slot.Mutex is not null && AcquireShared(slot.Mutex, 0, uint.MaxValue))
+                slot.Mutex.ReleaseSync(0);
+        }
         finally
         {
-            try { Reset(ref _sharedCaptureTarget); }
-            finally { Reset(ref _sharedCaptureTexture); }
+            slot.Dispose();
         }
     }
 
