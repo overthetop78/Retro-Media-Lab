@@ -51,10 +51,13 @@ internal static class DreamcastDiscDrive
             GdRomMediaTrack[] tracks = disc.Tracks.Select(track => new GdRomMediaTrack(track.SessionNumber, track.TrackNumber,
                 checked((uint)(track.FirstSector + GdRomDisc.FirstFrameAddress)),
                 checked((uint)(track.FirstSector + track.SectorCount + GdRomDisc.FirstFrameAddress)), track.IsAudio)).ToArray();
+            Func<int, Memory<byte>, CancellationToken, ValueTask> data = disc.ReadDataSectorAsync;
+            Func<int, Memory<byte>, CancellationToken, ValueTask> audio = disc.ReadAudioSectorAsync;
+            Func<int, Memory<byte>, CancellationToken, ValueTask> raw = disc.ReadRawSectorAsync;
             GdRomMedia.Mount(disc, tracks,
-                (frame, destination) => ReadSector(disc.ReadDataSectorAsync, frame, destination),
-                (frame, destination) => ReadSector(disc.ReadAudioSectorAsync, frame, destination),
-                (frame, destination) => ReadSector(disc.ReadRawSectorAsync, frame, destination),
+                (frame, destination) => ReadSector(data, frame, destination),
+                (frame, destination) => ReadSector(audio, frame, destination),
+                (frame, destination) => ReadSector(raw, frame, destination),
                 disc.Tracks.Any(track => track.HasSubchannels) ? frame => ReadSubchannel(disc, frame) : null);
             _disc = disc;
             mounted = true;

@@ -86,8 +86,8 @@ internal static unsafe partial class GdRomInterface
             uint count = Math.Min(parameters.RemainingSectors, SectorCount);
             _size = count * parameters.SectorType;
 
-            fixed (byte* cache = _cache)
-                GdRomMedia.ReadSector(cache, parameters.StartSector, count, parameters.SectorType);
+            GdRomMedia.ReadSector(_cache.AsMemory(0, checked((int)_size)),
+                parameters.StartSector, count, parameters.SectorType);
             parameters.StartSector += count;
             parameters.RemainingSectors -= count;
         }

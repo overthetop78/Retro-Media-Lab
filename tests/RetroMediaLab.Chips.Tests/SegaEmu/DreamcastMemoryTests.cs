@@ -14,6 +14,51 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    [Fact]
+    public void GdRomDirectSectorsCompleteBeforeSubchannelNotificationAcrossTrackBoundary()
+    {
+        object owner = new();
+        byte[] destination = new byte[3 * 2352 + 11];
+        var addresses = new List<int>();
+        var notifications = new List<int>();
+        bool Transfer(int fad, Memory<byte> memory, byte pattern, bool success)
+        {
+            Assert.True(MemoryMarshal.TryGetArray((ReadOnlyMemory<byte>)memory, out var segment));
+            Assert.Same(destination, segment.Array);
+            Assert.Equal(5 + (fad - 150) * 2352, segment.Offset);
+            addresses.Add(fad);
+            memory.Span[..(success ? memory.Length : 31)].Fill(pattern);
+            return success;
+        }
+        try
+        {
+            RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomMedia.Mount(owner,
+                [new(1, 1, 150, 152, false), new(1, 2, 152, 153, true)],
+                (fad, memory) => Transfer(fad, memory, 0xD4, true),
+                (fad, memory) => Transfer(fad, memory, 0xA6, true),
+                (fad, memory) => Transfer(fad, memory, 0xB5, fad != 151),
+                fad =>
+                {
+                    int start = 5 + (fad - 150) * 2352;
+                    byte pattern = fad == 150 ? (byte)0xB5 : fad == 151 ? (byte)0xD4 : (byte)0xA6;
+                    int dataLength = fad == 151 ? 2048 : 2352;
+                    Assert.All(destination.Skip(start).Take(dataLength), value => Assert.Equal(pattern, value));
+                    if (fad == 151)
+                        Assert.All(destination.Skip(start + 2048).Take(304), value => Assert.Equal(0, value));
+                    notifications.Add(fad);
+                    return fad == 151 ? null : Enumerable.Repeat((byte)fad, 96).ToArray();
+                });
+            Assert.Equal(3u, RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomMedia.ReadSector(destination.AsMemory(5, 3 * 2352), 150, 3, 2352));
+            Assert.Equal(new[] { 150, 151, 151, 152 }, addresses);
+            Assert.Equal(new[] { 150, 151, 152 }, notifications);
+            Assert.All(destination.Take(5).Concat(destination.Skip(5 + 3 * 2352)), value => Assert.Equal(0, value));
+            var subchannel = (byte[])typeof(RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomMedia)
+                .GetField("Subchannel", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            Assert.All(subchannel, value => Assert.Equal(152, value));
+        }
+        finally { RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomMedia.Unmount(owner); }
+    }
+
     [Theory]
     [InlineData(0, 4096)]
     [InlineData(1, 459600)]

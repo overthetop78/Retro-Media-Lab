@@ -169,44 +169,74 @@ public static unsafe class GdRomMedia
         ReadSector(CurrentDisc, destination, fad, count, sectorSize, stopOnMiss);
 
     internal static uint ReadSector(
-        MountedDisc? disc, byte* destination, uint fad, uint count, uint sectorSize, bool stopOnMiss = false)
+        MountedDisc? disc, byte* destination, uint fad, uint count, uint sectorSize, bool stopOnMiss = false) =>
+        ReadSectors(disc, destination, default, false, fad, count, sectorSize, stopOnMiss);
+
+    internal static uint ReadSector(Memory<byte> destination, uint fad, uint count, uint sectorSize)
+    {
+        if ((ulong)count * sectorSize > (ulong)destination.Length)
+            throw new ArgumentOutOfRangeException(nameof(count));
+
+        return ReadSectors(CurrentDisc, null, destination, true, fad, count, sectorSize, false);
+    }
+
+    private static uint ReadSectors(MountedDisc? disc, byte* pointer, Memory<byte> managed, bool useManaged,
+        uint fad, uint count, uint sectorSize, bool stopOnMiss)
     {
         int size = checked((int)sectorSize);
         if (disc is null)
         {
             if (stopOnMiss)
                 return 0;
-            NativeMemory.Clear(destination, (nuint)count * sectorSize);
+            if (useManaged)
+                managed.Span[..checked((int)((ulong)count * sectorSize))].Clear();
+            else
+                NativeMemory.Clear(pointer, (nuint)count * sectorSize);
             return count;
         }
 
-        byte[] scratch = ArrayPool<byte>.Shared.Rent(RawSectorSize);
+        bool direct = useManaged && size is DataSectorSize or RawSectorSize;
+        byte[]? scratch = direct ? null : ArrayPool<byte>.Shared.Rent(RawSectorSize);
         try
         {
-            for (uint i = 0; i < count; i++, fad++, destination += size)
+            for (uint i = 0; i < count; i++, fad++)
             {
                 if (stopOnMiss && fad >= GdRomEndFad)
                     return i;
-                Span<byte> output = new(destination, size);
-                if (!TryReadSector(disc, fad, output, scratch))
+
+                Memory<byte> target = useManaged ? managed.Slice(checked((int)((ulong)i * sectorSize)), size) : default;
+                Span<byte> output = useManaged ? target.Span : new Span<byte>(pointer, size);
+                Memory<byte> transfer = direct ? target : scratch!.AsMemory(0, RawSectorSize);
+                if (!TryReadSector(disc, fad, size, transfer))
                 {
                     output.Clear();
                     Array.Clear(Subchannel);
                 }
-                else if (disc.ReadSubchannel?.Invoke((int)fad) is { Length: 96 } subchannel)
-                    subchannel.CopyTo(Subchannel, 0);
                 else
-                    Array.Clear(Subchannel);
+                {
+                    if (!direct)
+                    {
+                        int offset = size == 2340 ? RawSectorSize - size : 0;
+                        transfer.Span.Slice(offset, size).CopyTo(output);
+                    }
+                    if (disc.ReadSubchannel?.Invoke((int)fad) is { Length: 96 } subchannel)
+                        subchannel.CopyTo(Subchannel, 0);
+                    else
+                        Array.Clear(Subchannel);
+                }
+                if (!useManaged)
+                    pointer += size;
             }
             return count;
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(scratch);
+            if (scratch is not null)
+                ArrayPool<byte>.Shared.Return(scratch);
         }
     }
 
-    private static bool TryReadSector(MountedDisc disc, uint fad, Span<byte> output, byte[] scratch)
+    private static bool TryReadSector(MountedDisc disc, uint fad, int size, Memory<byte> transfer)
     {
         GdRomMediaTrack? track = null;
         for (int i = disc.Tracks.Length - 1; i >= 0; i--)
@@ -222,27 +252,20 @@ public static unsafe class GdRomMedia
             return false;
 
         int address = (int)fad;
-        if (output.Length == DataSectorSize)
-        {
-            if (track.Value.IsAudio || !disc.ReadData(address, scratch.AsMemory(0, DataSectorSize)))
-                return false;
-            scratch.AsSpan(0, DataSectorSize).CopyTo(output);
-            return true;
-        }
-
-        if (output.Length is not (RawSectorSize or 2340))
+        if (size == DataSectorSize)
+            return !track.Value.IsAudio && disc.ReadData(address, transfer[..DataSectorSize]);
+        if (size is not (RawSectorSize or 2340))
             return false;
+
         bool read = track.Value.IsAudio
-            ? disc.ReadAudio(address, scratch.AsMemory(0, RawSectorSize))
-            : disc.ReadRaw(address, scratch.AsMemory(0, RawSectorSize));
-        if (!read)
-        {
-            if (output.Length != RawSectorSize || track.Value.IsAudio
-                || !disc.ReadData(address, scratch.AsMemory(0, DataSectorSize)))
-                return false;
-            scratch.AsSpan(DataSectorSize, RawSectorSize - DataSectorSize).Clear();
-        }
-        scratch.AsSpan(RawSectorSize - output.Length, output.Length).CopyTo(output);
+            ? disc.ReadAudio(address, transfer[..RawSectorSize])
+            : disc.ReadRaw(address, transfer[..RawSectorSize]);
+        if (read)
+            return true;
+        if (size != RawSectorSize || track.Value.IsAudio || !disc.ReadData(address, transfer[..DataSectorSize]))
+            return false;
+
+        transfer.Span[DataSectorSize..RawSectorSize].Clear();
         return true;
     }
 
