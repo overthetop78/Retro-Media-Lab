@@ -808,7 +808,8 @@ internal static unsafe partial class PvrTextureCache
 
     private delegate void LineWriter(int xmin, int xmax, ref byte* pixel, int y);
 
-    private sealed class LineWriter0555(FB_W_CTRL_type control, IPixelWriter writer, int red, int green, int blue, bool round)
+    private struct LineWriter0555<TWriter>(FB_W_CTRL_type control, TWriter writer, int red, int green, int blue, bool round)
+        where TWriter : IPixelWriter
     {
         private readonly uint _kvalBit = (control.fb_kval & 0x80) << 8;
 
@@ -839,7 +840,8 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
-    private sealed class LineWriter565(IPixelWriter writer, int red, int green, int blue, bool round)
+    private struct LineWriter565<TWriter>(TWriter writer, int red, int green, int blue, bool round)
+        where TWriter : IPixelWriter
     {
         internal const int BytesPerPixel = 2;
 
@@ -868,7 +870,8 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
-    private sealed class LineWriter4444(IPixelWriter writer, int red, int green, int blue, int alpha, bool round)
+    private struct LineWriter4444<TWriter>(TWriter writer, int red, int green, int blue, int alpha, bool round)
+        where TWriter : IPixelWriter
     {
         internal const int BytesPerPixel = 2;
 
@@ -900,8 +903,9 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
-    private sealed class LineWriter1555(FB_W_CTRL_type control, IPixelWriter writer,
+    private struct LineWriter1555<TWriter>(FB_W_CTRL_type control, TWriter writer,
         int red, int green, int blue, int alpha, bool round)
+        where TWriter : IPixelWriter
     {
         private readonly uint _alphaThreshold = control.fb_alpha_threshold;
 
@@ -978,58 +982,39 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
+    private struct TexturePixelWriter(ushort* destination) : IPixelWriter
+    {
+        public void Write<T>(T pixel) where T : unmanaged
+        {
+            *destination++ = *(ushort*)&pixel;
+        }
+        public void Advance(int bytes) => destination = (ushort*)((byte*)destination + bytes);
+    }
     private readonly record struct RttPacking(FB_W_CTRL_type Control, int Red, int Green, int Blue, int Alpha, bool Round);
     private delegate void RttLineWriter(byte* source, byte* destination, uint count, in RttPacking packing);
 
     private static void WriteRtt0555(byte* source, byte* destination, uint count, in RttPacking packing)
     {
-        ushort* output = (ushort*)destination;
-        uint kval = (packing.Control.fb_kval & 0x80) << 8;
-        for (uint i = 0; i < count; i++, source += 4)
-        {
-            uint r = packing.Round ? RoundColor(source[packing.Red], 5) : (uint)(source[packing.Red] >> 3);
-            uint g = packing.Round ? RoundColor(source[packing.Green], 5) : (uint)(source[packing.Green] >> 3);
-            uint b = packing.Round ? RoundColor(source[packing.Blue], 5) : (uint)(source[packing.Blue] >> 3);
-            *output++ = (ushort)((r << 10) | (g << 5) | b | kval);
-        }
+        var writer = new LineWriter0555<TexturePixelWriter>(packing.Control, new TexturePixelWriter((ushort*)destination), packing.Red, packing.Green, packing.Blue, packing.Round);
+        writer.Write(0, (int)count, ref source, 0);
     }
 
     private static void WriteRtt565(byte* source, byte* destination, uint count, in RttPacking packing)
     {
-        ushort* output = (ushort*)destination;
-        for (uint i = 0; i < count; i++, source += 4)
-        {
-            uint r = packing.Round ? RoundColor(source[packing.Red], 5) : (uint)(source[packing.Red] >> 3);
-            uint g = packing.Round ? RoundColor(source[packing.Green], 6) : (uint)(source[packing.Green] >> 2);
-            uint b = packing.Round ? RoundColor(source[packing.Blue], 5) : (uint)(source[packing.Blue] >> 3);
-            *output++ = (ushort)((r << 11) | (g << 5) | b);
-        }
+        var writer = new LineWriter565<TexturePixelWriter>(new TexturePixelWriter((ushort*)destination), packing.Red, packing.Green, packing.Blue, packing.Round);
+        writer.Write(0, (int)count, ref source, 0);
     }
 
     private static void WriteRtt4444(byte* source, byte* destination, uint count, in RttPacking packing)
     {
-        ushort* output = (ushort*)destination;
-        for (uint i = 0; i < count; i++, source += 4)
-        {
-            uint r = packing.Round ? RoundColor(source[packing.Red], 4) : (uint)(source[packing.Red] >> 4);
-            uint g = packing.Round ? RoundColor(source[packing.Green], 4) : (uint)(source[packing.Green] >> 4);
-            uint b = packing.Round ? RoundColor(source[packing.Blue], 4) : (uint)(source[packing.Blue] >> 4);
-            uint a = packing.Round ? RoundColor(source[packing.Alpha], 4) : (uint)(source[packing.Alpha] >> 4);
-            *output++ = (ushort)((r << 8) | (g << 4) | b | (a << 12));
-        }
+        var writer = new LineWriter4444<TexturePixelWriter>(new TexturePixelWriter((ushort*)destination), packing.Red, packing.Green, packing.Blue, packing.Alpha, packing.Round);
+        writer.Write(0, (int)count, ref source, 0);
     }
 
     private static void WriteRtt1555(byte* source, byte* destination, uint count, in RttPacking packing)
     {
-        ushort* output = (ushort*)destination;
-        uint threshold = packing.Control.fb_alpha_threshold;
-        for (uint i = 0; i < count; i++, source += 4)
-        {
-            uint r = packing.Round ? RoundColor(source[packing.Red], 5) : (uint)(source[packing.Red] >> 3);
-            uint g = packing.Round ? RoundColor(source[packing.Green], 5) : (uint)(source[packing.Green] >> 3);
-            uint b = packing.Round ? RoundColor(source[packing.Blue], 5) : (uint)(source[packing.Blue] >> 3);
-            *output++ = (ushort)((r << 10) | (g << 5) | b | (source[packing.Alpha] >= threshold ? 0x8000u : 0));
-        }
+        var writer = new LineWriter1555<TexturePixelWriter>(packing.Control, new TexturePixelWriter((ushort*)destination), packing.Red, packing.Green, packing.Blue, packing.Alpha, packing.Round);
+        writer.Write(0, (int)count, ref source, 0);
     }
 
     private static void WriteRtt8888(byte* source, byte* destination, uint count, in RttPacking packing)
@@ -1131,7 +1116,7 @@ internal static unsafe partial class PvrTextureCache
 
     private static void WriteFramebufferLines(uint width, uint height, byte* data, uint address,
         FB_W_CTRL_type control, uint lineStride, in PvrRect clip, uint bytesPerPixel,
-        Func<FB_W_CTRL_type, IPixelWriter, LineWriter> createLineWriter)
+        Func<FB_W_CTRL_type, FramebufferPixelWriter, LineWriter> createLineWriter)
     {
         uint padding = lineStride;
         if (padding > width * bytesPerPixel)
@@ -1171,20 +1156,20 @@ internal static unsafe partial class PvrTextureCache
         switch (control.fb_packmode)
         {
             case 0:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter0555.BytesPerPixel,
-                    (register, writer) => new LineWriter0555(register, writer, red, green, blue, false).Write);
+                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter0555<FramebufferPixelWriter>.BytesPerPixel,
+                    (register, writer) => new LineWriter0555<FramebufferPixelWriter>(register, writer, red, green, blue, false).Write);
                 break;
             case 1:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter565.BytesPerPixel,
-                    (_, writer) => new LineWriter565(writer, red, green, blue, false).Write);
+                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter565<FramebufferPixelWriter>.BytesPerPixel,
+                    (_, writer) => new LineWriter565<FramebufferPixelWriter>(writer, red, green, blue, false).Write);
                 break;
             case 2:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter4444.BytesPerPixel,
-                    (_, writer) => new LineWriter4444(writer, red, green, blue, alpha, false).Write);
+                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter4444<FramebufferPixelWriter>.BytesPerPixel,
+                    (_, writer) => new LineWriter4444<FramebufferPixelWriter>(writer, red, green, blue, alpha, false).Write);
                 break;
             case 3:
-                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter1555.BytesPerPixel,
-                    (register, writer) => new LineWriter1555(register, writer, red, green, blue, alpha, false).Write);
+                WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter1555<FramebufferPixelWriter>.BytesPerPixel,
+                    (register, writer) => new LineWriter1555<FramebufferPixelWriter>(register, writer, red, green, blue, alpha, false).Write);
                 break;
             case 4:
                 WriteFramebufferLines(width, height, data, address, control, lineStride, clip, LineWriter888.BytesPerPixel,

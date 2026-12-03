@@ -888,3 +888,183 @@ Les journaux plan-7.1-bindings-Vulkan.log et plan-7.1-bindings-VulkanOit.log, et
 Le premier montage du test utilisait MapBlockMirror sur 8 Mio alors que cette API découpe des fenêtres de 16 Mio ; il exécutait aussi les contrôles RTT d'une autre classe en parallèle sur les mêmes singletons. Le montage corrigé utilise MapBlock avec le masque VRAM et exécute la concurrence isolément, puis RTT séquentiellement. Aucun changement de production n'est déduit de ces erreurs de test.
 
 La correction conserve un verrou par segment de conversion/copie, sans attente GPU et sans verrou sur les écritures RAM. Les protections et l'invalidation restent communes aux chemins Area4, SQ, VRAM32, YUV, copies directes SH-4 et DMA. Les tests fonctionnels ne constituent pas une mesure de gain FPS.
+
+## Point 7.3 — Writer RTT spécialisé
+
+- [x] Partager les formules existantes sans dispatch par pixel.
+  - [x] Modifier PvrTextureCache.cs : rendre les quatre LineWriter 16 bits génériques sur leur writer, de type valeur ; ajouter TexturePixelWriter de type valeur avec pointeur contigu et réutiliser ces quatre boucles dans WriteRtt0555/565/4444/1555. Le framebuffer conserve FramebufferPixelWriter et les mêmes formules ; conserver les segments et verrous 7.2 et la voie 32 bits existante. Exécuter les contrôles RTT existants.
+- [x] Compléter les limites et le code JIT.
+  - [x] Étendre DreamcastMemoryTests.cs aux quatre formats 16 bits, stride nul/paddé, clip sur chaque côté, rangée vide, destination paire/impaire et dernière adresse ; comparer toute la VRAM et ses sentinelles.
+  - [x] Enregistrer les listings JIT des quatre packers en Debug et DebugOptimized, tiering désactivé, et les résultats des contrôles mémoire existants dans les journaux du banc ; consigner les appels directs et l'absence de dispatch IPixelWriter dans ce suivi.
+- [x] Qualifier une vraie scène RTT.
+  - [x] Consigner dans ce suivi les limites des mesures historiques Sonic/Skies/Shenmue/Grandia citées dans le plan, sans les confondre avec une validation actuelle.
+  - [x] Ajouter temporairement des compteurs et durées aux limites ReadRttRenderTarget/CopyResource/Map/WriteTextureToVram dans les deux variantes, mesurer une scène PAL jouable Skies ou Grandia/Shenmue avec conversions non nulles ; inscrire FPS, lectures, pixels et durées séparées dans le relevé existant, restaurer les DLL et supprimer les instruments/scripts/binaires temporaires après utilisation.
+
+7.3, conversions et JIT : quinze cas RTT passent, dont quatre nouveaux formats avec stride nul/paddé, clip sur chaque côté, rangées vides et destinations paires/impaires à la dernière adresse ; chaque cas compare les 4 096 octets, sentinelles comprises. Les 143 DreamcastMemoryTests passent en Debug et DebugOptimized. Les listings plan-7.3-Debug-jit.log et plan-7.3-DebugOptimized-jit.log, tiering désactivé pour ce contrôle uniquement, montrent les appels directs TexturePixelWriter.Write[ushort] dans les quatre boucles MinOpts, puis leur intégration dans les boucles FullOpts. Aucun dispatch IPixelWriter dans ces boucles. Les quatre boucles sont partagées avec le framebuffer ; les conversions 24/32 bits restent distinctes.
+
+Limites des références historiques citées au 7.3 : Sonic 68,76/66,45 FPS correspond à une ancienne variante sans comptage RTT ni séparation lecture/conversion ; ce résultat ne valide pas le writer actuel. Skies premier combat : 900 appels, 600 images après chauffe, 17,94/21,17/23,65 FPS sans listing WriteTextureToVram. Shenmue : 480 appels, 300 de chauffe, 180 images, 16,50/16,77/17,11 FPS sans listing du writer. Ces scènes n'étaient donc pas qualifiées pour attribuer un gain au RTT. Grandia au démarrage : 900 appels, 600 images après chauffe, 13,00/38,41/132,90 FPS à 59,945 Hz ; ce passage est exclu d'un comparatif PAL 50 Hz. Les dossiers historiques dreamcast-memory-validation cités dans le plan ont été supprimés par l'utilisateur ; la session unique courante utilise notamment skies-of-arcadia/states/interactive-reference-stage4.state. Aucun de ces chiffres historiques n'est présenté comme une mesure effectuée aujourd'hui.
+
+- [ ] 7.3 — Mesure instrumentée de la scène RTT prescrite.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 et references/plan-7.3-rtt : copies instrumentées de PvrDx11Renderer.cs et de PvrTextureCache.cs, A au commit 0939d65f9 et B courant, chronométrages identiques autour de CopyResource, Map et WriteTextureToVram et compteur des pixels réellement traités. Compiler les DLL Debug hors des sources de production, qualifier interactive-reference-stage4.state de Skies à 50 Hz, puis comparer A/B/B/A seulement si les compteurs RTT sont non nuls. Écrire les relevés au document FPS et restaurer DLL/cache, supprimer script/sources/binaires temporaires dans finally.
+
+7.3, qualification Skies : le passage de 180 appels (60 de chauffe) est PAL 50 Hz et jouable, mais le compteur ReadRttRenderTarget est nul. Aucune comparaison A/B n'est lancée sur cette scène ; le relevé l'indique explicitement. Les copies instrumentées et DLL sont nettoyées. La première invocation avait envoyé les entrées de 6 000 appels au banc de 180 : son rejet était correct ; la séquence a ensuite été bornée à la fenêtre. Le processus resté après cette exception est terminé et sa destruction attendue avant la reprise.
+
+- [ ] 7.3 — Référence Shenmue conforme au choix de scène demandé.
+  - [x] Créer dans artifacts/emulation-cadence/session/sega/dreamcast/shenmue les dossiers inputs/states/logs/screenshots, écrire une séquence Start/A bornée et utiliser le banc unique en DebugOptimized pour sauvegarder une scène de Shenmue PAL CD1 ; conserver la sauvegarde et les entrées pour les prochaines validations et contrôler la capture.
+  - [ ] Reprendre les compteurs RTT prescrits sur cette sauvegarde et effectuer le comparatif du writer uniquement si les copies et pixels convertis sont non nuls ; inscrire les résultats et retirer les copies instrumentées après utilisation.
+
+7.3, référence Shenmue : play-pal.state contient Ryo contrôlable dans sa chambre, confirmé par la capture after-transition-DebugOptimized-dynarec-dynarec-disabled-Direct3D11-wpf-disabled-120-final.png. PAL 50 Hz vérifié par le banc. Les entrées et les états de préparation sont conservés dans la session Shenmue. Le relevé du writer utilise cette sauvegarde et une pression Start au 30e appel, dans les deux variantes ; il compte aussi les formats effectivement convertis pour ne pas attribuer au writer 16 bits une conversion 32 bits inchangée.
+
+7.3, recherche de la fenêtre RTT : les reprises courtes de la chambre de Shenmue, de l'aide et du carnet n'ont aucune requête RTT ; elles restent exclues du comparatif. Le journal historique dreamcast-fps-anomalies.md signale en revanche ReadRttRenderTarget dans une reprise longue de Skies entre 7 500 et 7 800 appels. La sauvegarde historique n'est plus disponible ; les nouveaux compteurs doivent retrouver le transfert avant de fixer une fenêtre de mesure.
+
+- [ ] 7.3 — Retrouver la fenêtre réellement convertie signalée par le journal existant.
+  - [ ] Reprendre temporairement le script instrumenté du banc en DebugOptimized pour une qualification unique de 9 000 appels depuis interactive-reference-stage4.state avec A tous les 30 appels ; ajouter dans la copie de PvrDx11Renderer.cs le cycle du premier Render et du premier ReadRttRenderTarget pour localiser la fenêtre. Écrire les compteurs dans la session Skies, restaurer DLL/cache et retirer scripts/sources/binaires temporaires dans finally ; ne pas lancer A/B si le compteur reste nul.
+
+7.3, reprise longue Skies : 9 000 appels, 8 928 images mesurées à 50 Hz, aucun ReadRttRenderTarget. La capture finale montre Vyse contrôlable dans le navire ; le journal historique de plantage ne suffit pas à identifier cette fenêtre depuis la nouvelle sauvegarde. Aucun A/B n'est effectué sur ce compteur nul.
+
+- [x] 7.3 — Contrôle positif du compteur avant une autre qualification de scène.
+  - [x] Réutiliser temporairement le même instrument ReadRttRenderTarget sur le test machine préexistant PowerVrRenderWritesTheClippedBackgroundBeforeSignalingCompletion, qui programme explicitement le bit RTT. Enregistrer ses sorties dans artifacts/emulation-cadence/plan-7.3-positive.log, restaurer les DLL du projet de tests et du banc dans finally et supprimer les copies instrumentées. Ne tirer aucune conclusion de scène à partir d'un compteur non vérifié.
+
+7.3, contrôle positif réussi : le test machine préexistant produit exactement une requête RTT, une copie GPU et quatre pixels convertis. Le journal plan-7.3-positive.log distingue CopyResource, Map et conversion. Le compteur est donc vérifié sur le vrai chemin Direct3D 11. DLL du test et du banc restaurées ; copies instrumentées supprimées. Les compteurs nuls des scènes commerciales précédentes ne sont pas assimilés à une mesure du writer.
+
+- [ ] 7.3 — Qualification de Grandia II prévue dans le plan.
+  - [ ] Créer la session sega/dreamcast/grandia-ii et ses dossiers states/inputs/logs/screenshots, préparer une reprise PAL CD1 avec le banc DebugOptimized et contrôler les écrans de démarrage avant de choisir les entrées ; conserver l'état et les entrées de référence.
+  - [ ] Réutiliser les mêmes instruments RTT sur la scène Grandia II retenue ; effectuer A/B/B/A seulement pour des copies et pixels convertis non nuls, consigner le résultat et retirer les copies instrumentées dans finally.
+
+7.3, Grandia : le banc rejette bien le passage à 59,945 Hz ; aucune mesure n'est retenue. Le signal 50 Hz reste obligatoire pour le comparatif. Le processus du banc après ce rejet a été terminé et sa destruction attendue.
+
+- [x] 7.3 — Corriger la sortie du banc après un rejet attendu.
+  - [x] Modifier artifacts/emulation-cadence/Program.cs/Main pour capturer à la frontière CLI les exceptions après les finally existants, imprimer l'exception entière sur stderr et retourner le code d'échec 1 ; garder tous les contrôles PAL, backend et entrées inchangés. Reconstruire le même banc en Debug et DebugOptimized et vérifier qu'une entrée hors fenêtre échoue sans laisser le processus ouvert ; supprimer l'entrée temporaire après contrôle.
+
+7.3, sortie CLI corrigée : le banc Debug et DebugOptimized compile sans erreur. Une séquence hors fenêtre est rejetée avec l'exception complète et le code 1 ; le processus termine en 2,008 s, après les finally existants (plan-7.3-cli-rejection.log). Aucun contrôle PAL ou backend n'est désactivé. L'entrée temporaire est supprimée.
+
+- [x] 7.3 — Préparer la copie PAL avec le mécanisme de savestate existant.
+  - [x] Créer dans la session Grandia une sauvegarde après initialisation, sans fenêtre mesurée, puis produire states/title-pal.state avec RML_BENCH_PAL_REFERENCE et la référence vidéo 50 Hz déjà validée de Shenmue. Vérifier le signal pendant la reprise avant toute qualification RTT ; conserver la sauvegarde et consigner les réglages effectifs.
+
+7.3, scène spéciale Skies : une reprise rtt-smove-queued.state est préparée dans le premier combat PAL, après deux tours de garde. La capture montre Aika au choix de commande et 7 points réservés pour Cutlass Fury de Vyse (jauge 1/8 restante). Les entrées de préparation sont conservées dans la session. Le contrôle instrumenté déclenche ensuite la garde d'Aika après la chauffe pour placer l'attaque spéciale dans la fenêtre mesurée.
+
+Le passage complet de 1 500 appels compte 1 440 images mesurées à 40,09 / 53,34 / 74,03 FPS, mais zéro requête RTT. Il ne valide pas les performances de conversion.
+
+- [ ] Terminer la qualification Grandia II déjà engagée.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 pour reprendre states/battle-candidate.state sur 6 000 appels avec A tous les 30 appels ; conserver states/battle-next.state, les captures et compteurs dans la session Grandia. Restaurer les DLL et supprimer les instruments temporaires dans finally ; ne pas lancer de comparatif sur un compteur RTT nul.
+
+La reprise Grandia de 6 000 appels est terminée : zéro requête RTT, état battle-next.state conservé. Aucune fenêtre de FPS n'était demandée pour cette préparation.
+
+- [x] Vérifier le framebuffer partagé après la spécialisation des writers 16 bits.
+  - [x] Écrire artifacts/emulation-cadence/plan-7.3-framebuffer.log en exécutant les deux tests machine préexistants PowerVrRenderWritesTheClippedBackgroundBeforeSignalingCompletion et PowerVrRenderBlendsBothTrianglesOfATexturedQuad sur les DLL courantes Debug ; conserver leurs assertions et consigner le résultat ici.
+
+Les deux tests machine de rendu passent en Debug, sans modification de leurs assertions.
+
+- [ ] Qualifier la sortie du combat et le menu Skies avec le même compteur RTT.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 : reprendre cutlass-fury-after.state pendant 6 000 appels, faire avancer les dialogues avec A puis ouvrir le menu avec Start ; sauvegarder states/field-menu-candidate.state, la capture et le journal séparé plan-7.3-field-menu.log. Restaurer les DLL et supprimer les instruments dans finally ; ne pas assimiler un compteur nul à une validation du writer.
+
+- [ ] Corriger les descriptions des reprises dans le relevé FPS.
+  - [ ] Modifier uniquement les sections 7.3 ajoutées dans docs/emulation/dreamcast-fps-apres-corrections-memoire.md : reprendre le nombre réel d'appels et le nom de sauvegarde source de chaque exécution depuis son script et son journal ; conserver tous les résultats et distinguer préparation sans FPS et fenêtre mesurée.
+
+La sortie du combat Skies est sauvegardée dans field-menu-candidate.state ; la capture montre Vyse contrôlable dans la salle du navire. Zéro requête RTT. Le script de restitution attendait à tort une ligne FPS sur cette préparation sans fenêtre mesurée : seule la restitution a échoué, après sauvegarde et capture ; son finally a restauré les DLL et nettoyé les instruments.
+
+- [ ] Contrôler le menu accessible depuis cette sauvegarde de terrain.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 pour reprendre field-menu-candidate.state avec Y au 100e appel sur 600 appels, en Debug Direct3D 11 WPF ; conserver le journal plan-7.3-menu-qualification.log et la capture, comparer les variantes seulement si les compteurs RTT sont positifs, puis restaurer et supprimer les instruments dans finally.
+
+Y active la vue à la première personne, confirmée par la capture ; le passage de 528 images donne 37,33 / 55,21 / 66,01 FPS et zéro RTT. Ce n'est pas une ouverture du menu.
+
+- [ ] Contrôler l'ouverture du menu avec X.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 pour rejouer la même référence field-menu-candidate.state avec X au 100e appel sur 600 appels ; écrire plan-7.3-menu-x-qualification.log et la capture dans la session Skies, puis restaurer les DLL et supprimer les instruments dans finally. Comparer les variantes seulement si les conversions sont effectivement non nulles.
+
+Le menu Skies est confirmé par la capture : 528 images, 38,72 / 57,85 / 72,45 FPS, zéro conversion RTT. Il ne valide pas le coût du writer.
+
+- [ ] Qualifier l'attaque de groupe d'Aika dans le combat conservé.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 : reprendre battle-smove-ready.state, choisir garde pour Vyse puis S.Move pour Aika et confirmer sa cible ; conserver states/aika-special-after.state et le journal plan-7.3-aika-qualification.log après 2 000 appels DebugOptimized instrumentés. Restaurer les DLL et supprimer les instruments dans finally ; ne retenir la scène que si les pixels convertis sont non nuls.
+
+Le passage Aika a sauvegardé l'état et la capture, mais cette dernière reste sur le choix S.Move : l'attaque n'a pas été déclenchée. Zéro RTT ; la scène n'est pas qualifiée. Une copie supplémentaire de capture a échoué parce que le script temporaire conservait l'ancien nom Grandia ; la capture originale correcte existe sous battle-smove-ready-DebugOptimized-dynarec-dynarec-disabled-Direct3D11-wpf-disabled-2000-final.png. Les finally ont restauré les DLL et supprimé le script ainsi que son répertoire temporaire. Aucune case originale supplémentaire n'est cochée et aucun gain de conversion n'est revendiqué.
+
+- [ ] Préparer une reprise Shenmue hors de la chambre pour qualifier le RTT.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 : reprendre shenmue/states/play-pal.state, écrire inputs/leave-room.json avec rotation à gauche puis marche avant, conserver states/house-candidate.state, la capture et logs/plan-7.3-house.log après 480 appels DebugOptimized. Réutiliser les mêmes compteurs RTT, restaurer les DLL et supprimer les instruments dans finally ; contrôler la capture avant de choisir la suite.
+
+La capture house-candidate montre Ryo devant la fenêtre de sa chambre après une rotation d'environ un quart de tour ; aucun RTT. DLL restaurée et instruments supprimés.
+
+- [ ] Préparer la sortie par la porte de la chambre.
+  - [ ] Écrire shenmue/inputs/leave-room-2.json (gauche 60 appels, marche avant 180 puis A), exécuter le banc existant en DebugOptimized pendant 480 appels depuis house-candidate.state et conserver states/house-candidate-2.state avec son journal et sa capture. Utiliser uniquement une préparation sans fenêtre de FPS ; nettoyer les variables temporaires après la commande.
+
+- [ ] Orienter Ryo vers la porte visible à gauche de l'armoire.
+  - [ ] Écrire shenmue/inputs/leave-room-3.json (gauche 10 appels, marche avant 80 puis A), reprendre house-candidate-2.state pendant 240 appels et conserver house-candidate-3.state avec sa capture et logs/plan-7.3-house-3.log ; nettoyer les variables temporaires après la commande.
+
+- [ ] Conserver la reprise après l'animation de la porte.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 pour reprendre house-candidate-3.state sans entrée pendant 600 appels DebugOptimized instrumentés ; conserver states/house-hall.state, sa capture et logs/plan-7.3-house-hall.log puis restaurer les DLL et supprimer les instruments dans finally.
+
+La porte conduit à la conversation automatique avec Ine ; house-hall.state conserve cette séquence, sans RTT dans les 600 appels.
+
+- [ ] Conserver le retour au contrôle après la conversation.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 : reprendre house-hall.state pendant 3 000 appels, écrire inputs/house-dialogue.json avec A tous les 60 appels, conserver states/house-ready.state, sa capture et logs/plan-7.3-house-ready.log avec les compteurs RTT ; restaurer les DLL et supprimer les instruments dans finally.
+
+house-ready.state contient Ryo contrôlable dans le couloir après la conversation. Le passage est terminé, sans RTT ; les instruments et DLL temporaires sont retirés.
+
+- [ ] Préparer la traversée du couloir.
+  - [ ] Écrire shenmue/inputs/house-turn-1.json (droite 20 appels puis marche avant 100), reprendre house-ready.state pendant 240 appels DebugOptimized sans fenêtre mesurée, conserver states/house-turn-1.state, sa capture et logs/plan-7.3-house-turn-1.log ; nettoyer les variables temporaires après la commande.
+
+- [ ] Vérifier la porte accessible depuis la reprise du couloir.
+  - [ ] Écrire shenmue/inputs/house-open-1.json (A au premier appel), reprendre house-turn-1.state pendant 600 appels sans fenêtre de FPS et conserver states/house-open-1.state, sa capture et logs/plan-7.3-house-open-1.log ; nettoyer les variables temporaires après la commande.
+
+- [ ] Préparer l'autre direction du couloir depuis la reprise conservée.
+  - [ ] Écrire shenmue/inputs/house-left-1.json (gauche 20 appels puis marche avant 180), reprendre house-ready.state pendant 240 appels et conserver states/house-left-1.state, sa capture et logs/plan-7.3-house-left-1.log ; nettoyer les variables temporaires après la commande.
+
+- [ ] Préparer la traversée dans l'axe du couloir.
+  - [ ] Écrire shenmue/inputs/house-forward.json (marche avant 180 appels sans rotation), reprendre house-ready.state pendant 240 appels et conserver states/house-forward.state, sa capture et logs/plan-7.3-house-forward.log ; nettoyer les variables temporaires après la commande.
+
+- [ ] Conserver le déplacement au bout du couloir.
+  - [ ] Écrire shenmue/inputs/house-forward-2.json (marche avant 600 appels), reprendre house-forward.state pendant 720 appels et conserver states/house-forward-2.state, sa capture et logs/plan-7.3-house-forward-2.log ; nettoyer les variables temporaires après la commande.
+
+- [ ] Préparer la reprise avancée Skies fournie avec le rapport Flycast.
+  - [x] Enregistrer la pièce jointe https://github.com/flyinghead/flycast/files/11996139/vmu_save_A1.zip dans session/sega/dreamcast/skies-of-arcadia/inputs/references ; vérifier son contenu avant extraction et conserver l'empreinte du fichier VMU PAL. Source : https://github.com/flyinghead/flycast/issues/1141 ; la présence de RTT reste à mesurer et n'est pas déduite du rapport.
+  - [x] Modifier uniquement artifacts/emulation-cadence/Program.cs pour permettre l'activation explicite d'une VMU A1 par RML_BENCH_VMU_A1=enabled, avec les constantes de configuration SegaEmu existantes, sans changer l'absence de VMU par défaut ni les modes CPU/vidéo du banc. Reconstruire le banc Debug et DebugOptimized. Cette option sert uniquement à charger la sauvegarde de jeu dans la machine complète, sans modification de SegaEmu ou Chips.
+  - [ ] Copier le fichier VMU dans un sous-dossier de travail isolé de la session Skies, démarrer le disque PAL avec la VMU A1 activée et conserver la reprise après chargement du jeu, ses entrées et captures. Ne remplacer aucune VMU de session existante ; qualifier ensuite les conversions avec les instruments 7.3.
+    - [x] Créer rtt-worldmap/saves/vmu_save_A1.bin à partir de la référence vérifiée et inputs/title.json avec Start ; sauvegarder states/load-menu.state après 2 000 appels. La capture termine sur le ciel de l'introduction, pas encore sur le chargement.
+    - [x] Écrire rtt-worldmap/inputs/title-2.json (Start tous les 120 appels), reprendre load-menu.state pendant 1 200 appels et conserver states/title-ready.state, sa capture et logs/plan-7.3-worldmap-title-2.log.
+    - [x] Écrire rtt-worldmap/inputs/select-vmu.json (A au premier appel), reprendre title-ready.state pendant 120 appels et conserver states/select-save.state, sa capture et logs/plan-7.3-worldmap-select-vmu.log.
+    - [x] Écrire rtt-worldmap/inputs/load-save.json (A au premier appel et au 60e), reprendre select-save.state pendant 600 appels et conserver states/worldmap-candidate.state, sa capture et logs/plan-7.3-worldmap-load-save.log. Le fichier proposé est North Ocean, disque 1, niveau 28 ; ne pas sélectionner une autre sauvegarde.
+    - [x] Écrire rtt-worldmap/inputs/confirm-save.json (A au premier appel), confirmer Yes dans worldmap-candidate.state pendant 600 appels et conserver states/worldmap-ready.state, sa capture et logs/plan-7.3-worldmap-confirm-save.log.
+
+- [ ] Mesurer la reprise avancée Skies avec les compteurs prescrits.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 : reprendre rtt-worldmap/states/worldmap-ready.state, VMU A1 activée, pendant 600 appels Debug Direct3D 11 WPF synchrone sans OIT, après 60 appels de chauffe ; instrumenter A=0939d65f9 et B=courant de façon identique. Écrire les compteurs, formats, durées et FPS dans le relevé existant ; lancer A/B/B/A seulement pour des conversions non nulles. Restaurer les DLL et le cache et supprimer les instruments dans finally.
+
+La carte du monde déjà chargée produit zéro conversion dans ces 600 appels (528 images : 33,97 / 37,58 / 40,99 FPS). Le script a ensuite échoué sur un ancien nom de copie de capture ; l'image finale correcte et les compteurs sont présents, les DLL ont été restaurées. Aucun comparatif du writer n'est déduit de ce passage.
+
+- [ ] Vérifier les conversions lors du chargement réel de cette même scène.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 pour reprendre rtt-worldmap/states/worldmap-candidate.state, confirmer Yes avec A au 100e appel après 60 appels de chauffe, puis poursuivre jusqu'à 1 200 appels en Debug. Corriger le nom de copie de capture pour reprendre le nom exact worldmap-candidate et 1200, sans toucher au banc. Appliquer les mêmes compteurs et durées aux variantes, écrire les résultats dans le relevé existant et ne lancer A/B/B/A que si des pixels RTT sont convertis ; restaurer et supprimer les instruments dans finally.
+
+Le chargement puis la carte du monde produisent 1 128 images, 33,00 / 50,97 / 119,21 FPS et zéro RTT. Ce passage n'est pas présenté comme un gain du writer.
+
+- [ ] Qualifier l'entrée dans la zone mentionnée par le rapport Flycast.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 : reprendre rtt-worldmap/states/worldmap-ready.state, avancer au manche vertical et au D-pad pendant 60 appels à partir du 100e, puis A au 200e pour entrer chez Gordo ; conserver states/bistro-after.state sur le premier passage et la capture après 1 200 appels Debug instrumentés. Reprendre le nom réel de la capture et la même séquence pour les deux variantes ; restaurer DLL/cache et supprimer les instruments dans finally.
+
+Ce passage a changé la vue de caméra sans entrer dans la zone : 35,84 / 39,08 / 42,73 FPS et zéro RTT. Le manuel original distingue le D-pad (caméra) et le manche analogique (navigation du navire), https://www.digitpress.com/library/manuals/dreamcast/skies_arcadia.pdf ; la séquence suivante ne combine plus les deux commandes.
+
+- [ ] Préparer l'approche au manche seul, conformément aux commandes du jeu.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 : écrire rtt-worldmap/inputs/bistro-entry.json avec manche avant pendant 360 appels à partir du 100e et A périodique dès le 200e, reprendre worldmap-ready.state pendant 1 200 appels, sauvegarder states/bistro-entry.state et la capture sous un nom distinct. Garder les mêmes compteurs, variantes et conditions de mesure ; restaurer DLL/cache et supprimer les instruments temporaires dans finally. Vérifier visuellement l'entrée effective avant de retenir cette reprise.
+
+La capture plan-7.3-bistro-entry-qualification.png confirme Vyse dans Gordo's Bistro. Les 1 128 images donnent 28,11 / 35,50 / 57,28 FPS, mais toujours zéro requête, copie et pixel RTT ; ce n'est pas une mesure du writer. L'état bistro-entry.state et les entrées sont conservés. Les DLL et le cache sont restaurés, les instruments sont supprimés.
+
+Référence VMU : archive SHA-256 3A15F81DB55998AA6006F4DB057D34A729923165CD1A4C0C60F916B7DEEF2D3A ; seul fichier extrait vmu_save_A1.bin, exactement 131 072 octets, SHA-256 EB25E3690AA2331DE51D00925CE137DF7F998375AA6F007C13FDFCEF03F4D63A. La copie de travail est isolée dans rtt-worldmap/saves. Le banc confirme explicitement segaemu_dreamcast_port1_slot1=VMU, effectiveHz=50 et effective.backend=PvrDx11Renderer. Les deux builds du banc ont zéro erreur et zéro avertissement. Aucun code de production n'est modifié pour cette préparation.
+
+Contrôle du parcours existant : PvrRegisters.Write conserve le bit 24 de FB_W_SOF1 par le masque 0x01fffffc ; PvrRenderer le transmet à Rend.IsRtt avant le rendu. Le contrôle positif déjà exécuté écrit 0x01001000 par le bus de la machine complète, puis obtient une lecture et quatre pixels convertis. Aucune anomalie de masquage n'est établie par les passages commerciaux nuls ; aucun correctif de registre n'est ajouté.
+
+- [ ] Distinguer une absence de demande RTT d'un contexte de rendu perdu avant le backend.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 et une copie instrumentée supplémentaire de PvrRenderer.cs : compter StartRender, le bit RTT au départ, les contextes RTT absents et les contextes RTT réellement mis en file. Rejouer worldmap-candidate.state avec confirmation après chauffe, écrire ces compteurs dans logs/plan-7.3-rtt-route.log avec ceux du backend ; restaurer la DLL et supprimer toutes les copies instrumentées dans finally. Ne modifier aucun registre ni la logique de file.
+
+Le contrôle de parcours compte 495 StartRender et zéro bit RTT au départ, zéro contexte RTT absent et zéro contexte RTT mis en file. Le backend compte aussi zéro lecture. Sur ce passage précis, le jeu ne demande donc pas de RTT ; aucune perte de contexte RTT n'est démontrée.
+
+- [ ] Qualifier la cinématique conservée avant le menu Skies.
+  - [ ] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 pour reprendre rtt-worldmap/states/load-menu.state sans entrée pendant 9 000 appels DebugOptimized, avec les compteurs StartRender et backend ; ajouter les cycles du premier rendu et du premier départ RTT pour localiser une éventuelle fenêtre courte. Conserver states/intro-complete.state, sa capture et logs/plan-7.3-intro-route.log ; restaurer DLL/cache et supprimer les instruments dans finally. Ne déclarer aucun gain ni lancer de comparatif sur un compteur nul.
+
+Qualification positive : la cinématique produit un départ RTT, mis en file et lu par le backend, sans contexte perdu ; 327 680 pixels convertis, masque de format 8 (1555). Premier rendu au cycle 8 004 988 096, premier RTT au cycle 43 887 078 144, soit vers le 8 972e appel après la reprise. CopyResource : 0,0007 ms ; Map : 3,127 ms ; conversion : 9,6142 ms, sur cette unique occurrence en DebugOptimized. Les 8 928 images donnent 83,65 / 183,54 / 295,64 FPS sur l'ensemble de la cinématique ; ce n'est pas un gain du writer.
+
+- [x] Préparer la fenêtre courte contenant le RTT confirmé.
+  - [x] Écrire rtt-worldmap/inputs/intro-pre-rtt.json sans entrée, reprendre load-menu.state pendant 8 700 appels DebugOptimized sans fenêtre mesurée et conserver states/intro-pre-rtt.state, sa capture et logs/plan-7.3-intro-pre-rtt.log ; garder VMU A1 activée et nettoyer les variables temporaires après la commande.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-7.3-rtt.ps1 pour comparer A=0939d65f9 et B=courant en A/B/B/A après qualification, sur intro-pre-rtt.state, 600 appels Debug dont 60 de chauffe, mêmes entrées et cache initial. Confirmer le transfert et ses pixels dans chaque passage, comparer PCM/image/cycles et écrire les FPS et les durées séparées ; restaurer DLL/cache et supprimer les instruments dans finally.
+
+Le lot court est terminé. A/B/B/A convertit à chaque passage deux RTT, soit 655 360 pixels en 1555. PCM, PNG, compteurs d'émulation, cycles et identités (hors DLL/MVID Chips) concordent exactement. Durées de conversion : A 26,791 et 28,198 ms ; B 20,413 et 23,760 ms. Moyennes A 27,4945 ms, B 22,0865 ms ; baisse du coût de conversion observée de 19,67 %. Les FPS moyens A 34,65/35,62 et B 35,50/35,60 ne démontrent pas un gain global distinct de la dispersion. CopyResource et Map restent séparés dans le tableau. La qualification B préalable est exclue de ces moyennes. DLL/cache restaurés et instruments supprimés.
+
+- [x] Vérifier les sentinelles sur toute la taille matérielle de VRAM.
+  - [x] Modifier tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs, RttValueWritersPreserveClippingStrideAndEveryVramSentinel : conserver tous les cas et valeurs attendues, remplacer la VRAM de fixture de 4 Kio par 8 Mio et réutiliser le tableau attendu entre les cas. Exécuter les 143 tests DreamcastMemoryTests en Debug et DebugOptimized et consigner les résultats ici, sans modifier la production.
+
+Validation finale 7.3 : 143 tests passent en Debug et 143 en DebugOptimized, zéro échec. Les quatre formats comparent désormais chacun les 8 Mio de VRAM et toutes les sentinelles pour chaque combinaison de stride, clip et destination. Les deux tests machine du framebuffer ont également passé. Le lot RTT court a conservé 528 VBlank et 2 112 000 128 cycles mesurés par passage, 465 920 trames audio publiées, le PCM 728B6AB2FFC264E7AB09EAF583E0942C688E6F0D5619201CEC332E386734A384 et l'image 0C23DD0B1C4C092FD74C6040CE64637A0DBB262C3B3FF9A8213C1C22023FEB29. La capture finale montre la cinématique à l'intérieur du navire. La référence avant RTT, les entrées, la VMU source et les captures de chaque variante restent dans la session ; les instruments et DLL temporaires sont supprimés.

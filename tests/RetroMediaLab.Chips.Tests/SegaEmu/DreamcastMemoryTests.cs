@@ -11,6 +11,65 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    [Theory]
+    [InlineData(0u, 0xD579u)]
+    [InlineData(1u, 0xAAD9u)]
+    [InlineData(2u, 0xBB5Du)]
+    [InlineData(3u, 0x5579u)]
+    public unsafe void RttValueWritersPreserveClippingStrideAndEveryVramSentinel(uint mode, uint packed)
+    {
+        const uint size = 8 * 1024 * 1024;
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask;
+        PvrMemory.Vram.Allocate(size);
+        try
+        {
+            platform.VramSize = size;
+            platform.VramMask = size - 1;
+            byte[] source = new byte[5 * 4 * 4];
+            for (int i = 0; i < source.Length; i += 4)
+            {
+                source[i] = 203; source[i + 1] = 87; source[i + 2] = 171; source[i + 3] = 169;
+            }
+            var control = new PvrRegisters.FB_W_CTRL_type
+            { fb_packmode = mode, fb_dither = 0, fb_kval = 0x80, fb_alpha_threshold = 170 };
+            PvrRect[] clips =
+            [
+                new(new PvrInt2(-1, -1), new PvrInt2(4, 4)),
+                new(new PvrInt2(1, 1), new PvrInt2(6, 6)),
+                new(new PvrInt2(1, 1), new PvrInt2(0, 1)),
+                new(new PvrInt2(1, 1), new PvrInt2(1, 0))
+            ];
+            byte[] expected = new byte[size];
+            foreach (uint stride in new[] { 0u, 16u })
+            foreach (uint offset in new[] { 0u, size - 1, size - 4 })
+            foreach (var clip in clips)
+            {
+                new Span<byte>(PvrMemory.VramPointer, (int)size).Fill(0x5A);
+                Array.Fill(expected, (byte)0x5A);
+                int lastX = Math.Min(5, clip.Origin.X + clip.Size.X);
+                int lastY = Math.Min(4, clip.Origin.Y + clip.Size.Y);
+                for (int y = Math.Max(0, clip.Origin.Y); y < lastY; y++)
+                for (int x = Math.Max(0, clip.Origin.X); x < lastX; x++)
+                {
+                    uint destination = (offset + (uint)y * (stride == 0 ? 10 : stride) + (uint)x * 2) & (size - 1);
+                    expected[destination] = (byte)packed;
+                    expected[(destination + 1) & (size - 1)] = (byte)(packed >> 8);
+                }
+                fixed (byte* pixels = source)
+                    PvrTextureCache.WriteTextureToVram(5, 4, pixels, (ushort*)(PvrMemory.VramPointer + offset),
+                        control, stride, clip, 2, 1, 0, 3);
+                Assert.True(new ReadOnlySpan<byte>(PvrMemory.VramPointer, (int)size).SequenceEqual(expected));
+            }
+        }
+        finally
+        {
+            PvrMemory.Vram.Free();
+            platform.VramSize = oldSize;
+            platform.VramMask = oldMask;
+        }
+    }
+
     [Fact]
     public void VulkanPolyDescriptorIdentityUsesEveryBoundResourceValue()
     {

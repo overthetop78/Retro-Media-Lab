@@ -1227,3 +1227,189 @@ Chaos 0 PAL 50 Hz, DebugOptimized, SH-4/ARM7 dynarec, DSP désactivé, WPF synch
 | Vulkan | B | 58.76 / 67.21 / 73.99 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 |
 | VulkanOit | A | 63.94 / 69.55 / 75.71 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | 7C1116917C869C04727169C7C1784E3768E501F9A7C41CCBE312D2F6454C7C2A |
 | VulkanOit | B | 59.31 / 68.79 / 80.72 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | 7C1116917C869C04727169C7C1784E3768E501F9A7C41CCBE312D2F6454C7C2A |
+
+## Point 7.3 — Qualification et coût RTT sur Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état interactive-reference-stage4.state PAL 50 Hz, entrées recover-dialogues-long.json. 60 appels de chauffe, 120 mesurés. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+
+## Point 7.3 — Qualification et coût RTT sur Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état interactive-reference-stage4.state PAL 50 Hz, entrées recover-dialogues-long.json. 60 appels de chauffe, 120 mesurés. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 41.14 / 50.14 / 59.57 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur Shenmue
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état play-pal.state PAL 50 Hz, entrée Start au 30e appel. 60 appels de chauffe, 120 mesurés. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 45.10 / 45.76 / 46.85 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur Shenmue
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état play-pal.state PAL 50 Hz, entrée Y au 30e appel. 60 appels de chauffe, 120 mesurés. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 38.68 / 44.98 / 47.58 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur Shenmue
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état play-pal.state PAL 50 Hz, entrée Y au 30e appel. 60 appels de chauffe, 120 mesurés. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 42.72 / 44.70 / 48.22 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification longue RTT sur Skies
+
+DebugOptimized, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état interactive-reference-stage4.state PAL 50 Hz, entrées recover-dialogues-long.json. 60 appels de chauffe, 8 928 appels mesurés sur une exécution de 9 000. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 55.40 / 129.43 / 211.09 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Préparation Grandia II et comptage RTT
+
+DebugOptimized, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état new-game-confirmed.state PAL 50 Hz, aucune entrée. 3 600 appels de préparation, aucune fenêtre de FPS mesurée. Les compteurs et durées RTT couvrent tout le passage.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | préparation / préparation / préparation | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Préparation Grandia II et comptage RTT
+
+DebugOptimized, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état after-movie-pal.state PAL 50 Hz, aucune entrée. 7 200 appels de préparation, aucune fenêtre de FPS mesurée. Les compteurs et durées RTT couvrent tout le passage.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | préparation / préparation / préparation | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Préparation Grandia II et comptage RTT
+
+DebugOptimized, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état field-pal.state PAL 50 Hz, A tous les 30 appels. 1 800 appels de préparation, aucune fenêtre de FPS mesurée. Les compteurs et durées RTT couvrent tout le passage.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | préparation / préparation / préparation | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Cutlass Fury — qualification et coût RTT
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état rtt-smove-queued.state PAL 50 Hz, garde Aika aux appels 100 et 130 pour déclencher Cutlass Fury. 60 appels de chauffe, 528 appels mesurés sur 600. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 41.60 / 52.78 / 60.98 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Cutlass Fury — qualification et coût RTT
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état rtt-smove-queued.state PAL 50 Hz, garde Aika aux appels 100 et 130 pour déclencher Cutlass Fury. 60 appels de chauffe, 1 440 appels mesurés sur 1 500. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 40.09 / 53.34 / 74.03 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Préparation Grandia II et comptage RTT
+
+DebugOptimized, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état battle-candidate.state PAL 50 Hz, A tous les 30 appels. 6 000 appels de préparation, aucune fenêtre de FPS mesurée. Les compteurs et durées RTT couvrent tout le passage.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | préparation / préparation / préparation | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Cutlass Fury — qualification et coût RTT
+
+DebugOptimized, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état cutlass-fury-after.state PAL 50 Hz, A tous les 30 appels avant 5 500 puis Start à 5 700. 6 000 appels de préparation, aucune fenêtre de FPS mesurée. Les compteurs et durées RTT couvrent tout le passage.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+
+## Point 7.3 — Cutlass Fury — qualification et coût RTT
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état field-menu-candidate.state PAL 50 Hz, Y au 100e appel depuis le terrain. 60 appels de chauffe, 528 appels mesurés sur 600. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 37.33 / 55.21 / 66.01 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Cutlass Fury — qualification et coût RTT
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état field-menu-candidate.state PAL 50 Hz, X au 100e appel depuis le terrain. 60 appels de chauffe, 528 appels mesurés sur 600. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 38.72 / 57.85 / 72.45 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Attaque de groupe Aika, qualification RTT
+
+DebugOptimized, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état battle-smove-ready.state PAL 50 Hz, garde Vyse puis attaque spéciale Aika. 2 000 appels de préparation, aucune fenêtre de FPS mesurée. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | préparation / préparation / préparation | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur la carte du monde Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état worldmap-ready.state PAL 50 Hz, sans entrée et VMU A1 activée. 60 appels de chauffe, 528 mesurés. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 33.97 / 37.58 / 40.99 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur la carte du monde Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état worldmap-candidate.state PAL 50 Hz, confirmation A au 100e appel et VMU A1 activée. 60 appels de chauffe, 1 128 mesurés, comprenant le chargement puis la carte du monde. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 33.00 / 50.97 / 119.21 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur la carte du monde Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état worldmap-ready.state PAL 50 Hz, avance au 100e appel puis A au 200e et VMU A1 activée. 60 appels de chauffe, 1 128 mesurés, comprenant le chargement puis la carte du monde. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 35.84 / 39.08 / 42.73 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur la carte du monde Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état worldmap-ready.state PAL 50 Hz, manche avant aux appels 100–459 et A tous les 60 appels depuis le 200e et VMU A1 activée. 60 appels de chauffe, 1 128 mesurés, comprenant le chargement puis la carte du monde. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 28.11 / 35.50 / 57.28 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur la carte du monde Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état worldmap-candidate.state PAL 50 Hz, confirmation A au 100e appel et VMU A1 activée. 60 appels de chauffe, 1 128 mesurés, comprenant le chargement puis la carte du monde. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 65.22 / 105.41 / 168.37 | 0 / 0 / 0 | 0.000 | 0.000 | 0.000 |
+
+## Point 7.3 — Qualification et coût RTT sur la carte du monde Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état load-menu.state PAL 50 Hz, sans entrée et VMU A1 activée. Qualification de cinématique : 9 000 appels dont 8 928 mesurés après 60 appels de chauffe. Aucun comparatif du writer sans RTT non nul. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 83.65 / 183.54 / 295.64 | 1 / 1 / 327680 | 0.001 | 3.127 | 9.614 |
+
+## Point 7.3 — Comparatif court du writer RTT — Skies
+
+Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, état intro-pre-rtt.state PAL 50 Hz, sans entrée et VMU A1 activée. 60 appels de chauffe, 528 mesurés. Les compteurs et durées RTT couvrent tout le passage, chauffe comprise ; les FPS portent sur la fenêtre mesurée.
+
+| Passage | FPS min / moyen / max | Requêtes / copies / pixels RTT | CopyResource ms | Map ms | Conversion ms |
+|---|---|---|---:|---:|---:|
+| qualification | 26.21 / 35.44 / 46.49 | 2 / 2 / 655360 | 0.002 | 6.135 | 21.617 |
+| 1-A | 26.04 / 34.65 / 45.41 | 2 / 2 / 655360 | 0.002 | 4.418 | 26.791 |
+| 2-B | 25.30 / 35.50 / 47.43 | 2 / 2 / 655360 | 0.002 | 3.877 | 20.413 |
+| 3-B | 25.07 / 35.60 / 48.37 | 2 / 2 / 655360 | 0.003 | 3.413 | 23.760 |
+| 4-A | 25.50 / 35.62 / 48.14 | 2 / 2 / 655360 | 0.002 | 4.088 | 28.198 |
