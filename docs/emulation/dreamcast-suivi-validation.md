@@ -865,3 +865,26 @@ Le premier appel de test passait par ManagedCore.SaveState, dont CanSave refuse 
 7.1 terminé, avec le remplacement 16.2 : les deux managers sont exercés sur le vrai périphérique Vulkan. La sonde compare la clé de chaque set lié avec les valeurs transmises au WritePolySet réussi. Sous Vulkan : 8 196 écritures et 70 249 binds ; sous OIT : 8 197 écritures et 44 258 binds. Le scénario contrôlé ajoute exactement cinq écritures distinctes sous Vulkan, six sous OIT : deux vues de textures effectivement créées par le jeu, catégorie volume, offset UBO et nouveau handle de buffer. La même clé après GC ne réécrit pas le set ; la seconde image OIT est réutilisée sur le bind suivant. Les deux buffers de test restent vivants jusqu'au WaitIdle puis sont libérés dans finally. Ces binds sans draw sont suivis du bind original ; les sorties PNG et PCM concordent avec les binaires B sans sonde.
 
 Les journaux plan-7.1-bindings-Vulkan.log et plan-7.1-bindings-VulkanOit.log, et leurs captures, sont conservés dans la session Sonic. Le manager non utilisé affiche zéro écriture et zéro bind, ce qui distingue bien les chemins normal/OIT. Aucun compteur, observateur, GC forcé ni buffer de test n'est conservé dans la production ; les copies diagnostiques, DLL et scripts sont supprimés et la DLL courante restaurée (plan-7.1-bindings-cleanup.log, zéro erreur). Les performances relevées sans sonde sont uniquement dans le document FPS : Vulkan A 66,88 / B 67,21 moyens ; OIT A 69,55 / B 68,79. Une seule paire par backend ne démontre ni gain ni régression.
+
+## Point 7.2 — Transaction des écritures VRAM
+
+- [x] Sérialiser la décision d'invalidation.
+  - [x] Modifier PvrTextureCache.cs/PrepareManagedWrite : borner les intervalles au rebouclage VRAM, prendre VramLock avant de consulter les listes et extraire VramLockedWriteOffsetLocked ; garder size==0 sans acquisition. Exécuter les contrôles RTT existants et inscrire le résultat ici.
+- [x] Couvrir la transaction RTT.
+  - [x] Modifier PvrTextureCache.cs/WriteTexture pour garder VramLock autour de la préparation et de la conversion de chaque segment, ainsi que des deux moitiés du pixel partagé ; exécuter les contrôles RTT existants.
+- [x] Couvrir les autres écritures VRAM.
+  - [x] Modifier PvrMemory.cs : garder VramLock sur préparation/écriture des lignes YUV et des écritures Area4, SQ 64 bits et VRAM 32 bits ; modifier Sh4AddressSpace.cs et Sh4.Memory.cs pour conserver le verrou jusqu'à la fin des copies directes VRAM, sans le prendre pour la RAM. Valider les tests PowerVR et DMA concernés.
+- [x] Valider la concurrence.
+  - [x] Ajouter temporairement un scénario Windows de reprotection concurrente dans DreamcastMemoryTests.cs, avec mémoire mappée et Barrier : vérifier l'attente de l'écriture puis l'invalidation et le mot via l'alias ; supprimer le scénario après exécution et reconstruire la DLL, consigner le résultat.
+
+7.2, décision d'invalidation : onze cas RTT passent (plan-7.2-invalidation.log). La consultation des listes se fait sous VramLock ; le parcours est limité à une VRAM et à deux intervalles sans addition débordante, et la voie de faute utilise le même corps verrouillé. La transaction préparation/copie reste la sous-tâche suivante.
+
+7.2, chemins PVR : onze cas RTT passent après la transaction complète (plan-7.2-rtt-transaction.log). Trente-deux contrôles machine PowerVR/canal 2 passent après le raccordement des écritures VRAM 32 bits, Area4, SQ 64 bits et YUV (plan-7.2-pvr-writes.log). Le verrou ne contient ni appel GPU ni livraison d'interruption YUV ; celle-ci reste après la copie. Le lot SH-4/DMA direct suit.
+
+7.2, écritures directes : treize contrôles composants passent (RTT et copies RAM/mirrors), puis vingt-cinq contrôles machine passent (canal 2, palette, alias VRAM, GD-ROM et Maple). Journaux plan-7.2-direct-component.log et plan-7.2-direct-machine.log. Les copies et valeurs directes VRAM partagent le verrou préparation/écriture ; les accès RAM gardent la préparation du block manager sans VramLock. GetWritableMemoryPointer reste limité à la RAM et ne publie pas de pointeur VRAM non protégé par transaction.
+
+7.2 terminé : le contrôle concurrent Windows passe (plan-7.2-concurrency-final.log). La texture est reprotégée sous VramLock ; une Barrier libère le writer, qui reste bloqué tant que le propriétaire détient le verrou, puis invalide la texture et publie 0x12345678, visible par le miroir VRAM. Le thread est joint avant la libération des mappings. Le test temporaire est supprimé et la DLL reconstruite (plan-7.2-cleanup.log, zéro erreur), puis les onze RTT passent encore (plan-7.2-rtt-final.log).
+
+Le premier montage du test utilisait MapBlockMirror sur 8 Mio alors que cette API découpe des fenêtres de 16 Mio ; il exécutait aussi les contrôles RTT d'une autre classe en parallèle sur les mêmes singletons. Le montage corrigé utilise MapBlock avec le masque VRAM et exécute la concurrence isolément, puis RTT séquentiellement. Aucun changement de production n'est déduit de ces erreurs de test.
+
+La correction conserve un verrou par segment de conversion/copie, sans attente GPU et sans verrou sur les écritures RAM. Les protections et l'invalidation restent communes aux chemins Area4, SQ, VRAM32, YUV, copies directes SH-4 et DMA. Les tests fonctionnels ne constituent pas une mesure de gain FPS.

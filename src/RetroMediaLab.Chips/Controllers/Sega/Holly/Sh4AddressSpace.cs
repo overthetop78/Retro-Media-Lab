@@ -150,8 +150,7 @@ internal sealed unsafe partial class Sh4AddressSpace
                 WriteAcrossMemoryBoundary(address, value);
                 return;
             }
-            PrepareManagedWrite(pointer + offset, (uint)sizeof(T));
-            *(T*)(pointer + offset) = value;
+            WriteManagedValue(pointer + offset, value);
             return;
         }
 
@@ -220,8 +219,7 @@ internal sealed unsafe partial class Sh4AddressSpace
             uint count = Math.Min(remaining, contiguous);
             if (pointer != 0)
             {
-                PrepareManagedWrite(pointer, count);
-                Unsafe.CopyBlockUnaligned((void*)pointer, source, count);
+                CopyManagedMemory(pointer, source, count);
             }
             else if (count >= sizeof(uint))
             {
@@ -252,10 +250,55 @@ internal sealed unsafe partial class Sh4AddressSpace
             PvrTextureCache.PrepareManagedWrite(vramOffset, size);
             return;
         }
+        PrepareManagedRamWrite(address, size);
+    }
+
+    private static void PrepareManagedRamWrite(nuint address, uint size)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
 #if !SH4_DYNAREC_NONE
         if (Sh4DreamcastRuntime.Configuration.DynarecEnabled)
             Sh4RecompilerDriver.Current?.BlockManager.PrepareManagedWrite(address, size);
 #endif
+    }
+
+    private static void WriteManagedValue<T>(nuint address, T value) where T : unmanaged
+    {
+        uint offset = GetVramOffset(address);
+        if (offset != uint.MaxValue)
+        {
+            lock (PvrTextureCache.VramLock)
+            {
+                PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(T));
+                *(T*)address = value;
+            }
+        }
+        else
+        {
+            PrepareManagedRamWrite(address, (uint)sizeof(T));
+            *(T*)address = value;
+        }
+    }
+
+    private static void CopyManagedMemory(nuint destination, void* source, uint size)
+    {
+        if (size == 0)
+            return;
+        uint offset = GetVramOffset(destination);
+        if (offset != uint.MaxValue)
+        {
+            lock (PvrTextureCache.VramLock)
+            {
+                PvrTextureCache.PrepareManagedWrite(offset, size);
+                NativeMemory.Copy(source, (void*)destination, size);
+            }
+        }
+        else
+        {
+            PrepareManagedRamWrite(destination, size);
+            NativeMemory.Copy(source, (void*)destination, size);
+        }
     }
 
     internal byte Read8(uint address) => Read<byte>(address);

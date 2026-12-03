@@ -182,8 +182,7 @@ internal sealed partial class Sh4AddressSpace
             {
                 if (destinationPointer != 0)
                 {
-                    PrepareManagedWrite(destinationPointer, length);
-                    NativeMemory.Copy((void*)sourcePointer, (void*)destinationPointer, length);
+                    CopyManagedMemory(destinationPointer, (void*)sourcePointer, length);
                 }
                 else
                     WriteBlockWithoutMmu(destination, (uint*)sourcePointer, length);
@@ -217,8 +216,7 @@ internal sealed partial class Sh4AddressSpace
             uint length = Math.Min(size, contiguousBytes);
             if (pointer != 0)
             {
-                PrepareManagedWrite(pointer, length);
-                NativeMemory.Copy(data, (void*)pointer, length);
+                CopyManagedMemory(pointer, data, length);
             }
             else
             {
