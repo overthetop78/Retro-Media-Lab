@@ -4351,7 +4351,7 @@ public sealed partial class DreamcastBootTests
             return 0;
         }
 
-        WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, _ =>
+        WithSyntheticBoot([0xAFFE, 0x0009], useDynarec, core =>
         {
             Assert.Collection(delivered,
                 first =>
@@ -4367,6 +4367,31 @@ public sealed partial class DreamcastBootTests
                     Assert.Equal(deadline * 4, third.Interval);
                     Assert.InRange(third.Jitter, 0, 448);
                 });
+            delivered.Clear();
+            var cpu = Sh4FirmwareContext.Active;
+            int current = -1, last = -1, replacement = -1;
+            current = cpu.RegisterTimer(4, (tag, interval, jitter, argument) =>
+            {
+                delivered.Add((tag, interval, jitter));
+                cpu.UnregisterTimer(last);
+                cpu.UnregisterTimer(current);
+                replacement = cpu.RegisterTimer(6, Callback);
+                cpu.RequestTimer(replacement, 32);
+                return 200;
+            });
+            last = cpu.RegisterTimer(5, Callback);
+            try
+            {
+                cpu.RequestTimer(current, deadline);
+                cpu.RequestTimer(last, deadline);
+                core.RunFrame();
+                Assert.Equal(new[] { 4, 6 }, delivered.Select(item => item.Tag));
+            }
+            finally
+            {
+                if (replacement >= 0)
+                    cpu.UnregisterTimer(replacement);
+            }
         }, beforeFrame: () =>
         {
             var cpu = Sh4FirmwareContext.Active;

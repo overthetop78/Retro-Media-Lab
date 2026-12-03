@@ -683,3 +683,16 @@ L'autre échec est TAS en interpréteur strict, test ajouté au filtre à titre 
 4.7 terminé : cinq tests stricts IC/OC/P4/ORA/OIX passent (plan-4.7-strict-cache-final.log). Les deux lectures directes de RAM vérifient les données réellement publiées après writeback ; les attentes antérieures sont conservées. Les modes ORA/OIX retrouvent leurs alias en utilisant le handler interne existant, tandis que les accès aux autres zones passent toujours par le cache strict, ses tags et ses opérations de maintenance.
 
 Après restauration exacte des deux fichiers projet, quatre contrôles normaux passent, dont les deux cas TAS interpréteur/dynarec (plan-4.7-normal-final.log). Aucun fichier projet n'est conservé modifié. La limitation TAS en interpréteur strict du premier lot reste consignée comme échec distinct ; elle n'est pas déclarée corrigée et n'a pas donné lieu à une réécriture hors des contrôles IC/OC/RAM interne prescrits ici.
+
+## Point 5.1 — Réentrance du scheduler
+
+- [x] Revalider les mécanismes déjà présents avant toute réapplication.
+  - [x] Modifier DreamcastBootTests.CurrentCore.cs/SchedulerPreservesSlotOrderAndJitterForSimultaneousEvents : après les contrôles d'ordre existants, annuler le dernier slot et le slot courant depuis son callback, enregistrer un remplacement et renvoyer un délai positif ; vérifier les seuls callbacks attendus en interpréteur et dynarec.
+  - [x] Modifier DreamcastMemoryTests.cs/SchedulerPreservesWrappedDeadlineAndPerSlotStateFormat : placer l'horloge juste avant le rebouclage 32 bits sans reboucler l'horloge 64 bits, conserver le format par slot, vérifier jitter de 10 cycles puis une seconde échéance et la monotonie.
+  - [x] Modifier ce suivi avec les résultats des tests scheduler de composant, de machine et de restauration ; conserver la liste et TimeSlice=448 déjà présents, sans tas ni nouvel algorithme.
+
+5.1 terminé : le code actuel contient déjà les indices stables pendant Tick, les générations d'inscription, la réutilisation différée des cases et la suppression du suffixe après le tick. HandleCallback copie son entrée et ne garde pas de référence Span pendant l'appel ; la génération empêche le réarmement de l'inscription annulée. Ces modifications de l'audit ne sont pas réappliquées.
+
+Les trois tests de composant passent (plan-5.1-component-tests.log), dont croissance de liste, requête émise dans le callback, annulation/réinscription et restauration du format par slot. Le test de rebouclage place Now64 à 0xFFFFFFF0 : première échéance à 32 cycles, livraison à 42 (jitter 10), seconde à 64 livrée à 65 ; l'horloge 64 bits reste monotone, sans modifier le format de 12 octets par slot.
+
+Cinq tests machine passent (plan-5.1-machine-tests.log) : ordre et jitter en interpréteur/dynarec, puis annulation du dernier slot et de soi-même, inscription d'un remplacement et retour positif sans résurrection ; restauration complète dans les deux moteurs et état CH2/compatibilité ancienne. TimeSlice=448 et l'ordre des slots restent inchangés. Aucun tas ni optimisation de coût inclusif ajoutés.

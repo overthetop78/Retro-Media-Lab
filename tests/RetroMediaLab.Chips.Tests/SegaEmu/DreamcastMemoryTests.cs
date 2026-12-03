@@ -235,11 +235,18 @@ public sealed class DreamcastMemoryTests
     {
         WithScheduler((scheduler, context) =>
         {
+            typeof(Sh4Scheduler).GetField("_futureBase",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .SetValue(scheduler, 1UL << 32);
             context.SchedulerNext = 16; // Now32 = 0xfffffff0, before the 32-bit wrap.
+            ulong before = scheduler.Now64();
             var delivered = new List<(int, int, int)>();
             int id = scheduler.Register(7, (tag, interval, jitter, argument) =>
             { delivered.Add((tag, interval, jitter)); return 0; });
+            int later = scheduler.Register(8, (tag, interval, jitter, argument) =>
+            { delivered.Add((tag, interval, jitter)); return 0; });
             scheduler.Request(id, 32);
+            scheduler.Request(later, 64);
             using var state = new MemoryStream();
             using var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, leaveOpen: true);
             scheduler.Serialize(writer, id);
@@ -250,9 +257,14 @@ public sealed class DreamcastMemoryTests
             using var reader = new BinaryReader(state, System.Text.Encoding.UTF8, leaveOpen: true);
             scheduler.Deserialize(reader, id);
             scheduler.RecomputeNext();
-            context.SchedulerNext -= 33;
-            scheduler.Tick(33);
-            Assert.Equal(new[] { (7, 32, 1) }, delivered);
+            context.SchedulerNext -= 42;
+            scheduler.Tick(42);
+            Assert.Equal(new[] { (7, 32, 10) }, delivered);
+            Assert.Equal(before + 42, scheduler.Now64());
+            context.SchedulerNext -= 23;
+            scheduler.Tick(23);
+            Assert.Equal(new[] { (7, 32, 10), (8, 64, 1) }, delivered);
+            Assert.Equal(before + 65, scheduler.Now64());
         });
     }
 
