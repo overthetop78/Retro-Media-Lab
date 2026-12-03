@@ -1874,6 +1874,18 @@ public sealed partial class DreamcastBootTests
                 observed[5] = bus.ReadMemory32(soundPending);
                 observed[6] = bus.ReadMemory32(externalStatus) & aicaExternal;
                 observed[11] = bus.ReadMemory32(0xA05F6900) & (1u << 30);
+                const uint sortCompletion = 1u << 20;
+                uint priorErrors = bus.ReadMemory32(0xA05F6908);
+                bus.WriteMemory32(0x0C002000, 2);
+                bus.WriteMemory32(0xA05F6810, 0x0C002000);
+                bus.WriteMemory32(0xA05F6820, 1);
+                Assert.Equal(sortCompletion | (1u << 30),
+                    bus.ReadMemory32(0xA05F6900) & (sortCompletion | (1u << 30)));
+                bus.WriteMemory32(0xA05F6900, sortCompletion);
+                Assert.Equal(0u, bus.ReadMemory32(0xA05F6900) & sortCompletion);
+                Assert.Equal(aicaExternal, bus.ReadMemory32(externalStatus) & aicaExternal);
+                Assert.Equal(1u << 30, bus.ReadMemory32(0xA05F6900) & (1u << 30));
+                Assert.Equal(priorErrors, bus.ReadMemory32(0xA05F6908));
                 bus.WriteMemory32(externalStatus, aicaExternal);
                 observed[7] = bus.ReadMemory32(externalStatus) & aicaExternal;
                 bus.WriteMemory8(mainClear, (byte)timerFlag);
@@ -4058,9 +4070,13 @@ public sealed partial class DreamcastBootTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Sh4SleepAdvancesDevicesAndResumesAfterHollyInterrupt(bool useDynarec)
+    [InlineData(false, 0xA05F6910u, 0x3A0u)]
+    [InlineData(true, 0xA05F6910u, 0x3A0u)]
+    [InlineData(false, 0xA05F6920u, 0x360u)]
+    [InlineData(true, 0xA05F6920u, 0x360u)]
+    [InlineData(false, 0xA05F6930u, 0x320u)]
+    [InlineData(true, 0xA05F6930u, 0x320u)]
+    public void Sh4SleepAdvancesDevicesAndResumesAfterHollyInterrupt(bool useDynarec, uint maskRegister, uint interruptEvent)
     {
         const uint resetPc = 0xA0000000;
         const int vector = 0x600;
@@ -4071,7 +4087,7 @@ public sealed partial class DreamcastBootTests
             {
                 var cpu = Sh4FirmwareContext.Active;
                 Assert.Equal(0u, resultBeforeInterrupt);
-                Assert.Equal(0x320u, cpu.ReadMemory32(0xFF000028));
+                Assert.Equal(interruptEvent, cpu.ReadMemory32(0xFF000028));
                 Assert.Equal(resetPc + 8, cpu.Registers[10]);
                 Assert.Equal(42u, cpu.Registers[3]);
                 Assert.Equal(resetPc + 10, cpu.ProgramCounter);
@@ -4087,7 +4103,7 @@ public sealed partial class DreamcastBootTests
                 var cpu = Sh4FirmwareContext.Active;
                 cpu.Vbr = resetPc;
                 cpu.WriteMemory32(0xA05F80CC, (3u << 16) | 2u);
-                cpu.WriteMemory32(0xA05F6930, 1u << 3);
+                cpu.WriteMemory32(maskRegister, 1u << 3);
                 int timer = cpu.RegisterTimer(0, (_, _, _, _) =>
                 {
                     resultBeforeInterrupt = cpu.Registers[3];

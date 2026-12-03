@@ -752,3 +752,19 @@ Les tests Maple et GD préexistants résident dans DreamcastBootTests.cs : ils s
 5.4 terminé : quatre cas Debug passent (plan-5.4-aica-dma-final.log), avec les deux moteurs pour le transfert long et les deux directions du transfert court. Les snapshots montrent les deux mots de destination encore nuls avant départ, puis tous deux copiés immédiatement et toujours présents avant échéance ; ADSTAR/ADSTAG et ADLEN ne progressent qu'à la fin. ADSUSP passe de 0 à 1 après la demande de suspension puis à 0x11 à l'échéance. L'IRQ, son vecteur invité et les valeurs finales restent vérifiés.
 
 La première lecture ADST après fin renvoie le latch de polling 1, la suivante 0 ; les tests préservent cet effet au lieu de changer la production. Sans trace matérielle G2 établissant les rafales, priorités et valeurs intermédiaires, le verrou de fidélité du point impose de conserver AicaInterface.cs. Aucune copie progressive, nouvelle sérialisation ni hypothèse de gain FPS n'est introduite.
+
+## Point 5.5 — Niveaux et acquittements d'interruptions
+
+- [x] Valider les transitions sans changer le contrôleur.
+  - [x] Modifier AicaDividedTimerLatchesExternalInterruptUntilSourceIsCleared dans CurrentCore.cs : déclencher une fin de tri DMA alors que la ligne AICA est active, acquitter la source normale, vérifier le maintien de la source externe et de son résumé et l'absence de changement de la banque erreur, puis laisser l'acquittement AICA existant relâcher la ligne.
+  - [x] Étendre Sh4SleepAdvancesDevicesAndResumesAfterHollyInterrupt aux masques RL2/RL4/RL6 et à leurs événements 0x3A0/0x360/0x320 dans les deux moteurs ; garder le polling et les traces à la demande inchangés.
+  - [x] Créer temporairement DreamcastBootTests.Plan55Temporary.cs pour présenter ensemble les entrées DMAC, TMU0 et VBlank au contrôleur INTC, vérifier les vecteurs dans l'ordre de priorité puis les acquittements dans les deux moteurs ; supprimer le fichier et reconstruire la DLL dans finally.
+  - [x] Modifier ce suivi avec les résultats des contrôles et les preuves de conservation du code de production.
+
+5.5, essai de priorité : le premier test utilisait SetBootStatus, qui initialise les registres de démarrage sans recalculer le masque décodé INTC. L'invocation de test doit appeler DecodeStatusRegister après cette initialisation manuelle ; aucun défaut de production n'est déduit de cet essai. Les huit contrôles MMIO/SLEEP passent déjà avec les instructions invitées normales de mise à jour de SR.
+
+5.5 terminé : huit cas AICA/Holly/SLEEP passent (plan-5.5-holly-tests.log). Une fin de tri DMA normale est acquittée alors que la ligne AICA reste active ; la banque externe et son résumé restent présents jusqu'au relâchement à la source, et la banque erreur est inchangée. Les masques RL2/RL4/RL6 réveillent SLEEP avec leurs événements 0x3A0/0x360/0x320 en interpréteur et dynarec.
+
+Deux contrôles de priorité INTC passent également (plan-5.5-priority-final.log) : les entrées TMU0, DMAC0 et VBlank sont présentées sans avancée du compteur invité, avec priorités 8/7/6. Les vecteurs successifs sont 0x400, 0x640 et 0x320 après acquittement de la source précédente, puis l'exécution reste dans la boucle normale après désactivation du dernier masque. Il s'agit du stimulus des entrées du contrôleur, pas d'une nouvelle hypothèse sur le délai des DMA/TMU.
+
+Le test temporaire et son artefact de découverte sont retirés par reconstruction de la DLL (plan-5.5-cleanup-build.log). HollyInterruptController, ses lectures avec effet, les traces à la demande et les points d'arrêt ne sont pas modifiés. Aucun surcoût de trace n'est réintroduit par défaut.
