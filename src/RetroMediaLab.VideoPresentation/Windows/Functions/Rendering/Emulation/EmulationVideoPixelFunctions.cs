@@ -9,6 +9,8 @@ internal static class EmulationVideoPixelFunctions
 {
     internal static bool HasPixels([NotNullWhen(true)] VideoFrame? frame) =>
         frame is { Width: > 0, Height: > 0, Pitch: > 0 }
+        && frame.Pitch >= (long)frame.Width * (frame.PixelFormat == EmulationPixelFormat.Xrgb8888
+            ? EmulationVideoPixelConstants.BytesPerBgraPixel : EmulationVideoPixelConstants.BytesPerPackedPixel)
         && frame.Pixels.Length >= (long)frame.Pitch * frame.Height;
 
     internal static bool TryGetXrgbArray(VideoFrame frame, out ArraySegment<byte> pixels)
@@ -23,6 +25,7 @@ internal static class EmulationVideoPixelFunctions
 
     internal static byte[] ToBgra32(VideoFrame frame)
     {
+        if (!HasPixels(frame)) throw new ArgumentException(null, nameof(frame));
         var pitch = checked(frame.Width * EmulationVideoPixelConstants.BytesPerBgraPixel);
         var source = frame.Pixels.Span;
         var destination = GC.AllocateUninitializedArray<byte>(checked(pitch * frame.Height));

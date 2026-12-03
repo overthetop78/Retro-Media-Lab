@@ -1470,3 +1470,17 @@ Skies of Arcadia PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, D3D11 sans
 Économie de 534 102 888 octets (20,12 %). Les deux passages produisent 300 images/VBlank mesurés, 1 199 999 808 cycles et 264 704 trames audio par canal. PNG commun : 5534B51D75E220BB7B0D7605516A2EF8ACBE43C0749DC4DC1FF82E0D624FA287 ; PCM commun : E3AE4C90161CC63EF6F23AB6E8FAB5F06CB1A2FDE0BB634A348F38D77BD20641. Sources : artifacts/dreamcast-memory-validation/wpf-borrowed-ab/{owned,borrowed}/run.log et screenshots. Program.cs restauré après compilation, script temporaire supprimé. Ce banc consomme directement la surface ; la politique des abonnés Machine est vérifiée séparément dans le test de scanout existant.
 
 Validation complémentaire 8.3 : 10 tests WPF réussis, dont deux résultats empruntés simultanément conservés, offset/pitch paddé et changement de taille ; capture explicite clonée/figée relue après réutilisation. Le scanout D3D11 confirme les mêmes pixels en propriétaire/emprunté, le repli sur refus, le maintien du tableau privé réutilisé et son absence dans la trame publique. Le second abonné force le chemin propriétaire puis son retrait rétablit le rappel. Détails et journaux dans dreamcast-suivi-validation.md.
+
+## Point 8.4 — Présentation GPU native et fermeture
+
+Skies PAL 50 Hz, Debug dynarec SH-4/ARM7, DSP désactivé, rendu synchrone sans OIT, 180 appels de chauffe puis 120 mesurés. Un refus volontaire avant consommation est vérifié pendant la chauffe ; après le snapshot, une dernière image est soumise avant la fermeture.
+
+| Backend | FPS min / moyen / max | Images GPU / CPU mesurées | Résultat |
+| --- | --- | --- | --- |
+| OpenGL | 45,96 / 46,28 / 46,60 | 120 / 0 | Repli avant mesure, capture GPU et fermeture normale |
+| Vulkan | 50,13 / 52,92 / 56,05 | 120 / 0 | Repli avant mesure, capture GPU et fermeture normale |
+| D3D11 plat | — | — | MissingFieldException : Vortice.DXGI.AdapterDescription.VendorId ; validation avec le chargeur privé à suivre |
+
+OpenGL/Vulkan : 479 999 744 cycles, 120 VBlank, 105 472 trames audio par canal ; PCM commun 7969A6A6CCF8102C3266A813D9CBE059EBB914F28258F7AD0868D16DD6D87C72. Sources : artifacts/dreamcast-memory-validation/gpu-native-close/{OpenGl,Vulkan,Direct3D11}/run.log et screenshots. Le banc STA OpenGL rétablit le contexte producteur après création de la fenêtre ; l’échec initial reste consigné sans modification du renderer de production. Les PNG entre API sont conservés séparément ; aucune identité visuelle inter-backends n’est affirmée à partir du seul PCM.
+
+D3D11 avec le chargeur privé existant du lanceur : **58,79 / 58,93 / 59,07 FPS**, 120 images GPU et zéro CPU mesurée. Même PCM, mêmes 479 999 744 cycles, 120 VBlank et 105 472 trames audio par canal que les deux autres backends. Le refus pendant la chauffe donne une trame propriétaire valide, le snapshot GPU est écrit, puis une dernière image est soumise avant la fermeture normale. Source : artifacts/dreamcast-memory-validation/gpu-native-close/Direct3D11-private/run.log et screenshots. PNG : D436AE0A938CD46D7EB27B236AF47B7A06A18F4FA037BC5E97570B0B7BB3D55B. Copie temporaire supprimée dans finally après attente du processus ; banc unique reconstruit depuis sa source restaurée. L’invocation GUI initiale a été corrigée pour attendre la sortie via dotnet retromedialab.dll.

@@ -191,7 +191,13 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
     {
         private readonly FrameworkElement view = new Border();
         public FrameworkElement View { get { BeforeView?.Invoke(); return view; } }
-        public System.Windows.Media.Imaging.BitmapSource? Snapshot => null;
+        public System.Windows.Media.Imaging.BitmapSource? Snapshot { get; set; }
+        public int Captures;
+        public Task<System.Windows.Media.Imaging.BitmapSource?> CaptureSnapshotAsync()
+        {
+            Captures++;
+            return Task.FromResult(Snapshot);
+        }
         public EmulationVideoRenderer Renderer => renderer;
         public IntPtr InputHandle => IntPtr.Zero;
         public ConcurrentQueue<long> Frames { get; } = new();
@@ -273,6 +279,50 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
             await Drain();
             Assert.Equal(count, surface.Frames.Count);
             Assert.True(surface.Disposed);
+        }
+        finally { host.Close(); }
+    });
+
+    [Fact]
+    public Task ReplacingMachineDropsTheQueuedWpfFrameAndItsNotification() => sta.RunAsync(async () =>
+    {
+        var oldSource = new VideoProcessingScenarios.VideoSource();
+        var newSource = new VideoProcessingScenarios.VideoSource();
+        var view = new MachineView();
+        var surface = new Surface(EmulationVideoRenderer.Wpf);
+        using var presenter = new MachineVideoPresenter(view, oldSource.Machine, surface.Renderer,
+            createSurface: _ => surface);
+        var presented = new List<long>();
+        presenter.FramePresented += (_, frame) => presented.Add(frame.Sequence);
+        var host = Host(view);
+        try
+        {
+            host.Show();
+            await Drain();
+            oldSource.Send(Frame(101));
+            presenter.SetMachine(newSource.Machine);
+            newSource.Send(Frame(201));
+            await Until(() => surface.Frames.Contains(201));
+            await Drain();
+            Assert.DoesNotContain(101, surface.Frames);
+            Assert.DoesNotContain(101, presented);
+            Assert.Equal(0, oldSource.Subscribers);
+            Assert.Equal(1, newSource.Subscribers);
+            await Task.Delay(50);
+            newSource.Send(Frame(201));
+            await Drain();
+            Assert.Single(presented, sequence => sequence == 201);
+            surface.Snapshot = System.Windows.Media.Imaging.BitmapSource.Create(1, 1, 96, 96,
+                System.Windows.Media.PixelFormats.Bgr32, null, new byte[] { 1, 2, 3, 255 }, 4);
+            surface.Snapshot.Freeze();
+            host.Hide();
+            await Drain();
+            newSource.Send(Frame(202) with { Pixels = ReadOnlyMemory<byte>.Empty,
+                ScanMode = EmulationVideoScanMode.InterlacedEvenField });
+            await Drain();
+            Assert.DoesNotContain(202, surface.Frames);
+            Assert.Same(surface.Snapshot, await presenter.CaptureSnapshotAsync());
+            Assert.Equal(1, surface.Captures);
         }
         finally { host.Close(); }
     });

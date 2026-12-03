@@ -14,6 +14,7 @@ namespace RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
 internal sealed class MachineVideoPresenter : IDisposable
 {
     private IMachineVideoView _view;
+    private EventHandler<VideoFrame>? _frameReadyHandler;
     private readonly Func<EmulationVideoRenderer, IEmulationVideoSurface> _createSurface;
     private FrameworkElement _displayHost;
     private readonly PeripheralScreenOverlay _peripheralScreens = new();
@@ -45,7 +46,11 @@ internal sealed class MachineVideoPresenter : IDisposable
     private readonly Task _gpuWorker;
     private VideoFrame? _pendingGpuFrame;
     private long _pendingGpuGeneration;
-    private VideoFrame? _latestCompletedFrame;
+    private sealed record CompletedVideoFrame(VideoFrame Frame, long Generation);
+    private readonly object _completionGate = new();
+    private CompletedVideoFrame? _latestCompletedFrame;
+    private long _lastCompletedGeneration = -1;
+    private long _lastCompletedSequence = long.MinValue;
     private volatile bool _disposed;
     private long _shaderLoadGeneration;
     private volatile bool _shaderLoading;
@@ -71,6 +76,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         _createSurface = createSurface ?? EmulationVideoSurfaceFactory.Create;
         _displayHost = view.DisplayHost;
         _machine = machine;
+        _frameReadyHandler = (_, frame) => VideoFrameReady(machine, frame);
         _videoProcessing = EmulationVideoProcessingConfigurationFunctions.Normalize(videoProcessing);
         var initialized = false;
         try
@@ -80,7 +86,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             _view.SetVideoView(_surface.View);
             _shaderPrepared = _surface.Renderer == EmulationVideoRenderer.Wpf;
             _displayHost.SizeChanged += DisplayHostSizeChanged;
-            _machine.Video.FrameReady += VideoFrameReady;
+            _machine.Video.FrameReady += _frameReadyHandler;
             _machine.Video.PeripheralScreensChanged += PeripheralScreensChanged;
             ConnectSharedVideo(_machine);
             _view.VideoHost.IsVisibleChanged += VideoHostVisibilityChanged;
@@ -108,6 +114,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         {
             if (_presentationEnabled) return _surface.CaptureSnapshotAsync();
             var (frame, _) = PresentationFrame();
+            if (!EmulationVideoPixelFunctions.HasPixels(frame)) return _surface.CaptureSnapshotAsync();
             return EmulationVideoSnapshotFunctions.CreateAsync(frame, _videoProcessing, new EmulationVideoProcessingSize(
                 Math.Max(1, (int)_view.Screen.ActualWidth), Math.Max(1, (int)_view.Screen.ActualHeight)));
         }
@@ -169,15 +176,20 @@ internal sealed class MachineVideoPresenter : IDisposable
         if (ReferenceEquals(_machine, machine)) return;
         _peripheralScreens.Hide();
         DisconnectSharedVideo(_machine);
-        _machine.Video.FrameReady -= VideoFrameReady;
+        _machine.Video.FrameReady -= _frameReadyHandler;
         _machine.Video.PeripheralScreensChanged -= PeripheralScreensChanged;
-        lock (_fieldGate) _fields.Reset();
-        lock (_surfaceGate) Volatile.Write(ref _machine, machine);
-        _machine.Video.FrameReady += VideoFrameReady;
+        lock (_surfaceGate)
+        {
+            Interlocked.Increment(ref _presentationGeneration);
+            Interlocked.Exchange(ref _latestCompletedFrame, null);
+            lock (_fieldGate) _fields.Reset();
+            Volatile.Write(ref _machine, machine);
+        }
+        _frameReadyHandler = (_, frame) => VideoFrameReady(machine, frame);
+        _machine.Video.FrameReady += _frameReadyHandler;
         _machine.Video.PeripheralScreensChanged += PeripheralScreensChanged;
         ConnectSharedVideo(machine);
         ResetFrameRate();
-        Interlocked.Increment(ref _presentationGeneration);
         RequestCurrentFrame();
     }
 
@@ -342,7 +354,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             EmulationVideoCleanupFunctions.RunAll(
                 _peripheralScreens.Dispose,
                 () => DisconnectSharedVideo(_machine),
-                () => _machine.Video.FrameReady -= VideoFrameReady,
+                () => _machine.Video.FrameReady -= _frameReadyHandler,
                 () => _machine.Video.PeripheralScreensChanged -= PeripheralScreensChanged,
                 () => _displayHost.SizeChanged -= DisplayHostSizeChanged,
                 () => _view.VideoHost.IsVisibleChanged -= VideoHostVisibilityChanged,
@@ -435,7 +447,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         machine.Video.TrySetBorrowedFramePresenter(
             (ReadOnlySpan<byte> pixels, int width, int height, int pitch, long sequence, TimeSpan timestamp) =>
                 TryPresentBorrowedFrame(machine, pixels, width, height, pitch, sequence, timestamp),
-            VideoFrameReady);
+            _frameReadyHandler);
         machine.Video.TrySetD3D11FramePresenter(
             frame => TryPresentSharedFrame(machine, frame.Width, frame.Height, frame.Sequence, frame.Timestamp,
                 (surface, metadata) => surface is VeldridVideoSurface d3d11 && d3d11.TryPresentD3D11(frame, metadata)),
@@ -464,6 +476,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         if (_disposed || !_presentationEnabled || !Monitor.TryEnter(_surfaceGate)) return false;
         var metadata = new VideoFrame(ReadOnlyMemory<byte>.Empty, width, height, pitch,
             EmulationPixelFormat.Xrgb8888, (float)width / height, sequence, timestamp);
+        long generation = Volatile.Read(ref _presentationGeneration);
         try
         {
             if (_disposed || !_presentationEnabled || !ReferenceEquals(_machine, machine)
@@ -472,12 +485,13 @@ internal sealed class MachineVideoPresenter : IDisposable
                     != EmulationDeinterlacingMode.Off
                 || FrameAspectRatio(metadata) != Volatile.Read(ref _layoutImageAspect))
                 return false;
-            PrepareHistory(Volatile.Read(ref _presentationGeneration));
+            PrepareHistory(generation);
             if (!wpf.TryPresentBorrowed(pixels, metadata)) return false;
+            lock (_fieldGate) _fields.Reset();
         }
         finally { Monitor.Exit(_surfaceGate); }
         UpdateFrameRate(metadata);
-        NotifyFrameCompleted(metadata);
+        NotifyFrameCompleted(metadata, generation);
         return true;
     }
 
@@ -503,6 +517,7 @@ internal sealed class MachineVideoPresenter : IDisposable
 
         var frame = new VideoFrame(ReadOnlyMemory<byte>.Empty, width, height, checked(width * 4),
             EmulationPixelFormat.Xrgb8888, (float)width / height, sequence, timestamp);
+        long generation = Volatile.Read(ref _presentationGeneration);
         try
         {
             if (_disposed || !_presentationEnabled || !ReferenceEquals(_machine, machine)
@@ -510,6 +525,7 @@ internal sealed class MachineVideoPresenter : IDisposable
                 || !present(_surface, frame))
                 return false;
             _lastSharedGpuTicket = Interlocked.Increment(ref _gpuFrameTicket);
+            lock (_fieldGate) _fields.Reset();
         }
         catch (Exception error)
         {
@@ -521,30 +537,38 @@ internal sealed class MachineVideoPresenter : IDisposable
             Monitor.Exit(_surfaceGate);
         }
         UpdateFrameRate(frame);
-        NotifyFrameCompleted(frame);
+        NotifyFrameCompleted(frame, generation);
         return true;
     }
 
     private void VideoFrameReady(object? sender, VideoFrame frame)
     {
+        if (!ReferenceEquals(sender, _machine)) return;
+        long generation = Volatile.Read(ref _presentationGeneration);
         UpdateFrameRate(frame);
         lock (_fieldGate)
         {
-            if (_disposed) return;
-            _fields.Receive(frame, _machine.Video.FramesPerSecond);
+            if (_disposed || generation != Volatile.Read(ref _presentationGeneration)) return;
+            if (EmulationVideoPixelFunctions.HasPixels(frame))
+                _fields.Receive(frame, _machine.Video.FramesPerSecond);
+            else _fields.Reset();
+        }
+        if (!EmulationVideoPixelFunctions.HasPixels(frame))
+        {
+            NotifyFrameCompleted(frame, generation);
+            return;
         }
         if (!_presentationEnabled)
         {
-            if (!_disposed) NotifyFrameCompleted(frame);
+            if (!_disposed) NotifyFrameCompleted(frame, generation);
             return;
         }
         if (FrameAspectRatio(frame) == Volatile.Read(ref _layoutImageAspect))
         {
-            QueueFrame(frame);
+            QueueFrame(frame, generation);
             return;
         }
 
-        var generation = Volatile.Read(ref _presentationGeneration);
         _view.Dispatcher.BeginInvoke(() =>
         {
             if (_disposed || !_presentationEnabled || generation != Volatile.Read(ref _presentationGeneration)) return;
@@ -552,7 +576,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             var aspect = FrameAspectRatio(latest);
             if (aspect == Volatile.Read(ref _layoutImageAspect)) return;
             FitScreen(aspect, updateLayout: true);
-            QueueFrame(latest);
+            QueueFrame(latest, generation);
         }, DispatcherPriority.Render);
     }
 
@@ -561,8 +585,11 @@ internal sealed class MachineVideoPresenter : IDisposable
         lock (_fieldGate)
         {
             if (_disposed) return (null, null);
-            if (_fields.Latest is null && _machine.Video.LatestFrame is { } frame)
+            if (_fields.Latest is null && _machine.Video.LatestFrame is { } frame
+                && EmulationVideoPixelFunctions.HasPixels(frame))
+            {
                 _fields.Receive(frame, _machine.Video.FramesPerSecond);
+            }
             return (_fields.Compose(EmulationVideoProcessingConfigurationFunctions.DeinterlacingForDisplay(_videoProcessing)), _fields.Latest);
         }
     }
@@ -593,16 +620,22 @@ internal sealed class MachineVideoPresenter : IDisposable
         };
     }
 
-    private void QueueFrame(VideoFrame frame)
+    private void QueueFrame(VideoFrame frame, long? submissionGeneration = null)
     {
-        if (_disposed || !_presentationEnabled) return;
+        long generation = submissionGeneration ?? Volatile.Read(ref _presentationGeneration);
+        if (_disposed || !_presentationEnabled || generation != Volatile.Read(ref _presentationGeneration)) return;
+        if (!EmulationVideoPixelFunctions.HasPixels(frame))
+        {
+            NotifyFrameCompleted(frame, generation);
+            return;
+        }
         if (_surface.Renderer == EmulationVideoRenderer.Wpf)
         {
             if (Interlocked.Exchange(ref _framePending, MachineVideoPresentationConstants.ActiveFramePending)
                 != MachineVideoPresentationConstants.InactiveFramePending) return;
             _view.Dispatcher.BeginInvoke(() =>
             {
-                try { PresentOnUi(frame); }
+                try { PresentOnUi(frame, generation); }
                 finally { Interlocked.Exchange(ref _framePending, MachineVideoPresentationConstants.InactiveFramePending); }
             });
             return;
@@ -613,7 +646,7 @@ internal sealed class MachineVideoPresenter : IDisposable
             if (_disposed || !_presentationEnabled) return;
             _pendingGpuTicket = Interlocked.Increment(ref _gpuFrameTicket);
             _pendingGpuFrame = frame;
-            _pendingGpuGeneration = Volatile.Read(ref _presentationGeneration);
+            _pendingGpuGeneration = generation;
             _gpuFrameAvailable.Set();
         }
     }
@@ -665,21 +698,22 @@ internal sealed class MachineVideoPresenter : IDisposable
                 }
                 if (presentationGeneration != Volatile.Read(ref _presentationGeneration)) continue;
                 CompleteShaderLoading(generation);
-                NotifyFrameCompleted(frame);
+                NotifyFrameCompleted(frame, presentationGeneration);
             }
         }
     }
 
-    private void PresentOnUi(VideoFrame frame)
+    private void PresentOnUi(VideoFrame frame, long generation)
     {
         if (_disposed || !_presentationEnabled) return;
         lock (_surfaceGate)
         {
-            PrepareHistory(Volatile.Read(ref _presentationGeneration));
+            if (_disposed || !_presentationEnabled || generation != Volatile.Read(ref _presentationGeneration)) return;
+            PrepareHistory(generation);
             frame = PresentFrame(frame);
         }
         CompleteShaderLoading(Volatile.Read(ref _shaderLoadGeneration));
-        NotifyFrameCompleted(frame);
+        NotifyFrameCompleted(frame, generation);
     }
 
     private void PrepareHistory(long generation)
@@ -715,9 +749,13 @@ internal sealed class MachineVideoPresenter : IDisposable
         SetRenderer(EmulationVideoRenderer.Wpf, frame);
     }
 
-    private void FrameCompleted(VideoFrame frame)
+    private void FrameCompleted(CompletedVideoFrame completed)
     {
-        if (_disposed) return;
+        if (_disposed || completed.Generation != Volatile.Read(ref _presentationGeneration)) return;
+        VideoFrame frame = completed.Frame;
+        if (_lastCompletedGeneration == completed.Generation && _lastCompletedSequence == frame.Sequence) return;
+        _lastCompletedGeneration = completed.Generation;
+        _lastCompletedSequence = frame.Sequence;
         if (_layoutHasPeripheralScreens != HasVisiblePeripheralScreens)
             FitScreenToLatestFrame();
         UpdatePeripheralScreens();
@@ -759,9 +797,14 @@ internal sealed class MachineVideoPresenter : IDisposable
     }
 
     internal static double FrameAspectRatio(VideoFrame frame) => frame.AspectRatio > 0 && float.IsFinite(frame.AspectRatio) ? frame.AspectRatio : frame.Width / (double)frame.ImageHeight;
-    private void NotifyFrameCompleted(VideoFrame frame)
+    private void NotifyFrameCompleted(VideoFrame frame, long generation)
     {
-        Interlocked.Exchange(ref _latestCompletedFrame, frame);
+        var completed = new CompletedVideoFrame(frame, generation);
+        lock (_completionGate)
+        {
+            if (_disposed || generation != Volatile.Read(ref _presentationGeneration)) return;
+            Interlocked.Exchange(ref _latestCompletedFrame, completed);
+        }
         var now = Stopwatch.GetTimestamp();
         var previous = Interlocked.Read(ref _lastUiFrameNotification);
         if (previous != 0 && Stopwatch.GetElapsedTime(previous, now)
@@ -770,7 +813,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         if (_view.Dispatcher.CheckAccess())
         {
             Interlocked.Exchange(ref _lastUiFrameNotification, now);
-            FrameCompleted(Interlocked.Exchange(ref _latestCompletedFrame, null) ?? frame);
+            FrameCompleted(Interlocked.Exchange(ref _latestCompletedFrame, null) ?? completed);
             return;
         }
         if (Interlocked.CompareExchange(ref _uiFramePending, 1, 0) != 0) return;

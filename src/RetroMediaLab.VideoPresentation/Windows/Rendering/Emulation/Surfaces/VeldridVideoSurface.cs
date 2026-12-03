@@ -149,6 +149,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             if (acquire(pointer, 0, 0) != 0)
                 return false;
             var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
+            bool submitted = false;
             try
             {
                 _device!.UpdateBuffer(_parameterBuffer!, 0, Parameters(configuration, frame.Width, frame.Height,
@@ -160,12 +161,21 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
                 DrawProcessedFrame(_device.MainSwapchain.Framebuffer);
                 _commands.End();
                 _device.SubmitCommands(_commands);
+                submitted = true;
             }
             finally
             {
-                _sharedMutex.ReleaseSync(0);
+                try { _sharedMutex.ReleaseSync(0); }
+                catch (Exception error) when (submitted)
+                {
+                    System.Diagnostics.Trace.TraceWarning("D3D11 shared frame release after submission failed: {0}", error);
+                }
             }
-            _device!.SwapBuffers(_device.MainSwapchain);
+            try { _device!.SwapBuffers(_device.MainSwapchain); }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceWarning("D3D11 swapchain presentation failed: {0}", error);
+            }
             _hasHistory = false;
             _historyTimestamp = TimeSpan.Zero;
             _historySequence = 0;
@@ -230,7 +240,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
                 _device.SubmitCommands(_commands);
                 _device.SwapBuffers(_device.MainSwapchain);
             }
-            catch (VeldridException ex)
+            catch (Exception ex)
             {
                 System.Diagnostics.Trace.TraceWarning("Vulkan swapchain presentation failed: {0}", ex.Message);
             }
