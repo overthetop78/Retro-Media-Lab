@@ -12,6 +12,214 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    private sealed unsafe class DecodedTexture(TSP tsp, TCW tcw) : PvrBaseTextureCacheData(tsp, tcw, 0)
+    {
+        internal uint[] Pixels = [];
+        internal override string GetId() => nameof(DecodedTexture);
+        internal override bool Force32BitTexture(PvrTextureType type) => true;
+        internal override void UploadToGpu(int width, int height, byte* pixels, bool mipmapped,
+            bool mipmapsIncluded = false) => Pixels = new ReadOnlySpan<uint>(pixels, width * height).ToArray();
+    }
+
+    [Fact]
+    public unsafe void PlanarVqProtectsOnlyCompleteDecodedRowsAndRejectsTwiddledWrap()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        const uint size = 8 * 1024 * 1024, start = size - 2048 - 24;
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = PvrRenderer.FrameCount;
+        uint oldTextControl = PvrRegisters.TEXT_CONTROL;
+        int oldUpscale = PvrConfiguration.TextureUpscale;
+        bool oldDump = PvrConfiguration.DumpTextures;
+        byte* oldCodebook = PvrTextureConversion.VqCodebook;
+        DecodedTexture? texture = null, twiddled = null;
+        PvrMemory.Vram.Allocate(size);
+        try
+        {
+            platform.VramSize = size;
+            platform.VramMask = size - 1;
+            PvrRenderer.FrameCount = 7;
+            PvrRegisters.TEXT_CONTROL = 2;
+            PvrConfiguration.TextureUpscale = 1;
+            PvrConfiguration.DumpTextures = false;
+            PvrMemory.Vram.Zero();
+            new Span<byte>(PvrMemory.VramPointer + start, 8).Fill(0xFF);
+            for (int i = 0; i < 24; i++)
+                PvrMemory.VramPointer[start + 2048 + i] = (byte)(i & 1);
+            var tsp = new TSP { TexU = 3, TexV = 1 };
+            var tcw = new TCW { TexAddr = start >> 3, PixelFmt = (uint)PixelFormat.Pixel565,
+                ScanOrder = 1, StrideSel = 1, VQ_Comp = 1 };
+            texture = new DecodedTexture(tsp, tcw);
+            Assert.True(texture.Update());
+            Assert.Equal(256u, texture.Size);
+            Assert.Equal(start, texture.LockBlock!.Start);
+            Assert.Equal(size - 9, texture.LockBlock.End);
+            Assert.Equal(64 * 16, texture.Pixels.Length);
+            for (int i = 0; i < 64; i++)
+                Assert.Equal(i / 4 % 2 == 0 ? uint.MaxValue : 0xFF000000u, texture.Pixels[i]);
+            Assert.All(texture.Pixels.Skip(64), pixel => Assert.Equal(0u, pixel));
+
+            PvrTextureCache.PrepareManagedWrite(start, 2);
+            *(ushort*)(PvrMemory.VramPointer + start) = 0;
+            Assert.Equal(7u, texture.Dirty);
+            Assert.Null(texture.LockBlock);
+            Assert.True(texture.Update());
+            Assert.Equal(0xFF000000u, texture.Pixels[0]);
+            PvrTextureCache.PrepareManagedWrite(texture.MipmapStartAddress, 1);
+            PvrMemory.VramPointer[texture.MipmapStartAddress] = 1;
+            Assert.Equal(7u, texture.Dirty);
+            Assert.Null(texture.LockBlock);
+            Assert.True(texture.Update());
+            Assert.Equal(0xFF000000u, texture.Pixels[1]);
+
+            tcw.ScanOrder = 0;
+            twiddled = new DecodedTexture(tsp, tcw);
+            Assert.False(twiddled.Update());
+            Assert.Null(twiddled.LockBlock);
+            Assert.Empty(twiddled.Pixels);
+            var lastPage = texture.LockBlock;
+            PvrTextureCache.PrepareManagedWrite(0, 8);
+            PvrMemory.VramPointer[0] = 1;
+            Assert.Equal(0u, texture.Dirty);
+            Assert.Same(lastPage, texture.LockBlock);
+        }
+        finally
+        {
+            texture?.UnprotectVram();
+            twiddled?.UnprotectVram();
+            Sh4VirtualMemory.UnlockRegion((nuint)PvrMemory.VramPointer, size);
+            PvrMemory.Vram.Free();
+            platform.VramSize = oldSize;
+            platform.VramMask = oldMask;
+            PvrRenderer.FrameCount = oldFrame;
+            PvrRegisters.TEXT_CONTROL = oldTextControl;
+            PvrConfiguration.TextureUpscale = oldUpscale;
+            PvrConfiguration.DumpTextures = oldDump;
+            PvrTextureConversion.VqCodebook = oldCodebook;
+        }
+    }
+
+    [Fact]
+    public unsafe void FirstVqMipInvalidatesTextureWhoseLastLevelIsOnAnotherPage()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        const uint size = 8 * 1024 * 1024, start = 0x1000;
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldFrame = PvrRenderer.FrameCount;
+        int oldUpscale = PvrConfiguration.TextureUpscale;
+        bool oldDump = PvrConfiguration.DumpTextures, oldMipmaps = PvrConfiguration.UseMipmaps;
+        byte* oldCodebook = PvrTextureConversion.VqCodebook;
+        DecodedTexture? texture = null;
+        PvrMemory.Vram.Allocate(size);
+        try
+        {
+            platform.VramSize = size;
+            platform.VramMask = size - 1;
+            PvrRenderer.FrameCount = 7;
+            PvrConfiguration.TextureUpscale = 1;
+            PvrConfiguration.DumpTextures = false;
+            PvrConfiguration.UseMipmaps = true;
+            PvrMemory.Vram.Zero();
+            new Span<byte>(PvrMemory.VramPointer + start + 8, 8).Fill(0xFF);
+            uint firstMip = start + PvrTextureCache.VqMipPoint[0];
+            PvrMemory.VramPointer[firstMip] = 1;
+            texture = new DecodedTexture(new TSP { TexU = 5, TexV = 5 },
+                new TCW { TexAddr = start >> 3, PixelFmt = (uint)PixelFormat.Pixel565,
+                    VQ_Comp = 1, MipMapped = 1 });
+            Assert.NotEqual(firstMip / 4096, texture.MipmapStartAddress / 4096);
+            Assert.True(texture.Update());
+            Assert.Equal(uint.MaxValue, texture.Pixels[0]);
+            Assert.Equal(start, texture.LockBlock!.Start);
+            Assert.Equal(texture.MipmapStartAddress + texture.Size - 1, texture.LockBlock.End);
+            PvrTextureCache.PrepareManagedWrite(firstMip, 1);
+            PvrMemory.VramPointer[firstMip] = 0;
+            Assert.Equal(7u, texture.Dirty);
+            Assert.Null(texture.LockBlock);
+            Assert.True(texture.Update());
+            Assert.Equal(0xFF000000u, texture.Pixels[0]);
+        }
+        finally
+        {
+            texture?.UnprotectVram();
+            Sh4VirtualMemory.UnlockRegion((nuint)PvrMemory.VramPointer, size);
+            PvrMemory.Vram.Free();
+            platform.VramSize = oldSize;
+            platform.VramMask = oldMask;
+            PvrRenderer.FrameCount = oldFrame;
+            PvrConfiguration.TextureUpscale = oldUpscale;
+            PvrConfiguration.DumpTextures = oldDump;
+            PvrConfiguration.UseMipmaps = oldMipmaps;
+            PvrTextureConversion.VqCodebook = oldCodebook;
+        }
+    }
+
+    [Theory]
+    [InlineData((uint)PixelFormat.PixelPal4, 3u, 4u, 3u)]
+    [InlineData((uint)PixelFormat.PixelPal8, 0x13u, 0x20u, 0x1Fu)]
+    public unsafe void PaletteHashesInvalidateOnlyTheSelectedPalette(uint format, uint selected,
+        uint other, uint alias)
+    {
+        byte[] registers = (byte[])PvrRegisters.RegisterBytes.Clone();
+        uint[] colors16 = PvrTextureConversion.Palette16Ram.ToArray();
+        uint[] colors32 = PvrTextureConversion.Palette32Ram.ToArray();
+        uint[] hashes16 = PvrTextureConversion.PaletteHash16.ToArray();
+        uint[] hashes256 = PvrTextureConversion.PaletteHash256.ToArray();
+        bool oldNeedsUpdate = PvrRegisters.PalNeedsUpdate;
+        var renderer = PvrRenderer.Backend;
+        bool oldRendererUpdate = renderer?.UpdatePalette ?? false;
+        try
+        {
+            new Span<uint>(PvrRegisters.PALETTE_RAM, 1024).Clear();
+            PvrRegisters.PAL_RAM_CTRL = 3;
+            PvrRegisters.PalNeedsUpdate = true;
+            PvrTextureConversion.UpdatePalette();
+            uint Hash(uint selector) => format == (uint)PixelFormat.PixelPal4
+                ? PvrTextureConversion.PaletteHash16[selector]
+                : PvrTextureConversion.PaletteHash256[selector >> 4];
+            DecodedTexture Texture(uint selector) => new(default,
+                new TCW { PixelFmt = format, PalSelect = selector })
+                { Dirty = 0, TextureType = PvrTextureType._8888, PaletteHash = Hash(selector) };
+            var dependent = Texture(selected);
+            var independent = Texture(other);
+            var samePalette = Texture(alias);
+            var gpuPalette = Texture(selected);
+            gpuPalette.TextureType = PvrTextureType._8;
+            Assert.False(dependent.NeedsUpdate());
+            Assert.False(independent.NeedsUpdate());
+            void Change(uint selector, uint color)
+            {
+                uint entry = format == (uint)PixelFormat.PixelPal4 ? selector << 4 : (selector >> 4) << 8;
+                PvrRegisters.Write(PvrRegisters.PALETTE_RAM_START_addr + entry * 4, color);
+                Assert.True(PvrRegisters.PalNeedsUpdate);
+                PvrTextureConversion.UpdatePalette();
+            }
+            Change(selected, 0xFF123456);
+            Assert.True(dependent.NeedsUpdate());
+            Assert.True(samePalette.NeedsUpdate());
+            Assert.False(independent.NeedsUpdate());
+            Assert.False(gpuPalette.NeedsUpdate());
+            dependent.PaletteHash = Hash(selected);
+            samePalette.PaletteHash = Hash(alias);
+            Assert.False(dependent.NeedsUpdate());
+            Change(other, 0xFFCABABA);
+            Assert.True(independent.NeedsUpdate());
+            Assert.False(dependent.NeedsUpdate());
+            Assert.False(samePalette.NeedsUpdate());
+        }
+        finally
+        {
+            registers.CopyTo(PvrRegisters.RegisterBytes, 0);
+            colors16.CopyTo(PvrTextureConversion.Palette16Ram, 0);
+            colors32.CopyTo(PvrTextureConversion.Palette32Ram, 0);
+            hashes16.CopyTo(PvrTextureConversion.PaletteHash16, 0);
+            hashes256.CopyTo(PvrTextureConversion.PaletteHash256, 0);
+            PvrRegisters.PalNeedsUpdate = oldNeedsUpdate;
+            if (renderer is not null) renderer.UpdatePalette = oldRendererUpdate;
+        }
+    }
+
     private sealed unsafe class YuvProtectedTexture(uint address)
         : PvrBaseTextureCacheData(default, new TCW { TexAddr = address >> 3 }, 0)
     {

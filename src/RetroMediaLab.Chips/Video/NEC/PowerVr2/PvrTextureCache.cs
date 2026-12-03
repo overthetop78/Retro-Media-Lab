@@ -433,14 +433,15 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
 
         uint heightLimit = Height;
         uint originalSize = Size;
-        if (StartAddress > PvrMemory.VramSize || MipmapStartAddress + Size > PvrMemory.VramSize)
+        bool planar = Tcw.ScanOrder != 0 && _format.Pl32 is not null;
+        uint rowBytes = Tcw.VQ_Comp != 0 ? stride / 4 : stride * (uint)_format.BitsPerPixel / 8;
+        if (StartAddress >= PvrMemory.VramSize || (ulong)MipmapStartAddress + Size > PvrMemory.VramSize)
         {
             heightLimit = 0;
-            if (MipmapStartAddress < PvrMemory.VramSize && MipmapStartAddress + Size > PvrMemory.VramSize
-                && Tcw.ScanOrder != 0)
+            if (planar && MipmapStartAddress < PvrMemory.VramSize && rowBytes != 0)
             {
-                heightLimit = (PvrMemory.VramSize - MipmapStartAddress) * 8 / stride / (uint)_format.BitsPerPixel;
-                Size = stride * heightLimit * (uint)_format.BitsPerPixel / 8;
+                heightLimit = Math.Min((uint)Height, (PvrMemory.VramSize - MipmapStartAddress) / rowBytes);
+                Size = rowBytes * heightLimit;
             }
             if (heightLimit == 0)
             {
