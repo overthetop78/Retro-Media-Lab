@@ -587,8 +587,47 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
         return match == 65;
     }
 
+    private bool DecodeScalarFloating(uint opcode)
+    {
+        bool binary = (opcode & 0xf000) == 0xf000 && (opcode & 15) <= 5;
+        bool fused = (opcode & 0xf00f) == 0xf00e;
+        uint unary = opcode & 0xf0ff;
+        if (!binary && !fused && unary is not (0xf02d or 0xf03d or 0xf06d or 0xf07d))
+            return false;
+        bool wide = _state.Cpu.Fpr64;
+        if (wide && (fused || unary == 0xf07d))
+            return false;
+        int n = (int)GetN(opcode), m = (int)GetM(opcode);
+        // Odd double register encodings keep the existing protected decoder path.
+        if (wide && ((n & 1) != 0 || (binary && (m & 1) != 0)))
+            return false;
+        Sh4ShilParameter rn = wide ? Reg(regv_dr_0 + n / 2) : Reg(reg_fr_0 + n);
+        Sh4ShilParameter rm = wide ? Reg(regv_dr_0 + m / 2) : Reg(reg_fr_0 + m);
+        Sh4ShilOperation operation = fused ? shop_fmac : binary ? (opcode & 15) switch
+        {
+            0 => shop_fadd, 1 => shop_fsub, 2 => shop_fmul,
+            3 => shop_fdiv, 4 => shop_fseteq, _ => shop_fsetgt
+        } : unary switch
+        {
+            0xf02d => _state.Cpu.RoundToZero ? shop_cvt_i2f_z : shop_cvt_i2f_n,
+            0xf03d => shop_cvt_f2i_t, 0xf07d => shop_fsrra, _ => shop_fsqrt
+        };
+        _state.Info.HasFpu = true;
+        Emit(operation, binary && (opcode & 15) >= 4 ? Reg(reg_sr_T)
+                : unary == 0xf03d ? Reg(reg_fpul) : rn,
+            unary == 0xf02d ? Reg(reg_fpul) : rn, binary || fused ? rm : default,
+            source3: fused ? Reg(reg_fr_0) : default);
+        Sh4ShilOpcode emitted = _block.Opcodes[^1];
+        emitted.GuestOpcode = opcode;
+        emitted.HasFpscrEffects = true;
+        emitted.DoublePrecision = wide;
+        return true;
+    }
+
     private bool DecodeGeneric(uint opcode)
     {
+        if (DecodeScalarFloating(opcode))
+            return true;
         Sh4DecodeMode mode;Sh4DecodeParameter d;Sh4DecodeParameter s;Sh4ShilOperation operation;uint e;
         if (driver.OpcodeTable[opcode].Decode==0)
             return false;
@@ -872,6 +911,12 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
             break;
         }
 
+        if (operation is shop_fipr or shop_ftrv)
+        {
+            Sh4ShilOpcode emitted = _block.Opcodes[^1];
+            emitted.GuestOpcode = opcode;
+            emitted.HasFpscrEffects = true;
+        }
         return true;
     }
 

@@ -60,6 +60,8 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
 
 #if !SH4_STRICT_MODE
         Emitter.Move(CallRegisters[0], Rax, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)0xC0000000u), Rax, Dword);
+        int highRegion = Emitter.ReserveShortJump(X64Condition.NoCarry);
         Emitter.Shift(X64Shift.Right, 12, Rax, Dword);
         nuint table = Context.Mmu.AddressLookupTablePointer;
         if ((ulong)table >> 32 != 0)
@@ -71,6 +73,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
             Emitter.LoadAbsoluteIndexed((uint)table, Rax, 4, Rax, Dword);
         Emitter.Test(Rax, Rax, Dword);
         int inCache = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Emitter.PatchShortJump(highRegion, Emitter.Position);
 #endif
         Move(CallRegisters[1], write);
         Move(CallRegisters[2], unchecked(block.VirtualAddress + (uint)op.GuestOffset - (op.DelaySlot ? 2u : 0u)));

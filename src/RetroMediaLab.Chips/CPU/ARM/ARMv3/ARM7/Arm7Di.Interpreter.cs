@@ -131,7 +131,7 @@ internal static partial class Arm7Di
     {
         if (shift == 0)
         {
-            carry = type == 3 ? (int)operand < 0 : carryIn;
+                carry = carryIn;
             return operand;
         }
 

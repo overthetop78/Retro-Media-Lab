@@ -11,6 +11,9 @@ internal sealed partial class Sh4DmaRegisters
     private const uint TransferEnd = 2;
     private const uint AddressError = 4;
     private const uint OperationAddress = 0xFFA00040;
+    // Sega System Architecture (1999-09-03), p.22: TA burst writes peak at 640 MB/s.
+    // This is the uncontended minimum per 32-byte packet, not an exact bus model:
+    // FIFO waits and C2DPRYC/C2DMAXL arbitration (p.291) are not represented here.
     private static readonly int BurstWriteCycles = (int)Sh4Scheduler.CyclesForTransfer(BurstBytes, 640_000_000);
     internal int Channel2ScheduleId { get; private set; } = -1;
     internal bool Channel2StopRequested { get; set; }
@@ -56,7 +59,13 @@ internal sealed partial class Sh4DmaRegisters
     private int RunChannel2(int tag, int cycles, int jitter, nint argument)
     {
         uint bursts = Channel2StopRequested ? 1u : 1u + (uint)jitter / (uint)BurstWriteCycles;
-        TransferChannel2(Math.Min(SB_C2DLEN, bursts * BurstBytes));
+        if (!TransferChannel2(Math.Min(SB_C2DLEN, bursts * BurstBytes)))
+        {
+            Registers[16] |= AddressError;
+            SB_C2DST = 0;
+            HollyInterruptController.RaiseInterrupt(HollyInterruptId.Ch2Dma);
+            return 0;
+        }
         if (SB_C2DLEN != 0)
         {
             if (Channel2StopRequested)
@@ -72,7 +81,7 @@ internal sealed partial class Sh4DmaRegisters
         return 0;
     }
 
-    private unsafe void TransferChannel2(uint bytes)
+    private unsafe bool TransferChannel2(uint bytes)
     {
         uint address = SB_C2DSTAT;
         bool texture = (address & 0x01000000) != 0;
@@ -81,11 +90,16 @@ internal sealed partial class Sh4DmaRegisters
         while (remaining != 0)
         {
             uint source = Registers[8] & 0x1FFFFFE0;
+            if (source >> 26 != 3 || _memory.RamSize == 0)
+                return false;
             uint count = Math.Min(remaining, _memory.RamSize - (source & _memory.RamMask));
+            count = Math.Min(count, 0x10000000u - source);
+            byte* data = _memory.GetMemoryPointer(source, count);
+            if (count == 0 || data == null)
+                return false;
             if (!texture)
             {
-                var data = (Sh4StoreQueueBuffer*)_memory.GetMemoryPointer(source, count);
-                PvrMemory.TaWrite(address & 0x01FFFFE0, data, count / BurstBytes);
+                PvrMemory.TaWrite(address & 0x01FFFFE0, (Sh4StoreQueueBuffer*)data, count / BurstBytes);
             }
             else
             {
@@ -105,6 +119,7 @@ internal sealed partial class Sh4DmaRegisters
             SB_C2DLEN -= count;
             remaining -= count;
         }
+        return true;
     }
 
     private void WriteChannelControl(int channel, uint value)
@@ -120,6 +135,14 @@ internal sealed partial class Sh4DmaRegisters
                 uint transferSize = control >> 4 & 7;
                 uint sourceMode = control >> 12 & 3;
                 uint destinationMode = control >> 14 & 3;
+                if (transferSize > 4 || sourceMode == 3 || destinationMode == 3)
+                {
+                    // Reserved encodings do not start a transfer or assert TE.
+                    Trace.TraceWarning($"DMAC: reserved manual mode ch:{channel} TS:{transferSize} SM:{sourceMode} DM:{destinationMode}");
+                    _interrupts.SetPending(ChannelInterrupts[channel], (control & TransferEnd) != 0);
+                    _interrupts.SetMask(ChannelInterrupts[channel], (control & 4) != 0);
+                    return;
+                }
                 Debug.WriteLine($"DMAC: Manual DMA ch:{channel} TS:{transferSize} src: {Registers[index]:X8} dst: {Registers[index + 1]:X8} len: {Registers[index + 2]:X8} SM: {sourceMode}, DM: {destinationMode}");
                 uint source = Registers[index];
                 uint length = Registers[index + 2];

@@ -91,7 +91,9 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
         {
             Sh4ShilOpcode op = block.Opcodes[_currentOperation];
             _allocator.BeginOperation(op, _currentOperation);
-            switch (op.Operation)
+            if (op.HasFpscrEffects)
+                GenerateTypedFloatingOpcode(op, block);
+            else switch (op.Operation)
             {
                 case shop_guard_sr:
                 {
@@ -279,7 +281,12 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
                     if (Context.Mmu.Enabled)
                     {
                         Move(CallRegisters[2], unchecked(block.VirtualAddress + (uint)op.GuestOffset - (op.DelaySlot ? 1u : 0u)));
-                        GenerateCall((nuint)(delegate* unmanaged<uint, nint, uint, void>)&Sh4X64Recompiler.WriteStoreQueueWithMmu);
+                        GenerateCall((nuint)(delegate* unmanaged<uint, nint, uint, int>)&Sh4X64Recompiler.WriteStoreQueueWithMmu);
+                        Emitter.Test(Rax, Rax, Dword);
+                        int succeeded = Emitter.ReserveJump(X64Condition.Zero);
+                        Emitter.ReleaseStack(StackAlignment);
+                        Emitter.Return();
+                        Emitter.PatchJump(succeeded, Emitter.Position);
                     }
                     else
                     {
@@ -478,8 +485,42 @@ internal sealed unsafe partial class Sh4X64BlockCompiler : Sh4XbyakBaseCompiler
     private nuint ExecutableStart => CodeBuffer.ToExecutable(WritableCode);
     private nuint ExecutableAddress => ExecutableStart + (uint)Emitter.Position;
     private void Address(X64Register target, nuint value) => Emitter.MoveImmediate(unchecked((long)value), target, Qword);
+    private void GenerateTypedFloatingOpcode(Sh4ShilOpcode operation, Sh4RuntimeBlockInfo block)
+    {
+        int done;
+        if (operation.Operation is shop_fipr or shop_ftrv)
+        {
+            const int enables = 0xb80;
+            Emitter.TestMemoryImmediate(enables, R15, (int)Sh4ContextLayout.Fpscr, Dword);
+            int protectedPath = Emitter.ReserveJump(X64Condition.NotZero);
+            Sh4ShilCanonical.Compile(Sh4RecompilerDriver.Current.NativeBackend, operation);
+            done = Emitter.ReserveJump();
+            Emitter.PatchJump(protectedPath, Emitter.Position);
+        }
+        else
+            done = GenerateTypedFloating(operation);
+        // Earlier operations have published their architectural values. The native
+        // fast path has not committed its destination on any exceptional branch.
+        Address(Rax, Context.NativeAddress + Sh4ContextLayout.Pc);
+        Store(Rax, block.VirtualAddress + (uint)operation.GuestOffset + 2);
+        Move(CallRegisters[2], block.VirtualAddress + (uint)operation.GuestOffset - (operation.DelaySlot ? 1u : 0u));
+        Move(CallRegisters[1], operation.GuestOpcode);
+        Address(CallRegisters[0], Context.NativeAddress);
+        GenerateCall((nuint)(delegate* unmanaged<nint, uint, uint, int>)&Sh4X64Recompiler.InterpreterFallback);
+        Emitter.Test(Rax, Rax, Dword);
+        int succeeded = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.ReleaseStack(StackAlignment);
+        Emitter.Return();
+        Emitter.PatchJump(succeeded, Emitter.Position);
+        _allocator.ReloadAfterProtectedCall();
+        if (done >= 0)
+            Emitter.PatchJump(done, Emitter.Position);
+    }
+
     private int GenerateScalarArithmetic(uint opcode)
     {
+        if ((opcode & 0xf0ff) is 0xf07d or 0xf0ed || (opcode & 0xf00f) == 0xf00e || (opcode & 0xf3ff) == 0xf1fd)
+            return -1;
         if ((opcode & 0xF0FF) == 0xF02D)
             return GenerateIntegerConversion(opcode);
         if ((opcode & 0xF0FF) == 0xF03D)

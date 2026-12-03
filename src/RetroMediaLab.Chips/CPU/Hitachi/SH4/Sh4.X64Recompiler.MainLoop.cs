@@ -32,6 +32,8 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         Emitter.Load(R11, sizeof(uint), Rdx, Dword);
         Emitter.TestImmediate(0x100, Rdx, Dword);
         int invalidEntry = Emitter.ReserveShortJump(X64Condition.Zero);
+        Emitter.TestImmediate(0x40, Rdx, Dword);
+        int supervisorPage = Emitter.ReserveShortJump(X64Condition.Zero);
         Emitter.TestImmediate(2, Rdx, Dword);
         int shared = Emitter.ReserveShortJump(X64Condition.NotZero);
         Address(R9, Context.Mmu.PageTableEntryHighPointer);
@@ -50,6 +52,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         Emitter.PatchShortJump(differentPage, Emitter.Position);
         Emitter.PatchShortJump(differentAsid, Emitter.Position);
         Emitter.PatchShortJump(invalidEntry, Emitter.Position);
+        Emitter.PatchShortJump(supervisorPage, Emitter.Position);
     }
 #endif
 
@@ -130,7 +133,11 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         Emitter.Move(Rax, Rdx, Dword);
         Emitter.BinaryImmediate(X64Arithmetic.And, unchecked((int)0xe0000001u), Rdx, Dword);
         Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)0x80000000u), Rdx, Dword);
-        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)lookupFpcb, X64Condition.Zero);
+        int translatedRegion = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Emitter.Load(R15, (int)Sh4ContextLayout.SrStatus, R9, Dword);
+        Emitter.TestImmediate(0x40000000, R9, Dword);
+        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)lookupFpcb, X64Condition.NotZero);
+        Emitter.PatchShortJump(translatedRegion, Emitter.Position);
         EmitRecentInstructionTranslation(lookupFpcb);
         Emitter.Move(Rax, CallRegisters[0], Dword);
 #else

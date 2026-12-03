@@ -41,8 +41,19 @@ internal sealed partial class Sh4Mmu
         return false;
     }
 
-    private unsafe uint ReadWindowsCeRam32(uint address) =>
-        *(uint*)(_memory.RamBuffer + (address & _memory.RamMask));
+    private unsafe uint ReadWindowsCeRam32(uint address)
+    {
+        if (_memory.RamBuffer == 0)
+            return 0;
+        uint offset = address & _memory.RamMask;
+        byte* ram = (byte*)_memory.RamBuffer;
+        if ((ulong)offset + sizeof(uint) <= (ulong)_memory.RamMask + 1)
+            return System.Runtime.CompilerServices.Unsafe.ReadUnaligned<uint>(ram + offset);
+        return ram[offset]
+            | (uint)ram[(offset + 1) & _memory.RamMask] << 8
+            | (uint)ram[(offset + 2) & _memory.RamMask] << 16
+            | (uint)ram[(offset + 3) & _memory.RamMask] << 24;
+    }
 
 #if TRACE_WINCE_SYSCALLS
     private const uint FirstMethod = 0xFFFFFE01;

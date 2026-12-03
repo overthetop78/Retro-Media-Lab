@@ -796,33 +796,6 @@ internal static unsafe partial class PvrTextureCache
         public void Advance(int bytes) => _address += unchecked((uint)bytes);
     }
 
-    private sealed class TexturePixelWriter : IPixelWriter
-    {
-        private readonly byte* _vram = PvrMemory.VramPointer;
-        private readonly uint _mask = PvrMemory.VramMask;
-        private uint _offset;
-
-        public void Write<T>(T pixel) where T : unmanaged
-        {
-            uint offset = _offset & _mask;
-            if (offset <= _mask - ((uint)sizeof(T) - 1))
-                *(T*)(_vram + offset) = pixel;
-            else
-                for (uint i = 0; i < sizeof(T); i++)
-                    _vram[(offset + i) & _mask] = ((byte*)&pixel)[i];
-            _offset += (uint)sizeof(T);
-        }
-
-        public void Advance(int bytes) => _offset += unchecked((uint)bytes);
-
-        public void BeginRow(uint offset, uint size)
-        {
-            _offset = offset;
-            PrepareManagedWrite(offset & _mask, size);
-        }
-    }
-
-
     private delegate void LineWriter(int xmin, int xmax, ref byte* pixel, int y);
 
     private sealed class LineWriter0555(FB_W_CTRL_type control, IPixelWriter writer, int red, int green, int blue, bool round)
@@ -995,13 +968,73 @@ internal static unsafe partial class PvrTextureCache
         }
     }
 
-    private static void WriteTexture(uint width, uint height, byte* data, ushort* destination, FB_W_CTRL_type control,
-        uint lineStride, in PvrRect clip, Func<FB_W_CTRL_type, IPixelWriter, LineWriter> createLineWriter,
-        uint bytesPerPixel = sizeof(ushort))
+    private readonly record struct RttPacking(FB_W_CTRL_type Control, int Red, int Green, int Blue, int Alpha, bool Round);
+    private delegate void RttLineWriter(byte* source, byte* destination, uint count, in RttPacking packing);
+
+    private static void WriteRtt0555(byte* source, byte* destination, uint count, in RttPacking packing)
+    {
+        ushort* output = (ushort*)destination;
+        uint kval = (packing.Control.fb_kval & 0x80) << 8;
+        for (uint i = 0; i < count; i++, source += 4)
+        {
+            uint r = packing.Round ? RoundColor(source[packing.Red], 5) : (uint)(source[packing.Red] >> 3);
+            uint g = packing.Round ? RoundColor(source[packing.Green], 5) : (uint)(source[packing.Green] >> 3);
+            uint b = packing.Round ? RoundColor(source[packing.Blue], 5) : (uint)(source[packing.Blue] >> 3);
+            *output++ = (ushort)((r << 10) | (g << 5) | b | kval);
+        }
+    }
+
+    private static void WriteRtt565(byte* source, byte* destination, uint count, in RttPacking packing)
+    {
+        ushort* output = (ushort*)destination;
+        for (uint i = 0; i < count; i++, source += 4)
+        {
+            uint r = packing.Round ? RoundColor(source[packing.Red], 5) : (uint)(source[packing.Red] >> 3);
+            uint g = packing.Round ? RoundColor(source[packing.Green], 6) : (uint)(source[packing.Green] >> 2);
+            uint b = packing.Round ? RoundColor(source[packing.Blue], 5) : (uint)(source[packing.Blue] >> 3);
+            *output++ = (ushort)((r << 11) | (g << 5) | b);
+        }
+    }
+
+    private static void WriteRtt4444(byte* source, byte* destination, uint count, in RttPacking packing)
+    {
+        ushort* output = (ushort*)destination;
+        for (uint i = 0; i < count; i++, source += 4)
+        {
+            uint r = packing.Round ? RoundColor(source[packing.Red], 4) : (uint)(source[packing.Red] >> 4);
+            uint g = packing.Round ? RoundColor(source[packing.Green], 4) : (uint)(source[packing.Green] >> 4);
+            uint b = packing.Round ? RoundColor(source[packing.Blue], 4) : (uint)(source[packing.Blue] >> 4);
+            uint a = packing.Round ? RoundColor(source[packing.Alpha], 4) : (uint)(source[packing.Alpha] >> 4);
+            *output++ = (ushort)((r << 8) | (g << 4) | b | (a << 12));
+        }
+    }
+
+    private static void WriteRtt1555(byte* source, byte* destination, uint count, in RttPacking packing)
+    {
+        ushort* output = (ushort*)destination;
+        uint threshold = packing.Control.fb_alpha_threshold;
+        for (uint i = 0; i < count; i++, source += 4)
+        {
+            uint r = packing.Round ? RoundColor(source[packing.Red], 5) : (uint)(source[packing.Red] >> 3);
+            uint g = packing.Round ? RoundColor(source[packing.Green], 5) : (uint)(source[packing.Green] >> 3);
+            uint b = packing.Round ? RoundColor(source[packing.Blue], 5) : (uint)(source[packing.Blue] >> 3);
+            *output++ = (ushort)((r << 10) | (g << 5) | b | (source[packing.Alpha] >= threshold ? 0x8000u : 0));
+        }
+    }
+
+    private static void WriteRtt8888(byte* source, byte* destination, uint count, in RttPacking packing)
+    {
+        uint* output = (uint*)destination;
+        for (uint i = 0; i < count; i++, source += 4)
+            *output++ = ((uint)source[packing.Red] << 16) | ((uint)source[packing.Green] << 8)
+                | source[packing.Blue] | ((uint)source[packing.Alpha] << 24);
+    }
+
+    private static void WriteTexture(uint width, uint height, byte* data, ushort* destination,
+        uint lineStride, in PvrRect clip, in RttPacking packing, RttLineWriter writePixels, uint bytesPerPixel)
     {
         if (lineStride == 0)
             lineStride = width * bytesPerPixel;
-
         int xmin = Math.Max(0, clip.Origin.X);
         int ymin = Math.Max(0, clip.Origin.Y);
         int xmax = Math.Min(clip.BottomRight().X + 1, (int)Math.Min(width, lineStride / bytesPerPixel));
@@ -1009,60 +1042,70 @@ internal static unsafe partial class PvrTextureCache
         if (xmin >= xmax || ymin >= ymax)
             return;
 
-        uint destinationOffset = unchecked((uint)((byte*)destination - PvrMemory.VramPointer));
-        var pixelWriter = new TexturePixelWriter();
-        LineWriter lineWriter = createLineWriter(control, pixelWriter);
+        byte* vram = PvrMemory.VramPointer;
+        uint mask = PvrMemory.VramMask;
+        uint vramSize = mask + 1;
+        uint destinationOffset = unchecked((uint)((byte*)destination - vram));
+        byte* splitPixel = stackalloc byte[sizeof(uint)];
         for (int line = ymin; line < ymax; line++)
         {
             byte* pixel = data + ((nuint)line * width + (uint)xmin) * sizeof(uint);
-            uint rowOffset = destinationOffset + (uint)line * lineStride + (uint)xmin * bytesPerPixel;
-            pixelWriter.BeginRow(rowOffset, (uint)(xmax - xmin) * bytesPerPixel);
-            lineWriter(xmin, xmax, ref pixel, line);
+            uint offset = (destinationOffset + (uint)line * lineStride + (uint)xmin * bytesPerPixel) & mask;
+            uint remaining = (uint)(xmax - xmin);
+            while (remaining != 0)
+            {
+                uint count = Math.Min(remaining, (vramSize - offset) / bytesPerPixel);
+                if (count != 0)
+                {
+                    uint bytes = count * bytesPerPixel;
+                    PrepareManagedWrite(offset, bytes);
+                    writePixels(pixel, vram + offset, count, packing);
+                    pixel += (nuint)count * sizeof(uint);
+                    remaining -= count;
+                    offset += bytes;
+                    if (offset == vramSize)
+                        offset = 0;
+                }
+                else
+                {
+                    // Only the pixel straddling the VRAM boundary needs byte-wise wrapping.
+                    uint tail = vramSize - offset;
+                    PrepareManagedWrite(offset, tail);
+                    PrepareManagedWrite(0, bytesPerPixel - tail);
+                    writePixels(pixel, splitPixel, 1, packing);
+                    for (uint i = 0; i < tail; i++)
+                        vram[offset + i] = splitPixel[i];
+                    for (uint i = tail; i < bytesPerPixel; i++)
+                        vram[i - tail] = splitPixel[i];
+                    offset = bytesPerPixel - tail;
+                    pixel += sizeof(uint);
+                    remaining--;
+                }
+            }
         }
     }
-
 
     internal static partial void WriteTextureToVram(uint width, uint height, byte* data, ushort* destination, FB_W_CTRL_type control,
         uint lineStride, in PvrRect clip, int red, int green, int blue, int alpha)
     {
-        bool dither = control.fb_dither != 0 && PvrConfiguration.EmulateFramebuffer;
+        var packing = new RttPacking(control, red, green, blue, alpha,
+            !(control.fb_dither != 0 && PvrConfiguration.EmulateFramebuffer));
         switch (control.fb_packmode)
         {
             case 0:
-                if (dither)
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (register, writer) => new LineWriter0555(register, writer, red, green, blue, false).Write);
-                else
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (register, writer) => new LineWriter0555(register, writer, red, green, blue, true).Write);
+                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt0555, 2);
                 break;
             case 1:
-                if (dither)
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (_, writer) => new LineWriter565(writer, red, green, blue, false).Write);
-                else
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (_, writer) => new LineWriter565(writer, red, green, blue, true).Write);
+                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt565, 2);
                 break;
             case 2:
-                if (dither)
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (_, writer) => new LineWriter4444(writer, red, green, blue, alpha, false).Write);
-                else
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (_, writer) => new LineWriter4444(writer, red, green, blue, alpha, true).Write);
+                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt4444, 2);
                 break;
             case 3:
-                if (dither)
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (register, writer) => new LineWriter1555(register, writer, red, green, blue, alpha, false).Write);
-                else
-                    WriteTexture(width, height, data, destination, control, lineStride, clip,
-                        (register, writer) => new LineWriter1555(register, writer, red, green, blue, alpha, true).Write);
+                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt1555, 2);
                 break;
             case 6:
-                WriteTexture(width, height, data, destination, control, lineStride, clip,
-                    (_, writer) => new LineWriter8888(writer, red, green, blue, alpha).Write, LineWriter8888.BytesPerPixel);
+                WriteTexture(width, height, data, destination, lineStride, clip, packing, WriteRtt8888, 4);
                 break;
             default:
                 Trace.TraceError($"Invalid/unsupported texture format: {control.fb_packmode}");

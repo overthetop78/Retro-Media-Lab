@@ -32,11 +32,7 @@ internal sealed unsafe partial class Sh4X64Recompiler
         Sh4OpcodeTable.ExecuteProtectedFallback(contextAddress, opcode, pc);
 
     [UnmanagedCallersOnly]
-    internal static void WriteStoreQueueWithMmu(uint address, nint contextAddress, uint pc)
-    {
-        Sh4Context context = Sh4Context.FromNative(contextAddress);
-        try { ((delegate* unmanaged<uint, nint, void>)context.StoreQueueWriter)(address, contextAddress); }
-        catch (Sh4InstructionException exception) { HandleSh4Exception(context, exception, pc); }
-    }
+    internal static int WriteStoreQueueWithMmu(uint address, nint contextAddress, uint pc) =>
+        Sh4OpcodeTable.ExecuteProtectedStoreQueue(contextAddress, address, pc);
 }
 #endif

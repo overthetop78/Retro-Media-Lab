@@ -14,10 +14,15 @@ internal sealed partial class Sh4Mmu
         public int Next;
     }
 
-    private readonly LinkedTlbEntry[] _fullTable = GC.AllocateArray<LinkedTlbEntry>(65536, pinned: true);
-    private readonly int[] _entryBuckets = new int[BucketCount];
+    // Hardware translations retain their physical UTLB slot. Only Windows CE
+    // translations need the historical software cache, allocated on first use.
+    private LinkedTlbEntry[] _fullTable = [];
+    private int[] _entryBuckets = [];
     private int _fullTableSize;
     private int _freeEntry;
+    private bool _recentWindowsCe;
+    private bool _checkUnifiedOverlaps;
+    private readonly bool[] _windowsCeUnified = new bool[64];
     private readonly Sh4TlbEntry[] _publishedUnifiedEntries = new Sh4TlbEntry[64];
 
     private void InvalidateNativePages(in Sh4TlbEntry entry)
@@ -30,6 +35,8 @@ internal sealed partial class Sh4Mmu
 
     private void RemoveCachedIdentity(in Sh4TlbEntry identity)
     {
+        if (_entryBuckets.Length == 0)
+            return;
         int bucket = BucketIndex(identity.VirtualPageNumber << 10, identity.PageSize);
         int previous = 0;
         int current = _entryBuckets[bucket];
@@ -77,6 +84,11 @@ internal sealed partial class Sh4Mmu
 
     private unsafe void SetRecent(ref Sh4TlbEntry entry, uint mask, uint address)
     {
+        if (_checkUnifiedOverlaps)
+        {
+            _recent[0] = default;
+            return;
+        }
         fixed (Sh4TlbEntry* pointer = &entry)
             _recent[0] = new RecentTranslation { Entry = pointer, Mask = mask, Address = address };
     }
@@ -86,7 +98,12 @@ internal sealed partial class Sh4Mmu
 
     private void CacheEntry(in Sh4TlbEntry entry)
     {
-        if (entry.PageSize == 0 || (_freeEntry == 0 && _fullTableSize >= _fullTable.Length))
+        if (_fullTable.Length == 0)
+        {
+            _fullTable = GC.AllocateArray<LinkedTlbEntry>(65536, pinned: true);
+            _entryBuckets = new int[BucketCount];
+        }
+        if (_freeEntry == 0 && _fullTableSize >= _fullTable.Length)
             return;
 
         int bucket = BucketIndex(entry.VirtualPageNumber << 10, entry.PageSize);
@@ -107,12 +124,17 @@ internal sealed partial class Sh4Mmu
     {
         _fullTableSize = 0;
         _freeEntry = 0;
+        _recentWindowsCe = false;
         Array.Clear(_entryBuckets);
         Array.Clear(_publishedUnifiedEntries);
+        Array.Clear(_windowsCeUnified);
+        _checkUnifiedOverlaps = false;
     }
 
     private int FindEntryByPageSize(uint address, int size)
     {
+        if (_entryBuckets.Length == 0)
+            return -1;
         int shift = size switch { 1 => 2, 2 => 6, 3 => 10, _ => 0 };
         uint vpn = address >> (10 + shift) << shift;
         int bucket = BucketIndex(vpn << 10, size);
@@ -120,7 +142,7 @@ internal sealed partial class Sh4Mmu
         {
             ref Sh4TlbEntry entry = ref _fullTable[index - 1].Entry;
             if (entry.PageSize == size && Match(address, entry))
-                return index - 1;
+                return _unifiedTlb.Length + index - 1;
         }
 
         return -1;
@@ -128,21 +150,58 @@ internal sealed partial class Sh4Mmu
 
     private int FindEntry(uint address)
     {
-        int index = FindEntryByPageSize(address, 1);
+        for (int slot = 0; slot < _unifiedTlb.Length; slot++)
+            if (!_windowsCeUnified[slot] && Match(address, _unifiedTlb[slot]))
+                return slot;
+        int index = FindEntryByPageSize(address, 0);
+        if (index >= 0)
+            return index;
+        index = FindEntryByPageSize(address, 1);
         if (index >= 0)
             return index;
         index = FindEntryByPageSize(address, 2);
         return index >= 0 ? index : FindEntryByPageSize(address, 3);
     }
 
-    private bool SynchronizeUnifiedFast(int index)
+    private void RebuildFastCache()
     {
+        for (int index = 0; index < _unifiedTlb.Length; index++)
+        {
+            ref Sh4TlbEntry entry = ref _unifiedTlb[index];
+            _publishedUnifiedEntries[index] = entry;
+            if (!entry.Valid)
+                continue;
+            if (_windowsCeUnified[index])
+            {
+                RemoveCachedIdentity(entry);
+                CacheEntry(entry);
+                continue;
+            }
+            for (int other = 0; other < index; other++)
+            {
+                ref Sh4TlbEntry candidate = ref _unifiedTlb[other];
+                if (!candidate.Valid || _windowsCeUnified[other])
+                    continue;
+                uint commonMask = PageMasks[entry.PageSize] & PageMasks[candidate.PageSize];
+                if (((entry.VirtualPageNumber << 10) & commonMask)
+                    == ((candidate.VirtualPageNumber << 10) & commonMask))
+                    _checkUnifiedOverlaps = true;
+            }
+        }
+    }
+
+    private bool SynchronizeUnifiedFast(int index) => SynchronizeUnifiedFastCore(index, windowsCe: false);
+
+    private bool SynchronizeUnifiedFastCore(int index, bool windowsCe)
+    {
+        _windowsCeUnified[index] = windowsCe;
         ref Sh4TlbEntry entry = ref _unifiedTlb[index];
         uint mask = PageMasks[entry.PageSize];
         entry.VirtualPageNumber &= mask >> 10;
         entry.PhysicalPageNumber &= mask >> 10;
 
         _recent[0] = default;
+        _recentWindowsCe = false;
         InvalidateNativePages(_publishedUnifiedEntries[index]);
         InvalidateNativePages(entry);
         RemoveCachedIdentity(_publishedUnifiedEntries[index]);
@@ -151,9 +210,18 @@ internal sealed partial class Sh4Mmu
         if (!entry.Valid)
             return true;
 
+        for (int other = 0; other < _unifiedTlb.Length; other++)
+        {
+            if (windowsCe || other == index || _windowsCeUnified[other] || !_unifiedTlb[other].Valid)
+                continue;
+            ref Sh4TlbEntry candidate = ref _unifiedTlb[other];
+            uint commonMask = mask & PageMasks[candidate.PageSize];
+            if (((entry.VirtualPageNumber << 10) & commonMask)
+                == ((candidate.VirtualPageNumber << 10) & commonMask))
+                _checkUnifiedOverlaps = true;
+        }
         SetRecent(ref entry, mask, entry.VirtualPageNumber << 10);
 
-        CacheEntry(entry);
         if (!Enabled)
         {
             if ((entry.VirtualPageNumber & (0xFC000000 >> 10)) == (0xE0000000 >> 10))
@@ -181,6 +249,29 @@ internal sealed partial class Sh4Mmu
 
     private unsafe Sh4MmuError LookupFast(uint address, out Sh4TlbEntry entry, out uint physicalAddress)
     {
+        if (_checkUnifiedOverlaps)
+        {
+            int matches = 0;
+            Sh4TlbEntry matched = default;
+            for (int slot = 0; slot < _unifiedTlb.Length; slot++)
+                if (!_windowsCeUnified[slot] && Match(address, _unifiedTlb[slot]))
+                {
+                    if (++matches > 1)
+                    {
+                        entry = default;
+                        physicalAddress = 0;
+                        return Sh4MmuError.TlbMultiHit;
+                    }
+                    matched = _unifiedTlb[slot];
+                }
+            if (matches == 1)
+            {
+                entry = matched;
+                physicalAddress = (matched.PhysicalPageNumber << 10) | (address & ~PageMasks[matched.PageSize]);
+                _recentWindowsCe = false;
+                return Sh4MmuError.None;
+            }
+        }
         ref RecentTranslation translation = ref _recent[0];
         if (translation.Entry != null)
         {
@@ -196,10 +287,15 @@ internal sealed partial class Sh4Mmu
         int index = FindEntry(address);
         if (index >= 0)
         {
-            entry = _fullTable[index].Entry;
+            bool windowsCe = index >= _unifiedTlb.Length;
+            ref Sh4TlbEntry cached = ref (windowsCe
+                ? ref _fullTable[index - _unifiedTlb.Length].Entry
+                : ref _unifiedTlb[index]);
+            entry = cached;
             uint mask = PageMasks[entry.PageSize];
             physicalAddress = (entry.PhysicalPageNumber << 10) | (address & ~mask);
-            SetRecent(ref _fullTable[index].Entry, mask, entry.VirtualPageNumber << 10);
+            SetRecent(ref cached, mask, entry.VirtualPageNumber << 10);
+            _recentWindowsCe = windowsCe;
             return Sh4MmuError.None;
         }
 
@@ -210,7 +306,12 @@ internal sealed partial class Sh4Mmu
             _registers.PageTableEntryLow = resolved.Data;
             _registers.PageTableEntryAssistance = resolved.Assistance;
             _registers.PageTableEntryHigh = resolved.Address;
-            SynchronizeUnifiedFast(replacement);
+            SynchronizeUnifiedFastCore(replacement, windowsCe: true);
+            _windowsCeUnified[replacement] = true;
+            _recent[0] = default;
+            _recentWindowsCe = true;
+            RemoveCachedIdentity(resolved);
+            CacheEntry(resolved);
             uint mask = PageMasks[resolved.PageSize];
             entry = resolved;
             physicalAddress = (resolved.PhysicalPageNumber << 10) | (address & ~mask);
@@ -224,23 +325,29 @@ internal sealed partial class Sh4Mmu
         return Sh4MmuError.TlbMiss;
     }
 
-    private Sh4MmuError TranslateStoreQueueFast(uint address, out uint physicalAddress)
+    private Sh4MmuError TranslateDataFast(uint address, Sh4MmuAccess access, out uint physicalAddress)
     {
-        Sh4MmuError lookup = LookupFast(address, out _, out physicalAddress);
-        if (lookup == Sh4MmuError.None)
-            physicalAddress &= ~31u;
-        return lookup;
-    }
-
-    private Sh4MmuError TranslateDataFast(uint address, out uint physicalAddress)
-    {
+        physicalAddress = address;
+        if (access == Sh4MmuAccess.DataWrite && (address & 0xFC000000) == 0xE0000000)
+        {
+            Sh4MmuError error = TranslateStoreQueue(address, access, out _);
+            return error;
+        }
+        if ((address & 0x80000000) != 0 && !KernelMode)
+            return Sh4MmuError.BadAddress;
         if (FastRegions[address >> 29] || (address & 0xFC000000) == 0x7C000000)
         {
             physicalAddress = address;
             return Sh4MmuError.None;
         }
 
-        Sh4MmuError lookup = LookupFast(address, out _, out physicalAddress);
+        Sh4MmuError lookup = LookupFast(address, out Sh4TlbEntry entry, out physicalAddress);
+        if (lookup == Sh4MmuError.None && !_recentWindowsCe)
+        {
+            Sh4MmuError protection = CheckDataProtection(entry, access);
+            if (protection != Sh4MmuError.None)
+                return protection;
+        }
         if (lookup == Sh4MmuError.None && (physicalAddress & 0x1C000000) == 0x1C000000)
             physicalAddress |= 0xF0000000;
 #if TRACE_WINCE_SYSCALLS

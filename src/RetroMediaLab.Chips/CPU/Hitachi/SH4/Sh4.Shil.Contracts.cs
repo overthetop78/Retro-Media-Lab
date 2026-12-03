@@ -225,6 +225,9 @@ internal sealed partial class Sh4ShilOpcode
     private ushort _guestOffset;
 
     internal Sh4ShilOperation Operation;
+    internal uint GuestOpcode;
+    internal bool HasFpscrEffects;
+    internal bool DoublePrecision;
     internal uint Size;
     internal Sh4ShilParameter Destination = new();
     internal Sh4ShilParameter Destination2 = new();

@@ -114,13 +114,20 @@ internal sealed partial class Sh4Mmu(
 #if SH4_STRICT_MODE
         return TranslateInstructionAccurate(address, out physicalAddress);
 #else
+        physicalAddress = address;
+        if ((address & 1) != 0 || address >> 29 == 7
+            || ((address & 0x80000000) != 0 && !KernelMode))
+            return Sh4MmuError.BadAddress;
         if (FastRegions[address >> 29])
         {
             physicalAddress = address;
             return Sh4MmuError.None;
         }
 
-        return Lookup(address, out physicalAddress);
+        Sh4MmuError error = LookupFull(address, out Sh4TlbEntry entry, out physicalAddress);
+        if (error == Sh4MmuError.None && (entry.Protection >> 1) == 0 && !KernelMode)
+            return Sh4MmuError.Protected;
+        return error;
 #endif
     }
 
@@ -154,8 +161,7 @@ internal sealed partial class Sh4Mmu(
         }
         else
         {
-            const int slotPages = (32 * 1024 * 1024) >> 12;
-            Array.Clear(_addressLookupTable, 0, slotPages);
+            Array.Clear(_addressLookupTable, 0, _addressLookupTable.Length / 2);
         }
     }
 
@@ -196,7 +202,11 @@ internal sealed partial class Sh4Mmu(
         }
 
 #if !SH4_STRICT_MODE
-        if (address >> 31 == 0)
+        if (address >> 31 == 0 && _recent[0].Mask != PageMasks[0]
+            && _recent[0].Entry != null && _recent[0].Entry->Protection == 3
+            && _recent[0].Entry->Dirty
+            && (_recent[0].Entry->Shared
+                || _recent[0].Entry->Asid == (_registers.PageTableEntryHigh & 0xFF)))
             _addressLookupTable[address >> 12] = physicalAddress & ~0xFFFu;
 #endif
         return physicalAddress;

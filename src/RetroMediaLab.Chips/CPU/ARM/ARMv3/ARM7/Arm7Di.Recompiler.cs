@@ -455,10 +455,33 @@ internal static unsafe partial class Arm7DiRecompiler
         }
     }
 
-    internal static nuint CompileEntry => (nuint)(delegate* unmanaged<void>)&CompileCallback;
+    private static System.Runtime.ExceptionServices.ExceptionDispatchInfo? _compileFailure;
+
+    internal static nuint CompileEntry => (nuint)(delegate* unmanaged<int>)&CompileCallback;
 
     [UnmanagedCallersOnly]
-    private static void CompileCallback() => Compile();
+    private static int CompileCallback()
+    {
+        uint index = (Arm7Di.Reg[(int)R15_ARM_NEXT].I & (AicaInterface.AramSizeMax - 1)) / 4;
+        try
+        {
+            Compile();
+            return 0;
+        }
+        catch (Exception error)
+        {
+            EntryPoints[index] = ArmCompileCode;
+            _compileFailure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error);
+            return 1;
+        }
+    }
+
+    internal static void RethrowCompileFailure()
+    {
+        var failure = _compileFailure;
+        _compileFailure = null;
+        failure?.Throw();
+    }
 
     internal static void Compile()
     {
@@ -625,6 +648,7 @@ internal static unsafe partial class Arm7Di
                 Reg[(int)CYCL_CNT].I += ArmCyclesPerSample;
                 fixed (nuint* entryPoints = Arm7DiRecompiler.EntryPoints)
                     Arm7DiRecompiler.ArmMainLoop((nint)RegisterAddress, (nint)entryPoints);
+                Arm7DiRecompiler.RethrowCompileFailure();
             }
             AicaInterface.TimeStep();
         }

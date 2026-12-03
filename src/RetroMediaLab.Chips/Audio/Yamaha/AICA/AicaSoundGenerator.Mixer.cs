@@ -30,6 +30,32 @@ internal static unsafe partial class AicaSoundGenerator
     private static readonly short[] CddaSector = new short[CddaSize];
     private static uint _cddaIndex = CddaSize;
 
+    internal static void InvalidateCddaSector() => _cddaIndex = CddaSize;
+
+    internal static void ReadCddaSample(out int left, out int right)
+    {
+        left = right = 0;
+        if (GdRomAudio.CddaNoInfo)
+        {
+            InvalidateCddaSector();
+            return;
+        }
+        if (!GdRomAudio.CddaPlaying)
+            return;
+        if (_cddaIndex >= CddaSize)
+        {
+            _cddaIndex = 0;
+            fixed (short* sector = CddaSector)
+                GdRomAudio.ReadCddaSector(sector);
+        }
+        if (!GdRomAudio.CddaPlaying)
+            return;
+        left = CddaSector[_cddaIndex++];
+        right = CddaSector[_cddaIndex++];
+        if (_cddaIndex == CddaSize)
+            GdRomAudio.CompleteCddaSector();
+    }
+
     internal static void Sample()
     {
         int mixLeft = 0;
@@ -39,21 +65,7 @@ internal static unsafe partial class AicaSoundGenerator
 
         Channel.StepAll(ref mixLeft, ref mixRight);
 
-        if (_cddaIndex >= CddaSize && GdRomAudio.CddaPlaying)
-        {
-            _cddaIndex = 0;
-            fixed (short* sector = CddaSector)
-                GdRomAudio.ReadCddaSector(sector);
-        }
-        int externalLeft = 0;
-        int externalRight = 0;
-        if (_cddaIndex < CddaSize && !GdRomAudio.CddaPaused)
-        {
-            externalLeft = CddaSector[_cddaIndex++];
-            externalRight = CddaSector[_cddaIndex++];
-            if (_cddaIndex == CddaSize)
-                GdRomAudio.CompleteCddaSector();
-        }
+        ReadCddaSample(out int externalLeft, out int externalRight);
 
         AicaDspOutputVolumeRegister* volume = AicaMemory.DspOutVolume;
         VolumePan(externalLeft, volume[16].EFSDL, volume[16].EFPAN, ref mixLeft, ref mixRight);

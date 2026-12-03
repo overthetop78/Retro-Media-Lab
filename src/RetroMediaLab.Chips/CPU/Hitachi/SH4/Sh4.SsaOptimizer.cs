@@ -229,7 +229,7 @@ internal sealed partial class Sh4SsaOptimizer
 
     private static bool HasScalarFpscrEffects(Sh4ShilOperation operation) =>
         operation is shop_fadd or shop_fsub or shop_fmul or shop_fdiv or shop_fsqrt
-            or shop_cvt_i2f_n or shop_cvt_i2f_z or shop_cvt_f2i_t;
+            or shop_cvt_i2f_n or shop_cvt_i2f_z or shop_cvt_f2i_t or shop_fseteq or shop_fsetgt;
 
     private unsafe void PropagateConstants()
     {
@@ -238,7 +238,7 @@ internal sealed partial class Sh4SsaOptimizer
             var opcode = _block.Opcodes[_operationIndex];
             var operation = opcode.Operation;
             // A constant numerical result still has instruction-specific floating-point status.
-            if (HasScalarFpscrEffects(operation))
+            if (opcode.HasFpscrEffects || HasScalarFpscrEffects(operation))
                 continue;
             if (operation is not (shop_setab or shop_setae or shop_setgt or shop_setge or shop_sub or shop_fsetgt
                 or shop_fseteq or shop_fdiv or shop_fsub or shop_fmac))
@@ -374,7 +374,7 @@ internal sealed partial class Sh4SsaOptimizer
             var opcode = _block.Opcodes[index];
             var operation = opcode.Operation;
             bool dead = false;
-            if ((operation is shop_ifb or shop_guard_sr) || HasScalarFpscrEffects(operation)
+            if (opcode.HasFpscrEffects || (operation is shop_ifb or shop_guard_sr) || HasScalarFpscrEffects(operation)
                 || (Driver.Mmu.Enabled && operation is shop_readm or shop_writem))
             {
                 Array.Fill(lastVersions, uint.MaxValue);
@@ -461,6 +461,8 @@ internal sealed partial class Sh4SsaOptimizer
     {
         foreach (var opcode in _block.Opcodes)
         {
+            if (opcode.HasFpscrEffects)
+                continue;
             var operation = opcode.Operation;
             if (opcode.Source2.IsImmediate || opcode.Source2.IsNull)
             {
@@ -531,7 +533,7 @@ internal sealed partial class Sh4SsaOptimizer
                     definition = i;
 
                 if (redefinition == -1 && (DefinesHigherVersion(opcode.Destination, alias)
-                    || DefinesHigherVersion(opcode.Destination2, alias) || opcode.Operation is shop_ifb or shop_guard_sr))
+                    || DefinesHigherVersion(opcode.Destination2, alias) || opcode.HasFpscrEffects || opcode.Operation is shop_ifb or shop_guard_sr))
                     redefinition = i;
 
                 var operand = UsesRegisterValue(opcode.Source1, value) ? opcode.Source1

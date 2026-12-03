@@ -258,7 +258,7 @@ internal static unsafe partial class GdRomInterface
 
         internal DriveState NextState;
         internal bool IsEmpty => _size == 0;
-        internal bool AtEnd => _index == WordCount;
+        internal bool AtEnd => _index >= WordCount || _index >= _data.Length;
         private uint WordCount => (_size + 1) / sizeof(ushort);
         internal uint Size => _size;
         internal uint RemainingBytes => _size - Math.Min(_size, _index * sizeof(ushort));
@@ -272,22 +272,31 @@ internal static unsafe partial class GdRomInterface
             _index = 0;
         }
 
-        internal ushort Read() => _data[_index++];
+        internal ushort Read() => AtEnd ? (ushort)0 : _data[_index++];
         internal ReadOnlySpan<ushort> Data => _data;
-        internal void Write(ushort value) => _data[_index++] = value;
+        internal void Write(ushort value)
+        {
+            if (!AtEnd)
+                _data[_index++] = value;
+        }
 
         internal Span<ushort> Fill(uint size)
         {
-            ResetSize(size);
-            return _data;
+            return ResetSize(size) ? _data.AsSpan(0, (int)WordCount) : Span<ushort>.Empty;
         }
 
-        internal void ResetSize(uint size)
+        internal bool ResetSize(uint size)
         {
+            if (size > Capacity)
+            {
+                Clear();
+                return false;
+            }
             _index = 0;
             _size = size;
             if ((size & 1) != 0)
                 _data[size / sizeof(ushort)] = 0;
+            return true;
         }
     }
 

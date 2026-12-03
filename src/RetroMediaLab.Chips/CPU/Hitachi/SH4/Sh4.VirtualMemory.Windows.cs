@@ -106,8 +106,26 @@ internal static unsafe partial class Sh4VirtualMemory
 
     private static void DestroyWindows()
     {
-        WindowsVirtualFree(_windowsBaseAllocation, 0, WindowsRelease);
-        WindowsCloseHandle(_windowsMemoryHandle);
+        try
+        {
+            ReleaseWindowsMappings();
+        }
+        finally
+        {
+            try
+            {
+                if (_windowsBaseAllocation != 0)
+                    WindowsVirtualFree(_windowsBaseAllocation, 0, WindowsRelease);
+            }
+            finally
+            {
+                _windowsBaseAllocation = 0;
+                _windowsRamBase = 0;
+                if (_windowsMemoryHandle != 0 && _windowsMemoryHandle != -1)
+                    WindowsCloseHandle(_windowsMemoryHandle);
+                _windowsMemoryHandle = -1;
+            }
+        }
     }
 
     private static void ResetMemoryWindows(nuint address, uint size)
@@ -121,7 +139,7 @@ internal static unsafe partial class Sh4VirtualMemory
         Sh4HostRuntime.Verify(pointer != 0, "p != nullptr");
     }
 
-    private static void CreateMappingsWindows(ReadOnlySpan<Mapping> mappings)
+    private static void ReleaseWindowsMappings()
     {
         foreach (nuint address in WindowsMappedRegions)
             WindowsUnmapViewOfFile(address);
@@ -129,6 +147,11 @@ internal static unsafe partial class Sh4VirtualMemory
         foreach (nuint address in WindowsUnmappedRegions)
             ReleaseWindowsRegion(address, 0);
         WindowsUnmappedRegions.Clear();
+    }
+
+    private static void CreateMappingsWindows(ReadOnlySpan<Mapping> mappings)
+    {
+        ReleaseWindowsMappings();
 
         for (int i = 0; i < mappings.Length; i++)
         {

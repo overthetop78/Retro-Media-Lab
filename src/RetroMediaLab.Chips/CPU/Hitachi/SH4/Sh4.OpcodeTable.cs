@@ -1235,7 +1235,7 @@ internal static unsafe partial class Sh4OpcodeTable
     }
 
     internal static bool IsFloatingCompare(uint opcode) => (opcode & 0xF00F) is 0xF004 or 0xF005;
-    internal static bool RequiresProtectedFallback(uint opcode) => IsFloatingCompare(opcode) || (opcode & 0xF00F) is >= 0xF000 and <= 0xF003 || (opcode & 0xF0FF) is 0xF02D or 0xF03D or 0xF06D || (opcode & Mask_nh3bit) is 0xF0AD or 0xF0BD;
+    internal static bool RequiresProtectedFallback(uint opcode) => IsFloatingCompare(opcode) || (opcode & 0xf0ff) == 0xf0ed || (opcode & 0xf3ff) == 0xf1fd || (opcode & 0xF00F) == 0xF00E || (opcode & 0xF00F) is >= 0xF000 and <= 0xF003 || (opcode & 0xF0FF) is 0xF02D or 0xF03D or 0xF06D or 0xF07D || (opcode & Mask_nh3bit) is 0xF0AD or 0xF0BD;
 
     internal static int ExecuteProtectedFallback(nint contextAddress, uint opcode, uint pc)
     {
@@ -1243,6 +1243,27 @@ internal static unsafe partial class Sh4OpcodeTable
         try
         {
             OpcodeDescriptors[opcode].InterpreterOpcode!(InterpreterForNativeEntry, context, opcode);
+            return 0;
+        }
+        catch (Sh4InstructionException exception)
+        {
+            if ((pc & 1) != 0)
+            {
+                exception.AdjustForDelaySlot();
+                pc--;
+            }
+            context.RaiseException(pc, exception.Event);
+            context.CycleCounter += 4;
+            return 1;
+        }
+    }
+
+    internal static int ExecuteProtectedStoreQueue(nint contextAddress, uint address, uint pc)
+    {
+        Sh4Context context = Sh4Context.FromNative(contextAddress);
+        try
+        {
+            context.WriteStoreQueue(address);
             return 0;
         }
         catch (Sh4InstructionException exception)

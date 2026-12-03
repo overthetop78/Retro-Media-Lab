@@ -809,6 +809,8 @@ internal static unsafe partial class Arm7DiRecompiler
             }
 
             Call(CompileEntry);
+            _emitter.Test(Rax, Rax, Dword);
+            int compileFailed = _emitter.ReserveJump(X64Condition.NotZero);
             int dispatchJump = _emitter.ReserveShortJump();
 
             int mainLoopOffset = _emitter.Position;
@@ -860,6 +862,7 @@ internal static unsafe partial class Arm7DiRecompiler
             _emitter.JumpShort(dispatchOffset);
 
             _emitter.PatchShortJump(exitJump, _emitter.Position);
+            _emitter.PatchJump(compileFailed, _emitter.Position);
             if (OperatingSystem.IsWindows())
                 _emitter.ReleaseStack(40);
             else

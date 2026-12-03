@@ -146,9 +146,7 @@ internal partial class Sh4Interpreter
         try
         {
             ushort opcode = ReadNextOpcode();
-            if (OpcodeTable[opcode].IsAlwaysIllegalInDelaySlot(opcode)
-                || (!Context.StatusRegister.MD && Sh4OpcodeDescriptor.IsPrivilegedOpcode(opcode)))
-                throw new Sh4InstructionException(Context.ProgramCounter - 2, Sh4ExceptionEvent.IllegalInstruction);
+            ValidateDelaySlotOpcode(opcode);
             ExecuteOpcode(opcode);
         }
         catch (Sh4InstructionException exception)
@@ -163,6 +161,13 @@ internal partial class Sh4Interpreter
         }
     }
 
+    private void ValidateDelaySlotOpcode(ushort opcode)
+    {
+        if (OpcodeTable[opcode].IsAlwaysIllegalInDelaySlot(opcode)
+            || (!Context.StatusRegister.MD && Sh4OpcodeDescriptor.IsPrivilegedOpcode(opcode)))
+            throw new Sh4InstructionException(Context.ProgramCounter - 2, Sh4ExceptionEvent.IllegalInstruction);
+    }
+
     internal bool ExecuteReturnFromExceptionDelaySlot()
     {
         try
@@ -170,12 +175,14 @@ internal partial class Sh4Interpreter
             ushort opcode = ReadNextOpcode();
             Context.StatusRegister.SetFull(Context.Ssr);
             bool interruptPending = Context.UpdateStatusRegister();
+            ValidateDelaySlotOpcode(opcode);
             ExecuteOpcode(opcode);
             return interruptPending;
         }
-        catch (Sh4InstructionException)
+        catch (Sh4InstructionException exception)
         {
-            throw new InvalidOperationException("Fatal: SH4 exception in RTE delay slot");
+            exception.AdjustForDelaySlot();
+            throw;
         }
         catch (Sh4DebuggerStopException)
         {

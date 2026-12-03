@@ -816,7 +816,9 @@ public sealed partial class DreamcastBootTests
     [Theory]
     [InlineData(0u, 0xA4000000u)]
     [InlineData(1u, 0xA5000000u)]
-    public void HollyChannel2DmaTransfersTextureBurstsAndCanResumeAfterAbort(uint mode, uint vram)
+    [InlineData(0u, 0xA4000000u, true)]
+    [InlineData(1u, 0xA5000000u, true)]
+    public void HollyChannel2DmaTransfersTextureBurstsAndCanResumeAfterAbort(uint mode, uint vram, bool concurrentManual = false)
     {
         const uint sar = 0xFFA00020;
         const uint count = 0xFFA00028;
@@ -851,6 +853,22 @@ public sealed partial class DreamcastBootTests
             // The first burst must still be pending immediately after start.
             Assert.Equal(1u, cpu.ReadMemory32(start));
             Assert.Equal(0u, cpu.ReadMemory32(vram));
+            if (concurrentManual)
+            {
+                cpu.WriteMemory32(0x0C002000, 0x12345678);
+                cpu.WriteMemory32(0xFFA00000, 0x0C002000);
+                cpu.WriteMemory32(0xFFA00004, 0x0C003000);
+                cpu.WriteMemory32(0xFFA00008, 1);
+                cpu.WriteMemory32(0xFFA0000C, 0x5431);
+                Assert.Equal(0x12345678u, cpu.ReadMemory32(0x0C003000));
+                Assert.Equal(0u, cpu.ReadMemory32(0xFFA00008));
+                Assert.Equal(2u, cpu.ReadMemory32(0xFFA0000C) & 2u);
+                Assert.Equal(source, cpu.ReadMemory32(sar));
+                Assert.Equal(2u, cpu.ReadMemory32(count));
+                Assert.Equal(64u, cpu.ReadMemory32(length));
+                Assert.Equal(1u, cpu.ReadMemory32(start));
+                Assert.Equal(0u, cpu.ReadMemory32(interrupts) & completion);
+            }
             cpu.ProgramCounter = 0xA0000004;
             core.RunFrame();
             Assert.Equal(source + 32, cpu.ReadMemory32(sar));
@@ -966,8 +984,13 @@ public sealed partial class DreamcastBootTests
         });
     }
 
-    [Fact]
-    public void GdRomAudioFeedsBothAicaInputsAndResumesAtTheNextSample()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void GdRomAudioFeedsBothAicaInputsAndResumesAtTheNextSample(int transition)
     {
         var owner = new object();
         var sectors = new List<int>();
@@ -978,11 +1001,13 @@ public sealed partial class DreamcastBootTests
             {
                 Assert.True(core.TryDequeueAudio(out var audio));
                 Assert.NotNull(audio);
-                Assert.Equal(new short[] { 1024, 2048, 0, 0, 3072, 4096 },
+                short nextLeft = transition == 0 ? (short)3072 : transition < 3 ? (short)1024 : (short)0;
+                short nextRight = transition == 0 ? (short)4096 : transition < 3 ? (short)2048 : (short)0;
+                Assert.Equal(new short[] { 1024, 2048, 0, 0, nextLeft, nextRight },
                     audio.InterleavedSamples.Span[..6].ToArray());
                 Assert.Equal((ushort)1024, firstLeft);
                 Assert.Equal((ushort)2048, firstRight);
-                Assert.Equal(new[] { 150 }, sectors);
+                Assert.Equal(transition is 1 or 2 ? new[] { 150, 150 } : new[] { 150 }, sectors);
             }, beforeFrame: () =>
             {
                 GdRomMedia.Mount(owner, [new(1, 2, 150, 151, true)], (_, _) => false, (frame, data) =>
@@ -1012,12 +1037,21 @@ public sealed partial class DreamcastBootTests
                 {
                     firstLeft = bus.ReadMemory16(0xA07045C0);
                     firstRight = bus.ReadMemory16(0xA07045C4);
-                    Send([0x21, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+                    Send([0x21, transition == 3 ? (byte)3 : (byte)4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
                     return 0;
                 });
                 int resume = bus.RegisterTimer(0, (_, _, _, _) =>
                 {
-                    Send([0x20, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+                    if (transition == 1)
+                        Send([0x20, 1, 0, 0, 150, 0, 0, 0, 0, 0, 151, 0]);
+                    else if (transition == 4)
+                        GdRomMedia.BeginDiscSwap();
+                    else if (transition != 3)
+                    {
+                        if (transition == 2)
+                            Send([0x21, 1, 0, 0, 150, 0, 0, 0, 0, 0, 0, 0]);
+                        Send([0x20, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+                    }
                     return 0;
                 });
                 bus.RequestTimer(pause, 7000);

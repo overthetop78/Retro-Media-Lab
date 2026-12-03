@@ -10,11 +10,13 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
     internal const int SaveVersion58 = 853;
     internal const int Channel2SaveVersion = 856;
 
-    private record struct Entry(Sh4SchedulerCallback? Callback, nint Argument, int Tag, int Start, int End);
+    private record struct Entry(Sh4SchedulerCallback? Callback, nint Argument, int Tag, int Start, int End, ulong Generation);
 
     private readonly List<Entry> _entries = [];
     private ulong _futureBase;
     private int _nextId = -1;
+    private int _tickDepth;
+    private ulong _registrationGeneration;
 
     private static uint Remaining(Entry entry, uint reference)
         => entry.End == -1 ? uint.MaxValue : unchecked((uint)entry.End - reference);
@@ -45,8 +47,8 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
     internal int Register(int tag, Sh4SchedulerCallback callback, nint argument = 0)
     {
-        var entry = new Entry(callback, argument, tag, -1, -1);
-        for (int id = 0; id < _entries.Count; id++)
+        var entry = new Entry(callback, argument, tag, -1, -1, ++_registrationGeneration);
+        for (int id = 0; _tickDepth == 0 && id < _entries.Count; id++)
         {
             if (_entries[id].Callback is null)
             {
@@ -65,15 +67,21 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
             return;
 
         Sh4HostRuntime.Verify(id < _entries.Count, "id < (int)sch_list.size()");
-        if (id == _entries.Count - 1)
-            _entries.RemoveAt(id);
-        else
         {
             ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[id];
             entry.Callback = null;
             entry.End = -1;
+            entry.Generation = ++_registrationGeneration;
         }
+        if (_tickDepth == 0)
+            TrimCancelledSuffix();
         RecomputeNext();
+    }
+
+    private void TrimCancelledSuffix()
+    {
+        while (_entries.Count != 0 && _entries[^1].Callback is null)
+            _entries.RemoveAt(_entries.Count - 1);
     }
 
     private uint Now32() => unchecked((uint)Now64());
@@ -109,25 +117,19 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
 
     internal bool IsScheduled(int id) => _entries[id].End != -1;
 
-    private int Elapsed(ref Entry entry)
-    {
-        if (entry.End == -1)
-            return -1;
-
-        int elapsed = unchecked((int)(Now32() - (uint)entry.Start));
-        entry.Start = unchecked((int)Now32());
-        return elapsed;
-    }
-
     private void HandleCallback(int id)
     {
-        ref Entry entry = ref CollectionsMarshal.AsSpan(_entries)[id];
+        // A callback may grow the List or cancel/re-register this slot.
+        // Keep only values, never a reference into its backing array, across it.
+        Entry entry = _entries[id];
         int interval = unchecked(entry.End - entry.Start);
-        int jitter = unchecked(Elapsed(ref entry) - interval);
-
+        uint now = Now32();
+        int jitter = unchecked((int)(now - (uint)entry.Start) - interval);
+        entry.Start = unchecked((int)now);
         entry.End = -1;
+        _entries[id] = entry;
         int next = entry.Callback!(entry.Tag, interval, jitter, entry.Argument);
-        if (next > 0)
+        if (next > 0 && _entries[id].Generation == entry.Generation && _entries[id].Callback is not null)
             Request(id, Math.Max(0, next - jitter));
     }
 
@@ -136,19 +138,27 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         if (context.SchedulerNext >= 0)
             return;
 
-        uint sliceStart = unchecked(Now32() - (uint)cycles);
-        if (_nextId != -1)
+        _tickDepth++;
+        try
         {
-            int entryCount = _entries.Count;
-            for (int id = 0; id < entryCount; id++)
+            uint sliceStart = unchecked(Now32() - (uint)cycles);
+            if (_nextId != -1)
             {
-                int remaining = unchecked((int)Remaining(_entries[id], sliceStart));
-                if (remaining >= 0 && remaining <= cycles)
-                    HandleCallback(id);
+                int entryCount = _entries.Count;
+                for (int id = 0; id < entryCount; id++)
+                {
+                    int remaining = unchecked((int)Remaining(_entries[id], sliceStart));
+                    if (remaining >= 0 && remaining <= cycles)
+                        HandleCallback(id);
+                }
             }
         }
-
-        RecomputeNext();
+        finally
+        {
+            if (--_tickDepth == 0)
+                TrimCancelledSuffix();
+            RecomputeNext();
+        }
     }
 
     internal void Reset(bool hard)

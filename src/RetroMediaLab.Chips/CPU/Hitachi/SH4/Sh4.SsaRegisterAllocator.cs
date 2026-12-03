@@ -45,6 +45,8 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
     internal void BeginOperation(Sh4ShilOpcode opcode, int index)
     {
         _operationIndex = index;
+        if (opcode.HasFpscrEffects)
+            FlushRegister(reg_fpscr, hard: true);
         if (opcode.Operation is shop_ifb or shop_guard_sr)
         {
             FlushAllRegisters(hard: true);
@@ -130,6 +132,19 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
         }
         BeginOperation(_block.Opcodes[index], index);
         _fastForwarding = false;
+    }
+
+    // Emitted only after a protected callback: it may have changed a destination
+    // and clobbered caller-saved host registers. Do not change allocation metadata.
+    internal void ReloadAfterProtectedCall()
+    {
+        foreach (var (register, allocation) in _allocations)
+        {
+            if (IsFloat(register))
+                PreloadFloat(register, allocation.HostRegister);
+            else
+                Preload(register, allocation.HostRegister);
+        }
     }
 
     internal bool IsAllocated(Sh4ShilParameter parameter)
@@ -296,7 +311,7 @@ internal abstract class Sh4SsaRegisterAllocator(Sh4Mmu mmu, bool allocateVectorP
         for (int i = _operationIndex + 1; i < _block.Opcodes.Count; i++)
         {
             var opcode = _block.Opcodes[i];
-            if ((opcode.Operation is shop_ifb or shop_guard_sr) || (mmu.Enabled && opcode.Operation is shop_readm or shop_writem or shop_pref))
+            if (opcode.HasFpscrEffects || (opcode.Operation is shop_ifb or shop_guard_sr) || (mmu.Enabled && opcode.Operation is shop_readm or shop_writem or shop_pref))
                 return true;
             if (opcode.Operation == shop_sync_sr && (register == reg_sr_status
                     || register is >= reg_r0 and <= reg_r7 or >= reg_r0_Bank and <= reg_r7_Bank))

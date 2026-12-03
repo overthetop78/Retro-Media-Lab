@@ -56,6 +56,16 @@ internal partial class Sh4Interpreter
         int bias = wide ? 1023 : 127;
         ulong left = wide ? ReadDoubleBits(context, GetN(opcode)) : context.FloatingBits(GetN(opcode));
         ulong right = wide ? ReadDoubleBits(context, GetM(opcode)) : context.FloatingBits(GetM(opcode));
+        if (wide && TryFastDoubleArithmetic(context, opcode, left, right, out ulong fastDouble))
+        {
+            WriteDoubleBits(context, GetN(opcode), fastDouble);
+            return;
+        }
+        if (!wide && TryFastSingleArithmetic(context, opcode, (uint)left, (uint)right, out uint fastResult))
+        {
+            context.FloatingBits(GetN(opcode)) = fastResult;
+            return;
+        }
         ulong result = (opcode & 15) == 2
             ? MultiplyFloatingBits(context, left, right, fractionBits, bias)
             : AddFloatingBits(context, left, right, fractionBits, bias, subtract: (opcode & 1) != 0);
@@ -63,6 +73,124 @@ internal partial class Sh4Interpreter
             WriteDoubleBits(context, GetN(opcode), result);
         else
             context.FloatingBits(GetN(opcode)) = (uint)result;
+    }
+
+    private static bool TryFastSingleArithmetic(Sh4Context context, uint opcode, uint leftBits, uint rightBits, out uint result)
+    {
+        result = 0;
+        if (context.Fpscr.RoundingMode != 0 || context.Fpscr.EnableOverflow
+            || context.Fpscr.EnableUnderflow || context.Fpscr.EnableInexact)
+            return false;
+        uint leftMagnitude = leftBits & 0x7FFFFFFF;
+        uint rightMagnitude = rightBits & 0x7FFFFFFF;
+        if (leftMagnitude >= 0x7F800000 || rightMagnitude >= 0x7F800000
+            || (leftMagnitude != 0 && leftMagnitude < 0x00800000)
+            || (rightMagnitude != 0 && rightMagnitude < 0x00800000))
+            return false;
+        int operation = (int)(opcode & 15);
+        if (operation == 3 && rightMagnitude == 0)
+            return false;
+        float left = BitConverter.UInt32BitsToSingle(leftBits);
+        float right = BitConverter.UInt32BitsToSingle(rightBits);
+        float value = operation switch
+        {
+            0 => left + right,
+            1 => left - right,
+            2 => left * right,
+            3 => left / right,
+            _ => throw new UnreachableException()
+        };
+        uint bits = BitConverter.SingleToUInt32Bits(value);
+        uint magnitude = bits & 0x7FFFFFFF;
+        bool exactZero = operation < 2
+            ? (operation == 0 ? (double)left + right : (double)left - right) == 0
+            : leftMagnitude == 0 || rightMagnitude == 0;
+        if (magnitude >= 0x7F800000 || (magnitude < 0x00800000
+            && !(magnitude == 0 && exactZero)))
+            return false;
+        bool inexact;
+        if (operation == 2)
+        {
+            // A binary32 product has at most 48 significant bits: binary64 is exact.
+            inexact = (double)left * right != value;
+        }
+        else if (operation == 3)
+        {
+            inexact = (double)value * right != left;
+        }
+        else
+        {
+            int distance = Math.Abs((int)(leftMagnitude >> 23) - (int)(rightMagnitude >> 23));
+            // Up to 29 exponent positions, the exact sum fits in binary64's 53 bits.
+            // Beyond that, a nonzero smaller operand necessarily makes binary32 inexact.
+            inexact = leftMagnitude != 0 && rightMagnitude != 0 && (distance > 29
+                || (operation == 0 ? (double)left + right : (double)left - right) != value);
+        }
+        PublishFpuCauses(context, inexact ? Sh4FpuCause.Inexact : Sh4FpuCause.None);
+        result = bits;
+        return true;
+    }
+
+    private static bool TryFastDoubleArithmetic(Sh4Context context, uint opcode, ulong leftBits, ulong rightBits, out ulong result)
+    {
+        result = 0;
+        if (context.Fpscr.RoundingMode != 0 || context.Fpscr.Dn || context.Fpscr.EnableOverflow
+            || context.Fpscr.EnableUnderflow || context.Fpscr.EnableInexact)
+            return false;
+        const ulong sign = 0x8000000000000000;
+        const ulong minimum = 0x0010000000000000;
+        const ulong infinity = 0x7FF0000000000000;
+        ulong a = leftBits & ~sign;
+        ulong b = rightBits & ~sign;
+        if (a >= infinity || b >= infinity || (a != 0 && a < minimum) || (b != 0 && b < minimum))
+            return false;
+        int operation = (int)(opcode & 15);
+        if (operation == 3 && b == 0)
+            return false;
+        double left = BitConverter.UInt64BitsToDouble(leftBits);
+        double right = BitConverter.UInt64BitsToDouble(rightBits);
+        double value = operation switch
+        {
+            0 => left + right,
+            1 => left - right,
+            2 => left * right,
+            3 => left / right,
+            _ => throw new UnreachableException()
+        };
+        ulong bits = BitConverter.DoubleToUInt64Bits(value);
+        ulong magnitude = bits & ~sign;
+        if (magnitude >= infinity || (magnitude < minimum
+            && !(magnitude == 0 && (operation < 2 || a == 0 || b == 0))))
+            return false;
+        bool inexact = false;
+        if (operation < 2)
+        {
+            // Error-free TwoSum under nearest rounding and gradual underflow.
+            double effectiveRight = operation == 0 ? right : -right;
+            double virtualRight = value - left;
+            double error = (left - (value - virtualRight)) + (effectiveRight - virtualRight);
+            inexact = error != 0;
+        }
+        else if (a != 0 && b != 0)
+        {
+            ulong leftSignificand = minimum | (a & (minimum - 1));
+            ulong rightSignificand = minimum | (b & (minimum - 1));
+            ulong resultSignificand = minimum | (magnitude & (minimum - 1));
+            int leftExponent = (int)(a >> 52);
+            int rightExponent = (int)(b >> 52);
+            int resultExponent = (int)(magnitude >> 52);
+            int shift = operation == 2 ? resultExponent - leftExponent - rightExponent + 1075
+                : leftExponent - rightExponent - resultExponent + 1075;
+            // The shifted 53-bit significand must remain representable in UInt128.
+            if ((uint)shift > 75)
+                return false;
+            inexact = operation == 2
+                ? (UInt128)leftSignificand * rightSignificand != (UInt128)resultSignificand << shift
+                : (UInt128)resultSignificand * rightSignificand != (UInt128)leftSignificand << shift;
+        }
+        PublishFpuCauses(context, inexact ? Sh4FpuCause.Inexact : Sh4FpuCause.None);
+        result = bits;
+        return true;
     }
 
     private static ulong AddFloatingBits(Sh4Context context, ulong left, ulong right, int fractionBits, int bias, bool subtract)
@@ -160,6 +288,26 @@ internal partial class Sh4Interpreter
             return sign | (a == infinity || b == infinity ? infinity : 0);
         }
 
+        if (fractionBits == 23)
+        {
+            ulong product32 = (hidden | (a & (hidden - 1))) * (hidden | (b & (hidden - 1)));
+            int extra32 = (int)(product32 >> 47);
+            int exponent32 = (int)(a >> 23) + (int)(b >> 23) - 254 + extra32;
+            int shift32 = 23 + extra32 + Math.Max(0, -126 - exponent32);
+            ulong significand32 = 0;
+            bool inexact32 = true;
+            if (shift32 < 64)
+            {
+                significand32 = product32 >> shift32;
+                ulong half32 = 1ul << (shift32 - 1);
+                ulong remainder32 = product32 & ((half32 - 1) | half32);
+                inexact32 = remainder32 != 0;
+                if (context.Fpscr.RoundingMode == 0
+                    && (remainder32 > half32 || (remainder32 == half32 && (significand32 & 1) != 0)))
+                    significand32++;
+            }
+            return FinishRoundedArithmetic(context, sign, 23, 127, exponent32, significand32, inexact32);
+        }
         UInt128 product = (UInt128)(hidden | (a & (hidden - 1))) * (hidden | (b & (hidden - 1)));
         int extra = (int)(product >> (2 * fractionBits + 1));
         int exponent = (int)(a >> fractionBits) + (int)(b >> fractionBits) - 2 * bias + extra;
@@ -185,6 +333,16 @@ internal partial class Sh4Interpreter
         int m = GetM(opcode);
         ulong numerator = wide ? ReadDoubleBits(context, n) : context.FloatingBits(n);
         ulong divisor = wide ? ReadDoubleBits(context, m) : context.FloatingBits(m);
+        if (wide && TryFastDoubleArithmetic(context, opcode, numerator, divisor, out ulong fastDouble))
+        {
+            WriteDoubleBits(context, n, fastDouble);
+            return;
+        }
+        if (!wide && TryFastSingleArithmetic(context, opcode, (uint)numerator, (uint)divisor, out uint fastResult))
+        {
+            context.FloatingBits(n) = fastResult;
+            return;
+        }
         int fractionBits = wide ? 52 : 23;
         if (!TrySpecialDivision(context, numerator, divisor, fractionBits,
             wide ? 0x7ff0000000000000ul : 0x7f800000u, out ulong quotient))
@@ -222,10 +380,17 @@ internal partial class Sh4Interpreter
         }
         else
         {
-            var (q, r) = UInt128.DivRem((UInt128)numerator << shift, divisor);
-            significand = (ulong)q;
-            ulong twiceRemainder = (ulong)r * 2;
-            inexact = r != 0;
+            ulong remainder;
+            if (fractionBits == 23)
+                (significand, remainder) = ulong.DivRem(numerator << shift, divisor);
+            else
+            {
+                var (q, r) = UInt128.DivRem((UInt128)numerator << shift, divisor);
+                significand = (ulong)q;
+                remainder = (ulong)r;
+            }
+            ulong twiceRemainder = remainder * 2;
+            inexact = remainder != 0;
             if (nearest && (twiceRemainder > divisor || (twiceRemainder == divisor && (significand & 1) != 0)))
                 significand++;
         }
@@ -571,14 +736,44 @@ internal partial class Sh4Interpreter
 
     internal partial void Execute_i1111_nnnn_0111_1101(Sh4Context context, uint opcode)
     {
+        if (context.Fpscr.Pr)
+            Execute_iNotImplemented(context, opcode);
         int n = GetN(opcode);
-        if (!context.Fpscr.Pr)
+        uint bits = context.FloatingBits(n);
+        uint magnitude = bits & 0x7fffffffu;
+        uint result;
+        Sh4FpuCause cause;
+        if (magnitude > 0x7f800000u)
         {
-            context.FloatingRegister(n) = 1f / MathF.Sqrt(context.FloatingRegister(n));
-            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
+            result = 0x7fbfffffu;
+            cause = (bits & 0x00400000u) != 0 ? Sh4FpuCause.Invalid : Sh4FpuCause.None;
+        }
+        else if (magnitude == 0 || (context.Fpscr.Dn && magnitude < 0x00800000u))
+        {
+            result = (bits & 0x80000000u) | 0x7f800000u;
+            cause = Sh4FpuCause.DivideByZero;
+        }
+        else if ((bits & 0x80000000u) != 0)
+        {
+            result = 0x7fbfffffu;
+            cause = Sh4FpuCause.Invalid;
+        }
+        else if (magnitude < 0x00800000u)
+        {
+            result = bits;
+            cause = Sh4FpuCause.Error;
+        }
+        else if (magnitude == 0x7f800000u)
+        {
+            result = 0;
+            cause = Sh4FpuCause.None;
         }
         else
-            Unimplemented("FSRRA : Double precision mode");
+        {
+            result = BitConverter.SingleToUInt32Bits(1f / MathF.Sqrt(BitConverter.UInt32BitsToSingle(bits)));
+            cause = Sh4FpuCause.Inexact;
+        }
+        context.FloatingBits(n) = (uint)PublishFpuResult(context, result, cause);
     }
 
     internal partial void Execute_i1111_nnnn_1011_1101(Sh4Context context, uint opcode)
@@ -648,18 +843,83 @@ internal partial class Sh4Interpreter
     {
         int n = GetN(opcode) & 0xC;
         int m = (GetN(opcode) & 0x3) << 2;
-        if (!context.Fpscr.Pr)
-        {
-            double idp = (double)context.FloatingRegisters[n + 0] * context.FloatingRegisters[m + 0];
-            idp += (double)context.FloatingRegisters[n + 1] * context.FloatingRegisters[m + 1];
-            idp += (double)context.FloatingRegisters[n + 2] * context.FloatingRegisters[m + 2];
-            idp += (double)context.FloatingRegisters[n + 3] * context.FloatingRegisters[m + 3];
+        if (context.Fpscr.Pr)
+            Execute_iNotImplemented(context, opcode);
+        uint result = CalculateInnerProduct(context, context.FloatingRegisters.Slice(n, 4),
+            context.FloatingRegisters.Slice(m, 4), 1, out Sh4FpuCause causes);
+        PublishFpuCauses(context, causes,
+            context.Fpscr.EnableOverflow || context.Fpscr.EnableUnderflow || context.Fpscr.EnableInexact);
+        context.FloatingBits(n + 3) = result;
+    }
 
-            context.FloatingRegisters[n + 3] = Sh4FloatingPoint.FixNaN((float)idp);
+    internal static uint CalculateInnerProduct(Sh4Context context, ReadOnlySpan<float> left,
+        ReadOnlySpan<float> right, int stride, out Sh4FpuCause causes)
+    {
+        Span<double> products = stackalloc double[4];
+        bool invalid = false, nan = false, positiveInfinity = false, negativeInfinity = false;
+        for (int i = 0; i < 4; i++)
+        {
+            uint a = BitConverter.SingleToUInt32Bits(left[i]);
+            uint b = BitConverter.SingleToUInt32Bits(right[i * stride]);
+            uint x = a & 0x7fffffffu, y = b & 0x7fffffffu;
+            if (context.Fpscr.Dn)
+            {
+                if (x < 0x00800000) { a &= 0x80000000; x = 0; }
+                if (y < 0x00800000) { b &= 0x80000000; y = 0; }
+            }
+            invalid |= (x > 0x7f800000 && (x & 0x00400000) != 0)
+                || (y > 0x7f800000 && (y & 0x00400000) != 0)
+                || (x == 0 && y == 0x7f800000) || (y == 0 && x == 0x7f800000);
+            nan |= x > 0x7f800000 || y > 0x7f800000;
+            products[i] = 0;
+            if (x > 0x7f800000 || y > 0x7f800000)
+                continue;
+            if (x == 0x7f800000 || y == 0x7f800000)
+            {
+                if (((a ^ b) & 0x80000000) == 0) positiveInfinity = true;
+                else negativeInfinity = true;
+            }
+            else
+                products[i] = (double)BitConverter.UInt32BitsToSingle(a) * BitConverter.UInt32BitsToSingle(b);
         }
-        else {
-            Unimplemented("FIPR with FPSCR.PR=1");
+        causes = Sh4FpuCause.None;
+        if (invalid)
+        {
+            causes = Sh4FpuCause.Invalid;
+            return 0x7fbfffff;
         }
+        if (nan)
+            return 0x7fbfffff;
+        if (positiveInfinity && negativeInfinity)
+        {
+            causes = Sh4FpuCause.Invalid;
+            return 0x7fbfffff;
+        }
+        if (positiveInfinity || negativeInfinity)
+            return negativeInfinity ? 0xff800000u : 0x7f800000u;
+
+        // Preserve the port's established finite calculation and addition order.
+        // Renesas specifies I for this approximate vector operation even when the
+        // numerical result happens to be exactly representable.
+        double sum = products[0] + products[1];
+        sum += products[2];
+        sum += products[3];
+        uint bits = BitConverter.SingleToUInt32Bits((float)sum);
+        uint magnitude = bits & 0x7fffffffu;
+        causes = Sh4FpuCause.Inexact;
+        if (magnitude == 0x7f800000 || Math.Abs(sum) >= 3.4028236692093846E38)
+        {
+            causes |= Sh4FpuCause.Overflow;
+            if (context.Fpscr.RoundingMode == 1)
+                bits = (bits & 0x80000000u) | 0x7f7fffff;
+        }
+        else if (magnitude < 0x00800000)
+        {
+            causes |= Sh4FpuCause.Underflow;
+            if (context.Fpscr.Dn)
+                bits &= 0x80000000u;
+        }
+        return bits;
     }
 
     internal partial void Execute_i1111_nnnn_1000_1101(Sh4Context context, uint opcode)
@@ -809,57 +1069,99 @@ internal partial class Sh4Interpreter
 
     internal partial void Execute_i1111_nnnn_mmmm_1110(Sh4Context context, uint opcode)
     {
-        if (!context.Fpscr.Pr)
-        {
-            int n = GetN(opcode);
-            int m = GetM(opcode);
+        if (context.Fpscr.Pr)
+            Execute_iNotImplemented(context, opcode);
+        int n = GetN(opcode);
+        context.FloatingBits(n) = FusedMultiplyAddBits(context, context.FloatingBits(0),
+            context.FloatingBits(GetM(opcode)), context.FloatingBits(n));
+    }
 
-            context.FloatingRegister(n) = MathF.FusedMultiplyAdd(context.FloatingRegister(0), context.FloatingRegister(m), context.FloatingRegister(n));
-            context.FloatingRegister(n) = Sh4FloatingPoint.FixNaN(context.FloatingRegister(n));
-        }
-        else
+    private static uint FusedMultiplyAddBits(Sh4Context context, uint left, uint right, uint addend)
+    {
+        const uint hidden = 0x00800000, infinity = 0x7f800000, signBit = 0x80000000;
+        uint a = left & ~signBit, b = right & ~signBit, c = addend & ~signBit;
+        uint productSign = (left ^ right) & signBit;
+        bool signaling = (a > infinity && (a & 0x00400000) != 0)
+            || (b > infinity && (b & 0x00400000) != 0) || (c > infinity && (c & 0x00400000) != 0);
+        if (signaling)
+            return (uint)PublishFpuResult(context, 0x7fbfffff, Sh4FpuCause.Invalid);
+        if (a > infinity || b > infinity)
+            return (uint)PublishFpuResult(context, 0x7fbfffff, Sh4FpuCause.None);
+        if (context.Fpscr.Dn)
         {
-            Unimplemented("fmac <DREG_0>,<DREG_M>,<DREG_N>");
+            if (a < hidden) a = 0;
+            if (b < hidden) b = 0;
+            if (c < hidden) c = 0;
         }
+        if ((a == 0 && b == infinity) || (b == 0 && a == infinity))
+            return (uint)PublishFpuResult(context, 0x7fbfffff, Sh4FpuCause.Invalid);
+        if ((a != 0 && a < hidden) || (b != 0 && b < hidden) || (c != 0 && c < hidden))
+            PublishFpuCauses(context, Sh4FpuCause.Error);
+        if (c > infinity)
+            return (uint)PublishFpuResult(context, 0x7fbfffff, Sh4FpuCause.None);
+        if (a == infinity || b == infinity)
+        {
+            if (c == infinity && productSign != (addend & signBit))
+                return (uint)PublishFpuResult(context, 0x7fbfffff, Sh4FpuCause.Invalid);
+            return (uint)PublishFpuResult(context, productSign | infinity, Sh4FpuCause.None);
+        }
+        if (c == infinity)
+            return (uint)PublishFpuResult(context, addend, Sh4FpuCause.None);
+        if (a == 0 || b == 0)
+        {
+            uint result = c == 0 ? productSign & addend : (addend & signBit) | c;
+            return (uint)PublishFpuResult(context, result, Sh4FpuCause.None);
+        }
+
+        // A binary32 product has at most 48 significant bits. Keep its full
+        // precision, plus guard/round/sticky, until the single final rounding.
+        ulong product = (ulong)(hidden | (a & (hidden - 1))) * (hidden | (b & (hidden - 1)));
+        int productTop = System.Numerics.BitOperations.Log2(product);
+        int exponent = (int)(a >> 23) + (int)(b >> 23) - 254 + productTop - 46;
+        ulong larger = product << (50 - productTop);
+        ulong smaller = c == 0 ? 0 : (ulong)(hidden | (c & (hidden - 1))) << 27;
+        int smallExponent = c == 0 ? exponent : (int)(c >> 23) - 127;
+        uint sign = productSign;
+        if (smallExponent > exponent || (smallExponent == exponent && smaller > larger))
+        {
+            (larger, smaller) = (smaller, larger);
+            (exponent, smallExponent) = (smallExponent, exponent);
+            sign = addend & signBit;
+        }
+        smaller = ShiftRightWithSticky(smaller, exponent - smallExponent);
+        ulong sum = productSign == (addend & signBit) ? larger + smaller : larger - smaller;
+        if (sum == 0)
+            return (uint)FinishRoundedArithmetic(context, 0, 23, 127, exponent, 0, false);
+        int top = System.Numerics.BitOperations.Log2(sum);
+        exponent += top - 50;
+        ulong rounded = top > 26 ? ShiftRightWithSticky(sum, top - 26) : sum << (26 - top);
+        if (exponent < -126)
+            rounded = ShiftRightWithSticky(rounded, -126 - exponent);
+        ulong significand = rounded >> 3;
+        ulong remainder = rounded & 7;
+        if (context.Fpscr.RoundingMode == 0 && (remainder > 4 || (remainder == 4 && (significand & 1) != 0)))
+            significand++;
+        return (uint)FinishRoundedArithmetic(context, sign, 23, 127, exponent, significand, remainder != 0);
     }
 
     internal partial void Execute_i1111_nn01_1111_1101(Sh4Context context, uint opcode)
     {
-
+        if (context.Fpscr.Pr)
+            Execute_iNotImplemented(context, opcode);
         int n = GetN(opcode) & 0xC;
-
-        if (!context.Fpscr.Pr)
+        Span<uint> results = stackalloc uint[4];
+        Sh4FpuCause causes = Sh4FpuCause.None;
+        for (int row = 0; row < 4; row++)
         {
-            double v1 = (double)context.ExtendedFloatingRegisters[0]  * context.FloatingRegisters[n + 0] +
-                        (double)context.ExtendedFloatingRegisters[4]  * context.FloatingRegisters[n + 1] +
-                        (double)context.ExtendedFloatingRegisters[8]  * context.FloatingRegisters[n + 2] +
-                        (double)context.ExtendedFloatingRegisters[12] * context.FloatingRegisters[n + 3];
-
-            double v2 = (double)context.ExtendedFloatingRegisters[1]  * context.FloatingRegisters[n + 0] +
-                        (double)context.ExtendedFloatingRegisters[5]  * context.FloatingRegisters[n + 1] +
-                        (double)context.ExtendedFloatingRegisters[9]  * context.FloatingRegisters[n + 2] +
-                        (double)context.ExtendedFloatingRegisters[13] * context.FloatingRegisters[n + 3];
-
-            double v3 = (double)context.ExtendedFloatingRegisters[2]  * context.FloatingRegisters[n + 0] +
-                        (double)context.ExtendedFloatingRegisters[6]  * context.FloatingRegisters[n + 1] +
-                        (double)context.ExtendedFloatingRegisters[10] * context.FloatingRegisters[n + 2] +
-                        (double)context.ExtendedFloatingRegisters[14] * context.FloatingRegisters[n + 3];
-
-            double v4 = (double)context.ExtendedFloatingRegisters[3]  * context.FloatingRegisters[n + 0] +
-                        (double)context.ExtendedFloatingRegisters[7]  * context.FloatingRegisters[n + 1] +
-                        (double)context.ExtendedFloatingRegisters[11] * context.FloatingRegisters[n + 2] +
-                        (double)context.ExtendedFloatingRegisters[15] * context.FloatingRegisters[n + 3];
-
-            context.FloatingRegisters[n + 0] = Sh4FloatingPoint.FixNaN((float)v1);
-            context.FloatingRegisters[n + 1] = Sh4FloatingPoint.FixNaN((float)v2);
-            context.FloatingRegisters[n + 2] = Sh4FloatingPoint.FixNaN((float)v3);
-            context.FloatingRegisters[n + 3] = Sh4FloatingPoint.FixNaN((float)v4);
+            results[row] = CalculateInnerProduct(context, context.FloatingRegisters.Slice(n, 4),
+                context.ExtendedFloatingRegisters[row..], 4, out Sh4FpuCause rowCauses);
+            causes |= rowCauses;
         }
-        else {
-            Unimplemented("FTRV with FPSCR.PR=1");
-        }
+        PublishFpuCauses(context, causes, context.Fpscr.EnableInvalidOperation || context.Fpscr.EnableOverflow
+            || context.Fpscr.EnableUnderflow || context.Fpscr.EnableInexact);
+        for (int row = 0; row < 4; row++)
+            context.FloatingBits(n + row) = results[row];
     }
-
     private static void Unimplemented(string operation) =>
         Trace.TraceWarning($"Unimplemented SH4 FPU op: {operation}");
 }

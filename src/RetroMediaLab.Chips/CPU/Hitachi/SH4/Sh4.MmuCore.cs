@@ -182,9 +182,6 @@ internal sealed partial class Sh4Mmu
 
     internal Sh4MmuError TranslateStoreQueue(uint address, Sh4MmuAccess access, out uint physicalAddress)
     {
-        if (FastMmu)
-            return TranslateStoreQueueFast(address, out physicalAddress);
-
         physicalAddress = 0;
         uint control = _registers.MmuControl;
         if ((address & 3) != 0 || ((control & 0x200) != 0 && !KernelMode))
@@ -218,7 +215,7 @@ internal sealed partial class Sh4Mmu
     private Sh4MmuError TranslateData(uint address, Sh4MmuAccess access, out uint physicalAddress)
     {
         if (FastMmu)
-            return TranslateDataFast(address, out physicalAddress);
+            return TranslateDataFast(address, access, out physicalAddress);
 
         physicalAddress = address;
         if (access == Sh4MmuAccess.DataWrite && (address & 0xFC000000) == 0xE0000000)
@@ -243,20 +240,24 @@ internal sealed partial class Sh4Mmu
 #if TRACE_WINCE_SYSCALLS
         TraceResolvedWindowsCeString(address);
 #endif
-        uint mode = entry.Protection >> 1;
-        if (mode == 0 && !KernelMode)
-            return Sh4MmuError.Protected;
-
-        if (access == Sh4MmuAccess.DataWrite)
-        {
-            if ((entry.Protection & 1) == 0)
-                return Sh4MmuError.Protected;
-            else if (!entry.Dirty)
-                return Sh4MmuError.FirstWrite;
-        }
+        Sh4MmuError protection = CheckDataProtection(entry, access);
+        if (protection != Sh4MmuError.None)
+            return protection;
         if ((physicalAddress & 0x1C000000) == 0x1C000000)
             physicalAddress |= 0xF0000000;
         return Sh4MmuError.None;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private Sh4MmuError CheckDataProtection(in Sh4TlbEntry entry, Sh4MmuAccess access)
+    {
+        if ((entry.Protection >> 1) == 0 && !KernelMode)
+            return Sh4MmuError.Protected;
+        if (access != Sh4MmuAccess.DataWrite)
+            return Sh4MmuError.None;
+        if ((entry.Protection & 1) == 0)
+            return Sh4MmuError.Protected;
+        return entry.Dirty ? Sh4MmuError.None : Sh4MmuError.FirstWrite;
     }
 
     private Sh4MmuError TranslateInstructionAccurate(uint address, out uint physicalAddress)
@@ -396,15 +397,15 @@ internal sealed partial class Sh4Mmu
 
     internal void FlushTable()
     {
+        foreach (ref Sh4TlbEntry entry in _instructionTlb.AsSpan())
+            entry.Data &= ~0x100u;
+        foreach (ref Sh4TlbEntry entry in _unifiedTlb.AsSpan())
+            entry.Data &= ~0x100u;
         if (FastMmu)
         {
             FlushTableFast();
             return;
         }
-        foreach (ref Sh4TlbEntry entry in _instructionTlb.AsSpan())
-            entry.Data &= ~0x100u;
-        foreach (ref Sh4TlbEntry entry in _unifiedTlb.AsSpan())
-            entry.Data &= ~0x100u;
     }
 
     internal T ReadMemory<T>(uint address) where T : unmanaged
@@ -453,6 +454,11 @@ internal sealed partial class Sh4Mmu
         WriteEntries(writer, _instructionTlb);
         foreach (uint mapping in _storeQueueRemap)
             writer.Write(mapping);
+        ulong provenance = 0;
+        for (int index = 0; index < _windowsCeUnified.Length; index++)
+            if (_windowsCeUnified[index])
+                provenance |= 1UL << index;
+        writer.Write(provenance);
     }
 
     internal void Deserialize(BinaryReader reader, int version)
@@ -473,6 +479,14 @@ internal sealed partial class Sh4Mmu
         }
         if (FastMmu)
             FlushTableFast();
+        if (version >= 857)
+        {
+            ulong provenance = reader.ReadUInt64();
+            for (int index = 0; index < _windowsCeUnified.Length; index++)
+                _windowsCeUnified[index] = (provenance & (1UL << index)) != 0;
+        }
+        if (FastMmu)
+            RebuildFastCache();
     }
 
     private static void WriteEntries(BinaryWriter writer, ReadOnlySpan<Sh4TlbEntry> entries)

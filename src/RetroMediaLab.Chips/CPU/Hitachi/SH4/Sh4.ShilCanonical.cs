@@ -908,15 +908,6 @@ internal static unsafe class Sh4ShilCanonical
 
     private static float FixNaN(float value) => Sh4FloatingPoint.FixNaN(value);
 
-    private static float InnerProduct(float* left, float* right, int stride)
-    {
-        double product = (double)left[0] * right[0]
-                       + (double)left[1] * right[stride]
-                       + (double)left[2] * right[stride * 2]
-                       + (double)left[3] * right[stride * 3];
-        return FixNaN((float)product);
-    }
-
     internal static void FscaNative(float* destination, uint angle)
     {
         float radians = (angle & 0xFFFF) / (65536.0f / 2) * 3.14159265f;
@@ -1391,20 +1382,29 @@ internal static unsafe class Sh4ShilCanonical
     [UnmanagedCallersOnly]
     private static float Execute_fipr(float* left, float* right)
     {
-        return InnerProduct(left, right, 1);
+        Sh4Context context = Sh4Context.Active;
+        uint result = Sh4Interpreter.CalculateInnerProduct(context, new ReadOnlySpan<float>(left, 4),
+            new ReadOnlySpan<float>(right, 4), 1, out Sh4FpuCause causes);
+        // The native caller routes enabled exceptions to the protected path.
+        context.Fpscr.PublishCauses(causes);
+        return BitConverter.UInt32BitsToSingle(result);
     }
 
     [UnmanagedCallersOnly]
     private static void Execute_ftrv(float* destination, float* vector, float* matrix)
     {
-        float first = InnerProduct(vector, matrix, 4);
-        float second = InnerProduct(vector, matrix + 1, 4);
-        float third = InnerProduct(vector, matrix + 2, 4);
-        float fourth = InnerProduct(vector, matrix + 3, 4);
-        destination[0] = first;
-        destination[1] = second;
-        destination[2] = third;
-        destination[3] = fourth;
+        Sh4Context context = Sh4Context.Active;
+        Span<uint> results = stackalloc uint[4];
+        Sh4FpuCause causes = Sh4FpuCause.None;
+        for (int row = 0; row < 4; row++)
+        {
+            results[row] = Sh4Interpreter.CalculateInnerProduct(context, new ReadOnlySpan<float>(vector, 4),
+                new ReadOnlySpan<float>(matrix + row, 13), 4, out Sh4FpuCause rowCauses);
+            causes |= rowCauses;
+        }
+        context.Fpscr.PublishCauses(causes);
+        for (int row = 0; row < 4; row++)
+            ((uint*)destination)[row] = results[row];
     }
 
     [UnmanagedCallersOnly]

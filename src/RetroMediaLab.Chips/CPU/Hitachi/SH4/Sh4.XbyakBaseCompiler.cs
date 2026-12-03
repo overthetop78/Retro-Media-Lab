@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.Intrinsics.X86;
 using RetroMediaLab.Chips.Common.Compilation.X64;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -708,6 +709,207 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         return done;
     }
 
+    protected int GenerateTypedFloating(Sh4ShilOpcode operation)
+    {
+        bool fused = operation.Operation == shop_fmac;
+        if (fused && (!Fma.IsSupported || Sh4Configuration.RollbackEnabled))
+            return -1;
+        bool wide = operation.DoublePrecision;
+        bool compare = operation.Operation is shop_fseteq or shop_fsetgt;
+        bool toInteger = operation.Operation == shop_cvt_f2i_t;
+        bool fromInteger = operation.Operation is shop_cvt_i2f_n or shop_cvt_i2f_z;
+        bool squareRoot = operation.Operation == shop_fsqrt;
+        bool reciprocalRoot = operation.Operation == shop_fsrra;
+        X64Register cpu = ArchX64 ? R15 : Rcx;
+        if (!ArchX64)
+            Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
+        var exceptional = new List<int>();
+        if (!compare && !toInteger)
+        {
+            Emitter.TestMemoryImmediate((reciprocalRoot ? 1 : 7) << 7, cpu, (int)Sh4ContextLayout.Fpscr, Dword);
+            exceptional.Add(Emitter.ReserveJump(X64Condition.NotZero));
+        }
+        if (fromInteger)
+        {
+            Emitter.Move(MapRegister(operation.Source1), Rdx, Dword);
+            // Conversion is exact in double precision; single precision publishes I.
+            if (wide)
+            {
+                EmitSseRegister(0xf2, 0x2a, 0, (int)Rdx);
+                ClearFloatingCause();
+            }
+            else
+            {
+                Emitter.Move(Rdx, Rcx, Dword);
+                EmitScalarInstructionWithStatus(0xf3, 0x2a, (int)Rcx);
+            }
+        }
+        else
+        {
+            LoadTypedFloatingOperand(operation.Source1, 0);
+            GuardTypedFloatingOperand(0, wide, exceptional, allowZero: !reciprocalRoot);
+            if (!squareRoot && !reciprocalRoot && !toInteger)
+            {
+                LoadTypedFloatingOperand(operation.Source2, 1);
+                GuardTypedFloatingOperand(1, wide, exceptional, allowZero: operation.Operation != shop_fdiv);
+            }
+            if (fused)
+            {
+                LoadTypedFloatingOperand(operation.Source3, 2);
+                GuardTypedFloatingOperand(2, false, exceptional);
+            }
+            if (compare)
+            {
+                EmitSseRegister(wide ? (byte)0x66 : (byte)0, 0x2e, 0, 1);
+                Emitter.SetCondition(operation.Operation == shop_fsetgt ? X64Condition.Above : X64Condition.Zero, Rax);
+                Emitter.MoveExtend(Rax, MapRegister(operation.Destination), Byte, Dword, signed: false);
+                ClearFloatingCause();
+            }
+            else if (toInteger)
+            {
+                if (!ArchX64)
+                    Emitter.Push(Rax);
+                Emitter.StoreMxcsr(Rsp, 0);
+                EmitSseRegister(wide ? (byte)0xf2 : (byte)0xf3, 0x2c, (int)Rax, 0);
+                Emitter.LoadMxcsr(Rsp, 0);
+                if (!ArchX64)
+                    Emitter.Pop(Rdx);
+                Emitter.BinaryImmediate(X64Arithmetic.Compare, int.MinValue, Rax, Dword);
+                exceptional.Add(Emitter.ReserveJump(X64Condition.Zero));
+                Emitter.Move(Rax, MapRegister(operation.Destination), Dword);
+                ClearFloatingCause();
+            }
+            else
+            {
+                if (squareRoot || reciprocalRoot)
+                {
+                    // Sign is in the high word for PR=1.
+                    ReadTypedFloatingHighWord(0, wide);
+                    Emitter.Test(Rax, Rax, Dword);
+                    exceptional.Add(Emitter.ReserveJump(X64Condition.Sign));
+                }
+                if (reciprocalRoot)
+                {
+                    EmitSseRegister(0xf3, 0x51, 1, 0);
+                    Emitter.MoveImmediate(0x3f800000, Rax, Dword);
+                    MoveGeneralToFloat(0, Rax);
+                    EmitSseRegister(0xf3, 0x5e, 0, 1);
+                    ClearFloatingCause();
+                    X64Register statusBase = ArchX64 ? R15 : Rcx;
+                    Emitter.BinaryMemoryImmediate(X64Arithmetic.Or, (1 << 12) | (1 << 2), statusBase,
+                        (int)Sh4ContextLayout.Fpscr, Dword);
+                }
+                else if (fused)
+                    EmitScalarInstructionWithStatus(0xf3, 0, 0, fused: true);
+                else
+                    EmitScalarWithStatus(wide, squareRoot, operation.GuestOpcode);
+            }
+        }
+        if (!compare && !toInteger)
+            StoreTypedFloatingResult(operation.Destination);
+        int done = Emitter.ReserveJump();
+        foreach (int jump in exceptional)
+            Emitter.PatchJump(jump, Emitter.Position);
+        return done;
+    }
+
+    private void ClearFloatingCause()
+    {
+        X64Register cpu = ArchX64 ? R15 : Rcx;
+        if (!ArchX64)
+            Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
+        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, (int)Sh4ContextLayout.Fpscr, Dword);
+    }
+
+    private void LoadTypedFloatingOperand(Sh4ShilParameter source, int scratch)
+    {
+        if (Allocator.IsFloatAllocated(source))
+        {
+            MoveFloatRegister(scratch, MapXRegister(source, source.IsFloat64 ? 1 : 0));
+            if (source.IsFloat64)
+                EmitSseRegister(0x66, 0x62, scratch, MapXRegister(source, 0));
+        }
+        else
+        {
+            // The x86 allocator has no paired allocation. Preserve high-word-first layout.
+            Emitter.MoveImmediate((long)(Context.NativeAddress + source.GetRegisterOffset()), Rcx, ArchX64 ? Qword : Dword);
+            EmitSseMemory(0x10, scratch, Rcx, 0, source.IsFloat64 ? (byte)0xf2 : (byte)0xf3);
+            if (source.IsFloat64)
+            {
+                EmitSseRegister(0x66, 0x70, scratch, scratch);
+                Emitter.Append([0xb1]);
+            }
+        }
+    }
+
+    private void ReadTypedFloatingHighWord(int scratch, bool wide)
+    {
+        if (wide)
+        {
+            EmitSseRegister(0x66, 0x70, scratch, scratch);
+            Emitter.Append([0xb1]);
+        }
+        MoveFloatToGeneral(Rax, scratch);
+        if (wide)
+        {
+            EmitSseRegister(0x66, 0x70, scratch, scratch);
+            Emitter.Append([0xb1]);
+        }
+    }
+
+    private void GuardTypedFloatingOperand(int scratch, bool wide, List<int> exceptional, bool allowZero = true)
+    {
+        ReadTypedFloatingHighWord(scratch, wide);
+        int mask = wide ? 0x7ff00000 : 0x7f800000;
+        Emitter.BinaryImmediate(X64Arithmetic.And, mask, Rax, Dword);
+        int zero = -1;
+        if (allowZero)
+        {
+            int normal = Emitter.ReserveJump(X64Condition.NotZero);
+            ReadTypedFloatingHighWord(scratch, wide);
+            Emitter.BinaryImmediate(X64Arithmetic.And, int.MaxValue, Rax, Dword);
+            if (wide)
+            {
+                MoveFloatToGeneral(Rdx, scratch);
+                Emitter.Binary(X64Arithmetic.Or, Rdx, Rax, Dword);
+            }
+            exceptional.Add(Emitter.ReserveJump(X64Condition.NotZero));
+            zero = Emitter.ReserveJump();
+            Emitter.PatchJump(normal, Emitter.Position);
+        }
+        else
+            exceptional.Add(Emitter.ReserveJump(X64Condition.Zero));
+        Emitter.BinaryImmediate(X64Arithmetic.Compare, mask, Rax, Dword);
+        exceptional.Add(Emitter.ReserveJump(X64Condition.Zero));
+        if (zero >= 0)
+            Emitter.PatchJump(zero, Emitter.Position);
+    }
+
+    private void StoreTypedFloatingResult(Sh4ShilParameter destination)
+    {
+        if (Allocator.IsFloatAllocated(destination))
+        {
+            MoveFloatRegister(MapXRegister(destination, destination.IsFloat64 ? 1 : 0), 0);
+            if (destination.IsFloat64)
+            {
+                EmitSseRegister(0x66, 0x70, 0, 0);
+                Emitter.Append([0x55]);
+                MoveFloatRegister(MapXRegister(destination, 0), 0);
+            }
+        }
+        else
+        {
+            Emitter.MoveImmediate((long)(Context.NativeAddress + destination.GetRegisterOffset()), Rcx, ArchX64 ? Qword : Dword);
+            StoreFloat(0, Rcx, destination.IsFloat64 ? 4 : 0);
+            if (destination.IsFloat64)
+            {
+                EmitSseRegister(0x66, 0x70, 0, 0);
+                Emitter.Append([0x55]);
+                StoreFloat(0, Rcx, 0);
+            }
+        }
+    }
+
     protected int GenerateTruncateToInteger(uint opcode)
     {
         X64Register cpu = ArchX64 ? R15 : Rcx;
@@ -809,27 +1011,47 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         EmitScalarInstructionWithStatus(wide ? (byte)0xf2 : (byte)0xf3, instruction, squareRoot ? 0 : 1);
     }
 
-    private void EmitScalarInstructionWithStatus(byte prefix, byte instruction, int source)
+    private void EmitScalarInstructionWithStatus(byte prefix, byte instruction, int source, bool fused = false)
     {
-        // The x64 block prologue reserves at least eight bytes. No call uses this space here.
-        if (!ArchX64)
+        if (ArchX64 && OperatingSystem.IsWindows())
         {
-            Emitter.Push(Rax);
-            Emitter.Push(Rax);
+            // Windows x64 makes MXCSR[0:5] volatile. Preserve every control bit,
+            // clear only status before this operation and publish its own causes.
+            Emitter.StoreMxcsr(Rsp, 0);
+            Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~0x3f, Rsp, 0, Dword);
+            Emitter.LoadMxcsr(Rsp, 0);
+            if (fused)
+                Emitter.FusedMultiplyAdd231ScalarSingle(0, 1, 2);
+            else
+                EmitSseRegister(prefix, instruction, 0, source);
+            Emitter.StoreMxcsr(Rsp, 0);
+            Emitter.Load(Rsp, 0, Rdx, Dword);
         }
-        Emitter.StoreMxcsr(Rsp, 0);
-        Emitter.Load(Rsp, 0, Rax, Dword);
-        Emitter.BinaryImmediate(X64Arithmetic.And, ~0x3f, Rax, Dword);
-        Emitter.Store(Rax, Rsp, 4, Dword);
-        Emitter.LoadMxcsr(Rsp, 4);
-        EmitSseRegister(prefix, instruction, 0, source);
-        Emitter.StoreMxcsr(Rsp, 4);
-        Emitter.Load(Rsp, 4, Rdx, Dword);
-        Emitter.LoadMxcsr(Rsp, 0);
-        if (!ArchX64)
+        else
         {
-            Emitter.Pop(Rax);
-            Emitter.Pop(Rax);
+            // The x64 block prologue reserves at least eight bytes. No call uses this space here.
+            if (!ArchX64)
+            {
+                Emitter.Push(Rax);
+                Emitter.Push(Rax);
+            }
+            Emitter.StoreMxcsr(Rsp, 0);
+            Emitter.Load(Rsp, 0, Rax, Dword);
+            Emitter.BinaryImmediate(X64Arithmetic.And, ~0x3f, Rax, Dword);
+            Emitter.Store(Rax, Rsp, 4, Dword);
+            Emitter.LoadMxcsr(Rsp, 4);
+            if (fused)
+                Emitter.FusedMultiplyAdd231ScalarSingle(0, 1, 2);
+            else
+                EmitSseRegister(prefix, instruction, 0, source);
+            Emitter.StoreMxcsr(Rsp, 4);
+            Emitter.Load(Rsp, 4, Rdx, Dword);
+            Emitter.LoadMxcsr(Rsp, 0);
+            if (!ArchX64)
+            {
+                Emitter.Pop(Rax);
+                Emitter.Pop(Rax);
+            }
         }
 
         X64Register statusBase = ArchX64 ? R15 : Rcx;
@@ -861,10 +1083,10 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
     protected void LoadFloat(int target, X64Register address, int offset) => EmitSseMemory(0x10, target, address, offset);
     protected void StoreFloat(int source, X64Register address, int offset) => EmitSseMemory(0x11, source, address, offset);
 
-    private void EmitSseMemory(byte opcode, int xmm, X64Register address, int offset)
+    private void EmitSseMemory(byte opcode, int xmm, X64Register address, int offset, byte prefix = 0xf3)
     {
         int register = (int)address;
-        EmitSsePrefix(0xF3, xmm, register);
+        EmitSsePrefix(prefix, xmm, register);
         int rm = register & 7;
         int displacementMode = offset == 0 && rm != 5
             ? 0

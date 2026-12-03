@@ -1068,3 +1068,47 @@ Les compteurs correspondent exactement aux références respectives pour les VBl
 | Dynarec / dynarec / dynarec | 20,90 / 22,63 / 23,94 | 25,09 / 27,20 / 27,91 | 27,70 |
 
 Même sauvegarde, mêmes binaires, même surface WPF et mêmes fenêtres. Les empreintes PCM et les compteurs d’images, de cycles et de trames audio concordent pour chaque paire. Les journaux de répétition portent le préfixe controle-charge-reprise dans le dossier de journaux de Taxi 2. La charge externe du second passage n’a pas été mesurée.
+
+#### Audit FPU c8c483a24 — comparaison contrôlée
+
+Taxi 2 PAL, première mission, 50 Hz exigés ; Direct3D 11 WPF synchrone sans OIT, ARM7 dynarec, DSP désactivé. Même savestate, aucune entrée, sans limiteur hôte. Chauffe : 24 appels ; mesure : 96 appels en quatre fenêtres de 24. A reprend la FPU/SHIL/SSA de c8c483a24 en conservant les autres corrections du worktree ; B utilise les corrections FPU actuelles. Cache applicatif restauré avant chaque passage. Les empreintes et compteurs restent dans les journaux du jeu ; une divergence interdit d'attribuer l'écart à un gain à charge identique.
+
+| Build | SH-4 | Passage | FPS min / moyen / max | Images mesurées |
+| --- | --- | --- | ---: | ---: |
+| Debug | interpreter | A1 | 5.34 / 5.36 / 5.39 | 96 |
+| Debug | interpreter | B1 | 4.96 / 5.19 / 5.29 | 96 |
+| Debug | interpreter | B2 | 5.20 / 5.31 / 5.42 | 96 |
+| Debug | interpreter | A2 | 5.38 / 5.41 / 5.44 | 96 |
+| Debug | dynarec | A1 | 5.11 / 5.17 / 5.19 | 96 |
+| Debug | dynarec | B1 | 4.89 / 5.07 / 5.20 | 96 |
+| Debug | dynarec | B2 | 5.08 / 5.18 / 5.27 | 96 |
+| Debug | dynarec | A2 | 5.01 / 5.13 / 5.22 | 96 |
+| DebugOptimized | interpreter | A1 | 9.64 / 10.04 / 10.22 | 96 |
+| DebugOptimized | interpreter | B1 | 10.10 / 10.22 / 10.39 | 96 |
+| DebugOptimized | interpreter | B2 | 9.72 / 10.14 / 10.51 | 96 |
+| DebugOptimized | interpreter | A2 | 9.47 / 9.86 / 10.31 | 96 |
+| DebugOptimized | dynarec | A1 | 7.64 / 7.80 / 7.96 | 96 |
+| DebugOptimized | dynarec | B1 | 7.60 / 7.75 / 7.91 | 96 |
+| DebugOptimized | dynarec | B2 | 7.67 / 7.78 / 7.92 | 96 |
+| DebugOptimized | dynarec | A2 | 7.56 / 7.87 / 8.05 | 96 |
+| Release | interpreter | A1 | 29.50 / 31.00 / 32.03 | 96 |
+| Release | interpreter | B1 | 29.17 / 31.43 / 33.00 | 96 |
+| Release | interpreter | B2 | 29.72 / 30.88 / 33.59 | 96 |
+| Release | interpreter | A2 | 30.48 / 33.33 / 36.33 | 96 |
+| Release | dynarec | A1 | 86.94 / 88.67 / 91.24 | 96 |
+| Release | dynarec | B1 | 89.18 / 91.82 / 93.92 | 96 |
+| Release | dynarec | B2 | 84.72 / 89.94 / 93.51 | 96 |
+| Release | dynarec | A2 | 79.69 / 83.96 / 92.56 | 96 |
+
+Moyennes pondérées par la durée des deux passages de chaque variante :
+
+| Build | SH-4 | Avant A | Après B | Écart brut |
+| --- | --- | ---: | ---: | ---: |
+| Debug | interpreter | 5.39 | 5.25 | -2.58 % |
+| Debug | dynarec | 5.15 | 5.13 | -0.43 % |
+| DebugOptimized | interpreter | 9.95 | 10.18 | 2.3 % |
+| DebugOptimized | dynarec | 7.83 | 7.76 | -0.92 % |
+| Release | interpreter | 32.12 | 31.15 | -3.02 % |
+| Release | dynarec | 86.25 | 90.87 | 5.36 % |
+
+Chaque passage retrouve 96 appels, 96 VBlank, 96 images CPU, 384 000 064 cycles SH-4 et 84 480 trames audio. Les empreintes PCM et PNG concordent dans chaque groupe. Deux empreintes Chips distinctes sont présentes ; aucune autre différence d'identité n'a été relevée. Les fluctuations entre passages empêchent de conclure à un gain ou à une régression confirmés sur ce lot. Les captures sont dans artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/images et les journaux dans son dossier logs. La première tentative A/A involontaire a été invalidée et n'est pas conservée comme référence de performances.

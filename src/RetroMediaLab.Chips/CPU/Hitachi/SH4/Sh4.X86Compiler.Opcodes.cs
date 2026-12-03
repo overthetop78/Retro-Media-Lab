@@ -231,10 +231,13 @@ internal sealed unsafe partial class Sh4X86Compiler
 
 #if !SH4_STRICT_MODE
         Emitter.Move(Rcx, Rax, Dword);
+        Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)0xC0000000u), Rax, Dword);
+        int highRegion = Emitter.ReserveShortJump(X64Condition.NoCarry);
         Emitter.Shift(X64Shift.Right, 12, Rax, Dword);
         EmitMmuTableLoad(Context.Mmu.AddressLookupTablePointer);
         Emitter.Test(Rax, Rax, Dword);
         int inCache = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Emitter.PatchShortJump(highRegion, Emitter.Position);
 #endif
         Emitter.MoveImmediate(write, Rdx, Dword);
         EmitPushImmediate(GuestAddress(block, opcode, 2));
@@ -276,15 +279,45 @@ internal sealed unsafe partial class Sh4X86Compiler
         Sh4OpcodeTable.ExecuteProtectedFallback(contextAddress, opcode, pc);
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void WriteStoreQueueWithMmu(uint address, nint contextAddress, uint pc)
-    {
-        Sh4Context context = Sh4Context.FromNative(contextAddress);
-        try { ((delegate* unmanaged[Fastcall]<uint, nint, void>)context.StoreQueueWriter)(address, contextAddress); }
-        catch (Sh4InstructionException exception) { HandleSh4Exception(context, exception, pc); }
-    }
+    private static int WriteStoreQueueWithMmu(uint address, nint contextAddress, uint pc) =>
+        Sh4OpcodeTable.ExecuteProtectedStoreQueue(contextAddress, address, pc);
 
     private partial void GenerateOpcode(Sh4RuntimeBlockInfo block, bool optimise, Sh4ShilOpcode opcode)
     {
+        if (opcode.HasFpscrEffects)
+        {
+            int done;
+            if (opcode.Operation is shop_fipr or shop_ftrv)
+            {
+                Emitter.MoveImmediate((long)Context.NativeAddress, Rcx, Dword);
+                Emitter.TestMemoryImmediate(0xb80,
+                    Rcx, (int)Sh4ContextLayout.Fpscr, Dword);
+                int protectedPath = Emitter.ReserveJump(X64Condition.NotZero);
+                Sh4ShilCanonical.Compile(Sh4RecompilerDriver.Current.NativeBackend, opcode);
+                done = Emitter.ReserveJump();
+                Emitter.PatchJump(protectedPath, Emitter.Position);
+            }
+            else
+                done = GenerateTypedFloating(opcode);
+            StoreAbsoluteImmediate(Context.NativeAddress + Sh4ContextLayout.Pc,
+                block.VirtualAddress + (uint)opcode.GuestOffset + 2);
+            FreezeXmm();
+            EmitPushImmediate(GuestAddress(block, opcode, 1));
+            EmitPushImmediate(opcode.GuestOpcode);
+            EmitPushImmediate((uint)Context.NativeAddress);
+            CallAbsolute((nuint)(delegate* unmanaged[Cdecl]<nint, uint, uint, int>)&InterpreterFallback);
+            RegisterImmediate(X64Arithmetic.Add, 12, Rsp, Dword);
+            ThawXmm();
+            Emitter.Test(Rax, Rax, Dword);
+            int succeeded = ReserveShortJump(X64Condition.Zero);
+            MoveFromMemory(Rcx, PcAddress);
+            JumpAbsolute(_noUpdate);
+            Bind(succeeded);
+            Allocator.ReloadAfterProtectedCall();
+            if (done >= 0)
+                Emitter.PatchJump(done, Emitter.Position);
+            return;
+        }
         switch (opcode.Operation)
         {
             case shop_ifb:
@@ -535,7 +568,12 @@ internal sealed unsafe partial class Sh4X86Compiler
                 if (Context.Mmu.Enabled)
                 {
                     EmitPushImmediate(GuestAddress(block, opcode, 1));
-                    GenerateCall((nuint)(delegate* unmanaged[Fastcall]<uint, nint, uint, void>)&WriteStoreQueueWithMmu);
+                    GenerateCall((nuint)(delegate* unmanaged[Fastcall]<uint, nint, uint, int>)&WriteStoreQueueWithMmu);
+                    Emitter.Test(Rax, Rax, Dword);
+                    int succeeded = ReserveShortJump(X64Condition.Zero);
+                    MoveFromMemory(Rcx, PcAddress);
+                    JumpAbsolute(_noUpdate);
+                    Bind(succeeded);
                 }
                 else
                 {
@@ -647,6 +685,8 @@ internal sealed unsafe partial class Sh4X86Compiler
 
     private int GenerateScalarArithmetic(uint opcode)
     {
+        if ((opcode & 0xf0ff) is 0xf07d or 0xf0ed || (opcode & 0xf00f) == 0xf00e || (opcode & 0xf3ff) == 0xf1fd)
+            return -1;
         if ((opcode & 0xF0FF) == 0xF02D)
             return GenerateIntegerConversion(opcode);
         if ((opcode & 0xF0FF) == 0xF03D)
