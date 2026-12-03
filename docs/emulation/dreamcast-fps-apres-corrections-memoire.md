@@ -1413,3 +1413,32 @@ Debug, dynarec SH-4/ARM7, DSP désactivé, Direct3D 11 WPF synchrone sans OIT, �
 | 2-B | 25.30 / 35.50 / 47.43 | 2 / 2 / 655360 | 0.002 | 3.877 | 20.413 |
 | 3-B | 25.07 / 35.60 / 48.37 | 2 / 2 / 655360 | 0.003 | 3.413 | 23.760 |
 | 4-A | 25.50 / 35.62 / 48.14 | 2 / 2 / 655360 | 0.002 | 4.088 | 28.198 |
+
+### 7.5 — Séparation TA, premier relevé courant
+
+Skies of Arcadia, premier combat conservé, PAL 50 Hz, Debug, SH-4 et ARM7 dynarec, DSP désactivé, D3D11 WPF synchrone sans OIT. 300 appels de chauffe puis 600 mesurés.
+
+| Variante | FPS min / moyen / max | Images / VBlank | Cycles SH-4 | Trames audio par canal |
+| --- | --- | --- | --- | --- |
+| Demandes texture différées avant tri | 42,62 / 46,93 / 51,68 | 600 / 600 | 2 400 000 064 | 529 408 |
+
+État SHA256 DC4FE83EA8C62E57071471D994867CA35DB2578E892BC760FFF27138093FFDE3. PCM CC784BA979B2780BD9EF0DF7BE1E9B51BAE8032AFAD71EE1C1A319D46F128420. PNG BE68B019AD58CC83D61309ABDD65BDB1A83B34D5E0FB97ACAACAAF211CB5E8BD. Sources : artifacts/dreamcast-memory-validation/ta-skies-check/cadence.log et son dossier screenshots. Pas de comparaison causale avec les anciens chiffres du plan : identité de l’ancien état non établie, compteurs différents. La comparaison HEAD/courant prescrite reste à réaliser.
+
+Variante TA de HEAD, mêmes autres sources et même état/fenêtre : **37,05 / 41,90 / 47,49 FPS**. PNG, PCM, images/VBlank, cycles et audio strictement identiques au relevé courant ci-dessus. Sources : artifacts/dreamcast-memory-validation/ta-skies-baseline/cadence.log. Une seule paire, sans conclusion de gain.
+
+Relevé prescrit ta-skies-inherited : **36,45 / 40,20 / 42,33 FPS** ; mêmes PNG/PCM, compteurs vidéo, cycles et audio que HEAD sur l’état courant. Aucune conclusion de gain de performances.
+
+### 7.5 — Sonic Chaos 0, curseur TA par contexte
+
+Debug, D3D11 WPF synchrone sans OIT, SH-4/ARM7 dynarec, DSP désactivé ; même savestate, 300 appels de chauffe puis 600 mesurés.
+
+| Variante TA | FPS min / moyen / max | Images / VBlank | Cycles SH-4 | Trames audio par canal |
+| --- | --- | --- | --- | --- |
+| HEAD | 41,48 / 44,61 / 48,19 | 600 / 600 | 2 400 000 064 | 529 408 |
+| Courante, curseur par contexte | 41,65 / 46,08 / 49,25 | 600 / 600 | 2 400 000 064 | 529 408 |
+
+PNG commun B97EB94783363FD8891A523266FE451E36A3A489097779A8DA99EDBF743F41AF ; PCM commun A64F9D7CBA9EFE20082CC98A0AA44893148CBA778C3F6D24D293E9AC9707A8E6. Relevés ta-sonic-baseline et ta-sonic-current sous artifacts/dreamcast-memory-validation. Une seule paire, sans conclusion de gain ; les valeurs historiques du plan utilisent une autre identité d’état/protocole.
+
+7.5, champs TA par contexte, même Skies PAL : **42,03 / 45,95 / 51,77 FPS** ; PCM, PNG, 600 images/VBlank, 2 400 000 064 cycles et 529 408 trames audio par canal identiques à HEAD sur l’état disponible. Journal ta-skies-context/cadence.log.
+
+7.5, régions et file TA finales, même Skies PAL : **47,75 / 52,66 / 56,37 FPS**, 600 images/VBlank, 2 400 000 064 cycles, 529 408 trames audio par canal. PNG et PCM identiques à la variante TA de HEAD. Source : artifacts/dreamcast-memory-validation/ta-skies-final/cadence.log. Les passages uniques et leur variation ne permettent pas d’attribuer un gain chiffré.

@@ -1097,3 +1097,99 @@ Le montage de test a été corrigé pour utiliser le type TCW existant et fourni
 7.4, palettes : les deux cas PAL4/PAL8 modifient la RAM de palette par PvrRegisters.Write puis recalculent les empreintes. La palette sélectionnée devient périmée, celle de l'autre texture reste valide ; en PAL8, deux sélecteurs dont seuls les quatre bits bas diffèrent partagent correctement la même palette. Le comportement des textures de palette GPU est conservé sans créer de backend graphique ni exécuter de rendu. Tous les tableaux de couleurs, empreintes, registres et indicateurs empruntés sont restaurés.
 
 Validation finale 7.4 : 155 réussites, zéro échec, en Debug et DebugOptimized (plan-7.4-palette-Debug.log et plan-7.4-palette-DebugOptimized.log). Aucune nouvelle mesure FPS ni recherche de scène n'est effectuée pour ce point.
+
+## Point 21.1 — Petits mipmaps et Morton
+
+- [x] Appliquer les changements fournis ensemble.
+  - [x] Extraire le diff 21.1 dans artifacts/emulation-cadence/plan-21.1.patch, vérifier son application puis modifier uniquement PvrTextureConversion.cs, PvrTextureConversion.Contracts.cs et PvrTextureCache.cs selon ce diff ; supprimer le fichier patch temporaire après application.
+- [x] Vérifier les conversions et le positionnement.
+  - [x] Modifier tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs avec les cas PAL4/PAL8 bruts et VQ en 1², 2², 4², 8², 8×1024 et 1024×8 : marqueurs de nibbles, coins et dictionnaires 0/255, oracle TwiddleSlow, pixels et sentinelles ; vérifier séparément les adresses et valeurs des onze niveaux SetMipmap. Exécuter ces tests en Debug et DebugOptimized.
+  - [x] Créer temporairement tests/RetroMediaLab.Chips.Tests/SegaEmu/SmallMipGuard.Temporary.cs pour placer les entrées brutes de 1 ou 2 octets juste avant une page Windows inaccessible ; exécuter ce contrôle isolément dans les deux builds et écrire les journaux sous artifacts/emulation-cadence.
+  - [x] Supprimer SmallMipGuard.Temporary.cs après utilisation et reconstruire les DLL de tests dans les deux configurations afin de retirer ce contrôle temporaire utilisant les API Windows externes.
+
+21.1, contrôle demandé de fin de source : trois cas exécutés avec succès en Debug et DebugOptimized, PAL4 1×1 (1 octet), PAL4 2×2 (2 octets), PAL8 1×1 (1 octet), pour les sorties 16 et 32 bits. Chaque source finit immédiatement avant une page Windows PAGE_NOACCESS. Les pixels attendus sont contrôlés, les palettes empruntées restaurées et les deux pages libérées dans finally. SmallMipGuard.Temporary.cs a ensuite été supprimé ; les deux DLL de tests ont été reconstruites avec zéro erreur. Aucun autre test ni changement de production ajouté pendant ce contrôle.
+
+## Point 7.5 — Reprise dans l’ordre demandé
+
+- [x] Isoler la consommation TA avant la séparation des textures.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.Vertices.cs : extraire la boucle de consommation des paquets dans DecodeDreamcastPackets(TaContext), sans réinitialiser _taCommand entre les passes et sans changer le catch TaParserException ; construire Chips en Debug.
+
+7.5, première sous-tâche : boucle extraite sans changement des instructions consommées, de la continuité de _taCommand, du traitement TaParserException ou des appels texture. Compilation Chips Debug réussie : zéro erreur. La séparation effective des demandes texture appartient à la sous-tâche suivante et reste à réaliser.
+
+- [x] Séparer les demandes texture du décodage TA.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.Context.Contracts.cs pour porter les demandes ordonnées dans TaContext et leurs identifiants dans PolyParam ; modifier PowerVr2Ta.Vertices.cs pour enregistrer les demandes pendant le décodage puis les résoudre avant le tri de chaque passe ; construire le banc en Debug.
+
+7.5, deuxième sous-tâche : demandes TSP/TCW/zone enregistrées dans la liste réutilisable du contexte TA, résolues dans leur ordre avant les opérations de tri/fusion. Les identifiants sont portés par PolyParam pour préserver les copies existantes de strips et sprites. Le chemin de réception Naomi 2 conserve _fetchTextures et sa résolution propre. Aucun chevauchement de threads activé. Build Debug du banc réussi : zéro erreur, journal artifacts/emulation-cadence/plan-7.5-build-Debug.log. La comparaison visuelle prescrite suit ; elle n’est pas encore validée.
+
+- [x] Effectuer le relevé de séparation TA prescrit au 7.5.
+  - [x] Créer artifacts/dreamcast-memory-validation/ta-skies-check et y enregistrer le journal et les captures du banc existant : Skies PAL premier combat conservé, D3D11 WPF synchrone, dynarec Debug, 300 appels de chauffe puis 600 mesurés ; reporter les compteurs, le PCM et les empreintes des captures dans le suivi sans modifier le texte du plan.
+
+7.5, premier relevé courant demandé : Skies of Arcadia PAL, état interactive-reference-stage4.state (SHA256 DC4FE83EA8C62E57071471D994867CA35DB2578E892BC760FFF27138093FFDE3), D3D11 WPF synchrone, SH-4/ARM7 dynarec, DSP désactivé, Debug, 50 Hz. Après 300 appels de chauffe : 600 images et VBlank, 2 400 000 064 cycles SH-4, 529 408 trames audio par canal ; FPS min/moy/max 42,62 / 46,93 / 51,68. PCM CC784BA979B2780BD9EF0DF7BE1E9B51BAE8032AFAD71EE1C1A319D46F128420 ; PNG BE68B019AD58CC83D61309ABDD65BDB1A83B34D5E0FB97ACAACAAF211CB5E8BD. Journal et captures sous artifacts/dreamcast-memory-validation/ta-skies-check. Le savestate disponible n’est pas établi comme identique à l’ancien relevé inscrit au plan : ses compteurs audio/cycles et son PCM diffèrent. Aucune conclusion de gain ni validation d’égalité historique. La variante TA de HEAD avec les autres sources courantes, explicitement demandée ensuite, permettra la comparaison sur ce même état disponible.
+
+- [x] Comparer la variante TA de HEAD prescrite.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-7.5-baseline.ps1 pour compiler les deux fichiers TA de HEAD dans artifacts/dreamcast-memory-validation/ta-skies-baseline/bin, restaurer immédiatement les sources courantes, exécuter le même état PAL et la même fenêtre que ta-skies-check, puis restaurer la DLL empruntée du banc dans finally ; conserver les résultats prescrits et supprimer le script temporaire après usage.
+
+7.5, comparaison HEAD/courant sur l’état disponible : variante HEAD compilée dans ta-skies-baseline/bin avec les autres sources courantes ; les deux sources TA sont restaurées immédiatement après compilation et la DLL empruntée du banc est restaurée dans finally après l’exécution. Script temporaire supprimé. HEAD : 37,05 / 41,90 / 47,49 FPS ; courant : 42,62 / 46,93 / 51,68 FPS. Les deux passages donnent exactement les mêmes PNG BE68B019AD58CC83D61309ABDD65BDB1A83B34D5E0FB97ACAACAAF211CB5E8BD, PCM CC784BA979B2780BD9EF0DF7BE1E9B51BAE8032AFAD71EE1C1A319D46F128420, 600 images/VBlank, 2 400 000 064 cycles et 529 408 trames audio par canal. Aucune divergence de pixels sur cet état ; l’ancien rectangle de divergence du plan n’est donc pas reproduit ici. Pas de conclusion de gain sur une paire unique.
+
+- [x] Réaliser les sous-tâches de restauration et d’héritage du 7.5 dans leur ordre.
+  - [x] Restaurer src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.Vertices.cs et PowerVr2Ta.Context.Contracts.cs à HEAD, après conservation temporaire de la variante courante sous artifacts/dreamcast-memory-validation/ta-skies-inherited ; vérifier leur identité avec HEAD.
+  - [x] Modifier ces deux fichiers en réappliquant la variante conservée : identifiants de demandes copiés avec PolyParam, résolution unique dans l’ordre et application à chaque polygone avant tri. Exécuter le relevé Skies PAL prescrit dans artifacts/dreamcast-memory-validation/ta-skies-inherited, puis supprimer les copies temporaires des sources.
+
+7.5, restauration puis héritage : les deux sources TA ont été remises à HEAD (diff vide), puis la variante portant les identifiants a été réappliquée. Les copies temporaires de sources sont supprimées. Le passage ta-skies-inherited retrouve exactement le PNG, le PCM, les 600 images/VBlank, les 2 400 000 064 cycles et les 529 408 trames audio de HEAD. FPS 36,45 / 40,20 / 42,33. La comparaison valide l’identité fonctionnelle sur cet état, pas un gain de débit. Les anciennes valeurs inscrites au plan restent historiques ; le suivi conserve explicitement les valeurs réellement produites et l’identité de l’état courant.
+
+- [x] Mettre le curseur de décodage dans le contexte TA.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.Vertices.cs et PowerVr2Ta.Context.Contracts.cs : porter la commande Dreamcast courante par TaContext, conserver une commande séparée pour la réception Naomi 2 et les resets hors contexte ; construire Chips en Debug.
+
+7.5, curseur : commande Dreamcast portée par TaContext ; réception Naomi 2 et reset hors contexte conservent une commande séparée. La collecte est déjà portée par le contexte. Compilation Chips Debug réussie, zéro erreur, journal plan-7.5-cursor-build.log.
+
+- [x] Exécuter la comparaison Sonic Chaos 0 demandée.
+  - [x] Créer temporairement artifacts/emulation-cadence/plan-7.5-sonic.ps1 : utiliser le même état Chaos 0 pour les variantes TA HEAD et courante, 300 appels de chauffe puis 600 mesurés, D3D11 WPF synchrone dynarec Debug ; conserver captures et relevés sous artifacts/dreamcast-memory-validation/ta-sonic-baseline et ta-sonic-current, restaurer la DLL du banc dans finally et supprimer le script après usage. Ce contrôle conserve le signal historique du savestate conformément à cette sous-tâche et ne sert pas de référence PAL 50 Hz.
+
+7.5, Sonic Chaos 0 : HEAD 41,48 / 44,61 / 48,19 FPS ; courant 41,65 / 46,08 / 49,25 FPS, 600 images après 300 appels de chauffe, mêmes 600 VBlank, 2 400 000 064 cycles et 529 408 trames audio par canal. PNG commun B97EB94783363FD8891A523266FE451E36A3A489097779A8DA99EDBF743F41AF ; PCM commun A64F9D7CBA9EFE20082CC98A0AA44893148CBA778C3F6D24D293E9AC9707A8E6. Les identités effectives sont conservées dans ta-sonic-baseline/cadence.log et ta-sonic-current/cadence.log. Le fichier disponible porte des timings différents de l’ancien relevé du plan. DLL du banc restaurée, script temporaire supprimé. Identité fonctionnelle observée ; pas de conclusion de gain sur une seule paire.
+
+- [x] Attribuer les champs de décodage Dreamcast au contexte.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.Context.Contracts.cs pour porter couleurs de face/sprites, clip, liste courante et curseurs de sommets dans un état réutilisé par TaContext ; modifier PowerVr2Ta.Vertices.cs pour utiliser cet état, préserver la réception Naomi 2 et transmettre le clip entre contextes ; construire le banc en Debug.
+
+7.5, état de décodage : couleurs de face et de sprites, clip, liste courante, curseur de polygone et fonction de sommet appartiennent maintenant à TaContext.Decode. Les tableaux sont réutilisés avec le contexte ; le chemin Naomi 2 garde son état séparé et le clip est transmis entre contextes Dreamcast sans remise à zéro supplémentaire. Le banc compile en Debug, zéro erreur, journal plan-7.5-context-build.log.
+
+- [x] Relever le rendu après mise en contexte des champs.
+  - [x] Créer artifacts/dreamcast-memory-validation/ta-skies-context et y enregistrer avec le banc existant le même passage Skies PAL que la référence courante : D3D11 WPF synchrone dynarec Debug, 300 appels de chauffe puis 600 mesurés ; reporter PNG, PCM, cycles et FPS dans le suivi et le relevé existants.
+
+7.5, état TA mis en contexte : Skies PAL 50 Hz, Debug D3D11 WPF synchrone dynarec, 300 appels de chauffe puis 600 mesurés. 42,03 / 45,95 / 51,77 FPS ; 600 images/VBlank, 2 400 000 064 cycles, 529 408 trames audio par canal. PNG BE68B019AD58CC83D61309ABDD65BDB1A83B34D5E0FB97ACAACAAF211CB5E8BD et PCM CC784BA979B2780BD9EF0DF7BE1E9B51BAE8032AFAD71EE1C1A319D46F128420 identiques à la référence TA de HEAD sur l’état courant. Résultats sous artifacts/dreamcast-memory-validation/ta-skies-context.
+
+- [x] Capturer les paramètres de chaque passe physique au début du travail TA.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.Context.Contracts.cs pour porter RenderPass RegionSettings par contexte ; modifier PowerVr2Ta.Vertices.cs pour les lire dans Parse avant le décodage et les reprendre depuis chaque enfant, même après une passe vide ; conserver NewRenderPass pour Naomi 2 et construire Chips en Debug.
+
+7.5, paramètres de région : chaque enfant TA reçoit ses paramètres de passe physique à l’entrée de Parse, avant le décodage et avant AllowRollback. La suppression d’une passe vide n’altère plus l’association de la passe suivante. Naomi 2 conserve NewRenderPass. Chips compile en Debug sans erreur (plan-7.5-regions-build.log).
+
+- [x] Vérifier les trois régions et la passe vide prescrites.
+  - [x] Modifier tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs avec un flux TA à trois contextes, un contexte intermédiaire vide et un triangle dans le troisième ; vérifier les paramètres de tri, profondeur et partage de volumes, puis exécuter les tests mémoire Dreamcast en Debug et DebugOptimized.
+
+7.5, trois régions : le test TaPhysicalRegionSettingsSurviveAnEmptyIntermediatePass construit trois contextes et un triangle brut dans le troisième. Deux passes sont conservées ; les paramètres propres à la deuxième région vide sont lus, ceux de la troisième (tri, absence de remise à zéro Z et partage des volumes) sont conservés. Les 181 tests mémoire Dreamcast passent en Debug et DebugOptimized. Les contextes créés et la VRAM sont libérés dans finally, les registres et le clip empruntés restaurés.
+
+- [x] Protéger la publication et le réveil de la file TA.
+  - [x] Modifier src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PowerVr2Ta.Context.cs : admission de l’unique contexte sous FrameFinishedMutex, publication Volatile.Write et lecture Volatile.Read ; attendre de nouveau tant que la file est occupée, recycler avant de publier sa libération et réveiller le producteur ; conserver la politique de saut et traiter FinishRender(null) comme demande de sortie ; construire Chips en Debug.
+
+7.5, file TA : admission et attente sous FrameFinishedMutex, publication Volatile.Write et lecture Volatile.Read. FinishRender recycle avant de publier la libération ; la condition est réévaluée après réveil et FinishRender(null) conserve le contexte consommé en vol tout en réveillant le producteur pour lui faire abandonner son attente. Capacité et sauts de trames inchangés. Build Chips Debug réussi sans erreur.
+
+- [x] Vérifier consommation et demande de sortie de la file TA.
+  - [x] Modifier tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs avec deux scénarios : producteur bloqué jusqu’à FinishRender(contexte), puis admission du suivant ; producteur bloqué puis abandon via FinishRender(null). Rejoindre le thread créé, retirer et libérer les seuls contextes créés par le test, restaurer les paramètres empruntés ; exécuter les tests mémoire en Debug et DebugOptimized.
+
+7.5, file TA : les deux scénarios TaProducerWaitsForRecyclingOrExit confirment l’attente du second producteur, son admission après consommation, puis son abandon après FinishRender(null), sans second consommateur. Les 183 tests mémoire passent en Debug et DebugOptimized. Les threads sont rejoints ; seuls les contextes créés sont retirés du pool puis libérés et les paramètres globaux empruntés sont restaurés, y compris le signal rollback.
+
+- [x] Consigner le contrôle multipasse final demandé au 7.5.
+  - [x] Modifier docs/emulation/dreamcast-suivi-validation.md avec les paramètres obtenus par le test à trois contextes, les résultats des contrôles existants de paquets 64 octets, transparence et YUV SQ/DMA ; exécuter ces seuls tests directement concernés, puis construire le banc et enregistrer le rendu Skies PAL final dans artifacts/dreamcast-memory-validation/ta-skies-final. Conserver le chevauchement de décodage désactivé tant que les autres lecteurs VRAM ne sont pas validés.
+
+7.5, rendu final après capture des régions et correction de file : Skies PAL 50 Hz, Debug D3D11 WPF synchrone dynarec, 300 appels de chauffe puis 600 mesurés. 47,75 / 52,66 / 56,37 FPS ; mêmes 600 images/VBlank, 2 400 000 064 cycles et 529 408 trames audio par canal. PNG BE68B019AD58CC83D61309ABDD65BDB1A83B34D5E0FB97ACAACAAF211CB5E8BD et PCM CC784BA979B2780BD9EF0DF7BE1E9B51BAE8032AFAD71EE1C1A319D46F128420 identiques à HEAD sur l’état courant. Le test multipasse valide les paramètres de la troisième région malgré la deuxième vide. Les cinq tests machine préexistants sur paquets TA 64 octets, transparence et YUV SQ/DMA passent. Aucun chevauchement de décodage supplémentaire n’est activé : la validation des autres lecteurs VRAM et de la palette en vol reste requise avant une telle activation. La préparation TA reste sur le thread propriétaire du backend.
+
+- [x] Terminer les cas de géométrie explicitement cités par le 7.5.
+  - [x] Modifier tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs pour décliner le test multipasse existant avec un sprite translucide ou un volume de modification ajouté au triangle de la troisième région ; vérifier coordonnées, nombres de sommets et comptages des listes, puis exécuter ces cas en Debug et DebugOptimized.
+
+7.5, géométries : les trois variantes du test multipasse (triangle seul, sprite translucide ajouté, volume de modification ajouté) passent en Debug et DebugOptimized. Les coordonnées complétées par la seconde moitié des commandes 64 octets et les nombres de sommets/listes sont vérifiés.
+
+- [x] Vérifier les demandes texture et palettes entre listes, critère du 7.5.
+  - [x] Modifier tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs avec un backend de test sans GPU : deux strips translucides partageant une demande, suivies d’une liste opaque ; observer l’ordre des demandes et modifier la palette entre les deux résolutions. Vérifier l’héritage des textures par les strips et les valeurs de palette ; libérer le contexte et détacher le backend créé dans finally, restaurer les états empruntés, puis exécuter les tests mémoire en Debug et DebugOptimized.
+
+Validation finale 7.5 : 186 tests mémoire réussis dans chaque build Debug et DebugOptimized. Le contrôle TaRequestsKeepListOrderPaletteChangesAndInheritedStripTextures résout la liste translucide avant la liste opaque malgré l’ordre de stockage des listes, n’émet qu’une demande pour deux strips héritées, affecte les bons objets texture et observe le noir puis le blanc après écriture du registre palette entre les deux résolutions. Les trois variantes de géométrie et les deux scénarios de file sont valides ; cinq tests machine préexistants ciblés sont aussi valides. Après correction du nettoyage si Thread.Start échoue, les deux cas de file sont à nouveau réussis dans chaque build. Les deux états de jeu comparés gardent images et PCM identiques à leur référence TA HEAD ; les valeurs historiques différentes du plan restent conservées sans être présentées comme reproduites. Aucun gain chiffré n’est conclu de passages uniques. Le chevauchement de décodage reste conditionné à la validation des autres lecteurs VRAM, sans activation supplémentaire ici.
+
+Le 21.1 est enregistré séparément dans le commit 3ed6d5954. Les journaux plan-21.1-guard-Debug.log et plan-21.1-guard-DebugOptimized.log transcrivent les résultats déjà obtenus avant suppression du test temporaire ; aucun passage supplémentaire n’est revendiqué.

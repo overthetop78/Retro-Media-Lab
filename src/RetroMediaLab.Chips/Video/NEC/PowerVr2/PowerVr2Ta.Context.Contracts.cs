@@ -49,6 +49,8 @@ internal struct PolyParam
     internal TSP Tsp1;
     internal TCW Tcw1;
     internal PvrBaseTextureCacheData? Texture1;
+    internal int TextureRequest;
+    internal int TextureRequest1;
 
     internal int MvMatrix;
     internal int NormalMatrix;
@@ -72,6 +74,8 @@ internal struct PolyParam
         Tsp1.full = uint.MaxValue;
         Tcw1.full = uint.MaxValue;
         Texture1 = null;
+        TextureRequest = -1;
+        TextureRequest1 = -1;
 
         MvMatrix = -1;
         NormalMatrix = -1;
@@ -307,12 +311,42 @@ internal sealed partial class RenderContext
     }
 }
 
+internal struct TaTextureRequest
+{
+    internal TSP Tsp;
+    internal TCW Tcw;
+    internal int Area;
+    internal PvrBaseTextureCacheData? Texture;
+}
+
+internal sealed class TaDecodeState
+{
+    internal readonly byte[] FaceBaseColor = new byte[4];
+    internal readonly byte[] FaceOffsetColor = new byte[4];
+    internal readonly byte[] FaceBaseColor1 = new byte[4];
+    internal readonly byte[] FaceOffsetColor1 = new byte[4];
+    internal uint TileClip;
+    internal uint SpriteBaseColor;
+    internal uint SpriteOffsetColor;
+    internal int LastModifierTriangle = -1;
+    internal uint CurrentList;
+    internal List<PolyParam>? CurrentPolygonList;
+    internal int CurrentPolygon = -1;
+    internal PowerVr2Ta.TaListFunction? VertexDataFunction;
+    internal bool FetchTextures = true;
+}
+
 internal sealed unsafe class TaContext : IDisposable
 {
     internal uint Address;
     internal uint LastFrameUsed;
     internal TaDataContext Tad;
     internal readonly RenderContext Rend = new();
+    internal readonly TaDecodeState Decode = new();
+    internal readonly List<TaTextureRequest> TextureRequests = new();
+    internal int ResolvedTextureRequests;
+    internal PowerVr2Ta.TaListFunction? Command;
+    internal RenderPass RegionSettings;
     internal TaContext? NextContext;
 
     internal byte* GetTaDataBegin() => Tad.ThdRoot;
@@ -327,6 +361,7 @@ internal sealed unsafe class TaContext : IDisposable
         Rend.GlobalParamOp.EnsureCapacity(4096);
         Rend.GlobalParamPt.EnsureCapacity(4096);
         Rend.GlobalParamTr.EnsureCapacity(4096);
+        TextureRequests.EnsureCapacity(4096);
         Rend.GlobalParamMvo.EnsureCapacity(4096);
         Rend.GlobalParamMvoTr.EnsureCapacity(4096);
         Rend.ModTrig.EnsureCapacity(16384);
@@ -345,6 +380,10 @@ internal sealed unsafe class TaContext : IDisposable
         Tad.Clear();
         NextContext = null;
         Rend.Clear();
+        TextureRequests.Clear();
+        ResolvedTextureRequests = 0;
+        Command = null;
+        RegionSettings = default;
     }
 
     public void Dispose()

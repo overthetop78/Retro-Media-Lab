@@ -17,23 +17,38 @@ internal static unsafe partial class PowerVr2Ta
     [Conditional("DEBUG")]
     private static void VerifyTa(bool condition) => Sh4HostRuntime.Verify(condition);
 
-    private delegate Ta_Dma* TaListFunction(Ta_Dma* data, Ta_Dma* end);
+    internal delegate Ta_Dma* TaListFunction(Ta_Dma* data, Ta_Dma* end);
     private delegate void TaPolyParamFunction(void* data);
 
-    private static uint _tileClipValue;
-    private static readonly byte[] FaceBaseColor = new byte[4];
-    private static readonly byte[] FaceOffsetColor = new byte[4];
-    private static readonly byte[] FaceBaseColor1 = new byte[4];
-    private static readonly byte[] FaceOffsetColor1 = new byte[4];
-    private static uint _spriteBaseColor;
-    private static uint _spriteOffsetColor;
-    private static int _lastModifierTriangle = -1;
-    private static uint _currentList;
-    private static TaListFunction _vertexDataFunction = null!;
-    private static List<PolyParam>? _currentPolygonList;
-    private static int _currentPolygon = -1;
-    private static TaListFunction _taCommand = null!;
-    private static bool _fetchTextures = true;
+    private static readonly TaDecodeState NaomiDecodeState = new();
+    private static TaDecodeState DecodeState => _vertexContext is not null && !Sh4DreamcastRuntime.Platform.IsNaomi2
+        ? _vertexContext.Decode : NaomiDecodeState;
+    private static uint _tileClipValue { get => DecodeState.TileClip; set => DecodeState.TileClip = value; }
+    private static byte[] FaceBaseColor => DecodeState.FaceBaseColor;
+    private static byte[] FaceOffsetColor => DecodeState.FaceOffsetColor;
+    private static byte[] FaceBaseColor1 => DecodeState.FaceBaseColor1;
+    private static byte[] FaceOffsetColor1 => DecodeState.FaceOffsetColor1;
+    private static uint _spriteBaseColor { get => DecodeState.SpriteBaseColor; set => DecodeState.SpriteBaseColor = value; }
+    private static uint _spriteOffsetColor { get => DecodeState.SpriteOffsetColor; set => DecodeState.SpriteOffsetColor = value; }
+    private static int _lastModifierTriangle { get => DecodeState.LastModifierTriangle; set => DecodeState.LastModifierTriangle = value; }
+    private static uint _currentList { get => DecodeState.CurrentList; set => DecodeState.CurrentList = value; }
+    private static TaListFunction _vertexDataFunction { get => DecodeState.VertexDataFunction!; set => DecodeState.VertexDataFunction = value; }
+    private static List<PolyParam>? _currentPolygonList { get => DecodeState.CurrentPolygonList; set => DecodeState.CurrentPolygonList = value; }
+    private static int _currentPolygon { get => DecodeState.CurrentPolygon; set => DecodeState.CurrentPolygon = value; }
+    private static TaListFunction _naomiTaCommand = null!;
+    private static TaListFunction _taCommand
+    {
+        get => _vertexContext is not null && !Sh4DreamcastRuntime.Platform.IsNaomi2
+            ? _vertexContext.Command! : _naomiTaCommand;
+        set
+        {
+            if (_vertexContext is not null && !Sh4DreamcastRuntime.Platform.IsNaomi2)
+                _vertexContext.Command = value;
+            else
+                _naomiTaCommand = value;
+        }
+    }
+    private static bool _fetchTextures { get => DecodeState.FetchTextures; set => DecodeState.FetchTextures = value; }
 
     private static readonly TaParser RgbaParser = new(0, 1, 2, 3);
     private static readonly TaParser BgraParser = new(2, 1, 0, 3);
@@ -519,7 +534,7 @@ internal static unsafe partial class PowerVr2Ta
             polygon.Pcw = value->pcw;
             polygon.TileClip = _tileClipValue;
             if (polygon.Pcw.Texture != 0 && _fetchTextures)
-                polygon.Texture = PvrRenderer.Backend!.GetTexture(polygon.Tsp, polygon.Tcw);
+                RecordTextureRequest(ref polygon, 0);
         }
 
         private void SetFloatColor(Span<byte> target, float a, float r, float g, float b)
@@ -556,7 +571,7 @@ internal static unsafe partial class PowerVr2Ta
             polygon.Tsp1.full = parameter->tsp1.full;
             polygon.Tcw1.full = parameter->tcw1.full;
             if (parameter->pcw.Texture != 0 && _fetchTextures)
-                polygon.Texture1 = PvrRenderer.Backend!.GetTexture(parameter->tsp1, parameter->tcw1, 1);
+                RecordTextureRequest(ref polygon, 1);
         }
 
         private static void AppendPolyParam4A(void* value)
@@ -567,7 +582,7 @@ internal static unsafe partial class PowerVr2Ta
             polygon.Tsp1.full = parameter->tsp1.full;
             polygon.Tcw1.full = parameter->tcw1.full;
             if (parameter->pcw.Texture != 0 && _fetchTextures)
-                polygon.Texture1 = PvrRenderer.Backend!.GetTexture(parameter->tsp1, parameter->tcw1, 1);
+                RecordTextureRequest(ref polygon, 1);
         }
 
         private void AppendPolyParam4B(void* value)
@@ -853,7 +868,7 @@ internal static unsafe partial class PowerVr2Ta
             polygon.Pcw = sprite->pcw;
             polygon.TileClip = _tileClipValue;
             if (polygon.Pcw.Texture != 0 && _fetchTextures)
-                polygon.Texture = PvrRenderer.Backend!.GetTexture(polygon.Tsp, polygon.Tcw);
+                RecordTextureRequest(ref polygon, 0);
             _spriteBaseColor = sprite->BaseCol;
             _spriteOffsetColor = sprite->OffsCol;
             polygon.Isp.CullMode ^= 1;
@@ -1045,36 +1060,87 @@ internal static unsafe partial class PowerVr2Ta
         context.TileClip.Size.Y = (int)(ymax - ymin);
     }
 
+    private static void RecordTextureRequest(ref PolyParam polygon, int area)
+    {
+        List<TaTextureRequest> requests = _vertexContext!.TextureRequests;
+        int id = requests.Count;
+        requests.Add(new TaTextureRequest
+        {
+            Tsp = area == 0 ? polygon.Tsp : polygon.Tsp1,
+            Tcw = area == 0 ? polygon.Tcw : polygon.Tcw1,
+            Area = area
+        });
+        if (area == 0)
+            polygon.TextureRequest = id;
+        else
+            polygon.TextureRequest1 = id;
+    }
+
+    private static void ResolveTextureRequests(TaContext context)
+    {
+        Span<TaTextureRequest> requests = CollectionsMarshal.AsSpan(context.TextureRequests);
+        for (int i = context.ResolvedTextureRequests; i < requests.Length; i++)
+        {
+            ref TaTextureRequest request = ref requests[i];
+            request.Texture = PvrRenderer.Backend!.GetTexture(request.Tsp, request.Tcw, request.Area);
+        }
+        context.ResolvedTextureRequests = requests.Length;
+        ApplyTextureRequests(context.Rend.GlobalParamOp, requests);
+        ApplyTextureRequests(context.Rend.GlobalParamPt, requests);
+        ApplyTextureRequests(context.Rend.GlobalParamTr, requests);
+    }
+
+    private static void ApplyTextureRequests(List<PolyParam> polygons, ReadOnlySpan<TaTextureRequest> requests)
+    {
+        foreach (ref PolyParam polygon in CollectionsMarshal.AsSpan(polygons))
+        {
+            if (polygon.TextureRequest >= 0)
+                polygon.Texture = requests[polygon.TextureRequest].Texture;
+            if (polygon.TextureRequest1 >= 0)
+                polygon.Texture1 = requests[polygon.TextureRequest1].Texture;
+        }
+    }
+
+    private static void DecodeDreamcastPackets(TaContext context)
+    {
+        var data = (Ta_Dma*)context.GetTaDataBegin();
+        var end = (Ta_Dma*)context.GetTaDataEnd();
+        while (data < end)
+        {
+            try
+            {
+                data = _taCommand(data, end);
+            }
+            catch (TaParserException)
+            {
+                break;
+            }
+        }
+    }
+
     private static void ParseDreamcast(TaContext context, bool primitiveRestart)
     {
         VerifyTa(_vertexContext is null);
+        uint inheritedClip = _tileClipValue;
+        context.Decode.TileClip = inheritedClip;
         _vertexContext = context;
         try
         {
             ParseReset();
+            context.TextureRequests.Clear();
+            context.ResolvedTextureRequests = 0;
 
             ref PolyParam background = ref CollectionsMarshal.AsSpan(VertexRenderContext.GlobalParamOp)[0];
             if (background.Pcw.Texture != 0)
-                background.Texture = PvrRenderer.Backend!.GetTexture(background.Tsp, background.Tcw);
+                RecordTextureRequest(ref background, 0);
 
             TaContext? childContext = context;
             int passIndex = 0;
             RenderPass previousPass = default;
             while (childContext is not null)
             {
-                var data = (Ta_Dma*)childContext.GetTaDataBegin();
-                var end = (Ta_Dma*)childContext.GetTaDataEnd();
-                while (data < end)
-                {
-                    try
-                    {
-                        data = _taCommand(data, end);
-                    }
-                    catch (TaParserException)
-                    {
-                        break;
-                    }
-                }
+                DecodeDreamcastPackets(childContext);
+                ResolveTextureRequests(context);
 
                 if (passIndex == 0)
                 {
@@ -1092,7 +1158,9 @@ internal static unsafe partial class PowerVr2Ta
                 {
                     VertexRenderContext.RenderPasses.Add(default);
                     ref RenderPass pass = ref CollectionsMarshal.AsSpan(VertexRenderContext.RenderPasses)[^1];
-                    GetRegionSettings(passIndex, ref pass);
+                    pass.AutoSort = childContext.RegionSettings.AutoSort;
+                    pass.ZClear = childContext.RegionSettings.ZClear;
+                    pass.MvOpTrShared = childContext.RegionSettings.MvOpTrShared;
                     pass.OpCount = (uint)VertexRenderContext.GlobalParamOp.Count;
                     pass.PtCount = (uint)VertexRenderContext.GlobalParamPt.Count;
                     pass.TrCount = (uint)VertexRenderContext.GlobalParamTr.Count;
@@ -1109,6 +1177,7 @@ internal static unsafe partial class PowerVr2Ta
         }
         finally
         {
+            NaomiDecodeState.TileClip = context.Decode.TileClip;
             _vertexContext = null;
         }
     }
@@ -1161,7 +1230,15 @@ internal static unsafe partial class PowerVr2Ta
         if (Sh4DreamcastRuntime.Platform.IsNaomi2)
             ParseNaomi2(context, primitiveRestart);
         else
+        {
+            int physicalPass = 0;
+            for (TaContext? child = context; child is not null; child = child.NextContext)
+            {
+                child.RegionSettings = default;
+                GetRegionSettings(physicalPass++, ref child.RegionSettings);
+            }
             ParseDreamcast(context, primitiveRestart);
+        }
     }
 
     private static List<PolyParam>? _naomiPolygonList;

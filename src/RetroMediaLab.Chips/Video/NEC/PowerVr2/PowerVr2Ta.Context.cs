@@ -38,58 +38,57 @@ internal static unsafe partial class PowerVr2Ta
     internal static bool QueueRender(TaContext context)
     {
         Sh4HostRuntime.Verify(context is not null);
-        bool skipFrame = !PvrRenderer.IsEnabled();
-        if (!skipFrame)
+        lock (FrameFinishedMutex)
         {
-            _renderCount++;
-            if (_renderCount % (PvrConfiguration.SkipFrame + 1) != 0)
-                skipFrame = true;
-            else if (PvrConfiguration.ThreadedRendering && _renderQueue is not null
-                && (PvrConfiguration.AutoSkipFrame == 0 || (PvrConfiguration.AutoSkipFrame == 1 && PvrScanGenerator.SH4FastEnough)))
+            bool skipFrame = !PvrRenderer.IsEnabled();
+            if (!skipFrame)
             {
-                lock (FrameFinishedMutex)
+                _renderCount++;
+                if (_renderCount % (PvrConfiguration.SkipFrame + 1) != 0)
+                    skipFrame = true;
+                else if (PvrConfiguration.ThreadedRendering && _renderQueue is not null
+                    && (PvrConfiguration.AutoSkipFrame == 0 || (PvrConfiguration.AutoSkipFrame == 1 && PvrScanGenerator.SH4FastEnough)))
                 {
-                    if (!_frameFinished)
+                    while (_renderQueue is not null && !_frameFinished)
                         Monitor.Wait(FrameFinishedMutex);
-                    _frameFinished = false;
                 }
             }
-        }
 
-        if (skipFrame || _renderQueue is not null)
-        {
-            RecycleContext(context);
-            if (PvrRenderer.IsEnabled())
-                FrameSkipCount++;
-            return false;
-        }
-        PvrRenderer.DisableRollback();
-        lock (FrameFinishedMutex)
+            if (skipFrame || _renderQueue is not null)
+            {
+                RecycleContext(context);
+                if (PvrRenderer.IsEnabled())
+                    FrameSkipCount++;
+                return false;
+            }
+            PvrRenderer.DisableRollback();
             _frameFinished = false;
-        Sh4HostRuntime.Verify(_renderQueue is null);
-        _renderQueue = context;
-        return true;
+            Sh4HostRuntime.Verify(_renderQueue is null);
+            Volatile.Write(ref _renderQueue, context);
+            return true;
+        }
     }
 
     internal static TaContext? DequeueRender()
     {
-        if (_renderQueue is not null)
+        TaContext? context = Volatile.Read(ref _renderQueue);
+        if (context is not null)
             PvrRenderer.FrameCount++;
-        return _renderQueue;
+        return context;
     }
 
     internal static void FinishRender(TaContext? context)
     {
-        if (context is not null)
-        {
-            Sh4HostRuntime.Verify(_renderQueue == context);
-            _renderQueue = null;
-            RecycleContext(context);
-        }
         lock (FrameFinishedMutex)
         {
+            if (context is not null)
+            {
+                Sh4HostRuntime.Verify(_renderQueue == context);
+                RecycleContext(context);
+                Volatile.Write(ref _renderQueue, null);
+            }
             _frameFinished = true;
-            Monitor.Pulse(FrameFinishedMutex);
+            Monitor.PulseAll(FrameFinishedMutex);
         }
     }
 

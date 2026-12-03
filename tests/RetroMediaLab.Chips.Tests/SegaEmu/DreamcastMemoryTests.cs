@@ -14,6 +14,325 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    private sealed class TaTextureTestBackend(Func<TSP, TCW, int, PvrBaseTextureCacheData?> resolve)
+        : PvrRenderBackend
+    {
+        internal override bool Init() => true;
+        internal override void Term() { }
+        internal override void Process(TaContext context) => PowerVr2Ta.Parse(context, true);
+        internal override bool Render() => true;
+        internal override void RenderFramebuffer(in PvrFramebufferInfo info) { }
+        internal override PvrBaseTextureCacheData? GetTexture(TSP tsp, TCW tcw, int area = 0) => resolve(tsp, tcw, area);
+    }
+
+    [Fact]
+    public unsafe void TaRequestsKeepListOrderPaletteChangesAndInheritedStripTextures()
+    {
+        byte[] registers = (byte[])PvrRegisters.RegisterBytes.Clone();
+        uint[] colors16 = PvrTextureConversion.Palette16Ram.ToArray();
+        uint[] colors32 = PvrTextureConversion.Palette32Ram.ToArray();
+        uint[] hashes16 = PvrTextureConversion.PaletteHash16.ToArray();
+        uint[] hashes256 = PvrTextureConversion.PaletteHash256.ToArray();
+        bool oldNeedsUpdate = PvrRegisters.PalNeedsUpdate;
+        var oldBackend = PvrRenderer.Backend;
+        var platform = Sh4DreamcastRuntime.Platform;
+        var oldSystem = platform.System;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask, oldClip = PowerVr2Ta.GetTileClip();
+        var oldRenderer = PvrConfiguration.RendererType;
+        int oldResolution = PvrConfiguration.RenderResolution;
+        bool oldSorting = PvrConfiguration.PerStripSorting;
+        var context = new TaContext();
+        TaTextureTestBackend? backend = null;
+        PvrMemory.Vram.Allocate(8 * 1024 * 1024);
+        try
+        {
+            platform.System = Sh4PlatformSystem.Dreamcast;
+            platform.VramSize = 8 * 1024 * 1024;
+            platform.VramMask = platform.VramSize - 1;
+            PvrMemory.Vram.Zero();
+            PvrConfiguration.RendererType = PvrRenderType.DirectX11;
+            PvrConfiguration.RenderResolution = 480;
+            PvrConfiguration.PerStripSorting = false;
+            PvrRegisters.REGION_BASE = 0x1000;
+            PvrRegisters.FPU_PARAM_CFG = 1u << 21;
+            PvrRegisters.PAL_RAM_CTRL = 3;
+            PvrRegisters.Write(PvrRegisters.PALETTE_RAM_START_addr, 0xFF000000);
+            var first = new DecodedTexture(default, new TCW { PixelFmt = (uint)PixelFormat.PixelPal4 });
+            var second = new DecodedTexture(default, new TCW { PixelFmt = (uint)PixelFormat.PixelPal4 });
+            var addresses = new List<uint>();
+            var colors = new List<uint>();
+            backend = new TaTextureTestBackend((tsp, tcw, area) =>
+            {
+                Assert.Equal(0, area);
+                PvrTextureConversion.UpdatePalette();
+                addresses.Add(tcw.TexAddr);
+                colors.Add(PvrTextureConversion.Palette32Ram[0]);
+                if (addresses.Count == 1)
+                {
+                    PvrRegisters.Write(PvrRegisters.PALETTE_RAM_START_addr, 0xFFFFFFFF);
+                    return first;
+                }
+                return second;
+            });
+            PvrRenderer.Backend = backend;
+            context.Allocate();
+            uint* words = (uint*)context.Tad.ThdRoot;
+            new Span<uint>(words, 104).Clear();
+            int packet = 0;
+            for (int list = 0; list < 2; list++)
+            {
+                uint* header = words + packet++ * 8;
+                header[0] = new PCW { ParaType = PowerVr2Ta.ParamType_Polygon_or_Modifier_Volume,
+                    ListType = list == 0 ? PowerVr2Ta.ListType_Translucent : PowerVr2Ta.ListType_Opaque,
+                    Texture = 1 }.full;
+                header[3] = new TCW { TexAddr = list == 0 ? 0x10u : 0x20u,
+                    PixelFmt = (uint)PixelFormat.PixelPal4 }.full;
+                for (int strip = 0; strip < (list == 0 ? 2 : 1); strip++)
+                for (int vertex = 0; vertex < 3; vertex++)
+                {
+                    uint* data = words + packet++ * 8;
+                    data[0] = new PCW { ParaType = PowerVr2Ta.ParamType_Vertex_Parameter,
+                        EndOfStrip = vertex == 2 ? 1u : 0u }.full;
+                    data[1] = BitConverter.SingleToUInt32Bits(vertex == 1 ? 10f : 0f);
+                    data[2] = BitConverter.SingleToUInt32Bits(vertex == 2 ? 10f : 0f);
+                    data[3] = BitConverter.SingleToUInt32Bits(1f);
+                    data[6] = 0xFFFFFFFF;
+                }
+                packet++;
+            }
+            context.Tad.ThdData = context.Tad.ThdRoot + packet * 32;
+            PowerVr2Ta.Parse(context, true);
+            Assert.Equal(new uint[] { 0x10, 0x20 }, addresses);
+            Assert.Equal(new uint[] { 0xFF000000, 0xFFFFFFFF }, colors);
+            Assert.Equal(2, context.Rend.GlobalParamTr.Count);
+            Assert.All(context.Rend.GlobalParamTr, polygon => Assert.Same(first, polygon.Texture));
+            Assert.Same(second, context.Rend.GlobalParamOp[1].Texture);
+            Assert.Equal(13, context.Rend.Verts.Count);
+        }
+        finally
+        {
+            context.Dispose();
+            backend?.Dispose();
+            PvrRenderer.Backend = oldBackend;
+            PvrMemory.Vram.Free();
+            platform.System = oldSystem;
+            platform.VramSize = oldSize;
+            platform.VramMask = oldMask;
+            PvrConfiguration.RendererType = oldRenderer;
+            PvrConfiguration.RenderResolution = oldResolution;
+            PvrConfiguration.PerStripSorting = oldSorting;
+            registers.CopyTo(PvrRegisters.RegisterBytes, 0);
+            colors16.CopyTo(PvrTextureConversion.Palette16Ram, 0);
+            colors32.CopyTo(PvrTextureConversion.Palette32Ram, 0);
+            hashes16.CopyTo(PvrTextureConversion.PaletteHash16, 0);
+            hashes256.CopyTo(PvrTextureConversion.PaletteHash256, 0);
+            PvrRegisters.PalNeedsUpdate = oldNeedsUpdate;
+            PowerVr2Ta.SetTileClip(oldClip);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TaProducerWaitsForRecyclingOrExit(bool cancel)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        FieldInfo Field(string name) => typeof(PowerVr2Ta).GetField(name, flags)!;
+        var pool = (List<TaContext>)Field("ContextPool").GetValue(null)!;
+        object poolMutex = Field("PoolMutex").GetValue(null)!;
+        Assert.Null(PowerVr2Ta.DequeueRender());
+        bool oldEnabled = PvrRenderer.IsEnabled(), oldThreaded = PvrConfiguration.ThreadedRendering;
+        int oldSkip = PvrConfiguration.SkipFrame, oldAutoSkip = PvrConfiguration.AutoSkipFrame;
+        int oldRenderCount = (int)Field("_renderCount").GetValue(null)!;
+        bool oldFinished = (bool)Field("_frameFinished").GetValue(null)!;
+        object rollback = typeof(PvrRenderer).GetField("VramRollback", flags)!.GetValue(null)!;
+        FieldInfo rollbackState = rollback.GetType().GetField("_state", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        bool oldRollback = (bool)rollbackState.GetValue(rollback)!;
+        uint oldFrame = PvrRenderer.FrameCount, oldSkipped = PowerVr2Ta.FrameSkipCount;
+        TaContext? first = null, second = null;
+        Thread? producer = null;
+        bool producerStarted = false;
+        Exception? error = null;
+        bool? admitted = null;
+        using var started = new ManualResetEventSlim();
+        using var finished = new ManualResetEventSlim();
+        try
+        {
+            PvrRenderer.Enable(true);
+            PvrConfiguration.ThreadedRendering = true;
+            PvrConfiguration.SkipFrame = 0;
+            PvrConfiguration.AutoSkipFrame = 0;
+            first = new TaContext();
+            first.Allocate();
+            second = new TaContext();
+            second.Allocate();
+            Assert.True(PowerVr2Ta.QueueRender(first));
+            producer = new Thread(() =>
+            {
+                try
+                {
+                    started.Set();
+                    admitted = PowerVr2Ta.QueueRender(second);
+                }
+                catch (Exception exception) { error = exception; }
+                finally { finished.Set(); }
+            });
+            producer.Start();
+            producerStarted = true;
+            Assert.True(started.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(SpinWait.SpinUntil(() =>
+                (producer.ThreadState & ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(5)));
+            Assert.False(finished.IsSet);
+            Assert.Same(first, PowerVr2Ta.DequeueRender());
+            PowerVr2Ta.FinishRender(cancel ? null : first);
+            Assert.True(finished.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(producer.Join(TimeSpan.FromSeconds(5)));
+            Assert.Null(error);
+            Assert.Equal(!cancel, admitted);
+            Assert.Same(cancel ? first : second, PowerVr2Ta.DequeueRender());
+        }
+        finally
+        {
+            PowerVr2Ta.FinishRender(null);
+            if (producerStarted)
+                Assert.True(producer.Join(TimeSpan.FromSeconds(5)));
+            if (PowerVr2Ta.DequeueRender() is { } queued)
+                PowerVr2Ta.FinishRender(queued);
+            lock (poolMutex)
+            {
+                if (first is not null) pool.Remove(first);
+                if (second is not null) pool.Remove(second);
+            }
+            first?.Dispose();
+            second?.Dispose();
+            rollbackState.SetValue(rollback, oldRollback);
+            PvrRenderer.Enable(oldEnabled);
+            PvrConfiguration.ThreadedRendering = oldThreaded;
+            PvrConfiguration.SkipFrame = oldSkip;
+            PvrConfiguration.AutoSkipFrame = oldAutoSkip;
+            Field("_renderCount").SetValue(null, oldRenderCount);
+            Field("_frameFinished").SetValue(null, oldFinished);
+            PvrRenderer.FrameCount = oldFrame;
+            PowerVr2Ta.FrameSkipCount = oldSkipped;
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public unsafe void TaPhysicalRegionSettingsSurviveAnEmptyIntermediatePass(int geometry)
+    {
+        var platform = Sh4DreamcastRuntime.Platform;
+        var oldSystem = platform.System;
+        uint oldSize = platform.VramSize, oldMask = platform.VramMask;
+        uint oldRegion = PvrRegisters.REGION_BASE, oldParam = PvrRegisters.FPU_PARAM_CFG;
+        uint oldFeed = PvrRegisters.ISP_FEED_CFG, oldClip = PowerVr2Ta.GetTileClip();
+        bool oldDirty = PvrRenderer.FramebufferDirty;
+        var contexts = new[] { new TaContext(), new TaContext(), new TaContext() };
+        int allocated = 0;
+        PvrMemory.Vram.Allocate(8 * 1024 * 1024);
+        try
+        {
+            platform.System = Sh4PlatformSystem.Dreamcast;
+            platform.VramSize = 8 * 1024 * 1024;
+            platform.VramMask = platform.VramSize - 1;
+            PvrMemory.Vram.Zero();
+            PvrRegisters.REGION_BASE = 0x1000;
+            PvrRegisters.FPU_PARAM_CFG = 1u << 21;
+            for (int i = 0; i < contexts.Length; i++)
+            {
+                contexts[i].Allocate();
+                allocated++;
+                if (i != 0) contexts[i - 1].NextContext = contexts[i];
+                uint address = 0x1000u + (uint)i * 24;
+                var region = new RegionArrayTile { PreSort = i == 1 ? 1u : 0u,
+                    NoZClear = i == 2 ? 1u : 0u, LastRegion = i == 2 ? 1u : 0u };
+                PvrMemory.Write32(address, region.full);
+                PvrMemory.Write32(address + 8, 0x100u);
+                PvrMemory.Write32(address + 16, i == 2 ? 0x100u : 0x200u);
+            }
+            uint* commands = (uint*)contexts[2].Tad.ThdRoot;
+            new Span<uint>(commands, 72).Clear();
+            commands[0] = new PCW { ParaType = PowerVr2Ta.ParamType_Polygon_or_Modifier_Volume,
+                ListType = PowerVr2Ta.ListType_Opaque }.full;
+            for (uint vertex = 0; vertex < 3; vertex++)
+            {
+                uint* packet = commands + 8 * (vertex + 1);
+                packet[0] = new PCW { ParaType = PowerVr2Ta.ParamType_Vertex_Parameter,
+                    EndOfStrip = vertex == 2 ? 1u : 0u }.full;
+                packet[1] = BitConverter.SingleToUInt32Bits(vertex == 1 ? 10f : 0f);
+                packet[2] = BitConverter.SingleToUInt32Bits(vertex == 2 ? 10f : 0f);
+                packet[3] = BitConverter.SingleToUInt32Bits(1f);
+                packet[6] = 0xFFFFFFFF;
+            }
+            if (geometry != 0)
+            {
+                uint* extra = commands + 40;
+                extra[0] = new PCW
+                {
+                    ParaType = geometry == 1 ? PowerVr2Ta.ParamType_Sprite : PowerVr2Ta.ParamType_Polygon_or_Modifier_Volume,
+                    ListType = geometry == 1 ? PowerVr2Ta.ListType_Translucent : PowerVr2Ta.ListType_Opaque_Modifier_Volume,
+                    Volume = geometry == 2 ? 1u : 0u
+                }.full;
+                extra[8] = new PCW { ParaType = PowerVr2Ta.ParamType_Vertex_Parameter, EndOfStrip = 1 }.full;
+                extra[11] = BitConverter.SingleToUInt32Bits(1f);
+                extra[12] = BitConverter.SingleToUInt32Bits(10f);
+                extra[14] = BitConverter.SingleToUInt32Bits(1f);
+                extra[16] = BitConverter.SingleToUInt32Bits(10f);
+                extra[17] = BitConverter.SingleToUInt32Bits(1f);
+                if (geometry == 1)
+                {
+                    extra[18] = BitConverter.SingleToUInt32Bits(10f);
+                    extra[19] = BitConverter.SingleToUInt32Bits(10f);
+                }
+            }
+            contexts[2].Tad.ThdData = contexts[2].Tad.ThdRoot + (geometry == 0 ? 160 : 288);
+            PowerVr2Ta.Parse(contexts[0], true);
+            Assert.Equal(2, contexts[0].Rend.RenderPasses.Count);
+            Assert.False(contexts[1].RegionSettings.AutoSort);
+            Assert.True(contexts[1].RegionSettings.ZClear);
+            Assert.False(contexts[1].RegionSettings.MvOpTrShared);
+            RenderPass third = contexts[0].Rend.RenderPasses[1];
+            Assert.True(third.AutoSort);
+            Assert.False(third.ZClear);
+            Assert.True(third.MvOpTrShared);
+            Assert.Equal(geometry == 1 ? 11 : 7, contexts[0].Rend.Verts.Count);
+            Assert.Equal(3u, contexts[0].Rend.GlobalParamOp[1].Count);
+            if (geometry == 1)
+            {
+                Assert.Single(contexts[0].Rend.GlobalParamTr);
+                Assert.Equal(4u, contexts[0].Rend.GlobalParamTr[0].Count);
+                TaVertex corner = contexts[0].Rend.Verts[7];
+                Assert.Equal(10f, corner.X);
+                Assert.Equal(10f, corner.Y);
+                Assert.Equal(1f, corner.Z);
+            }
+            else if (geometry == 2)
+            {
+                Assert.Single(contexts[0].Rend.GlobalParamMvo);
+                Assert.Equal(1u, contexts[0].Rend.GlobalParamMvo[0].Count);
+                ModTriangle triangle = Assert.Single(contexts[0].Rend.ModTrig);
+                Assert.Equal(10f, triangle.X1);
+                Assert.Equal(10f, triangle.Y2);
+                Assert.Equal(1f, triangle.Z2);
+            }
+        }
+        finally
+        {
+            for (int i = 0; i < allocated; i++) contexts[i].Dispose();
+            PvrMemory.Vram.Free();
+            platform.System = oldSystem;
+            platform.VramSize = oldSize;
+            platform.VramMask = oldMask;
+            PvrRegisters.REGION_BASE = oldRegion;
+            PvrRegisters.FPU_PARAM_CFG = oldParam;
+            PvrRegisters.ISP_FEED_CFG = oldFeed;
+            PvrRenderer.FramebufferDirty = oldDirty;
+            PowerVr2Ta.SetTileClip(oldClip);
+        }
+    }
+
     public static IEnumerable<object[]> PaletteMipCases =>
         from pal4 in new[] { false, true }
         from vq in new[] { false, true }
