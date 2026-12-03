@@ -58,16 +58,19 @@ internal sealed unsafe partial class PvrVulkanBuffer : IDisposable
     internal void Download(uint size, void* data, uint bufferOffset = 0)
     {
         PvrRuntime.Verify(bufferOffset + size <= BufferSize);
-        byte* source = (byte*)_allocation!.MapMemory() + bufferOffset;
+        byte* source = (byte*)_allocation!.MapMemoryForRead(bufferOffset, size) + bufferOffset;
         try
         {
             System.Buffer.MemoryCopy(source, data, size, size);
         }
         finally
         {
-            _allocation.UnmapMemory();
+            _allocation.EndMemoryRead();
         }
     }
+
+    internal void* MapMemoryForRead() => _allocation!.MapMemoryForRead(0, BufferSize);
+    internal void EndMemoryRead() => _allocation!.EndMemoryRead();
 
     internal void* MapMemory() => _allocation!.MapMemory();
     internal void UnmapMemory() => _allocation!.UnmapMemory();

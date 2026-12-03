@@ -894,31 +894,34 @@ internal sealed unsafe partial class PvrVulkanContext
         {
             try
             {
-                Reset(ref _overlay);
-                PvrVulkanShaderCompiler.Term();
-                Reset(ref _swapChain);
-                ClearOwned(_imageViews);
-                ClearOwned(_framebuffers);
-                Reset(ref _renderPass);
-                Reset(ref _quadDrawer);
-                Reset(ref _quadPipeline);
-                Reset(ref _quadPipelineWithAlpha);
-                Reset(ref _quadRotateDrawer);
-                Reset(ref _quadRotatePipeline);
-                _shaderManager?.Term();
-                _shaderManager = null;
-                Reset(ref _sharedFrame);
-                Reset(ref _captureResources);
-                Reset(ref _descriptorPool);
-                ClearOwned(_commandBuffers);
-                ClearOwned(_commandPools);
-                ClearOwned(_imageAcquiredSemaphores);
-                ClearOwned(_renderCompleteSemaphores);
-                ClearOwned(_drawFences);
-                _allocator.Term();
-                Reset(ref _surface);
-                Reset(ref _pipelineCache);
-                PvrSwappyVk.DetachDevice();
+                try { ReleaseCaptureReadbacks(); }
+                finally
+                {
+                    Reset(ref _overlay);
+                    PvrVulkanShaderCompiler.Term();
+                    Reset(ref _swapChain);
+                    ClearOwned(_imageViews);
+                    ClearOwned(_framebuffers);
+                    Reset(ref _renderPass);
+                    Reset(ref _quadDrawer);
+                    Reset(ref _quadPipeline);
+                    Reset(ref _quadPipelineWithAlpha);
+                    Reset(ref _quadRotateDrawer);
+                    Reset(ref _quadRotatePipeline);
+                    _shaderManager?.Term();
+                    _shaderManager = null;
+                    Reset(ref _sharedFrame);
+                    Reset(ref _descriptorPool);
+                    ClearOwned(_commandBuffers);
+                    ClearOwned(_commandPools);
+                    ClearOwned(_imageAcquiredSemaphores);
+                    ClearOwned(_renderCompleteSemaphores);
+                    ClearOwned(_drawFences);
+                    _allocator.Term();
+                    Reset(ref _surface);
+                    Reset(ref _pipelineCache);
+                    PvrSwappyVk.DetachDevice();
+                }
             }
             finally
             {
@@ -1258,6 +1261,50 @@ internal sealed unsafe partial class PvrVulkanContext
     }
 
     private CaptureResources? _captureResources;
+    private readonly CaptureResources?[] _queuedCaptures = new CaptureResources?[2];
+    private readonly CapturePipeline?[] _capturePipelines = new CapturePipeline?[2];
+    private int _captureHead, _captureCount;
+    private sealed record CpuCapture(byte[] Pixels, int Width, int Height, long Sequence, TimeSpan Timestamp);
+    private readonly Queue<CpuCapture> _captureOverflow = new();
+    private bool _synchronousCaptureFallback;
+
+    private static void DisposeCaptureObjects(params IDisposable?[] objects)
+    {
+        Exception? error = null;
+        foreach (var item in objects)
+        {
+            try { item?.Dispose(); }
+            catch (Exception failure) { error = error is null ? failure : new AggregateException(error, failure); }
+        }
+        if (error is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+    }
+
+    private sealed class CapturePipeline : IDisposable
+    {
+        internal readonly bool NativeRgb8;
+        internal readonly Format Format;
+        internal readonly PvrVulkanOwned<VkRenderPass> RenderPass = null!;
+        internal readonly PvrVulkanQuadPipeline Pipeline = null!;
+
+        internal CapturePipeline(PvrVulkanContext context, bool rotate)
+        {
+            const ImageUsageFlags usage = ImageUsageFlags.ColorAttachmentBit | ImageUsageFlags.TransferSrcBit;
+            NativeRgb8 = context.Api.GetPhysicalDeviceImageFormatProperties(context._physicalDevice, Format.R8G8B8Unorm,
+                ImageType.Type2D, ImageTiling.Optimal, usage, 0, out _) == Result.Success;
+            Format = NativeRgb8 ? Format.R8G8B8Unorm : Format.R8G8B8A8Unorm;
+            bool initialized = false;
+            try
+            {
+                RenderPass = context.CreatePresentationRenderPass(Format, ImageLayout.TransferSrcOptimal);
+                Pipeline = new PvrVulkanQuadPipeline(true, rotate);
+                Pipeline.Init(context._shaderManager!, RenderPass.Handle, 0);
+                initialized = true;
+            }
+            finally { if (!initialized) Dispose(); }
+        }
+
+        public void Dispose() => DisposeCaptureObjects(Pipeline, RenderPass);
+    }
 
     private sealed class CaptureResources : IDisposable
     {
@@ -1269,10 +1316,15 @@ internal sealed unsafe partial class PvrVulkanContext
         internal readonly PvrVulkanOwned<CommandPool> Pool = null!;
         internal readonly PvrVulkanOwned<CommandBuffer> Buffer = null!;
         internal readonly PvrVulkanOwned<Fence> Fence = null!;
-        internal readonly PvrVulkanOwned<VkRenderPass> RenderPass = null!;
+        internal PvrVulkanOwned<VkRenderPass> RenderPass => _programs.RenderPass;
         internal readonly PvrVulkanOwned<Framebuffer> Framebuffer = null!;
-        internal readonly PvrVulkanQuadPipeline Pipeline = null!;
+        internal PvrVulkanQuadPipeline Pipeline => _programs.Pipeline;
         internal readonly PvrVulkanQuadDrawer Drawer = null!;
+        private readonly CapturePipeline _programs;
+        private readonly PvrVulkanDevice _device;
+        internal bool Submitted;
+        internal long Sequence;
+        internal TimeSpan Timestamp;
 
         internal CaptureResources(PvrVulkanContext context, int width, int height, bool rotate)
         {
@@ -1280,22 +1332,20 @@ internal sealed unsafe partial class PvrVulkanContext
             Height = height;
             Rotate = rotate;
             PvrVulkanDevice device = context._device!;
+            _device = device;
+            _programs = context._capturePipelines[rotate ? 1 : 0]
+                ??= new CapturePipeline(context, rotate);
             const ImageUsageFlags usage = ImageUsageFlags.ColorAttachmentBit | ImageUsageFlags.TransferSrcBit;
-            NativeRgb8 = context.Api.GetPhysicalDeviceImageFormatProperties(context._physicalDevice, Format.R8G8B8Unorm,
-                ImageType.Type2D, ImageTiling.Optimal, usage, 0, out _) == Result.Success;
-            Format format = NativeRgb8 ? Format.R8G8B8Unorm : Format.R8G8B8A8Unorm;
+            NativeRgb8 = _programs.NativeRgb8;
             bool initialized = false;
             try
             {
                 Attachment = new PvrVulkanFramebufferAttachment(context._physicalDevice, device);
-                Attachment.Init((uint)width, (uint)height, format, usage, "screenshot");
+                Attachment.Init((uint)width, (uint)height, _programs.Format, usage, "screenshot");
                 Pool = device.CreateCommandPoolUnique(CommandPoolCreateFlags.TransientBit, context._graphicsQueueIndex);
                 Buffer = device.AllocateCommandBufferUnique(Pool.Handle, CommandBufferLevel.Primary);
                 Fence = device.CreateFenceUnique(default);
-                RenderPass = context.CreatePresentationRenderPass(format, ImageLayout.TransferSrcOptimal);
                 Framebuffer = device.CreateFramebufferUnique(RenderPass.Handle, [Attachment.GetImageView()], (uint)width, (uint)height, 1);
-                Pipeline = new PvrVulkanQuadPipeline(true, rotate);
-                Pipeline.Init(context._shaderManager!, RenderPass.Handle, 0);
                 Drawer = new PvrVulkanQuadDrawer();
                 Drawer.Init(Pipeline);
                 initialized = true;
@@ -1309,14 +1359,17 @@ internal sealed unsafe partial class PvrVulkanContext
 
         public void Dispose()
         {
-            Buffer?.Dispose();
-            Pool?.Dispose();
-            Fence?.Dispose();
-            Drawer?.Dispose();
-            Pipeline?.Dispose();
-            Framebuffer?.Dispose();
-            RenderPass?.Dispose();
-            Attachment?.Dispose();
+            try { Wait(); }
+            finally { DisposeCaptureObjects(Buffer, Pool, Fence, Drawer, Framebuffer, Attachment); }
+        }
+
+        internal void Wait()
+        {
+            if (Submitted)
+            {
+                PvrVk.ResultCheck(_device.WaitForFences([Fence.Handle], true, ulong.MaxValue), "Capture fence");
+                Submitted = false;
+            }
         }
     }
 
@@ -1329,6 +1382,101 @@ internal sealed unsafe partial class PvrVulkanContext
         height = 0;
         ReadLastFrame(null, ref width, ref height, out byte[]? frame, getDestination);
         return frame;
+    }
+
+    internal void EnqueueFrameReadback(long sequence, TimeSpan timestamp)
+    {
+        if (_lastFrameView.Handle == 0) return;
+        if (_synchronousCaptureFallback || _captureCount == _queuedCaptures.Length)
+        {
+            if (!_synchronousCaptureFallback)
+                PvrRuntime.Log.Warn("Vulkan readback queue full: preserving frames through ordered synchronous fallback.");
+            _synchronousCaptureFallback = true;
+            byte[]? pixels = ReadVideoFrame(out int width, out int height);
+            if (pixels is not null) _captureOverflow.Enqueue(new(pixels, width, height, sequence, timestamp));
+            return;
+        }
+        GetCaptureSize(out int captureWidth, out int captureHeight);
+        int index = (_captureHead + _captureCount) % _queuedCaptures.Length;
+        var capture = _queuedCaptures[index];
+        bool rotate = PvrConfiguration.Rotate90;
+        if (capture is null || capture.Width != captureWidth || capture.Height != captureHeight || capture.Rotate != rotate)
+        {
+            Reset(ref _queuedCaptures[index]);
+            capture = _queuedCaptures[index] = new CaptureResources(this, captureWidth, captureHeight, rotate);
+        }
+        capture.Sequence = sequence;
+        capture.Timestamp = timestamp;
+        SubmitCapture(capture);
+        _captureCount++;
+    }
+
+    internal byte[]? ReadQueuedVideoFrame(out int width, out int height, out long sequence,
+        out TimeSpan timestamp, Func<int, byte[]>? getDestination = null)
+    {
+        width = height = 0;
+        sequence = 0;
+        timestamp = default;
+        if (_captureCount == 0)
+        {
+            if (!_captureOverflow.TryPeek(out var captured)) return null;
+            byte[] pixels = captured.Pixels;
+            if (getDestination is not null)
+            {
+                pixels = getDestination(captured.Pixels.Length);
+                ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, captured.Pixels.Length);
+                captured.Pixels.CopyTo(pixels, 0);
+            }
+            width = captured.Width; height = captured.Height;
+            sequence = captured.Sequence; timestamp = captured.Timestamp;
+            _captureOverflow.Dequeue();
+            return pixels;
+        }
+        var capture = _queuedCaptures[_captureHead]!;
+        Result status = Api.GetFenceStatus(_device!.Handle, capture.Fence.Handle);
+        if (status == Result.NotReady) return null;
+        PvrVk.ResultCheck(status, "Capture fence status");
+        ReadCapturePixels(capture, null, out byte[]? frame, getDestination);
+        capture.Submitted = false;
+        width = capture.Width; height = capture.Height;
+        sequence = capture.Sequence; timestamp = capture.Timestamp;
+        _captureHead = (_captureHead + 1) % _queuedCaptures.Length;
+        _captureCount--;
+        return frame;
+    }
+
+    internal void InvalidateFrameReadbacks()
+    {
+        try { _queuedCaptures[0]?.Wait(); }
+        finally
+        {
+            try { _queuedCaptures[1]?.Wait(); }
+            finally
+            {
+                _captureHead = _captureCount = 0;
+                _captureOverflow.Clear();
+                _synchronousCaptureFallback = false;
+            }
+        }
+    }
+
+    private void ReleaseCaptureReadbacks()
+    {
+        var synchronous = _captureResources;
+        var first = _queuedCaptures[0];
+        var second = _queuedCaptures[1];
+        _captureResources = _queuedCaptures[0] = _queuedCaptures[1] = null;
+        try { DisposeCaptureObjects(synchronous, first, second); }
+        finally
+        {
+            _captureHead = _captureCount = 0;
+            _captureOverflow.Clear();
+            _synchronousCaptureFallback = false;
+            var regular = _capturePipelines[0];
+            var rotated = _capturePipelines[1];
+            _capturePipelines[0] = _capturePipelines[1] = null;
+            DisposeCaptureObjects(regular, rotated);
+        }
     }
 
     private void DrawCapture(CommandBuffer command, VkRenderPass renderPass, Framebuffer framebuffer,
@@ -1389,7 +1537,17 @@ internal sealed unsafe partial class PvrVulkanContext
             Reset(ref _captureResources);
             capture = _captureResources = new CaptureResources(this, width, height, rotate);
         }
-        bool nativeRgb8 = capture.NativeRgb8;
+        capture.Wait();
+        SubmitCapture(capture);
+        capture.Wait();
+        return ReadCapturePixels(capture, data, out frame, getDestination);
+    }
+
+    private void SubmitCapture(CaptureResources capture)
+    {
+        if (capture.Submitted)
+            throw new InvalidOperationException("Cannot reset an in-flight Vulkan capture.");
+        int width = capture.Width, height = capture.Height;
         var attachment = capture.Attachment;
         var buffer = capture.Buffer;
         var renderPass = capture.RenderPass;
@@ -1424,8 +1582,17 @@ internal sealed unsafe partial class PvrVulkanContext
         PvrVk.End(buffer.Handle);
 
         SubmitCommandBuffers([buffer.Handle], capture.Fence.Handle);
-        PvrVk.ResultCheck(_device.WaitForFences([capture.Fence.Handle], true, ulong.MaxValue), "Capture fence");
-        byte* pixels = (byte*)staging.MapMemory();
+        capture.Submitted = true;
+    }
+
+    private bool ReadCapturePixels(CaptureResources capture, List<byte>? data, out byte[]? frame,
+        Func<int, byte[]>? getDestination)
+    {
+        frame = null;
+        int width = capture.Width, height = capture.Height;
+        bool nativeRgb8 = capture.NativeRgb8;
+        var staging = capture.Attachment.GetBufferData()!;
+        byte* pixels = (byte*)staging.MapMemoryForRead();
         try
         {
             if (data is null)
@@ -1467,7 +1634,7 @@ internal sealed unsafe partial class PvrVulkanContext
         }
         finally
         {
-            staging.UnmapMemory();
+            staging.EndMemoryRead();
         }
         return true;
     }

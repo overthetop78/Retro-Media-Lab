@@ -76,6 +76,36 @@ internal sealed unsafe class PvrVulkanAllocation : IDisposable
         }
     }
 
+    internal void* MapMemoryForRead(ulong offset = 0, ulong size = ulong.MaxValue)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, _info.Size);
+        if (size == ulong.MaxValue) size = _info.Size - offset;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(size, _info.Size - offset);
+        void* pointer = _info.MappedData;
+        bool mappedHere = pointer == null;
+        if (mappedHere)
+            PvrVk.ResultCheck(Vma.MapMemory(_allocator, _allocation, out pointer), "vmaMapMemory for read failed");
+        try
+        {
+            Vma.GetMemoryTypeProperties(_allocator, _info.MemoryType, out MemoryPropertyFlags flags);
+            if ((flags & MemoryPropertyFlags.HostCoherentBit) == 0)
+                PvrVk.ResultCheck(Vma.InvalidateAllocation(_allocator, _allocation, offset, size),
+                    "vmaInvalidateAllocation for read failed");
+            return pointer;
+        }
+        catch
+        {
+            if (mappedHere) Vma.UnmapMemory(_allocator, _allocation);
+            throw;
+        }
+    }
+
+    internal void EndMemoryRead()
+    {
+        if (_info.MappedData == null)
+            Vma.UnmapMemory(_allocator, _allocation);
+    }
+
     internal PvrVulkanAllocation(nint allocator, nint allocation, VmaAllocationInfo info)
     {
         _allocator = allocator;

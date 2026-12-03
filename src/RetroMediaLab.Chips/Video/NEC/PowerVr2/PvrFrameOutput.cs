@@ -187,6 +187,17 @@ public sealed class PvrFrameOutput : IDisposable
         width = height = 0;
         sequence = 0;
         timestamp = default;
+        if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
+        {
+            var context = PvrVulkanContext.Instance;
+            try
+            {
+                pixels = context.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
+                context.EnqueueFrameReadback(requestedSequence, requestedTimestamp);
+                return true;
+            }
+            finally { context.Present(); }
+        }
         if (_initialized && PvrRenderer.Backend is PvrOpenGlRenderer openGl && openGl.SupportsQueuedReadback)
         {
             pixels = openGl.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
@@ -206,6 +217,8 @@ public sealed class PvrFrameOutput : IDisposable
             renderer.InvalidateFrameReadbacks();
         else if (_initialized && PvrRenderer.Backend is PvrOpenGlRenderer openGl)
             openGl.InvalidateFrameReadbacks();
+        else if (_initialized && PvrRenderer.Backend is PvrVulkanRenderer)
+            PvrVulkanContext.Instance.InvalidateFrameReadbacks();
     }
 
     public void Dispose()
