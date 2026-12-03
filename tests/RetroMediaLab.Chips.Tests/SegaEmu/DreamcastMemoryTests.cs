@@ -4,11 +4,44 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
+using RetroMediaLab.Chips.Video.NEC.PowerVr2.Vulkan;
+using Vk = Silk.NET.Vulkan;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    [Fact]
+    public void VulkanPolyDescriptorIdentityUsesEveryBoundResourceValue()
+    {
+        Vk.DescriptorImageInfo image0 = new(new Vk.Sampler(1), new Vk.ImageView(2), Vk.ImageLayout.ShaderReadOnlyOptimal);
+        Vk.DescriptorImageInfo image1 = new(new Vk.Sampler(3), new Vk.ImageView(4), Vk.ImageLayout.ShaderReadOnlyOptimal);
+        Vk.DescriptorBufferInfo vertex = new(new Vk.Buffer(5), 256, 128);
+        Vk.DescriptorBufferInfo light = new(new Vk.Buffer(6), 512, 64);
+        var key = PvrVulkanPolySetKey.Create(false, image0, image1, vertex, light);
+        var sets = new Dictionary<PvrVulkanPolySetKey, int> { [key] = 42 };
+        GC.Collect(2, GCCollectionMode.Forced, true, true);
+        Assert.Equal(42, sets[PvrVulkanPolySetKey.Create(false, image0, image1, vertex, light)]);
+        PvrVulkanPolySetKey[] distinct =
+        [
+            key with { Mask = (byte)(key.Mask ^ 16) },
+            key with { Sampler0 = 11 }, key with { View0 = 12 },
+            key with { Sampler1 = 13 }, key with { View1 = 14 },
+            key with { VertexBuffer = 15 }, key with { VertexOffset = 257 }, key with { VertexRange = 129 },
+            key with { LightBuffer = 16 }, key with { LightOffset = 513 }, key with { LightRange = 65 },
+            PvrVulkanPolySetKey.Create(false, image0, null, vertex, light),
+            PvrVulkanPolySetKey.Create(true, null, null, vertex, null)
+        ];
+        foreach (var other in distinct)
+        {
+            Assert.NotEqual(key, other);
+            Assert.True(sets.TryAdd(other, 43));
+        }
+        Assert.Equal(distinct.Length + 1, sets.Count);
+        Assert.NotEqual(PvrVulkanPolySetKey.Create(false, null, null, null, null),
+            PvrVulkanPolySetKey.Create(false, default(Vk.DescriptorImageInfo), null, null, null));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

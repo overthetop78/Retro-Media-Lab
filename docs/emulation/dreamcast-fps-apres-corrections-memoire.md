@@ -1216,3 +1216,14 @@ Même scène rhythm-pal-12840.state, PAL 50 Hz, Debug, SH-4/ARM7 dynarec, Vulkan
 | Dynarec | 46,60 / 48,78 / 50,42 | 120 / 120 / 480 000 192 | 105 984 |
 
 PCM : aucune différence parmi 211 968 échantillons 16 bits. Empreinte 8D1F1C74889E5D10C2A36852732BCF6030B7D662AD69CDF45984996EA963878A. Image finale identique : 95E72792513182C72645963F8EFC7B22CC711E58FFD34D4C6D525DBF6A9A5474. Journaux et captures dans artifacts/emulation-cadence/session/sega/dreamcast/space-channel-5 (logs/plan-6.3-interpreter.log et logs/plan-6.3-dynarec.log). Les deux fichiers PCM temporaires sont supprimés après comparaison ; les captures et sauvegardes de référence sont conservées.
+
+## Point 7.1 — Identité des descripteurs Vulkan
+
+Chaos 0 PAL 50 Hz, DebugOptimized, SH-4/ARM7 dynarec, DSP désactivé, WPF synchrone. A : trois fichiers Vulkan du commit 32dbd056c ; B : clé de valeurs 16.2. 60 appels de chauffe et 120 mesurés. Contrôle fonctionnel court, sans conclusion de gain.
+
+| Backend | Variante | FPS min / moyen / max | PCM | PNG |
+|---|---|---|---|---|
+| Vulkan | A | 59.65 / 66.88 / 73.92 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 |
+| Vulkan | B | 58.76 / 67.21 / 73.99 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | F54F27D34E114F16338F1D7426CE46B876E7DB1FD3786C2F7EE91AE26B4559A8 |
+| VulkanOit | A | 63.94 / 69.55 / 75.71 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | 7C1116917C869C04727169C7C1784E3768E501F9A7C41CCBE312D2F6454C7C2A |
+| VulkanOit | B | 59.31 / 68.79 / 80.72 | F18BC52E54676EAC206D8A59A9AFB47140A53A11EF86F69249074D85774204D6 | 7C1116917C869C04727169C7C1784E3768E501F9A7C41CCBE312D2F6454C7C2A |

@@ -12,6 +12,22 @@ internal readonly record struct PvrVulkanDescriptorWrite(
     DescriptorSet Set, uint Binding, uint ArrayElement, DescriptorType Type,
     DescriptorImageInfo? Image, DescriptorBufferInfo? Buffer);
 
+internal readonly record struct PvrVulkanPolySetKey(byte Mask, ulong Sampler0, ulong View0, ulong Sampler1,
+    ulong View1, ulong VertexBuffer, ulong VertexOffset, ulong VertexRange,
+    ulong LightBuffer, ulong LightOffset, ulong LightRange)
+{
+    internal static PvrVulkanPolySetKey Create(bool modifier, DescriptorImageInfo? image0,
+        DescriptorImageInfo? image1, DescriptorBufferInfo? vertex, DescriptorBufferInfo? light)
+    {
+        byte mask = (byte)((modifier ? 16 : 0) | (image0.HasValue ? 1 : 0) | (image1.HasValue ? 2 : 0)
+            | (vertex.HasValue ? 4 : 0) | (light.HasValue ? 8 : 0));
+        return new(mask, image0?.Sampler.Handle ?? 0, image0?.ImageView.Handle ?? 0,
+            image1?.Sampler.Handle ?? 0, image1?.ImageView.Handle ?? 0,
+            vertex?.Buffer.Handle ?? 0, vertex?.Offset ?? 0, vertex?.Range ?? 0,
+            light?.Buffer.Handle ?? 0, light?.Offset ?? 0, light?.Range ?? 0);
+    }
+}
+
 internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
 {
     internal Device Handle { get; private set; } = handle;
@@ -129,6 +145,22 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
         }
         return Array.ConvertAll(sets, set => new PvrVulkanOwned<DescriptorSet>(set, value =>
             PvrVk.ResultCheck(Api.FreeDescriptorSets(Handle, pool, 1, &value), "FreeDescriptorSets")));
+    }
+
+    internal void WritePolySet(DescriptorSet set, DescriptorImageInfo? image0, DescriptorImageInfo? image1,
+        DescriptorBufferInfo? vertex, DescriptorBufferInfo? light)
+    {
+        Span<PvrVulkanDescriptorWrite> writes = stackalloc PvrVulkanDescriptorWrite[4];
+        int count = 0;
+        if (image0.HasValue)
+            writes[count++] = new(set, 0, 0, DescriptorType.CombinedImageSampler, image0, null);
+        if (image1.HasValue)
+            writes[count++] = new(set, 1, 0, DescriptorType.CombinedImageSampler, image1, null);
+        if (vertex.HasValue)
+            writes[count++] = new(set, 2, 0, DescriptorType.UniformBuffer, null, vertex);
+        if (light.HasValue)
+            writes[count++] = new(set, 3, 0, DescriptorType.UniformBuffer, null, light);
+        UpdateDescriptorSets(writes[..count]);
     }
 
     internal void UpdateDescriptorSets(ReadOnlySpan<PvrVulkanDescriptorWrite> updates)
