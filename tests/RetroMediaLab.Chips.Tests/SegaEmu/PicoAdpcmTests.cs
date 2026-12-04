@@ -28,11 +28,17 @@ public sealed class PicoAdpcmTests
         Assert.Equal(0x8000,chip.Status&0x8000);
         chip.AcknowledgeInterrupt();Assert.False(irq);
     }
-    [Fact]
-    public void MidPacketSnapshotResumesTheDecoderAndItsClock()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void MidPacketSnapshotResumesTheDecoderAndItsClock(int filter)
     {
         Decoder a=new(Output(),_=>{}),b=new(Output(),_=>{});
         a.Configure(53693175,44100);b.Configure(53693175,44100);a.Reset();b.Reset();
+        a.WriteControl((ushort)(filter << 6), 0);
+        b.WriteControl((ushort)(filter << 6), 0);
         Stream(a);a.Update(10000);
         byte[] state=new byte[Decoder.ContextSize];a.SaveContext(state);b.LoadContext(state);
         a.Update(500000);b.Update(500000);
