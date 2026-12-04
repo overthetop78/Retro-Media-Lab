@@ -20,6 +20,27 @@ public sealed partial class Sn76489A
     public long? NextEventNanoseconds => NextReadyEvent;
     private bool ReadyTarget => (!_waitingForWrite && _transferClocks == 0) || (!_chipSelected && !_directTransfer);
 
+    /// <summary>Niveaux du bus : true signifie CE/WE actifs (broches basses). Le bus reste présenté jusqu'au prochain appel.</summary>
+    /// <remarks>Les registres capturent le bus à l'horloge interne, même sans nouveau front de WE.
+    /// La carte conserve la responsabilité de la stabilité des données pendant le transfert.</remarks>
+    public void SetBus(byte value, bool chipSelected, bool writeEnabled)
+    {
+        if (chipSelected && (!_chipSelected || writeEnabled && !_writeEnabled))
+        {
+            ValidateReadyAssertion();
+            _waitingForWrite = !writeEnabled;
+            _transferClocks = writeEnabled ? Sn76489AConstants.TransferClocks : 0;
+        }
+        if (!chipSelected) _waitingForWrite = false;
+        _directTransfer = false;
+        _busData = value;
+        _chipSelected = chipSelected;
+        _writeEnabled = writeEnabled;
+        ResolveReady();
+        PublishReady();
+        PublishReadyDeadline();
+    }
+
     public void SetBus(long timeNanoseconds, byte value, bool chipSelected, bool writeEnabled)
     {
         AdvanceTo(timeNanoseconds);

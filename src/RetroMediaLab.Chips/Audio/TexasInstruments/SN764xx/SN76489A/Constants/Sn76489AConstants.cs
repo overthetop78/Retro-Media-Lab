@@ -36,7 +36,7 @@ public static class Sn76489AConstants
     public const int TransferClocks = 32;
     /// <summary>Sur la variante TI, un registre de période nul représente 1024, et non un ton arrêté.</summary>
     public const int ZeroPeriod = 1024;
-    /// <summary>État initial du registre de bruit de la variante A, avec les étages de sortie (référence MAME).</summary>
+    /// <summary>Graine déterministe du modèle : représentation de quinze étages et deux étages de sortie.</summary>
     public const int NoiseSeed = 0x10000;
     /// <summary>Chaque voie reçoit au plus le quart de l'amplitude PCM, pour éviter l'écrêtage du mélange.</summary>
     public static readonly IReadOnlyList<int> Amplitudes = Array.AsReadOnly(

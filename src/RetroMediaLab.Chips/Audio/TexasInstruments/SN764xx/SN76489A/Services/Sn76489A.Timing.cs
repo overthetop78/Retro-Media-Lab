@@ -1,5 +1,3 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Constants;
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Interfaces;
 
 namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
@@ -109,35 +107,13 @@ public sealed partial class Sn76489A
 
     private bool ClockDivided()
     {
-        bool changed = false;
-        if (--_counts[0] <= 0)
-        {
-            _levels[0] = !_levels[0];
-            changed = true;
-            _counts[0] = Period(0);
-        }
-        if (--_counts[1] <= 0)
-        {
-            _levels[1] = !_levels[1];
-            changed = true;
-            _counts[1] = Period(1);
-        }
-        if (--_counts[2] <= 0)
-        {
-            _levels[2] = !_levels[2];
-            changed = true;
-            _counts[2] = Period(2);
-        }
+        --_counts[0];
+        --_counts[1];
+        --_counts[2];
+        bool changed = _counts[0] <= 0 || _counts[1] <= 0 || _counts[2] <= 0;
+        if (changed) ClockTones();
         if (--_counts[Sn76489AConstants.NoiseChannel] <= 0)
-        {
-            var feedback = (_shift & Sn76489AConstants.NoiseFeedbackTap) != 0;
-            if ((_noise & Sn76489AConstants.WhiteNoiseFlag) != 0)
-                feedback ^= (_shift & Sn76489AConstants.WhiteNoiseFeedbackTap) != 0;
-            int previousShift = _shift;
-            _shift = (_shift >> 1) | (feedback ? Sn76489AConstants.NoiseSeed : 0);
-            changed |= ((previousShift ^ _shift) & Sn76489AConstants.NoiseOutputBit) != 0;
-            _counts[Sn76489AConstants.NoiseChannel] = _noisePeriod;
-        }
+            changed |= ClockNoise();
         if (_chipSelected && _writeEnabled)
         {
             ApplyData(_busData);

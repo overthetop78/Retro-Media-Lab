@@ -864,3 +864,59 @@ Build final : scripts/local-building.cmd --building=debug --modules=A terminé a
 
 Clôture demandée : ne pas rechercher d’autres optimisations. Supprimer les deux sources de benchmarks temporaires, les copies de DLL/sources sous artifacts/.tmp-sn76489a et les journaux/PDF/rendus sn76489a-* de cet audit, après intégration des résultats ci-dessus. Conserver les scènes de référence et les captures de jeu sous artifacts/TestsChips/Sn76489A. Reconstruire uniquement les assemblies de tests ayant embarqué ces contrôles, sans relancer leurs suites.
 Clôture : sources des deux benchmarks et copies temporaires supprimées ; assemblies de tests reconstruites avec code 0, sans relancer les suites. Les scènes et captures de référence sont conservées. Les journaux bruts ont été supprimés avant la consigne de conservation ; ils ne sont pas présentés comme encore disponibles. Les mesures détaillées, protocoles et signatures ci-dessus en conservent les résultats. Aucun autre chantier engagé.
+
+## Finalisation structurelle demandée
+
+- [x] Terminer les responsabilités des fichiers sans modifier les calculs.
+  - [x] Modifier Timing et Tone : extraire les trois tonalités déroulées dans ClockTones, avec AggressiveInlining.
+  - [x] Modifier Timing et Noise : extraire le LFSR dans ClockNoise, avec AggressiveInlining ; conserver l’ordre tons, bruit, bus et le recalcul conditionnel.
+  - [x] Déplacer SetBus(byte, bool, bool) de Registers vers Pins avec ses commentaires, sans changer son corps.
+  - [x] Supprimer les imports inutilisés dans ces fichiers ; remplacer le commentaire MAME de NoiseSeed par une convention de représentation du modèle. Reporter les constantes AcornEmu sans les modifier.
+  - [x] Compiler le projet de tests Chips et exécuter uniquement les tests SN76489A ; consigner le résultat, sans build global.
+
+Les constantes dupliquées dans AcornEmu sont reportées à son audit ; aucune modification de ces constantes dans ce lot. ClockDivided conserve le séquencement et combine les deux indicateurs sans court-circuit. Les trois tonalités restent déroulées ; les deux méthodes extraites portent AggressiveInlining (indication au JIT, pas une garantie universelle en Debug). Aucun nouveau cache ni allocation.
+
+Validation structurelle : compilation ciblée réussie et 66 tests SN76489A Debug réussis, zéro échec/ignoré. Aucun benchmark ni build global relancé. Journal conservé : artifacts/sn76489a-structure-cleanup.log. Les imports explicites de Constants, déjà fourni par GlobalUsings.cs, ont également été retirés. Les derniers changements après cette validation concernent uniquement ces imports redondants et le commentaire de la graine.
+
+## Mesure du seul coût du dernier découpage
+
+- [x] Comparer la puce immédiatement avant/après, sans machine ni FPS.
+  - [x] Créer sous tests/RetroMediaLab.Chips.Tests/Temporary/SnStructure les sources de référence du commit 06c508ffe dans un namespace de test et un contrôle temporaire mesurant Tick, petits/grands lots et horloge rationnelle, en A/B/B/A Debug et Release.
+  - [x] Inscrire les temps et variations dans ce document ; conserver les journaux artifacts/sn76489a-structure-performance-*.log.
+  - [x] Supprimer uniquement ces sources temporaires et reconstruire leurs assemblies de tests, sans relancer les suites.
+
+Mesure exclusive de la puce : même code de référence 06c508ffe compilé dans un namespace temporaire, contre le découpage actuel. Chaque valeur est la moyenne des deux médianes de cinq passages (A/B/B/A), huit millions de clocks par passage après chauffe. Aucune machine, aucun FPS. Temps en ns par horloge ; écart positif = plus lent.
+
+| Build | Chemin | Avant | Après | Écart du temps |
+|---|---|---:|---:|---:|
+| Debug | Tick | 11.5391 | 11.3301 | -1.81 % |
+| Debug | Lots de 16 | 1.9586 | 2.2022 | +12.44 % |
+| Debug | Lots de 80 000 | 0.1828 | 0.1936 | +5.92 % |
+| Debug | Horloge rationnelle | 0.5464 | 0.5623 | +2.92 % |
+| Release | Tick | 2.3415 | 2.4363 | +4.05 % |
+| Release | Lots de 16 | 0.2689 | 0.2639 | -1.87 % |
+| Release | Lots de 80 000 | 0.1994 | 0.2036 | +2.08 % |
+| Release | Horloge rationnelle | 0.3283 | 0.3406 | +3.75 % |
+
+Interprétation : les petits lots Debug ralentissent dans les deux passages candidats (2,1890/2,2154 contre 1,9572/1,9601 ns/clock), et Tick Release également (2,4508/2,4218 contre 2,3385/2,3445). Les autres écarts ne permettent pas de conclure, notamment Tick Debug dont les deux références divergent fortement. Le dernier découpage ne peut donc pas être présenté comme neutre en performances. Aucun correctif supplémentaire appliqué pendant cette mesure. Sources temporaires supprimées, assemblies de tests reconstruites sans relancer les suites ; journaux conservés.
+
+## Correction ciblée des régressions du découpage
+
+- [x] Corriger uniquement les pertes mesurées, en conservant la séparation Tone/Noise/Pins.
+  - [x] Créer AGENTS.md avec la méthodologie de validation demandée : objectif précis par test, tests ciblés, mesures avant/après des chemins modifiés, résultats et écarts, distinction fidélité/performance, pas de build global inutile.
+  - [x] Créer un contrôle temporaire sous tests/RetroMediaLab.Chips.Tests/Temporary/SnStructureFix : référence 06c508ffe et code courant ; examiner leur désassemblage JIT, uniquement petits lots Debug et Tick Release. Conserver les journaux sous artifacts/sn76489a-fix-*.
+  - [x] Modifier seulement les méthodes extraites responsables d’un surcoût démontré par le code JIT, sans changer l’algorithme, les horloges ni le découpage ; inscrire le diagnostic et la modification exacte ici avant application.
+  - [x] Refaire exclusivement les deux comparaisons concernées, en A/B/B/A, puis consigner temps et écarts.
+  - [x] Supprimer les seules sources temporaires de ce contrôle et reconstruire leurs assemblies, sans relancer les suites ni le build global. Conserver les journaux.
+
+Diagnostic JIT avant correction : Debug MinOpts conserve les appels ClockTones et ClockNoise. ClockDivided possède 64 octets de frame, 189 octets de code et plusieurs temporaires de retour booléen ; ClockTones = 813 octets, ClockNoise = 414. AggressiveInlining n’est donc pas une preuve d’inlining. Release observé en Tier0 conserve aussi les appels. La nouvelle comparaison Release donne A1=2,660837, B1=2,493362, B2=2,442238, A2=2,597900 ns/clock : la perte antérieure n’est pas reproduite, ne pas la déclarer certaine.
+
+Correction ciblée à appliquer dans Timing, Tone et Noise : conserver le booléen local de ClockDivided mais le transmettre par référence aux deux méthodes extraites, qui retournent void. Ces méthodes ne mettent le drapeau à true que lorsqu’elles l’auraient fait dans l’ancien corps fusionné ; elles ne le réinitialisent pas. Cela retire les deux retours booléens, leur combinaison et leurs temporaires JIT, sans changer l’ordre tons/bruit/bus, les compteurs, le regroupement ou le découpage. Ne pas modifier les options Debug ni forcer l’optimisation de méthodes en Debug.
+
+Le premier essai de passage du drapeau par référence n’a pas récupéré les petits lots Debug (A1=2,024538 ; B1=2,186700 ; B2=2,496325 ; A2=2,072862 ns/clock). Il est retiré. La dernière consigne restreint la suite aux petits lots Debug ; aucune nouvelle mesure/correction dédiée Release.
+
+Correction de la frontière d’extraction : Timing décrémente les quatre compteurs et détermine les échéances. ClockTones dans Tone ne bascule/recharge que les tonalités arrivées à échéance, avec les trois blocs déroulés conservés ; l’appeler uniquement lorsqu’un ton expire. ClockNoise dans Noise conserve le LFSR et son rechargement ; l’appeler uniquement lorsque le compteur de bruit expire. Le chemin sans expiration ne traverse plus les deux méthodes extraites. Ordre architectural inchangé : tons puis bruit puis commande tenue, avant résolution READY et publication audio. Aucun changement de période ou de fréquence de travail, aucune optimisation des générateurs eux-mêmes. La correction retire du chemin courant les appels ajoutés par le découpage.
+
+Résultat final, périmètre réduit aux petits lots Debug conformément à la dernière consigne : A1=1,800212 ; B1=1,708900 ; B2=1,731675 ; A2=2,016488 ns/clock. Moyenne des deux médianes de référence 1,908350 contre 1,720288 corrigé, soit -9,86 % de temps dans cette comparaison. Les deux valeurs corrigées sont sous les deux références de ce passage et sous les 1,959 ns/clock historiques. État intégral et trace de sortie datée identiques après les passages et le contrôle de reprise (trace 1063189623518266103). Le JIT est conservé dans artifacts/sn76489a-fix-final-Debug-jit.log et les mesures dans artifacts/sn76489a-fix-final-Debug.log. Aucun benchmark BBC/FPS, aucun build global, aucune recherche de problème supplémentaire. Le Release n’a pas été remesuré après cette correction : sa régression antérieure n’était pas reproduite, conformément à la restriction utilisateur.
+
+Nettoyage effectué : référence et contrôle temporaires retirés, assemblies de tests reconstruites sans relancer les suites. Tous les journaux de diagnostic et de mesure sont conservés. Méthodologie demandée ajoutée dans AGENTS.md. Aucun commit ni push effectué pour ce lot.

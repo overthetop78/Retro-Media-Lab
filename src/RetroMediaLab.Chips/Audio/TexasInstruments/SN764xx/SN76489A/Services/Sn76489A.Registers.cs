@@ -1,5 +1,3 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Constants;
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Interfaces;
 
 namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
@@ -43,27 +41,6 @@ public sealed partial class Sn76489A
                 && (_noise & Sn76489AConstants.NoiseRateMask) == Sn76489AConstants.NoiseToneRate)
                 UpdateNoisePeriod();
         }
-    }
-
-    /// <summary>Niveaux du bus : true signifie CE/WE actifs (broches basses). Le bus reste présenté jusqu'au prochain appel.</summary>
-    /// <remarks>Les registres capturent le bus à l'horloge interne, même sans nouveau front de WE.
-    /// La carte conserve la responsabilité de la stabilité des données pendant le transfert.</remarks>
-    public void SetBus(byte value, bool chipSelected, bool writeEnabled)
-    {
-        if (chipSelected && (!_chipSelected || writeEnabled && !_writeEnabled))
-        {
-            ValidateReadyAssertion();
-            _waitingForWrite = !writeEnabled;
-            _transferClocks = writeEnabled ? Sn76489AConstants.TransferClocks : 0;
-        }
-        if (!chipSelected) _waitingForWrite = false;
-        _directTransfer = false;
-        _busData = value;
-        _chipSelected = chipSelected;
-        _writeEnabled = writeEnabled;
-        ResolveReady();
-        PublishReady();
-        PublishReadyDeadline();
     }
 
 }
