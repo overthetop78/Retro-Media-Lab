@@ -690,6 +690,7 @@ internal unsafe partial class PvrOpenGlRenderer
     private uint _capturePixelFormat;
     private sealed class SharedCaptureSlot(int index)
     {
+        internal readonly object ReturnGate = new();
         internal readonly int Index = index;
         internal PvrGlFramebuffer? Framebuffer;
         internal nint ReturnedFence;
@@ -699,10 +700,25 @@ internal unsafe partial class PvrOpenGlRenderer
 
         internal void BeginGeneration()
         {
-            long generation = Generation = Interlocked.Increment(ref _sharedCaptureGeneration);
-            ReturnFence = fence => fence != 0 && Volatile.Read(ref AcceptingReturn) != 0
-                && Volatile.Read(ref Generation) == generation
-                && Interlocked.CompareExchange(ref ReturnedFence, fence, 0) == 0;
+            lock (ReturnGate)
+            {
+                long generation = Generation = Interlocked.Increment(ref _sharedCaptureGeneration);
+                ReturnFence = fence =>
+                {
+                    lock (ReturnGate)
+                    {
+                        if (fence == 0 || AcceptingReturn == 0 || Generation != generation || ReturnedFence != 0)
+                            return false;
+                        ReturnedFence = fence;
+                        return true;
+                    }
+                };
+            }
+        }
+
+        internal void SetAcceptingReturn(bool accepting)
+        {
+            lock (ReturnGate) AcceptingReturn = accepting ? 1 : 0;
         }
     }
     private readonly SharedCaptureSlot[] _sharedCaptures = [new(0), new(1)];
@@ -711,7 +727,12 @@ internal unsafe partial class PvrOpenGlRenderer
 
     private static void WaitReturnedCapture(SharedCaptureSlot slot)
     {
-        nint fence = Interlocked.Exchange(ref slot.ReturnedFence, 0);
+        nint fence;
+        lock (slot.ReturnGate)
+        {
+            fence = slot.ReturnedFence;
+            slot.ReturnedFence = 0;
+        }
         if (fence == 0) return;
         try { PvrGl.WaitCaptureFence(fence); }
         finally { PvrGl.DeleteCaptureFence(fence); }
@@ -722,7 +743,7 @@ internal unsafe partial class PvrOpenGlRenderer
         bool allocated = _sharedCaptures[0].Framebuffer is not null || _sharedCaptures[1].Framebuffer is not null;
         static void DisposeSlot(SharedCaptureSlot slot)
         {
-            Volatile.Write(ref slot.AcceptingReturn, 0);
+            slot.SetAcceptingReturn(false);
             var framebuffer = slot.Framebuffer;
             slot.Framebuffer = null;
             slot.Generation = 0;
@@ -731,6 +752,8 @@ internal unsafe partial class PvrOpenGlRenderer
         }
         try
         {
+            _sharedCaptures[0].SetAcceptingReturn(false);
+            _sharedCaptures[1].SetAcceptingReturn(false);
             try { WaitReturnedCapture(_sharedCaptures[0]); }
             finally { WaitReturnedCapture(_sharedCaptures[1]); }
         }
@@ -756,28 +779,16 @@ internal unsafe partial class PvrOpenGlRenderer
     private readonly PackReadbackSlot[] _packReadbacks = [new(), new()];
     private int _packReadbackHead, _packReadbackCount;
     private bool? _supportsPackReadback;
-    private sealed record CpuReadback(byte[] Pixels, int Width, int Height, long Sequence, TimeSpan Timestamp);
-    private readonly Queue<CpuReadback> _packOverflow = new();
-    private bool _packSynchronousFallback;
-
     internal bool SupportsQueuedReadback => _supportsPackReadback ??= PvrGl.SupportsPackReadback();
+    internal bool IsFrameReadbackQueueFull => _packReadbackCount == _packReadbacks.Length;
+    internal int PendingFrameReadbacks => _packReadbackCount;
 
-    internal void EnqueueFrameReadback(long sequence, TimeSpan timestamp)
+    internal bool EnqueueFrameReadback(long sequence, TimeSpan timestamp)
     {
         if (!SupportsQueuedReadback)
-            return;
-        if (_packSynchronousFallback || _packReadbackCount == _packReadbacks.Length)
-        {
-            // A finite asynchronous ring cannot accept another image while every slot is busy.
-            // Preserve it through the existing synchronous path, behind all older GPU requests.
-            if (!_packSynchronousFallback)
-                PvrRuntime.Log.Warn("OpenGL readback queue full: preserving frames through ordered synchronous fallback.");
-            _packSynchronousFallback = true;
-            byte[]? pixels = ReadVideoFrame(out int capturedWidth, out int capturedHeight, null);
-            if (pixels is not null)
-                _packOverflow.Enqueue(new(pixels, capturedWidth, capturedHeight, sequence, timestamp));
-            return;
-        }
+            return false;
+        if (IsFrameReadbackQueueFull)
+            return false;
         var slot = _packReadbacks[(_packReadbackHead + _packReadbackCount) % _packReadbacks.Length];
         slot.Sequence = sequence;
         slot.Timestamp = timestamp;
@@ -792,42 +803,23 @@ internal unsafe partial class PvrOpenGlRenderer
         {
             if (!queued) ClearPackFence(slot);
         }
+        return queued;
     }
 
     internal byte[]? ReadQueuedVideoFrame(out int width, out int height, out long sequence,
-        out TimeSpan timestamp, Func<int, byte[]>? getDestination)
+        out TimeSpan timestamp, Func<int, byte[]>? getDestination, bool wait = false)
     {
         width = height = 0;
         sequence = 0;
         timestamp = default;
         if (_packReadbackCount == 0)
-        {
-            if (_packOverflow.TryPeek(out var captured))
-            {
-                byte[] result;
-                if (getDestination is null)
-                    result = captured.Pixels;
-                else
-                {
-                    result = getDestination(captured.Pixels.Length);
-                    ArgumentOutOfRangeException.ThrowIfLessThan(result.Length, captured.Pixels.Length);
-                    captured.Pixels.CopyTo(result, 0);
-                }
-                width = captured.Width;
-                height = captured.Height;
-                sequence = captured.Sequence;
-                timestamp = captured.Timestamp;
-                _packOverflow.Dequeue();
-                return result;
-            }
             return null;
-        }
         var slot = _packReadbacks[_packReadbackHead];
         uint status = PvrGl.PollCaptureFence(slot.Fence);
         const uint timeoutExpired = 0x911b, alreadySignaled = 0x911a, conditionSatisfied = 0x911c;
-        if (status == timeoutExpired)
+        if (status == timeoutExpired && !wait)
             return null;
-        if (status is not (alreadySignaled or conditionSatisfied))
+        if (status is not (timeoutExpired or alreadySignaled or conditionSatisfied))
             throw new PvrRendererException("OpenGL frame readback fence failed.");
         int length = checked(slot.Width * slot.Height * sizeof(uint));
         byte[] destination = getDestination?.Invoke(length) ?? GC.AllocateUninitializedArray<byte>(length);
@@ -837,6 +829,8 @@ internal unsafe partial class PvrOpenGlRenderer
         try
         {
             PvrGl.BindBuffer(PvrGl.PixelPackBuffer, slot.Buffer);
+            // GL_MAP_READ_BIT synchronizes this oldest PBO when saturation requires
+            // backpressure. Normal polling never reaches this call before readiness.
             void* mapped = PvrGl.MapPackReadback(length);
             if (mapped == null)
                 throw new PvrRendererException("OpenGL frame readback mapping failed.");
@@ -873,8 +867,6 @@ internal unsafe partial class PvrOpenGlRenderer
         finally
         {
             _packReadbackHead = _packReadbackCount = 0;
-            _packOverflow.Clear();
-            _packSynchronousFallback = false;
         }
     }
 
@@ -919,8 +911,6 @@ internal unsafe partial class PvrOpenGlRenderer
         finally
         {
             _packReadbackHead = _packReadbackCount = 0;
-            _packOverflow.Clear();
-            _packSynchronousFallback = false;
             _supportsPackReadback = null;
             var framebuffer = _captureFramebuffer;
             _captureFramebuffer = null;
@@ -1069,13 +1059,13 @@ internal unsafe partial class PvrOpenGlRenderer
                     PvrGl.FlushCapture();
                     if (presentShared is not null)
                     {
-                        Volatile.Write(ref shared!.AcceptingReturn, 1);
+                        shared!.SetAcceptingReturn(true);
                         try
                         {
                             return presentShared(new(capture.GetTexture(), fence, width, height,
                                 shared.Index, shared.Generation, shared.ReturnFence));
                         }
-                        finally { Volatile.Write(ref shared.AcceptingReturn, 0); }
+                        finally { shared.SetAcceptingReturn(false); }
                     }
                     return present!(capture.GetTexture(), fence, width, height);
                 }

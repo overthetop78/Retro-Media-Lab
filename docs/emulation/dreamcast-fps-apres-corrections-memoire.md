@@ -1708,3 +1708,363 @@ Skies of Arcadia PAL 50 Hz, scène stage4 conservée, SH-4 et ARM7 dynarec, DSP 
 Une seule fenêtre par passage : minimum et maximum sont donc identiques à la moyenne. Même PCM 93A23E60227BE2D1CD67BCD8D4362544EF262F95D72120375A6575CA229D08FE. Capture OIT identique au contrôle 9.7. Ces passages vérifient les sept tailles de mises à jour prescrites ; ils ne démontrent aucun gain de FPS. Sources : artifacts/dreamcast-memory-validation/vk-descriptor-write/*/run.log.
 
 Contrôle complémentaire 17.2 (pas un benchmark comparatif) : même scène, Debug, Vulkan normal/OIT natif synchrone, 12 appels de chauffe puis une fenêtre de 12. Min / moyen / max : Vulkan 44,34 / 44,34 / 44,34 ; OIT 35,63 / 35,63 / 35,63 publications/s. Les deux passages conservent 48 000 064 cycles, 12 GPU/VBlank et PCM 2EFE5C76952E7614D27754C6E359B3AD9213B48E1842C9CD7D5385B9DD6594AB. Fenêtre différente du 9.8, aucune comparaison causale. Journaux : artifacts/dreamcast-memory-validation/vk-descriptor-write/point17.2.
+
+### Relevé demandé le 3 décembre — Debug dynarec après audit
+
+- [x] Créer le journal artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs/apres-audit-debug-dynarec.log en exécutant le banc existant sur taxi2-early-race-pal.state : 180 appels de chauffe, puis trois fenêtres de 60 appels, Direct3D11 WPF synchrone, SH-4/ARM7/DSP dynarec, PAL 50 Hz sans limiteur.
+- [x] Modifier ce relevé avec les FPS min/moy/max, les compteurs effectifs et le chemin des captures produits par cet essai.
+
+
+| Jeu / scène | Build | Moteurs | Vidéo | FPS min / moyen / max |
+| --- | --- | --- | --- | ---: |
+| Taxi 2, taxi2-early-race-pal.state | Debug normal, optimisations JIT désactivées | SH-4, ARM7 et DSP dynarec | D3D11 WPF, synchrone, sans OIT | **17,15 / 17,22 / 17,35** |
+
+Relevé du 3 décembre, vers 22 h 49 (Paris). DLL reconstruites depuis le worktree actuel ; configurations Debug et backend effectif PvrDx11Renderer confirmés dans BENCHMARK_IDENTITY. Signal invité 50 Hz confirmé, aucun limiteur hôte. 180 appels de chauffe, puis trois fenêtres de 60 : 180 VBlank, 180 images CPU publiées, 720 000 064 cycles SH-4 et 159 232 trames audio par canal, en 10,4543518 s. Machine SegaEmu complète avec surface VideoPresentation du banc, hors interface complète RML ; ce débit ne désigne pas le SH-4 seul ni la cadence physique du moniteur. Pas de comparaison causale avant/après sur cet essai unique.
+
+Journal : `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs/apres-audit-debug-dynarec.log`. Capture vérifiée visuellement : `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/screenshots/taxi2-early-race-pal-Debug-dynarec-dynarec-dynarec-Direct3D11-wpf-disabled-360-final.png` : voiture, route, bâtiments et HUD visibles. Le banc termine avec le code 0 et libère cœur, surface et fenêtre dans finally. Aucune modification du code d’émulation pour cet essai.
+
+### Comparaison Taxi 2 à protocole historique identique
+
+- [x] Créer les trois journaux `artifacts/emulation-cadence/session/sega/dreamcast/taxi-2/logs/protocole-identique-dsp-{dynarec,interpreter,disabled}.log` : Debug normal, dynarec SH-4/ARM7, D3D11 WPF synchrone sans OIT, même état PAL et mêmes entrées, 50 appels de chauffe puis 200 mesurés en dix fenêtres de vingt.
+- [x] Modifier ce relevé avec les identités effectives, les compteurs, les trois résultats et la comparaison avec la référence historique.
+- [ ] Si la baisse est confirmée, créer les journaux des comparaisons dichotomiques dans le même dossier en conservant le worktree et sans changer le code de production ; consigner le premier changement responsable dans ce relevé.
+- [ ] Si un changement responsable est identifié, créer le profil d’exécution des fonctions concernées et consigner son analyse dans ce relevé, sans appliquer de correctif.
+
+| Protocole identique, Debug normal | Min / moyen / max FPS | Écart brut moyen / ancien 27,20 |
+| --- | ---: | ---: |
+| Référence historique, DSP dynarec | 25,09 / 27,20 / 27,91 | — |
+| Worktree actuel, DSP dynarec | 18,06 / 19,16 / 19,75 | −29,6 % |
+| Worktree actuel, DSP interprété | 16,01 / 16,58 / 17,14 | −39,0 % |
+| Worktree actuel, DSP désactivé | 17,57 / 18,35 / 19,50 | −32,5 % |
+
+Même empreinte de sauvegarde C3BA83193D4EA5C282F733B1879A4E2CDCE3DC4ACF29BC79C7DFDC64F56DF942, mêmes entrées relâchées, même cache applicatif initial, mêmes ROM/disque, 50 chauffe puis 200 mesurés en dix fenêtres de vingt. Les trois modes effectifs du DSP et les deux dynarecs CPU sont confirmés par BENCHMARK_IDENTITY. Dans les trois passages, 200 VBlank/images CPU, 799 999 872 cycles et 176 640 trames audio par canal ; PCM identique à la référence historique : 0A3784E044A8157A37C7FE1D0F24654855613B88649A5FC9F28A62B780A8359B. La baisse face au relevé historique est reproduite, mais l’ancienne version doit encore être rejouée sous la charge actuelle avant attribution à un commit. Pas de modification de production.
+
+- [ ] Créer le script temporaire artifacts/emulation-cadence/Compare-Revisions.py et ses extractions sous references/diagnostic-revisions pour compiler et mesurer les révisions sans toucher au worktree.
+- [ ] Supprimer ce script et les extractions temporaires après la recherche ; conserver les journaux et conclusions dans ce relevé.
+
+Recherche de régression, premiers points rejoués dans la même session et avec le même banc/protocole :
+
+| Sources compilées en Debug | FPS min / moyen / max | PCM / compteurs |
+| --- | ---: | --- |
+| Worktree actuel | 18,06 / 19,16 / 19,75 | Identiques à l’ancien relevé |
+| HEAD 85f66713e (3 décembre) | 16,94 / 18,50 / 19,29 | Identiques |
+| 0fe03ae096db (2 décembre, révision proche de la date du relevé) | 22,64 / 25,74 / 27,93 | Identiques |
+
+Le commit 0fe03ae est le dernier commit antérieur à l’horodatage du journal historique, pas une identification certaine du worktree historique non commité. Rejoué maintenant, il reste nettement devant HEAD : intervalle de 41 commits retenu pour la dichotomie. Les extractions réutilisent un seul dossier temporaire, préservent les fichiers inchangés pour la compilation incrémentale et ne modifient pas le dépôt de travail. Journaux revision-<sha>-build.log et revision-<sha>-dynarec.log dans le même dossier de logs. Aucun correctif appliqué.
+
+Consigne complémentaire : examiner les 41 transitions individuellement, car l’intervalle n’est pas monotone. Séparer 79238f5 (première rupture), c8c483a (corrections de correspondance), e966940 (récupération partielle éventuelle) et le coût restant ; conserver les corrections matérielles et ne pas appliquer de correctif avant identification/profilage.
+
+Dichotomie déjà mesurée, même état/entrées et compteurs : dc8c1f6d9=18,95 FPS ; e78a6d4a3=18,43 ; a9887bda4=18,27 ; c8c483a24=6,06 ; 79238f576=5,90 ; son parent d7e1e694f=25,62. Le PCM de 79238f5/c8c483a vaut 0B662646DE10164ACC2F641E93EF44E04AF76B54AE9802C4A0D48232D02E4861, distinct de la référence et des versions après récupération. Cela démontre une divergence, sans identifier encore si elle est incorrecte matériellement. Les révisions intermédiaires ont un cache initial C1A555183099ECFDF5B27B830C8557F83DEA1553B790B9838EC8B9E90F369323 ; le premier passage HEAD utilisait EDE267… comme le worktree et l’ancien relevé. Ne pas prétendre que ces deux états de cache sont identiques. Les comparaisons de transition seront faites à cache initial figé commun.
+
+- [ ] Modifier le script temporaire de comparaison pour figer/restaurer le même cache initial et conserver chaque journal de répétition et capture sous le SHA concerné.
+- [ ] Créer les journaux des transitions restantes de l’intervalle et compléter ce relevé commit par commit, sans modifier les sources de production.
+
+Révision `b895c91f6ad9` — Termine le point 4.3 et corrige le remplacement UTLB de Windows CE : **15.68 / 17.36 / 18.31** FPS min/moy/max ; PCM `0A3784E044A8157A37C7FE1D0F24654855613B88649A5FC9F28A62B780A8359B` ; cache initial `C1A555183099ECFDF5B27B830C8557F83DEA1553B790B9838EC8B9E90F369323` ; journal `revision-b895c91f6ad9-dynarec.log`.
+
+### Correction ciblée de la régression MMU `79238f5`
+
+La campagne des 41 transitions est abandonnée conformément à la consigne : aucun nouveau benchmark historique ne sera lancé. Le passage déjà engagé de b895c91f6 est terminé (17,36 FPS, PCM de référence retrouvé).
+
+- [ ] Corriger la confusion entre remplacement logiciel Windows CE et invalidation matérielle.
+  - [ ] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.FastMmu.cs`, `SynchronizeUnifiedFastCore` : conserver la traduction logicielle précédente lors d'un remplissage Windows CE ; conserver son invalidation pour une écriture UTLB matérielle. Ne changer ni les permissions, ni le multi-hit, ni la pénalité de 164 cycles par résolution.
+  - [ ] Modifier ce relevé avec le résultat du même protocole Taxi 2 (50 chauffe, 200 mesurées, fenêtres de 20), PCM et cycles ; annuler uniquement cette modification si elle dégrade le résultat ou le fonctionnement.
+
+Premier candidat annulé : conservation de l'ancienne traduction lors des remplissages Windows CE, 14,04 / 15,68 / 16,57 FPS. PCM identique (0A3784E0…), 799 999 872 cycles, 200 VBlank et publications. Aucun gain observé ; le garde conditionnel a été retiré exactement, sans modifier les autres travaux. Journal : mmu-wince-refill-candidate.log. Ce résultat seul ne démontre pas une baisse causale, mais ne justifie pas de conserver le candidat.
+
+- [x] Réduire le parcours matériel avant la recherche logicielle.
+  - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.FastMmu.cs` : maintenir un masque des emplacements UTLB matériels valides lors de la synchronisation, de la reconstruction et du vidage ; dans FindEntry, ne parcourir que ces emplacements, dans le même ordre. Conserver Match, les priorités, le contrôle multi-hit et toutes les invalidations.
+  - [x] Modifier ce relevé avec le contrôle du même protocole et retirer ce candidat sans bénéfice validé.
+
+Contrôle de fréquence demandé :
+- [x] Modifier temporairement `Sh4.FastMmu.cs` pour compter les appels à FindEntry et le nombre d'emplacements qu'aurait visités son parcours original ; modifier temporairement `artifacts/emulation-cadence/Program.cs` pour remettre ces compteurs à zéro après chauffe et les publier après les 200 appels mesurés.
+- [x] Restaurer ces deux fichiers depuis leurs copies exactes après le comptage et supprimer les copies ; les FPS de ce passage instrumenté ne serviront pas de validation de performance.
+- [x] Modifier ce relevé avec le comptage et le contrôle de performance sans instrumentation.
+
+Contrôle du parcours, journal `mmu-lookup-count.log` : 12 023 613 appels à FindEntry et 769 490 688 emplacements matériels visités sur 200 images (exactement 64 par appel ; aucune traduction matérielle trouvée). Soit 60 118,065 appels et 3 847 453,44 emplacements par image. 315 796 appels au résolveur Windows CE. PCM de référence et 799 999 872 cycles conservés. Les compteurs et les modifications temporaires du banc ont été retirés ; les copies de comptage sont supprimées. Les FPS instrumentés ne servent pas à conclure.
+
+Contrôle non instrumenté dans la session actuelle : témoin sans index UTLB 15,39 / 16,55 / 17,58 FPS ; candidat 19,24 / 21,37 / 22,74 FPS. Deux passages, pas une campagne statistique ; gain brut moyen +29,12 %. Dans les deux cas, PCM 0A3784E0…, 200 images/VBlank, 799 999 872 cycles et 176 640 trames audio. Journaux mmu-hardware-slots-control.log et mmu-hardware-slots-candidate.log. La restauration complète des performances historiques n'est pas acquise.
+
+- [x] Examiner et corriger l'état de détection des recouvrements matériels.
+  - [x] Modifier `Sh4.FastMmu.cs` : recalculer la détection des recouvrements lors du remplacement d'une entrée matérielle plutôt que conserver indéfiniment un indicateur ancien ; ne compter que les entrées matérielles encore valides. Conserver la détection multi-hit pour chaque accès concerné.
+  - [x] Modifier ce relevé après les tests MMU existants et le contrôle Taxi 2, conserver seulement si correct et bénéfique.
+
+- [x] Modifier `tests/RetroMediaLab.Chips.Tests/SegaEmu/DreamcastMemoryTests.cs`, test existant `FastTlbDuplicateHardwareTranslationsRetainTheirPhysicalSlots` : vérifier que le drapeau de recouvrement est actif avec les deux entrées identiques, puis effacé après invalidation de l'une. Relancer uniquement le groupe FastTlb existant et le contrôle Taxi 2.
+
+Après recalcul des recouvrements : 19,17 / 22,43 / 23,38 FPS ; PCM 0A3784E0…, 799 999 872 cycles, 200 VBlank/images et 176 640 trames audio, code de sortie 0. Journal mmu-overlap-candidate.log. Les 42 tests FastTlb passent avec l'assertion de disparition du recouvrement. Le gain supplémentaire sur l'index seul reste dans une dispersion possible ; le drapeau périmé est, lui, établi par le code et couvert par le test.
+
+- [ ] Traiter le repli natif inutile des pages privilégiées.
+  - [ ] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.MainLoop.cs`, EmitRecentInstructionTranslation : conserver V, ASID, SH, masque et région ; autoriser une page PR privilégiée uniquement si SR.MD est actif, comme TranslateInstruction. Le code actuel renvoie systématiquement au résolveur pour PR<2, même en superviseur. Ne pas supprimer la vérification des droits.
+  - [ ] Modifier ce relevé après contrôle PCM/cycles/FPS ; annuler ce candidat si aucun bénéfice validé.
+
+Candidat de permission native retiré : 21,78 / 22,67 / 23,25 FPS, PCM/cycles conservés ; +1,1 % sur le précédent passage, insuffisant pour démontrer un bénéfice. Le fichier MainLoop est remis exactement dans son état initial.
+
+- [ ] Réduire les décodages C# redondants du prédicat MMU commun.
+  - [ ] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs`, Match : lire les mots Data/Address de l'entrée directement, appliquer les mêmes masques V, taille, VPN, SH et ASID. Supprimer uniquement les appels successifs aux accesseurs triviaux de Sh4TlbEntry dans ce chemin très fréquent, sans changer l'ordre logique des contrôles ni MD/SV.
+  - [ ] Modifier ce relevé avec les tests FastTlb et le même contrôle Taxi 2 ; retirer cette modification si elle ne bénéficie pas au Debug ou change le PCM/cycles.
+
+Candidat de décodage direct dans Match retiré : 19,06 / 21,49 / 22,83 FPS, PCM et cycles identiques ; aucun bénéfice démontré face aux 22,43 FPS précédents. `Sh4.MmuCore.cs` est revenu exactement à son contenu initial. Les seules modifications MMU conservées sont l'index des emplacements matériels et la remise à jour du drapeau de recouvrement, avec le test autonome existant renforcé. La référence historique de 25,62 FPS n'est pas encore retrouvée ; aucune déclaration de résolution complète.
+
+- [x] Supprimer `artifacts/emulation-cadence/Compare-Revisions.py` et le dossier temporaire `artifacts/emulation-cadence/references/diagnostic-revisions` après vérification de leur périmètre ; conserver les journaux, captures et savestate de la session.
+- [x] Reconstruire `artifacts/emulation-cadence/Cadence.csproj` en Debug avec uniquement les corrections conservées, et consigner son résultat dans ce relevé.
+
+Bilan de cette intervention :
+
+| Taxi 2 PAL, Debug normal, SH-4/ARM7/DSP dynarec, D3D11 WPF synchrone sans OIT | Min / moyen / max FPS |
+| --- | ---: |
+| Témoin actuel sans correction MMU | 15,39 / 16,55 / 17,58 |
+| Index des seuls emplacements matériels | 19,24 / 21,37 / 22,74 |
+| Index et recalcul des recouvrements (code conservé) | 19,17 / 22,43 / 23,38 |
+
+Ces passages gardent le PCM de référence, 799 999 872 cycles, 200 VBlank/images et 176 640 trames audio. La compilation finale Debug réussit sans erreur (`mmu-final-build.log`). Les 42 tests FastTlb réussissent (`mmu-fasttlb-tests.log`). Le comptage temporaire a nécessité de corriger un accès à un type interne dans le banc ; toute cette instrumentation est retirée. Les candidats de conservation de traduction, de permission native et de décodage direct sont annulés, leurs lignes précédentes restent non cochées pour ne pas les présenter comme des corrections conservées.
+
+Le script historique et son dossier d'extraction diagnostic-revisions ont été supprimés ; journaux, captures, sources de référence Flycast et sauvegarde jouable conservés. Aucun changement dans le plan d'optimisation, aucun commit et aucun agent local actif. La récupération complète de la référence historique reste non validée ; ces résultats ne sont pas un bilan de l'application entière ni d'autres configurations.
+
+### Surcoût MMU restant — diagnostic du cache logiciel
+
+- [ ] Examiner la cause des 315 796 résolutions Windows CE déjà observées.
+  - [ ] Modifier temporairement `artifacts/emulation-cadence/Program.cs`, dans le diagnostic MMU_CHAINS existant, pour publier après mesure le nombre de traductions logicielles actives valides/invalides ; exécuter uniquement Taxi 2 sur le protocole conservé et enregistrer le journal `mmu-software-cache.log`.
+  - [ ] Restaurer exactement Program.cs et supprimer sa copie temporaire après l'essai.
+  - [ ] Modifier ce relevé avec le résultat et la cause établie avant d'appliquer une correction supplémentaire.
+
+Diagnostic logiciel terminé : `MMU_CHAINS,entries=64,buckets=64,max=1,invalid=0`. Il ne s'agit pas d'une saturation à 65 536 entrées ni de chaînes de hachage longues. Passage : 22,20 / 22,84 / 23,53 FPS, PCM et cycles de référence ; journal mmu-software-cache.log. Program.cs restauré exactement et copie temporaire supprimée.
+
+- [ ] Vérifier l'éviction logicielle avec le parcours UTLB corrigé.
+  - [ ] Modifier `Sh4.FastMmu.cs`, SynchronizeUnifiedFastCore : ne pas retirer l'ancienne identité logicielle pour un remplissage Windows CE ; conserver le retrait de l'identité entrante et toutes les invalidations matérielles. Ce candidat est réexaminé avec mesure du contenu du cache, car le premier essai était dominé par le parcours intégral désormais corrigé.
+  - [ ] Modifier temporairement Program.cs pour publier la taille et la validité du cache après mesure ; restaurer le fichier et supprimer sa copie dans finally.
+  - [ ] Modifier ce relevé avec le résultat et conserver uniquement si le fonctionnement et le bénéfice sont validés.
+
+Candidat d'éviction annulé : cache logiciel passé à 442 entrées, 391 seaux occupés, chaîne maximale 4, aucune entrée invalide ; 19,09 / 20,06 / 20,86 FPS, PCM/cycles conservés. Le retrait systématique de l'ancienne identité a été restauré. Journal mmu-software-eviction.log ; Program.cs restauré dans finally.
+
+- [ ] Réduire le coût de la mise à jour URC sans modifier son comportement.
+  - [ ] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.CacheAndTlbController.Contracts.cs` : exposer en interne une référence au mot MMUCR du tableau Registers existant, via GetRegisterIndex(MmuControlAddress), sans nouvelle copie ni cache.
+  - [ ] Modifier `Sh4.MmuCore.cs`, LookupFull : obtenir cette référence une fois, lire le mot, calculer URC/URB avec le code inchangé puis écrire au même emplacement. GetValue/SetValue ne font actuellement que cet accès au tableau (Sh4.HardwareRegisters.cs, lignes 249–253) ; conserver tous les autres chemins et effets de l'écriture invitée WriteMmuControl.
+  - [ ] Exécuter le groupe FastTlb existant et le même protocole Taxi 2 ; écrire les résultats ici, retirer le candidat s'il n'est pas bénéfique ou change PCM/cycles.
+
+### Report ciblé des corrections validées sur les versions intermédiaires
+
+- [x] Vérifier l'applicabilité : Sh4.FastMmu.cs est identique entre b895c91 et HEAD avant les corrections locales ; les deux corrections validées s'y reportent directement. Dans 79238f5, il n'existe ni parcours UTLB matériel dans FindEntry ni indicateur de recouvrement : le report n'est pas applicable. Remplacer son architecture par celle de 4.3 ne serait pas le même correctif. Aucun benchmark de patch vide ne sera lancé.
+- [x] Créer une extraction temporaire b895c91 sous artifacts/emulation-cadence/references/targeted-mmu, y appliquer uniquement le diff validé Sh4.FastMmu.cs ; compiler et enregistrer le relevé dans la session Taxi 2 existante sans modifier les sources du worktree.
+- [x] Compléter ce relevé avec FPS/PCM/cycles et conclusions, puis supprimer le script et l'extraction temporaires.
+
+Contrôle b895c91 non corrigé (report initial ignoré par git apply depuis le sous-dossier ; erreur détectée par comparaison du fichier avant conclusion) :
+
+```text
+PCM,0A3784E044A8157A37C7FE1D0F24654855613B88649A5FC9F28A62B780A8359B
+FPS,17.89,18.34,18.66,200,176640
+EMULATION,appels=200,vblank=200,cycles=799999872,cpu=200,gpu=0,secondes=10.906865,vblank/s=17.89/18.34/18.66
+```
+
+Résultat b895c91 + corrections validées uniquement :
+
+```text
+PCM,0A3784E044A8157A37C7FE1D0F24654855613B88649A5FC9F28A62B780A8359B
+FPS,20.78,22.07,23.17,200,176640
+EMULATION,appels=200,vblank=200,cycles=799999872,cpu=200,gpu=0,secondes=9.0628981,vblank/s=20.78/22.07/23.17
+```
+
+Comparaison ciblée terminée (Debug normal, SH-4/ARM7/DSP dynarec, D3D11 WPF synchrone sans OIT, Taxi 2 PAL 50 Hz, même état/entrées, 50 chauffe puis 200 mesurées en dix fenêtres de vingt) :
+
+| Sources | Avant correction, FPS moyens | Avec les deux corrections validées, min / moyen / max |
+| --- | ---: | ---: |
+| 79238f5 | 5,90 (historique) | Non applicable : ni parcours UTLB matériel dans FindEntry ni drapeau de recouvrement dans cette version |
+| b895c91 | 17,36 (historique) ; **18,34** (témoin de cette session) | **20,78 / 22,07 / 23,17** |
+| Worktree actuel | 19,16 (historique) ; 16,55 (témoin de l'intervention précédente) | **19,17 / 22,43 / 23,38** (relevé déjà disponible, non relancé) |
+
+Le vrai report sur b895c91 produit un gain brut de 20,34 % face au témoin contemporain. PCM 0A3784E044A8157A37C7FE1D0F24654855613B88649A5FC9F28A62B780A8359B, 799 999 872 cycles, 200 VBlank et publications CPU, 176 640 trames audio par canal, sortie 0. Cache applicatif initial identique C1A555… pour les deux nouveaux passages. Le fichier corrigé de l'extraction a été comparé octet par octet avant la seconde compilation et après l'essai : SHA-256 325FD69C2CAFBA61D1266E22FC11374A985AB81AE464E75E4B1251218EA30CAA, identique au FastMmu validé du worktree. Les autres sources proviennent exclusivement de b895c91. Le candidat URC non validé n'a pas été reporté.
+
+Conclusion limitée : b895c91 corrigé ne retrouve pas 25–27 FPS et rejoint les résultats actuels (22,07 contre 22,43, écart d'environ 1,6 %, dans la dispersion déjà constatée). Ces mesures ne montrent pas une baisse due aux changements postérieurs à b895c91 une fois ces deux corrections appliquées. La condition demandant une recherche des changements ultérieurs si l'ancienne version corrigée retrouvait 25–27 FPS n'est pas satisfaite : aucune campagne supplémentaire ni correctif de production ajouté. Le surcoût restant demeure à expliquer ; il n'est pas attribué arbitrairement à un autre composant.
+
+Journaux conservés : b895-mmu-control.log, b895-mmu-corrected-build.log et b895-mmu-corrected.log. Le premier report ignoré par git apply a été détecté et reclassé en témoin ; ses chiffres ne sont pas présentés comme une correction. Aucune source du worktree ni tâche du plan original n'a été modifiée pendant cette comparaison.
+
+### Analyse demandée — d7e1e694f (25,62 FPS) → b895c91 corrigé
+
+- [ ] Documenter les différences FPU natives/interprétées et leurs coûts dans cette section, avec fichiers et méthodes.
+- [ ] Documenter les changements SHIL/SSA et leurs conséquences sur le code généré, sans supprimer les effets FPSCR.
+- [ ] Documenter les changements MMU, scheduler et chemins communs de l'intervalle ; distinguer corrections matérielles et coûts évitables.
+- [ ] Classer les causes établies dans le code et les hypothèses restant à profiler ; ne lancer aucun benchmark ni appliquer de correctif pendant cette analyse.
+
+Constats source avant mesure vectorielle :
+- `Sh4.X64Recompiler.cs/GenerateTypedFloatingOpcode` conserve une émission native scalaire avec branches exceptionnelles ; il n'y a pas de repli systématique de toutes les opérations FPU. Les rechargements `ReloadAfterProtectedCall` sont après le callback exceptionnel et sautés par le chemin normal.
+- `Sh4.ShilCanonical.cs/Execute_fipr, Execute_ftrv` étaient déjà des callbacks avant e966940, comme les callbacks canoniques Flycast (`core/hw/sh4/dyna/shil_canonical.h`, sections fipr/ftrv). Leur contenu devient cependant beaucoup plus lourd : classification DN/NaN/Inf de huit opérandes par produit scalaire, quatre appels pour FTRV, publication FPSCR. Ne pas décrire ce changement comme le remplacement d'un FTRV natif auparavant présent.
+- `Sh4.XbyakBaseCompiler.cs/GenerateTypedFloating` ajoute contrôles d'opérandes et publication MXCSR/FPSCR sur le chemin normal. `EmitScalarInstructionWithStatus` possède déjà avant e966940 un traitement MXCSR pour les anciens chemins protégés : son coût ne peut pas être imputé intégralement à e966940. Flycast xbyak_base.h émet directement addss/subss/mulss/divss ; cette simplicité ne remplace pas la correction des indicateurs matériels manquants.
+- `Sh4.SsaOptimizer.cs` traite maintenant HasFpscrEffects comme barrière dans propagation, élimination des morts et alias ; `Sh4.SsaRegisterAllocator.cs/NeedsWriteBack` force la matérialisation avant ces opérations. Coût potentiel dans les stores générés, distinct du travail de compilation. Supprimer ces barrières sans reconstruire l'état architectural des exceptions serait incorrect.
+- `Sh4.Scheduler.cs/HandleCallback,Tick` ajoute copies d'Entry, génération et protection de réentrance pour éviter une référence invalidée par la croissance de List pendant le callback. Coût possible, correction mémoire à conserver. `AicaSoundGenerator.Mixer.cs/ReadCddaSample` ajoute un appel par sample ; RTT remplace au contraire les écritures virtuelles/masquées par des segments contigus, donc aucune preuve source d'une régression RTT systématique.
+
+- [ ] Mesurer la fréquence et le temps cumulé vectoriels en un seul passage.
+  - [ ] Modifier temporairement `Sh4.ShilCanonical.cs` et `Sh4.Interpreter.Fpu.cs` pour compter et chronométrer FIPR/FTRV canoniques et protégés ; modifier temporairement Program.cs pour remettre les compteurs à zéro après chauffe et publier appels/temps après mesure. Copier les versions exactes avant modification.
+  - [ ] Créer le journal `session/sega/dreamcast/taxi-2/logs/fpu-vector-cost.log` avec le protocole Taxi 2 conservé, sans comparer ses FPS instrumentés aux benchmarks normaux.
+  - [ ] Restaurer les trois sources dans finally, reconstruire le banc sans instrumentation, supprimer les copies temporaires, puis consigner les temps et décider si une optimisation vectorielle se justifie.
+
+Mesure vectorielle demandée :
+
+```text
+VECTOR_COST,frequency=10000000,VectorFiprCalls=0,VectorFiprTicks=0,VectorFtrvCalls=325423,VectorFtrvTicks=3052364,ProtectedFiprCalls=0,ProtectedFiprTicks=0,ProtectedFtrvCalls=0,ProtectedFtrvTicks=0
+PCM,0A3784E044A8157A37C7FE1D0F24654855613B88649A5FC9F28A62B780A8359B
+EMULATION,appels=200,vblank=200,cycles=799999872,cpu=200,gpu=0,secondes=8.994670900000001,vblank/s=20.99/22.24/23.18
+```
+
+Résultat vectoriel exploitable : FIPR=0 ; FTRV canonique=325 423 appels (1 627,115/image), 3 052 364 ticks à 10 MHz = 305,2364 ms, soit 1,526182 ms/image et 3,39 % des 8,9946709 s mesurées. Aucun appel protégé/interprété de FIPR ou FTRV. Les temps comprennent le chronométrage et les éventuelles désordonnancements hôte ; ils ne sont pas un temps CPU exclusif. Même une suppression irréaliste de tout ce temps ne suffirait pas à combler 12–14 %. Pas de modification SIMD sur ce constat. Les trois sources sont restaurées et le banc est reconstruit sans instrumentation (fpu-vector-cost-restored-build.log).
+
+Contrôles FPU : les bits d'activation FPSCR sont stables entre écritures explicites, mais ne figurent pas dans un contrat de spécialisation de bloc déjà vérifié ici. Hoister un test en supprimant simplement les suivants serait incorrect si le bloc est réutilisé avec d'autres activations. De même, un opérande peut emprunter le chemin protégé sans lever d'exception ; ses gardes suivantes ne peuvent pas être supprimées sur la seule foi du premier passage. Aucune suppression de garde ni de barrière SSA sur ces hypothèses.
+
+- [ ] Identifier le poids des chemins FPU scalaires avant modification.
+  - [ ] Créer un profil d'échantillonnage du banc existant dans `session/sega/dreamcast/taxi-2/logs/fpu-current.nettrace`, avec le même protocole ; écrire ses rapports inclusif/exclusif dans les fichiers fpu-current-top-*.txt. Ne pas utiliser les FPS instrumentés comme un gain.
+  - [ ] Modifier cette section avec les fonctions effectivement coûteuses et les limites de l'attribution du code natif généré ; retirer la trace brute après conservation des rapports.
+
+Complément sur les sauvegardes : `Sh4.X64Recompiler.Registers.cs/SaveXmmRegisters,RestoreXmmRegisters` retournent déjà immédiatement sous Windows ; aucune sauvegarde complète XMM par callback à retirer sur la configuration mesurée. `BeginOperation` n'émet une écriture FPSCR que si ce registre est effectivement alloué ; son test en C# est réalisé lors de la compilation du bloc. Ne pas l'assimiler à un coût d'appel managé par instruction exécutée.
+
+Le profil .NET demandé est conservé sous forme de rapports `fpu-current-top-exclusive.txt` et `fpu-current-top-inclusive.txt`. Limite : échantillonnage de temps mural de tous les threads, attentes incluses ; le code dynarec reste majoritairement attribué à MainLoop sans ventilation des instructions natives. Les pourcentages globaux de threads en attente ne sont donc pas des pourcentages CPU du SH-4, et ne prouvent pas que les gardes FPU ou SSA sont la cause des 12–14 %. Aucune suppression de garde ni de restauration architecturale n'est justifiée par ce profil. La trace brute est retirée après conservation de ces rapports.
+
+Le diff confirme une différence concrète supplémentaire entre d7e1e694f et b895c91 : LookupFull incrémente maintenant URC même en FastMmu (correction nécessaire pour Windows CE). Le candidat d'accès direct au même registre MMUCR, déjà présent avant cette analyse et couvert par les 42 tests FastTlb, n'a toujours pas de validation FPS non instrumentée. Sa validation suit maintenant les constats FPU ; aucune autre modification n'est ajoutée.
+
+Candidat URC évalué puis retiré : 18,86 / 21,77 / 23,92 FPS, PCM/cycles conservés, aucun gain établi face aux contrôles précédents. Les deux fichiers MMUCR sont restaurés ; aucune optimisation MMU expérimentale supplémentaire n'est conservée.
+
+### SSA — report borné des publications sur le chemin protégé
+
+- [ ] Modifier `Sh4.SsaRegisterAllocator.cs` : capturer les allocations sales avant l'opération suivante d'une séquence FPU scalaire ; émettre leurs écritures sur le chemin protégé sans modifier la métadonnée du chemin normal ; ne pas réutiliser les allocations déjà évincées. Permettre le report de EndOperation uniquement dans ces séquences, sans retirer les barrières de NeedsWriteBack ni celles de l'optimiseur.
+- [ ] Modifier `Sh4.X64Recompiler.cs` : activer ce report seulement entre deux opérations scalaires HasFpscrEffects consécutives, jamais pour FIPR/FTRV ; publier le point de reprise avant le callback protégé. À la fin de la séquence, conserver la publication normale existante.
+- [ ] Ajouter temporairement dans `DreamcastBootTests.CurrentCore.cs` un test machine synthétique des effets antérieurs : opération native suivie d'un repli non piégeant (subnormal DN=1) puis d'une faute FPU activée ; comparer interpréteur/dynarec et les registres de faute. Exécuter également les tests FPU préexistants ciblés.
+- [ ] Mesurer Taxi 2 sur le même protocole et documenter PCM/cycles/FPS ; annuler entièrement ce candidat sans bénéfice validé.
+- [ ] Supprimer le test temporaire et ses copies sources après validation ; reconstruire le banc sans instrumentation. Conserver les tests préexistants et les journaux.
+
+Candidat SSA annulé : 14 cas ciblés réussis, PCM/cycles conservés sur Taxi 2, mais 18,73 / 19,65 / 20,48 FPS contre 19,03 / 21,21 / 22,23 pour le témoin immédiatement restauré. Aucune amélioration démontrée ; les deux sources sont revenues exactement aux copies précédant ce candidat, ainsi que le fichier de tests. Les journaux ssa-cold-tests.log, ssa-cold-candidate.log et ssa-cold-control.log sont conservés.
+
+- [ ] Créer un profil CPU natif AMD uProf du même banc sous `session/sega/dreamcast/taxi-2/logs/uprof-fpu-current` en utilisant la commande collect --config tbp documentée dans l'installation AMD (bin/Help/text/AMDuProf_Collect_Help.txt). Ne profiler que le processus lancé, pas tout le système.
+- [ ] Générer le rapport natif détaillé et consigner les fonctions/limites observées avant toute nouvelle optimisation ; nettoyer les copies SSA temporaires et reconstruire le projet de tests sans le test temporaire.
+
+Profil CPU natif obtenu avec AMD uProf 6.0 : après correction de l'élévation requise et des arguments contenant des espaces, le banc exécute bien 200 images avec PCM/cycles de référence. Rapport `uprof-fpu-current/AMDuProf-dotnet-TBP_Dec-04-2026_00-38-24/report.csv`. Temps CPU échantillonnés sur toute l'exécution, démarrage compris : FindEntryByPageSize 0,600 s, LookupFast 0,465 s, GetCodeByVirtualAddress 0,344 s, Match 0,281 s, get__registers 0,230 s, CalculateInnerProduct 0,216 s, LookupFull 0,211 s. Pas de callstack : ne pas les présenter comme des coûts inclusifs de la fenêtre seule. Le premier profil lancé avec chemins tronqués n'a pas exécuté le banc et reste exclu des conclusions.
+
+### Invalidation Windows CE — traduction native et logicielle conjointes
+
+Le premier candidat ne préservait que le cache logiciel : la page native de l'ancienne identité était toujours effacée. La tentative n'avait donc pas traité les deux structures liées. Le nouveau candidat ne préserve l'ancienne identité que si elle provenait déjà du résolveur Windows CE, jamais lorsqu'une véritable entrée matérielle est remplacée. L'identité entrante reste invalidée avant publication ; TI/reset/restauration/ASID et les protections restent inchangés.
+
+- [ ] Modifier `Sh4.FastMmu.cs/SynchronizeUnifiedFastCore` : lire la provenance de l'ancienne case avant de la remplacer ; conserver ensemble son cache logiciel et sa traduction native uniquement pour un remplissage logiciel remplaçant une ancienne entrée logicielle. Préserver toutes les invalidations matérielles et de l'identité entrante.
+- [ ] Exécuter les tests FastTlb existants puis le contrôle Taxi 2, conserver seulement si PCM/cycles et bénéfice validés ; sinon restaurer uniquement ce candidat.
+- [ ] Consigner le résultat et retirer les copies expérimentales SSA restantes ; reconstruire le projet de tests sans test temporaire.
+
+Candidat de conservation conjointe annulé : 16,43 / 16,93 / 17,49 FPS, PCM/cycles conservés ; aucun gain. Les invalidations précédentes sont restaurées. Le profil cible maintenant une différence de politique identifiable dans `LookupForDynarec` : depuis e966940, le cache natif n'admet que PR=3 et D=1. Les autres lectures pourtant autorisées repassent systématiquement par le résolveur. La table historique ne stockait que la page physique ; les contrôles matériels ajoutés ont donc réduit sa couverture.
+
+### Cache natif — conserver les droits au lieu d'exclure les pages
+
+- [ ] Créer `Sh4.NativeTranslation.Constants.cs` avec les indicateurs internes valides/utilisateur/écriture dans les bits libres d'une page physique alignée sur 4 Kio ; aucun nouveau tableau ni état sérialisé.
+- [ ] Modifier `Sh4.Mmu.Contracts.cs/LookupForDynarec` pour publier ces droits après traduction autorisée, et `Sh4.MmuCore.cs/Initialize` pour marquer les pages directes P1/P2 comme réservées au superviseur. Conserver l'exclusion des pages 1 Kio, ASID/SH et toutes les invalidations.
+- [ ] Modifier `Sh4.X64Recompiler.Memory.cs/GenerateMmuLookup` et `Sh4.X86Compiler.Opcodes.cs/GenerateMmuLookup` pour vérifier l'accès demandé et SR.MD sur un hit, puis retirer les indicateurs avant de former l'adresse physique. Sur refus, reprendre le résolveur existant afin de produire la faute matérielle exacte.
+- [ ] Modifier le test autonome existant FastTlbWritesRespectProtectionAndDirty pour vérifier les indicateurs représentés en plus des mêmes permissions et erreurs ; ajouter temporairement au test machine synthétique des accès natifs primés avant un changement de privilège, des écritures RO et dirty=0, comparer interpréteur/dynarec.
+- [ ] Exécuter uniquement ces tests et le protocole Taxi 2 conservé ; mesurer le bénéfice et PCM/cycles, annuler ce candidat sinon. Supprimer le test temporaire et les copies après utilisation ; garder les tests autonomes sans fichiers externes.
+
+Précaution nécessaire avant validation du cache à droits : les pages nouvellement admises passaient auparavant par LookupFull, qui avance URC. Le chemin natif doit conserver cet effet pour ces pages. Ajouter un indicateur interne AdvanceUrc pour ces seules admissions (y compris une page physique zéro qui n'était pas représentable par l'ancien zéro sentinelle), et émettre exactement le calcul URC/URB de LookupFull sur leur hit. Les anciennes admissions PR=3/D=1 conservent leur chemin existant. Les adresses P1/P2 directes ne font pas de recherche UTLB et ne portent pas cet indicateur.
+
+- [ ] Compléter `Sh4.NativeTranslation.Constants.cs` avec AdvanceUrc, `Sh4.CacheAndTlbController.Contracts.cs` avec le pointeur du MMUCR existant, et `Sh4.XbyakBaseCompiler.cs` avec l'émission native commune du calcul URC/URB ; conserver les registres hôtes autour de ce calcul sans callback.
+- [ ] Appeler ce calcul dans les deux émetteurs après autorisation d'un hit portant AdvanceUrc ; utiliser des sauts relatifs longs dans la séquence de lookup agrandie pour éviter un dépassement de déplacement court.
+
+- [ ] Ajouter le test autonome `FastTlbPermissionChangeDropsNativeCacheRights` dans `DreamcastMemoryTests.cs` : mettre en cache une page RW, modifier la même entrée en RO, vérifier l'effacement de la cache puis la nouvelle admission sans droit d'écriture ; invalider V et vérifier disparition et TlbMiss. Il couvre explicitement le changement de permissions demandé, sans ROM/fichier/DLL externe.
+
+Premier passage du cache à droits : 19,92 / 21,66 / 22,66 FPS, PCM de référence, 799 999 872 cycles, 200 images/VBlank, 176 640 trames audio. Les 43 tests FastTlb et 10 cas machine passent, mais aucun gain démontré sur ce passage. Le candidat reste non validé, pas présenté comme acquis.
+
+- [ ] Modifier temporairement `Sh4.Mmu.Contracts.cs/LookupForDynarec` pour compter les résolutions par région virtuelle et Program.cs pour publier les comptes après les 200 images ; remettre à zéro après chauffe, restaurer les deux fichiers dans finally et reconstruire le banc.
+- [ ] Enregistrer les comptes dans `native-access-cache-regions.log` et les interpréter avant tout élargissement de couverture P3 ; ne pas utiliser les FPS instrumentés comme un gain.
+
+Instrumentation consolidée demandée : partitionner les appels mémoire au résolveur (région P3/P4 exclue, case native vide, droit d'écriture refusé, privilège refusé, autre), compter les pages 1 Kio rencontrées pendant ces appels, admissions refusées faute de récente/ASID et les invalidations (UTLB, ASID, purge). Compter séparément les recherches de code par VA et les motifs du raccourci d'instruction manqué. Les motifs de non-admission et invalidations sont des compteurs complémentaires, pas des catégories exclusives des appels mémoire. Un seul passage, puis restauration exacte des sources et du banc dans finally.
+
+Compteurs consolidés demandés (200 images, exécution instrumentée) :
+
+```json
+{
+  "MemCalls": 2568891,
+  "MemRegion0": 421346,
+  "MemRegion1": 0,
+  "MemRegion2": 2009,
+  "MemRegion3": 0,
+  "MemRegion4": 0,
+  "MemRegion5": 0,
+  "MemRegion6": 0,
+  "MemRegion7": 2145536,
+  "MemP3Excluded": 0,
+  "MemP4Excluded": 2145536,
+  "MemEmptyCache": 423355,
+  "MemWriteDenied": 0,
+  "MemModeDenied": 0,
+  "MemOther": 0,
+  "MemOneKiB": 0,
+  "AdmissionNoRecent": 210515,
+  "AdmissionOneKiB": 0,
+  "AdmissionWrongPage": 26792,
+  "AdmissionAsid": 0,
+  "AdmissionEligible": 2331574,
+  "UtlbInvalidateCalls": 631718,
+  "UtlbInvalidatePages": 2487503,
+  "UtlbInvalidateNonzero": 117622,
+  "SoftwareNodesRemoved": 315841,
+  "NativeFlushFull": 0,
+  "NativeFlushAsid": 9602,
+  "WinCeResolved": 315841,
+  "CodeCalls": 10093794,
+  "CodeRegion0": 10070191,
+  "CodeRegion1": 0,
+  "CodeRegion2": 0,
+  "CodeRegion3": 0,
+  "CodeRegion4": 0,
+  "CodeRegion5": 0,
+  "CodeRegion6": 0,
+  "CodeRegion7": 23603,
+  "CodeOtherRegion": 23603,
+  "CodeNoRecent": 186057,
+  "CodeWrongPage": 9884134,
+  "CodeInvalid": 0,
+  "CodeSupervisorGuard": 0,
+  "CodeAsid": 0,
+  "CodeOther": 0
+}
+```
+
+Interprétation du passage consolidé :
+- Mémoire : 2 568 891 appels, dont P4 2 145 536 (83,52 %) et cases natives vides 423 355 ; aucun P3, aucun refus permission/privilège, aucune page 1 Kio. Ne pas élargir P3.
+- Instructions : 10 093 794 recherches de code par VA, dont 9 884 134 sur une page différente de la récente et 186 057 sans récente. Les appels mémoire et les recherches d'instructions ne sont pas interchangeables.
+- Invalidations : 631 718 appels UTLB, 2 487 503 cases visées, 117 622 non nulles ; 9 602 purges ASID et aucune purge complète.
+- Le passage e966940 a remplacé, dans FlushAddressLookupTable(false), l'effacement de 8 192 cases (32 Mio de VA) par 524 288 cases (2 Gio de VA) : 9 602 × 524 288 × 4 = 20 136 853 504 octets écrits (18,75 Gio), au lieu d'environ 300 Mio auparavant. Conserver la correction de couverture, éviter l'effacement des cases jamais publiées.
+
+Le candidat de permissions n'ayant pas de gain établi, il est retiré avant cette modification distincte. Les 53 cas réussis et le profil restent consignés ; aucune nouvelle couverture P3 n'est implémentée.
+
+- [ ] Restaurer les fichiers du candidat native-access-cache depuis leurs copies exactes, retirer son fichier de constantes et le test temporaire ; conserver les autres modifications validées.
+- [ ] Modifier `Sh4.FastMmu.cs` avec deux bornes de la plage de cases natives effectivement publiées, sans second cache ni allocation ; modifier LookupForDynarec pour mettre à jour ces bornes lors d'une publication.
+- [ ] Modifier FlushAddressLookupTable : en purge ASID, effacer la plage bornée entière puis réinitialiser ses bornes ; en purge complète/reset/restauration, conserver l'effacement intégral des 2 Gio de VA. Toute invalidation ponctuelle conserve des bornes éventuellement trop larges, jamais trop étroites.
+- [ ] Modifier le test autonome FastTlbAsidFlushIncludesTranslationsAboveThirtyTwoMiB pour remplir la table par le véritable chemin LookupForDynarec, notamment au-dessus de 32 Mio, puis vérifier leur disparition et la conservation des régions directes. Ne pas injecter artificiellement une case hors du mécanisme de publication désormais suivi.
+- [ ] Exécuter les tests MMU existants et mesurer Taxi 2 sur le protocole identique ; documenter le gain ou annuler uniquement cette modification.
+
+Précision demandée sur la dispersion : utiliser un bitmap des indices publiés et un tableau des seuls groupes non vides, plutôt que les bornes min/max. Deux pages éloignées provoquent deux effacements, pas celui de l'intervalle. Les tableaux sont alloués une fois au premier remplissage ; aucun objet ni allocation par purge. Les invalidations ponctuelles peuvent laisser un bit conservateur jusqu'à la purge ASID, mais aucune case publiée n'est oubliée.
+
+- [x] Créer `Sh4.NativeTranslationInvalidation.cs` : bitmap de publication, indices des groupes actifs, enregistrement sans doublon et purge des seules cases enregistrées. Les groupes utilisent la largeur native de ulong (64 bits), sans valeur de temporisation ou de matériel inventée.
+- [x] Raccorder ce suivi à LookupForDynarec et FlushAddressLookupTable ; maintenir la purge complète intégrale et la conservation des régions directes.
+
+### Purge ASID des seules entrées publiées — premier contrôle
+
+- [x] Créer `Sh4.NativeTranslationInvalidation.cs` et raccorder le suivi par bitmap et groupes actifs.
+- [x] Modifier le test existant pour publier réellement trois pages dispersées, vérifier la purge ASID et préserver les régions directes. Les 42 tests FastTlb passent.
+- [x] Mesurer le candidat : Debug normal, SH-4/ARM7/DSP dynarec, Direct3D 11 WPF synchrone, sans OIT, Taxi 2 PAL, même état, 50 appels de chauffe puis 200 mesurés en dix fenêtres de 20.
+
+| Passage | FPS min / moyen / max | PCM | Cycles SH-4 |
+|---|---|---|---|
+| Purge des entrées publiées | 22,80 / 24,37 / 25,32 | 0A3784E044A8157A37C7FE1D0F24654855613B88649A5FC9F28A62B780A8359B | 799999872 |
+
+200 VBlank et 200 publications CPU, 176640 trames audio par canal. Capture finale : B7167F26D98C91A4B47CD6ADF6B5A5DE9D9E958E1B9CD9705CF04549B9B69E5A. Journal `asid-published-pages-candidate.log`. Comparaison immédiate encore nécessaire ; ce passage seul ne démontre pas le gain.
+
+- [x] Modifier temporairement `Sh4.Mmu.Contracts.cs` pour restaurer son contenu exact antérieur au candidat, construire le banc et consigner le contrôle dans `asid-published-pages-control.log` ; restaurer le candidat dans finally.
+- [x] Reconstruire le banc avec le candidat restauré, mesurer une seconde fois dans `asid-published-pages-repeat.log`, puis consigner la comparaison et la décision.
+
+Contrôle immédiat avec le fichier `Sh4.Mmu.Contracts.cs` antérieur restauré temporairement : **19,66 / 21,20 / 22,38 FPS**, journal `asid-published-pages-control.log`. Le premier candidat est 14,95 % plus rapide en moyenne que ce contrôle. Même PCM, même capture finale B7167F26…, mêmes cycles et mêmes compteurs. Le fichier candidat est restauré après le contrôle ; une seconde mesure est en cours. Les bornes min/max initialement proposées ci-dessus sont abandonnées au profit du suivi précis des pages dispersées demandé par l'utilisateur.
+
+### Résultat de la comparaison immédiate
+
+| Configuration de purge ASID | FPS minimum | FPS moyen | FPS maximum |
+|---|---:|---:|---:|
+| Entrées publiées, premier passage | 22,80 | 24,37 | 25,32 |
+| Effacement complet antérieur, contrôle intercalé | 19,66 | 21,20 | 22,38 |
+| Entrées publiées, second passage | 21,72 | 24,36 | 25,67 |
+
+Les deux passages du candidat encadrent le contrôle : +14,95 % et +14,91 % en moyenne. La modification est conservée. Ce sont les FPS de la machine Dreamcast complète SegaEmu avec présentation RML WPF dans le banc, Debug normal, dynarecs SH-4/ARM7/DSP, D3D11 synchrone sans OIT, pas les FPS du seul SH-4 ni ceux de l'interface RML complète.
+
+Les trois passages ont exactement les mêmes empreintes PCM et PNG, 799999872 cycles SH-4, 200 VBlank, 200 images CPU et 176640 trames audio par canal. Journaux `asid-published-pages-{candidate,control,repeat}.log`. Les ressources de cache shaders initiales sont restaurées dans finally après chaque passage. Le banc est finalement reconstruit avec le candidat.
+
+Précautions conservées : aucune permission retirée, aucune couverture MMU réduite, aucune modification P3, purge intégrale lors du reset/restauration, suivi conservateur des invalidations ponctuelles. Aucune allocation par purge ; deux tableaux alloués une fois au premier remplissage. Les 42 tests FastTlb passent.
+
+La moyenne historique de 25,62 FPS n'est pas encore retrouvée dans ces passages (24,36–24,37). Ne pas présenter la récupération complète comme acquise. Le fichier du plan d'optimisation n'a pas été modifié.

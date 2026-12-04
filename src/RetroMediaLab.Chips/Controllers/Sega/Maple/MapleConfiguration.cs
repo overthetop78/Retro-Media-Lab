@@ -353,16 +353,26 @@ internal static partial class MapleConfiguration
         if (version >= 818)
         {
             uint size = reader.ReadUInt32();
-            for (uint i = 0; i < size; i++)
+            try
             {
-                uint address = reader.ReadUInt32();
-                uint wordCount = reader.ReadUInt32();
-                if (wordCount > MapleInterface.DmaOutputWordCount)
-                    throw new InvalidDataException("Maple DMA reply length");
-                Span<uint> words = MapleInterface.ReserveDmaReply(address, (int)wordCount);
-                for (int word = 0; word < words.Length; word++)
-                    words[word] = reader.ReadUInt32();
+                if (size > MapleInterface.MaximumDmaReplyCount)
+                    throw new InvalidDataException("Maple DMA reply count");
+                if (reader.BaseStream.CanSeek && size > (ulong)(reader.BaseStream.Length - reader.BaseStream.Position) / (2 * sizeof(uint)))
+                    throw new InvalidDataException("Maple DMA reply count");
+                for (uint i = 0; i < size; i++)
+                {
+                    uint address = reader.ReadUInt32();
+                    uint wordCount = reader.ReadUInt32();
+                    if (wordCount > MapleInterface.DmaOutputWordCount)
+                        throw new InvalidDataException("Maple DMA reply length");
+                    if (reader.BaseStream.CanSeek && (ulong)wordCount * sizeof(uint) > (ulong)(reader.BaseStream.Length - reader.BaseStream.Position))
+                        throw new InvalidDataException("Maple DMA reply payload");
+                    Span<uint> words = MapleInterface.ReserveDmaReply(address, (int)wordCount);
+                    for (int word = 0; word < words.Length; word++)
+                        words[word] = reader.ReadUInt32();
+                }
             }
+            catch { MapleInterface.ClearDmaReplies(); throw; }
         }
         for (uint bus = 0; bus < MapleDevices.PortCount; bus++)
         for (uint port = 0; port < 6; port++)

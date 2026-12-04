@@ -830,6 +830,8 @@ internal sealed unsafe partial class PvrVulkanContext
                 frontend?.DrawOsd();
                 if (_vendorId == VendorNvidia && image.Handle != 0)
                 {
+                    // Additional NVIDIA barrier retained from Flycast PresentFrame.
+                    // Normal render-pass dependencies provide visibility on every vendor.
                     var barrier = MakeImageBarrier(image, AccessFlags.ColorAttachmentWriteBit, AccessFlags.ShaderReadBit,
                         ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal);
                     PvrVk.PipelineBarrier(GetCurrentCommandBuffer(), PipelineStageFlags.ColorAttachmentOutputBit,
@@ -1131,11 +1133,13 @@ internal sealed unsafe partial class PvrVulkanContext
         internal readonly bool Rotate;
         internal Semaphore Pending;
         internal bool Submitted;
+        internal readonly Action Consumed;
         internal readonly long Generation = System.Threading.Interlocked.Increment(ref _sharedGeneration);
 
         internal SharedFrameResources(PvrVulkanContext context, Extent2D extent, bool rotate)
         {
             Rotate = rotate;
+            Consumed = () => Pending = Frame.Released;
             var device = context._device!;
             bool initialized = false;
             try
@@ -1239,7 +1243,7 @@ internal sealed unsafe partial class PvrVulkanContext
         _nextSharedFrame = (slot + 1) % _sharedFrames.Length;
         bool accepted = present(new(frame.MemoryHandle, frame.ReadyHandle, frame.ReleasedHandle, frame.AllocationSize,
             frame.MemoryTypeIndex, frame.AllocationId, frame.PhysicalDeviceId, frame.DriverId, width, height)
-            { Slot = slot, Generation = shared.Generation });
+            { Slot = slot, Generation = shared.Generation, Consumed = shared.Consumed });
         if (accepted)
             shared.Pending = frame.Released;
         return accepted;
@@ -1289,9 +1293,8 @@ internal sealed unsafe partial class PvrVulkanContext
     private readonly CaptureResources?[] _queuedCaptures = new CaptureResources?[2];
     private readonly CapturePipeline?[] _capturePipelines = new CapturePipeline?[2];
     private int _captureHead, _captureCount;
-    private sealed record CpuCapture(byte[] Pixels, int Width, int Height, long Sequence, TimeSpan Timestamp);
-    private readonly Queue<CpuCapture> _captureOverflow = new();
-    private bool _synchronousCaptureFallback;
+    internal bool IsFrameReadbackQueueFull => _captureCount == _queuedCaptures.Length;
+    internal int PendingFrameReadbacks => _captureCount;
 
     private static void DisposeCaptureObjects(params IDisposable?[] objects)
     {
@@ -1409,18 +1412,10 @@ internal sealed unsafe partial class PvrVulkanContext
         return frame;
     }
 
-    internal void EnqueueFrameReadback(long sequence, TimeSpan timestamp)
+    internal bool EnqueueFrameReadback(long sequence, TimeSpan timestamp)
     {
-        if (_lastFrameView.Handle == 0) return;
-        if (_synchronousCaptureFallback || _captureCount == _queuedCaptures.Length)
-        {
-            if (!_synchronousCaptureFallback)
-                PvrRuntime.Log.Warn("Vulkan readback queue full: preserving frames through ordered synchronous fallback.");
-            _synchronousCaptureFallback = true;
-            byte[]? pixels = ReadVideoFrame(out int width, out int height);
-            if (pixels is not null) _captureOverflow.Enqueue(new(pixels, width, height, sequence, timestamp));
-            return;
-        }
+        if (_lastFrameView.Handle == 0) return false;
+        if (IsFrameReadbackQueueFull) return false;
         GetCaptureSize(out int captureWidth, out int captureHeight);
         int index = (_captureHead + _captureCount) % _queuedCaptures.Length;
         var capture = _queuedCaptures[index];
@@ -1434,33 +1429,24 @@ internal sealed unsafe partial class PvrVulkanContext
         capture.Timestamp = timestamp;
         SubmitCapture(capture);
         _captureCount++;
+        return true;
     }
 
     internal byte[]? ReadQueuedVideoFrame(out int width, out int height, out long sequence,
-        out TimeSpan timestamp, Func<int, byte[]>? getDestination = null)
+        out TimeSpan timestamp, Func<int, byte[]>? getDestination = null, bool wait = false)
     {
         width = height = 0;
         sequence = 0;
         timestamp = default;
-        if (_captureCount == 0)
-        {
-            if (!_captureOverflow.TryPeek(out var captured)) return null;
-            byte[] pixels = captured.Pixels;
-            if (getDestination is not null)
-            {
-                pixels = getDestination(captured.Pixels.Length);
-                ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, captured.Pixels.Length);
-                captured.Pixels.CopyTo(pixels, 0);
-            }
-            width = captured.Width; height = captured.Height;
-            sequence = captured.Sequence; timestamp = captured.Timestamp;
-            _captureOverflow.Dequeue();
-            return pixels;
-        }
+        if (_captureCount == 0) return null;
         var capture = _queuedCaptures[_captureHead]!;
         Result status = Api.GetFenceStatus(_device!.Handle, capture.Fence.Handle);
-        if (status == Result.NotReady) return null;
-        PvrVk.ResultCheck(status, "Capture fence status");
+        if (status == Result.NotReady)
+        {
+            if (!wait) return null;
+            capture.Wait();
+        }
+        else PvrVk.ResultCheck(status, "Capture fence status");
         ReadCapturePixels(capture, null, out byte[]? frame, getDestination);
         capture.Submitted = false;
         width = capture.Width; height = capture.Height;
@@ -1479,8 +1465,6 @@ internal sealed unsafe partial class PvrVulkanContext
             finally
             {
                 _captureHead = _captureCount = 0;
-                _captureOverflow.Clear();
-                _synchronousCaptureFallback = false;
             }
         }
     }
@@ -1495,8 +1479,6 @@ internal sealed unsafe partial class PvrVulkanContext
         finally
         {
             _captureHead = _captureCount = 0;
-            _captureOverflow.Clear();
-            _synchronousCaptureFallback = false;
             var regular = _capturePipelines[0];
             var rotated = _capturePipelines[1];
             _capturePipelines[0] = _capturePipelines[1] = null;
@@ -1509,6 +1491,7 @@ internal sealed unsafe partial class PvrVulkanContext
     {
         if (_lastFrameOffscreen && _vendorId == VendorNvidia && _lastFrameImage.Handle != 0)
         {
+            // Same inherited NVIDIA workaround as PresentFrame, for offscreen consumers.
             var barrier = MakeImageBarrier(_lastFrameImage, AccessFlags.ColorAttachmentWriteBit, AccessFlags.ShaderReadBit,
                 ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal);
             PvrVk.PipelineBarrier(command, PipelineStageFlags.ColorAttachmentOutputBit,

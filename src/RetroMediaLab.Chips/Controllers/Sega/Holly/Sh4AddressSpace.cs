@@ -270,7 +270,7 @@ internal sealed unsafe partial class Sh4AddressSpace
         {
             lock (PvrTextureCache.VramLock)
             {
-                PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(T));
+                PvrTextureCache.PrepareManagedWriteLocked(offset, (uint)sizeof(T));
                 *(T*)address = value;
             }
         }
@@ -290,7 +290,7 @@ internal sealed unsafe partial class Sh4AddressSpace
         {
             lock (PvrTextureCache.VramLock)
             {
-                PvrTextureCache.PrepareManagedWrite(offset, size);
+                PvrTextureCache.PrepareManagedWriteLocked(offset, size);
                 NativeMemory.Copy(source, (void*)destination, size);
             }
         }

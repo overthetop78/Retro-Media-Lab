@@ -1050,6 +1050,11 @@ internal sealed partial class DreamcastEmulator
         {
             if (_state != State.Running)
                 return false;
+            if (_vblankProducer is { IsAlive: false } finished)
+            {
+                finished.Dispose();
+                _vblankProducer = null;
+            }
             producer = _vblankProducer ??= new DreamcastVblankProducer(
                 Run, CancelVblankExecution, PvrMachineLink.WakeRenderConsumer);
             generation = producer.Request();
@@ -1097,7 +1102,24 @@ internal sealed partial class DreamcastEmulator
         finally { PvrMachineLink.CancelEmulationWait(); }
     }
 
-    private void StopVblankProducer() => Interlocked.Exchange(ref _vblankProducer, null)?.Dispose();
+    private void StopVblankProducer()
+    {
+        DreamcastVblankProducer? producer;
+        lock (_mutex)
+            producer = _vblankProducer;
+        if (producer is null)
+            return;
+        try
+        {
+            producer.Dispose();
+        }
+        finally
+        {
+            lock (_mutex)
+                if (ReferenceEquals(_vblankProducer, producer) && !producer.IsAlive)
+                    _vblankProducer = null;
+        }
+    }
 
     private void DrainVblankProducer()
     {

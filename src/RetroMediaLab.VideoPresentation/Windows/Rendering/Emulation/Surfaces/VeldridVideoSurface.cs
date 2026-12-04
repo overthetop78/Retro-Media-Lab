@@ -21,6 +21,9 @@ namespace RetroMediaLab.VideoPresentation.Windows.Rendering.Emulation.Surfaces;
 internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
 {
     private const int PipelineCacheCapacity = 8;
+    private const int SharedMutexAbandoned = 0x80;
+    private const int SharedMutexTimeout = 0x102;
+    private const string SharedMutexAcquireFailure = "Unexpected shared DXGI mutex acquisition result.";
 
     private readonly GraphicsBackend _backend;
     private readonly object _deviceGate = new();
@@ -154,6 +157,8 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             var configuration = _videoProcessing;
             if (!CanPresentD3D11 || (uint)shared.Slot >= _sharedImports.Length)
                 return false;
+            if (shared.Generation != 0 && shared.Generation < _sharedImports[shared.Slot].Generation)
+                return false;
 
             EnsureDevice();
             if (_texture is not null && (_width != frame.Width || _height != frame.Height
@@ -166,9 +171,20 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             nint pointer = imported.Mutex!.NativePointer;
             var acquire = (delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)(*(nint**)pointer)[8];
             var client = NativeVideoWindowFunctions.GetClientSize(_hwnd);
-            if (acquire(pointer, shared.AcquireKey, 0) != 0)
+            int acquired = acquire(pointer, shared.AcquireKey, 0);
+            if (acquired == SharedMutexTimeout)
                 return false;
-            bool submitted = false;
+            if (acquired == SharedMutexAbandoned)
+            {
+                imported.Dispose();
+                return false;
+            }
+            if (acquired != 0)
+            {
+                Marshal.ThrowExceptionForHR(acquired);
+                throw new COMException(SharedMutexAcquireFailure, acquired);
+            }
+            bool released = true;
             try
             {
                 shared.Acquired?.Invoke();
@@ -181,20 +197,24 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
                 DrawProcessedFrame(_device.MainSwapchain.Framebuffer);
                 _commands.End();
                 _device.SubmitCommands(_commands);
-                submitted = true;
             }
             finally
             {
                 try { imported.Mutex.ReleaseSync(0); }
-                catch (Exception error) when (submitted)
+                catch (Exception error)
                 {
+                    released = false;
                     System.Diagnostics.Trace.TraceWarning("D3D11 shared frame release after submission failed: {0}", error);
+                    imported.Dispose();
                 }
             }
+            if (!released)
+                return false;
             try { _device!.SwapBuffers(_device.MainSwapchain); }
             catch (Exception error)
             {
                 System.Diagnostics.Trace.TraceWarning("D3D11 swapchain presentation failed: {0}", error);
+                return false;
             }
             _hasHistory = false;
             _historyTimestamp = TimeSpan.Zero;
@@ -257,6 +277,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             DrawProcessedFrame(_device.MainSwapchain.Framebuffer);
             _commands.End();
             imported.CopyTo(_texture!);
+            shared.Consumed?.Invoke();
 
             // The producer must wait for the return signal once the copy is queued.
             try
@@ -267,6 +288,7 @@ internal sealed class VeldridVideoSurface : HwndHost, IEmulationVideoSurface
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.TraceWarning("Vulkan swapchain presentation failed: {0}", ex.Message);
+                return false;
             }
 
             _hasHistory = false;

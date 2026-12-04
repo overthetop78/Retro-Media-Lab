@@ -71,10 +71,11 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
         internal readonly ManualResetEventSlim Release = new();
         internal readonly ConcurrentQueue<(long Sequence, int Resets)> Processed = new();
         private int _resets;
+        internal bool BlockEveryFrame;
         public EmulationVideoRenderer Renderer => EmulationVideoRenderer.Wpf;
         public VideoFrame Process(EmulationVideoProcessingConfiguration configuration, VideoFrame frame, EmulationVideoProcessingSize sourceSize, EmulationVideoProcessingSize outputSize)
         {
-            if (frame.Sequence == 1) { Entered.Set(); Assert.True(Release.Wait(TimeSpan.FromSeconds(5))); }
+            if (frame.Sequence == 1 || BlockEveryFrame) { Entered.Set(); Assert.True(Release.Wait(TimeSpan.FromSeconds(5))); }
             Processed.Enqueue((frame.Sequence, _resets));
             return frame;
         }
@@ -104,6 +105,22 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
             pipeline.Release.Set();
             await Until(() => completed.Count == 2);
             Assert.Equal(new long[] { 1, 2 }, completed.ToArray());
+            // Keep a newer request pending while each controlled frame completes.
+            // Pending requests may be replaced; completed results must still be published.
+            pipeline.BlockEveryFrame = true;
+            for (int round = 0; round < 64; round++)
+            {
+                pipeline.Release.Reset();
+                pipeline.Entered.Reset();
+                long first = 3 + round * 3;
+                worker.Submit(new(), Frame(first), new(1, 1), 0, Complete);
+                await Until(() => pipeline.Entered.IsSet);
+                worker.Submit(new(), Frame(first + 1), new(1, 1), 0, Complete);
+                worker.Submit(new(), Frame(first + 2), new(1, 1), 0, Complete);
+                pipeline.Release.Set();
+                await Until(() => completed.Count == 2 + (round + 1) * 2);
+                Assert.Equal(new[] { first, first + 2 }, completed.ToArray()[^2..]);
+            }
         }
         finally
         {
@@ -347,6 +364,7 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
             newSource.Send(Frame(201));
             await Drain();
             Assert.Single(presented, sequence => sequence == 201);
+            Assert.Equal(1L, presenter.PresentedFrameCount);
             surface.Snapshot = System.Windows.Media.Imaging.BitmapSource.Create(1, 1, 96, 96,
                 System.Windows.Media.PixelFormats.Bgr32, null, new byte[] { 1, 2, 3, 255 }, 4);
             surface.Snapshot.Freeze();
@@ -356,6 +374,7 @@ public sealed class HiddenMachineRenderingTests(StaExecutionScenarios sta)
                 ScanMode = EmulationVideoScanMode.InterlacedEvenField });
             await Drain();
             Assert.DoesNotContain(202, surface.Frames);
+            Assert.Equal(1L, presenter.PresentedFrameCount);
             Assert.Same(surface.Snapshot, await presenter.CaptureSnapshotAsync());
             Assert.Equal(1, surface.Captures);
         }

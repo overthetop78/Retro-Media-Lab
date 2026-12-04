@@ -76,7 +76,18 @@ internal sealed class DreamcastVblankProducer : IDisposable
     internal void Drain()
     {
         if (!IsWorkerThread)
-            Complete(Volatile.Read(ref _requested));
+        {
+            long generation = Volatile.Read(ref _requested);
+            try
+            {
+                if (!IsCompleted(generation))
+                    _cancel();
+            }
+            finally
+            {
+                Complete(generation);
+            }
+        }
     }
 
     private void Capture(Exception error)

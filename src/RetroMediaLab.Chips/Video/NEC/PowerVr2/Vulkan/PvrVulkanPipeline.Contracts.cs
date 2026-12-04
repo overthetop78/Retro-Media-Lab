@@ -112,6 +112,10 @@ internal sealed unsafe class PvrVulkanDescriptorSetManager
 
     internal void Term()
     {
+        _perPolyDescSets.Clear();
+        _perFrameDescSet = default;
+        _samplerManager = null;
+        _pipelineLayout = default;
         try
         {
             _perFrameAlloc.Term();

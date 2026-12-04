@@ -131,30 +131,57 @@ internal static unsafe partial class PvrSystemBusRegisters
         Debug.WriteLine($"Sort-DMA SB_SDSTAW {SB_SDSTAW:x} SB_SDDIV {SB_SDDIV:x} SB_SDBAAW {SB_SDBAAW:x}");
         SB_SDDIV = 0;
         uint linkAddress = CalculateStartLinkAddress();
-        var visited = new HashSet<(uint Packet, uint Table)>();
+        // Brent's detector follows the actual traversal without allocating one entry per packet.
+        ulong checkpoint = 0;
+        ulong distance = 0;
+        ulong power = 1;
+        bool haveCheckpoint = false;
 
-        while (linkAddress != 2)
+        while (SB_SDST != 0 && linkAddress != 2)
         {
-            if (SB_SDLAS == 1)
-                linkAddress *= 32;
-            else
-                linkAddress &= ~31u;
-
             uint ramMask = Sh4DreamcastRuntime.AddressSpace.RamMask;
-            uint effectiveAddress = (SB_SDBAAW + linkAddress) & ramMask;
+            uint offset = SB_SDLAS == 1 ? unchecked(linkAddress * 32) : linkAddress & ~31u;
+            uint effectiveAddress = unchecked(SB_SDBAAW + offset) & ramMask;
             uint tablePosition = unchecked(SB_SDSTAW + SB_SDDIV * (SB_SDWLT == 0 ? 2u : 4u)) & ramMask;
-            if (!visited.Add((effectiveAddress, tablePosition)))
+            ulong state = ((ulong)tablePosition << 32) | (linkAddress == 1 ? uint.MaxValue : effectiveAddress);
+            if (!haveCheckpoint)
+            {
+                checkpoint = state;
+                haveCheckpoint = true;
+            }
+            else if (state == checkpoint)
             {
                 Debug.WriteLine($"Sort-DMA cyclic list at {effectiveAddress:X8}, table {tablePosition:X8}");
                 return;
             }
+            else if (++distance == power)
+            {
+                checkpoint = state;
+                power <<= 1;
+                distance = 0;
+            }
+
+            if (linkAddress == 1)
+            {
+                linkAddress = CalculateStartLinkAddress();
+                continue;
+            }
+
             uint burstCount = ReadSortRam(unchecked(effectiveAddress + 0x18), wide: true);
+            // Sega System Architecture, Current Data Size: 4..255, or 0 for 8192 bytes.
+            if (burstCount == 0)
+                burstCount = 256;
+            else if (burstCount < 4 || burstCount > 255)
+            {
+                Debug.WriteLine($"Sort-DMA invalid data size at {effectiveAddress:X8}");
+                return;
+            }
             linkAddress = ReadSortRam(unchecked(effectiveAddress + 0x1C), wide: true);
             SubmitSortBursts(effectiveAddress, burstCount);
-            if (linkAddress == 1)
-                linkAddress = CalculateStartLinkAddress();
         }
 
+        if (SB_SDST == 0)
+            return;
         SB_SDST = 0;
         SB_SDSTAW += 32;
         HollyInterruptController.RaiseInterrupt(HollyInterruptId.PvrSortDma);
@@ -162,7 +189,12 @@ internal static unsafe partial class PvrSystemBusRegisters
 
     private static void WriteSbSortDmaStart(uint address, uint data)
     {
-        if ((data & 1) != 0)
+        if ((data & 1) == 0)
+        {
+            // Transfers run synchronously. A stalled traversal has no queued work to drain.
+            SB_SDST = 0;
+        }
+        else if (SB_SDST == 0)
         {
             SB_SDST = 1;
             DoSortDma();

@@ -27,6 +27,10 @@ internal static unsafe partial class MapleInterface
     internal static readonly List<(uint Address, int Start, int Count)> DmaOut = new();
     private static uint[] _replyWords = [];
     private static int _replyWordCount;
+    // DMA RAM occupies area 3 (26 offset bits). A START descriptor consumes
+    // two control words and at least one request word, and yields at most one reply.
+    internal const int MaximumDmaReplyCount = (1 << 26) / (3 * sizeof(uint));
+    internal const int MaximumDmaReplyWords = MaximumDmaReplyCount * DmaOutputWordCount;
 
     internal static void ClearDmaReplies()
     {
@@ -38,12 +42,15 @@ internal static unsafe partial class MapleInterface
     {
         if ((uint)count > DmaOutputWordCount)
             throw new System.IO.InvalidDataException("Maple DMA reply length");
+        if (DmaOut.Count >= MaximumDmaReplyCount || _replyWordCount > MaximumDmaReplyWords - count)
+            throw new System.IO.InvalidDataException("Maple DMA reply total");
         int start = _replyWordCount;
         int end = checked(start + count);
         if (end > _replyWords.Length)
         {
             int growth = _replyWords.Length <= Array.MaxLength / 2 ? _replyWords.Length * 2 : Array.MaxLength;
-            Array.Resize(ref _replyWords, Math.Max(end, Math.Max(DmaOutputWordCount, growth)));
+            Array.Resize(ref _replyWords, Math.Min(MaximumDmaReplyWords,
+                Math.Max(end, Math.Max(DmaOutputWordCount, growth))));
         }
         DmaOut.Add((address, start, count));
         _replyWordCount = end;

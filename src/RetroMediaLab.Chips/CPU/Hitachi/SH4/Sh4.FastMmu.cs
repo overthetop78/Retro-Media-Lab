@@ -22,6 +22,7 @@ internal sealed partial class Sh4Mmu
     private int _freeEntry;
     private bool _recentWindowsCe;
     private bool _checkUnifiedOverlaps;
+    private ulong _hardwareTranslationSlots;
     private readonly bool[] _windowsCeUnified = new bool[64];
     private readonly Sh4TlbEntry[] _publishedUnifiedEntries = new Sh4TlbEntry[64];
 
@@ -129,6 +130,7 @@ internal sealed partial class Sh4Mmu
         Array.Clear(_publishedUnifiedEntries);
         Array.Clear(_windowsCeUnified);
         _checkUnifiedOverlaps = false;
+        _hardwareTranslationSlots = 0;
     }
 
     private int FindEntryByPageSize(uint address, int size)
@@ -150,9 +152,12 @@ internal sealed partial class Sh4Mmu
 
     private int FindEntry(uint address)
     {
-        for (int slot = 0; slot < _unifiedTlb.Length; slot++)
-            if (!_windowsCeUnified[slot] && Match(address, _unifiedTlb[slot]))
+        for (ulong slots = _hardwareTranslationSlots; slots != 0; slots &= slots - 1)
+        {
+            int slot = System.Numerics.BitOperations.TrailingZeroCount(slots);
+            if (Match(address, _unifiedTlb[slot]))
                 return slot;
+        }
         int index = FindEntryByPageSize(address, 0);
         if (index >= 0)
             return index;
@@ -165,6 +170,7 @@ internal sealed partial class Sh4Mmu
 
     private void RebuildFastCache()
     {
+        _hardwareTranslationSlots = 0;
         for (int index = 0; index < _unifiedTlb.Length; index++)
         {
             ref Sh4TlbEntry entry = ref _unifiedTlb[index];
@@ -177,15 +183,29 @@ internal sealed partial class Sh4Mmu
                 CacheEntry(entry);
                 continue;
             }
-            for (int other = 0; other < index; other++)
+            _hardwareTranslationSlots |= 1UL << index;
+        }
+        RebuildHardwareOverlapState();
+    }
+
+    private void RebuildHardwareOverlapState()
+    {
+        _checkUnifiedOverlaps = false;
+        for (ulong slots = _hardwareTranslationSlots; slots != 0; slots &= slots - 1)
+        {
+            int slot = System.Numerics.BitOperations.TrailingZeroCount(slots);
+            ref readonly Sh4TlbEntry entry = ref _unifiedTlb[slot];
+            for (ulong others = slots & (slots - 1); others != 0; others &= others - 1)
             {
-                ref Sh4TlbEntry candidate = ref _unifiedTlb[other];
-                if (!candidate.Valid || _windowsCeUnified[other])
-                    continue;
+                int other = System.Numerics.BitOperations.TrailingZeroCount(others);
+                ref readonly Sh4TlbEntry candidate = ref _unifiedTlb[other];
                 uint commonMask = PageMasks[entry.PageSize] & PageMasks[candidate.PageSize];
                 if (((entry.VirtualPageNumber << 10) & commonMask)
                     == ((candidate.VirtualPageNumber << 10) & commonMask))
+                {
                     _checkUnifiedOverlaps = true;
+                    return;
+                }
             }
         }
     }
@@ -196,6 +216,10 @@ internal sealed partial class Sh4Mmu
     {
         _windowsCeUnified[index] = windowsCe;
         ref Sh4TlbEntry entry = ref _unifiedTlb[index];
+        if (entry.Valid && !windowsCe)
+            _hardwareTranslationSlots |= 1UL << index;
+        else
+            _hardwareTranslationSlots &= ~(1UL << index);
         uint mask = PageMasks[entry.PageSize];
         entry.VirtualPageNumber &= mask >> 10;
         entry.PhysicalPageNumber &= mask >> 10;
@@ -207,19 +231,10 @@ internal sealed partial class Sh4Mmu
         RemoveCachedIdentity(_publishedUnifiedEntries[index]);
         RemoveCachedIdentity(entry);
         _publishedUnifiedEntries[index] = entry;
+        RebuildHardwareOverlapState();
         if (!entry.Valid)
             return true;
 
-        for (int other = 0; other < _unifiedTlb.Length; other++)
-        {
-            if (windowsCe || other == index || _windowsCeUnified[other] || !_unifiedTlb[other].Valid)
-                continue;
-            ref Sh4TlbEntry candidate = ref _unifiedTlb[other];
-            uint commonMask = mask & PageMasks[candidate.PageSize];
-            if (((entry.VirtualPageNumber << 10) & commonMask)
-                == ((candidate.VirtualPageNumber << 10) & commonMask))
-                _checkUnifiedOverlaps = true;
-        }
         SetRecent(ref entry, mask, entry.VirtualPageNumber << 10);
 
         if (!Enabled)

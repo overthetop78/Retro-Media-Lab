@@ -10,6 +10,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using SegaFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
 using SegaMachine = RetroMediaLab.Emulation.Sega.Common.Services.Machine;
+using ReadbackStatus = RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameReadbackStatus;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
@@ -212,6 +213,11 @@ public sealed partial class DreamcastBootTests
             var display = typeof(Sh4HostNotifications).GetProperty("Display", flags)!;
             object? previousDisplay = display.GetValue(null);
             var injectedFailure = new InvalidOperationException("ARM7 callback failure injection");
+            Type compiler = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7.Arm7DiRecompiler", true)!;
+            var spaceLeft = compiler.GetMethod("SpaceLeft", flags)!.CreateDelegate<Func<uint>>();
+            var entries = (nuint[])compiler.GetField("EntryPoints", flags)!.GetValue(null)!;
+            nuint compileEntry = (nuint)compiler.GetField("ArmCompileCode", flags)!.GetValue(null)!;
+            uint remainingBeforeFailure = spaceLeft();
             try
             {
                 display.SetValue(null, (Action<string, int, string?>)((_, _, _) => throw injectedFailure));
@@ -222,12 +228,15 @@ public sealed partial class DreamcastBootTests
                 display.SetValue(null, previousDisplay);
             }
             Assert.Equal(budget, registers[cycles]);
+            Assert.Equal(compileEntry, entries[0]);
+            Assert.Equal(remainingBeforeFailure, spaceLeft());
             bus.WriteMemory32(0xA0800000, 0xE3A0002A); // MOV r0,#42
             bus.WriteMemory32(0xA0800004, 0xE5810000); // STR r0,[r1]
             bus.WriteMemory32(0xA0800008, 0xEAFFFFFE); // B .
             registers[1] = 0x100;
             run(1);
             Assert.Equal(42u, bus.ReadMemory32(0xA0800100));
+            Assert.NotEqual(compileEntry, entries[0]);
         }, armMode: OptionConstants.Dynarec);
     }
 
@@ -2140,6 +2149,51 @@ public sealed partial class DreamcastBootTests
             core.RunFrame();
             Assert.Equal(1u, bus.ReadMemory32(start));
             Assert.Equal(0u, bus.ReadMemory32(status) & completion);
+
+            // Stalled work can be cancelled without manufacturing a completion interrupt.
+            bus.WriteMemory32(start, 0);
+            Assert.Equal(0u, bus.ReadMemory32(start));
+            Assert.Equal(0u, bus.ReadMemory32(status) & completion);
+
+            // An empty first list is a marker, not a packet at the base address.
+            bus.WriteMemory32(table, 0x00020001);
+            bus.WriteMemory32(tableRegister, table);
+            bus.WriteMemory32(start, 1);
+            Assert.Equal(0u, bus.ReadMemory32(start));
+            Assert.Equal(2u, bus.ReadMemory32(0xA05F6860));
+            Assert.Equal(completion, bus.ReadMemory32(status) & completion);
+            bus.WriteMemory32(status, completion);
+
+            foreach (uint reservedSize in new uint[] { 1, 2, 3, 256, uint.MaxValue })
+            {
+                bus.WriteMemory32(table, 0x80);
+                bus.WriteMemory32(table + 0x98, reservedSize);
+                bus.WriteMemory32(table + 0x9C, 2);
+                bus.WriteMemory32(tableRegister, table);
+                bus.WriteMemory32(start, 1);
+                Assert.Equal(1u, bus.ReadMemory32(start));
+                Assert.Equal(0u, bus.ReadMemory32(status) & completion);
+                bus.WriteMemory32(start, 0);
+                Assert.Equal(0u, bus.ReadMemory32(start));
+            }
+
+            // A tail followed by a two-packet cycle must return with no normal IRQ.
+            bus.WriteMemory32(table + 0x98, 4);
+            bus.WriteMemory32(table + 0x9C, 0x100);
+            bus.WriteMemory32(table + 0x118, 4);
+            bus.WriteMemory32(table + 0x11C, 0x180);
+            bus.WriteMemory32(table + 0x198, 4);
+            bus.WriteMemory32(table + 0x19C, 0x100);
+            bus.WriteMemory32(tableRegister, table);
+            bus.WriteMemory32(start, 1);
+            Assert.Equal(1u, bus.ReadMemory32(start));
+            Assert.Equal(0u, bus.ReadMemory32(status) & completion);
+            bus.WriteMemory32(start, 0);
+            bus.WriteMemory32(table, 2);
+            bus.WriteMemory32(tableRegister, table);
+            bus.WriteMemory32(start, 1);
+            Assert.Equal(0u, bus.ReadMemory32(start));
+            Assert.Equal(completion, bus.ReadMemory32(status) & completion);
         });
     }
 
@@ -2400,6 +2454,28 @@ public sealed partial class DreamcastBootTests
                 Assert.Same(consumerFailure, cancellation);
                 Assert.False(cancelFailureProducer.IsAlive);
                 Assert.True(cancelFailureProducer.IsCompleted(generation));
+
+                using var blockedStarted = new ManualResetEventSlim();
+                using var blockedRelease = new ManualResetEventSlim();
+                using var blockedProducer = new DreamcastVblankProducer(
+                    () => { blockedStarted.Set(); blockedRelease.Wait(); },
+                    blockedRelease.Set,
+                    () => { });
+                long blockedGeneration = blockedProducer.Request();
+                Assert.True(blockedStarted.Wait(TimeSpan.FromSeconds(5)));
+                Task drain = Task.Run(blockedProducer.Drain);
+                try
+                {
+                    Assert.True(drain.Wait(TimeSpan.FromSeconds(5)));
+                    Assert.True(blockedProducer.IsCompleted(blockedGeneration));
+                }
+                finally
+                {
+                    blockedRelease.Set();
+                    drain.GetAwaiter().GetResult();
+                }
+                blockedProducer.Dispose();
+                Assert.False(blockedProducer.IsAlive);
             }
         }, threadedRendering: true);
     }
@@ -2743,6 +2819,36 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(TimeSpan.FromSeconds(2), secondArgs[3]);
                 Assert.Equal(checked(current.Width * current.Height * 16), secondPixels.Length);
                 Assert.Equal(0x00123456u, BinaryPrimitives.ReadUInt32LittleEndian(secondPixels) & 0x00FFFFFFu);
+                Assert.True((bool)enqueue.Invoke(renderer, [9004L, TimeSpan.FromSeconds(4)])!);
+                Assert.True((bool)enqueue.Invoke(renderer, [9005L, TimeSpan.FromSeconds(5)])!);
+                var status = closedOutput.ReadQueuedVideoFrame(9006, TimeSpan.FromSeconds(6),
+                    out var completedPixels, out _, out _, out long completedSequence, out var completedTimestamp);
+                Assert.True((status & ReadbackStatus.RequestAccepted) != 0);
+                Assert.True((status & ReadbackStatus.FrameReady) != 0);
+                Assert.False((status & ReadbackStatus.RequestRejected) != 0);
+                Assert.NotNull(completedPixels);
+                Assert.Equal(9004L, completedSequence);
+                Assert.Equal(TimeSpan.FromSeconds(4), completedTimestamp);
+                foreach (long queuedSequence in new[] { 9005L, 9006L })
+                {
+                    object?[] args = [0, 0, 0L, TimeSpan.Zero, null, true];
+                    Assert.IsType<byte[]>(read.Invoke(renderer, args));
+                    Assert.Equal(queuedSequence, args[2]);
+                    Assert.Equal(TimeSpan.FromSeconds(queuedSequence - 9000), args[3]);
+                }
+                var rendered = rendererType.GetField("FrameRenderedOnce", readbackFlags)!;
+                object wasRendered = rendered.GetValue(renderer)!;
+                long rejected = closedOutput.RejectedReadbackRequests;
+                try
+                {
+                    rendered.SetValue(renderer, false);
+                    Assert.Equal(ReadbackStatus.RequestRejected,
+                        closedOutput.ReadQueuedVideoFrame(9007, TimeSpan.FromSeconds(7),
+                            out var refusedPixels, out _, out _, out _, out _));
+                    Assert.Null(refusedPixels);
+                    Assert.Equal(rejected + 1, closedOutput.RejectedReadbackRequests);
+                }
+                finally { rendered.SetValue(renderer, wasRendered); }
             }
             finally
             {
@@ -2770,6 +2876,8 @@ public sealed partial class DreamcastBootTests
             EventHandler<VideoFrame> presentation = (_, _) => { };
             EventHandler<VideoFrame> observer = (_, _) => { };
             var video = machine.Video;
+            Task? subscriptionChange = null;
+            bool subscriptionChangedDuringCallback = false;
             video.FrameReady += presentation;
             try
             {
@@ -2777,6 +2885,15 @@ public sealed partial class DreamcastBootTests
                     int height, int pitch, long sequence, TimeSpan timestamp) =>
                 {
                     Assert.Equal(expected, pixels.ToArray());
+                    if (calls == 0)
+                    {
+                        subscriptionChange = Task.Run(() =>
+                        {
+                            video.FrameReady += observer;
+                            video.FrameReady -= observer;
+                        });
+                        subscriptionChangedDuringCallback = subscriptionChange.Wait(TimeSpan.FromSeconds(5));
+                    }
                     calls++;
                     return true;
                 }, presentation));
@@ -2788,6 +2905,7 @@ public sealed partial class DreamcastBootTests
                 }
                 for (int attempt = 0; attempt < 4 && calls == 0; attempt++) RequestScanout();
                 Assert.True(calls > 0);
+                Assert.True(subscriptionChangedDuringCallback);
                 Assert.Null(video.LatestFrame);
                 int beforeObserver = calls;
                 video.FrameReady += observer;
@@ -2804,15 +2922,41 @@ public sealed partial class DreamcastBootTests
             }
             finally
             {
-                video.TrySetBorrowedFramePresenter(null);
-                video.FrameReady -= presentation;
+                try { subscriptionChange?.GetAwaiter().GetResult(); }
+                finally
+                {
+                    try { video.TrySetBorrowedFramePresenter(null); }
+                    finally { video.FrameReady -= presentation; }
+                }
             }
-            Assert.True(closedOutput!.TryReadQueuedVideoFrame(9999, TimeSpan.FromSeconds(9),
-                out var pending, out _, out _, out _, out _));
+            int declinedOffers = 0;
+            var declinedGenerations = new HashSet<long>();
+            for (int attempt = 0; attempt < 4; attempt++)
+                Assert.False(closedOutput!.TryPresentSharedD3D11Frame(offer =>
+                {
+                    Assert.NotEqual(0, offer.SharedHandle);
+                    Assert.True(offer.Generation > 0);
+                    declinedGenerations.Add(offer.Generation);
+                    declinedOffers++;
+                    return false;
+                }));
+            Assert.True(declinedOffers > 0);
+            Assert.NotNull(closedOutput!.ReadVideoFrame(out _, out _));
+            Assert.False(closedOutput.TryPresentSharedD3D11Frame(offer =>
+            {
+                Assert.Contains(offer.Generation, declinedGenerations);
+                return false;
+            }));
+            Assert.Equal(ReadbackStatus.RequestAccepted,
+                closedOutput!.ReadQueuedVideoFrame(9999, TimeSpan.FromSeconds(9),
+                    out var pending, out _, out _, out _, out _));
             Assert.Null(pending);
         }, afterDispose: () =>
         {
             Assert.NotNull(closedOutput);
+            Assert.Equal(ReadbackStatus.Unsupported,
+                closedOutput.ReadQueuedVideoFrame(10000, TimeSpan.FromSeconds(10),
+                    out _, out _, out _, out _, out _));
             Assert.False(closedOutput.TryReadQueuedVideoFrame(10000, TimeSpan.FromSeconds(10),
                 out var pixels, out _, out _, out _, out _));
             Assert.Null(pixels);

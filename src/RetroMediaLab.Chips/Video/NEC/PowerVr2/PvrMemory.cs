@@ -105,7 +105,7 @@ internal static unsafe partial class PvrMemory
             lock (PvrTextureCache.VramLock)
             {
                 for (uint row = 0; row < 16; row++)
-                    PvrTextureCache.PrepareManagedWrite(start + row * pitch, 32);
+                    PvrTextureCache.PrepareManagedWriteLocked(start + row * pitch, 32);
                 YuvBlock384(data, vram + start, _yuvXSize);
             }
         }
@@ -120,11 +120,11 @@ internal static unsafe partial class PvrMemory
                 ReadOnlySpan<byte> pixels = new(tile + row * 32, 32);
                 lock (PvrTextureCache.VramLock)
                 {
-                    PvrTextureCache.PrepareManagedWrite(offset, (uint)first);
+                    PvrTextureCache.PrepareManagedWriteLocked(offset, (uint)first);
                     pixels[..first].CopyTo(new Span<byte>(vram + offset, first));
                     if (first < 32)
                     {
-                        PvrTextureCache.PrepareManagedWrite(0, (uint)(32 - first));
+                        PvrTextureCache.PrepareManagedWriteLocked(0, (uint)(32 - first));
                         pixels[first..].CopyTo(new Span<byte>(vram, 32 - first));
                     }
                 }
@@ -251,7 +251,7 @@ internal static unsafe partial class PvrMemory
         uint offset = Map32(address);
         lock (PvrTextureCache.VramLock)
         {
-            PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(T));
+            PvrTextureCache.PrepareManagedWriteLocked(offset, (uint)sizeof(T));
             *(T*)(VramPointer + offset) = data;
         }
     }
@@ -286,7 +286,7 @@ internal static unsafe partial class PvrMemory
                 uint offset = writeAddress & VramMask;
                 lock (PvrTextureCache.VramLock)
                 {
-                    PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(Sh4StoreQueueBuffer));
+                    PvrTextureCache.PrepareManagedWriteLocked(offset, (uint)sizeof(Sh4StoreQueueBuffer));
                     var destination = (Sh4StoreQueueBuffer*)(VramPointer + offset);
                     *destination = *queue;
                 }
@@ -331,7 +331,7 @@ internal static unsafe partial class PvrMemory
             uint offset = address & VramMask;
             lock (PvrTextureCache.VramLock)
             {
-                PvrTextureCache.PrepareManagedWrite(offset, (uint)sizeof(T));
+                PvrTextureCache.PrepareManagedWriteLocked(offset, (uint)sizeof(T));
                 *(T*)(VramPointer + offset) = data;
             }
         }

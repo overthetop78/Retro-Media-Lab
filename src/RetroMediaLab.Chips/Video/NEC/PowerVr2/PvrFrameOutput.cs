@@ -19,6 +19,7 @@ public readonly record struct PvrVulkanFrameOffer(nint Memory, nint Ready, nint 
 {
     public int Slot { get; init; }
     public long Generation { get; init; }
+    public Action? Consumed { get; init; }
 }
 
 public readonly record struct PvrD3D11FrameOffer(nint SharedHandle, int Width, int Height, int Slot,
@@ -192,6 +193,26 @@ public sealed class PvrFrameOutput : IDisposable
     // True identifies the supported deferred path, including a request whose pixels are not ready yet.
     public bool TryReadQueuedVideoFrame(long requestedSequence, TimeSpan requestedTimestamp,
         out byte[]? pixels, out int width, out int height, out long sequence, out TimeSpan timestamp,
+        Func<int, byte[]>? getDestination = null) =>
+        ReadQueuedVideoFrame(requestedSequence, requestedTimestamp, out pixels, out width, out height,
+            out sequence, out timestamp, getDestination) != PvrFrameReadbackStatus.Unsupported;
+
+    public int PendingReadbackFrames => !_initialized ? 0 : PvrRenderer.Backend switch
+    {
+        PvrOpenGlRenderer gl => gl.PendingFrameReadbacks,
+        PvrDx11Renderer dx => dx.PendingFrameReadbacks,
+        PvrVulkanRenderer => PvrVulkanContext.Instance.PendingFrameReadbacks,
+        _ => 0
+    };
+    public long RecoveredReadbackFrames { get; private set; }
+    public int? PendingOpenGlReadbackFrames => _initialized && PvrRenderer.Backend is PvrOpenGlRenderer gl
+        ? gl.PendingFrameReadbacks : null;
+
+    public long RejectedReadbackRequests { get; private set; }
+    public long BackpressuredReadbackRequests { get; private set; }
+
+    public PvrFrameReadbackStatus ReadQueuedVideoFrame(long requestedSequence, TimeSpan requestedTimestamp,
+        out byte[]? pixels, out int width, out int height, out long sequence, out TimeSpan timestamp,
         Func<int, byte[]>? getDestination = null)
     {
         pixels = null;
@@ -204,22 +225,48 @@ public sealed class PvrFrameOutput : IDisposable
             try
             {
                 pixels = context.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
-                context.EnqueueFrameReadback(requestedSequence, requestedTimestamp);
-                return true;
+                bool vkBackpressured = pixels is null && context.IsFrameReadbackQueueFull;
+                if (vkBackpressured)
+                    pixels = context.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp,
+                        getDestination, wait: true);
+                return ReadbackStatus(context.EnqueueFrameReadback(requestedSequence, requestedTimestamp), pixels, vkBackpressured);
             }
             finally { context.Present(); }
         }
         if (_initialized && PvrRenderer.Backend is PvrOpenGlRenderer openGl && openGl.SupportsQueuedReadback)
         {
             pixels = openGl.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
-            openGl.EnqueueFrameReadback(requestedSequence, requestedTimestamp);
-            return true;
+            bool glBackpressured = pixels is null && openGl.IsFrameReadbackQueueFull;
+            if (glBackpressured)
+                pixels = openGl.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp,
+                    getDestination, wait: true);
+            return ReadbackStatus(openGl.EnqueueFrameReadback(requestedSequence, requestedTimestamp), pixels, glBackpressured);
         }
         if (!_initialized || PvrRenderer.Backend is not PvrDx11Renderer renderer)
-            return false;
+            return PvrFrameReadbackStatus.Unsupported;
         pixels = renderer.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp, getDestination);
-        renderer.EnqueueFrameReadback(requestedSequence, requestedTimestamp);
-        return true;
+        bool backpressured = pixels is null && renderer.IsFrameReadbackQueueFull;
+        if (backpressured)
+            pixels = renderer.ReadQueuedVideoFrame(out width, out height, out sequence, out timestamp,
+                getDestination, wait: true);
+        return ReadbackStatus(renderer.EnqueueFrameReadback(requestedSequence, requestedTimestamp), pixels, backpressured);
+    }
+
+    private PvrFrameReadbackStatus ReadbackStatus(bool accepted, byte[]? pixels, bool backpressured = false)
+    {
+        var status = accepted ? PvrFrameReadbackStatus.RequestAccepted : PvrFrameReadbackStatus.RequestRejected;
+        if (!accepted) RejectedReadbackRequests++;
+        if (pixels is not null)
+        {
+            RecoveredReadbackFrames++;
+            status |= PvrFrameReadbackStatus.FrameReady;
+        }
+        if (backpressured)
+        {
+            BackpressuredReadbackRequests++;
+            status |= PvrFrameReadbackStatus.Backpressured;
+        }
+        return status;
     }
 
     public void InvalidateFrameReadbacks()

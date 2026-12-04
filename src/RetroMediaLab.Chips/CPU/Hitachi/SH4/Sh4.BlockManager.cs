@@ -300,12 +300,25 @@ internal sealed partial class Sh4BlockManager(Sh4RecompilerDriver driver, Sh4Add
     {
         address &= addressSpace.RamMask - addressSpace.PageMask;
         SetRamProtection(address, size, readOnly: true);
+        TrackRamProtection(address, size, readOnly: true);
     }
 
     public void UnlockPage(uint address, uint size)
     {
         address &= addressSpace.RamMask - addressSpace.PageMask;
         SetRamProtection(address, size, readOnly: false);
+        TrackRamProtection(address, size, readOnly: false);
+    }
+
+    private void TrackRamProtection(uint offset, uint size, bool readOnly)
+    {
+        if (size == 0)
+            return;
+        int first = (int)(offset / PageSize);
+        int end = (int)Math.Min((ulong)_lockedCodePages.Length,
+            ((ulong)offset + size + PageSize - 1) / PageSize);
+        if (first < end)
+            Array.Fill(_lockedCodePages, readOnly, first, end - first);
     }
 
     private void SetRamProtection(uint offset, uint size, bool readOnly)

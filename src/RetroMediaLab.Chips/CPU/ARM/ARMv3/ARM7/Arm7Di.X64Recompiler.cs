@@ -953,10 +953,20 @@ internal static unsafe partial class Arm7DiRecompiler
         uint length = SpaceLeft();
         Sh4VirtualMemory.SetJitExecutable(start, length, false);
 
-        var compiler = new X64ArmCompiler();
-        compiler.Compile(blockOperations, cycles);
-
-        Sh4VirtualMemory.SetJitExecutable(start, length, true);
+        try
+        {
+            var compiler = new X64ArmCompiler();
+            compiler.Compile(blockOperations, cycles);
+        }
+        catch
+        {
+            IcPtr = (byte*)start;
+            throw;
+        }
+        finally
+        {
+            Sh4VirtualMemory.SetJitExecutable(start, length, true);
+        }
     }
 
     internal static void FlushX64Backend()
@@ -966,10 +976,20 @@ internal static unsafe partial class Arm7DiRecompiler
         Sh4VirtualMemory.SetJitExecutable(start, length, false);
         X64Unwinder.Clear();
 
-        var compiler = new X64ArmCompiler();
-        compiler.GenerateMainLoop();
-
-        Sh4VirtualMemory.SetJitExecutable(start, length, true);
+        try
+        {
+            var compiler = new X64ArmCompiler();
+            compiler.GenerateMainLoop();
+        }
+        catch
+        {
+            IcPtr = (byte*)start;
+            throw;
+        }
+        finally
+        {
+            Sh4VirtualMemory.SetJitExecutable(start, length, true);
+        }
     }
 }
 #endif

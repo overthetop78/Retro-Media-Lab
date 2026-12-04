@@ -487,7 +487,7 @@ internal static unsafe partial class Arm7DiRecompiler
     {
         byte* result = IcPtr;
         uint pc = Arm7Di.Reg[(int)R15_ARM_NEXT].I;
-        EntryPoints[(pc & (AicaInterface.AramSizeMax - 1)) / 4] = (nuint)WriteToExec(result);
+        uint entryIndex = (pc & (AicaInterface.AramSizeMax - 1)) / 4;
         BlockOperations.Clear();
         uint cycles = 0;
         Debug.WriteLine($"ARM7 Block {pc:x}");
@@ -548,6 +548,7 @@ internal static unsafe partial class Arm7DiRecompiler
 
         BlockSsaPass();
         CompileX64Backend(BlockOperations, cycles);
+        EntryPoints[entryIndex] = (nuint)WriteToExec(result);
         Debug.WriteLine($"arm7rec_compile done: 0x{(nuint)result:x},0x{(nuint)IcPtr:x}");
     }
 

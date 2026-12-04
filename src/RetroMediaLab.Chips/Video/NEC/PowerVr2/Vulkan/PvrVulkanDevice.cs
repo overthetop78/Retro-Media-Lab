@@ -175,6 +175,8 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
         }
 
         ref readonly PvrVulkanDescriptorWrite update = ref updates[0];
+        if (update.Image is null && update.Buffer is null)
+            throw new ArgumentException("A descriptor write requires image or buffer information.", nameof(updates));
         DescriptorImageInfo image = default;
         DescriptorBufferInfo buffer = default;
         WriteDescriptorSet write = new()
@@ -216,6 +218,8 @@ internal sealed unsafe class PvrVulkanDevice(Device handle) : IDisposable
             for (int i = 0; i < updates.Length; i++)
             {
                 ref readonly PvrVulkanDescriptorWrite update = ref updates[i];
+                if (update.Image is null && update.Buffer is null)
+                    throw new ArgumentException("A descriptor write requires image or buffer information.", nameof(updates));
                 WriteDescriptorSet write = new()
                 {
                     SType = StructureType.WriteDescriptorSet,

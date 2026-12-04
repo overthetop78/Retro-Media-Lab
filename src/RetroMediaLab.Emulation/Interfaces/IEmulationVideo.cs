@@ -48,4 +48,7 @@ public readonly record struct VulkanVideoFrame(nint Memory, nint Ready, nint Rel
 {
     public int Slot { get; init; }
     public long Generation { get; init; }
+    // Invoke after submitting the copy that waits on Ready and signals Released,
+    // even if the subsequent presentation fails. Never retain this callback.
+    public Action? Consumed { get; init; }
 }

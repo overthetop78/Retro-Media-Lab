@@ -185,9 +185,26 @@ internal sealed unsafe class PvrVulkanOitDescriptorSets
 
     internal void Term()
     {
-        _perFrameAlloc.Term();
-        _perPolyAlloc.Term();
-        _colorInputAlloc.Term();
+        _perPolyDescSets.Clear();
+        _perFrameDescSet = default;
+        Array.Clear(_colorInputDescSets);
+        _samplerManager = null;
+        _pipelineLayout = default;
+        try
+        {
+            _perFrameAlloc.Term();
+        }
+        finally
+        {
+            try
+            {
+                _perPolyAlloc.Term();
+            }
+            finally
+            {
+                _colorInputAlloc.Term();
+            }
+        }
     }
 
     private static PvrVulkanContext GetContext() => PvrVulkanContext.Instance;

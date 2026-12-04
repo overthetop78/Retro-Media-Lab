@@ -192,7 +192,6 @@ internal sealed unsafe class PvrDx11OitBuffers
         internal bool Pending;
     }
     private readonly CounterReadback[] _counterReadbacks = [new(), new()];
-    private ID3D11Query? _counterCompletion;
     private int _nextCounterReadback;
     private bool _counterBusyReported;
 
@@ -219,7 +218,6 @@ internal sealed unsafe class PvrDx11OitBuffers
             int index = (_nextCounterReadback + i) % _counterReadbacks.Length;
             var slot = _counterReadbacks[index];
             if (slot.Pending) continue;
-            _counterCompletion ??= _device!.CreateQuery(QueryType.Event);
             if (slot.Buffer is null)
             {
                 BufferDescription description = new()
@@ -245,39 +243,19 @@ internal sealed unsafe class PvrDx11OitBuffers
 
     private void ReleaseCounterReadbacks()
     {
-        try
-        {
-            if (_counterCompletion is not null && _deviceContext is not null && _device is not null
-                && _counterReadbacks.Any(slot => slot.Pending) && _device.DeviceRemovedReason.Success)
-            {
-                _deviceContext.End(_counterCompletion);
-                _deviceContext.Flush();
-                while (true)
-                {
-                    var result = _deviceContext.GetData(_counterCompletion, nint.Zero, 0, AsyncGetDataFlags.DoNotFlush);
-                    if (result.Code == 0 || _device.DeviceRemovedReason.Failure) break;
-                    result.CheckError();
-                    System.Threading.Thread.Yield();
-                }
-            }
-        }
+        bool pending = _counterReadbacks.Any(slot => slot.Pending);
+        try { ReleaseCounterReadback(_counterReadbacks[0]); }
         finally
         {
-            try { ReleaseCounterReadback(_counterReadbacks[0]); }
+            try { ReleaseCounterReadback(_counterReadbacks[1]); }
             finally
             {
-                try { ReleaseCounterReadback(_counterReadbacks[1]); }
-                finally
-                {
-                    try { _counterCompletion?.Dispose(); }
-                    finally
-                    {
-                        _counterCompletion = null;
-                        _fragmentCapacity = 0;
-                        _nextCounterReadback = 0;
-                        _counterBusyReported = false;
-                    }
-                }
+                _fragmentCapacity = 0;
+                _nextCounterReadback = 0;
+                _counterBusyReported = false;
+                // D3D11 retains resources referenced by queued commands. Submit without
+                // polling for completion; the runtime defers their actual destruction.
+                if (pending) _deviceContext?.Flush();
             }
         }
     }

@@ -60,6 +60,8 @@ internal static unsafe partial class Aica
     private static int _schedulerId = -1;
     internal static int SchedulerId => _schedulerId;
     private const int AicaTick = 4535;
+    private const uint InternalDmaRegisterEnd = 0x45C8;
+    private static bool _internalDmaActive;
 
     private static int AicaUpdate(int tag, int cycles, int jitter, nint argument)
     {
@@ -81,31 +83,36 @@ internal static unsafe partial class Aica
 
     private static void AicaInternalDma()
     {
-        if (CommonData->DEXE == 0)
+        if (CommonData->DEXE == 0 || _internalDmaActive)
             return;
 
-        Debug.WriteLine($"AICA internal DMA: DGATE {CommonData->DGATE} DDIR {CommonData->DDIR} DLG {CommonData->DLG:x}");
-        if (CommonData->DGATE != 0)
+        bool clear = CommonData->DGATE != 0;
+        bool toWave = CommonData->DDIR != 0;
+        uint waveAddress = ((CommonData->DMEA_hi << 16) | (CommonData->DMEA_lo << 2)) & AicaInterface.RamMask;
+        uint registerAddress = CommonData->DRGA << 2;
+        uint length = CommonData->DLG;
+        if (!clear || toWave)
+            length = Math.Min(length, (AicaInterface.RamSize - waveAddress) / sizeof(uint));
+        if (!clear || !toWave)
+            length = Math.Min(length, registerAddress < InternalDmaRegisterEnd
+                ? (InternalDmaRegisterEnd - registerAddress) / sizeof(uint) : 0);
+
+        // Out-of-range transfers are outside Sega's programming contract. Bound them for
+        // host safety; this does not assert that physical hardware truncates illegal DMA.
+        _internalDmaActive = true;
+        try
         {
-            if (CommonData->DDIR != 0)
+            Debug.WriteLine($"AICA internal DMA: clear {clear} toWave {toWave} words {length:x}");
+            if (clear && toWave)
             {
-                uint address = ((CommonData->DMEA_hi << 16) | (CommonData->DMEA_lo << 2)) & AicaInterface.RamMask;
-                uint length = Math.Min(CommonData->DLG, (AicaInterface.RamSize - address) / sizeof(uint));
-                NativeMemory.Clear(&AicaInterface.Ram[address], length * 4);
+                NativeMemory.Clear(&AicaInterface.Ram[waveAddress], length * sizeof(uint));
             }
-            else
+            else if (clear)
             {
-                uint address = CommonData->DRGA << 2;
-                for (uint i = 0; i < CommonData->DLG; i++, address += 4)
-                    AicaInterface.WriteAicaRegister(address, 0u);
+                for (uint i = 0; i < length; i++, registerAddress += sizeof(uint))
+                    AicaInterface.WriteAicaRegister(registerAddress, 0u);
             }
-        }
-        else
-        {
-            uint waveAddress = ((CommonData->DMEA_hi << 16) | (CommonData->DMEA_lo << 2)) & AicaInterface.RamMask;
-            uint registerAddress = CommonData->DRGA << 2;
-            uint length = Math.Min(CommonData->DLG, (AicaInterface.RamSize - waveAddress) / sizeof(uint));
-            if (CommonData->DDIR != 0)
+            else if (toWave)
             {
                 for (uint i = 0; i < length; i++, waveAddress += 4, registerAddress += 4)
                     *(uint*)&AicaInterface.Ram[waveAddress] = AicaInterface.ReadAicaRegister<uint>(registerAddress);
@@ -115,13 +122,16 @@ internal static unsafe partial class Aica
                 for (uint i = 0; i < length; i++, waveAddress += 4, registerAddress += 4)
                     AicaInterface.WriteAicaRegister(registerAddress, *(uint*)&AicaInterface.Ram[waveAddress]);
             }
+            CommonData->DEXE = 0;
+            MCIPD->DMA_END = 1;
+            UpdateSh4Interrupts();
+            SCIPD->DMA_END = 1;
+            UpdateArmInterrupts();
         }
-
-        CommonData->DEXE = 0;
-        MCIPD->DMA_END = 1;
-        UpdateSh4Interrupts();
-        SCIPD->DMA_END = 1;
-        UpdateArmInterrupts();
+        finally
+        {
+            _internalDmaActive = false;
+        }
     }
 
     internal static void WriteTimerAndInterruptRegister<T>(uint register, T data) where T : unmanaged, IBinaryInteger<T>

@@ -66,7 +66,8 @@ internal sealed class DreamcastVideoOutput : IDisposable
     internal bool TryPresentVulkan(long sequence, TimeSpan timestamp, Func<VulkanVideoFrame, bool> presenter) =>
         _output.TryPresentSharedVulkanFrame(frame => presenter(new(frame.Memory, frame.Ready, frame.Released,
             frame.AllocationSize, frame.MemoryTypeIndex, frame.AllocationId, frame.PhysicalDeviceId, frame.DriverId,
-            frame.Width, frame.Height, sequence, timestamp) { Slot = frame.Slot, Generation = frame.Generation }));
+            frame.Width, frame.Height, sequence, timestamp)
+            { Slot = frame.Slot, Generation = frame.Generation, Consumed = frame.Consumed }));
 
     internal bool TryPresentOpenGl(long sequence, TimeSpan timestamp, Func<OpenGlVideoFrame, bool> presenter)
     {
@@ -92,18 +93,24 @@ internal sealed class DreamcastVideoOutput : IDisposable
         out VideoFrame? fallback, bool allowDeferred = false)
     {
         fallback = null;
-        byte[]? pixels;
-        int width, height;
+        byte[]? pixels = null;
+        int width = 0, height = 0;
         long completedSequence = sequence;
         TimeSpan completedTimestamp = timestamp;
-        if (allowDeferred && _output.TryReadQueuedVideoFrame(sequence, timestamp, out pixels,
-            out width, out height, out completedSequence, out completedTimestamp, _getBorrowedPixels))
+        var status = allowDeferred
+            ? _output.ReadQueuedVideoFrame(sequence, timestamp, out pixels,
+                out width, out height, out completedSequence, out completedTimestamp, _getBorrowedPixels)
+            : PvrFrameReadbackStatus.Unsupported;
+        if (status != PvrFrameReadbackStatus.Unsupported
+            && ((status & PvrFrameReadbackStatus.RequestAccepted) != 0 || pixels is not null))
         {
             if (pixels is null) return true;
         }
         else
         {
             _output.InvalidateFrameReadbacks();
+            completedSequence = sequence;
+            completedTimestamp = timestamp;
             pixels = ReadPixels(_getBorrowedPixels, out width, out height);
         }
         if (pixels is null)

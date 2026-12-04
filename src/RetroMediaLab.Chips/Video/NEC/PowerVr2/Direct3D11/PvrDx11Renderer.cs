@@ -15,6 +15,9 @@ namespace RetroMediaLab.Chips.Video.NEC.PowerVr2.Direct3D11;
 
 internal unsafe partial class PvrDx11Renderer
 {
+    private const int SharedMutexAbandoned = 0x80;
+    private const int SharedMutexTimeout = 0x102;
+    private const string SharedMutexAcquireFailure = "Unexpected shared DXGI mutex acquisition result.";
     private ID3D11Texture2D? _captureTexture;
     private ID3D11RenderTargetView? _captureTarget;
     private ID3D11Texture2D? _captureStagingTexture;
@@ -44,6 +47,7 @@ internal unsafe partial class PvrDx11Renderer
         internal nint Handle;
         internal long Generation;
         internal bool ConsumerAcquired;
+        internal bool ReclaimPending;
         internal readonly Action Acquired;
 
         internal SharedCaptureSlot() => Acquired = () => Volatile.Write(ref ConsumerAcquired, true);
@@ -52,6 +56,7 @@ internal unsafe partial class PvrDx11Renderer
         {
             Handle = 0;
             Generation = 0;
+            ReclaimPending = false;
             try { Reset(ref Mutex); }
             finally
             {
@@ -1323,6 +1328,9 @@ internal unsafe partial class PvrDx11Renderer
         return pixels;
     }
 
+    internal int PendingFrameReadbacks => _frameReadbackCount;
+    internal bool IsFrameReadbackQueueFull => _frameReadbackCount == _frameReadbacks.Length;
+
     internal bool EnqueueFrameReadback(long sequence, TimeSpan timestamp)
     {
         if (!FrameRenderedOnce || _frameReadbackCount == _frameReadbacks.Length)
@@ -1402,7 +1410,7 @@ internal unsafe partial class PvrDx11Renderer
         {
             int index = (first + attempt) % _sharedCaptures.Length;
             var slot = _sharedCaptures[index];
-            if (!EnsureSharedCapture(slot, width, height) || !AcquireShared(slot.Mutex!, 0, 0))
+            if (!EnsureSharedCapture(slot, width, height) || !AcquireShared(slot, 0))
                 continue;
             _nextSharedCapture = (index + 1) % _sharedCaptures.Length;
             bool published = false;
@@ -1422,8 +1430,12 @@ internal unsafe partial class PvrDx11Renderer
                 {
                     if (keyedTransfer && !Volatile.Read(ref slot.ConsumerAcquired))
                     {
-                        if (AcquireShared(slot.Mutex, 1, uint.MaxValue)) slot.Mutex.ReleaseSync(0);
-                        else PvrRuntime.Log.Warn("Failed to reclaim declined D3D11 frame");
+                        slot.ReclaimPending = true;
+                        if (AcquireShared(slot, 1))
+                        {
+                            slot.Mutex!.ReleaseSync(0);
+                            slot.ReclaimPending = false;
+                        }
                     }
                 }
             }
@@ -1432,23 +1444,38 @@ internal unsafe partial class PvrDx11Renderer
         return false;
     }
 
-    private static bool AcquireShared(IDXGIKeyedMutex mutex, ulong key, uint timeout)
+    private static bool AcquireShared(SharedCaptureSlot slot, ulong key)
     {
-        nint pointer = mutex.NativePointer;
+        nint pointer = slot.Mutex!.NativePointer;
         var acquire = (delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)(*(nint**)pointer)[8];
-        return acquire(pointer, key, timeout) == 0;
+        int result = acquire(pointer, key, 0);
+        if (result == 0) return true;
+        if (result == SharedMutexTimeout) return false;
+        if (result == SharedMutexAbandoned)
+        {
+            slot.Dispose();
+            return false;
+        }
+        Marshal.ThrowExceptionForHR(result);
+        throw new COMException(SharedMutexAcquireFailure, result);
     }
 
     private bool EnsureSharedCapture(SharedCaptureSlot slot, int width, int height)
     {
+        if (slot.ReclaimPending)
+        {
+            if (!AcquireShared(slot, 1)) return false;
+            slot.Mutex!.ReleaseSync(0);
+            slot.ReclaimPending = false;
+        }
         if (slot.Texture is { } texture && texture.Description.Width == width
             && texture.Description.Height == height)
             return true;
 
         if (slot.Mutex is not null)
         {
-            if (!AcquireShared(slot.Mutex, 0, 0)) return false;
-            slot.Mutex.ReleaseSync(0);
+            if (!AcquireShared(slot, 0)) return false;
+            slot.Mutex!.ReleaseSync(0);
         }
         slot.Dispose();
         bool ready = false;
@@ -1481,15 +1508,9 @@ internal unsafe partial class PvrDx11Renderer
 
     private static void ReleaseSharedCapture(SharedCaptureSlot slot)
     {
-        try
-        {
-            if (slot.Mutex is not null && AcquireShared(slot.Mutex, 0, uint.MaxValue))
-                slot.Mutex.ReleaseSync(0);
-        }
-        finally
-        {
-            slot.Dispose();
-        }
+        // Release only our references. An importer owns its separate references and
+        // must never be awaited here, especially after loss of its device/thread.
+        slot.Dispose();
     }
 
     private bool TryMapFrame(int width, int height, out MappedSubresource mapped)

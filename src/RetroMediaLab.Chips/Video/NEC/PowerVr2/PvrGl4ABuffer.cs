@@ -19,6 +19,7 @@ internal static unsafe partial class PvrGl4
     }
     private static readonly OverflowReadback[] OverflowReadbacks = [new(), new()];
     private static bool _overflowReadbackReady;
+    private static bool _overflowReadbackAvailable;
     private static bool _overflowReadbackBusyReported;
     private static int _nextOverflowReadback;
     private static PvrGlBuffer? _quadBuffer;
@@ -575,10 +576,18 @@ void main()
     {
         if (!_overflowReadbackReady)
         {
-            if (!PvrGl.SupportsCounterReadback())
-                throw new PvrRendererException("OpenGL OIT counter readback is unavailable");
+            _overflowReadbackAvailable = PvrGl.SupportsCounterReadback();
             _overflowReadbackReady = true;
+            if (!_overflowReadbackAvailable)
+                PvrRuntime.Log.Warn("OpenGL OIT counter diagnostic unavailable; rendering unchanged");
         }
+        if (_overflowReadbackAvailable) CopyOverflowCounter();
+        uint maxPixelIndex = 0;
+        PvrGl.BufferSubData(AtomicCounterBuffer, 0, sizeof(uint), &maxPixelIndex);
+    }
+
+    private static void CopyOverflowCounter()
+    {
         int previousRead = 0, previousWrite = 0;
         PvrGl.GetIntegerv((int)PvrGl.CopyReadBuffer, &previousRead);
         PvrGl.GetIntegerv((int)PvrGl.CopyWriteBuffer, &previousWrite);
@@ -664,8 +673,6 @@ void main()
             PvrGl.BindBuffer(PvrGl.CopyReadBuffer, (uint)previousRead);
             PvrGl.BindBuffer(PvrGl.CopyWriteBuffer, (uint)previousWrite);
         }
-        uint maxPixelIndex = 0;
-        PvrGl.BufferSubData(AtomicCounterBuffer, 0, sizeof(uint), &maxPixelIndex);
     }
 
     private static void ReleaseOverflowReadbacks()
@@ -683,7 +690,7 @@ void main()
                 try { ReleaseOverflowReadback(OverflowReadbacks[1]); }
                 finally
                 {
-                    _overflowReadbackReady = _overflowReadbackBusyReported = false;
+                    _overflowReadbackAvailable = _overflowReadbackReady = _overflowReadbackBusyReported = false;
                     _nextOverflowReadback = 0;
                     _allocatedPixelBufferSize = 0;
                 }

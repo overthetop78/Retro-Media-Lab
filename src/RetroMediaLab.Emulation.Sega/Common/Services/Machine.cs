@@ -155,18 +155,22 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
     private bool CanPresentBorrowedFrame()
     {
         lock (_videoGate)
-            return !_disposed && _borrowedFramePresenter is not null
-                && _borrowedFrameFallback is not null && _videoFrameReady == _borrowedFrameFallback;
+            return CanPresentBorrowedFrameLocked();
     }
+
+    private bool CanPresentBorrowedFrameLocked() => !_disposed && _borrowedFramePresenter is not null
+        && _borrowedFrameFallback is not null && _videoFrameReady == _borrowedFrameFallback;
 
     private bool PresentBorrowedFrame(ReadOnlySpan<byte> pixels, int width, int height,
         int pitch, long sequence, TimeSpan timestamp)
     {
+        BorrowedVideoFramePresenter presenter;
         lock (_videoGate)
         {
-            if (!CanPresentBorrowedFrame()) return false;
-            return _borrowedFramePresenter!(pixels, width, height, pitch, sequence, timestamp);
+            if (!CanPresentBorrowedFrameLocked()) return false;
+            presenter = _borrowedFramePresenter!;
         }
+        return presenter(pixels, width, height, pitch, sequence, timestamp);
     }
     public event EventHandler<AudioChunk>? AudioChunkReady;
     IReadOnlyList<EmulationMedia> IEmulationMedia.MountedMedia => _mountedCommonMedia.ToArray();
@@ -229,9 +233,7 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
             managed.SetBorrowedFramePresenter(presenter is null ? null : PresentBorrowedFrame,
                 presenter is null ? null : CanPresentBorrowedFrame,
                 presenter is null || allowDeferred is null ? null : () =>
-                {
-                    lock (_videoGate) return CanPresentBorrowedFrame() && allowDeferred();
-                });
+                    CanPresentBorrowedFrame() && allowDeferred());
         }
         return true;
     }

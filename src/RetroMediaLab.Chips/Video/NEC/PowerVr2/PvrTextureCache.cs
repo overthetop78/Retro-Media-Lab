@@ -68,18 +68,24 @@ internal static unsafe partial class PvrTextureCache
     {
         if (!OperatingSystem.IsWindows() || _vramLocks is null || size == 0)
             return;
+        lock (VramLock)
+            PrepareManagedWriteLocked(offset, size);
+    }
+
+    // The caller must hold VramLock through preparation and the following memory write.
+    internal static void PrepareManagedWriteLocked(uint offset, uint size)
+    {
+        if (!OperatingSystem.IsWindows() || _vramLocks is null || size == 0)
+            return;
         offset &= PvrMemory.VramMask;
         uint remaining = Math.Min(size, PvrMemory.VramSize);
         while (remaining != 0)
         {
             uint count = Math.Min(remaining, PvrMemory.VramSize - offset);
-            lock (VramLock)
-            {
-                uint end = offset + count - 1;
-                for (uint page = offset & ~(PageSize - 1); page <= end; page += PageSize)
-                    if (_vramLocks[page / PageSize].Count != 0)
-                        VramLockedWriteOffsetLocked(page);
-            }
+            uint end = offset + count - 1;
+            for (uint page = offset & ~(PageSize - 1); page <= end; page += PageSize)
+                if (_vramLocks[page / PageSize].Count != 0)
+                    VramLockedWriteOffsetLocked(page);
             remaining -= count;
             offset = 0;
         }
@@ -1056,7 +1062,7 @@ internal static unsafe partial class PvrTextureCache
                     uint bytes = count * bytesPerPixel;
                     lock (VramLock)
                     {
-                        PrepareManagedWrite(offset, bytes);
+                        PrepareManagedWriteLocked(offset, bytes);
                         writePixels(pixel, vram + offset, count, packing);
                     }
                     pixel += (nuint)count * sizeof(uint);
@@ -1072,8 +1078,8 @@ internal static unsafe partial class PvrTextureCache
                     writePixels(pixel, splitPixel, 1, packing);
                     lock (VramLock)
                     {
-                        PrepareManagedWrite(offset, tail);
-                        PrepareManagedWrite(0, bytesPerPixel - tail);
+                        PrepareManagedWriteLocked(offset, tail);
+                        PrepareManagedWriteLocked(0, bytesPerPixel - tail);
                         for (uint i = 0; i < tail; i++)
                             vram[offset + i] = splitPixel[i];
                         for (uint i = tail; i < bytesPerPixel; i++)

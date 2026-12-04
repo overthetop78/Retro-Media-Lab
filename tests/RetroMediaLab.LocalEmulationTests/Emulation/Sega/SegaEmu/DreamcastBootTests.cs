@@ -78,6 +78,17 @@ public sealed partial class DreamcastBootTests
                 Assert.Equal(1u, bus.ReadMemory32(0xA05F6C18));
             }
             Assert.Equal(0u, bus.ReadMemory32(reply));
+            if (!fromVblank && !wrap && !inputWrap)
+            {
+                using var pendingState = new MemoryStream();
+                using (var writer = new BinaryWriter(pendingState, System.Text.Encoding.UTF8, leaveOpen: true))
+                    MapleMachine.SerializeDevices(writer);
+                pendingState.Position = 0;
+                using var reader = new BinaryReader(pendingState, System.Text.Encoding.UTF8, leaveOpen: true);
+                MapleMachine.DeserializeDevices(reader, (int)DreamcastStateVersion.Current, rollback: true);
+                Assert.Equal(1u, bus.ReadMemory32(0xA05F6C18));
+                Assert.Equal(0u, bus.ReadMemory32(reply));
+            }
             core.RunFrame();
             bus.WriteMemory32(0xA05F6C10, 0);
             core.RunFrame();

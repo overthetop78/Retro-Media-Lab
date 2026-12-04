@@ -122,6 +122,8 @@ internal sealed class MachineVideoPresenter : IDisposable
     internal double MeasuredFramesPerSecond => _measuredFramesPerSecond;
     internal EmulationExecutionRate? ExecutionRate { get { lock (_frameRateGate) return _executionRate; } }
     internal bool IsShaderLoading => _shaderLoading;
+    private long _presentedFrameCount;
+    internal long PresentedFrameCount => Interlocked.Read(ref _presentedFrameCount);
     internal event EventHandler<VideoFrame>? FramePresented;
     internal event EventHandler? SurfaceChanged;
     internal event Action<bool>? ShaderLoadingChanged;
@@ -557,10 +559,11 @@ internal sealed class MachineVideoPresenter : IDisposable
     {
         if (!ReferenceEquals(sender, _machine)) return;
         long generation = Volatile.Read(ref _presentationGeneration);
-        UpdateFrameRate(frame);
         lock (_fieldGate)
         {
-            if (_disposed || generation != Volatile.Read(ref _presentationGeneration)) return;
+            if (_disposed || !ReferenceEquals(sender, _machine)
+                || generation != Volatile.Read(ref _presentationGeneration)) return;
+            UpdateFrameRate(frame);
             if (EmulationVideoPixelFunctions.HasPixels(frame))
                 _fields.Receive(frame, _machine.Video.FramesPerSecond);
             else _fields.Reset();
@@ -768,6 +771,7 @@ internal sealed class MachineVideoPresenter : IDisposable
         if (_lastCompletedGeneration == completed.Generation && _lastCompletedSequence == frame.Sequence) return;
         _lastCompletedGeneration = completed.Generation;
         _lastCompletedSequence = frame.Sequence;
+        Interlocked.Increment(ref _presentedFrameCount);
         if (_layoutHasPeripheralScreens != HasVisiblePeripheralScreens)
             FitScreenToLatestFrame();
         UpdatePeripheralScreens();

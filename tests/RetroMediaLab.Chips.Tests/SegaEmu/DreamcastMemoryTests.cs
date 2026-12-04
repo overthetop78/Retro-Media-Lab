@@ -14,6 +14,353 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class DreamcastMemoryTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void MapleReplyStateValidatesCountsAndPayloadBeforeGrowingItsBuffer(int scenario)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var type = typeof(RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface);
+        var storage = type.GetField("_replyWords", flags)!;
+        var length = type.GetField("_replyWordCount", flags)!;
+        object originalStorage = storage.GetValue(null)!, originalLength = length.GetValue(null)!;
+        var replies = RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.DmaOut;
+        var originalReplies = replies.ToArray();
+        bool reset = RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.DdtPendingReset;
+        bool occupied = RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.SdckbOccupied;
+        try
+        {
+            RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.ClearDmaReplies();
+            storage.SetValue(null, Array.Empty<uint>());
+            if (scenario == 3)
+            {
+                length.SetValue(null, RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.MaximumDmaReplyWords);
+                Assert.Throws<InvalidDataException>(() =>
+                    RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.ReserveDmaReply(0x0C001000, 1).ToArray());
+                Assert.Empty((uint[])storage.GetValue(null)!);
+                Assert.Empty(replies);
+                return;
+            }
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+            {
+                writer.Write(false); writer.Write(false);
+                writer.Write(scenario == 1 ? uint.MaxValue : scenario == 0 ? 2u : 1u);
+                if (scenario != 1)
+                {
+                    writer.Write(0x0C001000u); writer.Write(256u);
+                    if (scenario == 0)
+                    {
+                        for (uint word = 0; word < 256; word++) writer.Write(word);
+                        writer.Write(0x0C002000u); writer.Write(1u); writer.Write(0x12345678u);
+                        for (int port = 0; port < RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDevices.PortCount * 6; port++)
+                            writer.Write((byte)RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType.None);
+                    }
+                }
+            }
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+            if (scenario != 0)
+            {
+                Assert.Throws<InvalidDataException>(() =>
+                    RetroMediaLab.Chips.Controllers.Sega.Maple.MapleConfiguration.DeserializeDevices(reader, 842, true));
+                Assert.Empty(replies);
+                Assert.Empty((uint[])storage.GetValue(null)!);
+            }
+            else
+            {
+                RetroMediaLab.Chips.Controllers.Sega.Maple.MapleConfiguration.DeserializeDevices(reader, 842, true);
+                Assert.Equal(new[] { (0x0C001000u, 0, 256), (0x0C002000u, 256, 1) }, replies);
+                Assert.Equal(Enumerable.Range(0, 256).Select(word => (uint)word),
+                    RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.GetDmaReply(0, 256).ToArray());
+                Assert.Equal(0x12345678u,
+                    RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.GetDmaReply(256, 1)[0]);
+            }
+        }
+        finally
+        {
+            replies.Clear(); replies.AddRange(originalReplies);
+            storage.SetValue(null, originalStorage); length.SetValue(null, originalLength);
+            RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.DdtPendingReset = reset;
+            RetroMediaLab.Chips.Controllers.Sega.Maple.MapleInterface.SdckbOccupied = occupied;
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(17)]
+    public void VulkanDescriptorWritesRejectMissingPayloadBeforeCallingTheDriver(int count)
+    {
+        using var device = new PvrVulkanDevice(default);
+        var updates = new PvrVulkanDescriptorWrite[count];
+        for (int i = 0; i < count - 1; i++)
+            updates[i] = i % 2 == 0
+                ? new(new Vk.DescriptorSet(1), 0, 0, Vk.DescriptorType.CombinedImageSampler,
+                    new Vk.DescriptorImageInfo(new Vk.Sampler(2), new Vk.ImageView(3), Vk.ImageLayout.ShaderReadOnlyOptimal), null)
+                : new(new Vk.DescriptorSet(1), 1, 0, Vk.DescriptorType.UniformBuffer, null,
+                    new Vk.DescriptorBufferInfo(new Vk.Buffer(4), 0, 64));
+        var failure = Assert.Throws<ArgumentException>(() => device.UpdateDescriptorSets(updates));
+        Assert.Equal("updates", failure.ParamName);
+        device.UpdateDescriptorSets([]);
+    }
+
+    [ThreadStatic] private static int _oitResetCalls;
+    [ThreadStatic] private static uint _oitResetTarget, _oitResetValue;
+    [ThreadStatic] private static nint _oitResetOffset, _oitResetSize;
+
+    [UnmanagedCallersOnly]
+    private static unsafe void RecordOitCounterReset(uint target, nint offset, nint size, void* value)
+    {
+        _oitResetCalls++;
+        _oitResetTarget = target;
+        _oitResetOffset = offset;
+        _oitResetSize = size;
+        _oitResetValue = *(uint*)value;
+    }
+
+    [Fact]
+    public unsafe void OpenGlOitWithoutDiagnosticFunctionsStillResetsItsRenderCounter()
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var current = typeof(PvrGl).GetField("_current", flags)!;
+        object? previous = current.GetValue(null);
+        var ready = typeof(PvrGl4).GetField("_overflowReadbackReady", flags)!;
+        var available = typeof(PvrGl4).GetField("_overflowReadbackAvailable", flags)!;
+        object oldReady = ready.GetValue(null)!, oldAvailable = available.GetValue(null)!;
+        _oitResetCalls = 0;
+        try
+        {
+            ready.SetValue(null, false);
+            available.SetValue(null, false);
+            PvrGl.Bind(name => name == "glBufferSubData"
+                ? (nint)(delegate* unmanaged<uint, nint, nint, void*, void>)&RecordOitCounterReset : 0);
+            PvrGl4.CheckOverflowAndReset();
+            PvrGl4.CheckOverflowAndReset();
+            Assert.False((bool)available.GetValue(null)!);
+            Assert.True((bool)ready.GetValue(null)!);
+            Assert.Equal(2, _oitResetCalls);
+            Assert.Equal((uint)PvrGl4.AtomicCounterBuffer, _oitResetTarget);
+            Assert.Equal((nint)0, _oitResetOffset);
+            Assert.Equal((nint)sizeof(uint), _oitResetSize);
+            Assert.Equal(0u, _oitResetValue);
+        }
+        finally
+        {
+            current.SetValue(null, previous);
+            ready.SetValue(null, oldReady);
+            available.SetValue(null, oldAvailable);
+        }
+    }
+
+    private sealed class CaptureDisposalProbe(Action dispose) : IDisposable
+    {
+        public void Dispose() => dispose();
+    }
+
+    [Fact]
+    public void VulkanCaptureDisposalContinuesAfterFailures()
+    {
+        var calls = new List<int>();
+        IDisposable[] objects =
+        [
+            new CaptureDisposalProbe(() => { calls.Add(1); throw new InvalidOperationException("first"); }),
+            new CaptureDisposalProbe(() => { calls.Add(2); throw new InvalidOperationException("second"); }),
+            new CaptureDisposalProbe(() => calls.Add(3))
+        ];
+        var dispose = typeof(PvrVulkanContext).GetMethod("DisposeCaptureObjects",
+            BindingFlags.Static | BindingFlags.NonPublic)!;
+        var failure = Assert.Throws<TargetInvocationException>(() => dispose.Invoke(null, [objects]));
+        var aggregate = Assert.IsType<AggregateException>(failure.InnerException);
+        Assert.Equal(2, aggregate.InnerExceptions.Count);
+        Assert.Equal(new[] { 1, 2, 3 }, calls);
+    }
+
+    [Fact]
+    public void OpenGlReturnedFenceCannotOutliveItsWindowOrGeneration()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var type = typeof(PvrFrameOutput).Assembly
+            .GetType("RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrOpenGlRenderer")!
+            .GetNestedType("SharedCaptureSlot", BindingFlags.NonPublic)!;
+        object slot = Activator.CreateInstance(type, flags, null, new object[] { 0 }, null)!;
+        var begin = type.GetMethod("BeginGeneration", flags)!;
+        var window = type.GetMethod("SetAcceptingReturn", flags)!;
+        var callback = type.GetField("ReturnFence", flags)!;
+        var returned = type.GetField("ReturnedFence", flags)!;
+        begin.Invoke(slot, null);
+        var oldReturn = (Func<nint, bool>)callback.GetValue(slot)!;
+        Assert.False(oldReturn(1));
+        window.Invoke(slot, [true]);
+        Assert.False(oldReturn(0));
+        Assert.True(oldReturn(1));
+        Assert.False(oldReturn(2));
+        window.Invoke(slot, [false]);
+        Assert.False(oldReturn(3));
+        returned.SetValue(slot, (nint)0);
+        begin.Invoke(slot, null);
+        window.Invoke(slot, [true]);
+        Assert.False(oldReturn(4));
+        var currentReturn = (Func<nint, bool>)callback.GetValue(slot)!;
+        Assert.True(currentReturn(5));
+        window.Invoke(slot, [false]);
+        returned.SetValue(slot, (nint)0);
+        for (int attempt = 0; attempt < 128; attempt++)
+        {
+            window.Invoke(slot, [true]);
+            Parallel.Invoke(() => currentReturn(6), () => window.Invoke(slot, [false]));
+            Assert.False(currentReturn(7));
+            nint value = (nint)returned.GetValue(slot)!;
+            Assert.True(value is 0 or 6);
+            returned.SetValue(slot, (nint)0);
+        }
+    }
+
+    [Fact]
+    public unsafe void AicaInternalDmaBoundsBothAreasAndDoesNotReenterThroughItsRegisters()
+    {
+        byte[] registers = AicaMemory.RegisterBytes.ToArray();
+        var platform = Sh4DreamcastRuntime.Platform;
+        uint previousSize = platform.AramSize, previousMask = platform.AramMask;
+        bool ownsRam = AicaInterface.Ram == null;
+        byte[]? ram = ownsRam ? null : new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray();
+        uint external = HollySystemBus.SB_ISTEXT;
+        bool armInterrupt = AicaArmMemory.AicaInterrupt;
+        try
+        {
+            if (ownsRam)
+            {
+                platform.AramSize = 2 * 1024 * 1024;
+                platform.AramMask = platform.AramSize - 1;
+                AicaInterface.RamRegion.Allocate(AicaInterface.RamSize);
+            }
+            AicaMemory.RegisterBytes.Clear();
+            HollySystemBus.SB_ISTEXT = 0;
+            new Span<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).Clear();
+            void Run(uint wave, uint register, uint words, bool toWave, bool clear = false)
+            {
+                AicaMemory.CommonData->DMEA_hi = wave >> 16;
+                AicaMemory.CommonData->DMEA_lo = (wave & 0xFFFF) >> 2;
+                AicaMemory.CommonData->DRGA = register >> 2;
+                AicaMemory.CommonData->DLG = words;
+                AicaMemory.CommonData->DDIR = toWave ? 1u : 0u;
+                AicaMemory.CommonData->DGATE = clear ? 1u : 0u;
+                AicaMemory.SCIPD->Full = AicaMemory.MCIPD->Full = 0;
+                Aica.WriteTimerAndInterruptRegister(0x288Cu, *(uint*)(AicaMemory.Registers + 0x288C) | 1u);
+                Assert.Equal(0u, AicaMemory.CommonData->DEXE);
+                Assert.Equal(1u << 4, AicaMemory.SCIPD->Full);
+                Assert.Equal(1u << 4, AicaMemory.MCIPD->Full);
+            }
+
+            uint end = AicaInterface.RamSize - 4;
+            *(uint*)(AicaMemory.Registers + 0x2000) = 0x1234;
+            *(uint*)AicaInterface.Ram = 0x76543210;
+            Run(end, 0x2000, 2, true);
+            Assert.Equal(0x1234u, *(uint*)(AicaInterface.Ram + end));
+            Assert.Equal(0x76543210u, *(uint*)AicaInterface.Ram);
+            *(uint*)(AicaMemory.Registers + 0x2004) = 0xA5A5;
+            Run(end, 0x2000, 2, false);
+            Assert.Equal(0x1234u, AicaInterface.ReadAicaRegister<uint>(0x2000));
+            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x2004));
+            Run(end, 0, 2, true, true);
+            Assert.Equal(0u, *(uint*)(AicaInterface.Ram + end));
+            Assert.Equal(0x76543210u, *(uint*)AicaInterface.Ram);
+
+            *(uint*)AicaInterface.Ram = 0x3456;
+            *(uint*)(AicaInterface.Ram + 4) = 0xDEADBEEF;
+            *(uint*)(AicaMemory.Registers + 0x45C8) = 0xA5A5;
+            Run(0, 0x45C4, 2, false);
+            Assert.Equal(0x3456u, AicaInterface.ReadAicaRegister<uint>(0x45C4));
+            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x45C8));
+            Run(0, 0x45C4, 2, false, true);
+            Assert.Equal(0u, AicaInterface.ReadAicaRegister<uint>(0x45C4));
+            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x45C8));
+
+            // Illegal self-modification must neither recurse nor enlarge this transfer.
+            *(uint*)AicaInterface.Ram = 0x7FFD; // DEXE plus a much larger DLG.
+            *(uint*)(AicaMemory.Registers + 0x2890) = 0xA5A5;
+            Run(0, 0x288C, 1, false);
+            Assert.Equal(0xA5A5u, *(uint*)(AicaMemory.Registers + 0x2890));
+        }
+        finally
+        {
+            if (ownsRam)
+            {
+                AicaInterface.RamRegion.Free();
+                platform.AramSize = previousSize;
+                platform.AramMask = previousMask;
+            }
+            else
+                ram!.CopyTo(new Span<byte>(AicaInterface.Ram, ram.Length));
+            registers.CopyTo(AicaMemory.RegisterBytes);
+            HollySystemBus.SB_ISTEXT = external;
+            AicaArmMemory.AicaInterrupt = armInterrupt;
+        }
+    }
+
+    [Fact]
+    public unsafe void PhysicalBlockCopiesKeepWordReadsAndContiguousOverlapSemantics()
+    {
+        var memory = new Sh4AddressSpace();
+        void* allocation = NativeMemory.AlignedAlloc(256, 256);
+        try
+        {
+            var bytes = new Span<byte>(allocation, 256);
+            memory.MapBlock((nuint)allocation, 0x0C, 0x0C, 255);
+            memory.MapBlock((nuint)allocation, 0x0D, 0x0D, 255);
+            var reads = new List<(int Size, uint Address)>();
+            int handler = memory.RegisterHandler(
+                address => { reads.Add((1, address)); return 0xAA; },
+                address => { reads.Add((2, address)); return 0xBEEF; },
+                address => { reads.Add((4, address)); return 0xCCDDEEFF; }, null, null, null);
+            memory.MapHandler(handler, 0x10, 0x10);
+            memory.CopyBlockWithoutMmu(0x0C000000, 0x10000000, 2);
+            Assert.Equal(new[] { (2, 0x10000000u) }, reads);
+            Assert.Equal(new byte[] { 0xEF, 0xBE }, bytes[..2].ToArray());
+
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)i;
+            memory.CopyBlockWithoutMmu(0x0C000001, 0x0C000000, 5);
+            Assert.Equal(new byte[] { 0, 0, 1, 2, 3, 4, 6, 7 }, bytes[..8].ToArray());
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)i;
+            memory.CopyBlockWithoutMmu(0x0C000000, 0x0D000001, 5);
+            Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 5, 6, 7 }, bytes[..8].ToArray());
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)i;
+            memory.CopyBlockWithoutMmu(0x0C000010, 0x0D0000FE, 4);
+            Assert.Equal(new byte[] { 254, 255, 0, 1 }, bytes.Slice(16, 4).ToArray());
+        }
+        finally { NativeMemory.AlignedFree(allocation); }
+    }
+
+    [Fact]
+    public void MmioBoundaryAccessesPreserveHandlerWidthAndSideEffects()
+    {
+        var memory = new Sh4AddressSpace();
+        var accesses = new List<(string Kind, uint Address, uint Value)>();
+        int handler = memory.RegisterHandler(
+            address => { accesses.Add(("r8", address, 0)); return 0x12; },
+            address => { accesses.Add(("r16", address, 0)); return 0x3456; },
+            address => { accesses.Add(("r32", address, 0)); return 0x789ABCDE; },
+            (address, value) => accesses.Add(("w8", address, value)),
+            (address, value) => accesses.Add(("w16", address, value)),
+            (address, value) => accesses.Add(("w32", address, value)));
+        memory.MapHandler(handler, 0x10, 0x10);
+        Assert.Equal((ushort)0x3456, memory.Read16(0x10FFFFFE));
+        Assert.Equal(0x789ABCDEu, memory.Read32(0x10FFFFFC));
+        // The physical mapping API also keeps one transaction for an unaligned
+        // handler access; guest CPU alignment checks are upstream of this API.
+        Assert.Equal(0x789ABCDEu, memory.Read32(0x10FFFFFE));
+        memory.Write16(0x10FFFFFE, 0x1122);
+        memory.Write32(0x10FFFFFC, 0x33445566);
+        memory.Write32(0x10FFFFFE, 0x778899AA);
+        Assert.Equal(new (string, uint, uint)[]
+        {
+            ("r16", 0x10FFFFFE, 0), ("r32", 0x10FFFFFC, 0), ("r32", 0x10FFFFFE, 0),
+            ("w16", 0x10FFFFFE, 0x1122), ("w32", 0x10FFFFFC, 0x33445566), ("w32", 0x10FFFFFE, 0x778899AA)
+        }, accesses);
+    }
+
     [Fact]
     public void GdRomDirectSectorsCompleteBeforeSubchannelNotificationAcrossTrackBoundary()
     {
@@ -1017,6 +1364,41 @@ public sealed class DreamcastMemoryTests
     }
 
     [Fact]
+    public void VulkanDescriptorManagersDiscardReleasedHandlesOnTermination()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        object[] managers = [new PvrVulkanDescriptorSetManager(), new PvrVulkanOitDescriptorSets()];
+        foreach (object manager in managers)
+        {
+            Type type = manager.GetType();
+            var terminate = type.GetMethod("Term", flags)!;
+            var sets = (Dictionary<PvrVulkanPolySetKey, Vk.DescriptorSet>)
+                type.GetField("_perPolyDescSets", flags)!.GetValue(manager)!;
+            var frame = type.GetField("_perFrameDescSet", flags)!;
+            var colors = (Vk.DescriptorSet[]?)type.GetField("_colorInputDescSets", flags)?.GetValue(manager);
+            try
+            {
+                // Borrowed identities only: no Vulkan resources or DLL calls are created.
+                sets[PvrVulkanPolySetKey.Create(false, null, null, null, null)] = new Vk.DescriptorSet(42);
+                frame.SetValue(manager, new Vk.DescriptorSet(43));
+                if (colors is not null)
+                    Array.Fill(colors, new Vk.DescriptorSet(44));
+                terminate.Invoke(manager, null);
+                Assert.Empty(sets);
+                Assert.Equal(0ul, ((Vk.DescriptorSet)frame.GetValue(manager)!).Handle);
+                if (colors is not null)
+                    Assert.All(colors, color => Assert.Equal(0ul, color.Handle));
+                terminate.Invoke(manager, null);
+                Assert.Empty(sets);
+            }
+            finally
+            {
+                terminate.Invoke(manager, null);
+            }
+        }
+    }
+
+    [Fact]
     public void VulkanPolyDescriptorIdentityUsesEveryBoundResourceValue()
     {
         Vk.DescriptorImageInfo image0 = new(new Vk.Sampler(1), new Vk.ImageView(2), Vk.ImageLayout.ShaderReadOnlyOptimal);
@@ -1584,6 +1966,69 @@ public sealed class DreamcastMemoryTests
     private delegate bool FastDoubleArithmetic(Sh4Context context, uint opcode, ulong left, ulong right, out ulong result);
 
     [Fact]
+    public unsafe void FastFpuSignedZerosAndRejectedInputsPreserveArchitecturalState()
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var single = typeof(Sh4Interpreter).GetMethod("TryFastSingleArithmetic", flags)!.CreateDelegate<FastSingleArithmetic>();
+        var wide = typeof(Sh4Interpreter).GetMethod("TryFastDoubleArithmetic", flags)!.CreateDelegate<FastDoubleArithmetic>();
+        var context = new Sh4AddressSpace().RecompilerContext;
+        void* storage = NativeMemory.AllocZeroed((nuint)sizeof(Sh4ContextData));
+        context.BindNativeAddress((nuint)storage);
+        try
+        {
+            // Expected sign bits for +/+ , +/- , -/+ , -/- under nearest rounding.
+            uint[][] expected = [[0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 1, 0]];
+            for (uint operation = 0; operation < 3; operation++)
+            for (int combination = 0; combination < 4; combination++)
+            {
+                uint left = (uint)(combination >> 1) << 31;
+                uint right = (uint)(combination & 1) << 31;
+                context.Fpscr.Full = 0;
+                Assert.True(single(context, operation, left, right, out uint result));
+                Assert.Equal(expected[operation][combination] << 31, result);
+                Assert.Equal(0u, context.Fpscr.Full);
+                context.Fpscr.Full = 0x80000;
+                Assert.True(wide(context, operation, (ulong)left << 32, (ulong)right << 32, out ulong wideResult));
+                Assert.Equal((ulong)expected[operation][combination] << 63, wideResult);
+                Assert.Equal(0x80000u, context.Fpscr.Full);
+            }
+            foreach (uint value in new uint[] { 1, 0x80000001, 0x7F800000, 0xFF800000, 0x7FBFFFFF, 0x7FC00000, 0xFFBFFFFF, 0xFFC00000 })
+            for (uint operation = 0; operation < 4; operation++)
+            {
+                context.Fpscr.Full = 0x3F07C;
+                Assert.False(single(context, operation, value, 0x3F800000, out _));
+                Assert.Equal(0x3F07Cu, context.Fpscr.Full);
+                Assert.False(single(context, operation, 0x3F800000, value, out _));
+                Assert.Equal(0x3F07Cu, context.Fpscr.Full);
+            }
+            foreach (ulong value in new ulong[] { 1, 0x8000000000000001, 0x7FF0000000000000, 0xFFF0000000000000, 0x7FF7FFFFFFFFFFFF, 0x7FF8000000000000, 0xFFF7FFFFFFFFFFFF, 0xFFF8000000000000 })
+            for (uint operation = 0; operation < 4; operation++)
+            {
+                context.Fpscr.Full = 0xBF07C;
+                Assert.False(wide(context, operation, value, 0x3FF0000000000000, out _));
+                Assert.Equal(0xBF07Cu, context.Fpscr.Full);
+                Assert.False(wide(context, operation, 0x3FF0000000000000, value, out _));
+                Assert.Equal(0xBF07Cu, context.Fpscr.Full);
+            }
+            foreach (uint rounding in new uint[] { 1, 2, 3 })
+            for (uint operation = 0; operation < 4; operation++)
+            {
+                context.Fpscr.Full = rounding;
+                Assert.False(single(context, operation, 0x3F800000, 0x3F800000, out _));
+                Assert.Equal(rounding, context.Fpscr.Full);
+                context.Fpscr.Full = rounding | 0x80000;
+                Assert.False(wide(context, operation, 0x3FF0000000000000, 0x3FF0000000000000, out _));
+                Assert.Equal(rounding | 0x80000, context.Fpscr.Full);
+            }
+        }
+        finally
+        {
+            context.BindNativeAddress(0);
+            NativeMemory.Free(storage);
+        }
+    }
+
+    [Fact]
     public unsafe void VectorInnerProductClassifiesGuestNanAndVectorCauses()
     {
         var context = new Sh4AddressSpace().RecompilerContext;
@@ -1828,10 +2273,13 @@ public sealed class DreamcastMemoryTests
         mmu.UnifiedTlb[23] = mmu.UnifiedTlb[7];
         synchronize(7);
         synchronize(23);
+        var overlaps = typeof(Sh4Mmu).GetField("_checkUnifiedOverlaps", flags)!;
+        Assert.True((bool)overlaps.GetValue(mmu)!);
         Assert.Equal(7, find(0x10004));
         Assert.Equal(Sh4MmuError.TlbMultiHit, mmu.LookupFull(0x10004, out _, out _));
         mmu.UnifiedTlb[7].Data &= ~0x100u;
         synchronize(7);
+        Assert.False((bool)overlaps.GetValue(mmu)!);
         Assert.Equal(23, find(0x10004));
         Assert.Equal(Sh4MmuError.None, mmu.LookupFull(0x10004, out _, out uint address));
         Assert.Equal(0x0C001004u, address);
@@ -2007,18 +2455,32 @@ public sealed class DreamcastMemoryTests
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var pages = (uint[])typeof(Sh4Mmu).GetField("_addressLookupTable", flags)!.GetValue(mmu)!;
-        pages[0x08000000 >> 12] = 0x0C001000;
-        pages[0x7ffff000 >> 12] = 0x0C002000;
+        var synchronize = typeof(Sh4Mmu).GetMethod("SynchronizeUnifiedFast", flags)!
+            .CreateDelegate<Func<int, bool>>(mmu);
+        var lookup = typeof(Sh4Mmu).GetMethod("LookupForDynarec", flags)!;
+        mmu.UnifiedTlb[0] = new Sh4TlbEntry { Address = 0x08000000, Data = 0x0C001174 };
+        mmu.UnifiedTlb[1] = new Sh4TlbEntry { Address = 0x7BFFF000, Data = 0x0C002174 };
+        synchronize(0);
+        synchronize(1);
+        Assert.Equal(0x0C001000L, (long)lookup.Invoke(mmu, [0x08000000u, 0u, 0u, true])!);
+        Assert.Equal(0x0C002000L, (long)lookup.Invoke(mmu, [0x7BFFF000u, 0u, 0u, true])!);
+        // The last 64 MiB use direct operand-cache addressing, not a UTLB mapping.
+        Assert.Equal(0x7FFFF000L, (long)lookup.Invoke(mmu, [0x7FFFF000u, 0u, 0u, true])!);
+        Assert.Equal(0x0C001000L, (long)lookup.Invoke(mmu, [0x08000000u, 0u, 0u, true])!);
+        Assert.Equal(3, (int)typeof(Sh4Mmu).GetField("_publishedNativeGroupCount", flags)!.GetValue(mmu)!);
         pages[0x80000000u >> 12] = 0x80000000;
         var writePteh = memory.CacheRegisters.GetType().GetMethod("WritePageTableEntryHigh", flags)!
             .CreateDelegate<Action<uint, uint>>(memory.CacheRegisters);
         writePteh(0xFF000000, 0x00400000);
         Assert.Equal(0x0C001000u, pages[0x08000000 >> 12]);
-        Assert.Equal(0x0C002000u, pages[0x7ffff000 >> 12]);
+        Assert.Equal(0x0C002000u, pages[0x7bfff000 >> 12]);
+        Assert.Equal(0x7FFFF000u, pages[0x7ffff000 >> 12]);
         writePteh(0xFF000000, 0x00400001);
         Assert.Equal(0u, pages[0x08000000 >> 12]);
         Assert.Equal(0u, pages[0x7ffff000 >> 12]);
+        Assert.Equal(0u, pages[0x7bfff000 >> 12]);
         Assert.Equal(0x80000000u, pages[0x80000000u >> 12]);
+        Assert.Equal(0, (int)typeof(Sh4Mmu).GetField("_publishedNativeGroupCount", flags)!.GetValue(mmu)!);
     }
 
     [Fact]

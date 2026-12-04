@@ -155,14 +155,7 @@ internal sealed partial class Sh4Mmu(
 
     internal void FlushAddressLookupTable(bool full)
     {
-        if (full)
-        {
-            Array.Clear(_addressLookupTable, 0, _addressLookupTable.Length / 2);
-        }
-        else
-        {
-            Array.Clear(_addressLookupTable, 0, _addressLookupTable.Length / 2);
-        }
+        ClearPublishedNativeTranslations(full);
     }
 
 #if !SH4_DYNAREC_NONE
@@ -207,7 +200,11 @@ internal sealed partial class Sh4Mmu(
             && _recent[0].Entry->Dirty
             && (_recent[0].Entry->Shared
                 || _recent[0].Entry->Asid == (_registers.PageTableEntryHigh & 0xFF)))
-            _addressLookupTable[address >> 12] = physicalAddress & ~0xFFFu;
+        {
+            int page = (int)(address >> 12);
+            _addressLookupTable[page] = physicalAddress & ~0xFFFu;
+            TrackNativeTranslation(page);
+        }
 #endif
         return physicalAddress;
     }
