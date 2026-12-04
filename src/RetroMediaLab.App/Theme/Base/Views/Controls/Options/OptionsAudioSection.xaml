@@ -1,0 +1,20 @@
+<UserControl x:Class="RetroMediaLab.App.Views.Controls.Options.OptionsAudioSection"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:l="clr-namespace:RetroMediaLab.App.Localization.Extensions">
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+  <StackPanel Margin="18" MaxWidth="600" HorizontalAlignment="Left">
+   <TextBlock Text="{l:Loc Audio.Presentation.Equalizer}" FontWeight="SemiBold" FontSize="18"/>
+   <TextBlock Text="{l:Loc Audio.Presentation.Help}" TextWrapping="Wrap" Margin="0,8,0,16"/>
+   <CheckBox x:Name="EnableEqualizer" Content="{l:Loc Audio.Presentation.Enable}" IsChecked="{Binding Enabled}" Margin="0,0,0,16"/>
+   <StackPanel IsEnabled="{Binding Enabled}">
+    <TextBlock Text="{l:Loc Audio.Presentation.Low}"/>
+    <DockPanel Margin="0,6,0,16"><TextBlock DockPanel.Dock="Right" Width="50" Text="{Binding LowGain, StringFormat={}{0}%}"/><Slider x:Name="LowGainSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Width="380" HorizontalAlignment="Left" Value="{Binding LowGain, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:Loc Audio.Presentation.Low}"/></DockPanel>
+    <TextBlock Text="{l:Loc Audio.Presentation.Mid}"/>
+    <DockPanel Margin="0,6,0,16"><TextBlock DockPanel.Dock="Right" Width="50" Text="{Binding MidGain, StringFormat={}{0}%}"/><Slider x:Name="MidGainSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Width="380" HorizontalAlignment="Left" Value="{Binding MidGain, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:Loc Audio.Presentation.Mid}"/></DockPanel>
+    <TextBlock Text="{l:Loc Audio.Presentation.High}"/>
+    <DockPanel Margin="0,6,0,16"><TextBlock DockPanel.Dock="Right" Width="50" Text="{Binding HighGain, StringFormat={}{0}%}"/><Slider x:Name="HighGainSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Width="380" HorizontalAlignment="Left" Value="{Binding HighGain, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:Loc Audio.Presentation.High}"/></DockPanel>
+   </StackPanel>
+  </StackPanel>
+ </ScrollViewer>
+</UserControl>

@@ -12,16 +12,25 @@ public sealed class PresentedAudioOutput(IAudioOutput output, bool ownsOutput = 
     : IAudioPresentationOutput, IMultichannelAudioOutput
 {
     private readonly AudioEqualizerProcessor _equalizer = new();
+    private Func<AudioPresentationSettings>? _settingsSource;
+    public PresentedAudioOutput(IAudioOutput output, bool ownsOutput, Func<AudioPresentationSettings> settingsSource)
+        : this(output, ownsOutput)
+    {
+        ArgumentNullException.ThrowIfNull(settingsSource);
+        _settingsSource = settingsSource;
+    }
+    private AudioPresentationSettings CurrentSettings => _settingsSource?.Invoke() ?? _settings;
     private AudioPresentationSettings _settings = new();
     private EmulationAudioChannelLayout _layout;
     private bool _disposed;
 
-    public bool HasActiveEqualizer => _settings.Equalizer is not null;
+    public bool HasActiveEqualizer => CurrentSettings.Equalizer is not null;
     public void Configure(AudioPresentationSettings settings)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
+        _settingsSource = null;
     }
 
     public AudioOutputBufferStatus? BufferStatus => output.BufferStatus;
@@ -42,7 +51,7 @@ public sealed class PresentedAudioOutput(IAudioOutput output, bool ownsOutput = 
         if (_layout != channelLayout) { _equalizer.Reset(); _layout = channelLayout; }
         // Les réglages de l'hôte priment sur les gains historiques du module.
         // Le mono déjà demandé par la machine reste appliqué après écrêtage.
-        var selected = _settings.Equalizer;
+        var selected = CurrentSettings.Equalizer;
         if (selected is not null && equalizer?.MixStereoToMono == true && !selected.MixStereoToMono)
             selected = selected with { MixStereoToMono = true };
         _equalizer.Configure(selected ?? equalizer);

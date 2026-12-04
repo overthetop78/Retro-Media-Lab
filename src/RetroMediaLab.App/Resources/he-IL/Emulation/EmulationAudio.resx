@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>צליל בדיקה</value></data>
   <data name="Emulation.Audio.Mixer"><value>מיקסER</value></data>
   <data name="Emulation.Audio.Mute"><value>לכבות את הצליל</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>תגית: equalizer</value></data>
+  <data name="Audio.Presentation.Enable"><value>המונחים: equalizer</value></data>
+  <data name="Audio.Presentation.Low"><value>באס באס</value></data>
+  <data name="Audio.Presentation.Mid"><value>המונחים:</value></data>
+  <data name="Audio.Presentation.High"><value>⁇</value></data>
+  <data name="Audio.Presentation.Help"><value>הגדרות אלה חלות רק על תצורת מכונה זו.כרך, פריסות ערוצים וצלילים מכניים שומרים על ההגדרות שלהם.</value></data>
 </root>

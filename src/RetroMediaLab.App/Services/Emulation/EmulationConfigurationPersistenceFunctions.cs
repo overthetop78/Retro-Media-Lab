@@ -46,6 +46,7 @@ internal static class EmulationConfigurationPersistenceFunctions
     internal static async Task SaveAsync(IEmulationModule module, IEmulationConfiguration configuration, VideoPresentationProfileStore profiles)
     {
         await profiles.SaveAsync(module.Id, configuration.Id);
+        await EmulationAudioPresentationProfiles.Store.SaveAsync(module.Id, configuration.Id);
         await module.SaveConfigurationAsync(configuration);
         EmulationConfigurationDraftStore.Remove(module.Id, configuration.MachineId);
     }
@@ -54,6 +55,7 @@ internal static class EmulationConfigurationPersistenceFunctions
     {
         await module.DeleteConfigurationAsync(configurationId);
         EmulationVideoPresentationProfiles.Store.Delete(module.Id, configurationId);
+        EmulationAudioPresentationProfiles.Store.Delete(module.Id, configurationId);
     }
 
     internal static async ValueTask<bool> PersistAsync(
@@ -70,6 +72,7 @@ internal static class EmulationConfigurationPersistenceFunctions
         }
 
         (profiles ?? EmulationVideoPresentationProfiles.Store).Get(module.Id, configuration.Id);
+        await EmulationAudioPresentationProfiles.Store.SaveAsync(module.Id, configuration.Id);
         await module.SaveConfigurationAsync(configuration, cancellationToken);
         return true;
     }

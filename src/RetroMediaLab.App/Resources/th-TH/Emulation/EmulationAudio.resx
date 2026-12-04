@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>เสียงทดสอบ</value></data>
   <data name="Emulation.Audio.Mixer"><value>ตัวผสมเสียง</value></data>
   <data name="Emulation.Audio.Mute"><value>ปิดเสียง</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>ตัวผสมเสียงพิมพ์ออก</value></data>
+  <data name="Audio.Presentation.Enable"><value>เปิดใช้งานหน่วยประมวลผล</value></data>
+  <data name="Audio.Presentation.Low"><value>เบส</value></data>
+  <data name="Audio.Presentation.Mid"><value>มิดรานจ์</value></data>
+  <data name="Audio.Presentation.High"><value>ปากกา</value></data>
+  <data name="Audio.Presentation.Help"><value>ค่าต่าง ๆ เหล่านี้จะถูกปรับใช้กับการปรับแต่งเครื่องเท่านั้น ระดับเสียง, ผังแป้นพิมพ์ทางช่อง และเสียงกลไกต่าง ๆ จะคงค่าของตัวมันเอง</value></data>
 </root>

@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Testtoon</value></data>
   <data name="Emulation.Audio.Mixer"><value>Volumemixer</value></data>
   <data name="Emulation.Audio.Mute"><value>Zet het geluid uit.</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Uitvoer gelijkrichter</value></data>
+  <data name="Audio.Presentation.Enable"><value>Equalizer inschakelen</value></data>
+  <data name="Audio.Presentation.Low"><value>Bas</value></data>
+  <data name="Audio.Presentation.Mid"><value>Midrange</value></data>
+  <data name="Audio.Presentation.High"><value>Treble</value></data>
+  <data name="Audio.Presentation.Help"><value>Deze instellingen gelden alleen voor deze machineconfiguratie. Volumes, kanaalindelingen en mechanische geluiden houden hun eigen instellingen.</value></data>
 </root>

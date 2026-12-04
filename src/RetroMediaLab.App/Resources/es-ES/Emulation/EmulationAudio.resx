@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Tono de prueba</value></data>
   <data name="Emulation.Audio.Mixer"><value>Mezclador de volumen</value></data>
   <data name="Emulation.Audio.Mute"><value>Apaga el sonido</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Equiparación de productos</value></data>
+  <data name="Audio.Presentation.Enable"><value>Habilitar el ecualizador</value></data>
+  <data name="Audio.Presentation.Low"><value>Bass</value></data>
+  <data name="Audio.Presentation.Mid"><value>Midrange</value></data>
+  <data name="Audio.Presentation.High"><value>Treble</value></data>
+  <data name="Audio.Presentation.Help"><value>Estos ajustes se aplican sólo a esta configuración de la máquina. Los volúmenes, los diseños de canales y los sonidos mecánicos mantienen su propia configuración.</value></data>
 </root>

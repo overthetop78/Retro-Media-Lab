@@ -5,7 +5,7 @@ namespace RetroMediaLab.Emulation;
 /// <summary>Accès aux services du SDK par leurs contrats publics, sans connaissance de l’identité des modules.</summary>
 public static class EmulationSdk
 {
-    /// <summary>Traitements PCM empruntés fournis par l'hôte ; aucune dépendance vers leur bibliothèque d'implémentation.</summary>
+    /// <summary>Traitements PCM facultatifs fournis par l'hôte ; sans service, les gains historiques restent disponibles par la source commune de compatibilité.</summary>
     public static RetroMediaLab.Audio.Contracts.IAudioSampleProcessing? AudioSampleProcessing { get; set; }
 
     /// <summary>Préparations SCP/CUE et données de formats par contrat public, avec MediaEngine comme propriétaire des traitements.</summary>

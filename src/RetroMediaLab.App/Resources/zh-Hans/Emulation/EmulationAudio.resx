@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>测试音</value></data>
   <data name="Emulation.Audio.Mixer"><value>音量混音器</value></data>
   <data name="Emulation.Audio.Mute"><value>关掉声音</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>输出等效器</value></data>
+  <data name="Audio.Presentation.Enable"><value>启用平分器</value></data>
+  <data name="Audio.Presentation.Low"><value>贝斯</value></data>
+  <data name="Audio.Presentation.Mid"><value>中程线</value></data>
+  <data name="Audio.Presentation.High"><value>双打</value></data>
+  <data name="Audio.Presentation.Help"><value>这些设置仅适用于此机器配置。 音量、 频道布局和机械声音保留自己的设置 。</value></data>
 </root>

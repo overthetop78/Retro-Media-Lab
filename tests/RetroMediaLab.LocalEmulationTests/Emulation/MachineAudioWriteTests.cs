@@ -6,6 +6,7 @@ using RetroMediaLab.Emulation.Interfaces;
 
 namespace RetroMediaLab.Tests.Emulation;
 
+[Collection("SDK audio compatibility")]
 public sealed class MachineAudioWriteTests
 {
     [Fact]
@@ -87,6 +88,28 @@ public sealed class MachineAudioWriteTests
         Assert.Equal(0.5f, volume);
     }
 
+    [Fact]
+    public void ExistingHostNeedsNoPresentationServiceForReducedVolume()
+    {
+        var previous = EmulationSdk.AudioSampleProcessing;
+        try
+        {
+            EmulationSdk.AudioSampleProcessing = null;
+            using var owned = new Output();
+            IAudioOutput? output = owned;
+            float volume = .5f;
+            EmulationSdk.AudioProcessing.WriteVolume(ref output, ref volume, new short[] { 3, -3 });
+            Assert.Equal(new short[] { 1, -1 }, Assert.Single(owned.Writes));
+            short[] buffer = [];
+            Assert.Equal(new short[] { 2, -2 }, EmulationSdk.AudioProcessing.ApplyVolume(new short[] { 3, -3 }, .5f, ref buffer).ToArray());
+            using var controller = EmulationSdk.CreateAudioOutputController(owned);
+            controller.SetVolume(.5f);
+            controller.Write(new(new short[] { 3, -3 }, 44100, 1, 1, TimeSpan.Zero));
+            Assert.Equal(new short[] { 2, -2 }, owned.Writes.Last());
+        }
+        finally { EmulationSdk.AudioSampleProcessing = previous; }
+    }
+
     private sealed class Output : IAudioOutput
     {
         internal short[]? ExpectedSource { get; init; }
@@ -110,3 +133,6 @@ public sealed class MachineAudioWriteTests
         public void Dispose() => Disposed = true;
     }
 }
+
+[CollectionDefinition("SDK audio compatibility", DisableParallelization = true)]
+public sealed class SdkAudioCompatibilityCollection { }

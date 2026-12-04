@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>시험 톤</value></data>
   <data name="Emulation.Audio.Mixer"><value>볼륨 믹서</value></data>
   <data name="Emulation.Audio.Mute"><value>소리를 끄다</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>산출 동등물</value></data>
+  <data name="Audio.Presentation.Enable"><value>동등화</value></data>
+  <data name="Audio.Presentation.Low"><value>팟캐스트</value></data>
+  <data name="Audio.Presentation.Mid"><value>미드 레인지</value></data>
+  <data name="Audio.Presentation.High"><value>팟캐스트</value></data>
+  <data name="Audio.Presentation.Help"><value>이 설정은이 기계 구성에만 적용됩니다. 볼륨, 채널 레이아웃 및 기계적 소리는 자신의 설정을 유지.</value></data>
 </root>

@@ -28,7 +28,7 @@ internal static class EmulationMachineRuntimeService
             EmulationVideoPresentationProfiles.Store.Get(module.Id, configuration.Id).Renderer);
         var moduleRoot = Path.Combine(storageFolder, module.Id);
         var runtime = await module.CreateRuntimeAsync(configuration,
-            new EmulationRuntimeServices(Path.Combine(moduleRoot, "Sessions"), Path.Combine(moduleRoot, "States"), Path.Combine(moduleRoot, "Converted"), Environment.ProcessPath!, (device, latency) => new PresentedAudioOutput(new WasapiAudioOutput(device, latency), ownsOutput: true)), cancellationToken);
+            new EmulationRuntimeServices(Path.Combine(moduleRoot, "Sessions"), Path.Combine(moduleRoot, "States"), Path.Combine(moduleRoot, "Converted"), Environment.ProcessPath!, (device, latency) => new PresentedAudioOutput(new WasapiAudioOutput(device, latency), ownsOutput: true, () => EmulationAudioPresentationProfiles.Store.Get(module.Id, configuration.Id).ToSettings())), cancellationToken);
         var devices = (module as IEmulationStorageSettingsManager)?.DescribeStorageSettings(runtime.Configuration).DeviceSettings;
         return runtime with { MediaDevices = runtime.MediaDevices.Select(device => EmulationMediaIconFunctions.WithConfiguredModel(device, devices)).ToArray() };
     }

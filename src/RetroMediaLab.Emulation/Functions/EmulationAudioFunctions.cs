@@ -7,8 +7,10 @@ namespace RetroMediaLab.Emulation.Functions;
 /// <remarks>Les sorties et pointeurs fournis sont empruntés. Les règles existantes de taille, canaux, allocation et arrondi sont conservées ; les buffers natifs doivent rester valides pendant la copie.</remarks>
 internal sealed class EmulationAudioFunctions : IEmulationAudioProcessing
 {
-    private static RetroMediaLab.Audio.Contracts.IAudioSampleProcessing Presentation => EmulationSdk.AudioSampleProcessing
-        ?? throw new InvalidOperationException("The host must configure EmulationSdk.AudioSampleProcessing for PCM presentation gains.");
+    private static readonly RetroMediaLab.Audio.Contracts.IAudioSampleProcessing CompatibilityProcessing =
+        new RetroMediaLab.Audio.Processing.PcmGainProcessing();
+    private static RetroMediaLab.Audio.Contracts.IAudioSampleProcessing Presentation =>
+        EmulationSdk.AudioSampleProcessing ?? CompatibilityProcessing;
     /// <summary>Vérifie une latence configurée avec les choix communs du SDK et la culture invariante.</summary>
     public bool HasInvalidConfiguredLatency(string? value) =>
         !int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var latency)

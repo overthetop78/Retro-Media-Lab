@@ -43,6 +43,8 @@
     <PackageReference Include="NAudio" Version="2.3.0" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Même source de calcul que la restitution, pour les anciens hôtes sans service injecté. -->
+    <Compile Include="..\RetroMediaLab.AudioPresentation\Processing\PcmGainProcessing.cs" Link="Compatibility\PcmGainProcessing.cs" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>

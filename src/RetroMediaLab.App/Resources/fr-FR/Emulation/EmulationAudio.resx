@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Tonalité d’essai</value></data>
   <data name="Emulation.Audio.Mixer"><value>Mélangeur de volume</value></data>
   <data name="Emulation.Audio.Mute"><value>Éteignez le son</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Égaliseur de sortie</value></data>
+  <data name="Audio.Presentation.Enable"><value>Activer l'égalisation</value></data>
+  <data name="Audio.Presentation.Low"><value>Graves</value></data>
+  <data name="Audio.Presentation.Mid"><value>Médiums</value></data>
+  <data name="Audio.Presentation.High"><value>Aigus</value></data>
+  <data name="Audio.Presentation.Help"><value>Ces réglages s'appliquent uniquement à cette configuration de machine. Les volumes, les mises en page des canaux et les sons mécaniques conservent leurs propres réglages.</value></data>
 </root>

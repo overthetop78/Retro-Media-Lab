@@ -1,0 +1,127 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace RetroMediaLab.AudioPresentation.Services;
+
+/// <summary>Host-owned audio profiles stored independently from machine configurations.</summary>
+public sealed class AudioPresentationProfileStore(string directory, IAudioProfileFiles? fileSystem = null, Func<Action, Task>? schedule = null)
+{
+    private readonly IAudioProfileFiles _files = fileSystem ?? new AudioProfileFiles();
+    private readonly Func<Action, Task> _schedule = schedule ?? Task.Run;
+    private readonly object _gate = new();
+    private readonly object _writeGate = new();
+    private readonly HashSet<(string Module, Guid Id)> _pending = [];
+    private readonly Dictionary<(string Module, Guid Id), AudioPresentationProfile> _profiles = [];
+    private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
+
+    public AudioPresentationProfile Get(string module, Guid id)
+    {
+        lock (_gate)
+        {
+            if (_profiles.TryGetValue((module, id), out var cached)) return cached;
+            var path = ProfilePath(module, id);
+            AudioPresentationProfile profile;
+            if (_files.Exists(path))
+                profile = ReadProfile(path);
+            else
+                profile = new AudioPresentationProfile().Normalize();
+            _profiles[(module, id)] = profile;
+            return profile;
+        }
+    }
+
+    public void Set(string module, Guid id, AudioPresentationProfile profile)
+    {
+        lock (_gate)
+        {
+            Get(module, id);
+            _profiles[(module, id)] = profile.Normalize();
+        }
+    }
+
+    public void Save(string module, Guid id)
+    {
+        lock (_writeGate)
+        {
+            var profile = Get(module, id);
+            Write(ProfilePath(module, id), profile);
+            lock (_gate)
+                if (ReferenceEquals(_profiles[(module, id)], profile))
+                    _pending.Remove((module, id));
+        }
+    }
+
+    public Task SaveAsync(string module, Guid id)
+    {
+        lock (_gate) _pending.Add((module, id));
+        return _schedule(() => SavePending(module, id));
+    }
+
+    private void SavePending(string module, Guid id)
+    {
+        lock (_writeGate)
+        {
+            lock (_gate)
+                if (!_pending.Contains((module, id))) return;
+            Save(module, id);
+        }
+    }
+
+    public void FlushPending()
+    {
+        while (true)
+        {
+            (string Module, Guid Id)[] pending;
+            lock (_gate) pending = _pending.ToArray();
+            if (pending.Length == 0) return;
+            foreach (var key in pending) SavePending(key.Module, key.Id);
+        }
+    }
+
+    public void Copy(string module, Guid source, Guid destination)
+    {
+        lock (_writeGate)
+        lock (_gate)
+        {
+            var profile = Get(module, source);
+            Write(ProfilePath(module, destination), profile);
+            _profiles[(module, destination)] = profile;
+        }
+    }
+
+    public void Delete(string module, Guid id)
+    {
+        lock (_writeGate)
+        lock (_gate)
+        {
+            _files.Delete(ProfilePath(module, id));
+            _profiles.Remove((module, id));
+            _pending.Remove((module, id));
+        }
+    }
+
+    private string ProfilePath(string module, Guid id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(module);
+        // Encoding the module ID prevents paths escaping the host-owned directory.
+        var key = Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(module));
+        return Path.Combine(directory, key, id.ToString("N") + ".json");
+    }
+
+    private void Write(string path, AudioPresentationProfile profile)
+    {
+        _files.WriteAtomically(path, stream => JsonSerializer.Serialize(stream, profile.Normalize(), JsonOptions));
+    }
+
+    private AudioPresentationProfile ReadProfile(string path)
+        => JsonSerializer.Deserialize<AudioPresentationProfile>(_files.Read(path), JsonOptions)?.Normalize()
+            ?? throw new InvalidDataException(path);
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
+        options.Converters.Add(new JsonStringEnumConverter());
+        return options;
+    }
+}

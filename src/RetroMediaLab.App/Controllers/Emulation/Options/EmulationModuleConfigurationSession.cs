@@ -23,6 +23,13 @@ internal sealed class EmulationModuleConfigurationSession(IEmulationModule modul
 
     internal void RemoveDraft(string machineId) => EmulationConfigurationDraftStore.Remove(module.Id, machineId);
 
+    internal async Task SetAudioProfileAsync(IEmulationConfiguration configuration, RetroMediaLab.AudioPresentation.AudioPresentationProfile profile)
+    {
+        EmulationAudioPresentationProfiles.Store.Set(module.Id, configuration.Id, profile);
+        if (IsSaved(configuration.Id)) await EmulationAudioPresentationProfiles.Store.SaveAsync(module.Id, configuration.Id);
+        else EmulationConfigurationDraftStore.Set(module.Id, configuration);
+    }
+
     internal EmulationVideoPresentationProfile GetVideoProfile(Guid id) => profiles.Get(module.Id, id);
 
     internal IEmulationConfiguration ApplyVideoRenderer(IEmulationConfiguration configuration) =>

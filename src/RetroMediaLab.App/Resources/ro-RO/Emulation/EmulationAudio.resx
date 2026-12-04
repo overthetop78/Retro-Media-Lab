@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Ton de încercare</value></data>
   <data name="Emulation.Audio.Mixer"><value>Mixer volum</value></data>
   <data name="Emulation.Audio.Mute"><value>Opreşte sunetul.</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Egalizator de ieșire</value></data>
+  <data name="Audio.Presentation.Enable"><value>Activează egalizatorul</value></data>
+  <data name="Audio.Presentation.Low"><value>Bass</value></data>
+  <data name="Audio.Presentation.Mid"><value>MidrangeCity in Germany</value></data>
+  <data name="Audio.Presentation.High"><value>Treble</value></data>
+  <data name="Audio.Presentation.Help"><value>Aceste setări se aplică doar în cazul configuraţiei maşinii. Volumele, dispunerile canalului şi sunetele mecanice îşi păstrează propriile setări.</value></data>
 </root>

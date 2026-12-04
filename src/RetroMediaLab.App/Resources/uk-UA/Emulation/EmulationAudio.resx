@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Тестовий тон</value></data>
   <data name="Emulation.Audio.Mixer"><value>змішувач об'єму</value></data>
   <data name="Emulation.Audio.Mute"><value>Відключити звук</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Вивід еквалайзера</value></data>
+  <data name="Audio.Presentation.Enable"><value>Увімкнути еквалайзер</value></data>
+  <data name="Audio.Presentation.Low"><value>бас</value></data>
+  <data name="Audio.Presentation.Mid"><value>помаранчевий</value></data>
+  <data name="Audio.Presentation.High"><value>Трьох</value></data>
+  <data name="Audio.Presentation.Help"><value>Ці налаштування застосовуються тільки до цієї конфігурації машини. Об'єми, макети каналів і механічні звуки зберігають власні налаштування.</value></data>
 </root>

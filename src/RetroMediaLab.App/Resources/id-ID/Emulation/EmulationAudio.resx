@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Nada uji</value></data>
   <data name="Emulation.Audio.Mixer"><value>Pencampur suara</value></data>
   <data name="Emulation.Audio.Mute"><value>Matikan suaranya.</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Equalizer keluaran</value></data>
+  <data name="Audio.Presentation.Enable"><value>Aktifkan equalizer</value></data>
+  <data name="Audio.Presentation.Low"><value>Bass</value></data>
+  <data name="Audio.Presentation.Mid"><value>Mikrange</value></data>
+  <data name="Audio.Presentation.High"><value>Treble</value></data>
+  <data name="Audio.Presentation.Help"><value>Pengaturan ini hanya diterapkan pada konfigurasi mesin ini. Volume, tata letak saluran dan suara mekanis menjaga pengaturan mereka sendiri.</value></data>
 </root>

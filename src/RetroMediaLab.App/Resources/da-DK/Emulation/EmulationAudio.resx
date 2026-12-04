@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Testtone</value></data>
   <data name="Emulation.Audio.Mixer"><value>Volumenblander</value></data>
   <data name="Emulation.Audio.Mute"><value>Sluk lyden</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Output equalizer</value></data>
+  <data name="Audio.Presentation.Enable"><value>Aktivér equalizer</value></data>
+  <data name="Audio.Presentation.Low"><value>Bass</value></data>
+  <data name="Audio.Presentation.Mid"><value>Mellemområde</value></data>
+  <data name="Audio.Presentation.High"><value>Treble</value></data>
+  <data name="Audio.Presentation.Help"><value>Disse indstillinger gælder kun for denne maskinkonfiguration. Mængder, kanallayout og mekaniske lyde holder deres egne indstillinger.</value></data>
 </root>

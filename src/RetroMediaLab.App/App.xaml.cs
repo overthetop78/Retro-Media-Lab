@@ -128,6 +128,8 @@ public partial class App : Application
         try
         {
         ReleaseRemainingWindows();
+        try { RetroMediaLab.App.Services.Emulation.EmulationAudioPresentationProfiles.Store.FlushPending(); }
+        catch (Exception error) { System.Diagnostics.Trace.TraceError(error.ToString()); }
         try { RetroMediaLab.App.Services.Emulation.EmulationVideoPresentationProfiles.Store.FlushPending(); }
         catch (Exception error) { System.Diagnostics.Trace.TraceError(error.ToString()); }
         GameInputControllerSource.Instance.StopMonitoring();

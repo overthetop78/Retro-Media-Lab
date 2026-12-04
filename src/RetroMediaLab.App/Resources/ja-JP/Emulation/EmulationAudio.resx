@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>試験音</value></data>
   <data name="Emulation.Audio.Mixer"><value>ボリュームミキサー</value></data>
   <data name="Emulation.Audio.Mute"><value>音を消す</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>出力イコライザー</value></data>
+  <data name="Audio.Presentation.Enable"><value>イコライザーを有効にする</value></data>
+  <data name="Audio.Presentation.Low"><value>ベース</value></data>
+  <data name="Audio.Presentation.Mid"><value>ミッドレンジ</value></data>
+  <data name="Audio.Presentation.High"><value>トレブル</value></data>
+  <data name="Audio.Presentation.Help"><value>これらの設定は、このマシン構成にのみ適用されます。 ボリューム、チャンネルレイアウト、機械的な音は、独自の設定を維持します。</value></data>
 </root>

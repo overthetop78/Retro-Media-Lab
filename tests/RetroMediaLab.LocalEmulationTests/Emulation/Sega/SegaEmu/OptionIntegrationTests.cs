@@ -284,6 +284,42 @@ public sealed class OptionIntegrationTests
         Assert.True(second.Timestamp > first.Timestamp);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GenesisRealCorePcmUsesPresentationEqualizerAndVolume(bool mono)
+    {
+        using var fixture = Create("genesisplusgxcs", "MasterSystem");
+        Assert.IsType<GX.Services.ManagedCore>(fixture.Core);
+        var board = Assert.IsType<GX.SystemCore>(Read(fixture.Core, "_system"));
+        fixture.Core.SetOption("genesis_plus_gx_audio_filter", "EQ");
+        fixture.Core.SetOption("genesis_plus_gx_audio_eq_low", "25");
+        fixture.Core.SetOption("genesis_plus_gx_audio_eq_mid", "70");
+        fixture.Core.SetOption("genesis_plus_gx_audio_eq_high", "90");
+        fixture.Core.SetOption("genesis_plus_gx_sound_output", mono ? "mono" : "stereo");
+        var nativeSettings = (GX.SystemConfiguration)Read(fixture.Core, "_settings")!;
+        Assert.Equal(0, nativeSettings.Sound.Filter);
+        Assert.False(nativeSettings.Sound.Mono);
+        var sound = (GX.Sound.SoundUnit)Read(board, "_sound")!;
+        sound.Psg.Write(0, 0x84); sound.Psg.Write(0, 0x10); sound.Psg.Write(0, 0x90);
+        fixture.Core.RunFrame();
+        fixture.Core.RunFrame();
+        var chunk = fixture.Core.LatestAudioChunk!;
+        short[] raw = chunk.InterleavedSamples.ToArray();
+        Assert.Contains(raw, sample => sample != 0);
+        var configuration = (MachineConfiguration)Read(fixture.Core, "_configuration")!;
+        var equalizer = new GX.Factories.MachineFactory().GetAudioEqualizerSettings(configuration, configuration.Options!);
+        Assert.NotNull(equalizer);
+        using var sink = new RetroMediaLab.Tests.Emulation.Audio.AudioEqualizerTests.Output();
+        using var presentation = new RetroMediaLab.AudioPresentation.PresentedAudioOutput(sink);
+        using var controller = RetroMediaLab.Emulation.EmulationSdk.CreateAudioOutputController(presentation);
+        controller.SetEqualizer(equalizer); controller.SetVolume(.5f); controller.Write(chunk);
+        short[] expected = RetroMediaLab.Tests.Emulation.Audio.AudioEqualizerTests.LegacyStereo(raw, equalizer);
+        for (int i = 0; i < expected.Length; i++) expected[i] = (short)MathF.Round(expected[i] * .5f);
+        Assert.Equal(expected, sink.Samples);
+        Assert.Equal(raw, chunk.InterleavedSamples.ToArray());
+    }
+
     private static Fixture Create(string id,string model)
     {
         IEmulatorCore core=id=="segaemu" ? new SE.Services.ManagedCore() : new GX.Services.ManagedCore();

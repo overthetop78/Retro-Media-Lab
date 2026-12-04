@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Δοκιμαστικός τόνος</value></data>
   <data name="Emulation.Audio.Mixer"><value>Μείκτης έντασης</value></data>
   <data name="Emulation.Audio.Mute"><value>Σβήσε τον ήχο.</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Εξισωτής εξόδου</value></data>
+  <data name="Audio.Presentation.Enable"><value>Ενεργοποίηση του ισοσταθμιστή</value></data>
+  <data name="Audio.Presentation.Low"><value>Μπάσο</value></data>
+  <data name="Audio.Presentation.Mid"><value>Μέση εμβέλεια</value></data>
+  <data name="Audio.Presentation.High"><value>Τρέμπλ</value></data>
+  <data name="Audio.Presentation.Help"><value>Οι ρυθμίσεις αυτές ισχύουν μόνο για αυτή τη διάταξη του μηχανήματος. Οι όγκοι, οι διατάξεις καναλιών και οι μηχανικοί ήχοι διατηρούν τις δικές τους ρυθμίσεις.</value></data>
 </root>

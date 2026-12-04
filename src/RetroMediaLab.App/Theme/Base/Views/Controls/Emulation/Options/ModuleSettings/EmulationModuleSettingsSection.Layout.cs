@@ -240,6 +240,18 @@ internal sealed partial class EmulationModuleSettingsSection
                 EmulationSettingsLayout.BoundedForm(1, block.Fields.Where(IsDisplayed).Select(CreateControlField).ToArray()),
                 LocExtension.GetForModule(_module, block.TitleResourceKey), block.Icon ?? IconGlyphs.Audio)).ToList();
             if (mixer.Length != 0) cards.Add(BuildAudioMixer(mixer));
+            // Capture this configuration: a later selection must not redirect pending edits.
+            var audioConfiguration = _configuration;
+            var audioEditor = new RetroMediaLab.App.Views.Controls.Options.OptionsAudioSection
+            {
+                DataContext = new RetroMediaLab.App.ViewModels.Options.AudioPresentationOptionsModel(
+                    EmulationAudioPresentationProfiles.Store.Get(_module.Id, audioConfiguration.Id), async profile =>
+                    {
+                        try { await _session.SetAudioProfileAsync(audioConfiguration, profile); }
+                        catch (Exception error) { _showError(error); }
+                    })
+            };
+            cards.Add(audioEditor);
             var host = Array.FindIndex(blocks, block => block.IsCompact
                 && block.Fields.Any(field => field.ChoiceSource == EmulationSettingsChoiceSource.AudioOutputDevices));
             var hostCard = host >= 0 ? cards[host] : null;

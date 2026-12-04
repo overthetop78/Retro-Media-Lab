@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Teszthang</value></data>
   <data name="Emulation.Audio.Mixer"><value>Hangerő-keverő</value></data>
   <data name="Emulation.Audio.Mute"><value>Kapcsold ki a hangot.</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Kimeneti egyenlítő</value></data>
+  <data name="Audio.Presentation.Enable"><value>Egyenlítő engedélyezése</value></data>
+  <data name="Audio.Presentation.Low"><value>Basszuskulcs</value></data>
+  <data name="Audio.Presentation.Mid"><value>Középső</value></data>
+  <data name="Audio.Presentation.High"><value>Trible</value></data>
+  <data name="Audio.Presentation.Help"><value>Ezek a beállítások csak erre a gép konfigurációjára vonatkoznak. A hangerő, a csatornaelrendezés és a mechanikus hangok megtartják saját beállításaikat.</value></data>
 </root>

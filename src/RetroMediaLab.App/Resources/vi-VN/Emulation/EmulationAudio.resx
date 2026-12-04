@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Âm thử nghiệm</value></data>
   <data name="Emulation.Audio.Mixer"><value>Bộ trộn âm lượng</value></data>
   <data name="Emulation.Audio.Mute"><value>Tắt âm thanh đi.</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Trình đồng bộ sản xuất</value></data>
+  <data name="Audio.Presentation.Enable"><value>Bật bộ đồng bộ</value></data>
+  <data name="Audio.Presentation.Low"><value>Bóng</value></data>
+  <data name="Audio.Presentation.Mid"><value>Giữa</value></data>
+  <data name="Audio.Presentation.High"><value>Độ dốc</value></data>
+  <data name="Audio.Presentation.Help"><value>Những thiết lập này chỉ áp dụng cho cấu hình máy này. Volumes, cha trí kênh và âm thanh cơ khí giữ cho thiết lập riêng của chúng.</value></data>
 </root>

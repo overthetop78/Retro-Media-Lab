@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Zkušební tón</value></data>
   <data name="Emulation.Audio.Mixer"><value>Míchačka hlasitosti</value></data>
   <data name="Emulation.Audio.Mute"><value>Vypni ten zvuk.</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Výstupní rovnítko</value></data>
+  <data name="Audio.Presentation.Enable"><value>Povolit equalizer</value></data>
+  <data name="Audio.Presentation.Low"><value>BassCity in Italy</value></data>
+  <data name="Audio.Presentation.Mid"><value>Střed</value></data>
+  <data name="Audio.Presentation.High"><value>Treble</value></data>
+  <data name="Audio.Presentation.Help"><value>Tato nastavení se vztahují pouze na tuto konfiguraci stroje. Objem, rozložení kanálů a mechanické zvuky si nechávají vlastní nastavení.</value></data>
 </root>

@@ -200,7 +200,7 @@ public sealed class AudioEqualizerTests
     }
 
     // Same sequence as the former SoundUnit: independent channels, clipping, then optional mono.
-    private static short[] LegacyStereo(short[] input, AudioEqualizerSettings settings)
+    internal static short[] LegacyStereo(short[] input, AudioEqualizerSettings settings)
     {
         ThreeBandEqualizer left = default, right = default;
         left.Initialize(settings.LowFrequency, settings.HighFrequency, 44100);
@@ -218,7 +218,7 @@ public sealed class AudioEqualizerTests
         return result;
     }
 
-    private sealed class Output : IMultichannelAudioOutput
+    internal sealed class Output : IMultichannelAudioOutput
     {
         internal short[] Samples = [];
         public void Start(int sampleRate) { }

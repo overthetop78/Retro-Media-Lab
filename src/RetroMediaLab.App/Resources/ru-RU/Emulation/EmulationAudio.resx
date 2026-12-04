@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Тестовый тон</value></data>
   <data name="Emulation.Audio.Mixer"><value>Объемный смеситель</value></data>
   <data name="Emulation.Audio.Mute"><value>Выключите звук</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Эквалайзер выходных данных</value></data>
+  <data name="Audio.Presentation.Enable"><value>Включите эквалайзер</value></data>
+  <data name="Audio.Presentation.Low"><value>Басс</value></data>
+  <data name="Audio.Presentation.Mid"><value>Средний</value></data>
+  <data name="Audio.Presentation.High"><value>трепет</value></data>
+  <data name="Audio.Presentation.Help"><value>Эти настройки применимы только к этой конфигурации машины. Объемы, расположение каналов и механические звуки сохраняют свои собственные настройки.</value></data>
 </root>

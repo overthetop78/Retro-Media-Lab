@@ -33,4 +33,10 @@
   <data name="Emulation.Audio.Tone"><value>Testiääni</value></data>
   <data name="Emulation.Audio.Mixer"><value>Tilavuussekoittimen käyttö</value></data>
   <data name="Emulation.Audio.Mute"><value>Sammuta ääni</value></data>
+  <data name="Audio.Presentation.Equalizer"><value>Tulosten tasauslaite</value></data>
+  <data name="Audio.Presentation.Enable"><value>Käytä tasoitusta</value></data>
+  <data name="Audio.Presentation.Low"><value>Basso</value></data>
+  <data name="Audio.Presentation.Mid"><value>Keskihajonta</value></data>
+  <data name="Audio.Presentation.High"><value>Treble</value></data>
+  <data name="Audio.Presentation.Help"><value>Nämä asetukset koskevat vain tätä konetta. Tilavuudet, kanavaasettelut ja mekaaniset äänet pitävät omat asetukset.</value></data>
 </root>
