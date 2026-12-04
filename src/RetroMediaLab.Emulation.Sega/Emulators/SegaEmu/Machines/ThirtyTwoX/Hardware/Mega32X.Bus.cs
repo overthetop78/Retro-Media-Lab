@@ -64,6 +64,18 @@ internal sealed partial class Mega32X
             for (int word = first; word <= last; word++)
                 owner._sdramCodeWords[word >> 5] |= 1u << (word & 31);
         }
+        public ulong NextEventCycle => owner.PwmDeadlineSh2;
+        public void AdvanceCycles(int cycles)
+        {
+            long edge = owner.Pwm.NextEventTime;
+            if (edge == long.MaxValue) return;
+            long localTime = checked((long)owner._cpuOriginMaster * 3 + (long)owner._cpus[cpu]!.Cpu.Cycles * 7 - (long)owner._epoch * 3);
+            if (localTime < edge) return;
+            owner.SynchronizeOther(cpu);
+            ulong common = Math.Min(owner.Master.Cpu.Cycles, owner.Slave.Cpu.Cycles);
+            long time = checked((long)owner._cpuOriginMaster * 3 + (long)common * 7 - (long)owner._epoch * 3);
+            if (time >= 0) owner.Pwm.UpdateAtMasterClockThirds(time);
+        }
         public int MaximumWaitStates => 6;
         public int WaitStates(uint address, bool write) => address switch { >= 0x02000000 and < 0x04000000 => 6, >= 0x04000000 and < 0x06000000 => write ? 0 : 4, >= 0x06000000 and < 0x06040000 => write ? 0 : 2, _ => 0 };
         public byte Read8(uint address)

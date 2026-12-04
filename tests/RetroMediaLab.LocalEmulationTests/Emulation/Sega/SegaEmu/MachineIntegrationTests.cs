@@ -121,10 +121,12 @@ public sealed class MachineIntegrationTests
             for (int frame = 0; frame < 3; frame++) Assert.InRange(board.RunFrame(audio), 700, 900);
             byte[] saved = new byte[board.StateSize];
             Assert.Equal(saved.Length, board.SaveState(saved));
-            board.RunFrame(audio);
+            int frames = board.RunFrame(audio);
+            short[] expectedPcm = audio.AsSpan(0, frames * 2).ToArray();
             byte[] expected = new byte[board.StateSize]; board.SaveState(expected);
             Assert.Equal(saved.Length, board.LoadState(saved));
-            board.RunFrame(audio);
+            Assert.Equal(frames, board.RunFrame(audio));
+            Assert.Equal(expectedPcm, audio.AsSpan(0, frames * 2).ToArray());
             byte[] replay = new byte[board.StateSize]; board.SaveState(replay);
             Assert.Equal(expected, replay);
             if (hardware < 0x80)

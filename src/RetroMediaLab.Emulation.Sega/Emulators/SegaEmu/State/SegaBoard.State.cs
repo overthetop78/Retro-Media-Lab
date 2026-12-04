@@ -14,8 +14,8 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
 
 internal abstract partial class SegaBoard
 {
-    public const string StateVersion = "SEGAEMU 00000003";
-    protected virtual ReadOnlySpan<byte> StateSignature => _mega32X is null ? "SEGAEMU 00000003"u8 : "SEGAEMU 00000004"u8;
+    public const string StateVersion = "SEGAEMU 00000005";
+    protected virtual ReadOnlySpan<byte> StateSignature => "SEGAEMU 00000005"u8;
     protected virtual int MachineContextSize => _mega32X is null ? 0 : Machines.ThirtyTwoX.Hardware.Mega32X.ContextSize;
     protected virtual void SaveMachineContext(Span<byte> state) { _mega32X?.SaveContext(state); }
     protected virtual bool CanLoadMachineContext(ReadOnlySpan<byte> state) => _mega32X is null ? state.IsEmpty : Machines.ThirtyTwoX.Hardware.Mega32X.CanLoadContext(state);
@@ -63,10 +63,9 @@ internal abstract partial class SegaBoard
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (state.Length < 17 || state[16] != system_hw) return 0;
-        bool withMachine = state[..16].SequenceEqual("SEGAEMU 00000004"u8);
-        if (withMachine && MachineContextSize == 0) return 0;
-        bool withInput = withMachine || state[..16].SequenceEqual("SEGAEMU 00000003"u8);
-        if (!withInput && !state[..16].SequenceEqual("SEGAEMU 00000002"u8)) return 0;
+        if (!state[..16].SequenceEqual(StateSignature)) return 0;
+        bool withMachine = MachineContextSize != 0;
+        const bool withInput = true;
         int legacyLength = LegacyStateSize;
         int machineOffset = legacyLength + (withInput ? InputHardware.ContextSize : 0);
         if (state.Length < machineOffset + (withMachine ? MachineContextSize : 0)) return 0;
@@ -111,7 +110,7 @@ internal abstract partial class SegaBoard
             ReadStateBytes(state, ref offset, _input.IoRegisters.Span);
             _input.IoRegisters.Span[0] = hardwareVersion;
             offset += _vdp.LoadContext(state[offset..]);
-            offset += _sound.LoadContext(state[offset..]);
+            offset += _sound.LoadContext(state[offset..], restoreOutput: false);
             psg_config(0, psg_preamp, md ? 0xffu : _input.IoRegisters.Span[6]);
             if (md)
             {
@@ -130,6 +129,8 @@ internal abstract partial class SegaBoard
                 offset += _sms.LoadContext(state[offset..]);
                 _sms.Switch(unchecked((byte)~_input.IoRegisters.Span[14]));
             }
+            // Nothing may clear or inject an amplitude after this owner restores its buffers.
+            _sound.RestoreOutputContext(state[soundOffset..]);
             completed = true;
             return offset + (withInput ? InputHardware.ContextSize : 0) + (withMachine ? MachineContextSize : 0);
         }

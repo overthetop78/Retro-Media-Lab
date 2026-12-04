@@ -103,7 +103,7 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
         }
         public void MarkCode(uint start, int length) => owner.MarkCode(start, length);
         public bool DeferClockUpdates => true;
-        public ulong NextEventCycle => owner._nextPeripheralEvent;
+        public ulong NextEventCycle => Math.Min(owner._nextPeripheralEvent, owner._external.NextEventCycle);
         public bool IsTimedAccess(uint address)
         {
             if ((address >> 29) == 6) return false;
@@ -472,6 +472,7 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
     {
         Ticks += (uint)cycles;
         if (Ticks >= _nextPeripheralEvent) SynchronizePeripherals();
+        _external.AdvanceCycles(cycles);
     }
     private bool _useCoalescedLatchedTimerEvents;
     /// <summary>Skip FRT wakeups that cannot change a latched flag. Select on the owner outside Execute.</summary>

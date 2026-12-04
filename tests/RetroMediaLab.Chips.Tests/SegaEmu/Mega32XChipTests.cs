@@ -222,10 +222,104 @@ public sealed class Mega32XChipTests
         var output = new BandLimitedBuffer(4096); output.SetRates(53693175, 44100); var pwm = new Pwm32X(output);
         pwm.Write(0, 0x185, 0); pwm.Write(2, 1001, 0); pwm.Write(8, 250, 0); pwm.Write(8, 750, 0); pwm.Write(8, 500, 0);
         Assert.Equal(0x8000, pwm.Read(8, 0) & 0x8000); pwm.Update(10000); Assert.True(pwm.InterruptPending); Assert.True(pwm.DmaRequest);
-        Assert.Equal(0x4000, pwm.Read(8, 10000) & 0x4000); pwm.Acknowledge(); Assert.False(pwm.DmaRequest);
+        Assert.Equal(0x4000, pwm.Read(8, 10000) & 0x4000); pwm.Acknowledge(); Assert.True(pwm.DmaRequest);
+        pwm.Write(0, 0x105, 10000); Assert.False(pwm.DmaRequest);
         byte[] saved = new byte[Pwm32X.ContextSize]; pwm.SaveContext(saved); pwm.Update(50000); pwm.LoadContext(saved);
         byte[] replay = new byte[saved.Length]; pwm.SaveContext(replay); Assert.Equal(saved, replay);
         pwm.EndFrame(100000); output.EndFrame(100000); short[] audio = new short[2048]; int samples = output.ReadSamples(audio, Math.Min(output.SamplesAvailable, 1024));
         Assert.True(samples > 0); Assert.Contains(audio, value => value != 0);
     }
+    [Fact]
+    public void PwmEncodingOverflowAndDisabledOutputFollowRegisterWrites()
+    {
+        var output = new BandLimitedBuffer(4096);
+        output.SetRates(53693175, 44100);
+        var pwm = new Pwm32X(output);
+        pwm.Write(0, 5, 0);
+        pwm.Write(2, 1001, 0);
+        foreach (ushort value in new ushort[] { 50, 1, 4095, 0 }) pwm.Write(8, value, 0);
+        byte[] state = new byte[Pwm32X.ContextSize];
+        pwm.Update(2334); pwm.SaveContext(state);
+        Assert.Equal(0, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(28)));
+        pwm.Update(4667); pwm.SaveContext(state);
+        Assert.Equal(4094, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(28)));
+        pwm.Update(7000); pwm.SaveContext(state);
+        Assert.Equal(4095, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(28)));
+        pwm.Update(9334); pwm.SaveContext(state);
+        Assert.Equal(4095, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(28)));
+        pwm.Write(0, 0, 9334); pwm.SaveContext(state);
+        Assert.Equal(0, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(40)));
+        Assert.Equal(0, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(44)));
+        Assert.Equal(long.MaxValue, pwm.NextEventTime);
+    }
+
+    [Fact]
+    public void PwmCallbackCanRefillWithoutRecursingOrDuplicatingTheEdge()
+    {
+        var output = new BandLimitedBuffer(4096);
+        output.SetRates(53693175, 44100);
+        var pwm = new Pwm32X(output);
+        pwm.Write(0, 0x185, 0); pwm.Write(2, 1001, 0);
+        int events = 0;
+        pwm.InterruptChanged = () => { events++; pwm.Write(8, 500, 2334); };
+        pwm.Update(2334);
+        Assert.Equal(1, events);
+        Assert.True(pwm.DmaRequest);
+        byte[] state = new byte[Pwm32X.ContextSize]; pwm.SaveContext(state);
+        Assert.Equal(1, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(20)));
+        pwm.InterruptChanged = null;
+        pwm.Acknowledge(); pwm.SaveContext(state);
+        Assert.False(pwm.InterruptPending);
+        Assert.True(pwm.DmaRequest);
+        pwm.Reset(); pwm.LoadContext(state);
+        Assert.False(pwm.InterruptPending);
+        Assert.True(pwm.DmaRequest);
+    }
+
+    [Theory]
+    [InlineData(4, 0x10000)]
+    [InlineData(8, 4096)]
+    [InlineData(12, 3)]
+    [InlineData(20, 4)]
+    [InlineData(28, 4096)]
+    [InlineData(36, 16)]
+    [InlineData(40, 32768)]
+    [InlineData(48, 2)]
+    [InlineData(52, 4096)]
+    [InlineData(76, 2)]
+    public void PwmInvalidContextIsRejectedWithoutMutation(int offset, int value)
+    {
+        var pwm = new Pwm32X(new BandLimitedBuffer(4096));
+        byte[] before = new byte[Pwm32X.ContextSize]; pwm.SaveContext(before);
+        byte[] invalid = (byte[])before.Clone();
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset), value);
+        Assert.False(Pwm32X.CanLoadContext(invalid));
+        Assert.Throws<ArgumentException>(() => pwm.LoadContext(invalid));
+        byte[] after = new byte[before.Length]; pwm.SaveContext(after);
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public void PwmPreservesFractionalClockDeadlineAndLegacyDreqState()
+    {
+        var output = new BandLimitedBuffer(4096);
+        output.SetRates(53693175, 44100);
+        var pwm = new Pwm32X(output);
+        pwm.Write(0, 0x105, 0);
+        pwm.Write(2, 101, 0);
+        pwm.UpdateAtMasterClockThirds(699);
+        Assert.False(pwm.InterruptPending);
+        pwm.UpdateAtMasterClockThirds(700);
+        Assert.True(pwm.InterruptPending);
+        Assert.False(pwm.DmaRequest);
+        pwm.Write(0, 0x185, 234);
+        byte[] state = new byte[Pwm32X.ContextSize]; pwm.SaveContext(state);
+        pwm.Reset(); pwm.LoadContext(state);
+        Assert.False(pwm.DmaRequest); // enabling RTP does not manufacture an old request
+        state[76] = 0; // original 96-byte contexts had zeroed reserved bytes
+        Assert.True(Pwm32X.CanLoadContext(state));
+        pwm.LoadContext(state);
+        Assert.True(pwm.DmaRequest); // preserve the historical derivation when absent
+    }
+
 }

@@ -59,6 +59,61 @@ public sealed class Mega32XIntegrationTests
         finally { board?.Dispose(); }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void PwmSh2DeadlineAndDreqSurviveIndependentIrqAcknowledgement(bool compiled, bool native)
+    {
+        SegaBoard? board = null;
+        try
+        {
+            board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
+            Assert.True(board.Load("pwm.32x", Program()));
+            var bus = Bus(board);
+            bus.Write16(0xa15100, 3);
+            var adapter = board.Adapter32X!;
+            adapter.Master.Cpu.UseCompiledBlocks = adapter.Slave.Cpu.UseCompiledBlocks = compiled;
+            adapter.Master.Cpu.UseX64RegisterBlocks = adapter.Slave.Cpu.UseX64RegisterBlocks = native;
+            adapter.Master.Write16(0x20004030, 0x185);
+            bus.Write16(0xa15130, 0);
+            Assert.Equal(0x180, adapter.Pwm.Read(0, 0));
+            bus.Write16(0xa15130, 0xff05);
+            Assert.Equal(0x185, adapter.Pwm.Read(0, 0));
+            adapter.Master.Write16(0x20004032, 101);
+            var coreBus = new RetroMediaLab.Chips.Controllers.Hitachi.SH7095.Sh7095.CpuBus(adapter.Master);
+            Assert.Equal(100UL, coreBus.NextEventCycle);
+            byte[] pwmState = new byte[RetroMediaLab.Chips.Audio.Sega.PWM32X.Pwm32X.ContextSize];
+            adapter.Pwm.SaveContext(pwmState);
+            uint now = BinaryPrimitives.ReadUInt32LittleEndian(pwmState.AsSpan(72));
+            adapter.Master.Write16(0x06000300, 100);
+            adapter.Master.Write16(0x06000302, 200);
+            adapter.Master.Write16(0x06000304, 300);
+            adapter.Master.Write32(0xffffff90, 0x06000300);
+            adapter.Master.Write32(0xffffff94, 0x20004038);
+            adapter.Master.Write32(0xffffff98, 3);
+            adapter.Master.Write32(0xffffff9c, 0x1401); // increment source, word, external request
+            adapter.Master.Write32(0xffffffb0, 1);
+            adapter.Synchronize(now + 260);
+            adapter.Pwm.SaveContext(pwmState);
+            Assert.True(adapter.Pwm.InterruptPending, $"cycles={adapter.Master.Cpu.Cycles}/{adapter.Slave.Cpu.Cycles}, next={adapter.Pwm.NextEventTime}, tick={BinaryPrimitives.ReadUInt32LittleEndian(pwmState.AsSpan(72))}, control={adapter.Pwm.Read(0, 0):X}");
+            Assert.True(adapter.Master.Dreq[1]);
+            Assert.True(adapter.Slave.Dreq[1]);
+            Assert.Equal(0u, adapter.Master.Read32(0xffffff98));
+            Assert.Equal(0x8000, adapter.Pwm.Read(8, now + 260) & 0x8000);
+            Assert.Equal(99, BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(52)));
+            Assert.Equal(199, BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(54)));
+            Assert.Equal(299, BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(56)));
+            adapter.Master.Write16(0x2000401c, 0);
+            Assert.False(adapter.Pwm.InterruptPending);
+            Assert.True(adapter.Master.Dreq[1]);
+            adapter.Master.Write16(0x20004030, 0x105);
+            Assert.False(adapter.Master.Dreq[1]);
+            Assert.False(adapter.Slave.Dreq[1]);
+        }
+        finally { board?.Dispose(); }
+    }
+
     internal static byte[] Program()
     {
         byte[] rom = MachineIntegrationTests.Program(0x80); "SEGA 32X        "u8.CopyTo(rom.AsSpan(0x100));
@@ -153,19 +208,40 @@ public sealed class Mega32XIntegrationTests
         }
         finally { board?.Dispose(); }
     }
-    [Fact]
-    public void MachineStateIncludesThe32XAndRejectsCorruptionBeforeMutation()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void MachineStateIncludesThe32XAndRejectsCorruptionBeforeMutation(bool compiled, bool native)
     {
         SegaBoard? board = null;
         try
         {
             board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources()); Assert.True(board.Load("synthetic.32x", Program()));
             var bus = Bus(board); bus.Write16(0xa15100, 3); short[] audio = new short[4096];
+            board.Adapter32X!.Master.Cpu.UseCompiledBlocks = board.Adapter32X.Slave.Cpu.UseCompiledBlocks = compiled;
+            board.Adapter32X.Master.Cpu.UseX64RegisterBlocks = board.Adapter32X.Slave.Cpu.UseX64RegisterBlocks = native;
             for (int frame = 0; frame < 3; frame++) board.RunFrame(audio);
+            board.Adapter32X.Master.Write16(0x20004030, 0x185);
+            board.Adapter32X.Master.Write16(0x20004032, 1001);
+            board.Adapter32X.Master.Write16(0x20004038, 250);
+            board.Adapter32X.Master.Write16(0x20004038, 750);
             byte[] saved = new byte[board.StateSize]; Assert.Equal(saved.Length, board.SaveState(saved));
-            board.RunFrame(audio); byte[] expected = new byte[board.StateSize]; board.SaveState(expected);
-            Assert.Equal(saved.Length, board.LoadState(saved)); board.RunFrame(audio);
+            int frames = board.RunFrame(audio);
+            short[] expectedPcm = audio.AsSpan(0, frames * 2).ToArray();
+            Assert.Contains(expectedPcm, sample => sample != 0);
+            byte[] expected = new byte[board.StateSize]; board.SaveState(expected);
+            Assert.Equal(saved.Length, board.LoadState(saved));
+            Assert.Equal(frames, board.RunFrame(audio));
+            Assert.Equal(expectedPcm, audio.AsSpan(0, frames * 2).ToArray());
             byte[] replay = new byte[board.StateSize]; board.SaveState(replay); Assert.Equal(expected, replay);
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                Assert.Equal(saved.Length, board.LoadState(saved));
+                Assert.Equal(frames, board.RunFrame(audio));
+                Assert.Equal(expectedPcm, audio.AsSpan(0, frames * 2).ToArray());
+                board.SaveState(replay); Assert.Equal(expected, replay);
+            }
             byte[] corrupt = saved.ToArray();
             int offset = saved.Length - RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.ThirtyTwoX.Hardware.Mega32X.ContextSize;
             corrupt[offset] ^= 0xff; Assert.Equal(0, board.LoadState(corrupt));

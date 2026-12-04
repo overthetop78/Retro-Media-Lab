@@ -33,7 +33,15 @@ internal sealed partial class Mega32X
         PollWrite((uint)(0x4000 + offset));
         if (cpu >= 0) SynchronizeOther(cpu);
         ushort Merge(ushort previous) => (ushort)((previous & ~mask) | (value & mask));
-        if (offset >= 0x30) { ushort previous = offset <= 0x32 ? Pwm.Read(offset - 0x30, Timestamp(cpu)) : (ushort)0; Pwm.Write(offset - 0x30, Merge(previous), Timestamp(cpu)); UpdateInterrupts(); return; }
+        if (offset >= 0x30)
+        {
+            uint tick = Timestamp(cpu);
+            ushort previous = offset <= 0x32 ? Pwm.Read(offset - 0x30, tick) : (ushort)0;
+            if (offset == 0x30 && cpu < 0) mask &= 0x000f;
+            Pwm.Write(offset - 0x30, Merge(previous), tick);
+            UpdateInterrupts();
+            return;
+        }
         if (offset >= 0x20) { _communication[offset >> 1 & 7] = Merge(_communication[offset >> 1 & 7]); return; }
         if (offset == 0)
         {

@@ -104,7 +104,7 @@ public sealed class PicoIntegrationTests
             board.PicoPage = 3;
             byte[] saved = new byte[board.StateSize];
             Assert.Equal(saved.Length, board.SaveState(saved));
-            Assert.True(saved.AsSpan(0, 16).SequenceEqual("SEGAEMU 00000004"u8));
+            Assert.True(saved.AsSpan(0, 16).SequenceEqual("SEGAEMU 00000005"u8));
             board.PicoPage = 5;
             Assert.Equal(saved.Length, board.LoadState(saved));
             Assert.Equal(3, board.PicoPage);
@@ -114,8 +114,8 @@ public sealed class PicoIntegrationTests
             byte[] after = new byte[board.StateSize]; board.SaveState(after);
             Assert.Equal(saved, after);
             byte[] old = saved[..^193]; old[15] = (byte)'3';
-            Assert.Equal(old.Length, board.LoadState(old));
-            Assert.Equal(0, board.PicoPage);
+            Assert.Equal(0, board.LoadState(old));
+            Assert.Equal(3, board.PicoPage);
         }
         finally { board?.Dispose(); }
     }

@@ -9,7 +9,8 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
 
 internal sealed partial class SoundUnit
 {
-    public int ContextSize => 1 + FmContextSize + Psg.ContextSize + sizeof(int);
+    private int HardwareContextSize => 1 + FmContextSize + Psg.ContextSize + sizeof(int);
+    public int ContextSize => HardwareContextSize + OutputContextSize;
     private int FmContextSize => _isMd
         ? (_configuration.UseYm3438 ? Ym3438.ContextSize + 48 * sizeof(short) + 3 * sizeof(int) : Ym2612.ContextSize)
         : (_configuration.UseOpll ? Opll.ContextSize + 39 * sizeof(int) : Ym2413.ContextSize);
@@ -46,15 +47,25 @@ internal sealed partial class SoundUnit
         }
         offset += Psg.SaveContext(state[offset..]);
         WriteInt(state, ref offset, _fmCyclesStart);
+        offset += SaveOutputContext(state[offset..]);
         return offset;
     }
 
     internal bool CanLoadContext(ReadOnlySpan<byte> state) =>
         state.Length >= ContextSize &&
-        state[0] == ((_isMd ? _configuration.UseYm3438 : _configuration.UseOpll) ? 1 : 0);
-    public int LoadContext(ReadOnlySpan<byte> state)
+        state[0] == ((_isMd ? _configuration.UseYm3438 : _configuration.UseOpll) ? 1 : 0)
+        && CanLoadOutputContext(state[HardwareContextSize..]);
+    public int LoadContext(ReadOnlySpan<byte> state) => LoadContext(state, restoreOutput: true);
+
+    internal void RestoreOutputContext(ReadOnlySpan<byte> state)
     {
-        if (state.IsEmpty) throw new ArgumentException("Sound context buffer is too short.", nameof(state));
+        if (!CanLoadContext(state)) throw new ArgumentException("Invalid sound context.", nameof(state));
+        LoadOutputContext(state[HardwareContextSize..]);
+    }
+
+    internal int LoadContext(ReadOnlySpan<byte> state, bool restoreOutput)
+    {
+        if (!CanLoadContext(state)) throw new ArgumentException("Invalid sound context.", nameof(state));
         bool alternate = state[0] != 0;
         int fmSize = _isMd
             ? (alternate ? Ym3438.ContextSize + 48 * sizeof(short) + 3 * sizeof(int) : Ym2612.ContextSize)
@@ -94,6 +105,8 @@ internal sealed partial class SoundUnit
         }
         offset += Psg.LoadContext(state[offset..]);
         _fmCyclesCount = _fmCyclesStart = ReadInt(state, ref offset);
+        // Restore buffers last: PSG restoration may have emitted a historical delta.
+        offset += restoreOutput ? LoadOutputContext(state[offset..]) : OutputContextSize;
         return offset;
     }
 

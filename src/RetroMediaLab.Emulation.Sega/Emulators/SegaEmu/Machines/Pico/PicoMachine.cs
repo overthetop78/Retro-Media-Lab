@@ -9,7 +9,7 @@ internal sealed partial class PicoMachine(MachineResources resources) : SegaBoar
 {
     private PicoPcm _pcm = null!;
     public override byte PicoPage { get; set; }
-    protected override ReadOnlySpan<byte> StateSignature => "SEGAEMU 00000004"u8;
+    protected override ReadOnlySpan<byte> StateSignature => "SEGAEMU 00000005"u8;
     protected override int MachineContextSize => 1 + PicoPcm.ContextSize;
     protected override void SaveMachineContext(Span<byte> state)
     { state[0] = PicoPage; _pcm.SaveContext(state[1..]); }

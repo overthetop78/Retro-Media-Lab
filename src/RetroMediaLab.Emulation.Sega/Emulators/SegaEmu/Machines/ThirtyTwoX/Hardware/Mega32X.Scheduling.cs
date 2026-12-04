@@ -3,6 +3,17 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.ThirtyTwoX.Har
 internal sealed partial class Mega32X
 {
     private ulong _cpuOriginMaster, _targetSh2;
+    private ulong PwmDeadlineSh2
+    {
+        get
+        {
+            long edge = Pwm.NextEventTime;
+            if (edge == long.MaxValue) return ulong.MaxValue;
+            long relative = checked((long)_epoch * 3 + edge - (long)_cpuOriginMaster * 3);
+            return relative <= 0 ? 0 : (ulong)(relative + 6) / 7;
+        }
+    }
+
     public void Synchronize(uint masterTick)
     {
         if (_syncing) return;
@@ -17,6 +28,12 @@ internal sealed partial class Mega32X
                 ulong lineStart = _lastMaster / 3420 * 3420;
                 ulong transition = _lastMaster - lineStart < 2560 ? lineStart + 2560 : lineStart + 3420;
                 ulong next = Math.Min(target, Math.Min(_lastMaster + 588, transition));
+                long pwmEdge = Pwm.NextEventTime;
+                if (pwmEdge != long.MaxValue)
+                {
+                    ulong deadline = _epoch + (ulong)Math.Max(0, (pwmEdge + 2) / 3);
+                    if (deadline > _lastMaster) next = Math.Min(next, deadline);
+                }
                 int lineClocks = (int)(next % 3420), lines = Video.Pal ? 313 : 262;
                 int physicalLine = (int)((next / 3420 + (ulong)Video.Height) % (ulong)lines);
                 bool blank = physicalLine >= Video.Height;

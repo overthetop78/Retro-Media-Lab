@@ -1,0 +1,70 @@
+using System.Buffers.Binary;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
+
+internal sealed partial class SoundUnit
+{
+    private const int OutputContextHeaderSize = 44;
+    private int OutputContextSize
+    {
+        get
+        {
+            EnsureFm();
+            int size = OutputContextHeaderSize + _fmBuffer.Length * sizeof(int) + _output.ContextSize;
+            for (int i = 0; i < _mixedOutputCount; i++) size = checked(size + _mixedOutputs[i].ContextSize);
+            return size;
+        }
+    }
+
+    private int SaveOutputContext(Span<byte> state)
+    {
+        int[] words = [0x31445541, _mixedOutputCount, _fmPosition, _fmCyclesRatio, _fmCyclesCount,
+            _fmCyclesBusy, _fmLast[0], _fmLast[1], _leftLowPass, _rightLowPass, _fmBuffer.Length];
+        int offset = 0;
+        foreach (int value in words) { WriteInt(state, ref offset, value); }
+        foreach (int value in _fmBuffer) { WriteInt(state, ref offset, value); }
+        offset += _output.SaveContext(state[offset..]);
+        for (int i = 0; i < _mixedOutputCount; i++) offset += _mixedOutputs[i].SaveContext(state[offset..]);
+        return offset;
+    }
+
+    private bool CanLoadOutputContext(ReadOnlySpan<byte> state)
+    {
+        if (state.Length < OutputContextSize
+            || BinaryPrimitives.ReadUInt32LittleEndian(state) != 0x31445541
+            || BinaryPrimitives.ReadInt32LittleEndian(state[4..]) != _mixedOutputCount
+            || BinaryPrimitives.ReadInt32LittleEndian(state[40..]) != _fmBuffer.Length) return false;
+        int position = BinaryPrimitives.ReadInt32LittleEndian(state[8..]);
+        if (position < 0 || position > _fmBuffer.Length || (position & 1) != 0
+            || BinaryPrimitives.ReadInt32LittleEndian(state[12..]) != _fmCyclesRatio) return false;
+        for (int offset = 32; offset <= 36; offset += 4)
+            if (BinaryPrimitives.ReadInt32LittleEndian(state[offset..]) is < short.MinValue or > short.MaxValue) return false;
+        int cursor = OutputContextHeaderSize + _fmBuffer.Length * sizeof(int);
+        if (!_output.CanLoadContext(state[cursor..])) return false;
+        cursor += _output.ContextSize;
+        for (int i = 0; i < _mixedOutputCount; i++)
+        {
+            if (!_mixedOutputs[i].CanLoadContext(state[cursor..])) return false;
+            cursor += _mixedOutputs[i].ContextSize;
+        }
+        return true;
+    }
+
+    private int LoadOutputContext(ReadOnlySpan<byte> state)
+    {
+        int offset = 8;
+        _fmPosition = ReadInt(state, ref offset);
+        _fmCyclesRatio = ReadInt(state, ref offset);
+        _fmCyclesCount = ReadInt(state, ref offset);
+        _fmCyclesBusy = ReadInt(state, ref offset);
+        _fmLast[0] = ReadInt(state, ref offset);
+        _fmLast[1] = ReadInt(state, ref offset);
+        _leftLowPass = (short)ReadInt(state, ref offset);
+        _rightLowPass = (short)ReadInt(state, ref offset);
+        offset += sizeof(int); // buffer length validated before any mutation
+        for (int i = 0; i < _fmBuffer.Length; i++) _fmBuffer[i] = ReadInt(state, ref offset);
+        offset += _output.LoadContext(state[offset..]);
+        for (int i = 0; i < _mixedOutputCount; i++) offset += _mixedOutputs[i].LoadContext(state[offset..]);
+        return offset;
+    }
+}

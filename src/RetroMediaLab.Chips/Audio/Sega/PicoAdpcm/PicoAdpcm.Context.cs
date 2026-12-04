@@ -94,7 +94,7 @@ public sealed partial class PicoAdpcm
         for (int i = 0; i < 3; i++) _x[i] = ReadInt(state, ref position);
         for (int i = 0; i < 3; i++) _y[i] = ReadInt(state, ref position);
         ConfigureFilter();
-        _output.AddDeltaFast(0, _lastOutput, _lastOutput);
+        // The owner restores the borrowed output buffer, including its amplitude.
         _interrupt(_irq);
         return ContextSize;
     }
