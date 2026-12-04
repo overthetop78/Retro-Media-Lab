@@ -1,9 +1,9 @@
 using RetroMediaLab.Chips.Logic.Common.Contracts;
 using RetroMediaLab.Chips.Logic.Common.Services;
 
-namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
-public sealed partial class Sn76489
+public sealed partial class Sn76489A
 {
     private RationalClockInput _clockInput;
     private bool _hasClockSource, _advancingClockSource;
@@ -25,7 +25,7 @@ public sealed partial class Sn76489
         get
         {
             long? due = _readyDue;
-            if (_hasClockSource && !ReadyTarget)
+            if (_hasClockSource && _transferClocks > 0 && !ReadyTarget)
             {
                 long completion = _clockInput.TimeAfterEdges((_clockInput.NextHigh ? 0 : 1) + 2 * (_transferClocks - 1));
                 if (due is null || completion < due) due = completion;
@@ -53,9 +53,10 @@ public sealed partial class Sn76489
         _advancingClockSource = true;
         try
         {
-            while (TimeNanoseconds < timeNanoseconds || includeTargetEdge && _clockInput.NextTime == timeNanoseconds)
+            while (_hasClockSource && (TimeNanoseconds < timeNanoseconds
+                || includeTargetEdge && _clockInput.NextTime == timeNanoseconds))
             {
-                int distance = ClocksUntilNextEvent;
+                int distance = ClocksUntilGeneratorEvent;
                 long clockDate = _clockInput.TimeAfterEdges((_clockInput.NextHigh ? 0 : 1) + 2 * (distance - 1));
                 long next = Math.Min(clockDate, timeNanoseconds);
                 if (_readyDue is { } ready && ready < next) next = ready;
@@ -70,11 +71,13 @@ public sealed partial class Sn76489
                     AdvanceClocks(rising);
                 }
                 AdvanceTo(next); // Canonical timed READY resolver; guarded against source recursion.
+                if (!_hasClockSource) break;
                 if (clockDate == next && (includeTargetEdge || next < timeNanoseconds))
                 {
                     _clockHigh = true;
                     _clockInput.Advance(1);
                     Tick();
+                    if (!_hasClockSource) break;
                 }
                 // An arbitrary observation may coincide with an input edge
                 // before the next divider boundary. Materialize that edge too.

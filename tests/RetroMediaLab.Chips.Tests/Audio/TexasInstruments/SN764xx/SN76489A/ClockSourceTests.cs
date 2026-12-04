@@ -1,12 +1,38 @@
 using System.Text.Json;
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 using RetroMediaLab.Chips.Logic.Common.Contracts;
 using Xunit;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
 
 public sealed class ClockSourceTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResetFromDeliveryDetachesTheOldClockSource(bool fromReady)
+    {
+        var chip = new Sn76489A(150);
+        bool reset = false;
+        try
+        {
+            if (fromReady)
+                chip.ReadyChanged = ready => { if (!ready && !reset) { reset = true; chip.Reset(); } };
+            else
+                chip.OutputChanged = _ => { if (!reset) { reset = true; chip.Reset(); } };
+            chip.ReceiveClockSource(new(0, Numerator, Denominator, 1, true));
+            if (fromReady) chip.SetBus(0, 0x83, true, true);
+            chip.AdvanceTo(Date(100));
+            Assert.True(reset);
+            Assert.Equal(0, chip.InputClockCount);
+            Assert.Equal(0, chip.Output);
+            Assert.True(chip.Ready);
+            Assert.Null(chip.NextEventNanoseconds);
+            Assert.Equal(Date(100), chip.TimeNanoseconds);
+        }
+        finally { chip.OutputChanged = null; chip.ReadyChanged = null; }
+    }
+
     private const long Numerator = 3_000_000_000, Denominator = 21_477_270;
     private static long Date(int index, int origin = 0) => origin + (long)((Int128)index * Numerator / Denominator);
 
@@ -16,7 +42,7 @@ public sealed class ClockSourceTests
         foreach (int delay in new[] { 90, 150 })
         foreach (int origin in new[] { 0, 17, 137 })
         {
-            var scalar = new Sn76489(delay); var grouped = new Sn76489(delay);
+            var scalar = new Sn76489A(delay); var grouped = new Sn76489A(delay);
             var expected = new List<(long Time, string Kind, int Value, long Clocks)>();
             var actual = new List<(long Time, string Kind, int Value, long Clocks)>();
             int edge = 1;
@@ -52,7 +78,7 @@ public sealed class ClockSourceTests
                 }
                 void EqualState() => Assert.Equal(JsonSerializer.Serialize(scalar.CaptureState()),
                     JsonSerializer.Serialize(grouped.CaptureState()));
-                static void Wire(Sn76489 chip, List<(long, string, int, long)> trace)
+                static void Wire(Sn76489A chip, List<(long, string, int, long)> trace)
                 {
                     chip.OutputChanged = value => trace.Add((chip.TimeNanoseconds, "Audio", value, chip.InputClockCount));
                     chip.ReadyChanged = value => trace.Add((chip.TimeNanoseconds, "Ready", value ? 1 : 0, chip.InputClockCount));
@@ -69,7 +95,7 @@ public sealed class ClockSourceTests
     [Fact]
     public void ReadyDeadlineIncludesTheReceivedTransferCompletionAndSourceRevocationPreservesState()
     {
-        var chip = new Sn76489(150);
+        var chip = new Sn76489A(150);
         var source = new RationalClockSource(0, Numerator, Denominator, 1, true);
         chip.ReceiveClockSource(source);
         chip.Write(0x83);
@@ -83,8 +109,8 @@ public sealed class ClockSourceTests
         chip.AdvanceTo(Date(100));
         Assert.Equal(32, chip.InputClockCount); // Owner reconnects the restored source.
 
-        var explicitInput = new Sn76489(150);
-        var describedInput = new Sn76489(150);
+        var explicitInput = new Sn76489A(150);
+        var describedInput = new Sn76489A(150);
         explicitInput.ReceiveClock(0, true);
         describedInput.ReceiveClockSource(new(0, Numerator, Denominator, 0, true));
         describedInput.AdvanceTo(0);
@@ -96,7 +122,7 @@ public sealed class ClockSourceTests
     [Fact]
     public void ReadyFeedbackCanReplaceTheBusAtTheSameDateWithoutReplayingSourceEdges()
     {
-        var scalar = new Sn76489(150); var grouped = new Sn76489(150);
+        var scalar = new Sn76489A(150); var grouped = new Sn76489A(150);
         var expected = new List<(long, bool, long)>(); var actual = new List<(long, bool, long)>();
         try
         {
@@ -107,7 +133,7 @@ public sealed class ClockSourceTests
             scalar.AdvanceTo(Date(256)); grouped.AdvanceTo(Date(256));
             Assert.Equal(expected, actual);
             Assert.Equal(JsonSerializer.Serialize(scalar.CaptureState()), JsonSerializer.Serialize(grouped.CaptureState()));
-            static void Wire(Sn76489 chip, List<(long, bool, long)> trace)
+            static void Wire(Sn76489A chip, List<(long, bool, long)> trace)
             {
                 int completed = 0;
                 chip.ReadyChanged = ready =>

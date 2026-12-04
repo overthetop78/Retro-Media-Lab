@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Contracts;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Contracts;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Contracts;
 
@@ -6,7 +6,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 internal sealed record AudioState
 {
     public required int FormatVersion { get; init; }
-    public required Sn76489State Chip { get; init; }
+    public required Sn76489AState Chip { get; init; }
     public required short[] Samples { get; init; }
     public required int Phase { get; init; }
     public required int Level { get; init; }

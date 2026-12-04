@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 using AudioConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.AudioConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -11,7 +11,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// Cette classe ne crée aucune sortie, aucun thread et aucune ressource externe.</remarks>
 internal sealed partial class Audio
 {
-    private readonly Sn76489 _chip = new();
+    private readonly Sn76489A _chip = new();
     private readonly List<short> _samples = [];
     private readonly double _coupling = Math.Exp(-1 / (AudioConstants.SampleRate * AudioConstants.CouplingTimeSeconds));
     private int _phase;

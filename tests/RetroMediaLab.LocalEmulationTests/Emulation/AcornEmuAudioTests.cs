@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 using System.Reflection;
 using RetroMediaLab.Emulation;
@@ -219,7 +219,7 @@ public sealed partial class AcornEmuAudioTests
         using var core = new EmulatorCore(MachineModel.BbcMicroModelA);
         typeof(EmulatorCore).GetField("_machine", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(core, machine);
         var audio = (BbcAudio)typeof(ModelAMachine).GetField("_audio", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(machine)!;
-        var chip = (Sn76489)typeof(BbcAudio).GetField("_chip", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(audio)!;
+        var chip = (Sn76489A)typeof(BbcAudio).GetField("_chip", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(audio)!;
         machine.Write(0xfe43, byte.MaxValue);
         machine.Write(0xfe42, 15);
         void Write(byte value)

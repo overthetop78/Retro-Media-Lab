@@ -1,7 +1,7 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
-using static RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489.Sn76489ToneTests;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
+using static RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A.Sn76489AToneTests;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
 
 public sealed class Sn76489AttenuationTests
 {
@@ -12,7 +12,7 @@ public sealed class Sn76489AttenuationTests
     [InlineData(3)]
     public void AllAttenuatorsHaveSixteenLevelsAndIgnoreTheUnusedDataBits(int channel)
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         if (channel < 3) Tone(chip, channel, 1023);
         else chip.Write(0xe0);
@@ -35,7 +35,7 @@ public sealed class Sn76489AttenuationTests
     [Fact]
     public void FourChannelsMixLinearlyWithoutClippingOrChangingOtherAttenuators()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         for (var channel = 0; channel < 3; channel++) Tone(chip, channel, 1023);
         chip.Write(0xe0);

@@ -1,12 +1,12 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Contracts;
-using C = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Constants.Sn76489Constants;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Contracts;
+using C = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Constants.Sn76489AConstants;
 
-namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
-public sealed partial class Sn76489
+public sealed partial class Sn76489A
 {
     /// <summary>Copie indépendante ; ne produit ni horloge ni changement de sortie.</summary>
-    public Sn76489State CaptureState() => new()
+    public Sn76489AState CaptureState() => new()
     {
         FormatVersion = C.StateFormatVersion,
         Periods = (int[])_periods.Clone(),
@@ -19,6 +19,7 @@ public sealed partial class Sn76489
         NoisePeriod = _noisePeriod,
         Shift = _shift,
         TransferClocks = _transferClocks,
+        WaitingForWrite = _waitingForWrite,
         BusData = _busData,
         ChipSelected = _chipSelected,
         WriteEnabled = _writeEnabled,
@@ -33,7 +34,7 @@ public sealed partial class Sn76489
     };
 
     /// <summary>Restaure les phases et le bus sans remplacer le récepteur de sortie.</summary>
-    public void RestoreState(Sn76489State state)
+    public void RestoreState(Sn76489AState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (_publishing) throw new InvalidOperationException("Cannot restore PSG during an output callback.");
@@ -48,9 +49,18 @@ public sealed partial class Sn76489
             || state.Shift is < 0 or > 0x1ffff || state.TransferClocks is < 0 or > C.TransferClocks
             || state.Periods.Any(value => value is < 0 or > 1023)
             || state.Counts.Any(value => value is < 0 or > 2048)
-            || state.Amplitudes.Any(value => value is < 0 or > 8192))
+            || state.Amplitudes.Any(value => !C.Amplitudes.Contains(value)))
             throw new ArgumentException(nameof(state));
-        bool target = state.TransferClocks == 0 || (!state.ChipSelected && !state.DirectTransfer);
+        int tonePeriod = state.Periods[C.ToneChannels - 1];
+        int noisePeriod = (state.Noise & C.NoiseRateMask) == C.NoiseToneRate
+            ? C.ToneNoisePeriodMultiplier * (tonePeriod == 0 ? C.ZeroPeriod : tonePeriod)
+            : 1 << (C.FixedNoisePeriodShift + (state.Noise & C.NoiseRateMask));
+        if (state.NoisePeriod != noisePeriod)
+            throw new ArgumentException(nameof(state));
+        if (state.WaitingForWrite && (!state.ChipSelected || state.WriteEnabled
+            || state.DirectTransfer || state.TransferClocks != 0))
+            throw new ArgumentException(nameof(state));
+        bool target = (!state.WaitingForWrite && state.TransferClocks == 0) || (!state.ChipSelected && !state.DirectTransfer);
         int output = (state.Levels[0] ? state.Amplitudes[0] : 0)
             + (state.Levels[1] ? state.Amplitudes[1] : 0)
             + (state.Levels[2] ? state.Amplitudes[2] : 0)
@@ -69,6 +79,7 @@ public sealed partial class Sn76489
         _noisePeriod = state.NoisePeriod;
         _shift = state.Shift;
         _transferClocks = state.TransferClocks;
+        _waitingForWrite = state.WaitingForWrite;
         _busData = state.BusData;
         _chipSelected = state.ChipSelected;
         _writeEnabled = state.WriteEnabled;

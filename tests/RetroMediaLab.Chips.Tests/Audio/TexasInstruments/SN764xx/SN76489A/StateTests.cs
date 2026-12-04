@@ -1,8 +1,8 @@
 using System.Text.Json;
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Contracts;
-using SoundChip = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services.Sn76489;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Contracts;
+using SoundChip = RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services.Sn76489A;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
 
 public sealed class StateTests
 {
@@ -25,7 +25,7 @@ public sealed class StateTests
             chip.Write((byte)(0xe0 | noise));
             chip.SetBus(0x92, true, true);
             for (var clock = 0; clock < instant; clock++) Advance(chip, clock, groupedClocks);
-            var snapshot = JsonSerializer.Deserialize<Sn76489State>(Serialize(chip))!;
+            var snapshot = JsonSerializer.Deserialize<Sn76489AState>(Serialize(chip))!;
             var restoredTrace = new List<int>();
             var restored = new SoundChip { OutputChanged = restoredTrace.Add };
             restoredTrace.Clear();
@@ -61,6 +61,40 @@ public sealed class StateTests
         Assert.Equal(expected, Serialize(chip));
         Assert.Throws<ArgumentException>(() => chip.RestoreState(state with { FormatVersion = -1 }));
         Assert.Equal(expected, Serialize(chip));
+    }
+
+    [Fact]
+    public void ImpossibleAttenuationAndDerivedNoisePeriodAreRejectedWithoutMutation()
+    {
+        var chip = new SoundChip();
+        var state = chip.CaptureState();
+        var expected = Serialize(chip);
+        var invalidAmplitudes = (int[])state.Amplitudes.Clone();
+        invalidAmplitudes[0] = 789;
+        Assert.Throws<ArgumentException>(() => chip.RestoreState(state with { Amplitudes = invalidAmplitudes }));
+        Assert.Equal(expected, Serialize(chip));
+        Assert.Throws<ArgumentException>(() => chip.RestoreState(state with { NoisePeriod = state.NoisePeriod + 1 }));
+        Assert.Equal(expected, Serialize(chip));
+        Assert.Throws<ArgumentException>(() => chip.RestoreState(state with { WaitingForWrite = true }));
+        Assert.Equal(expected, Serialize(chip));
+    }
+
+    [Fact]
+    public void SelectionWaitingForWriteSurvivesRestoreWithoutCompletingEarly()
+    {
+        var chip = new SoundChip();
+        chip.SetBus(0x9f, true, false);
+        chip.AdvanceClocks(97);
+        var restored = new SoundChip();
+        restored.RestoreState(chip.CaptureState());
+        restored.AdvanceClocks(200);
+        Assert.False(restored.Ready);
+        Assert.True(restored.CaptureState().WaitingForWrite);
+        restored.SetBus(0x9f, true, true);
+        restored.AdvanceClocks(31);
+        Assert.False(restored.Ready);
+        restored.Tick();
+        Assert.True(restored.Ready);
     }
 
     private static byte[] Serialize(SoundChip chip) => JsonSerializer.SerializeToUtf8Bytes(chip.CaptureState());

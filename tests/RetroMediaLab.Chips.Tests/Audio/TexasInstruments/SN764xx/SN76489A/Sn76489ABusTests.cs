@@ -1,14 +1,14 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
-using static RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489.Sn76489ToneTests;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
+using static RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A.Sn76489AToneTests;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
 
-public sealed class Sn76489BusTests
+public sealed class Sn76489ABusTests
 {
     [Fact]
     public void ReadyCountsThirtyTwoInputClocksForEveryByteIndependentlyOfAudioPhase()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Assert.True(chip.Ready);
         for (var value = 0; value <= byte.MaxValue; value++)
         {
@@ -31,8 +31,8 @@ public sealed class Sn76489BusTests
     [InlineData(true, false)]
     public void InactiveChipSelectOrWriteEnableDoesNotLoadTheRegisters(bool selected, bool enabled)
     {
-        var chip = new Sn76489();
-        var reference = new Sn76489();
+        var chip = new Sn76489A();
+        var reference = new Sn76489A();
         for (var value = 0; value <= byte.MaxValue; value++)
         {
             chip.SetBus((byte)value, selected, enabled);
@@ -48,7 +48,7 @@ public sealed class Sn76489BusTests
     [Fact]
     public void HeldEnableResamplesDataWithoutAnotherWriteEnableEdge()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         Tone(chip, 0, 1023);
         Clock(chip, 16);
@@ -63,15 +63,20 @@ public sealed class Sn76489BusTests
     }
 
     [Fact]
-    public void ChipSelectAssertsReadyEvenWithoutAWriteAndOnlyInputClocksReleaseIt()
+    public void ChipSelectAssertsReadyButTransferClocksStartAtWriteEnable()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         chip.SetBus(0x9f, true, false);
         Assert.False(chip.Ready);
-        Clock(chip, 31);
+        Clock(chip, 96);
         Assert.False(chip.Ready);
         chip.SetBus(0x9f, true, false);
         Assert.False(chip.Ready); // no new CE edge: no restart.
+        chip.Tick();
+        Assert.False(chip.Ready);
+        chip.SetBus(0x9f, true, true);
+        Clock(chip, 31);
+        Assert.False(chip.Ready);
         chip.Tick();
         Assert.True(chip.Ready);
         chip.SetBus(0x9f, false, false);
@@ -84,7 +89,7 @@ public sealed class Sn76489BusTests
     [Fact]
     public void HeldNoiseCommandKeepsTheShiftRegisterResetUntilDataChanges()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         chip.Write(0xf0);
         chip.SetBus(0xe4, true, true);
@@ -107,7 +112,7 @@ public sealed class Sn76489BusTests
     [Fact]
     public void AWriteWhileBusyRestartsTheTransferWithoutQueueingOrStallingAudio()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         Tone(chip, 0, 1);
         chip.Write(0x90);
@@ -126,7 +131,7 @@ public sealed class Sn76489BusTests
     [Fact]
     public void ResetRestoresEveryGeneratorAndReadinessDuringATransfer()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         foreach (var value in new byte[] { 0x8e, 0x3f, 0x94, 0xa1, 0x12, 0xb7, 0xcd, 0x21, 0xd8, 0xe7, 0xf1 })
         {
             chip.Write(value);
@@ -136,7 +141,7 @@ public sealed class Sn76489BusTests
         chip.SetBus(0xe4, true, true);
         Assert.False(chip.Ready);
         chip.Reset();
-        var fresh = new Sn76489();
+        var fresh = new Sn76489A();
         Assert.True(chip.Ready);
         Assert.Equal(0, chip.Output);
         // Volumes return to zero dB, not silence. Full-state reset must reproduce power-on waveform.
@@ -153,7 +158,7 @@ public sealed class Sn76489BusTests
     {
         for (var phase = 0; phase < 16; phase++)
         {
-            var chip = new Sn76489();
+            var chip = new Sn76489A();
             Mute(chip);
             Tone(chip, 0, 1023);
             Clock(chip, 16 + phase);

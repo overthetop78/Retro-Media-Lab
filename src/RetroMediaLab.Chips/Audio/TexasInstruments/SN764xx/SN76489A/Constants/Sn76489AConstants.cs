@@ -1,8 +1,8 @@
-namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Constants;
+namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Constants;
 
-public static class Sn76489Constants
+public static class Sn76489AConstants
 {
-    public const int StateFormatVersion = 2;
+    public const int StateFormatVersion = 3;
     public const int TypicalReadyAssertNanoseconds = 90;
     public const int MaximumReadyAssertNanoseconds = 150;
     public const int ToneChannels = 3;

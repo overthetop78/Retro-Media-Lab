@@ -1,9 +1,9 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
-using static RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489.Sn76489ToneTests;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
+using static RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A.Sn76489AToneTests;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
 
-public sealed class Sn76489NoiseTests
+public sealed class Sn76489ANoiseTests
 {
     [Theory]
     [InlineData(0)]
@@ -16,7 +16,7 @@ public sealed class Sn76489NoiseTests
     [InlineData(7)]
     public void AllNoiseModesFollowThe15StageGeneratorAndTwoOutputStages(int mode)
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         Tone(chip, 2, 5);
         chip.Write((byte)(0xe0 | mode));
@@ -43,7 +43,7 @@ public sealed class Sn76489NoiseTests
     [InlineData(true, 32767)]
     public void ACompleteNoiseCycleHasTheMeasuredPeriodAndNoShorterRepetition(bool white, int period)
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         Tone(chip, 2, 1);
         chip.Write(white ? (byte)0xe7 : (byte)0xe3);
@@ -69,7 +69,7 @@ public sealed class Sn76489NoiseTests
     [Fact]
     public void NoiseControlContinuationResetsTheGeneratorButNotItsCountdown()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         chip.Write(0xe0);
         chip.Write(0xf0);
@@ -85,8 +85,8 @@ public sealed class Sn76489NoiseTests
         chip.Tick();
         Assert.True(chip.Output > 0);
 
-        var latched = new Sn76489();
-        var continued = new Sn76489();
+        var latched = new Sn76489A();
+        var continued = new Sn76489A();
         Mute(latched);
         Mute(continued);
         for (var mode = 0; mode < 8; mode++)
@@ -111,7 +111,7 @@ public sealed class Sn76489NoiseTests
     [InlineData(1023)]
     public void ToneThreeNoiseRateUsesTheUpdatedTonePeriodIncludingZero(int divisor)
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         Tone(chip, 2, 1);
         chip.Write(0xe3);

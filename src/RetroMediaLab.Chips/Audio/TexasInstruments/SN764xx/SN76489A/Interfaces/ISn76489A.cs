@@ -1,12 +1,12 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Contracts;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Contracts;
 using RetroMediaLab.Chips.Logic.Common.Contracts;
 
-namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Interfaces;
-/// <summary>Contrat matériel du composant Sn76489 ; aucune ressource hôte n'est possédée par ce contrat.</summary>
-public interface ISn76489
+namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Interfaces;
+/// <summary>Contrat matériel du composant Sn76489A ; aucune ressource hôte n'est possédée par ce contrat.</summary>
+public interface ISn76489A
 {
-    Sn76489State CaptureState();
-    void RestoreState(Sn76489State state);
+    Sn76489AState CaptureState();
+    void RestoreState(Sn76489AState state);
     /// <summary>Somme mono instantanée, avant le couplage analogique de la carte.</summary>
     int Output { get; }
     /// <summary>Changement de niveau uniquement ; le récepteur conserve sa dernière entrée.</summary>

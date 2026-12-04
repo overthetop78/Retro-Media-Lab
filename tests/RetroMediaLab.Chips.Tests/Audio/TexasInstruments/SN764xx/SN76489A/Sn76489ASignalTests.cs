@@ -1,15 +1,15 @@
 using System.Text.Json;
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Contracts;
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Contracts;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
 
-public sealed class Sn76489SignalTests
+public sealed class Sn76489ASignalTests
 {
     [Fact]
     public void ReadyDelayCancellationAndClockedCompletionKeepTheirDates()
     {
-        var chip = new Sn76489(150);
+        var chip = new Sn76489A(150);
         var edges = new List<(long Time, long Clocks, bool Ready)>();
         var deadlines = new List<long?>();
         chip.ReadyChanged = ready =>
@@ -55,11 +55,11 @@ public sealed class Sn76489SignalTests
     [Fact]
     public void PendingReadyAndClockPhaseRestoreWithoutNotificationsOrPartialMutation()
     {
-        var original = new Sn76489(150);
-        var restored = new Sn76489(150);
+        var original = new Sn76489A(150);
+        var restored = new Sn76489A(150);
         original.SetBus(100, 0x85, true, true);
         original.ReceiveClock(150, true);
-        var state = JsonSerializer.Deserialize<Sn76489State>(Snapshot(original))!;
+        var state = JsonSerializer.Deserialize<Sn76489AState>(Snapshot(original))!;
         var expected = new List<(long, bool)>();
         var actual = new List<(long, bool)>();
         original.ReadyChanged = ready => expected.Add((original.TimeNanoseconds, ready));
@@ -81,7 +81,7 @@ public sealed class Sn76489SignalTests
                 Assert.Throws<ArgumentException>(() => restored.RestoreState(invalid));
                 Assert.Equal(Snapshot(original), Snapshot(restored));
             }
-            Assert.Throws<ArgumentException>(() => new Sn76489().RestoreState(state));
+            Assert.Throws<ArgumentException>(() => new Sn76489A().RestoreState(state));
             for (int clock = 1; clock < 160; clock++)
             {
                 long time = 150 + clock * 280;
@@ -99,7 +99,7 @@ public sealed class Sn76489SignalTests
     [Fact]
     public void ReadyFeedbackCanReleaseAndRearmAtTheSameDate()
     {
-        var chip = new Sn76489(150);
+        var chip = new Sn76489A(150);
         var trace = new List<(long, bool)>();
         chip.ReadyChanged = ready =>
         {
@@ -124,8 +124,8 @@ public sealed class Sn76489SignalTests
     [Fact]
     public void GroupedClocksPublishAudioAndReadyFromTheSameResolvedState()
     {
-        var scalar = new Sn76489();
-        var grouped = new Sn76489();
+        var scalar = new Sn76489A();
+        var grouped = new Sn76489A();
         var expected = new List<(long, int, bool)>();
         var actual = new List<(long, int, bool)>();
         scalar.OutputChanged = _ => expected.Add((scalar.InputClockCount, scalar.Output, scalar.Ready));
@@ -153,5 +153,5 @@ public sealed class Sn76489SignalTests
         }
     }
 
-    private static byte[] Snapshot(Sn76489 chip) => JsonSerializer.SerializeToUtf8Bytes(chip.CaptureState());
+    private static byte[] Snapshot(Sn76489A chip) => JsonSerializer.SerializeToUtf8Bytes(chip.CaptureState());
 }

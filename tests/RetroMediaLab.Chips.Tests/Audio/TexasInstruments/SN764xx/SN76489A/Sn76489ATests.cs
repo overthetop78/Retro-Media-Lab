@@ -1,14 +1,14 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
-public sealed class Sn76489Tests
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
+public sealed class Sn76489ATests
 {
     [Fact]
     public void ChipUsesThreeIndependentTonesAndTwoDecibelAttenuation()
     {
         for (var channel = 0; channel < 3; channel++)
         {
-            var chip = new Sn76489();
+            var chip = new Sn76489A();
             Mute(chip.Write);
             chip.Write((byte)(0x80 | channel << 5 | 10));
             chip.Write(0);
@@ -29,7 +29,7 @@ public sealed class Sn76489Tests
     {
         int[] Sequence(byte mode)
         {
-            var chip = new Sn76489();
+            var chip = new Sn76489A();
             Mute(chip.Write);
             chip.Write(mode);
             chip.Write(0xf0);

@@ -1,8 +1,8 @@
-using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
-namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489;
+namespace RetroMediaLab.Chips.Tests.Audio.TexasInstruments.SN764xx.SN76489A;
 
-public sealed class Sn76489ToneTests
+public sealed class Sn76489AToneTests
 {
     [Theory]
     [InlineData(0)]
@@ -12,7 +12,7 @@ public sealed class Sn76489ToneTests
     {
         for (var divisor = 0; divisor < 1024; divisor++)
         {
-            var chip = new Sn76489();
+            var chip = new Sn76489A();
             Mute(chip);
             Tone(chip, channel, divisor);
             chip.Write((byte)(0x90 | channel << 5));
@@ -39,7 +39,7 @@ public sealed class Sn76489ToneTests
     [InlineData(2)]
     public void PeriodWritesPreserveCurrentCountdownAndTheOtherPeriodBits(int channel)
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         Mute(chip);
         Tone(chip, channel, 0x123);
         chip.Write((byte)(0x90 | channel << 5));
@@ -62,7 +62,7 @@ public sealed class Sn76489ToneTests
     [Fact]
     public void HighPartCanBeWrittenImmediatelyAfterResetWithoutSelectingARegister()
     {
-        var chip = new Sn76489();
+        var chip = new Sn76489A();
         // Power-on selects tone 0. Writing the high six bits must not select another register.
         chip.Write(0x41);
         chip.Write(0xbf);
@@ -77,8 +77,8 @@ public sealed class Sn76489ToneTests
     [Fact]
     public void MutingDoesNotStopOscillatorsOrTheirDivider()
     {
-        var muted = new Sn76489();
-        var audible = new Sn76489();
+        var muted = new Sn76489A();
+        var audible = new Sn76489A();
         Mute(muted);
         Mute(audible);
         for (var channel = 0; channel < 3; channel++)
@@ -99,7 +99,7 @@ public sealed class Sn76489ToneTests
         }
     }
 
-    internal static void Mute(Sn76489 chip)
+    internal static void Mute(Sn76489A chip)
     {
         chip.Write(0x9f);
         chip.Write(0xbf);
@@ -107,13 +107,13 @@ public sealed class Sn76489ToneTests
         chip.Write(0xff);
     }
 
-    internal static void Tone(Sn76489 chip, int channel, int divisor)
+    internal static void Tone(Sn76489A chip, int channel, int divisor)
     {
         chip.Write((byte)(0x80 | channel << 5 | (divisor & 15)));
         chip.Write((byte)(divisor >> 4));
     }
 
-    internal static void Clock(Sn76489 chip, int count)
+    internal static void Clock(Sn76489A chip, int count)
     {
         for (var clock = 0; clock < count; clock++) chip.Tick();
     }

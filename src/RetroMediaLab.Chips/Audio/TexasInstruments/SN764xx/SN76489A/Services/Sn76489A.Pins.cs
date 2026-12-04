@@ -1,9 +1,14 @@
-namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489.Services;
+namespace RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
 
-public sealed partial class Sn76489
+public sealed partial class Sn76489A
 {
+    /// <summary>État relâché de READY (collecteur ouvert) ; false représente le niveau bas.</summary>
+    public bool Ready => _readyOutput;
+
+
     private readonly int _readyAssertDelay;
     private bool _readyOutput, _directTransfer, _clockHigh, _publishing;
+    private bool _waitingForWrite;
     private bool _publishedReadyOutput;
     private long _inputClockCount;
     private long? _readyDue, _announcedReadyDue;
@@ -13,7 +18,7 @@ public sealed partial class Sn76489
     public long InputClockCount => _inputClockCount;
     public long TimeNanoseconds { get; private set; }
     public long? NextEventNanoseconds => NextReadyEvent;
-    private bool ReadyTarget => _transferClocks == 0 || (!_chipSelected && !_directTransfer);
+    private bool ReadyTarget => (!_waitingForWrite && _transferClocks == 0) || (!_chipSelected && !_directTransfer);
 
     public void SetBus(long timeNanoseconds, byte value, bool chipSelected, bool writeEnabled)
     {
