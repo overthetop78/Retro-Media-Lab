@@ -4,7 +4,14 @@ public sealed partial class Pwm32X
 {
     private int Period => Math.Max(1, (_cycle - 1) & 4095);
     /// <summary>Next PWM edge in thirds of a master clock, relative to the frame; MaxValue when stopped.</summary>
-    public long NextEventTime => _cycle == 1 || (_control & 15) == 0 ? long.MaxValue : _nextTick;
+    public long NextEventTime
+    {
+        get
+        {
+            if (_cycle == 1 || (_control & 15) == 0) return long.MaxValue;
+            return _nextTick;
+        }
+    }
 
     public void Update(uint tick) => UpdateAtMasterClockThirds((long)tick * 3);
 
@@ -14,14 +21,15 @@ public sealed partial class Pwm32X
         ArgumentOutOfRangeException.ThrowIfNegative(time);
         if (time > uint.MaxValue * 3L + 2) throw new ArgumentOutOfRangeException(nameof(time));
         uint tick = (uint)(time / 3);
-        if (_updating || tick < _tick) return;
+        if (_updating || time < _lastTime) return;
         _updating = true;
         try
         {
             _tick = tick;
+            _lastTime = time;
             if (_cycle == 1 || (_control & 15) == 0)
             {
-                _nextTick = (long)tick * 3 + Period * 7;
+                _nextTick = time + Period * 7;
                 return;
             }
             while (_nextTick <= time)
@@ -60,5 +68,6 @@ public sealed partial class Pwm32X
         Update(clocks);
         _nextTick -= clocks * 3L;
         _tick = 0;
+        _lastTime = 0;
     }
 }

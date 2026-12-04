@@ -38,7 +38,7 @@ internal sealed partial class Mega32X
                 int physicalLine = (int)((next / 3420 + (ulong)Video.Height) % (ulong)lines);
                 bool blank = physicalLine >= Video.Height;
                 ushort oldVideoStatus = Video.ReadRegister(10);
-                Video.Advance((int)((next - _lastMaster) * 3 / 7)); Video.SetBlank(lineClocks >= 2560, blank);
+                Video.Advance((int)(next * 3 / 7 - _lastMaster * 3 / 7)); Video.SetBlank(lineClocks >= 2560, blank);
                 if (oldVideoStatus != Video.ReadRegister(10)) WakeVideoPolling();
                 if (physicalLine != _lastPhysicalLine)
                 {

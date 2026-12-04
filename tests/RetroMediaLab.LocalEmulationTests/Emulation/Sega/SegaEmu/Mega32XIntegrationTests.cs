@@ -8,6 +8,92 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
 public sealed class Mega32XIntegrationTests
 {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void CpuPollingInADelaySlotCompletesTheBranchAndDmaWritesWakeIt(bool compiled, bool native)
+    {
+        SegaBoard? board = null;
+        try
+        {
+            board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
+            Assert.True(board.Load("synthetic.32x", Program()));
+            var adapter = board.Adapter32X!;
+            adapter.Write68k16(0xa15100, 3);
+            var core = adapter.Master.Cpu;
+            core.UseCompiledBlocks = compiled;
+            core.UseX64RegisterBlocks = native;
+            short[] pcm = new short[4096];
+            board.RunFrame(pcm);
+            adapter.Master.Write16(0x06000204, 0xaffe); // BRA $
+            adapter.Master.Write16(0x06000206, 0x6101); // MOV.W @R0,R1 in the delay slot
+            adapter.Master.Write16(0x06000300, 0x1234);
+            core.R[0] = 0x06000300;
+            core.ProgramCounter = 0x06000204;
+            adapter.Master.Execute(200);
+            var polling = (bool[])adapter.GetType().GetField("_polling", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(adapter)!;
+            Assert.True(polling[0]);
+            Assert.Equal(0x1234u, core.R[1]);
+            Assert.Equal(0x06000204u, core.ProgramCounter);
+            byte[] context = new byte[RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<RetroMediaLab.Chips.Controllers.Hitachi.SH7095.Sh7095.CpuBus>.ContextSize];
+            core.SaveContext(context);
+            Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(100)));
+            adapter.Master.Write16(0x06000400, 0x5678);
+            Assert.True(polling[0]); // Source setup is outside the watched polling window.
+            adapter.Master.Write32(0xffffff80, 0x06000400);
+            adapter.Master.Write32(0xffffff84, 0x06000300);
+            adapter.Master.Write32(0xffffff88, 1);
+            adapter.Master.Write32(0xffffff8c, 0x601); // Word, auto request, fixed addresses.
+            adapter.Master.Write32(0xffffffb0, 1);
+            adapter.Master.AdvanceCycles(2);
+            Assert.Equal(0u, adapter.Master.Read32(0xffffff88));
+            Assert.False(polling[0]);
+            adapter.Master.Execute(20);
+            Assert.Equal(0x5678u, core.R[1]);
+        }
+        finally { board?.Dispose(); }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RepeatedPwmDmaReadsCannotSuspendTheSh2AsAPollingLoop(bool compiled, bool native)
+    {
+        SegaBoard? board = null;
+        try
+        {
+            board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
+            Assert.True(board.Load("synthetic.32x", Program()));
+            var adapter = board.Adapter32X!;
+            adapter.Write68k16(0xa15100, 3);
+            adapter.Master.Cpu.UseCompiledBlocks = adapter.Slave.Cpu.UseCompiledBlocks = compiled;
+            adapter.Master.Cpu.UseX64RegisterBlocks = adapter.Slave.Cpu.UseX64RegisterBlocks = native;
+            adapter.Master.Write16(0x20004030, 0x385);
+            adapter.Master.Write16(0x20004032, 1001);
+            short[] pcm = new short[4096];
+            for (int warm = 0; warm < 2; warm++) board.RunFrame(pcm);
+            var polling = (bool[])adapter.GetType().GetField("_polling", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(adapter)!;
+            var count = (int[])adapter.GetType().GetField("_pollCount", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(adapter)!;
+            var pc = (uint[])adapter.GetType().GetField("_pollPc", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(adapter)!;
+            uint[] previousPc = (uint[])pc.Clone();
+            adapter.Master.Write16(0x06000300, 500);
+            adapter.Master.Write32(0xffffff90, 0x06000300);
+            adapter.Master.Write32(0xffffff94, 0x20004038);
+            adapter.Master.Write32(0xffffff98, 1000);
+            adapter.Master.Write32(0xffffff9c, 0x401);
+            adapter.Master.Write32(0xffffffb0, 1);
+            board.RunFrame(pcm);
+            Assert.Equal(0u, adapter.Master.Read32(0xffffff98));
+            Assert.All(polling, value => Assert.False(value));
+            Assert.All(count, value => Assert.Equal(0, value));
+            Assert.Equal(previousPc, pc);
+            Assert.Contains(adapter.Master.Cpu.ProgramCounter, new uint[] { 0x06000204, 0x06000206 });
+        }
+        finally { board?.Dispose(); }
+    }
+
     [Fact]
     public void CartridgeReadsKeepBytesWordsLongsMirrorsAndFetchWaits()
     {
@@ -86,30 +172,64 @@ public sealed class Mega32XIntegrationTests
             byte[] pwmState = new byte[RetroMediaLab.Chips.Audio.Sega.PWM32X.Pwm32X.ContextSize];
             adapter.Pwm.SaveContext(pwmState);
             uint now = BinaryPrimitives.ReadUInt32LittleEndian(pwmState.AsSpan(72));
-            adapter.Master.Write16(0x06000300, 100);
-            adapter.Master.Write16(0x06000302, 200);
-            adapter.Master.Write16(0x06000304, 300);
+            for (uint word = 0; word < 10; word++) adapter.Master.Write16(0x06000300 + word * 2, (ushort)((word + 1) * 100));
             adapter.Master.Write32(0xffffff90, 0x06000300);
             adapter.Master.Write32(0xffffff94, 0x20004038);
-            adapter.Master.Write32(0xffffff98, 3);
+            adapter.Master.Write32(0xffffff98, 8);
             adapter.Master.Write32(0xffffff9c, 0x1401); // increment source, word, external request
             adapter.Master.Write32(0xffffffb0, 1);
-            adapter.Synchronize(now + 260);
+            adapter.Synchronize(now + 300);
             adapter.Pwm.SaveContext(pwmState);
             Assert.True(adapter.Pwm.InterruptPending, $"cycles={adapter.Master.Cpu.Cycles}/{adapter.Slave.Cpu.Cycles}, next={adapter.Pwm.NextEventTime}, tick={BinaryPrimitives.ReadUInt32LittleEndian(pwmState.AsSpan(72))}, control={adapter.Pwm.Read(0, 0):X}");
             Assert.True(adapter.Master.Dreq[1]);
             Assert.True(adapter.Slave.Dreq[1]);
             Assert.Equal(0u, adapter.Master.Read32(0xffffff98));
-            Assert.Equal(0x8000, adapter.Pwm.Read(8, now + 260) & 0x8000);
-            Assert.Equal(99, BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(52)));
-            Assert.Equal(199, BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(54)));
-            Assert.Equal(299, BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(56)));
+            Assert.Equal(0x8000, adapter.Pwm.Read(8, now + 300) & 0x8000);
+            void CheckFifo(params ushort[] expected)
+            {
+                adapter.Pwm.SaveContext(pwmState);
+                int head = BinaryPrimitives.ReadInt32LittleEndian(pwmState.AsSpan(12));
+                for (int i = 0; i < expected.Length; i++)
+                    Assert.Equal(expected[i], BinaryPrimitives.ReadUInt16LittleEndian(pwmState.AsSpan(52 + (head + i) % 3 * 2)));
+            }
+            CheckFifo(599, 699, 799);
+            adapter.Master.Write32(0xffffff98, 2);
+            adapter.Master.Write32(0xffffff9c, 0x1401);
+            adapter.Synchronize(now + 340);
+            Assert.Equal(0u, adapter.Master.Read32(0xffffff98));
+            CheckFifo(799, 899, 999);
             adapter.Master.Write16(0x2000401c, 0);
             Assert.False(adapter.Pwm.InterruptPending);
             Assert.True(adapter.Master.Dreq[1]);
             adapter.Master.Write16(0x20004030, 0x105);
             Assert.False(adapter.Master.Dreq[1]);
             Assert.False(adapter.Slave.Dreq[1]);
+        }
+        finally { board?.Dispose(); }
+    }
+
+    [Fact]
+    public void VdpFillTimeIsIndependentOfMasterClockSubdivision()
+    {
+        SegaBoard? board = null;
+        try
+        {
+            board = BoardFactory.Create("ThirtyTwoX", MachineIntegrationTests.Resources());
+            Assert.True(board.Load("vdp.32x", Program()));
+            var adapter = board.Adapter32X!;
+            byte[] state = new byte[RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.ThirtyTwoX.Hardware.Mega32X.ContextSize];
+            adapter.SaveContext(state);
+            ulong epoch = BinaryPrimitives.ReadUInt64LittleEndian(state.AsSpan(80));
+            ulong start = BinaryPrimitives.ReadUInt64LittleEndian(state.AsSpan(88));
+            uint now = (uint)(start - epoch);
+            adapter.Pwm.Write(0, 0x185, now); adapter.Pwm.Write(2, 2, now);
+            adapter.Video.WriteRegister(4, 0); adapter.Video.WriteRegister(8, 0x1234);
+            for (uint delta = 1; delta <= 28; delta++)
+            {
+                adapter.Synchronize((uint)(start - epoch) + delta);
+                ulong clocks = (start + delta) * 3 / 7 - start * 3 / 7;
+                Assert.Equal(clocks < 10, adapter.Video.Busy);
+            }
         }
         finally { board?.Dispose(); }
     }

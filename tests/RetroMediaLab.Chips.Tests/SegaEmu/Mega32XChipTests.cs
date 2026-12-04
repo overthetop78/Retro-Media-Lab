@@ -8,6 +8,20 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 public sealed class Mega32XChipTests
 {
+    [Fact]
+    public void PwmResetDuringInterruptLeavesTheResetContextIntact()
+    {
+        var chip = new Pwm32X(new BandLimitedBuffer(4096));
+        var reset = new Pwm32X(new BandLimitedBuffer(4096));
+        chip.Write(2, 101, 0);
+        chip.Write(0, 0x105, 0);
+        chip.InterruptChanged = () => { if (chip.InterruptPending) chip.Reset(); };
+        chip.UpdateAtMasterClockThirds(1000000);
+        byte[] expected = new byte[Pwm32X.ContextSize], actual = new byte[expected.Length];
+        reset.SaveContext(expected); chip.SaveContext(actual);
+        Assert.Equal(expected, actual);
+    }
+
     [Theory, InlineData(0), InlineData(1), InlineData(2)]
     public void CacheLookupTracksPurgeTagWritesAndWaySelection(int change)
     {
@@ -320,6 +334,94 @@ public sealed class Mega32XChipTests
         Assert.True(Pwm32X.CanLoadContext(state));
         pwm.LoadContext(state);
         Assert.True(pwm.DmaRequest); // preserve the historical derivation when absent
+    }
+
+    [Fact]
+    public void PwmPartialWritesLatchUntilLowByteAndKeepExactTimeAcrossState()
+    {
+        var pwm = new Pwm32X(new BandLimitedBuffer(4096));
+        pwm.WriteAtMasterClockThirds(0, 0x105, 0, 0xffff);
+        pwm.WriteAtMasterClockThirds(2, 101, 7, 0xffff);
+        Assert.Equal(707, pwm.NextEventTime);
+        pwm.WriteAtMasterClockThirds(4, 0x0a00, 7, 0xff00);
+        Assert.Equal(0x4000, pwm.ReadAtMasterClockThirds(4, 7));
+        byte[] state = new byte[Pwm32X.ContextSize]; pwm.SaveContext(state);
+        Assert.True(Pwm32X.CanLoadContext(state));
+        pwm.Reset(); pwm.LoadContext(state);
+        pwm.WriteAtMasterClockThirds(4, 0x00bc, 7, 0x00ff);
+        Assert.Equal(0, pwm.ReadAtMasterClockThirds(4, 7));
+        pwm.UpdateAtMasterClockThirds(706); Assert.False(pwm.InterruptPending);
+        pwm.UpdateAtMasterClockThirds(707); Assert.True(pwm.InterruptPending);
+        pwm.SaveContext(state);
+        Assert.Equal(0xabb, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(28)));
+    }
+
+    [Fact]
+    public void PwmTimerReloadRequiresAnUpperByteControlWrite()
+    {
+        var pwm = new Pwm32X(new BandLimitedBuffer(4096));
+        pwm.Write(0, 0x205, 0); pwm.Write(2, 101, 0);
+        pwm.UpdateAtMasterClockThirds(700);
+        pwm.WriteAtMasterClockThirds(0, 5, 701, 0xff);
+        pwm.UpdateAtMasterClockThirds(1400); Assert.True(pwm.InterruptPending);
+        pwm.Acknowledge();
+        pwm.UpdateAtMasterClockThirds(2100);
+        pwm.WriteAtMasterClockThirds(0, 0x200, 2101, 0xff00);
+        pwm.UpdateAtMasterClockThirds(2800); Assert.False(pwm.InterruptPending);
+        pwm.UpdateAtMasterClockThirds(3500); Assert.True(pwm.InterruptPending);
+    }
+
+    [Fact]
+    public void PwmUpdateGranularityKeepsPcmIrqDmaDatesAndReentrantWritesIdentical()
+    {
+        (byte[] Hardware, byte[] Audio, short[] Pcm, long[] Events) Run(bool grouped)
+        {
+            var output = new BandLimitedBuffer(4096); output.SetRates(53693175, 44100);
+            var pwm = new Pwm32X(output);
+            var events = new List<long>(); var pcm = new List<short>();
+            int callbacks = 0;
+            pwm.Write(0, 0x585, 0); pwm.Write(2, 71, 0); pwm.Write(8, 40, 0);
+            pwm.InterruptChanged = () =>
+            {
+                if (!pwm.InterruptPending) return;
+                byte[] snapshot = new byte[Pwm32X.ContextSize]; pwm.SaveContext(snapshot);
+                int period = (pwm.Read(2, 0) - 1) & 4095;
+                long edge = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(snapshot.AsSpan(64)) - period * 7L;
+                events.Add(edge); events.Add(pwm.DmaRequest ? 1 : 0);
+                if (++callbacks % 11 == 0) pwm.WriteAtMasterClockThirds(8, (ushort)(callbacks % 67 + 1), edge, 0xffff);
+                if (callbacks % 23 == 0) pwm.WriteAtMasterClockThirds(2, (ushort)(period == 70 ? 83 : 71), edge, 0xffff);
+            };
+            short[] samples = new short[4096];
+            for (int frame = 0; frame < 4; frame++)
+            {
+                long previous = 0;
+                void Advance(long target)
+                {
+                    if (grouped) pwm.UpdateAtMasterClockThirds(target);
+                    else
+                    {
+                        for (long time = previous + 7; time < target; time += 7) pwm.UpdateAtMasterClockThirds(time);
+                        pwm.UpdateAtMasterClockThirds(target);
+                    }
+                    previous = target;
+                }
+                Advance(21001); pwm.WriteAtMasterClockThirds(8, 33, 21001, 0xffff);
+                Advance(90002); pwm.WriteAtMasterClockThirds(0, 0x385, 90002, 0xffff);
+                Advance(300000);
+                pwm.EndFrame(100000); output.EndFrame(100000);
+                int count = output.ReadSamples(samples, output.SamplesAvailable);
+                pcm.AddRange(samples.AsSpan(0, count * 2).ToArray());
+            }
+            byte[] hardware = new byte[Pwm32X.ContextSize]; pwm.SaveContext(hardware);
+            byte[] audio = new byte[output.ContextSize]; output.SaveContext(audio);
+            return (hardware, audio, pcm.ToArray(), events.ToArray());
+        }
+        var fine = Run(false); var grouped = Run(true);
+        Assert.Equal(fine.Hardware, grouped.Hardware);
+        Assert.Equal(fine.Audio, grouped.Audio);
+        Assert.Equal(fine.Pcm, grouped.Pcm);
+        Assert.Equal(fine.Events, grouped.Events);
+        Assert.Contains(grouped.Pcm, value => value != 0);
     }
 
 }

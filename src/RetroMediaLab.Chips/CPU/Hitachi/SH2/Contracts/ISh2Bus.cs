@@ -13,6 +13,10 @@ public interface ISh2Bus
     bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
     { memory = default; start = 0; waitStates = 0; return false; }
     uint Read32(uint address);
+    /// <summary>DMA data reads are not CPU polling instructions. Ordinary buses may share their implementation.</summary>
+    byte ReadDma8(uint address) => Read8(address);
+    ushort ReadDma16(uint address) => Read16(address);
+    uint ReadDma32(uint address) => Read32(address);
     void Write8(uint address, byte value);
     void Write16(uint address, ushort value);
     void Write32(uint address, uint value);

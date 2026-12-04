@@ -2,15 +2,15 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.ThirtyTwoX.Har
 
 internal sealed partial class Mega32X
 {
-    private uint Timestamp(int cpu)
+    private long PwmTimestamp(int cpu)
     {
-        if (cpu < 0) return _mainCycles();
-        ulong master = _cpuOriginMaster + _cpus[cpu]!.Cpu.Cycles * 7 / 3;
-        return master >= _epoch ? (uint)(master - _epoch) : 0;
+        if (cpu < 0) return (long)_mainCycles() * 3;
+        long time = checked((long)_cpuOriginMaster * 3 + (long)_cpus[cpu]!.Cpu.Cycles * 7 - (long)_epoch * 3);
+        return Math.Max(0, time);
     }
     private ushort ReadRegisters(int offset, int cpu)
     {
-        if (offset >= 0x30) return Pwm.Read(offset - 0x30, Timestamp(cpu));
+        if (offset >= 0x30) return Pwm.ReadAtMasterClockThirds(offset - 0x30, PwmTimestamp(cpu));
         if (offset >= 0x20) return _communication[(offset >> 1) & 7];
         return offset switch
         {
@@ -35,10 +35,8 @@ internal sealed partial class Mega32X
         ushort Merge(ushort previous) => (ushort)((previous & ~mask) | (value & mask));
         if (offset >= 0x30)
         {
-            uint tick = Timestamp(cpu);
-            ushort previous = offset <= 0x32 ? Pwm.Read(offset - 0x30, tick) : (ushort)0;
             if (offset == 0x30 && cpu < 0) mask &= 0x000f;
-            Pwm.Write(offset - 0x30, Merge(previous), tick);
+            Pwm.WriteAtMasterClockThirds(offset - 0x30, value, PwmTimestamp(cpu), mask);
             UpdateInterrupts();
             return;
         }

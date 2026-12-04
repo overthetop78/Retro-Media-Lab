@@ -578,7 +578,7 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
             for (int i = 0; i < burst; i++)
             {
                 if (((source | destination) & (uint)(size - 1)) != 0) { _io[0x1b3] |= 4; return false; }
-                uint data = size == 1 ? _external.Read8(source & 0x1fffffff) : size == 2 ? _external.Read16(source & 0x1fffffff) : _external.Read32(source & 0x1fffffff);
+                uint data = size == 1 ? _external.ReadDma8(source & 0x1fffffff) : size == 2 ? _external.ReadDma16(source & 0x1fffffff) : _external.ReadDma32(source & 0x1fffffff);
                 if (size == 1) _external.Write8(destination & 0x1fffffff, (byte)data);
                 else if (size == 2) _external.Write16(destination & 0x1fffffff, (ushort)data); else _external.Write32(destination & 0x1fffffff, data);
                 int sm = (int)(control >> 12 & 3), dm = (int)(control >> 14 & 3);

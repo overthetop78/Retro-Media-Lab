@@ -78,13 +78,14 @@ internal sealed partial class Mega32X
         }
         public int MaximumWaitStates => 6;
         public int WaitStates(uint address, bool write) => address switch { >= 0x02000000 and < 0x04000000 => 6, >= 0x04000000 and < 0x06000000 => write ? 0 : 4, >= 0x06000000 and < 0x06040000 => write ? 0 : 2, _ => 0 };
-        public byte Read8(uint address)
+        public byte Read8(uint address) => Read8Core(address, true);
+        private byte Read8Core(uint address, bool poll)
         {
             if (address < 0x4000) { var rom = cpu == 0 ? owner._masterRom : owner._slaveRom; return rom[address % (uint)rom.Length]; }
             if (address is >= 0x02000000 and < 0x04000000) return owner._rom(address & 0x3fffff);
             if (address is >= 0x04000000 and < 0x06000000) return owner.Video.Sh2Access ? owner.Video.ReadFrame8(address) : (byte)0xff;
             if (address is >= 0x06000000 and < 0x06040000) return owner._sdram[address & 0x3ffff];
-            return (byte)(Read16(address & ~1u) >> ((1 - (int)(address & 1)) * 8));
+            return (byte)(Read16Core(address & ~1u, poll) >> ((1 - (int)(address & 1)) * 8));
         }
         public ushort Fetch16(uint address) => Read16Core(address, false);
         public bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
@@ -107,6 +108,9 @@ internal sealed partial class Mega32X
             return (uint)Read16Core(address, false) << 16 | Read16Core(address + 2, false);
         }
         public ushort Read16(uint address) => Read16Core(address, true);
+        public byte ReadDma8(uint address) => Read8Core(address, false);
+        public ushort ReadDma16(uint address) => Read16Core(address, false);
+        public uint ReadDma32(uint address) => Read32Core(address, false);
         private ushort Read16Core(uint address, bool poll)
         {
             if (address < 0x4000) { var rom = cpu == 0 ? owner._masterRom : owner._slaveRom; return BinaryPrimitives.ReadUInt16BigEndian(rom.AsSpan((int)(address % (uint)rom.Length & ~1u), 2)); }
@@ -130,15 +134,16 @@ internal sealed partial class Mega32X
             if (address is >= 0x4000 and < 0x02000000 || address >= 0x06040000) return 0;
             return (ushort)((Read8(address) << 8) | Read8(address + 1));
         }
-        public uint Read32(uint address)
+        public uint Read32(uint address) => Read32Core(address, true);
+        private uint Read32Core(uint address, bool poll)
         {
             if (address is >= 0x06000000 and < 0x06040000)
             {
                 uint value = BinaryPrimitives.ReadUInt32BigEndian(owner._sdram.AsSpan((int)(address & 0x3fffc), 4));
-                return owner.PollRead(cpu, address, value, 7);
+                return poll ? owner.PollRead(cpu, address, value, 7) : value;
             }
             uint result = (uint)Read16Core(address, false) << 16 | Read16Core(address + 2, false);
-            return address is >= 0x4020 and <= 0x402b ? owner.PollRead(cpu, address, result, 9) : result;
+            return poll && address is >= 0x4020 and <= 0x402b ? owner.PollRead(cpu, address, result, 9) : result;
         }
         public void Write8(uint address, byte value)
         {
