@@ -56,7 +56,37 @@ public sealed class AudioPresentationProfileTests
         Assert.True(second.HasActiveEqualizer);
     }
 
-    private sealed class MemoryFiles : IAudioProfileFiles
+    [Fact]
+    public void ProfileKeepsAmplificationAndClampsOnlyOutsideZeroToTwoHundred()
+    {
+        Assert.Equal(new AudioPresentationProfile(true, 200, 180, 0),
+            new AudioPresentationProfile(true, 250, 180, -10).Normalize());
+        var model = new AudioPresentationOptionsModel(new(), _ => { });
+        model.LowGain = 180;
+        model.MidGain = 300;
+        Assert.Equal(180, model.LowGain);
+        Assert.Equal(200, model.MidGain);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExplicitDisabledProfileNeverFallsBackToModuleEq(bool mono)
+    {
+        using var output = new PresentedAudioOutput(new AudioEqualizerTests.Output(), true);
+        output.Configure(new AudioPresentationProfile().ToSettings());
+        short[] samples = [30000, -10000, 7000, 17000];
+        var actual = output.ProcessSamples(samples, 44100, EmulationAudioChannelLayout.Stereo,
+            new(0, 0, 0, MixStereoToMono: mono)).ToArray();
+        Assert.Equal(mono ? new short[] { 10000, 10000, 12000, 12000 } : samples, actual);
+        Assert.False(output.HasActiveEqualizer);
+        // No explicit owner profile: preserve the historical module-controlled path.
+        using var legacy = new PresentedAudioOutput(new AudioEqualizerTests.Output(), true);
+        Assert.Equal(new short[samples.Length], legacy.ProcessSamples(samples, 44100,
+            EmulationAudioChannelLayout.Stereo, new(0, 0, 0)).ToArray());
+    }
+
+    internal sealed class MemoryFiles : IAudioProfileFiles
     {
         private readonly Dictionary<string, string> _files = [];
         public bool Exists(string path) => _files.ContainsKey(path);

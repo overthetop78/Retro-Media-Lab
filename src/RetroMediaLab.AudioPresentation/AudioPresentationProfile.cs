@@ -8,10 +8,10 @@ public sealed record AudioPresentationProfile(bool EqualizerEnabled = false, int
 {
     public AudioPresentationProfile Normalize() => this with
     {
-        LowGain = Math.Clamp(LowGain, 0, 100),
-        MidGain = Math.Clamp(MidGain, 0, 100),
-        HighGain = Math.Clamp(HighGain, 0, 100)
+        LowGain = Math.Clamp(LowGain, 0, 200),
+        MidGain = Math.Clamp(MidGain, 0, 200),
+        HighGain = Math.Clamp(HighGain, 0, 200)
     };
     public AudioPresentationSettings ToSettings() => new(EqualizerEnabled
-        ? new AudioEqualizerSettings(LowGain, MidGain, HighGain) : null);
+        ? new AudioEqualizerSettings(LowGain, MidGain, HighGain) : null) { UseModuleEqualizer = false };
 }

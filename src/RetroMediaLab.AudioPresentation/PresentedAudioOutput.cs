@@ -23,6 +23,7 @@ public sealed class PresentedAudioOutput(IAudioOutput output, bool ownsOutput = 
     private AudioPresentationSettings _settings = new();
     private EmulationAudioChannelLayout _layout;
     private bool _disposed;
+    private short[] _monoBuffer = [];
 
     public bool HasActiveEqualizer => CurrentSettings.Equalizer is not null;
     public void Configure(AudioPresentationSettings settings)
@@ -51,10 +52,20 @@ public sealed class PresentedAudioOutput(IAudioOutput output, bool ownsOutput = 
         if (_layout != channelLayout) { _equalizer.Reset(); _layout = channelLayout; }
         // Les réglages de l'hôte priment sur les gains historiques du module.
         // Le mono déjà demandé par la machine reste appliqué après écrêtage.
-        var selected = CurrentSettings.Equalizer;
+        var settings = CurrentSettings;
+        var selected = settings.Equalizer ?? (settings.UseModuleEqualizer ? equalizer : null);
         if (selected is not null && equalizer?.MixStereoToMono == true && !selected.MixStereoToMono)
             selected = selected with { MixStereoToMono = true };
-        _equalizer.Configure(selected ?? equalizer);
+        _equalizer.Configure(selected);
+        if (selected is null && equalizer?.MixStereoToMono == true)
+        {
+            if (channelLayout != EmulationAudioChannelLayout.Stereo || samples.Length % 2 != 0)
+                throw new ArgumentException("Stereo frames are required for mono mixing.", nameof(channelLayout));
+            if (_monoBuffer.Length < samples.Length) _monoBuffer = GC.AllocateUninitializedArray<short>(samples.Length);
+            for (int i = 0; i < samples.Length; i += 2)
+                _monoBuffer[i] = _monoBuffer[i + 1] = (short)((samples[i] + samples[i + 1]) / 2);
+            return _monoBuffer.AsSpan(0, samples.Length);
+        }
         return _equalizer.Process(samples, sampleRate, BitOperations.PopCount((uint)channelLayout));
     }
 

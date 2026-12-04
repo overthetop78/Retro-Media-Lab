@@ -58,3 +58,32 @@ Les tests de l’ancien raccordement global ne constituent pas une validation de
 ce résultat et ont été supprimés. Le build initial interrompu après son rejet
 n’est pas compté comme réussi. Nouveau build Debug complet réussi (code de sortie 0), exécutable et 24 modules vérifiés :
 `artifacts/audio-reserves-per-machine-debug-build.log`.
+
+## Réserves après 4c01f60
+
+- [x] A. Étendre l’amplification sans changer l’algorithme.
+  - [x] Modifier AudioPresentationProfile.cs, AudioPresentationOptionsModel.cs et OptionsAudioSection.xaml : bornes 0–200, neutre 100.
+- [x] B. Vérifier la duplication existante.
+  - [x] Inscrire ici le chemin réel de duplication ou son absence ; ne pas créer une fonctionnalité de duplication non demandée.
+- [x] C. Rendre la désactivation explicite compatible avec les anciens hôtes.
+  - [x] Modifier Audio.Contracts/Contracts/AudioPresentationSettings.cs et AudioPresentationProfile.cs pour distinguer la reprise historique du module et un profil explicitement désactivé.
+  - [x] Modifier PresentedAudioOutput.cs pour ignorer les gains du module en mode explicite, en conservant le mono demandé par la machine sans réactiver le filtre.
+- [x] E. Validation ciblée.
+  - [x] Modifier AudioPresentationProfileTests.cs pour couvrir 200 %, la désactivation et la compatibilité historique ; créer AudioPresentationPanelTests.cs pour manipuler les liaisons WPF réelles et vérifier la persistance indépendante.
+  - [x] Inscrire ici les résultats des tests audio ciblés et du contrôle du diff.
+
+Le mécanisme de compatibilité PCM (D) reste inchangé.
+
+B : aucun appel de Copy() vidéo ni commande de duplication de configuration n’existe dans App actuellement (recherche dans les contrôleurs, services puis tous les projets). Les magasins exposent Copy(), mais aucune duplication utilisateur n’est raccordée, ni pour la vidéo ni pour l’audio. Pas de nouvelle commande ajoutée.
+
+Validation des réserves A/C/E : 32 tests ciblés réussis en Debug, aucun échec,
+y compris le panneau WPF affiché dans une vraie fenêtre (liaisons checkbox et
+trois sliders jusqu’à 180 %, persistance/rechargement, isolation et désactivation).
+La fenêtre est détachée et fermée dans finally ; le dispatcher est libéré par
+la fixture STA existante. Journal : `artifacts/audio-reserves-followup-tests.log`.
+Le cas historique sans profil reste actif par défaut ; le profil explicite
+interdit le retour à l’EQ du module. Le mono reste indépendant du filtrage.
+Le constructeur public existant d’AudioPresentationSettings reste inchangé.
+Le diff ne présente pas d’erreur d’espacement. Aucun benchmark ni nouvelle
+campagne complète de builds n’a été relancé ; le projet App et les dépendances
+ont été compilés par cette exécution de tests.
