@@ -6,7 +6,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.GenesisPlusGXCS.Services;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.GenesisPlusGXCS.Factories;
 
-internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
+internal sealed partial class MachineFactory : CoreMachineFactory, IEmulatorCapabilities
 {
     bool IEmulatorCapabilities.SupportsNoContent => true;
     public override Emulator Emulator => Emulator.GenesisPlusGXCS;

@@ -442,7 +442,7 @@ public partial class MainWindow : Window
         );
         ErrorLog.EntryWritten += AppendErrorToConsole;
         ErrorLog.WarningWritten += AppendWarningToConsole;
-        _mediaDriveAudio = new MediaDriveAudioController([_mediaEngine.Drives, RetroMediaLab.MediaEngine.MediaEngineComposition.RuntimePreparation], _writeError, () => new WasapiAudioOutput());
+        _mediaDriveAudio = new MediaDriveAudioController([_mediaEngine.Drives, RetroMediaLab.MediaEngine.MediaEngineComposition.RuntimeAudio], _writeError, () => new WasapiAudioOutput());
         ApplyThemeWorkspace();
     }
 }

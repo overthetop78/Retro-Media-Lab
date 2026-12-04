@@ -1,4 +1,5 @@
 using System.Numerics;
+using RetroMediaLab.Audio.Contracts;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Interfaces;
@@ -8,11 +9,20 @@ namespace RetroMediaLab.AudioPresentation;
 /// <summary>Sortie de restitution fournie par l'hôte à Emulation, indépendante des modules.</summary>
 /// <remarks>Le périphérique reçu est emprunté sauf si ownsOutput vaut true.</remarks>
 public sealed class PresentedAudioOutput(IAudioOutput output, bool ownsOutput = false)
-    : IAudioProcessingOutput, IMultichannelAudioOutput
+    : IAudioPresentationOutput, IMultichannelAudioOutput
 {
     private readonly AudioEqualizerProcessor _equalizer = new();
+    private AudioPresentationSettings _settings = new();
     private EmulationAudioChannelLayout _layout;
     private bool _disposed;
+
+    public bool HasActiveEqualizer => _settings.Equalizer is not null;
+    public void Configure(AudioPresentationSettings settings)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
+    }
 
     public AudioOutputBufferStatus? BufferStatus => output.BufferStatus;
     public bool TrySetMinimumLatency(int latencyMilliseconds) => output.TrySetMinimumLatency(latencyMilliseconds);
@@ -30,7 +40,12 @@ public sealed class PresentedAudioOutput(IAudioOutput output, bool ownsOutput = 
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_layout != channelLayout) { _equalizer.Reset(); _layout = channelLayout; }
-        _equalizer.Configure(equalizer);
+        // Les réglages de l'hôte priment sur les gains historiques du module.
+        // Le mono déjà demandé par la machine reste appliqué après écrêtage.
+        var selected = _settings.Equalizer;
+        if (selected is not null && equalizer?.MixStereoToMono == true && !selected.MixStereoToMono)
+            selected = selected with { MixStereoToMono = true };
+        _equalizer.Configure(selected ?? equalizer);
         return _equalizer.Process(samples, sampleRate, BitOperations.PopCount((uint)channelLayout));
     }
 

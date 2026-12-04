@@ -81,8 +81,8 @@ internal sealed partial class ManagedCore
         sound.UseYm3438 = fm.StartsWith("nuked", StringComparison.Ordinal);
         sound.Ym3438Type = fm == "nuked (ym2612)" ? Ym3438.Ym2612Mode : Ym3438.ReadMode;
         sound.Ym2612Type = fm == "mame (asic ym3438)" ? Ym2612.Integrated : fm == "mame (ym2612)" ? Ym2612.Discrete : Ym2612.Enhanced;
-        sound.Mono = GetOption("sound_output") == "mono";
-        sound.Filter = GetOption("audio_filter") switch { "low-pass" => 1, "EQ" => 2, _ => 0 };
+        sound.Mono = GetOption("sound_output") == "mono" && GetOption("audio_filter") != "EQ";
+        sound.Filter = GetOption("audio_filter") == "low-pass" ? 1 : 0;
         sound.LowPassRange = (uint)(Number("lowpass_range", 60) * 65536 / 100);
         sound.PsgPreamp = (uint)Number("psg_preamp", 150); sound.FmPreamp = Number("fm_preamp", 100);
         sound.LowGain = Number("audio_eq_low", 100); sound.MidGain = Number("audio_eq_mid", 100); sound.HighGain = Number("audio_eq_high", 100);

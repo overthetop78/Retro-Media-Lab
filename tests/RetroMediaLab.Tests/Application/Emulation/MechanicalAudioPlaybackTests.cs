@@ -1,4 +1,5 @@
 using RetroMediaLab.AudioPresentation.Mixing;
+using RetroMediaLab.Audio.Contracts;
 using RetroMediaLab.AudioPresentation.MechanicalSounds;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Interfaces;
@@ -21,7 +22,7 @@ public sealed class MechanicalAudioPlaybackTests
         var mechanics = MediaEngineComposition.RuntimePreparation.CreateDriveMechanics(C.Tape, hostAudio: true);
         try
         {
-            using var player = new MediaDriveAudioController([new MediaDriveService(), MediaEngineComposition.RuntimePreparation], (error, _) => errors.Add(error), () => output);
+            using var player = new MediaDriveAudioController([new MediaDriveService(), MediaEngineComposition.RuntimeAudio], (error, _) => errors.Add(error), () => output);
             mechanics.SetTapeOperation(C.Play);
             await output.Filled.Task.WaitAsync(TimeSpan.FromSeconds(5));
             // A sink that consumes nothing must not receive further fragments.
@@ -51,7 +52,7 @@ public sealed class MechanicalAudioPlaybackTests
             : media.Create(RetroMediaLab.MediaEngine.Enums.MediaKind.Floppy)!;
         try
         {
-            using var player = new MediaDriveAudioController([media, MediaEngineComposition.RuntimePreparation], (error, _) => errors.Add(error), () => output);
+            using var player = new MediaDriveAudioController([media, MediaEngineComposition.RuntimeAudio], (error, _) => errors.Add(error), () => output);
             mechanics.SetMotor(true);
             await output.Played.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(mechanics.State.MotorRunning);
@@ -106,6 +107,27 @@ public sealed class MechanicalAudioPlaybackTests
         Assert.True(renderer.HasPendingAudio);
         renderer.Reset();
         Assert.False(renderer.HasPendingAudio);
+    }
+
+    [Fact]
+    public void PresentationSourceHasNoDriveCommandsAndNotifiesOnce()
+    {
+        var commands = new[] { "SetMotor", "Seek", "Reset", "Configure", "BeginRead", "BeginWrite", "EndAccess" };
+        Assert.DoesNotContain(typeof(IMechanicalAudioSource).GetMethods(), method => commands.Contains(method.Name));
+        var producer = new MediaDriveService();
+        IMechanicalAudioNotifications notifications = producer;
+        int legacy = 0, presented = 0;
+        producer.AudioAvailable += _ => legacy++;
+        notifications.AudioAvailable += source => { Assert.True(source.State.MotorRunning); presented++; };
+        var drive = producer.Create(RetroMediaLab.MediaEngine.Enums.MediaKind.Floppy)!;
+        try
+        {
+            drive.SetMotor(true);
+            Assert.Equal(1, legacy);
+            Assert.Equal(1, presented);
+            Assert.True(drive.State.MotorRunning);
+        }
+        finally { drive.Reset(); }
     }
 
     private sealed class MemoryOutput(bool buffered = false) : IMultichannelAudioOutput

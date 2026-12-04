@@ -7,6 +7,8 @@ namespace RetroMediaLab.Emulation.Functions;
 /// <remarks>Les sorties et pointeurs fournis sont empruntés. Les règles existantes de taille, canaux, allocation et arrondi sont conservées ; les buffers natifs doivent rester valides pendant la copie.</remarks>
 internal sealed class EmulationAudioFunctions : IEmulationAudioProcessing
 {
+    private static RetroMediaLab.Audio.Contracts.IAudioSampleProcessing Presentation => EmulationSdk.AudioSampleProcessing
+        ?? throw new InvalidOperationException("The host must configure EmulationSdk.AudioSampleProcessing for PCM presentation gains.");
     /// <summary>Vérifie une latence configurée avec les choix communs du SDK et la culture invariante.</summary>
     public bool HasInvalidConfiguredLatency(string? value) =>
         !int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var latency)
@@ -35,16 +37,8 @@ internal sealed class EmulationAudioFunctions : IEmulationAudioProcessing
     public void WriteVolume(ref IAudioOutput? output, ref float volume, ReadOnlySpan<short> samples)
     {
         if (output is null) return;
-        if (volume >= 1f)
-        {
-            output.Write(samples);
-            return;
-        }
-
-        var scaled = new short[samples.Length];
-        for (var index = 0; index < samples.Length; index++)
-            scaled[index] = (short)Math.Clamp(samples[index] * volume, short.MinValue, short.MaxValue);
-        output.Write(scaled);
+        if (volume >= 1f) { output.Write(samples); return; }
+        Presentation.WriteVolume(ref output, ref volume, samples);
     }
 
     /// <summary>Calcule la capacité audio commune à partir de la fréquence des échantillons.</summary>
@@ -102,10 +96,6 @@ internal sealed class EmulationAudioFunctions : IEmulationAudioProcessing
     public ReadOnlySpan<short> ApplyVolume(ReadOnlySpan<short> samples, float volume, ref short[] buffer)
     {
         if (volume >= 1f) return samples;
-        if (buffer.Length < samples.Length) buffer = GC.AllocateUninitializedArray<short>(samples.Length);
-        for (var index = 0; index < samples.Length; index++)
-            buffer[index] = (short)Math.Clamp((int)MathF.Round(samples[index] * volume),
-                short.MinValue, short.MaxValue);
-        return buffer.AsSpan(0, samples.Length);
+        return Presentation.ApplyVolume(samples, volume, ref buffer);
     }
 }

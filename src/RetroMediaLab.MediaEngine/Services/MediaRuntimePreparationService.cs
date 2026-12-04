@@ -11,9 +11,15 @@ using RetroMediaLab.MediaEngine.Interfaces;
 namespace RetroMediaLab.MediaEngine.Services;
 
 /// <summary>Adapte les lecteurs CUE et convertisseurs SCP existants aux contrats de préparation.</summary>
-internal sealed class MediaRuntimePreparationService : IMediaRuntimePreparation
+internal sealed class MediaRuntimePreparationService : IMediaRuntimePreparation, RetroMediaLab.Audio.Contracts.IMechanicalAudioNotifications
 {
     public event Action<IMediaDriveMechanics>? AudioAvailable;
+    private event Action<RetroMediaLab.Audio.Contracts.IMechanicalAudioSource>? PresentationAudioAvailable;
+    event Action<RetroMediaLab.Audio.Contracts.IMechanicalAudioSource>? RetroMediaLab.Audio.Contracts.IMechanicalAudioNotifications.AudioAvailable
+    {
+        add => PresentationAudioAvailable += value;
+        remove => PresentationAudioAvailable -= value;
+    }
     private static RetroMediaLab.Audio.Contracts.IMechanicalAudioService Audio => MediaEngineComposition.MechanicalAudio
         ?? throw new InvalidOperationException("The host has not configured the mechanical audio presentation service.");
 
@@ -24,7 +30,11 @@ internal sealed class MediaRuntimePreparationService : IMediaRuntimePreparation
         return mechanics;
     }
 
-    private void PublishAudio(IMediaDriveMechanics mechanics) => AudioAvailable?.Invoke(mechanics);
+    private void PublishAudio(IMediaDriveMechanics mechanics)
+    {
+        AudioAvailable?.Invoke(mechanics);
+        PresentationAudioAvailable?.Invoke((RetroMediaLab.Audio.Contracts.IMechanicalAudioSource)mechanics);
+    }
 
     public async Task<IMediaRuntimeDisk> OpenDiskAsync(string path, bool writable = false, string? formatId = null, CancellationToken cancellationToken = default, IMediaDriveMechanics? mechanics = null)
     {

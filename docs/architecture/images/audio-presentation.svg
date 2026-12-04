@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="700" font-family="Segoe UI,Arial,sans-serif" fill="#263238">
+<g stroke="#64748b" fill="#64748b" fill-opacity="0.1"><rect x="5" y="8" width="108" height="35" rx="5"/><rect x="121" y="8" width="108" height="35" rx="5"/><rect x="237" y="8" width="108" height="35" rx="5"/><rect x="45" y="76" width="260" height="32" rx="5"/></g>
+<g text-anchor="middle" font-size="11" font-weight="600"><text x="59" y="30">Emulation.*</text><text x="175" y="30">MediaEngine</text><text x="291" y="30">App</text><text x="175" y="96" font-size="12">Audio.Contracts</text></g>
+<path d="M59 43 V60 H291 V43 M175 43 V76 M175 108 V128" stroke="#64748b" fill="none"/>
+<rect x="25" y="128" width="300" height="94" rx="6" stroke="#0d9488" fill="#0d9488" fill-opacity="0.08"/>
+<g text-anchor="middle"><text x="175" y="149" font-size="13" font-weight="600">AudioPresentation</text><g font-size="10"><text x="175" y="167">Filtres • Égalisation • Rééchantillonnage de sortie</text><text x="175" y="181">Bruits mécaniques • Profils • Ressources</text><text x="175" y="195">Mixage • Volumes • Gestion des sorties</text><text x="175" y="209">WASAPI • Autres backends</text></g></g>
+</svg>

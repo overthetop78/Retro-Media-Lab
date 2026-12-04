@@ -6,10 +6,22 @@ using C = RetroMediaLab.MediaEngine.Constants.MechanicalSoundConstants;
 namespace RetroMediaLab.MediaEngine.Services;
 
 /// <summary>Crée les mécaniques de lecteurs d’images et relaie leur activité au propriétaire de la sortie audio.</summary>
-public sealed class MediaDriveService : RetroMediaLab.Audio.Contracts.IMechanicalAudioEventSource
+public sealed class MediaDriveService : RetroMediaLab.Audio.Contracts.IMechanicalAudioEventSource, RetroMediaLab.Audio.Contracts.IMechanicalAudioNotifications
 {
     /// <summary>Signale un lecteur ayant des échantillons à produire, sans ouvrir de sortie audio.</summary>
     public event Action<IMediaDriveMechanics>? AudioAvailable;
+    private event Action<RetroMediaLab.Audio.Contracts.IMechanicalAudioSource>? PresentationAudioAvailable;
+    event Action<RetroMediaLab.Audio.Contracts.IMechanicalAudioSource>? RetroMediaLab.Audio.Contracts.IMechanicalAudioNotifications.AudioAvailable
+    {
+        add => PresentationAudioAvailable += value;
+        remove => PresentationAudioAvailable -= value;
+    }
+
+    private void PublishAudio(IMediaDriveMechanics mechanics)
+    {
+        AudioAvailable?.Invoke(mechanics);
+        PresentationAudioAvailable?.Invoke((RetroMediaLab.Audio.Contracts.IMechanicalAudioSource)mechanics);
+    }
 
     /// <summary>Crée le lecteur de la catégorie reconnue, ou aucun pour un média sans mécanisme disque.</summary>
     public IMediaDriveMechanics? Create(MediaKind kind)
@@ -17,7 +29,7 @@ public sealed class MediaDriveService : RetroMediaLab.Audio.Contracts.IMechanica
         var device = kind switch { MediaKind.Floppy => C.Floppy, MediaKind.HardDisk => C.HardDisk, MediaKind.Optical => C.Optical, _ => null };
         if (device is null) return null;
         var drive = new MediaDriveMechanics(device);
-        drive.AudioAvailable += source => AudioAvailable?.Invoke(source);
+        drive.AudioAvailable += PublishAudio;
         return drive;
     }
 

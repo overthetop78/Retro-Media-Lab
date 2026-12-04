@@ -11,6 +11,9 @@ namespace RetroMediaLab.Tests.Application.TestInfrastructure;
 
 public sealed class TestResourceCleanupAttribute : BeforeAfterTestAttribute
 {
+    public override void Before(MethodInfo methodUnderTest) =>
+        RetroMediaLab.Emulation.EmulationSdk.AudioSampleProcessing ??= new RetroMediaLab.AudioPresentation.AudioSampleProcessor();
+
     public override void After(MethodInfo methodUnderTest) => TestResourceCleanup.AfterTest();
 }
 

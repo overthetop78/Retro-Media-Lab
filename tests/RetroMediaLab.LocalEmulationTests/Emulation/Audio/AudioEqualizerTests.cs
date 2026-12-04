@@ -84,15 +84,18 @@ public sealed class AudioEqualizerTests
             if (i % 6 != 0) Assert.Equal(0, actual[i]);
     }
 
-    [Fact]
-    public void MutingDoesNotFreezeTheFilterHistory()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MutingDoesNotFreezeTheFilterHistory(bool configuredByHost)
     {
         var settings = new AudioEqualizerSettings(20, 60, 90);
         var reference = new AudioEqualizerProcessor(); reference.Configure(settings);
         using var output = new Output();
         using var presentation = new PresentedAudioOutput(output);
         using var controller = EmulationSdk.CreateAudioOutputController(presentation);
-        controller.SetEqualizer(settings);
+        if (configuredByHost) presentation.Configure(new(settings));
+        else controller.SetEqualizer(settings);
         var chunk = new AudioChunk(Input, 44100, Input.Length / 2, 1, TimeSpan.Zero);
         controller.Write(chunk); reference.Process(Input, 44100, 2);
         controller.SetMuted(true);
@@ -102,15 +105,17 @@ public sealed class AudioEqualizerTests
         Assert.Equal(reference.Process(Input, 44100, 2).ToArray(), output.Samples);
     }
 
-    [Fact]
-    public async Task SegaPersistentOptionsConfigureTheCommonOutput()
+    [Theory]
+    [InlineData("segaemu", "segaemu_")]
+    [InlineData("genesisplusgxcs", "genesis_plus_gx_")]
+    public async Task LegacyAdapterOptionsConfigureTheCommonOutput(string emulator, string prefix)
     {
         using var output = new Output();
-        var configuration = new MachineConfiguration("MegaDrive", "segaemu", new Dictionary<string, string>
+        var configuration = new MachineConfiguration("MegaDrive", emulator, new Dictionary<string, string>
         {
-            ["segaemu_audio_filter"] = "EQ", ["segaemu_audio_eq_low"] = "25",
-            ["segaemu_audio_eq_mid"] = "70", ["segaemu_audio_eq_high"] = "90",
-            ["segaemu_sound_output"] = "mono"
+            [prefix + "audio_filter"] = "EQ", [prefix + "audio_eq_low"] = "25",
+            [prefix + "audio_eq_mid"] = "70", [prefix + "audio_eq_high"] = "90",
+            [prefix + "sound_output"] = "mono"
         });
         using var presentation = new PresentedAudioOutput(output);
         var core = new SegaCore();
@@ -118,14 +123,16 @@ public sealed class AudioEqualizerTests
         try
         {
             machine = new(Guid.NewGuid(), configuration, core, [], "", presentation, deleteSession: _ => { },
-                runtimePolicy: new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories.MachineFactory());
+                runtimePolicy: emulator == "segaemu"
+                    ? new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories.MachineFactory()
+                    : new RetroMediaLab.Emulation.Sega.Emulators.GenesisPlusGXCS.Factories.MachineFactory());
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(SegaMachine).GetMethod("ConfigureAudioEqualizer", flags)!.Invoke(machine, null);
             var audio = (RetroMediaLab.Emulation.Sega.Common.Services.AudioOutputController)
                 typeof(SegaMachine).GetField("_audio", flags)!.GetValue(machine)!;
             audio.Write(new(Input, 44100, Input.Length / 2, 1, TimeSpan.Zero));
             Assert.Equal(LegacyStereo(Input, new(25, 70, 90, MixStereoToMono: true)), output.Samples);
-            Assert.Equal("25", machine.Configuration.Options!["segaemu_audio_eq_low"]);
+            Assert.Equal("25", machine.Configuration.Options![prefix + "audio_eq_low"]);
         }
         finally
         {
@@ -159,6 +166,39 @@ public sealed class AudioEqualizerTests
         Assert.Equal(1, output.Starts);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HostEqualizerIsIndependentAndOverridesLegacyGains(bool legacyMono)
+    {
+        using var output = new Output();
+        using var presentation = new PresentedAudioOutput(output);
+        var selected = new AudioEqualizerSettings(40, 130, 80);
+        presentation.Configure(new(selected));
+        using var controller = EmulationSdk.CreateAudioOutputController(presentation);
+        controller.SetEqualizer(new(180, 20, 10, MixStereoToMono: legacyMono));
+        controller.Write(new(Input, 44100, Input.Length / 2, 1, TimeSpan.Zero));
+        Assert.Equal(LegacyStereo(Input, selected with { MixStereoToMono = legacyMono }), output.Samples);
+    }
+
+    [Theory]
+    [InlineData(EmulationAudioChannelLayout.Mono)]
+    [InlineData(EmulationAudioChannelLayout.Stereo)]
+    [InlineData(EmulationAudioChannelLayout.Surround51)]
+    public void HostEqualizerNeedsNoMachineOrModuleOptions(EmulationAudioChannelLayout layout)
+    {
+        int channels = System.Numerics.BitOperations.PopCount((uint)layout);
+        short[] input = Enumerable.Range(0, channels * 20).Select(i => (short)(i * 170 - 5000)).ToArray();
+        var settings = new AudioEqualizerSettings(25, 70, 90);
+        var reference = new AudioEqualizerProcessor(); reference.Configure(settings);
+        using var output = new Output();
+        using var presentation = new PresentedAudioOutput(output);
+        presentation.Configure(new(settings));
+        using var controller = EmulationSdk.CreateAudioOutputController(presentation);
+        controller.Write(new(input, 44100, 20, 1, TimeSpan.Zero, layout));
+        Assert.Equal(reference.Process(input, 44100, channels).ToArray(), output.Samples);
+    }
+
     // Same sequence as the former SoundUnit: independent channels, clipping, then optional mono.
     private static short[] LegacyStereo(short[] input, AudioEqualizerSettings settings)
     {
@@ -178,10 +218,11 @@ public sealed class AudioEqualizerTests
         return result;
     }
 
-    private sealed class Output : IAudioOutput
+    private sealed class Output : IMultichannelAudioOutput
     {
         internal short[] Samples = [];
         public void Start(int sampleRate) { }
+        public void Start(int sampleRate, EmulationAudioChannelLayout layout) { }
         public void Write(ReadOnlySpan<short> samples) => Samples = samples.ToArray();
         public void Flush() { }
         public void Stop() { }

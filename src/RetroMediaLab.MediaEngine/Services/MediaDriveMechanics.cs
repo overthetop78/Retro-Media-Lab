@@ -6,7 +6,7 @@ using C = RetroMediaLab.MediaEngine.Constants.MechanicalSoundConstants;
 namespace RetroMediaLab.MediaEngine.Services;
 
 /// <summary>Suit les commandes réelles du lecteur sans posséder de thread, de flux ou de périphérique audio.</summary>
-public sealed class MediaDriveMechanics : IMediaDriveMechanics
+public sealed class MediaDriveMechanics : IMediaDriveMechanics, IMechanicalAudioSource
 {
     private readonly object _sync = new();
     private readonly string _device;

@@ -27,7 +27,8 @@ public interface IMechanicalAudioRenderer
     void Reset();
 }
 
-/// <summary>Notifications audio communes aux outils média et aux machines.</summary>
+/// <summary>Notifications historiques des propriétaires de lecteurs, conservées pour compatibilité.</summary>
+/// <remarks>Les consommateurs de restitution utilisent IMechanicalAudioNotifications, qui ne transmet aucune commande.</remarks>
 public interface IMechanicalAudioEventSource
 {
     event Action<IMediaDriveMechanics>? AudioAvailable;

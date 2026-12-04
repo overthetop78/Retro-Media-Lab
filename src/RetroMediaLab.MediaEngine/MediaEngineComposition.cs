@@ -32,6 +32,10 @@ public sealed class MediaEngineComposition
     /// <summary>Fournit les préparations CUE et SCP sous leur contrat, avec création différée des convertisseurs.</summary>
     public static IMediaRuntimePreparation RuntimePreparation { get; } = new MediaRuntimePreparationService();
 
+    /// <summary>Notifications des sons de lecteurs, sans exposer de commande aux consommateurs de restitution.</summary>
+    public static RetroMediaLab.Audio.Contracts.IMechanicalAudioNotifications RuntimeAudio =>
+        (RetroMediaLab.Audio.Contracts.IMechanicalAudioNotifications)RuntimePreparation;
+
     /// <summary>Fournit les opérations de systèmes de fichiers sans exposer leur bibliothèque aux consommateurs.</summary>
     public static IMediaFileSystemProcessing FileSystems { get; } = new MediaFileSystemProcessingService();
 

@@ -35,6 +35,7 @@ public partial class App : Application
     private RetroMediaLab.App.Services.Input.Keyboard.ForegroundKeyboardShortcutGuard? _keyboardShortcutGuard;
     protected override void OnStartup(StartupEventArgs e)
     {
+        RetroMediaLab.Emulation.EmulationSdk.AudioSampleProcessing = new RetroMediaLab.AudioPresentation.AudioSampleProcessor();
         RetroMediaLab.MediaEngine.MediaEngineComposition.MechanicalAudio = new RetroMediaLab.AudioPresentation.MechanicalSounds.MechanicalAudioService();
         ApplicationBrandMigration.Migrate(AppContext.BaseDirectory,
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

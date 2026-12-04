@@ -1,4 +1,5 @@
 using RetroMediaLab.Emulation;
+using RetroMediaLab.Audio.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Functions;
 
@@ -98,7 +99,7 @@ internal sealed class EmulationAudioOutputController : IEmulationAudioOutputCont
     {
         lock (_gate)
         {
-            if (_stopped || _paused || (_muted && _equalizerSettings is null)) return;
+            if (_stopped || _paused || (_muted && _equalizerSettings is null && _output is not IAudioPresentationOutput { HasActiveEqualizer: true })) return;
             if (chunk.SampleRate != _sampleRate || chunk.ChannelLayout != _channelLayout) Restart(chunk.SampleRate, chunk.ChannelLayout);
             bool ready = EnsureStarted();
             if (_equalizerSettings is not null && _output is not null && _output is not IAudioProcessingOutput)

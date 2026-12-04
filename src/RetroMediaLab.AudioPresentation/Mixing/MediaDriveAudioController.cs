@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Interfaces;
-using RetroMediaLab.MediaEngine.Interfaces;
 using RetroMediaLab.Audio.Contracts;
 using RetroMediaLab.AudioPresentation.MechanicalSounds.Functions;
 using C = RetroMediaLab.AudioPresentation.Mixing.MediaDriveAudioConstants;
@@ -12,17 +11,17 @@ namespace RetroMediaLab.AudioPresentation.Mixing;
 public sealed class MediaDriveAudioController : IDisposable
 {
     private readonly object _gate = new();
-    private readonly IMechanicalAudioEventSource[] _sources;
+    private readonly IMechanicalAudioNotifications[] _sources;
     private readonly Action<Exception, string> _writeError;
     private readonly Func<IMultichannelAudioOutput> _createOutput;
-    private readonly HashSet<IMediaDriveMechanics> _active = [];
+    private readonly HashSet<IMechanicalAudioSource> _active = [];
     private readonly CancellationTokenSource _shutdown = new();
     private readonly SemaphoreSlim _wake = new(0, 1);
     private Task? _worker;
     private bool _disposed;
 
     /// <summary>Relie le service média sans ouvrir de périphérique avant la première activité.</summary>
-    public MediaDriveAudioController(IEnumerable<IMechanicalAudioEventSource> sources, Action<Exception, string> writeError,
+    public MediaDriveAudioController(IEnumerable<IMechanicalAudioNotifications> sources, Action<Exception, string> writeError,
         Func<IMultichannelAudioOutput> createOutput)
     {
         ArgumentNullException.ThrowIfNull(sources);
@@ -35,7 +34,7 @@ public sealed class MediaDriveAudioController : IDisposable
         foreach (var source in _sources) source.AudioAvailable += OnAudioAvailable;
     }
 
-    private void OnAudioAvailable(IMediaDriveMechanics drive)
+    private void OnAudioAvailable(IMechanicalAudioSource drive)
     {
         lock (_gate)
         {
@@ -78,7 +77,7 @@ public sealed class MediaDriveAudioController : IDisposable
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                IMediaDriveMechanics[] drives;
+                IMechanicalAudioSource[] drives;
                 lock (_gate) drives = _active.ToArray();
                 if (drives.Length == 0) break;
                 var bufferStatus = output.BufferStatus;
