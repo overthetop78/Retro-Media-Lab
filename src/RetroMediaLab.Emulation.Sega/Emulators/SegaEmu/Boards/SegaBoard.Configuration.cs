@@ -20,7 +20,6 @@ internal abstract partial class SegaBoard
         }
         _sound.ConfigureChannels();
         _sound.Psg.Configure(0, config.Sound.PsgPreamp, SystemHardware.IsSixteenBit(system_hw) ? 0xffu : _input.IoRegisters.Span[6]);
-        _sound.ConfigureEqualizer();
         _vdp.RefreshVideoConfiguration();
         _vdp.ViewportChanged |= 11;
         _vdp.ViewportX = system_hw == SystemHardware.GameGear && config.Video.gg_extra == 0

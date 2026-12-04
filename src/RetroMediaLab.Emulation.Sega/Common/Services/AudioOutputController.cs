@@ -57,6 +57,9 @@ internal sealed class AudioOutputController(IAudioOutput? output = null, Func<IA
     /// <param name="volume">Gain normalisé ; les valeurs admises vont de zéro à un.</param>
     internal void SetVolume(float volume) => _controller.SetVolume(volume);
 
+    /// <summary>Transmet les réglages au traitement audio commun, indépendant du cœur.</summary>
+    internal void SetEqualizer(AudioEqualizerSettings? settings) => _controller.SetEqualizer(settings);
+
     /// <summary>Suspend et vide la sortie, tout en conservant le contrôleur pour une reprise.</summary>
     internal void Pause() => _controller.Pause();
 

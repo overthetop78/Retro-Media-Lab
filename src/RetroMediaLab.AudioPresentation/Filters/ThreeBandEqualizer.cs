@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Chips.Audio.Common.Resampling;
+namespace RetroMediaLab.AudioPresentation.Filters;
 
 public struct ThreeBandEqualizer
 {

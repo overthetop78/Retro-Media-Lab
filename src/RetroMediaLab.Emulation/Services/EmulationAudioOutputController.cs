@@ -13,6 +13,7 @@ internal sealed class EmulationAudioOutputController : IEmulationAudioOutputCont
     private IAudioOutput? _output;
     private bool _ownsOutput;
     private short[] _volumeBuffer = [];
+    private AudioEqualizerSettings? _equalizerSettings;
     private int _sampleRate;
     private EmulationAudioChannelLayout _channelLayout = EmulationAudioChannelLayout.Stereo;
     private int _minimumLatencyMilliseconds;
@@ -97,10 +98,15 @@ internal sealed class EmulationAudioOutputController : IEmulationAudioOutputCont
     {
         lock (_gate)
         {
-            if (_stopped || _paused || _muted) return;
+            if (_stopped || _paused) return;
             if (chunk.SampleRate != _sampleRate || chunk.ChannelLayout != _channelLayout) Restart(chunk.SampleRate, chunk.ChannelLayout);
-            if (!EnsureStarted()) return;
-            var samples = EmulationSdk.AudioProcessing.ApplyVolume(chunk.InterleavedSamples.Span, _volume,
+            bool ready = EnsureStarted();
+            // The host owns the presentation. Keep its filter history advancing while muted.
+            var equalized = _output is IAudioProcessingOutput presentation
+                ? presentation.ProcessSamples(chunk.InterleavedSamples.Span, chunk.SampleRate, chunk.ChannelLayout, _equalizerSettings)
+                : chunk.InterleavedSamples.Span;
+            if (_muted || !ready) return;
+            var samples = EmulationSdk.AudioProcessing.ApplyVolume(equalized, _volume,
                 ref _volumeBuffer);
             try { _output!.Write(samples); }
             catch
@@ -138,6 +144,12 @@ internal sealed class EmulationAudioOutputController : IEmulationAudioOutputCont
         lock (_gate) _volume = EmulationSdk.AudioProcessing.NormalizeVolume(volume);
     }
 
+    /// <summary>Applique l'égalisation dans la même section critique que les écritures audio.</summary>
+    public void SetEqualizer(AudioEqualizerSettings? settings)
+    {
+        lock (_gate) _equalizerSettings = settings;
+    }
+
     /// <summary>Suspend, vide et arrête la sortie sans détruire le contrôleur.</summary>
     public void Pause()
     {
@@ -161,7 +173,7 @@ internal sealed class EmulationAudioOutputController : IEmulationAudioOutputCont
     }
 
     /// <summary>Vide les échantillons en attente lors d’une réinitialisation de la machine.</summary>
-    public void Reset() { lock (_gate) Flush(); }
+    public void Reset() { lock (_gate) { (_output as IAudioProcessingOutput)?.ResetProcessing(); Flush(); } }
 
     /// <summary>Remplace la fabrique et détache la sortie courante en respectant sa propriété.</summary>
     public void ReplaceFactory(Func<IAudioOutput?>? factory)

@@ -158,7 +158,6 @@ internal sealed partial class ManagedCore
         sound.Filter = GetOption("audio_filter") switch { "low-pass" => 1, "EQ" => 2, _ => 0 };
         sound.LowPassRange = (uint)(Number("lowpass_range", 60) * 65536 / 100);
         sound.PsgPreamp = (uint)Number("psg_preamp", 150); sound.FmPreamp = Number("fm_preamp", 100);
-        sound.LowGain = Number("audio_eq_low", 100); sound.MidGain = Number("audio_eq_mid", 100); sound.HighGain = Number("audio_eq_high", 100);
         for (int channel = 0; channel < sound.PsgChannelVolumes.Length; channel++)
             sound.PsgChannelVolumes[channel] = Number($"psg_channel_{channel}_volume", 100);
         for (int channel = 0; channel < sound.MdChannelVolumes.Length; channel++)

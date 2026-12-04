@@ -30,6 +30,7 @@
     <ProjectReference Include="..\RetroMediaLab.MediaEngine\RetroMediaLab.MediaEngine.csproj" />
     <ProjectReference Include="..\RetroMediaLab.Emulation\RetroMediaLab.Emulation.csproj" />
     <ProjectReference Include="..\RetroMediaLab.VideoPresentation\RetroMediaLab.VideoPresentation.csproj" />
+    <ProjectReference Include="..\RetroMediaLab.AudioPresentation\RetroMediaLab.AudioPresentation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

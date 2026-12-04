@@ -29,6 +29,8 @@ public interface IEmulationAudioOutputController : IDisposable
     void SetMuted(bool muted);
     /// <summary>Borne et mémorise le gain de sortie.</summary>
     void SetVolume(float volume);
+    /// <summary>Configure l'égaliseur de restitution de cette session ; null le désactive.</summary>
+    void SetEqualizer(AudioEqualizerSettings? settings);
     /// <summary>Suspend et vide la sortie en conservant le contrôleur.</summary>
     void Pause();
     /// <summary>Réactive la sortie après une pause.</summary>

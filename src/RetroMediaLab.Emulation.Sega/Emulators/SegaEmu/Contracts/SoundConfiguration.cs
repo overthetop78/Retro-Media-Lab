@@ -15,9 +15,6 @@ internal sealed class SoundConfiguration
     public uint PsgPreamp = 100;
     public int Filter;
     public uint LowPassRange = 0x9999;
-    public int LowFrequency = 200;
-    public int HighFrequency = 8000;
-    public int LowGain = 100, MidGain = 100, HighGain = 100;
     public bool Mono;
     public readonly int[] PsgChannelVolumes = [100, 100, 100, 100];
     public readonly int[] MdChannelVolumes = [100, 100, 100, 100, 100, 100];

@@ -1,5 +1,4 @@
 using BlipBuffer = RetroMediaLab.Chips.Audio.Common.Resampling.BandLimitedBuffer;
-using Equalizer = RetroMediaLab.Chips.Audio.Common.Resampling.ThreeBandEqualizer;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
 
 internal sealed partial class SoundUnit
@@ -8,7 +7,6 @@ internal sealed partial class SoundUnit
     private BlipBuffer? _pcmOutput, _cddaOutput, _cartridgeOutput;
     private Action<int>? _updatePcm, _updateCdda, _updateCartridge;
     private int _mixedOutputCount;
-    private Equalizer _leftEqualizer, _rightEqualizer;
     private short _leftLowPass, _rightLowPass;
     public int SampleRate { get; private set; }
     public double FrameRate { get; private set; }
@@ -55,16 +53,6 @@ internal sealed partial class SoundUnit
         _output.Clear();
         for (int i = 0; i < _mixedOutputCount; i++) _mixedOutputs[i].Clear();
         _leftLowPass = _rightLowPass = 0;
-        ConfigureEqualizer();
-    }
-
-    public void ConfigureEqualizer()
-    {
-        _leftEqualizer.Initialize(_configuration.LowFrequency, _configuration.HighFrequency, SampleRate);
-        _rightEqualizer.Initialize(_configuration.LowFrequency, _configuration.HighFrequency, SampleRate);
-        _leftEqualizer.LowGain = _rightEqualizer.LowGain = _configuration.LowGain / 100.0;
-        _leftEqualizer.MidGain = _rightEqualizer.MidGain = _configuration.MidGain / 100.0;
-        _leftEqualizer.HighGain = _rightEqualizer.HighGain = _configuration.HighGain / 100.0;
     }
 
     public int UpdateAudio(uint cycles, Span<short> stereo)
@@ -89,17 +77,8 @@ internal sealed partial class SoundUnit
             _leftLowPass = unchecked((short)left);
             _rightLowPass = unchecked((short)right);
         }
-        else if ((_configuration.Filter & 2) != 0)
-        {
-            for (int i = 0; i < size * 2; i += 2)
-            {
-                int left = (int)_leftEqualizer.Process(stereo[i]);
-                int right = (int)_rightEqualizer.Process(stereo[i + 1]);
-                stereo[i] = (short)Math.Clamp(left, short.MinValue, short.MaxValue);
-                stereo[i + 1] = (short)Math.Clamp(right, short.MinValue, short.MaxValue);
-            }
-        }
-        if (_configuration.Mono)
+        // In EQ mode, the common output applies mono after equalization and clipping.
+        if (_configuration.Mono && (_configuration.Filter & 2) == 0)
             for (int i = 0; i < size * 2; i += 2)
                 stereo[i] = stereo[i + 1] = (short)((stereo[i] + stereo[i + 1]) / 2);
         return size;

@@ -179,7 +179,7 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
             EmulationMessageCode.SavedStateOperationFailed);
 
     public ValueTask SetOptionAsync(string key, string value, CancellationToken cancellationToken = default) =>
-        QueueCommand(() => { _core.SetOption(key, value); _currentOptions[key] = value; }, cancellationToken,
+        QueueCommand(() => { _core.SetOption(key, value); _currentOptions[key] = value; ConfigureAudioEqualizer(); }, cancellationToken,
             EmulationMessageCategory.Machine, EmulationMessageCode.OptionInvalid);
 
     // Projections du modèle ; les écritures, comparaisons et empreintes restent dans le SDK commun.
