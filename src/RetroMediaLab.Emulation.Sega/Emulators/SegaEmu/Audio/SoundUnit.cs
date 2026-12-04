@@ -1,8 +1,8 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using BlipBuffer = RetroMediaLab.Chips.Audio.Common.Resampling.BandLimitedBuffer;
-using Psg = RetroMediaLab.Chips.Audio.TexasInstruments.SN76489.Instruction.Sn76489;
-using PsgType = RetroMediaLab.Chips.Audio.TexasInstruments.SN76489.Instruction.Sn76489Type;
+using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
+using PsgType = RetroMediaLab.Chips.Audio.Sega.PSG.Enums.SegaPsgType;
 using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction.Ym2413;
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Instruction.Ym2612;
 using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
@@ -47,7 +47,8 @@ internal sealed partial class SoundUnit
         _isMd = (hardware & 0x81) == 0x80;
         _fmEnabled = _isMd || (configuration.Ym2413Mode & 1) != 0;
         _fmCyclesRatio = _isMd ? (configuration.UseYm3438 ? Ym2612ClockRatio : Ym2612ClockRatio * 24) : configuration.UseOpll ? 4 * 15 : 72 * 15;
-        Psg = new(output, hardware == 1 ? PsgType.Discrete : PsgType.Integrated, MachineClockRatios.Psg)
+        Psg = new(output, hardware is SystemHardware.Sg1000 or SystemHardware.Sg1000II or SystemHardware.Sg1000IIExtendedRam
+            ? PsgType.Discrete : PsgType.Integrated, MachineClockRatios.Psg)
         {
             HighQuality = configuration.HighQualityPsg
         };

@@ -1,4 +1,4 @@
-using Psg = RetroMediaLab.Chips.Audio.TexasInstruments.SN76489.Instruction.Sn76489;
+using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
 using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction.Ym2413;
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Instruction.Ym2612;
 using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
@@ -54,6 +54,7 @@ internal sealed partial class SoundUnit
     internal bool CanLoadContext(ReadOnlySpan<byte> state) =>
         state.Length >= ContextSize &&
         state[0] == ((_isMd ? _configuration.UseYm3438 : _configuration.UseOpll) ? 1 : 0)
+        && Psg.CanLoadContext(state.Slice(1 + FmContextSize, Psg.ContextSize))
         && CanLoadOutputContext(state[HardwareContextSize..]);
     public int LoadContext(ReadOnlySpan<byte> state) => LoadContext(state, restoreOutput: true);
 
@@ -105,7 +106,7 @@ internal sealed partial class SoundUnit
         }
         offset += Psg.LoadContext(state[offset..]);
         _fmCyclesCount = _fmCyclesStart = ReadInt(state, ref offset);
-        // Restore buffers last: PSG restoration may have emitted a historical delta.
+        // The owner restores the complete buffers; PSG loading does not inject a delta.
         offset += restoreOutput ? LoadOutputContext(state[offset..]) : OutputContextSize;
         return offset;
     }
