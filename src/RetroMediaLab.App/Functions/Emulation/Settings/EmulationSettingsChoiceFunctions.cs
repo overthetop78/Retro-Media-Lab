@@ -1,4 +1,4 @@
-using RetroMediaLab.App.Services.Audio;
+using RetroMediaLab.AudioPresentation.Backends.WASAPI;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;

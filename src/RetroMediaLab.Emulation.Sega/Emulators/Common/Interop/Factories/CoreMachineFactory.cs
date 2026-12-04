@@ -12,6 +12,10 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Factories;
 
 internal abstract class CoreMachineFactory : IEmulatorAdapter, IEmulatorSettings, IEmulatorFirmwareAdapter
 {
+    /// <summary>Sans adaptation du backend, aucun égaliseur de restitution n'est demandé.</summary>
+    public virtual AudioEqualizerSettings? GetAudioEqualizerSettings(MachineConfiguration configuration,
+        IReadOnlyDictionary<string, string> options) => null;
+
     /// <inheritdoc/>
     public virtual IReadOnlyList<CoreOption> GetSettingsOptions(MachineConfiguration? configuration = null, EmulatorManagementContext? context = null) => CoreDefinition.Options;
 

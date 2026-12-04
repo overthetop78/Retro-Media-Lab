@@ -1,4 +1,5 @@
-using RetroMediaLab.App.Services.Audio;
+using RetroMediaLab.AudioPresentation.Mixing;
+using RetroMediaLab.AudioPresentation.MechanicalSounds;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Emulation.Contracts;
@@ -10,6 +11,8 @@ namespace RetroMediaLab.Tests.Application.Emulation;
 
 public sealed class MechanicalAudioPlaybackTests
 {
+    static MechanicalAudioPlaybackTests() => MediaEngineComposition.MechanicalAudio = new MechanicalAudioService();
+
     [Fact]
     public async Task HostOutputIsPrefilledAndRefilledFromActualConsumption()
     {
@@ -18,7 +21,7 @@ public sealed class MechanicalAudioPlaybackTests
         var mechanics = MediaEngineComposition.RuntimePreparation.CreateDriveMechanics(C.Tape, hostAudio: true);
         try
         {
-            using var player = new MediaDriveAudioController(new MediaDriveService(), (error, _) => errors.Add(error), () => output);
+            using var player = new MediaDriveAudioController([new MediaDriveService(), MediaEngineComposition.RuntimePreparation], (error, _) => errors.Add(error), () => output);
             mechanics.SetTapeOperation(C.Play);
             await output.Filled.Task.WaitAsync(TimeSpan.FromSeconds(5));
             // A sink that consumes nothing must not receive further fragments.
@@ -35,15 +38,20 @@ public sealed class MechanicalAudioPlaybackTests
         Assert.Empty(errors);
     }
 
-    [Fact]
-    public async Task RuntimeMotorPlaysWithoutEmulationFramesAndOnlyItsControllerStopsIt()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MotorPlaysWithoutEmulationFramesAndOnlyItsControllerStopsIt(bool runtime)
     {
         var output = new MemoryOutput();
         var errors = new List<Exception>();
-        var mechanics = MediaEngineComposition.RuntimePreparation.CreateDriveMechanics(C.Floppy, hostAudio: true);
+        var media = new MediaDriveService();
+        var mechanics = runtime
+            ? MediaEngineComposition.RuntimePreparation.CreateDriveMechanics(C.Floppy, hostAudio: true)
+            : media.Create(RetroMediaLab.MediaEngine.Enums.MediaKind.Floppy)!;
         try
         {
-            using var player = new MediaDriveAudioController(new MediaDriveService(), (error, _) => errors.Add(error), () => output);
+            using var player = new MediaDriveAudioController([media, MediaEngineComposition.RuntimePreparation], (error, _) => errors.Add(error), () => output);
             mechanics.SetMotor(true);
             await output.Played.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(mechanics.State.MotorRunning);
@@ -83,6 +91,21 @@ public sealed class MechanicalAudioPlaybackTests
             Assert.False(mechanics.HasPendingAudio);
         }
         finally { mechanics.Reset(); }
+    }
+
+    [Fact]
+    public void PresentationAndContractsDoNotReferenceAnEmulatorOrMediaEngine()
+    {
+        Assert.Equal(new Version(2, 0, 0, 0), typeof(IAudioOutput).Assembly.GetName().Version);
+        foreach (var assembly in new[] { typeof(MechanicalAudioService).Assembly, typeof(IAudioOutput).Assembly })
+            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), reference =>
+                reference.Name == "retromedialab.mediaengine" || reference.Name!.StartsWith("retromedialab.emulation", StringComparison.OrdinalIgnoreCase));
+        var renderer = new MechanicalAudioService().CreateRenderer(C.Floppy);
+        renderer.Configure(null, 0, true, false);
+        renderer.SetMotor(true);
+        Assert.True(renderer.HasPendingAudio);
+        renderer.Reset();
+        Assert.False(renderer.HasPendingAudio);
     }
 
     private sealed class MemoryOutput(bool buffered = false) : IMultichannelAudioOutput

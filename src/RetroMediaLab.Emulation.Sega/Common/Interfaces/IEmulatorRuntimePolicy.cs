@@ -27,6 +27,10 @@ internal interface IEmulatorRuntimePolicy
     /// <param name="key">Identifiant technique exact de l’option.</param>
     /// <returns>True si le backend impose un redémarrage ; les métadonnées générales des options restent appliquées séparément.</returns>
     bool RequiresOptionRestart(MachineConfiguration configuration, string key);
+
+    /// <summary>Traduit les options du backend en réglages génériques de restitution, sans traiter le PCM.</summary>
+    AudioEqualizerSettings? GetAudioEqualizerSettings(MachineConfiguration configuration,
+        IReadOnlyDictionary<string, string> options) => null;
     /// <summary>Projette les descriptions des options annoncées par le cœur sans changer leurs valeurs natives.</summary>
     /// <param name="configuration">Configuration de session empruntée donnant le profil et les réglages de présentation.</param>
     /// <param name="options">Options annoncées par le cœur, empruntées pendant la projection.</param>

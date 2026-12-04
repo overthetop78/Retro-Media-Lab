@@ -1,4 +1,5 @@
-using RetroMediaLab.App.Services.Audio;
+using RetroMediaLab.AudioPresentation.Mixing;
+using RetroMediaLab.AudioPresentation.Backends.WASAPI;
 using RetroMediaLab.Infrastructure.Commands.Building;
 using RetroMediaLab.Infrastructure.Commands.Execution;
 using RetroMediaLab.MediaEngine.Images.Formats;
@@ -441,7 +442,7 @@ public partial class MainWindow : Window
         );
         ErrorLog.EntryWritten += AppendErrorToConsole;
         ErrorLog.WarningWritten += AppendWarningToConsole;
-        _mediaDriveAudio = new MediaDriveAudioController(_mediaEngine.Drives, _writeError);
+        _mediaDriveAudio = new MediaDriveAudioController([_mediaEngine.Drives, RetroMediaLab.MediaEngine.MediaEngineComposition.RuntimePreparation], _writeError, () => new WasapiAudioOutput());
         ApplyThemeWorkspace();
     }
 }

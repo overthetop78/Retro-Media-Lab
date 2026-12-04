@@ -1,11 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>retromedialab.audiopresentation</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\RetroMediaLab.Emulation\RetroMediaLab.Emulation.csproj" />
+    <PackageReference Include="NAudio.Core" Version="2.3.0" />
+    <ProjectReference Include="..\RetroMediaLab.Audio.Contracts\RetroMediaLab.Audio.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
+    <Content Include="Resources\Sounds\**\*" Link="Assets\MechanicalAudio\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Compile Remove="MechanicalSounds\Functions\RecordedMechanicalSoundFunctions.Portable.cs" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.3.0" />
+    <InternalsVisibleTo Include="RetroMediaLab.Tests" />
+    <InternalsVisibleTo Include="RetroMediaLab.LocalEmulationTests" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <Compile Remove="MechanicalSounds\Functions\RecordedMechanicalSoundFunctions.Windows.cs" />
+    <Compile Remove="Backends\WASAPI\**\*.cs" />
   </ItemGroup>
 </Project>

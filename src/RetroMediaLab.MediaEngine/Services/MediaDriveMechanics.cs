@@ -1,29 +1,20 @@
 using RetroMediaLab.MediaEngine.Contracts;
-using RetroMediaLab.MediaEngine.Functions;
+using RetroMediaLab.Audio.Contracts;
 using RetroMediaLab.MediaEngine.Interfaces;
 using C = RetroMediaLab.MediaEngine.Constants.MechanicalSoundConstants;
 
 namespace RetroMediaLab.MediaEngine.Services;
 
 /// <summary>Suit les commandes réelles du lecteur sans posséder de thread, de flux ou de périphérique audio.</summary>
-public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
+public sealed class MediaDriveMechanics : IMediaDriveMechanics
 {
     private readonly object _sync = new();
     private readonly string _device;
-    private readonly Queue<MediaDriveSoundEvent> _events = new();
-    private readonly List<(MediaDriveSoundEvent Sound, long Offset)> _seekVoices = [];
+    private readonly IMechanicalAudioRenderer? _renderer;
     private MediaDriveState _state;
-    private string? _profile;
-    private double _volumePercent;
-    private bool _soundEnabled;
-    private bool _audibleMotor;
-    private long _motorOffset;
-    private long _eventOffset;
     private int _activeOperations;
     private int _activeAccesses;
     private bool _stopAfterAccess;
-    private string _tapeOperation = C.None;
-    private long _tapeOffset;
 
     /// <summary>Notifie le propriétaire audio après une nouvelle activité mécanique.</summary>
     public event Action<IMediaDriveMechanics>? AudioAvailable;
@@ -31,7 +22,8 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
     /// <summary>Crée la mécanique d’une catégorie de lecteur avec son profil et son volume.</summary>
     public MediaDriveMechanics(string device, string? profile = null, double volumePercent = C.DefaultVolumePercent, bool soundEnabled = true)
     {
-        if (RecordedMechanicalSoundFunctions.BaseProfile(device) is null) throw new ArgumentOutOfRangeException(nameof(device));
+        if (device is not (C.Tape or C.Floppy or C.HardDisk or C.Optical)) throw new ArgumentOutOfRangeException(nameof(device));
+        _renderer = MediaEngineComposition.MechanicalAudio?.CreateRenderer(device);
         _device = device;
         Configure(profile, volumePercent, soundEnabled);
     }
@@ -40,7 +32,7 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
     public MediaDriveState State { get { lock (_sync) return _state; } }
 
     /// <inheritdoc/>
-    public bool HasPendingAudio { get { lock (_sync) return _soundEnabled && (_tapeOperation != C.None || _events.Count > 0 || _seekVoices.Count > 0 || _audibleMotor || _state.MotorRunning); } }
+    public bool HasPendingAudio { get { lock (_sync) return _renderer?.HasPendingAudio ?? false; } }
 
     /// <inheritdoc/>
     public void SetTapeOperation(string operation)
@@ -48,22 +40,7 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
         if (_device != C.Tape) throw new InvalidOperationException();
         if (operation is not (C.None or C.Insert or C.Eject or C.Stop or C.Pause or C.Play or C.Record or C.FastForward or C.Rewind))
             throw new ArgumentOutOfRangeException(nameof(operation));
-        lock (_sync)
-        {
-            if (operation is C.Play or C.Record or C.FastForward or C.Rewind)
-            {
-                if (_tapeOperation == operation) return;
-                _tapeOperation = operation;
-                _tapeOffset = 0;
-            }
-            else
-            {
-                if (operation is not (C.Insert or C.Pause)) { _tapeOperation = C.None; _tapeOffset = 0; }
-                _events.Clear();
-                _eventOffset = 0;
-                if (operation != C.None) Enqueue(new(operation));
-            }
-        }
+        lock (_sync) _renderer?.SetTapeOperation(operation);
         NotifyAudio();
     }
 
@@ -95,18 +72,7 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
     public void Configure(string? profile, double volumePercent, bool soundEnabled)
     {
         if (!double.IsFinite(volumePercent) || volumePercent is < 0 or > C.MaximumVolumePercent) throw new ArgumentOutOfRangeException(nameof(volumePercent));
-        lock (_sync)
-        {
-            _profile = profile;
-            _volumePercent = volumePercent;
-            if (!_soundEnabled && soundEnabled && _state.MotorRunning)
-            {
-                _audibleMotor = true;
-                _motorOffset = 0;
-            }
-            _soundEnabled = soundEnabled;
-            if (!soundEnabled) ClearAudio();
-        }
+        lock (_sync) _renderer?.Configure(profile, volumePercent, soundEnabled, _state.MotorRunning);
         NotifyAudio();
     }
 
@@ -117,7 +83,7 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
         {
             if (_state.MediaInserted) return;
             _state = _state with { MediaInserted = true };
-            Enqueue(new(C.Insert));
+            _renderer?.Enqueue(C.Insert);
         }
         NotifyAudio();
     }
@@ -131,7 +97,7 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
             if (_state.MediaInserted)
             {
                 _state = _state with { MediaInserted = false };
-                Enqueue(new(C.Eject));
+                _renderer?.Enqueue(C.Eject);
             }
         }
         NotifyAudio();
@@ -148,12 +114,7 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
     {
         if (_state.MotorRunning == running) return;
         _state = _state with { MotorRunning = running, Reading = false, Writing = false };
-        if (running)
-        {
-            _audibleMotor = _soundEnabled;
-            _motorOffset = 0;
-        }
-        else Enqueue(new(C.Stop));
+        _renderer?.SetMotor(running);
     }
 
     /// <inheritdoc/>
@@ -169,10 +130,10 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
     {
         var displacement = position.Cylinder - _state.Position.Cylinder;
         if (displacement != 0)
-            Enqueue(new(C.Seek, Math.Abs(displacement), Math.Sign(displacement), position.Cylinder));
+            _renderer?.Enqueue(C.Seek, Math.Abs(displacement), Math.Sign(displacement), position.Cylinder);
         else if (position.LogicalBlock >= 0 && _state.Position.LogicalBlock >= 0
             && position.LogicalBlock != _state.Position.LogicalBlock && position.LogicalBlock != _state.Position.LogicalBlock + 1)
-            Enqueue(new(C.Seek, 0, Math.Sign(position.LogicalBlock - _state.Position.LogicalBlock)));
+            _renderer?.Enqueue(C.Seek, 0, Math.Sign(position.LogicalBlock - _state.Position.LogicalBlock));
         _state = _state with { Position = position };
     }
 
@@ -239,19 +200,17 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
             _activeOperations = 0;
             _activeAccesses = 0;
             _stopAfterAccess = false;
-            ClearAudio();
+            _renderer?.Reset();
         }
     }
 
-    private void Enqueue(MediaDriveSoundEvent sound)
+
+
+    /// <inheritdoc/>
+    public short[] RenderAudio(int sampleRate, int sampleCount)
     {
-        if (!_soundEnabled) return;
-        if (sound.Operation == C.Seek)
-        {
-            if (_seekVoices.Count == C.MaximumConcurrentSeekSounds) _seekVoices.RemoveAt(0);
-            _seekVoices.Add((sound, 0));
-        }
-        else _events.Enqueue(sound);
+        lock (_sync)
+            return (_renderer ?? throw new InvalidOperationException("The host must configure MediaEngineComposition.MechanicalAudio before creating audible drives.")).RenderAudio(sampleRate, sampleCount, _state);
     }
 
     private void NotifyAudio()
@@ -259,14 +218,5 @@ public sealed partial class MediaDriveMechanics : IMediaDriveMechanics
         if (HasPendingAudio) AudioAvailable?.Invoke(this);
     }
 
-    private void ClearAudio()
-    {
-        _tapeOperation = C.None;
-        _tapeOffset = 0;
-        _events.Clear();
-        _seekVoices.Clear();
-        _audibleMotor = false;
-        _eventOffset = 0;
-        _motorOffset = 0;
-    }
+
 }

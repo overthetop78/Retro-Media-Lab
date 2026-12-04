@@ -81,6 +81,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetroMediaLab.Chips.Tests",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetroMediaLab.AudioPresentation", "src\RetroMediaLab.AudioPresentation\RetroMediaLab.AudioPresentation.csproj", "{3A9D65A0-5AF3-4139-85CC-8F5E6437FC1C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetroMediaLab.Audio.Contracts", "src\RetroMediaLab.Audio.Contracts\RetroMediaLab.Audio.Contracts.csproj", "{AAE14632-EF47-4BB8-A339-464343C11F09}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -760,6 +762,24 @@ Global
 		{3A9D65A0-5AF3-4139-85CC-8F5E6437FC1C}.Release|x64.Build.0 = Release|Any CPU
 		{3A9D65A0-5AF3-4139-85CC-8F5E6437FC1C}.Release|x86.ActiveCfg = Release|Any CPU
 		{3A9D65A0-5AF3-4139-85CC-8F5E6437FC1C}.Release|x86.Build.0 = Release|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Debug|x64.Build.0 = Debug|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Debug|x86.Build.0 = Debug|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.DebugOptimized|Any CPU.ActiveCfg = DebugOptimized|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.DebugOptimized|Any CPU.Build.0 = DebugOptimized|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.DebugOptimized|x64.ActiveCfg = DebugOptimized|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.DebugOptimized|x64.Build.0 = DebugOptimized|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.DebugOptimized|x86.ActiveCfg = DebugOptimized|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.DebugOptimized|x86.Build.0 = DebugOptimized|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Release|x64.ActiveCfg = Release|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Release|x64.Build.0 = Release|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Release|x86.ActiveCfg = Release|Any CPU
+		{AAE14632-EF47-4BB8-A339-464343C11F09}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -802,5 +822,6 @@ Global
 		{181DAF24-E202-4BC9-8909-E8E273F25AE1} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{DBAF37CA-A443-4F84-8CCB-FE7079105A3D} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{3A9D65A0-5AF3-4139-85CC-8F5E6437FC1C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{AAE14632-EF47-4BB8-A339-464343C11F09} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

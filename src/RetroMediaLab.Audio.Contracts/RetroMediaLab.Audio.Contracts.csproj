@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>retromedialab.audio.contracts</AssemblyName>
+    <!-- L'identité du contrat reste stable lors des publications indépendantes des modules. -->
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="retromedialab.audiopresentation" />
+    <InternalsVisibleTo Include="retromedialab.mediaengine" />
+  </ItemGroup>
+</Project>

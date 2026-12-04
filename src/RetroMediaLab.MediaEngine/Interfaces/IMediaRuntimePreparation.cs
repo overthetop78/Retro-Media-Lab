@@ -3,7 +3,7 @@ using System.IO;
 namespace RetroMediaLab.MediaEngine.Interfaces;
 
 /// <summary>Préparations de contenus pour un consommateur, réalisées par les lecteurs et convertisseurs existants.</summary>
-public interface IMediaRuntimePreparation
+public interface IMediaRuntimePreparation : RetroMediaLab.Audio.Contracts.IMechanicalAudioEventSource
 {
     /// <summary>Crée un disque vierge au format demandé par la fabrique et l'écrivain du catalogue.</summary>
     Task CreateBlankDiskAsync(string path, string formatId, CancellationToken cancellationToken = default);
@@ -15,7 +15,7 @@ public interface IMediaRuntimePreparation
     /// <summary>Crée la mécanique possédée par un lecteur émulé, indépendamment de son image montée.</summary>
     IMediaDriveMechanics CreateDriveMechanics(string device, bool hostAudio = false);
     /// <summary>Signale les mécaniques confiées à la sortie hôte, indépendamment de l'horloge émulée.</summary>
-    event Action<IMediaDriveMechanics>? AudioAvailable;
+    new event Action<IMediaDriveMechanics>? AudioAvailable;
     /// <summary>Lit le signal mono d'une tape UEF, CSW, WAV ou RAW avec son profil explicite, sans modifier sa source.</summary>
     Task<RetroMediaLab.MediaEngine.Contracts.MediaTapeSignal> ReadTapeAsync(string path, CancellationToken cancellationToken = default, string? machineId = null, IReadOnlyDictionary<string, string>? parameters = null);
     /// <summary>Formats de sortie qui conservent le signal complet d'un magnétophone.</summary>

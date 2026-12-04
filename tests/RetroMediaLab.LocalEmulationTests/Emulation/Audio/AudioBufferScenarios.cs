@@ -1,4 +1,4 @@
-using RetroMediaLab.App.Services.Audio;
+using RetroMediaLab.AudioPresentation.Backends.WASAPI;
 using NAudio.Wave;
 using System.IO;
 namespace RetroMediaLab.Tests.Emulation.Audio;

@@ -18,6 +18,9 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\RetroMediaLab.Audio.Contracts\RetroMediaLab.Audio.Contracts.csproj">
+      <PrivateAssets Condition="'$(PackEmulationSdk)' == 'true'">all</PrivateAssets>
+    </ProjectReference>
     <ProjectReference Include="..\RetroMediaLab.Chips\RetroMediaLab.Chips.csproj">
       <PrivateAssets Condition="'$(PackEmulationSdk)' == 'true'">all</PrivateAssets>
     </ProjectReference>
@@ -54,8 +57,8 @@
   <Target Name="IncludeMediaEngineRuntime" DependsOnTargets="ResolveReferences">
     <ItemGroup>
       <TfmSpecificPackageFile Include="$(TargetPath)" PackagePath="runtimes/any/lib/$(TargetFramework)/" />
-      <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" PackagePath="runtimes/any/lib/$(TargetFramework)/" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' And ('%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.mediaengine' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.mediafilesystems' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.mediaanalysis' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.chips')" />
-      <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" PackagePath="lib/$(TargetFramework)/" Condition="'%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.chips' And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
+      <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" PackagePath="runtimes/any/lib/$(TargetFramework)/" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' And ('%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.mediaengine' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.mediafilesystems' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.mediaanalysis' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.chips' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.audio.contracts')" />
+      <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" PackagePath="lib/$(TargetFramework)/" Condition="('%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.chips' Or '%(ReferenceCopyLocalPaths.Filename)' == 'retromedialab.audio.contracts') And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
     </ItemGroup>
   </Target>
 </Project>

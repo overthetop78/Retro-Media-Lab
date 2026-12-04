@@ -6,7 +6,7 @@ using C = RetroMediaLab.MediaEngine.Constants.MechanicalSoundConstants;
 namespace RetroMediaLab.MediaEngine.Services;
 
 /// <summary>Crée les mécaniques de lecteurs d’images et relaie leur activité au propriétaire de la sortie audio.</summary>
-public sealed class MediaDriveService
+public sealed class MediaDriveService : RetroMediaLab.Audio.Contracts.IMechanicalAudioEventSource
 {
     /// <summary>Signale un lecteur ayant des échantillons à produire, sans ouvrir de sortie audio.</summary>
     public event Action<IMediaDriveMechanics>? AudioAvailable;

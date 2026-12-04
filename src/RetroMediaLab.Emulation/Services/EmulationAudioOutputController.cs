@@ -98,9 +98,11 @@ internal sealed class EmulationAudioOutputController : IEmulationAudioOutputCont
     {
         lock (_gate)
         {
-            if (_stopped || _paused) return;
+            if (_stopped || _paused || (_muted && _equalizerSettings is null)) return;
             if (chunk.SampleRate != _sampleRate || chunk.ChannelLayout != _channelLayout) Restart(chunk.SampleRate, chunk.ChannelLayout);
             bool ready = EnsureStarted();
+            if (_equalizerSettings is not null && _output is not null && _output is not IAudioProcessingOutput)
+                throw new NotSupportedException("Audio equalization requires a host presentation output implementing IAudioProcessingOutput.");
             // The host owns the presentation. Keep its filter history advancing while muted.
             var equalized = _output is IAudioProcessingOutput presentation
                 ? presentation.ProcessSamples(chunk.InterleavedSamples.Span, chunk.SampleRate, chunk.ChannelLayout, _equalizerSettings)

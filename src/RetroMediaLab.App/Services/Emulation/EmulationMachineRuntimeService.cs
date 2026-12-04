@@ -1,7 +1,7 @@
 using RetroMediaLab.App.Contracts.Emulation.Configurations;
 using RetroMediaLab.App.Functions.Emulation.Machine;
 using RetroMediaLab.App.Functions.Emulation.Storage;
-using RetroMediaLab.App.Services.Audio;
+using RetroMediaLab.AudioPresentation.Backends.WASAPI;
 using RetroMediaLab.AudioPresentation;
 using RetroMediaLab.Emulation;
 using System.IO;

@@ -30,6 +30,8 @@ public interface IEmulationAudioOutputController : IDisposable
     /// <summary>Borne et mémorise le gain de sortie.</summary>
     void SetVolume(float volume);
     /// <summary>Configure l'égaliseur de restitution de cette session ; null le désactive.</summary>
+    /// <remarks>L'hôte doit fournir IAudioProcessingOutput pour traiter un égaliseur actif.
+    /// Write refuse explicitement une sortie sans ce traitement, au lieu de perdre l'EQ ou le mono.</remarks>
     void SetEqualizer(AudioEqualizerSettings? settings);
     /// <summary>Suspend et vide la sortie en conservant le contrôleur.</summary>
     void Pause();

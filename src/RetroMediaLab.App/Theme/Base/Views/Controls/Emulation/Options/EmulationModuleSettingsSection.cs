@@ -15,7 +15,7 @@ using RetroMediaLab.App.Views.Controls.Emulation.Machine;
 using RetroMediaLab.App.Functions.Views.Emulation.Settings;
 using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.App.Presenters.Common;
-using RetroMediaLab.App.Services.Audio;
+using RetroMediaLab.AudioPresentation.Backends.WASAPI;
 using RetroMediaLab.App.Services.Emulation;
 using RetroMediaLab.App.Services.Storage;
 using System.Windows;

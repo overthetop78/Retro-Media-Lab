@@ -16,6 +16,9 @@ namespace RetroMediaLab.Tests.Emulation;
 /// <summary>Exerce le protocole matériel sur des secteurs en mémoire, sans fichiers ni firmware externes.</summary>
 public sealed class AcornEmuDiskControllerTests
 {
+    static AcornEmuDiskControllerTests() => RetroMediaLab.MediaEngine.MediaEngineComposition.MechanicalAudio
+        = new RetroMediaLab.AudioPresentation.MechanicalSounds.MechanicalAudioService();
+
     [Theory]
     [InlineData("ss40", 40, 1, true)]
     [InlineData("ss40", 41, 1, false)]

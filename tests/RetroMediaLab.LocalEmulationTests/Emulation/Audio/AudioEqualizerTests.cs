@@ -4,6 +4,7 @@ using RetroMediaLab.AudioPresentation.Filters;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Interfaces;
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Contracts;
 using SegaMachine = RetroMediaLab.Emulation.Sega.Common.Services.Machine;
 using SegaCore = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore;
@@ -116,7 +117,8 @@ public sealed class AudioEqualizerTests
         SegaMachine? machine = null;
         try
         {
-            machine = new(Guid.NewGuid(), configuration, core, [], "", presentation, deleteSession: _ => { });
+            machine = new(Guid.NewGuid(), configuration, core, [], "", presentation, deleteSession: _ => { },
+                runtimePolicy: new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories.MachineFactory());
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(SegaMachine).GetMethod("ConfigureAudioEqualizer", flags)!.Invoke(machine, null);
             var audio = (RetroMediaLab.Emulation.Sega.Common.Services.AudioOutputController)
@@ -130,6 +132,31 @@ public sealed class AudioEqualizerTests
             if (machine is not null) await machine.DisposeAsync();
             else core.Dispose();
         }
+    }
+
+    [Fact]
+    public void EqualizerIsNotSilentlyLostOnAPlainHostOutput()
+    {
+        using var output = new Output();
+        using var controller = EmulationSdk.CreateAudioOutputController(output);
+        controller.SetEqualizer(new(25, 70, 90, MixStereoToMono: true));
+        Assert.Throws<NotSupportedException>(() =>
+            controller.Write(new(Input, 44100, Input.Length / 2, 1, TimeSpan.Zero)));
+        Assert.Empty(output.Samples);
+    }
+
+    [Fact]
+    public void MutedOutputWithoutEqualizerDoesNotProcessOrChangeTheDeviceFormat()
+    {
+        using var output = new ProcessingProbe();
+        using var controller = EmulationSdk.CreateAudioOutputController(output);
+        controller.Start(44100);
+        controller.SetMuted(true);
+        controller.Write(new(Input, 48000, Input.Length / 2, 1, TimeSpan.Zero));
+        Assert.Equal(0, output.ProcessCalls);
+        Assert.Equal(0, output.Writes);
+        Assert.Equal(0, output.Stops);
+        Assert.Equal(1, output.Starts);
     }
 
     // Same sequence as the former SoundUnit: independent channels, clipping, then optional mono.
@@ -158,6 +185,23 @@ public sealed class AudioEqualizerTests
         public void Write(ReadOnlySpan<short> samples) => Samples = samples.ToArray();
         public void Flush() { }
         public void Stop() { }
+        public void Dispose() { }
+    }
+
+    private sealed class ProcessingProbe : IAudioProcessingOutput
+    {
+        internal int ProcessCalls, Writes, Starts, Stops;
+        public ReadOnlySpan<short> ProcessSamples(ReadOnlySpan<short> samples, int sampleRate,
+            EmulationAudioChannelLayout channelLayout, AudioEqualizerSettings? equalizer)
+        {
+            ProcessCalls++;
+            return samples;
+        }
+        public void ResetProcessing() { }
+        public void Start(int sampleRate) => Starts++;
+        public void Write(ReadOnlySpan<short> samples) => Writes++;
+        public void Flush() { }
+        public void Stop() => Stops++;
         public void Dispose() { }
     }
 }

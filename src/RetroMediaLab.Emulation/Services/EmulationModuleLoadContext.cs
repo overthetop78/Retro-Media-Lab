@@ -12,6 +12,7 @@ public sealed class EmulationModuleLoadContext : AssemblyLoadContext
     {
         typeof(IEmulationModule).Assembly.GetName().Name!,
         "retromedialab.chips",
+        typeof(IAudioOutput).Assembly.GetName().Name!,
         typeof(FluxDecoderRegistry).Assembly.GetName().Name!,
         "retromedialab.network"
     };

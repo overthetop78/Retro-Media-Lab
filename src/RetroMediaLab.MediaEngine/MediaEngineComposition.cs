@@ -22,6 +22,9 @@ namespace RetroMediaLab.MediaEngine;
 /// <summary>Assembles the shared media engine services without implementing format algorithms.</summary>
 public sealed class MediaEngineComposition
 {
+    /// <summary>Service emprunté fourni par l'hôte avant la création des lecteurs sonores ; null autorise les opérations média sans restitution.</summary>
+    public static RetroMediaLab.Audio.Contracts.IMechanicalAudioService? MechanicalAudio { get; set; }
+
     /// <summary>Fournit les calculs d'intégrité par leur contrat public, sans initialiser les lecteurs ou convertisseurs.</summary>
     /// <remarks>Le traitement est sans état et reste emprunté ; les octets et leur durée de vie appartiennent à l'appelant.</remarks>
     public static IMediaDataIntegrity DataIntegrity { get; } = new MediaDataIntegrityService();

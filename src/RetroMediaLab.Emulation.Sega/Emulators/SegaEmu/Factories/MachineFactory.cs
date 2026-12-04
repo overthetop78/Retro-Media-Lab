@@ -10,7 +10,7 @@ using RetroMediaLab.Network;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
 
-internal sealed class MachineFactory : CoreMachineFactory, IEmulatorCapabilities, IEmulatorMachineDefaults
+internal sealed partial class MachineFactory : CoreMachineFactory, IEmulatorCapabilities, IEmulatorMachineDefaults
 {
     bool IEmulatorCapabilities.SupportsNoContent => true;
     public override Emulator Emulator => Emulator.SegaEmu;
