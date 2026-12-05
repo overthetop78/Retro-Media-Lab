@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -38,6 +33,7 @@ public sealed partial class Scsp
         _midiOutput[_midiOutputCount++] = data;
         if (_midiOutputCount > 3)
             _midiFlags |= MidiOutputFull;
+        ClearMidiInterrupt(0x200);
     }
 
     private byte ReadMidiInput()
@@ -70,6 +66,8 @@ public sealed partial class Scsp
                 _midiInput[2] = _midiInput[3];
                 break;
         }
+        if (_midiInputCount == 0)
+            ClearMidiInterrupt(0x008);
         return data;
     }
 
@@ -117,7 +115,10 @@ public sealed partial class Scsp
             _midiInput[2] = _midiInput[3];
             _midiInputCount--;
             if (_midiInputCount == 0)
+            {
                 _midiFlags |= MidiInputEmpty;
+                ClearMidiInterrupt(0x008);
+            }
             else
             {
                 _midiFlags &= ~MidiInputEmpty;
@@ -127,6 +128,16 @@ public sealed partial class Scsp
         }
 
         return (ushort)((_midiFlags << 8) | data);
+    }
+
+    private void ClearMidiInterrupt(int mask)
+    {
+        _soundInterruptPending &= ~mask;
+        _mainInterruptPending &= ~mask;
+        if ((_soundInterruptEnable & _soundInterruptPending & 0x7FF) == 0)
+            _soundCpu.SetInterruptLevel(0);
+        else
+            CheckSoundInterrupts(0x7FF);
     }
 
 }

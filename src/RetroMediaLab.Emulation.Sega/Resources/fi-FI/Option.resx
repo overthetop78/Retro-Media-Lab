@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Konsolitaukopainike</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Hiiren herkkyys</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Hiirien liikenopeus. Oletusarvo on 2.00. Jokainen osoitin-laiteportti voi käyttää tätä asetusta automaattisesti tai omalla nopeudellaan. Muutokset koskevat konsolia uudelleenkäynnistämättä.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Äänigeneraattori</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Laitteiston tarkistus</value></data>
 </root>

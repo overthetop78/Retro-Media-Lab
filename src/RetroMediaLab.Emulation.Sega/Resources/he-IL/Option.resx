@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>כפתור Puse</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>רגישות עכברים</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>מהירות תנועת העכברים.ה ברירת המחדל היא 2.00.כל נמל מצביע יכול להשתמש בהגדרה זו באופן אוטומטי או במהירות שלו.שינויים חלים ללא הפעלת הקונסולה.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>גנרטור סאונד</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>עדכון חומרה</value></data>
 </root>

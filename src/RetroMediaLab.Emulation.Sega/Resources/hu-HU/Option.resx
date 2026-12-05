@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Konzol Szünet gomb</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Egérérzékenység</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Az egérmozgás sebessége. Az alapértelmezett 2.00. Minden egyes beállítási eszköz port automatikusan vagy saját sebességével használhatja ezt a beállítást. A módosítások a konzol újraindítása nélkül érvényesek.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Hanggenerátor</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>A hardver felülvizsgálata</value></data>
 </root>

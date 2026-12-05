@@ -1,10 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2007 Theo Berkau
-// Copyright 2006 Guillaume Duhamel
-// Copyright 2010 Andrew Church
-// Translated from Yabause scsp2.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using System.Runtime.ExceptionServices;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 

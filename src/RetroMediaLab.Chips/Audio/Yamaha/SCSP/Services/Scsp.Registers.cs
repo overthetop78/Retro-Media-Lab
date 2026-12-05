@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -24,6 +19,7 @@ public sealed partial class Scsp
         {
             case 0x00:
                 _mem4b = (uint)((data >> 1) & 1);
+                if (_accurate is not null) _accurate.Dac18Bit = (data & 1) != 0;
                 UpdateSoundCpuFetch();
                 return;
 
@@ -85,7 +81,7 @@ public sealed partial class Scsp
             case 0x19:
             case 0x1B:
             case 0x1D:
-                _timers[(address - 0x18) >> 1].Counter = (uint)data << 8;
+                _timers[(address - 0x18) >> 1].Reload = data;
                 return;
 
             case 0x1E:
@@ -163,6 +159,7 @@ public sealed partial class Scsp
         {
             case 0x00:
                 _mem4b = (uint)((data >> 9) & 1);
+                if (_accurate is not null) _accurate.Dac18Bit = (data & 0x100) != 0;
                 _masterVolume = data & 0xF;
                 UpdateSoundCpuFetch();
                 return;
@@ -202,7 +199,7 @@ public sealed partial class Scsp
             case 0x1C:
                 ref Timer timer = ref _timers[(address - 0x18) >> 1];
                 timer.Control = (data >> 8) & 7;
-                timer.Counter = (uint)(data & 0xFF) << 8;
+                timer.Reload = data & 0xFF;
                 return;
 
             case 0x1E:
@@ -318,8 +315,7 @@ public sealed partial class Scsp
 
     public void WriteByte(uint address, byte data)
     {
-        if (!QueueScsp2Write(address, data, 1))
-            WriteByteDirect(address, data);
+        WriteByteDirect(address, data);
     }
 
     private void WriteByteDirect(uint address, byte data)
@@ -328,7 +324,9 @@ public sealed partial class Scsp
 
         if (address < 0x400)
             {
-                if (_useScsp2)
+                if (_accurate is not null)
+                    _accurate.WriteSlotByte(address, data);
+                else if (_useScsp2)
                     WriteScsp2SlotByte(address, data);
                 else if (_useNewScsp)
                     WriteNewSlotByte(address, data);
@@ -346,6 +344,10 @@ public sealed partial class Scsp
                     return;
                     }
             }
+        else if (_accurate is not null && address < 0x700)
+            {
+                if (address < 0x680) _accurate.WriteStackByte(address, data);
+            }
         else if (_useScsp2 && address < 0x680)
             {
                 int shift = (int)((address & 1) ^ 1) << 3;
@@ -354,16 +356,10 @@ public sealed partial class Scsp
             }
         else if (address is >= 0x700 and < 0xee4)
             {
-                if (!_useScsp2)
-                {
-                    T1WriteByte(_registerRam, 0x700 + ((address & 0x3FF) ^ 3), data);
-                    return;
-                }
-
                 int shift = (int)((address & 1) ^ 1) << 3;
                 ushort word = ReadWord(address);
                 word = (ushort)((word & ~(0xFF << shift)) | (data << shift));
-                WriteWord(address, word);
+                WriteWordDirect(address & ~1u, word);
                 return;
             }
 
@@ -371,8 +367,7 @@ public sealed partial class Scsp
 
     public void WriteWord(uint address, ushort data)
     {
-        if (!QueueScsp2Write(address, data, 2))
-            WriteWordDirect(address, data);
+        WriteWordDirect(address, data);
     }
 
     private void WriteWordDirect(uint address, ushort data)
@@ -382,7 +377,9 @@ public sealed partial class Scsp
 
         if (address < 0x400)
             {
-                if (_useScsp2)
+                if (_accurate is not null)
+                    _accurate.WriteSlotWord(address, data);
+                else if (_useScsp2)
                     WriteScsp2SlotWord(address & ~1u, data);
                 else if (_useNewScsp)
                     WriteNewSlotWord(address, data);
@@ -400,6 +397,10 @@ public sealed partial class Scsp
                     return;
                     }
             }
+        else if (_accurate is not null && address < 0x700)
+            {
+                if (address < 0x680) _accurate.WriteStackWord(address, data);
+            }
         else if (_useScsp2 && address < 0x680)
             {
                 _soundStack[(address & 0x7F) >> 1] = data;
@@ -407,17 +408,16 @@ public sealed partial class Scsp
         else if (address >= 0x700 && address < 0x780)
         {
             uint index = (address - 0x700) / 2;
-            _dsp.Interface.SetCoefficient((uint)data >> 3, index);
+            _dsp.SetCoefficient((uint)data >> 3, index);
         }
         else if (address >= 0x780 && address < 0x7C0)
         {
-            if (_useScsp2 || address < 0x7A0)
-                _dsp.Interface.SetMemoryAddress(data, (address - 0x780) / 2);
+            _dsp.SetMemoryAddress(data, (address - 0x780) / 2);
         }
         else if (address >= 0x800 && address < 0xC00)
         {
             uint index = (address - 0x800) / 8;
-            ulong currentValue = _dsp.Interface.GetMpro(index);
+            ulong currentValue = _dsp.GetMpro(index);
 
             switch (address & 0xf)
             {
@@ -441,7 +441,7 @@ public sealed partial class Scsp
                     break;
             }
 
-            _dsp.Interface.SetMpro(currentValue, index);
+            _dsp.SetMpro(currentValue, index);
         }
         else if (address is >= 0xC00 and < 0xEE4)
         {
@@ -454,14 +454,11 @@ public sealed partial class Scsp
 
     public void WriteLong(uint address, uint data)
     {
-        if (QueueScsp2Write(address, data, 4))
-            return;
         address &= _useScsp2 ? 0xFFFu : 0xFFCu;
-        if (!_useScsp2 && address >= 0x440)
+        if (!_useScsp2 && _accurate is null && address >= 0x440)
         {
-            if (address is >= 0x700 and < 0xEE4)
-                BitConverter.TryWriteBytes(_registerRam.AsSpan(0x700 + (int)(address & 0x3FF)), data);
-            return;
+            if (address is < 0x700 or >= 0xEE4)
+                return;
         }
 
         WriteWordDirect(address, (ushort)(data >> 16));
@@ -474,6 +471,7 @@ public sealed partial class Scsp
 
         if (address < 0x400)
             {
+                if (_accurate is not null) return _accurate.ReadSlotByte(address);
                 if (_useScsp2)
                     return _registerRam[address ^ 3];
                 if (_useNewScsp)
@@ -484,6 +482,10 @@ public sealed partial class Scsp
         else if (address < 0x600)
             {
                 if (address < 0x440) return ReadCommonByte(address);
+            }
+        else if (_accurate is not null && address < 0x700)
+            {
+                return address < 0x680 ? _accurate.ReadStackByte(address) : (byte)0;
             }
         else if (_useScsp2 && address < 0x680)
             {
@@ -506,6 +508,7 @@ public sealed partial class Scsp
 
         if (address < 0x400)
             {
+                if (_accurate is not null) return _accurate.ReadSlotWord(address);
                 if (_useScsp2)
                     return BitConverter.ToUInt16(_registerRam.AsSpan((int)((address & ~1u) ^ 2)));
                 if (_useNewScsp)
@@ -517,6 +520,10 @@ public sealed partial class Scsp
             {
                 if (address < 0x440) return ReadCommonWord(address);
             }
+        else if (_accurate is not null && address < 0x700)
+            {
+                return address < 0x680 ? _accurate.ReadStackWord(address) : (ushort)0;
+            }
         else if ((_useScsp2 && address < 0x680) || (!_useScsp2 && _useNewScsp && address < 0x700))
             {
                 return _soundStack[(address & 0x7F) >> 1];
@@ -524,17 +531,17 @@ public sealed partial class Scsp
         else if (address >= 0x700 && address < 0x780)
         {
             uint index = (address - 0x700) / 2;
-            return unchecked((ushort)(_dsp.Interface.GetCoefficient(index) << 3));
+            return unchecked((ushort)(_dsp.GetCoefficient(index) << 3));
         }
         else if (address >= 0x780 && address < 0x7C0)
         {
-            uint index = _useScsp2 ? (address - 0x780) / 2 : (address & 0x1F) / 2;
-            return unchecked((ushort)(_dsp.Interface.GetMemoryAddress(index)));
+            uint index = (address - 0x780) / 2;
+            return unchecked((ushort)(_dsp.GetMemoryAddress(index)));
         }
         else if (address >= 0x800 && address < 0xC00)
         {
             uint index = (address - 0x800) / 8;
-            ulong value = _dsp.Interface.GetMpro(index);
+            ulong value = _dsp.GetMpro(index);
             switch (address & 0xf)
             {
             case 0:
@@ -564,7 +571,7 @@ public sealed partial class Scsp
     public uint ReadLong(uint address)
     {
         address &= 0xFFC;
-        if (!_useScsp2 && address >= 0x440)
+        if (!_useScsp2 && _accurate is null && address >= 0x440 && (address < 0x700 || address >= 0xEE4))
             return 0;
         return ((uint)ReadWord(address) << 16) | ReadWord(address + 2);
     }

@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Buton de pauza Console</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Sensibilitate la şoarece</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Viteza de miscare a soricelului. Neplata este de 2.00. Fiecare port de asezare poate folosi automat acest set sau viteza proprie. Modificările se aplică fără repornirea consolei.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Generator de sunet</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revizuire hardware</value></data>
 </root>

@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Console-pauzeknop</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Muisgevoeligheid</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Muisbewegingssnelheid. Standaard is het 2.00. Elke punt-apparaatpoort kan deze instelling automatisch of zijn eigen snelheid gebruiken. Wijzigingen zijn van toepassing zonder de console opnieuw te starten.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Geluidsgenerator</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Hardware-revisie</value></data>
 </root>

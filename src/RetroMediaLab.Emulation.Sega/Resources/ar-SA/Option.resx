@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>زر وقف إطلاق النار</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>حساسية الفم</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>سرعة حركة الفئران، التخلف عن الدفع هو 2.00، ويمكن لكل ميناء منفذ أن يستخدم هذا الموقع تلقائياً أو سرعته الخاصة، وتطبق التغييرات دون إعادة تشغيل الضمادة.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>مولدات صوتية</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>تنقيح برامجيات المعدات</value></data>
 </root>

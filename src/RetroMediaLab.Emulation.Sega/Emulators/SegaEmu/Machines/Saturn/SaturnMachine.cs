@@ -36,7 +36,7 @@ internal sealed class SaturnMachine : IDisposable
         Action<uint, uint> NotifySh2Write,
         CdInitialization Cd,
         SaturnMpegCard MpegCard,
-        Scsp.RegisterConnections Scsp,
+        SaturnScspHost.Connections Scsp,
         SaturnPeripheral Peripheral,
         Action MarkFramePolled,
         Action DoMovie,
@@ -60,6 +60,8 @@ internal sealed class SaturnMachine : IDisposable
     private readonly SaturnSh7034? _sh1Onchip;
     private readonly SaturnMemory.Sh2MemoryMap? _sh1Memory;
     private readonly SaturnCdDrive? _cdDrive;
+    private readonly SaturnCdAudio _cdAudio;
+    private readonly SaturnScspHost _scspHost;
     private readonly SaturnBios? _biosEmulator;
     private readonly bool _emulateBios;
     private readonly bool _useCdBlockLle;
@@ -98,13 +100,16 @@ internal sealed class SaturnMachine : IDisposable
         Stream? backupRam = null,
         Stream? sh1Rom = null,
         bool useQuickLoad = false,
-        bool useScsp2 = false)
+        bool useScsp2 = false,
+        ScspEngine? scspEngine = null)
     {
         _connections = connections;
         _memory = memory.Memory;
         _emulateBios = bios is null;
         _useCdBlockLle = useCdBlockLle;
-        _useNewScsp = useNewScsp;
+        ScspEngine engine = scspEngine ?? (useScsp2 ? ScspEngine.Scsp2 : useNewScsp ? ScspEngine.Pipeline : ScspEngine.Legacy);
+        useScsp2 = engine == ScspEngine.Scsp2;
+        _useNewScsp = engine != ScspEngine.Legacy;
         _useScsp2 = useScsp2;
         _useQuickLoad = useQuickLoad;
         _master = new SaturnSh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming);
@@ -127,7 +132,8 @@ internal sealed class SaturnMachine : IDisposable
             cd.ReportInitializationError, RecheckCdRegion,
             cd.InitializeNetlink, cd.DeinitializeNetlink,
             cd.InitializeJapaneseModem, cd.DeinitializeJapaneseModem,
-            cd.ExecuteNetlink, cd.ExecuteJapaneseModem, ReceiveCdda, () => Scsp?.ClearCdda(), Scu.SetCdInterruptLine));
+            cd.ExecuteNetlink, cd.ExecuteJapaneseModem, ReceiveCdda, ClearCdda, Scu.SetCdInterruptLine));
+        _cdAudio = new SaturnCdAudio(useScsp2, CdBlock.SetAudioPlaying, CdBlock.SetTiming);
         bool initialized = false;
         try
         {
@@ -156,14 +162,15 @@ internal sealed class SaturnMachine : IDisposable
             if (CdBlock.Initialize((int)cd.CartridgeType, cd.CoreId, cd.ImagePath, cd.MpegPath, cd.ModemIp, cd.ModemPort) != 0)
                 throw new InvalidOperationException("Failed to initialize the Saturn CD block.");
 
-            Scsp = new Scsp(connections.Scsp with
-            {
-                SendMainInterrupt = Scu.SendSoundRequest,
-                SetCdAudioPlaying = CdBlock.SetAudioPlaying,
-                SetCdTiming = CdBlock.SetTiming,
-            }, useNewScsp, useScsp2, useThreads);
-            if (useScsp2)
-                Scsp.SetFrameAccurate(true);
+            _scspHost = new SaturnScspHost(connections.Scsp,
+                new Scsp.RegisterConnections(Scu.SendSoundRequest, connections.Scsp.NextRandom)
+                {
+                    ReadExternalSample = _cdAudio.ReadSample,
+                    ReadExternalBlock = _cdAudio.ReadBlock,
+                    ReleaseExternalBlock = _cdAudio.CompleteRead,
+                }, engine, useThreads);
+            Scsp = _scspHost.Chip;
+            if (useScsp2) _scspHost.SetFrameAccurate(true);
 
             Video = new SaturnVideoSoftware();
             Vdp1 = new SaturnVdp1(Video, Scu.SendDrawEnd);
@@ -175,8 +182,8 @@ internal sealed class SaturnMachine : IDisposable
             Smpc = new SaturnSmpc(new SaturnSmpc.Connections(
                 () => (SaturnSmpcState.Region)CdBlock.GetRegionId(),
                 () => CdBlock.GetInitialProgram(false), StartSlave,
-                StopSlave, Scsp.StartSoundCpu, Scsp.StopSoundCpu,
-                Vdp1.Reset, Vdp2.Reset, ResetScu, Scsp.Reset,
+                StopSlave, _scspHost.StartSoundCpu, _scspHost.StopSoundCpu,
+                Vdp1.Reset, Vdp2.Reset, ResetScu, ResetScsp,
                 ChangeTiming, _master.Nmi, _master.SendInterrupt,
                 Scu.SendSystemManager, connections.FrameCounter, connections.MovieActive,
                 connections.Peripheral.Port1, connections.Peripheral.Port2,
@@ -193,7 +200,7 @@ internal sealed class SaturnMachine : IDisposable
                         Scsp.SoundRamReadWord, Scsp.SoundRamWriteWord,
                         Scsp.SoundRamReadLong, Scsp.SoundRamWriteLong),
                     new SaturnMemory.MemoryHandlers(
-                        Scsp.ReadByte, Scsp.WriteByte, Scsp.ReadWord, Scsp.WriteWord, Scsp.ReadLong, Scsp.WriteLong),
+                        Scsp.ReadByte, _scspHost.WriteByte, Scsp.ReadWord, _scspHost.WriteWord, Scsp.ReadLong, _scspHost.WriteLong),
                     Vdp1, Vdp2, Scu, Scsp),
                 _sh1Memory);
             SetVideoFormat(pal ?? (((byte)region & 0x08) != 0));
@@ -250,7 +257,7 @@ internal sealed class SaturnMachine : IDisposable
         {
             try
             {
-                Scsp?.Dispose();
+                _scspHost?.Dispose();
             }
             finally
             {
@@ -296,7 +303,21 @@ internal sealed class SaturnMachine : IDisposable
 
     private void RecheckCdRegion() => Smpc?.RecheckRegion();
 
-    private void ReceiveCdda(ReadOnlySpan<byte> sector) => Scsp.ReceiveCdda(sector);
+    private void ReceiveCdda(ReadOnlySpan<byte> sector) => _cdAudio.ReceiveCdda(sector);
+
+    private void ResetScsp()
+    {
+        _scspHost.Reset();
+        if (_useScsp2) _cdAudio.Clear();
+    }
+
+    private void ClearCdda()
+    {
+        if (_useScsp2) _scspHost?.SynchronizeSoundCpu();
+        _cdAudio?.Clear();
+    }
+
+    public void ReceiveMpeg(ReadOnlySpan<byte> samples) => _cdAudio.ReceiveMpeg(samples);
 
     public void Reset()
     {
@@ -501,7 +522,7 @@ internal sealed class SaturnMachine : IDisposable
         _sh1?.Reset();
         CdBlock.Reset();
         ResetScu();
-        Scsp.Reset();
+        ResetScsp();
         Vdp1.Reset();
         Vdp2.Reset();
         Smpc.Reset();
@@ -647,7 +668,7 @@ internal sealed class SaturnMachine : IDisposable
                         _slave.Execute(_slaveMemory, sh2Cycles);
                 }
                 if (_useScsp2)
-                    Scsp.ExecuteNewScsp(1);
+                    _scspHost.ExecuteNewScsp(1);
                 _decilineCount++;
                 if (_decilineCount == 9)
                     Vdp2.HBlankIn();
@@ -675,18 +696,18 @@ internal sealed class SaturnMachine : IDisposable
                         _slave.Execute(_slaveMemory, decilineCycles);
                 }
                 if (_useScsp2)
-                    Scsp.ExecuteNewScsp(10);
+                    _scspHost.ExecuteNewScsp(10);
                 Scu.Execute(sh2Cycles);
             }
 
             if (!_useScsp2)
-                Scsp.SynchronizeSoundCpu();
+                _scspHost.SynchronizeSoundCpu();
 
             if (!DecilineMode || _decilineCount == 10)
             {
                 Vdp2.HBlankOut();
                 if (!_useScsp2)
-                    Scsp.Execute();
+                    _scspHost.Execute();
                 _decilineCount = 0;
                 LineCount++;
                 if (LineCount == Vdp2.VBlankLineCount)
@@ -729,7 +750,7 @@ internal sealed class SaturnMachine : IDisposable
 
                 _savedScspCycles += scspCyclesPerDeciline;
                 uint scspIntegerPart = _savedScspCycles >> ScspFractionalBits;
-                Scsp.ExecuteNewScspMixer((int)scspIntegerPart);
+                _scspHost.ExecuteNewScspMixer((int)scspIntegerPart);
                 _savedScspCycles -= scspIntegerPart << ScspFractionalBits;
             }
 
@@ -748,7 +769,7 @@ internal sealed class SaturnMachine : IDisposable
         }
 
         if (!_useScsp2)
-            Scsp.SynchronizeSoundCpu();
+            _scspHost.SynchronizeSoundCpu();
         _connections.FlushTsunami();
     }
 
@@ -757,7 +778,7 @@ internal sealed class SaturnMachine : IDisposable
         IsPal = pal;
         _maxLineCount = pal ? 313 : 263;
         Vdp2.Registers.TVSTAT = (ushort)(Vdp2.Registers.TVSTAT | (pal ? 1 : 0));
-        Scsp.ChangeVideoFormat(pal);
+        _scspHost.ChangeVideoFormat(pal);
         ChangeTiming(_sh2FrequencyType);
     }
 }

@@ -38,9 +38,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
     private SaturnMachine? _saturn;
     private readonly SaturnPeripheral _saturnPeripheral = new();
     private readonly Memory<byte>?[] _saturnDevices = new Memory<byte>?[2];
-#if USE_SCSP2
     private readonly object _saturnAudioGate = new();
-#endif
+    private bool _saturnScsp2;
     private int _saturnAudioFrames;
     private EmulationInputSnapshot _pendingInput = EmulationInputSnapshot.Empty, _polledInput = EmulationInputSnapshot.Empty;
     private string _contentPath = "", _contentDirectory = "", _systemDirectory = "", _saveDirectory = "";
@@ -246,8 +245,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
             static _ => throw new InvalidDataException(ErrorMessages.ContentRefused()),
             static (_, _) => -1, static () => { }, static (_, _) => -1, static () => { },
             static _ => { }, static _ => { });
-        Scsp.RegisterConnections audio = new(
-            static () => { }, Random.Shared.Next, static _ => { }, static _ => { },
+        SaturnScspHost.Connections audio = new(
+            Random.Shared.Next,
             GetSaturnAudioSpace, ReceiveSaturnAudio, static _ => { });
         SaturnMachine.Connections connections = new(
             NotifySh2Write: static (_, _) => { },
@@ -263,6 +262,19 @@ internal sealed partial class ManagedCore : IEmulatorCore
             FlushBackups: SavePersistent,
             FlushTsunami: static () => { });
 
+        ScspEngine scspEngine = GetOption("scsp_engine") switch
+        {
+            "legacy" => ScspEngine.Legacy,
+            "pipeline" => ScspEngine.Pipeline,
+            "scsp2" => ScspEngine.Scsp2,
+            "accurate" => ScspEngine.Accurate,
+#if USE_SCSP2
+            _ => ScspEngine.Scsp2
+#else
+            _ => ScspEngine.Legacy
+#endif
+        };
+        _saturnScsp2 = scspEngine == ScspEngine.Scsp2;
         bool useCdBlockLle = GetOption("cdblock_lle") == "enabled";
         int numThreads = Environment.ProcessorCount;
         Stream? bios = null;
@@ -285,12 +297,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 useSh2DmaTiming: false, useCdBlockLle: useCdBlockLle,
                 useScuDmaTiming: false, useNewScsp: false,
                 useThreads: numThreads > 1, numThreads: numThreads,
-#if USE_SCSP2
-                backupRam: backup, sh1Rom: sh1Rom, useScsp2: true);
-            _saturn.Scsp.SetFrameAccurate(true);
-#else
-                backupRam: backup, sh1Rom: sh1Rom);
-#endif
+                backupRam: backup, sh1Rom: sh1Rom, scspEngine: scspEngine);
         }
         finally
         {
@@ -332,17 +339,13 @@ internal sealed partial class ManagedCore : IEmulatorCore
 
     private int GetSaturnAudioSpace()
     {
-#if USE_SCSP2
         lock (_saturnAudioGate)
-#endif
             return _samples.Length / 2 - _saturnAudioFrames;
     }
 
     private void ReceiveSaturnAudio(ReadOnlySpan<int> left, ReadOnlySpan<int> right, int frames)
     {
-#if USE_SCSP2
         lock (_saturnAudioGate)
-#endif
         {
             for (int frame = 0; frame < frames; frame++)
             {
@@ -510,21 +513,19 @@ internal sealed partial class ManagedCore : IEmulatorCore
             }
             else if (_saturn is { } saturn)
             {
-#if !USE_SCSP2
-                _saturnAudioFrames = 0;
-#endif
+                if (!_saturnScsp2) _saturnAudioFrames = 0;
                 PollSaturnInput();
                 saturn.ExecuteFrame();
-#if USE_SCSP2
-                lock (_saturnAudioGate)
+                if (_saturnScsp2)
                 {
-                    count = _saturnAudioFrames;
-                    samples = _samples.AsSpan(0, count * 2).ToArray();
-                    _saturnAudioFrames = 0;
+                    lock (_saturnAudioGate)
+                    {
+                        count = _saturnAudioFrames;
+                        samples = _samples.AsSpan(0, count * 2).ToArray();
+                        _saturnAudioFrames = 0;
+                    }
                 }
-#else
-                count = _saturnAudioFrames;
-#endif
+                else count = _saturnAudioFrames;
             }
             else
                 count = _system!.RunFrame(_samples, skipVideo);
@@ -553,10 +554,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
     }
     private void ClearAudio()
     {
-#if USE_SCSP2
         lock (_saturnAudioGate)
             _saturnAudioFrames = 0;
-#endif
         _audio.Clear();
         _bufferedAudioFrames = 0;
         LatestAudioChunk = null;

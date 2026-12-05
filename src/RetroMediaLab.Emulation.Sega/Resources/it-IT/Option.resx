@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Console pulsante Pausa</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Sensibilità del mouse</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Velocità di movimento del mouse. Il default è 2.00. Ogni porta di punta-dispositivo può utilizzare questa impostazione automaticamente o la propria velocità. Le modifiche si applicano senza riavviare la console.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Generatore di suono</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revisione hardware</value></data>
 </root>

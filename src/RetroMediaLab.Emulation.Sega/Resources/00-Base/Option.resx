@@ -51,4 +51,9 @@
   <data name="Emulation.Sega.Sf7000.Centronics"><value>Centronics</value></data>
   <data name="Emulation.Sega.Audio.Psg"><value>PSG</value></data>
   <data name="Emulation.Sega.Audio.Fm"><value>FM</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Sound generator</value></data>
+  <data name="Emulation.Value.ScspLegacy"><value>Legacy</value></data>
+  <data name="Emulation.Value.ScspPipeline"><value>Pipeline</value></data>
+  <data name="Emulation.Value.Scsp2"><value>SCSP2</value></data>
+  <data name="Emulation.Value.ScspAccurate"><value>Accurate</value></data>
 </root>

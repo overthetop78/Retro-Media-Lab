@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -523,7 +518,7 @@ public sealed partial class Scsp
         }
     }
 
-    private void UpdateLegacySamples(Span<int> left, Span<int> right, int length)
+    public void UpdateLegacySamples(Span<int> left, Span<int> right, int length)
     {
         for (int i = 0; i < 32; i++)
         {
@@ -564,38 +559,7 @@ public sealed partial class Scsp
                 slot.DirectLevelRight == 31 ? 0 : 1](this, ref slot, left, right, length);
         }
 
-        if (_cddaBytesLeft > 0)
-        {
-            int bufferLength;
-            if (length > _cddaBytesLeft / 4)
-                bufferLength = _cddaBytesLeft / 4;
-            else
-                bufferLength = length;
-
-            int position = 0;
-            while (position < bufferLength)
-            {
-                int pendingStart = _cddaNextIn - _cddaBytesLeft;
-                int bufferOffset = pendingStart < 0 ? pendingStart + _cdda.Length : pendingStart;
-                int blockLength = bufferLength - position;
-                if (blockLength > (_cdda.Length - bufferOffset) / 4)
-                    blockLength = (_cdda.Length - bufferOffset) / 4;
-                int target = position + blockLength;
-
-                for (; position < target; position++, bufferOffset += 4)
-                {
-                    int sample = unchecked((short)((_cdda[bufferOffset + 1] << 8) | _cdda[bufferOffset]));
-                    if (sample != 0)
-                        left[position] += sample;
-
-                    sample = unchecked((short)((_cdda[bufferOffset + 3] << 8) | _cdda[bufferOffset + 2]));
-                    if (sample != 0)
-                        right[position] += sample;
-                }
-
-                _cddaBytesLeft -= blockLength * 4;
-            }
-        }
+        MixExternalBlock(left[..length], right[..length]);
     }
 
 }

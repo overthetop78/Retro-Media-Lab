@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -54,6 +49,14 @@ public sealed partial class Scsp
         public int Dipan;
         public int Efsdl;
         public int Efpan;
+    }
+    private struct SlotPanGains
+    {
+        // Derived Q14 coefficients; not additional hardware registers.
+        public int DirectGainLeft;
+        public int DirectGainRight;
+        public int EffectGainLeft;
+        public int EffectGainRight;
     }
 
 }

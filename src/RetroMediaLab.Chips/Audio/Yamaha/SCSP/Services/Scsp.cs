@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -13,28 +8,48 @@ public sealed partial class Scsp : IDisposable
     private readonly RegisterConnections _registers;
     private readonly bool _useNewScsp;
     private readonly bool _useScsp2;
+    private readonly Scsp.Accurate? _accurate;
+    public ScspEngine Engine { get; }
     private readonly byte[] _soundRam = new byte[0x80000];
-    private readonly ScspDsp _dsp;
+    private readonly Scsp.Dsp _dsp;
     private readonly SaturnC68kInterface _soundCpu = new();
     private bool _soundCpuRunning;
     private int _savedSoundCpuCycles;
 
-    private readonly int[] _legacyNewOutputLeft = new int[900];
-    private readonly int[] _legacyNewOutputRight = new int[900];
-    private int _legacyNewOutputPosition;
     private int _legacyNewCycles;
-    private int _soundLength = 44100 / 60;
-    private int _soundLines = 263;
-    private int[] _soundLeft = new int[(44100 / 60) * SoundBufferCount];
-    private int[] _soundRight = new int[(44100 / 60) * SoundBufferCount];
-    private int _soundGeneratePosition;
-    private int _soundOutputLeft;
-    private int _soundTimingLines;
-    private int _soundTimingFraction;
 
-    private readonly byte[] _cdda = new byte[2 * 75 * 2352];
-    private int _cddaNextIn;
-    private int _cddaBytesLeft;
+    private void MixExternalBlock(Span<int> left, Span<int> right)
+    {
+        if (_registers.ReadExternalBlock is not { } read) return;
+        read(left.Length, out ReadOnlySpan<byte> first, out ReadOnlySpan<byte> second);
+        try
+        {
+            int output = 0;
+            Span<byte> wrapped = stackalloc byte[4];
+            for (int segment = 0; segment < 2; segment++)
+            {
+                ReadOnlySpan<byte> data = segment == 0 ? first : second;
+                int contiguousBytes = data.Length & ~3;
+                for (int i = 0; i < contiguousBytes; i += 4, output++)
+                {
+                    left[output] += unchecked((short)((data[i + 1] << 8) | data[i]));
+                    right[output] += unchecked((short)((data[i + 3] << 8) | data[i + 2]));
+                }
+                int tail = data.Length - contiguousBytes;
+                if (segment == 0 && tail != 0)
+                {
+                    data[contiguousBytes..].CopyTo(wrapped);
+                    second[..(4 - tail)].CopyTo(wrapped[tail..]);
+                    left[output] += unchecked((short)((wrapped[1] << 8) | wrapped[0]));
+                    right[output] += unchecked((short)((wrapped[3] << 8) | wrapped[2]));
+                    output++;
+                    second = second[(4 - tail)..];
+                }
+            }
+        }
+        finally { _registers.ReleaseExternalBlock?.Invoke(); }
+    }
+
 
     private readonly byte[] _midiInput = new byte[4];
     private readonly byte[] _midiOutput = new byte[4];
@@ -43,6 +58,5 @@ public sealed partial class Scsp : IDisposable
 
     private readonly Timer[] _timers = new Timer[3];
 
-    internal ScspDspInterface Dsp => _dsp.Interface;
 
 }

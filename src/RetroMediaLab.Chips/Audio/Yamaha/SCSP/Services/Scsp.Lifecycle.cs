@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -10,11 +5,16 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
 {
-    public Scsp(RegisterConnections registers, bool useNewScsp, bool useScsp2 = false, bool useThreads = false)
+    public Scsp(RegisterConnections registers, bool useNewScsp, bool useScsp2 = false)
+        : this(registers, useScsp2 ? ScspEngine.Scsp2 : useNewScsp ? ScspEngine.Pipeline : ScspEngine.Legacy) { }
+
+    public Scsp(RegisterConnections registers, ScspEngine engine)
     {
+        if (!Enum.IsDefined(engine)) throw new ArgumentOutOfRangeException(nameof(engine));
+        Engine = engine;
         _registers = registers;
-        _useNewScsp = useNewScsp || useScsp2;
-        _useScsp2 = useScsp2;
+        _useNewScsp = engine != ScspEngine.Legacy;
+        _useScsp2 = engine == ScspEngine.Scsp2;
 
         bool initialized = false;
         try
@@ -28,14 +28,14 @@ public sealed partial class Scsp
             _soundCpu.SetWriteWord(SoundCpuWriteWord);
             UpdateSoundCpuFetch();
 
-            _dsp = new ScspDsp(_soundRam);
+            _dsp = new Scsp.Dsp(_soundRam);
+            if (engine == ScspEngine.Accurate)
+                _accurate = new Scsp.Accurate(_soundRam, _dsp);
             if (_useScsp2)
                 InitializeScsp2Tables();
             else
                 InitializeLegacyTables();
             Reset();
-            if (_useScsp2 && useThreads)
-                StartScsp2Thread();
             initialized = true;
         }
         finally
@@ -47,22 +47,12 @@ public sealed partial class Scsp
 
     public void Dispose()
     {
-        try
-        {
-            StopScsp2Thread();
-        }
-        finally
-        {
-            _soundCpuRunning = false;
-            _soundCpu.Deinitialize();
-        }
+        try { _soundCpuRunning = false; }
+        finally { _soundCpu.Deinitialize(); }
     }
 
     public void Reset()
     {
-        if (_useScsp2)
-            SynchronizeScsp2Thread();
-
         Array.Clear(_registerRam);
         _mem4b = 0;
         _masterVolume = 0;
@@ -80,7 +70,8 @@ public sealed partial class Scsp
         Array.Clear(_midiOutput);
         _midiFlags = MidiInputEmpty | MidiOutputEmpty;
         for (int index = 0; index < _timers.Length; index++)
-            _timers[index] = new Timer { Counter = 0xFF00 };
+            _timers[index] = new Timer { Counter = 0, Reload = -1 };
+        _timerSampleCounter = 0;
         _mainInterruptEnable = 0;
         _mainInterruptPending = 0;
         _soundInterruptEnable = 0;
@@ -88,6 +79,7 @@ public sealed partial class Scsp
         _soundInterruptLevel0 = 0;
         _soundInterruptLevel1 = 0;
         _soundInterruptLevel2 = 0;
+        _soundCpu.SetInterruptLevel(0);
 
         for (int i = 0; i < 32; i++)
         {
@@ -104,13 +96,16 @@ public sealed partial class Scsp
             };
         }
 
-        if (_useScsp2)
+        if (_accurate is not null)
+        {
+            _dsp.Reset();
+            _accurate.Reset();
+            _legacyNewCycles = 0;
+        }
+        else if (_useScsp2)
         {
             ResetScsp2Slots();
-            _scspClockFraction = 0;
             _scspSampleTimer = 0;
-            Interlocked.Exchange(ref _scsp2MainInterruptPending, 0);
-            ClearCdda();
             _soundCpuRunning = false;
         }
         else if (_useNewScsp)

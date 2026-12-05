@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Nút Tạm Dừng điều khiển</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Độ nhạy chuột</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Tốc độ di chuyển của chuột. Mặc định là 2.00. Mỗi cổng chỉ có thể dùng thiết lập này tự động hay tốc độ riêng. Thay đổi được áp dụng mà không khởi chạy lại bảng điều khiển.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Bộ phát âm thanh</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Sửa đổi phần cứng</value></data>
 </root>

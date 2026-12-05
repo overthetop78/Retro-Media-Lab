@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -46,7 +41,9 @@ public sealed partial class Scsp
             else if (slot.Regs.Plfows == 3)
                 plfoVal = _plfoNoiseTable[slot.State.LfoPos];
 
-            plfoShifted = (plfoVal << slot.Regs.Plfos) >> 2;
+            plfoShifted = slot.Regs.Plfos == 0
+                ? 0
+                : (plfoVal << slot.Regs.Plfos) >> 2;
 
             slot.State.WaveformPhaseValue &= (1 << 18) - 1;
             slot.State.WaveformPhaseValue += (int)(phaseIncrement + (uint)plfoShifted);
@@ -188,7 +185,9 @@ public sealed partial class Scsp
                     else
                         attackRate = AttackRateTable[rate - 0x30, sampleMod4];
 
-                    slot.State.Attenuation = (ushort)(slot.State.Attenuation - (((slot.State.Attenuation >> attackRate)) + 1));
+                    int attenuation = slot.State.Attenuation;
+                    int decrement = (attenuation >> attackRate) + 1;
+                    slot.State.Attenuation = (ushort)Math.Max(0, attenuation - decrement);
 
                     if (slot.State.Attenuation == 0)
                         ChangeEnvelopeState(slot, EnvelopeState.Decay1);
@@ -232,7 +231,9 @@ public sealed partial class Scsp
                 else if (slot.Regs.Alfows == 3)
                     alfoVal = _alfoNoiseTable[slot.State.LfoPos];
 
-                lfoAdd = (((alfoVal + 1)) >> (7 - slot.Regs.Alfos)) << 1;
+                lfoAdd = slot.Regs.Alfos == 0
+                    ? 0
+                    : ((alfoVal + 1) >> (7 - slot.Regs.Alfos)) << 1;
 
                 sample = ApplyVolume((ushort)slot.Regs.Tl, (ushort)(slot.State.Attenuation + lfoAdd), slot.State.Output);
                 slot.State.Output = sample;

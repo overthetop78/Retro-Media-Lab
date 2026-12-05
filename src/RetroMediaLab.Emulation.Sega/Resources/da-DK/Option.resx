@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Konsol Pause knap</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Musefølsomhed</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Mouse bevægelse hastighed. Standard er 2,00. Hver pointing- enhed port kan bruge denne indstilling automatisk eller sin egen hastighed. Ændringer gælder uden genstart af konsollen.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Lydgenerator</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Hardwarerevision</value></data>
 </root>

@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -74,7 +69,7 @@ public sealed partial class Scsp
         _dmaActive = true;
         try
         {
-            if ((_dmaFlags & 0x20) != 0)
+            if ((_dmaFlags & 0x20) == 0)
             {
                 if ((_dmaFlags & 0x40) != 0)
                 {

@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -10,36 +5,40 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
 {
-    private void GetPanning(int pan, out int panValL, out int panValR)
-    {
-        unchecked
-        {
-            if ((pan & 0x10) != 0)
-            {
+    private readonly SlotPanGains[] _panGains = new SlotPanGains[32];
 
-                panValL = 0;
-                panValR = pan & 0xf;
-            }
-            else
-            {
-                panValL = pan & 0xf;
-                panValR = 0;
-            }
+    private static void CalculatePanGains(int level, int pan, out int leftGain, out int rightGain)
+    {
+        if (level == 0)
+        {
+            leftGain = rightGain = 0;
+            return;
         }
+
+        int gain = 0x80 << level;
+        int panGain = gain >> ((pan & 0xF) >> 1);
+        if ((pan & 1) != 0)
+            panGain -= panGain >> 2;
+        if ((pan & 0xF) == 0xF)
+            panGain = 0;
+
+        leftGain = (pan & 0x10) != 0 ? gain : panGain;
+        rightGain = (pan & 0x10) != 0 ? panGain : gain;
     }
 
-    private int GetSdlShift(int sdl)
+    private static int ApplySendLevel(int sample, int level)
     {
-        unchecked
-        {
-            if (sdl == 0)
-                return 16;
-            else return (7 - sdl);
-        }
+        return level == 0 ? 0 : sample >> (7 - level);
     }
 
     public void GenerateSample(int rbp, int rbl, ref short outL, ref short outR, int mvol, short cdInL, short cdInR)
     {
+        if (_accurate is not null)
+        {
+            _accurate.SetMasterVolume(mvol);
+            _accurate.RunSample(rbp, rbl, cdInL, cdInR, _monitorSlot, out outL, out outR);
+            return;
+        }
         unchecked
         {
             int left = 0;
@@ -57,33 +56,35 @@ public sealed partial class Scsp
                 Op6(_slots[(stepNum - 5) & 0x1f]);
                 Op7(_slots[(stepNum - 6) & 0x1f]);
 
-                int disdl = GetSdlShift(_slots[lastStep].Regs.Disdl);
+                short mixsInput = (short)ApplySendLevel(
+                    _slots[lastStep].State.Output, _slots[lastStep].Regs.Imxl);
 
-                short disdlApplied = (short)(_slots[lastStep].State.Output >> disdl);
+                ref readonly SlotPanGains gains = ref _panGains[lastStep];
+                if ((gains.DirectGainLeft | gains.DirectGainRight) != 0)
+                {
+                    int sample = _slots[lastStep].State.Output;
+                    left += (sample * gains.DirectGainLeft) >> 14;
+                    right += (sample * gains.DirectGainRight) >> 14;
+                }
 
-                short mixsInput = (short)(_slots[lastStep].State.Output >>
-                    GetSdlShift(_slots[lastStep].Regs.Imxl));
-
-                GetPanning(_slots[lastStep].Regs.Dipan, out int panValL, out int panValR);
-                left += disdlApplied >> panValL;
-                right += disdlApplied >> panValR;
-
-                Dsp.SetMix((uint)_slots[lastStep].Regs.Isel, (uint)mixsInput);
+                _dsp.SetMix((uint)_slots[lastStep].Regs.Isel, (uint)mixsInput);
 
             }
 
-            Dsp.SetRblRbp((uint)rbl, (uint)rbp);
-            Dsp.SetExternalInputs((uint)cdInL, (uint)cdInR);
+            _dsp.SetRblRbp((uint)rbl, (uint)rbp);
+            _dsp.SetExternalInputs((uint)cdInL, (uint)cdInR);
 
-            Dsp.Execute();
+            _dsp.Execute();
 
             for (int i = 0; i < 18; i++)
             {
-                int efsdl = GetSdlShift(_slots[i].Regs.Efsdl);
-                int efsdlApplied = (short)Dsp.GetEffectOut(i) >> efsdl;
-                GetPanning(_slots[i].Regs.Efpan, out int panValL, out int panValR);
-                left += efsdlApplied >> panValL;
-                right += efsdlApplied >> panValR;
+                ref readonly SlotPanGains gains = ref _panGains[i];
+                if ((gains.EffectGainLeft | gains.EffectGainRight) != 0)
+                {
+                    int sample = (short)_dsp.GetEffectOut(i);
+                    left += (sample * gains.EffectGainLeft) >> 14;
+                    right += (sample * gains.EffectGainRight) >> 14;
+                }
             }
 
             int mvolShift = 0xF - mvol;

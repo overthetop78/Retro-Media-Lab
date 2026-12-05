@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Konsolenpausen-Taste</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Empfindlichkeit der Maus</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Bewegungsgeschwindigkeit der Maus. Standardmäßig ist 2,00. Jeder Pointing-Device-Port kann diese Einstellung automatisch oder seine eigene Geschwindigkeit verwenden. Änderungen gelten, ohne die Konsole neu zu starten.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Schallerzeuger</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Hardware-Überarbeitung</value></data>
 </root>

@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Bouton Pause de la console</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Sensibilité de la souris</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Vitesse des déplacements de souris, réglée sur 2,00 par défaut. Chaque port équipé d’un périphérique de pointage peut reprendre ce réglage automatiquement ou utiliser sa propre vitesse. Les changements s’appliquent sans redémarrer la console.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Générateur de son</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Révision matérielle</value></data>
 </root>

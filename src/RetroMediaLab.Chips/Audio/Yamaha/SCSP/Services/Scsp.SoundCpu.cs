@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -12,8 +7,6 @@ public sealed partial class Scsp
 {
     public void StartSoundCpu()
     {
-        if (_useScsp2)
-            SynchronizeScsp2Thread();
         _soundCpu.Reset();
         _savedSoundCpuCycles = 0;
         _soundCpuRunning = true;
@@ -21,17 +14,12 @@ public sealed partial class Scsp
 
     public void StopSoundCpu()
     {
-        if (_useScsp2)
-            SynchronizeScsp2Thread();
         _soundCpuRunning = false;
     }
 
     public void SynchronizeSoundCpu()
     {
-        if (_useScsp2)
-            SynchronizeScsp2Thread();
-        else
-            _soundCpu.Sync();
+        _soundCpu.Sync();
     }
 
     public void ExecuteSoundCpu(int cycles)

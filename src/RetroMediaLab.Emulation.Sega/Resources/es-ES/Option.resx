@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Consola botón de pausa</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Sensibilidad de ratón</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Velocidad de movimiento de ratón. El predeterminado es de 2,00. Cada puerto de dispositivo de puntero puede utilizar este ajuste automáticamente o su propia velocidad. Los cambios se aplican sin reiniciar la consola.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Generador de sonido</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revisión de hardware</value></data>
 </root>

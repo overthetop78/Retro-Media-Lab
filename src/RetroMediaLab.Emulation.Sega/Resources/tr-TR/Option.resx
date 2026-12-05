@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Konsol Pause düğmesine</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Mouse</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Mouse hareketi hızı. Varsayılan olan 2.00. Her işaretli liman bu ayarı otomatik veya kendi hızı kullanabilir. Değişiklikler konsolu yeniden başlatmadan uygulanır.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Ses jeneratörü</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Donanım revizyonu</value></data>
 </root>

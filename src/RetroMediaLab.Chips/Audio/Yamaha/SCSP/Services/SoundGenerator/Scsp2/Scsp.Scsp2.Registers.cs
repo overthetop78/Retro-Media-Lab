@@ -1,10 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2007 Theo Berkau
-// Copyright 2006 Guillaume Duhamel
-// Copyright 2010 Andrew Church
-// Translated from Yabause scsp2.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using System.Runtime.ExceptionServices;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -180,6 +173,17 @@ public sealed partial class Scsp
                 if ((data & 0x20) != 0)
                     MainInterrupt(0x20);
                 return;
+            case 0x18:
+            case 0x1A:
+            case 0x1C:
+                data &= 7;
+                _timers[(address - 0x18) >> 1].Control = data;
+                break;
+            case 0x19:
+            case 0x1B:
+            case 0x1D:
+                _timers[(address - 0x18) >> 1].Reload = data;
+                break;
             case <= 0x09:
             case >= 0x12 and <= 0x1D:
             case >= 0x22 and <= 0x29:
@@ -238,16 +242,17 @@ public sealed partial class Scsp
                 data &= 0x7FFE;
                 _dmaFlags = ((data >> 8) & 0x70) | (_dmaFlags & 0x10);
                 _dmaLength = data & 0xFFF;
+                BitConverter.TryWriteBytes(_registerRam.AsSpan(0x400 + (int)(address ^ 2)), data);
                 if ((data & 0x1000) != 0)
                     ExecuteScsp2Dma();
-                break;
+                return;
             case 0x18:
             case 0x1A:
             case 0x1C:
                 data &= 0x07FF;
                 ref Timer timer = ref _timers[(address - 0x18) >> 1];
                 timer.Control = (data >> 8) & 7;
-                timer.Counter = (uint)(data & 0xFF) << 8;
+                timer.Reload = data & 0xFF;
                 break;
             case 0x1E:
                 data &= 0x07FF;

@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Console Pause knapp</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Muskänslighet</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Mus rörelsehastighet. Standarden är 2.00. Varje port som pekar på enheten kan använda denna inställning automatiskt eller sin egen hastighet. Förändringar gäller utan att starta om konsolen.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Ljudgenerator</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Hardware revision</value></data>
 </root>

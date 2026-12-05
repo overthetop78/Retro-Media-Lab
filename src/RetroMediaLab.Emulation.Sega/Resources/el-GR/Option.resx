@@ -27,5 +27,6 @@
   <data name="Emulation.SegaEmu.ConsolePause"><value>Κουμπί παύσης κονσόλας</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Ευαισθησία στο ποντίκι</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Ταχύτητα κίνησης ποντικιού. Η προκαθορισμένη είναι 2.00. Κάθε θύρα-δείκτης μπορεί να χρησιμοποιήσει αυτή τη ρύθμιση αυτόματα ή τη δική της ταχύτητα. Οι αλλαγές ισχύουν χωρίς επανεκκίνηση της κονσόλας.</value></data>
+  <data name="Emulation.Option.segaemu.scsp_engine"><value>Γεννήτρια ήχου</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Αναθεώρηση υλικού</value></data>
 </root>

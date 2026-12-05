@@ -1,8 +1,3 @@
-// Copyright 2004 Stephane Dallongeville
-// Copyright 2004-2006 Theo Berkau
-// Translated from the SCSP bus and register access routines in Yabause scsp.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
@@ -12,7 +7,14 @@ public sealed partial class Scsp
 {
     private void UpdateMonitor()
     {
-        if (_useNewScsp)
+        if (_accurate is not null)
+        {
+            int monitor = _accurate.MonitorData;
+            _callAddress = monitor & 0x780;
+            _envelopePhase = (monitor >> 5) & 3;
+            _envelopeLevel = monitor & 31;
+        }
+        else if (_useNewScsp)
         {
             ref var slot = ref _slots[_monitorSlot];
             _callAddress = slot.State.SampleOffset >> 5;
