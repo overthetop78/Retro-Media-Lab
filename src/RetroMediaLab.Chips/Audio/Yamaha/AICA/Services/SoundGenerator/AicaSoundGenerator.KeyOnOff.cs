@@ -1,8 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-#if CLIP_WARN
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-#endif
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
@@ -46,5 +42,4 @@ internal static unsafe partial class AicaSoundGenerator
             SetFegState(EgState.Release);
         }
     }
-
 }

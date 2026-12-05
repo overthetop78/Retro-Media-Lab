@@ -181,19 +181,72 @@ public sealed unsafe class AicaStateTests
     {
         using var context = new AicaTestContext();
         Aica.MidiSend(0x11);
+        Assert.Single(Aica.MidiSendBuffer);
+        Assert.Equal(0u, AicaMemory.CommonData->MIEMP);
         AicaSoundGenerator.ReadCommonReg(0x2809, true);
         Assert.Equal(0u, AicaMemory.CommonData->MIFUL);
         Assert.Single(Aica.MidiSendBuffer);
         Aica.MidiSend(0x22); Aica.MidiSend(0x33); Aica.MidiSend(0x44);
-        AicaMemory.CommonData->MIOVF = 1;
+        Assert.Equal(1u, AicaMemory.CommonData->MIFUL);
+        uint armPending = AicaMemory.SCIPD->Full, mainPending = AicaMemory.MCIPD->Full;
+        Aica.MidiSend(0x55);
+        Assert.Equal(4, Aica.MidiSendBuffer.Count);
+        Assert.Equal(1u, AicaMemory.CommonData->MIOVF);
+        Assert.Equal(armPending, AicaMemory.SCIPD->Full);
+        Assert.Equal(mainPending, AicaMemory.MCIPD->Full);
+        AicaSoundGenerator.ReadCommonReg(0x2809, true);
+        Assert.Equal(1u, AicaMemory.CommonData->MIFUL);
+        Assert.Equal(4, Aica.MidiSendBuffer.Count);
         AicaSoundGenerator.ReadCommonReg(0x2808, false);
         Assert.Equal(1u, AicaMemory.CommonData->MIFUL);
         Assert.Equal(0x11u, AicaMemory.CommonData->MIBUF);
         Assert.Equal(3, Aica.MidiSendBuffer.Count);
-        Assert.Equal(1u, AicaMemory.CommonData->MIOVF);
         AicaSoundGenerator.ReadCommonReg(0x2809, true);
         Assert.Equal(0u, AicaMemory.CommonData->MIFUL);
         Assert.Equal(3, Aica.MidiSendBuffer.Count);
+        foreach (uint value in new uint[] { 0x22, 0x33, 0x44 })
+        {
+            AicaSoundGenerator.ReadCommonReg(0x2808, true);
+            Assert.Equal(value, AicaMemory.CommonData->MIBUF);
+            Assert.Equal(0u, AicaMemory.CommonData->MIEMP); // Occupancy before the last dequeue.
+        }
+        Assert.Empty(Aica.MidiSendBuffer);
+        AicaSoundGenerator.ReadCommonReg(0x2809, true);
+        Assert.Equal(1u, AicaMemory.CommonData->MIEMP);
+        Assert.Equal(1u, AicaMemory.CommonData->MIOVF);
+        Aica.MidiSend(0x66);
+        Assert.Equal(new byte[] { 0x66 }, Aica.MidiSendBuffer.ToArray());
+        Assert.Equal(0u, AicaMemory.CommonData->MIEMP);
+        Assert.Equal(1u, AicaMemory.CommonData->MIOVF);
+
+        byte[] registers = AicaMemory.RegisterBytes.ToArray(), state = Save();
+        int tailBytes = sizeof(uint) + Aica.MidiSendBuffer.Count;
+        Aica.MidiSendBuffer.Clear();
+        AicaMemory.CommonData->MIOVF = 0;
+        registers.CopyTo(AicaMemory.RegisterBytes); // Register image is restored by AicaInterface before this component.
+        Load(state);
+        Assert.Equal(new byte[] { 0x66 }, Aica.MidiSendBuffer.ToArray());
+        Assert.Equal(registers, AicaMemory.RegisterBytes.ToArray());
+        Assert.Equal(state, Save());
+
+        using var legacy = new MemoryStream();
+        using (var writer = new BinaryWriter(legacy, System.Text.Encoding.UTF8, true))
+        {
+            writer.Write(state.AsSpan(0, state.Length - tailBytes));
+            writer.Write(6u);
+            writer.Write(new byte[] { 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6 });
+            writer.Write(0x13572468u);
+        }
+        AicaMemory.CommonData->MIOVF = 0;
+        legacy.Position = 0;
+        using (var reader = new BinaryReader(legacy, System.Text.Encoding.UTF8, true))
+        {
+            AicaSoundGenerator.Deserialize(reader, 851);
+            Assert.Equal(0x13572468u, reader.ReadUInt32());
+            Assert.Equal(legacy.Length, legacy.Position);
+        }
+        Assert.Equal(new byte[] { 0xa1, 0xa2, 0xa3, 0xa4 }, Aica.MidiSendBuffer.ToArray());
+        Assert.Equal(1u, AicaMemory.CommonData->MIOVF);
     }
 
     [Fact]
@@ -202,9 +255,11 @@ public sealed unsafe class AicaStateTests
         using var context = new AicaTestContext();
         int received = 0;
         AicaMemory.SetMidiReceiver(_ => received++);
-        Aica.MidiSend(0x11); Aica.MidiSend(0x22);
+        foreach (byte value in new byte[] { 0x11, 0x22, 0x33, 0x44, 0x55 }) Aica.MidiSend(value);
+        Assert.Equal(1u, AicaMemory.CommonData->MIOVF);
         AicaMemory.InitMem();
         Assert.Empty(Aica.MidiSendBuffer);
+        Assert.Equal(0u, AicaMemory.CommonData->MIOVF);
         Assert.Equal(0, AicaInterface.Ram[AicaInterface.RamSize - 1]);
         AicaMemory.WriteRegisterInternal(0x280cu, (byte)0x55);
         Assert.Equal(1, received);

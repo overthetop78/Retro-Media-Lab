@@ -25,6 +25,8 @@ public static class AicaMachine
 #endif
     }
 
+    public static void ConfigureRam(uint size, uint mask) => AicaInterface.ConfigureRam(size, mask);
+
     public static void Init() => AicaInterface.Init();
     public static void Reset(bool hard) => AicaInterface.Reset(hard);
     public static void Term() => AicaInterface.Term();

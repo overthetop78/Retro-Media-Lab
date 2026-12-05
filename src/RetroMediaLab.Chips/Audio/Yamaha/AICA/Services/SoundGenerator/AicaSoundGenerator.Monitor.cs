@@ -1,7 +1,3 @@
-using System.Diagnostics;
-using System.IO;
-using System.Runtime.InteropServices;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal static unsafe partial class AicaSoundGenerator
@@ -13,24 +9,19 @@ internal static unsafe partial class AicaSoundGenerator
         {
             case 0x2808:
             case 0x2809:
-                // Flags describe occupancy before the data byte is consumed.
-                // Overflow retention/acknowledgement needs hardware confirmation.
-                common->MIFUL = Aica.MidiSendBuffer.Count >= Aica.MidiInputFifoCapacity ? 1u : 0u;
-                if (Aica.MidiSendBuffer.Count != 0)
-                {
-                    if (!isByte || register == 0x2808)
-                    {
-                        common->MIBUF = Aica.MidiSendBuffer.Dequeue();
-                    }
-                    common->MIEMP = 0;
-                }
-                else
-                {
-                    common->MIEMP = 1;
-                }
+            {
+                int count = Aica.MidiSendBuffer.Count;
+                common->MIFUL = count == Aica.MidiInputFifoCapacity ? 1u : 0u;
+                common->MIEMP = count == 0 ? 1u : 0u;
+
+                bool readData = !isByte || register == 0x2808;
+                if (readData && count != 0)
+                    common->MIBUF = Aica.MidiSendBuffer.Dequeue();
+
                 common->MOEMP = 1;
                 common->MOFUL = 0;
                 break;
+            }
             case 0x2810:
             case 0x2811:
             {

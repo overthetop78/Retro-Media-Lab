@@ -1,7 +1,3 @@
-using System.Diagnostics;
-using System.IO;
-using System.Runtime.InteropServices;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal static unsafe partial class AicaSoundGenerator
@@ -101,5 +97,4 @@ internal static unsafe partial class AicaSoundGenerator
 
     private const int SaveVersion28 = 823;
     private const int SaveVersion56 = 851;
-
 }

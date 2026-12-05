@@ -49,7 +49,6 @@ internal static unsafe partial class AicaDsp
             const X64Register yRegister = R13;
             const X64Register addressRegister = R14;
             const X64Register mdec = R15;
-            X64Register callArg0 = OperatingSystem.IsWindows() ? Rcx : Rdi;
             int shiftedSlot = OperatingSystem.IsWindows() ? 32 : 0;
             int inputsSlot = shiftedSlot + sizeof(int);
 
@@ -386,9 +385,6 @@ internal static unsafe partial class AicaDsp
             Shift(X64Shift.ArithmeticRight, Rax, 8);
             _emitter.ShiftByCl(X64Shift.ArithmeticRight, Rax, Dword);
         }
-
-        private void GenerateCall(nuint function) =>
-            _emitter.CallRelativeAddress(codeBuffer, unchecked(function - (nuint)_x64ExecutableOffset));
 
         private void Move(X64Register destination, X64Register source) =>
             _emitter.Move(source, destination, Dword);

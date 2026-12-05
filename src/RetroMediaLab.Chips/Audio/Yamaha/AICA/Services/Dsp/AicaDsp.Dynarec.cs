@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -18,26 +17,6 @@ internal static unsafe partial class AicaDsp
     private static readonly DspBackend NativeBackend = SelectBackend(RuntimeInformation.ProcessArchitecture);
 
     internal static bool UseDynarec { get; set; } = true;
-
-    internal static nuint PackEntry => RuntimeInformation.ProcessArchitecture == Architecture.X86
-        ? (nuint)(delegate* unmanaged[Fastcall]<int, ushort>)&PackX86
-        : (nuint)(delegate* unmanaged<int, ushort>)&PackNative;
-
-    internal static nuint UnpackEntry => RuntimeInformation.ProcessArchitecture == Architecture.X86
-        ? (nuint)(delegate* unmanaged[Fastcall]<ushort, int>)&UnpackX86
-        : (nuint)(delegate* unmanaged<ushort, int>)&UnpackNative;
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static ushort PackX86(int value) => Pack(value);
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static int UnpackX86(ushort value) => Unpack(value);
-
-    [UnmanagedCallersOnly]
-    private static ushort PackNative(int value) => Pack(value);
-
-    [UnmanagedCallersOnly]
-    private static int UnpackNative(ushort value) => Unpack(value);
 
     private static void RecInit()
     {

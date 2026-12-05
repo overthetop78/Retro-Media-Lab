@@ -3389,3 +3389,58 @@ L’inlining agrandit le code généré : le nouveau test non-régression d’un
 Les points1 à11 du lot original et le complément12 sont traités. Les candidats retirés sont documentés : masque actif, spécialisation/appel direct AEG, cache VOFF, cache FRC. Pas de table Unpack, d’IR DSP complexe ni de dynarec de canaux ajouté faute de justification selon leurs conditions. Les incertitudes matérielles explicitement différées restent séparées : politique MIDI d’overrun/acquittement, MEMVAL, MRD/MWT simultanés, frontière LEA et horloge rationnelle. Les changements explicitement interdits ne sont pas appliqués.
 
 Sources temporaires supprimées ; tests utiles, journaux et références jouables conservés. Aucun agent local/secondaire utilisé, aucun commit ni push effectué. Aucun nouveau chantier commencé. Pause de l’objectif demandée après cette livraison conformément à la consigne utilisateur.
+
+
+## Nettoyage demandé après 40c0303c1
+
+- [x] A. Nettoyage uniquement, points 1 à 3.
+  - [x] Modifier Services/Dsp/AicaDsp.Dynarec.cs, X64.cs et X86.cs : après contrôle des références, supprimer seulement PackEntry/UnpackEntry et les quatre wrappers, GenerateCall et Call. Conserver Pack/Unpack et EmitPack/EmitUnpack.
+  - [x] Modifier les imports du seul dossier AICA : retirer les imports inutilisés en conservant les branches conditionnelles, dont Sh4HostRuntime sous CLIP_WARN dans Mixer.cs.
+  - [x] Modifier SoundGenerator/Mixer.cs : fusionner les deux déclarations partial successives ; retirer uniquement les lignes vides superflues du découpage.
+  - [x] Écrire les résultats des compilations ciblées Chips Debug/Release et du contrôle des références ici ; aucune mesure de performances ni campagne de tests pour ce nettoyage.
+- [x] B. Raccordement architectural distinct, point 4.
+  - [x] Modifier temporairement les deux fichiers DreamcastBootTests existants : journaliser le PCM des deux cas PCM et vérifier mute/fast-forward contre une exécution audible identique (état matériel égal, tampon figé et absence de sortie) ; enregistrer avant/après puis supprimer ces seuls ajouts temporaires après validation, sans nouveau fichier permanent.
+  - [x] Modifier AicaInterface.Contracts.cs et la façade/l’initialisation machine concernées pour fournir explicitement taille et masque RAM, sans lecture Sh4DreamcastRuntime dans ces propriétés ; adapter les appelants existants nécessaires, y compris le changement de plateforme après Init via SetPlatform et les fixtures RAM 2/8 Mio/4 Kio avec restauration dans finally.
+  - [x] Modifier Mixer.cs et la sortie DreamcastAudioOutput existante pour déplacer mute/fast-forward vers la sortie externe, avec comportement LIBRETRO conservé ; ne pas changer les calculs, la progression matérielle ni le tampon lorsque la publication est inhibée.
+  - [x] Réutiliser les contrôles existants RAM/sortie/mute/fast-forward et comparer le PCM avant/après ; adapter seulement les tests existants nécessaires, aucun nouveau fichier permanent ni campagne générale.
+- [x] C. Livraison limitée.
+  - [x] Inscrire ici le bilan exact et les validations du nettoyage et du raccordement séparément ; le maintien provisoire MIDI est remplacé par la demande complémentaire ci-dessous, à traiter après B.
+
+
+- [x] D. Complément FIFO MIDI demandé pendant B, après B/C.
+  - [x] Modifier Services/Aica.Midi.cs et SoundGenerator/Monitor.cs avec le code fourni : capacité4, rejeter le nouvel octet à plein, MIOVF persistant jusqu’au reset, état avant lecture, aucune nouvelle politique IRQ.
+  - [x] Modifier SoundGenerator/State.cs : lire intégralement la file sérialisée mais ne retenir que les quatre premiers octets et signaler le débordement ; conserver le format binaire.
+  - [x] Modifier les seuls tests MIDI existants dans AicaStateTests.cs pour réception1/4/5, statut seul, ordre, nouvelle réception, reset et restauration (y compris ancienne file >4 avec sentinelle d’alignement) ; exécuter uniquement ces contrôles, aucun benchmark FPS.
+  - [x] Écrire ici les résultats et distinguer capacité/détection établies du rejet et de l’acquittement au reset provisoires.
+
+### Nettoyage A — preuves
+
+Les symboles supprimés n’avaient plus d’appelants. Pack/Unpack et les émissions natives restent présents. Les imports superflus sont retirés dans tout AICA, et la double déclaration de Mixer fusionnée. L’import SH4 requis par CLIP_WARN reste conditionnel dans Mixer. Chips compile avec CLIP_WARN, puis en Debug et Release normaux. Une suppression trop large de Runtime.CompilerServices avait retiré l’import InlineArray de DspRegisters ; il a été rétabli avant ces compilations réussies. Aucun test ou benchmark exécuté pour ce nettoyage. Le correcteur IDE0005 ne produisait aucun changement sur le workspace chargé ; les suppressions finales ont été contrôlées directement par fichier et compilation, sans reformater les corps.
+
+
+### Raccordement B — preuves séparées du nettoyage
+
+RAM : ConfigureRam reçoit taille/masque depuis SetPlatform avant les mappings et l’initialisation, ainsi qu’au changement ultérieur Dreamcast/NAOMI/Atomiswave/SystemSP. Les quatre propriétés de AicaInterface.Contracts ne lisent plus Sh4DreamcastRuntime ; pas de valeur RAM par défaut inventée ni de repli implicite. Les fixtures isolées fournissent explicitement leurs géométries et restaurent les anciennes dans finally. Dix-huit cas ciblés passent : DMA borné2/8 Mio, accès ARM7 avec4 Kio, adresses DSP et reprise PCM. Aucun algorithme ARM7 ou DSP modifié.
+
+Mute/fast-forward : le retour est maintenant dans ReceiveAicaSample, avant lecture du VMU/gain/écriture du tampon. LIBRETRO continue de ne couper que sur mute. La puce poursuit canaux, entrées externes, DSP et interruptions ; aucun flag de présentation ne lui est demandé. Les calculs mono/volume final sont maintenant effectués même quand l’hôte ignore la sortie, sans modification de l’état matériel.
+
+Neuf contrôles avant et après passent : les deux cas PCM8/16, quatre reprises du tampon partiel et trois combinaisons mute/fast-forward. Les empreintes PCM audibles et états de canaux/timers/pending sont strictement identiques avant/après ; chaque combinaison inhibée produit0 trame et garde le tampon vide. Les ajouts temporaires à DreamcastBootTests (cas, constructeur/logger) sont supprimés après comparaison ; aucun nouveau fichier permanent. La première compilation du contrôle tentait d’accéder directement aux types internes Chips depuis LocalEmulationTests ; le contrôle a été corrigé pour utiliser la réflexion existante sans élargir InternalsVisibleTo ni l’API de production. Journaux output-extraction-before/after et ram-extraction-after conservés. Aucun benchmark FPS.
+
+Signatures des contrôles avant/après :
+
+- AICA_GATE mute=False fast=True PCM=B1F20E753BA9297C53880F091B8F8B0826744127ED11E55B8F7C7C33E32190DF HW=B7D7CA2EBB42141BE4B6D7DEF02414648EF8F05D25707B1BF5355C17FD7BB90C gatedFrames=0
+- AICA_GATE mute=True fast=False PCM=B1F20E753BA9297C53880F091B8F8B0826744127ED11E55B8F7C7C33E32190DF HW=B7D7CA2EBB42141BE4B6D7DEF02414648EF8F05D25707B1BF5355C17FD7BB90C gatedFrames=0
+- AICA_GATE mute=True fast=True PCM=B1F20E753BA9297C53880F091B8F8B0826744127ED11E55B8F7C7C33E32190DF HW=B7D7CA2EBB42141BE4B6D7DEF02414648EF8F05D25707B1BF5355C17FD7BB90C gatedFrames=0
+- AICA_PCM pcm8=False SHA256=82145F841C07B37506C55F5D49100A8B720C0A48509CC393C392DC6E89813C42
+- AICA_PCM pcm8=True SHA256=419625CED06AFDD0BE98CA44B60D94CF82E32ED3580526E2B2A84AF36344F1E2
+
+
+### Complément D — FIFO MIDI borné
+
+Cette demande remplace la réserve historique qui conservait une file illimitée. MidiSend et les deux cas de lecture suivent le code utilisateur : capacité4, statut avant consommation, statut seul sans consommation, rejet du nouvel octet à plein, MIOVF non effacé par lecture. Les appels IRQ existants sont conservés pour une réception acceptée ; aucune IRQ supplémentaire n’est générée lors du rejet.
+
+Avant : les deux contrôles étendus échouent sur MIFUL/MIOVF attendus1 et obtenus0. Après : les deux contrôles passent. Ils couvrent réception1/4/5, conservation des quatre premiers octets, ordre de vidage, MIEMP avant/après dernière lecture, nouvelle réception, maintien MIOVF, restauration normale données/registre, reset et callback externe conservé. Le chargement d’une ancienne file de6 octets en conserve4, signale le débordement et lit correctement la sentinelle suivante (alignement exact). Le contrôle préexistant du niveau d’interruption passe également. Le format binaire de sauvegarde ne change pas.
+
+Réserve matérielle explicite : capacité4 et détection du débordement sont établies selon les références fournies. Le rejet du cinquième octet et la persistance de MIOVF jusqu’au reset sont des choix d’émulation provisoires, non confirmés sur le silicium. Aucun acquittement matériel supplémentaire inventé.
+
+Journaux midi-bounded-before/after/irq conservés. Chips compile en Release après cette correction ; le nettoyage avait déjà compilé Debug/Release et CLIP_WARN. Les projets Sega et tests concernés ont aussi compilé dans les deux builds après le raccordement. Aucun nouveau fichier de tests permanent, aucune campagne générale, aucun benchmark FPS. Aucun algorithme DSP, ARM7, PCM ou ADPCM modifié. Pas de commit ni de push pour ce lot.

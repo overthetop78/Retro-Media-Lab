@@ -218,9 +218,12 @@ public sealed class DreamcastMemoryTests
         }
     }
 
-    [Fact]
-    public unsafe void AicaInternalDmaBoundsBothAreasAndDoesNotReenterThroughItsRegisters()
+    [Theory]
+    [InlineData(2u * 1024 * 1024)]
+    [InlineData(8u * 1024 * 1024)]
+    public unsafe void AicaInternalDmaBoundsBothAreasAndDoesNotReenterThroughItsRegisters(uint ramSize)
     {
+        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
         byte[] registers = AicaMemory.RegisterBytes.ToArray();
         var platform = Sh4DreamcastRuntime.Platform;
         uint previousSize = platform.AramSize, previousMask = platform.AramMask;
@@ -232,8 +235,9 @@ public sealed class DreamcastMemoryTests
         {
             if (ownsRam)
             {
-                platform.AramSize = 2 * 1024 * 1024;
+                platform.AramSize = ramSize;
                 platform.AramMask = platform.AramSize - 1;
+                AicaInterface.ConfigureRam(platform.AramSize, platform.AramMask);
                 AicaInterface.RamRegion.Allocate(AicaInterface.RamSize);
             }
             AicaMemory.RegisterBytes.Clear();
@@ -297,6 +301,7 @@ public sealed class DreamcastMemoryTests
             registers.CopyTo(AicaMemory.RegisterBytes);
             HollySystemBus.SB_ISTEXT = external;
             AicaArmMemory.AicaInterrupt = armInterrupt;
+            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 
@@ -1434,6 +1439,7 @@ public sealed class DreamcastMemoryTests
     [InlineData(3)]
     public unsafe void AicaDspMemoryCallsPreserveSamplesAndAddressInputs(int shift)
     {
+        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
         if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
             return;
         byte[] registers = AicaMemory.RegisterBytes.ToArray();
@@ -1452,6 +1458,7 @@ public sealed class DreamcastMemoryTests
             {
                 platform.AramSize = 2 * 1024 * 1024;
                 platform.AramMask = platform.AramSize - 1;
+                AicaInterface.ConfigureRam(platform.AramSize, platform.AramMask);
                 AicaInterface.RamRegion.Allocate(AicaInterface.RamSize);
             }
             AicaDsp.Init();
@@ -1511,6 +1518,7 @@ public sealed class DreamcastMemoryTests
             registers.CopyTo(AicaMemory.RegisterBytes);
             AicaMachine.ConfigureDsp(enabled, native);
             AicaDsp.State = saved;
+            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 
@@ -2731,6 +2739,7 @@ public sealed class DreamcastMemoryTests
     [Fact]
     public unsafe void Arm7PendingFiqIsTakenOnlyWhenTheNextFetchIsDue()
     {
+        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
         var run = typeof(Arm7Di).GetMethod("RunInterpreter",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .CreateDelegate<Action<uint>>();
@@ -2743,6 +2752,7 @@ public sealed class DreamcastMemoryTests
         if (ownsRam)
             AicaInterface.RamRegion.Allocate(4096);
         platform.AramMask = 4095;
+        AicaInterface.ConfigureRam(4096, 4095);
         uint first = AicaArmMemory.ReadMemory<uint>(0x100);
         uint vector = AicaArmMemory.ReadMemory<uint>(0x1C);
         uint branch = AicaArmMemory.ReadMemory<uint>(0x20);
@@ -2813,6 +2823,7 @@ public sealed class DreamcastMemoryTests
             registers.AsSpan().CopyTo(Arm7Di.Reg);
             (Arm7Di.Enabled, Arm7Di.Arm7ClockTicks, Arm7Di.ArmMode,
                 Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable) = previous;
+            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 
@@ -2893,6 +2904,7 @@ public sealed class DreamcastMemoryTests
     [InlineData(3, 0x13)]
     public unsafe void Arm7LdmWithPcRestoresUserStatusAndBank(int addressing, int mode)
     {
+        var previousGeometry = (AicaInterface.RamSize, AicaInterface.RamMask);
         const uint baseAddress = 0x100;
         const uint savedStatus = 0xA0000090;
         bool increment = (addressing & 1) != 0;
@@ -2909,6 +2921,7 @@ public sealed class DreamcastMemoryTests
         if (ownsRam)
             AicaInterface.RamRegion.Allocate(4096);
         platform.AramMask = 4095;
+        AicaInterface.ConfigureRam(4096, 4095);
         uint firstWord = AicaArmMemory.ReadMemory<uint>(first);
         uint secondWord = AicaArmMemory.ReadMemory<uint>(first + 4);
         try
@@ -2942,6 +2955,7 @@ public sealed class DreamcastMemoryTests
                 AicaInterface.RamRegion.Free();
             registers.AsSpan().CopyTo(Arm7Di.Reg);
             (Arm7Di.ArmMode, Arm7Di.ArmIrqEnable, Arm7Di.ArmFiqEnable) = previous;
+            AicaInterface.ConfigureRam(previousGeometry.Item1, previousGeometry.Item2);
         }
     }
 

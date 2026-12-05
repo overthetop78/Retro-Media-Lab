@@ -6,6 +6,8 @@ namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
 internal sealed unsafe class AicaTestContext : IDisposable
 {
+    private readonly uint _aicaSize = AicaInterface.RamSize;
+    private readonly uint _aicaMask = AicaInterface.RamMask;
     private readonly uint _size = Sh4DreamcastRuntime.Platform.AramSize;
     private readonly uint _mask = Sh4DreamcastRuntime.Platform.AramMask;
     private readonly byte[] _registers = AicaMemory.RegisterBytes.ToArray();
@@ -31,6 +33,7 @@ internal sealed unsafe class AicaTestContext : IDisposable
                 () => false, () => false, () => { }, () => false, () => { }, (_, _) => { });
             Sh4DreamcastRuntime.Platform.AramSize = 2 * 1024 * 1024;
             Sh4DreamcastRuntime.Platform.AramMask = 2 * 1024 * 1024 - 1;
+            AicaInterface.ConfigureRam(2 * 1024 * 1024, 2 * 1024 * 1024 - 1);
             _ownsRam = true;
             AicaInterface.RamRegion.Allocate(2 * 1024 * 1024);
             for (int i = 0; i < 32768; i++) ((short*)AicaInterface.Ram)[i] = (short)(i * 13);
@@ -52,6 +55,7 @@ internal sealed unsafe class AicaTestContext : IDisposable
             AicaMachine.SampleOutput = _sampleOutput;
             AicaMachine.ReadExternalAudio = _externalAudio;
             if (_ownsRam) AicaInterface.RamRegion.Free();
+            AicaInterface.ConfigureRam(_aicaSize, _aicaMask);
             Sh4DreamcastRuntime.Platform.AramSize = _size;
             Sh4DreamcastRuntime.Platform.AramMask = _mask;
             _registers.CopyTo(AicaMemory.RegisterBytes);

@@ -1,6 +1,3 @@
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal static unsafe partial class AicaDsp

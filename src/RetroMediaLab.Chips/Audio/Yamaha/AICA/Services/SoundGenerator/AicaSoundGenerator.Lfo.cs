@@ -149,5 +149,4 @@ internal static unsafe partial class AicaSoundGenerator
                 Debug.WriteLine($"[{ChannelNumber}] PLFO LFOF {Ccd->LFOF} wave {Ccd->PLFOWS} scale {Ccd->PLFOS}");
         }
     }
-
 }

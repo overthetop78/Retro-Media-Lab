@@ -422,15 +422,6 @@ internal static unsafe partial class AicaDsp
             _emitter.Append([count]);
         }
 
-        private void Call(nuint target)
-        {
-            Span<byte> bytes = stackalloc byte[5];
-            bytes[0] = 0xe8;
-            uint displacement = unchecked((uint)target - (uint)codeBuffer - (uint)_x86ExecutableOffset - (uint)_emitter.Position - 5);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes[1..], displacement);
-            _emitter.Append(bytes);
-        }
-
         private void Ready()
         {
             byte[] bytes = _emitter.ToArray();

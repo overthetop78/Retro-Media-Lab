@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using static RetroMediaLab.Chips.Audio.Yamaha.AICA.Aica;
 

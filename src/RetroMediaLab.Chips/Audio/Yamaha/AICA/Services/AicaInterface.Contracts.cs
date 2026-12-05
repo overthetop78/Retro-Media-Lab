@@ -1,6 +1,5 @@
 using System.IO;
 using System.Numerics;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
@@ -9,10 +8,14 @@ internal static partial class AicaInterface
     internal const uint AramSizeMax = 8 * 1024 * 1024;
     internal const uint ArmClock = 45_158_400 / 2;
 
-    internal static uint RamSize => Sh4DreamcastRuntime.Platform.AramSize;
-    internal static uint RamMask => Sh4DreamcastRuntime.Platform.AramMask;
-    internal static bool MuteAudio => Sh4DreamcastRuntime.MuteAudio;
-    internal static bool FastForwardMode => Sh4DreamcastRuntime.FastForwardMode;
+    internal static uint RamSize { get; private set; }
+    internal static uint RamMask { get; private set; }
+
+    internal static void ConfigureRam(uint size, uint mask)
+    {
+        RamSize = size;
+        RamMask = mask;
+    }
 
     internal static uint GetRtcNow() => AicaRtc.GetRtcNow();
     internal static T ReadRtcRegister<T>(uint address) where T : unmanaged, IBinaryInteger<T> => AicaRtc.ReadRegister<T>(address);
@@ -26,8 +29,6 @@ internal static partial class AicaInterface
     internal static partial void Serialize(BinaryWriter writer, bool rollback);
     internal static partial void Deserialize(BinaryReader reader, int version, bool rollback);
 
-
     internal static void SetMidiReceiver(Action<byte>? handler) => AicaMemory.SetMidiReceiver(handler);
     internal static void MidiSend(byte data) => Aica.MidiSend(data);
-
 }

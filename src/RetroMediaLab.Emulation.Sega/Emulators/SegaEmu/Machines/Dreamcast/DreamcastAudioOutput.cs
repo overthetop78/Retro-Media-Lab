@@ -51,6 +51,13 @@ internal static class DreamcastAudioOutput
 
     private static void ReceiveAicaSample(short left, short right)
     {
+#if LIBRETRO
+        if (DreamcastSettings.Aica.MuteAudio)
+#else
+        if (DreamcastSettings.Input.FastForwardMode || DreamcastSettings.Aica.MuteAudio)
+#endif
+            return;
+
         int beep = DreamcastMapleVmu.ReadToneSample();
         WriteSample((short)Math.Clamp(right + beep, short.MinValue, short.MaxValue),
             (short)Math.Clamp(left + beep, short.MinValue, short.MaxValue));

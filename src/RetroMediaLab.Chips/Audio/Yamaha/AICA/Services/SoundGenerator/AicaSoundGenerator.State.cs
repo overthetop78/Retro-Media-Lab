@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
@@ -115,8 +114,11 @@ internal static unsafe partial class AicaSoundGenerator
             for (uint index = 0; index < size; index++)
             {
                 byte value = reader.ReadByte();
-                Aica.MidiSendBuffer.Enqueue(value);
+                if (index < Aica.MidiInputFifoCapacity)
+                    Aica.MidiSendBuffer.Enqueue(value);
             }
+            if (size > Aica.MidiInputFifoCapacity)
+                AicaMemory.CommonData->MIOVF = 1;
         }
     }
 }

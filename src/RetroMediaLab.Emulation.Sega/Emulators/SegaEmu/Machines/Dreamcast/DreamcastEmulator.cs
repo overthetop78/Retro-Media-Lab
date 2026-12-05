@@ -422,6 +422,7 @@ internal sealed partial class DreamcastEmulator
         platform.RamMask = platform.RamSize - 1;
         platform.VramMask = platform.VramSize - 1;
         platform.AramMask = platform.AramSize - 1;
+        AicaMachine.ConfigureRam(platform.AramSize, platform.AramMask);
         Sh4Machine.InitializeMappings();
     }
 

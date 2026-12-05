@@ -1,3 +1,7 @@
+#if CLIP_WARN
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+#endif
+
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
 internal static unsafe partial class AicaSoundGenerator
@@ -55,13 +59,6 @@ internal static unsafe partial class AicaSoundGenerator
                     ref mixLeft, ref mixRight);
         }
 
-#if LIBRETRO
-        if (AicaInterface.MuteAudio)
-#else
-        if (AicaInterface.FastForwardMode || AicaInterface.MuteAudio)
-#endif
-            return;
-
         AicaCommonData* common = AicaMemory.CommonData;
         if (common->Mono != 0)
             mixLeft = mixRight = FPs(mixLeft + mixRight, 1);
@@ -87,10 +84,7 @@ internal static unsafe partial class AicaSoundGenerator
 
         SampleOutput?.Invoke((short)mixLeft, (short)mixRight);
     }
-}
 
-internal static unsafe partial class AicaSoundGenerator
-{
     private sealed partial class Channel
     {
         internal void Step(ref int mixLeft, ref int mixRight)
@@ -153,5 +147,4 @@ internal static unsafe partial class AicaSoundGenerator
                     channel.Step(ref mixLeft, ref mixRight);
         }
     }
-
 }
