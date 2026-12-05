@@ -36,7 +36,7 @@ internal sealed class SaturnMachine : IDisposable
         Action<uint, uint> NotifySh2Write,
         CdInitialization Cd,
         SaturnMpegCard MpegCard,
-        SaturnScsp.RegisterConnections Scsp,
+        Scsp.RegisterConnections Scsp,
         SaturnPeripheral Peripheral,
         Action MarkFramePolled,
         Action DoMovie,
@@ -156,7 +156,7 @@ internal sealed class SaturnMachine : IDisposable
             if (CdBlock.Initialize((int)cd.CartridgeType, cd.CoreId, cd.ImagePath, cd.MpegPath, cd.ModemIp, cd.ModemPort) != 0)
                 throw new InvalidOperationException("Failed to initialize the Saturn CD block.");
 
-            Scsp = new SaturnScsp(connections.Scsp with
+            Scsp = new Scsp(connections.Scsp with
             {
                 SendMainInterrupt = Scu.SendSoundRequest,
                 SetCdAudioPlaying = CdBlock.SetAudioPlaying,
@@ -261,7 +261,7 @@ internal sealed class SaturnMachine : IDisposable
 
     public SaturnCdBlock CdBlock { get; }
     public SaturnScuInterpreter Scu { get; }
-    public SaturnScsp Scsp { get; }
+    public Scsp Scsp { get; }
     public SaturnVideoSoftware Video { get; }
     public SaturnVdp1 Vdp1 { get; }
     public SaturnVdp2 Vdp2 { get; }

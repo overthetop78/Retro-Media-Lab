@@ -246,7 +246,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
             static _ => throw new InvalidDataException(ErrorMessages.ContentRefused()),
             static (_, _) => -1, static () => { }, static (_, _) => -1, static () => { },
             static _ => { }, static _ => { });
-        SaturnScsp.RegisterConnections audio = new(
+        Scsp.RegisterConnections audio = new(
             static () => { }, Random.Shared.Next, static _ => { }, static _ => { },
             GetSaturnAudioSpace, ReceiveSaturnAudio, static _ => { });
         SaturnMachine.Connections connections = new(

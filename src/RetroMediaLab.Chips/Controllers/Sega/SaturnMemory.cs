@@ -93,7 +93,7 @@ public sealed class SaturnMemory
         SaturnVdp1 Vdp1,
         SaturnVdp2 Vdp2,
         SaturnScuInterpreter Scu,
-        SaturnScsp? SoundChip = null);
+        Scsp? SoundChip = null);
 
     private static readonly MemoryHandlers Unhandled = new(
         static _ => 0, static (_, _) => { },

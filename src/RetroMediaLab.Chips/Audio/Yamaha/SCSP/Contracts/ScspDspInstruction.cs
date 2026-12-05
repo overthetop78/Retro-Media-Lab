@@ -4,7 +4,7 @@
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
-internal readonly record struct SaturnScspDspInstruction(ulong All)
+internal readonly record struct ScspDspInstruction(ulong All)
 {
     public uint Nxadr => (uint)((All >> 0) & 0x1);
     public uint Adreb => (uint)((All >> 1) & 0x1);
@@ -35,7 +35,7 @@ internal readonly record struct SaturnScspDspInstruction(ulong All)
     public uint Unknown => (uint)((All >> 63) & 0x1);
 }
 
-internal sealed record SaturnScspDspInterface(
+internal sealed record ScspDspInterface(
     Action<uint, uint> SetRblRbp,
     Action<uint, uint> SetExternalInputs,
     Action<uint, uint> SetMix,
