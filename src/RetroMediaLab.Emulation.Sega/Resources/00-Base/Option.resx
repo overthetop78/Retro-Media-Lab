@@ -56,4 +56,5 @@
   <data name="Emulation.Value.ScspPipeline"><value>Pipeline</value></data>
   <data name="Emulation.Value.Scsp2"><value>SCSP2</value></data>
   <data name="Emulation.Value.ScspAccurate"><value>Accurate</value></data>
+  <data name="Emulation.Sega.Audio.Dsp"><value>DSP</value></data>
 </root>

@@ -1,11 +1,8 @@
-using System.Numerics;
-using System.Runtime.InteropServices;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
 {
-    internal sealed partial class Dsp
+    internal sealed partial class Dsp : IDisposable
     {
         private DspState _dsp = new();
         private readonly Scsp.Dsp.Instruction[] _decodedProgram = new Scsp.Dsp.Instruction[128];

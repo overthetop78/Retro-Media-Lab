@@ -1,6 +1,3 @@
-using System.Runtime.ExceptionServices;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
@@ -147,11 +144,11 @@ public sealed partial class Scsp
             case 0x1E:
                 data &= 7;
                 _soundInterruptEnable = (_soundInterruptEnable & 0xFF) | (data << 8);
-                CheckSoundInterrupts(0x700);
+                RecalculateSoundInterrupt();
                 break;
             case 0x1F:
                 _soundInterruptEnable = (_soundInterruptEnable & 0xFF00) | data;
-                CheckSoundInterrupts(0x700);
+                RecalculateSoundInterrupt();
                 break;
             case 0x20:
             case 0x2C:
@@ -257,7 +254,7 @@ public sealed partial class Scsp
             case 0x1E:
                 data &= 0x07FF;
                 _soundInterruptEnable = data;
-                CheckSoundInterrupts(0x7FF);
+                RecalculateSoundInterrupt();
                 break;
             case 0x20:
                 if ((data & 0x20) != 0)
@@ -265,18 +262,22 @@ public sealed partial class Scsp
                 return;
             case 0x22:
                 _soundInterruptPending &= ~data;
+                RecalculateSoundInterrupt();
                 return;
             case 0x24:
                 data &= 0x00FF;
                 _soundInterruptLevel0 = data;
+                RecalculateSoundInterrupt();
                 break;
             case 0x26:
                 data &= 0x00FF;
                 _soundInterruptLevel1 = data;
+                RecalculateSoundInterrupt();
                 break;
             case 0x28:
                 data &= 0x00FF;
                 _soundInterruptLevel2 = data;
+                RecalculateSoundInterrupt();
                 break;
             case 0x2A:
                 data &= 0x07FF;

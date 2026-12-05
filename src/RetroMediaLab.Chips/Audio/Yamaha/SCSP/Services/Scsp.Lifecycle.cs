@@ -1,6 +1,3 @@
-using RetroMediaLab.Chips.CPU.Motorola.M68000;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
@@ -33,7 +30,7 @@ public sealed partial class Scsp
                 _accurate = new Scsp.Accurate(_soundRam, _dsp);
             if (_useScsp2)
                 InitializeScsp2Tables();
-            else
+            else if (_accurate is null)
                 InitializeLegacyTables();
             Reset();
             initialized = true;
@@ -48,7 +45,11 @@ public sealed partial class Scsp
     public void Dispose()
     {
         try { _soundCpuRunning = false; }
-        finally { _soundCpu.Deinitialize(); }
+        finally
+        {
+            try { _dsp.Dispose(); }
+            finally { _soundCpu.Deinitialize(); }
+        }
     }
 
     public void Reset()
@@ -81,19 +82,22 @@ public sealed partial class Scsp
         _soundInterruptLevel2 = 0;
         _soundCpu.SetInterruptLevel(0);
 
-        for (int i = 0; i < 32; i++)
+        if (_accurate is null)
         {
-            _legacySlots[i] = new LegacySlot
+            for (int i = 0; i < 32; i++)
             {
-                EnvelopeCounter = LegacyEnvelopeDecayEnd,
-                EnvelopePhase = LegacyEnvelopePhase.Release,
-                DirectLevelRight = 31,
-                DirectLevelLeft = 31,
-                EffectLevelRight = 31,
-                EffectLevelLeft = 31,
-                LfoFrequencyWave = _legacyLfoSawFrequency,
-                LfoEnvelopeWave = _legacyLfoSawEnvelope,
-            };
+                _legacySlots[i] = new LegacySlot
+                {
+                    EnvelopeCounter = LegacyEnvelopeDecayEnd,
+                    EnvelopePhase = LegacyEnvelopePhase.Release,
+                    DirectLevelRight = 31,
+                    DirectLevelLeft = 31,
+                    EffectLevelRight = 31,
+                    EffectLevelLeft = 31,
+                    LfoFrequencyWave = _legacyLfoSawFrequency,
+                    LfoEnvelopeWave = _legacyLfoSawEnvelope,
+                };
+            }
         }
 
         if (_accurate is not null)

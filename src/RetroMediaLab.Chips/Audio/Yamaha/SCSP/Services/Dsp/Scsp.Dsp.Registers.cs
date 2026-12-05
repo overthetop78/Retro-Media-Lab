@@ -1,6 +1,3 @@
-using System.Numerics;
-using System.Runtime.InteropServices;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
@@ -10,6 +7,7 @@ public sealed partial class Scsp
         internal void SetMpro(ulong input, uint address)
         {
             if (_dsp.Mpro[address] == input) return;
+            InvalidateNative();
             _dsp.Mpro[address] = input;
             _decodedProgram[address] = new Scsp.Dsp.Instruction(input);
         }

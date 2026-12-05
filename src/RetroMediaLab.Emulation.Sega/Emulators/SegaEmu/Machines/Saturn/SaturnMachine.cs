@@ -101,7 +101,8 @@ internal sealed class SaturnMachine : IDisposable
         Stream? sh1Rom = null,
         bool useQuickLoad = false,
         bool useScsp2 = false,
-        ScspEngine? scspEngine = null)
+        ScspEngine? scspEngine = null,
+        bool useDspDynarec = false)
     {
         _connections = connections;
         _memory = memory.Memory;
@@ -170,6 +171,7 @@ internal sealed class SaturnMachine : IDisposable
                     ReleaseExternalBlock = _cdAudio.CompleteRead,
                 }, engine, useThreads);
             Scsp = _scspHost.Chip;
+            Scsp.UseDspDynarec = useDspDynarec;
             if (useScsp2) _scspHost.SetFrameAccurate(true);
 
             Video = new SaturnVideoSoftware();

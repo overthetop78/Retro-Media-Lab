@@ -1,6 +1,3 @@
-using RetroMediaLab.Chips.CPU.Motorola.M68000;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
@@ -134,10 +131,7 @@ public sealed partial class Scsp
     {
         _soundInterruptPending &= ~mask;
         _mainInterruptPending &= ~mask;
-        if ((_soundInterruptEnable & _soundInterruptPending & 0x7FF) == 0)
-            _soundCpu.SetInterruptLevel(0);
-        else
-            CheckSoundInterrupts(0x7FF);
+        RecalculateSoundInterrupt();
     }
 
 }

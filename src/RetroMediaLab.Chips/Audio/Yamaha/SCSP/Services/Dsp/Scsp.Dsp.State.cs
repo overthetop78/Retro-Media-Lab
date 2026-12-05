@@ -1,6 +1,3 @@
-using System.Numerics;
-using System.Runtime.InteropServices;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
@@ -9,6 +6,7 @@ public sealed partial class Scsp
     {
         public void Reset()
         {
+            InvalidateNative();
             _dsp = new DspState();
             Array.Clear(_decodedProgram);
         }

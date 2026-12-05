@@ -749,7 +749,12 @@ public sealed class ScspHardwareTests
         return unchecked(v switch { int x=>(ulong)x, short x=>(ulong)x, _=>Convert.ToUInt64(v) }) & mask;
     }
     [Fact]
-    public void AccurateMatchesOriginalMednafen()
+    public void AccurateMatchesOriginalMednafen() => CompareAccurateAgainstMednafen(false);
+
+    [Fact]
+    public void AccurateNativeMatchesOriginalMednafen() => CompareAccurateAgainstMednafen(true);
+
+    private void CompareAccurateAgainstMednafen(bool native)
     {
         var lines=("""
 0 0 afeb0d87c24d63d6 322c875f309fa0f6 d4b82a82eb9f2a23 7ae7434a4e5b5125
@@ -843,7 +848,7 @@ public sealed class ScspHardwareTests
             byte[] ram=new byte[0x80000];
             var words=MemoryMarshal.Cast<byte,ushort>(ram.AsSpan());
             for(int i=0;i<words.Length;i++)words[i]=unchecked((ushort)(i*109+(i>>3)));
-            Scsp.Dsp dsp=new(ram); Scsp.Accurate g=new(ram,dsp);g.SetMasterVolume(15);
+            using Scsp.Dsp dsp=new(ram) { UseDynarec=native }; Scsp.Accurate g=new(ram,dsp);g.SetMasterVolume(15);
             for(int i=0;i<32;i++)
             {
                 ushort[] v=new ushort[12];
@@ -917,4 +922,161 @@ public sealed class ScspHardwareTests
     }
 
 
+
+    [Theory]
+    [InlineData(10000)]
+    [InlineData(20000)]
+    [InlineData(32767)]
+    [InlineData(-10000)]
+    [InlineData(-20000)]
+    [InlineData(-32768)]
+    public void AccurateDac18NormalizesToThePcm16OutputWithoutWrapping(short sample)
+    {
+        Scsp.Dsp dsp = new(new byte[0x80000]);
+        Scsp.Accurate generator = new(new byte[0x80000], dsp);
+        generator.SetMasterVolume(15);
+        generator.WriteSlotWord(16 * 32 + 22, 7 << 5);
+        generator.RunSample(0, 0, sample, 0, 0, out short left, out short right);
+        Assert.Equal((sample, sample), (left, right));
+        generator.Dac18Bit = true;
+        generator.RunSample(0, 0, sample, 0, 0, out left, out right);
+        Assert.Equal((sample, sample), (left, right));
+    }
+
+    [Theory]
+    [InlineData(ScspEngine.Legacy)]
+    [InlineData(ScspEngine.Pipeline)]
+    [InlineData(ScspEngine.Scsp2)]
+    [InlineData(ScspEngine.Accurate)]
+    public void SoundIrqKeepsTheHighestPendingLevelAndRecalculatesAfterWrites(ScspEngine engine)
+    {
+        Scsp chip = new(new Scsp.RegisterConnections(() => { }, () => 12345), engine);
+        try
+        {
+            chip.WriteWord(0x424, 0x08);
+            chip.WriteWord(0x426, 0x20);
+            chip.WriteWord(0x428, 0x08);
+            chip.WriteWord(0x41E, 0x28);
+            chip.SendMidiInput(0x51);
+            Assert.Equal(5, SoundIrqLevel(chip));
+            chip.WriteWord(0x420, 0x20);
+            Assert.Equal(5, SoundIrqLevel(chip));
+            chip.WriteWord(0x41E, 0x20);
+            Assert.Equal(2, SoundIrqLevel(chip));
+            chip.WriteByte(0x41F, 0x28);
+            Assert.Equal(5, SoundIrqLevel(chip));
+            chip.WriteWord(0x422, 0x08);
+            Assert.Equal(2, SoundIrqLevel(chip));
+            chip.WriteWord(0x424, 0x20);
+            chip.WriteByte(0x429, 0x20);
+            Assert.Equal(7, SoundIrqLevel(chip));
+            chip.WriteByte(0x423, 0x20);
+            Assert.Equal(0, SoundIrqLevel(chip));
+            chip.WriteWord(0x424, 0);
+            chip.WriteWord(0x426, 0);
+            chip.WriteWord(0x428, 0x80);
+            typeof(Scsp).GetMethod("SoundInterrupt", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(chip, [0x100]);
+            Assert.Equal(0, SoundIrqLevel(chip));
+            chip.WriteByte(0x41E, 1);
+            Assert.Equal(4, SoundIrqLevel(chip));
+            chip.WriteByte(0x422, 1);
+            Assert.Equal(0, SoundIrqLevel(chip));
+        }
+        finally { chip.Dispose(); }
+    }
+
+    [Fact]
+    public void AccurateExposesAll32MadrsAtEveryAccessWidthAndDecodesMasa31()
+    {
+        Scsp chip = new(new Scsp.RegisterConnections(() => { }, () => 12345), ScspEngine.Accurate);
+        try
+        {
+            for (uint i = 0; i < 32; i++)
+            {
+                uint address = 0x780 + 2 * i;
+                chip.WriteWord(address, (ushort)(0x1200 + i));
+                Assert.Equal(0x1200 + i, (uint)chip.ReadWord(address));
+                chip.WriteByte(address, (byte)(0xA0 + i));
+                chip.WriteByte(address + 1, (byte)(0x30 + i));
+                Assert.Equal(0xA0 + i, (uint)chip.ReadByte(address));
+                Assert.Equal(0x30 + i, (uint)chip.ReadByte(address + 1));
+                Assert.Equal(((0xA0 + i) << 8) | (0x30 + i), (uint)chip.ReadWord(address));
+            }
+            for (uint i = 0; i < 32; i += 2)
+            {
+                uint value = ((0x2000 + i) << 16) | (0x2001 + i);
+                chip.WriteLong(0x780 + 2 * i, value);
+                Assert.Equal(value, chip.ReadLong(0x780 + 2 * i));
+            }
+            chip.WriteWord(0x7BE, 0x1234);
+            chip.SoundRamWriteWord(0x2468, 0xBEEF);
+            ulong instruction = (31UL << 2) | (1UL << 8) | (1UL << 29) | (1UL << 31);
+            chip.WriteLong(0xBF8, (uint)(instruction >> 32));
+            chip.WriteLong(0xBFC, (uint)instruction);
+            var dsp = (Scsp.Dsp)typeof(Scsp).GetField("_dsp", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(chip)!;
+            dsp.Execute();
+            Assert.Equal(0x1234u, DspField<uint>(dsp, "IoAddr"));
+            Assert.Equal(2, DspField<int>(dsp, "NeedRead"));
+            dsp.Execute();
+            Assert.Equal(0xBEEF00u, DspField<uint>(dsp, "MrdValue"));
+        }
+        finally { chip.Dispose(); }
+    }
+
+
+
+    [Fact]
+    public void DspNativeMatchesInterpreterAcrossProgramsMemoryAndReset()
+    {
+        byte[] referenceRam = new byte[0x80000], nativeRam = new byte[0x80000];
+        for(int i=0;i<referenceRam.Length;i++)referenceRam[i]=nativeRam[i]=unchecked((byte)(i*19+3));
+        Scsp.Dsp reference = new(referenceRam), native = new(nativeRam) { UseDynarec = true };
+        try
+        {
+            uint seed=0x789AB123;
+            uint Next() { seed=unchecked(seed*1664525+1013904223);return seed; }
+            for(int sample=0;sample<64;sample++)
+            {
+                if(sample==0 || sample==16 || sample==32)
+                {
+                    if(sample==32){reference.Reset();native.Reset();}
+                    for(uint i=0;i<128;i++)
+                    {
+                        ulong op=((ulong)Next()<<32)|Next();
+                        reference.SetMpro(op,i);native.SetMpro(op,i);
+                    }
+                }
+                for(uint i=0;i<64;i++){uint value=Next()&0x1FFF;reference.SetCoefficient(value,i);native.SetCoefficient(value,i);}
+                for(uint i=0;i<32;i++){uint value=Next()&0xFFFF;reference.SetMemoryAddress(value,i);native.SetMemoryAddress(value,i);}
+                for(uint i=0;i<16;i++){uint value=Next()&0xFFFFF;reference.AccumulateMix20(i,value);native.AccumulateMix20(i,value);}
+                uint left=Next(),right=Next();reference.SetExternalInputs(left,right);native.SetExternalInputs(left,right);
+                reference.SetRblRbp((uint)sample%4,(uint)sample%128);native.SetRblRbp((uint)sample%4,(uint)sample%128);
+                reference.Execute();native.Execute();
+                object a=DspStateOf(reference),b=DspStateOf(native);
+                foreach(var field in a.GetType().GetFields(BindingFlags.Instance|BindingFlags.Public))
+                {
+                    object av=field.GetValue(a)!,bv=field.GetValue(b)!;
+                    if(av is Array aa && bv is Array ba)
+                        Assert.True(aa.Cast<object>().SequenceEqual(ba.Cast<object>()),$"sample={sample} field={field.Name}");
+                    else Assert.True(av.Equals(bv),$"sample={sample} field={field.Name}: {av} != {bv}");
+                }
+                Assert.Equal(referenceRam,nativeRam);
+                var block = Assert.IsAssignableFrom<SafeHandle>(typeof(Scsp.Dsp).GetField(Environment.Is64BitProcess?"_native64":"_native86",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(native));
+                Assert.NotEqual((nuint)0, QueryDspMemory(block.DangerousGetHandle(), out var protection, (nuint)Marshal.SizeOf<DspMemoryInfo>()));
+                Assert.Equal(0x20u, protection.Protect & 0xFF);
+            }
+        }
+        finally {try {native.Dispose();} finally {reference.Dispose();}}
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DspMemoryInfo
+    {
+        public nint BaseAddress, AllocationBase;
+        public uint AllocationProtect;
+        public nuint RegionSize;
+        public uint State, Protect, Type;
+    }
+    [DllImport("kernel32.dll", EntryPoint="VirtualQuery", SetLastError=true)]
+    private static extern nuint QueryDspMemory(nint address, out DspMemoryInfo info, nuint length);
 }

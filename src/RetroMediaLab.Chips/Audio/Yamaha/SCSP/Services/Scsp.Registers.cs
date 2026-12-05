@@ -1,6 +1,3 @@
-using RetroMediaLab.Chips.CPU.Motorola.M68000;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
-
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
 public sealed partial class Scsp
@@ -86,16 +83,12 @@ public sealed partial class Scsp
 
             case 0x1E:
                 _soundInterruptEnable = (_soundInterruptEnable & 0xFF) | (data << 8);
-                for (int i = 0; i < 3; i++)
-                {
-                    if ((_soundInterruptEnable & _soundInterruptPending & (1 << i)) != 0)
-                        TriggerSoundInterrupt(1 << (i + 8));
-                }
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x1F:
                 _soundInterruptEnable = (_soundInterruptEnable & 0x700) | data;
-                CheckSoundInterrupts(0xFF);
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x21:
@@ -104,22 +97,27 @@ public sealed partial class Scsp
 
             case 0x22:
                 _soundInterruptPending &= ~(data << 8);
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x23:
                 _soundInterruptPending &= ~data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x25:
                 _soundInterruptLevel0 = data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x27:
                 _soundInterruptLevel1 = data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x29:
                 _soundInterruptLevel2 = data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x2A:
@@ -204,7 +202,7 @@ public sealed partial class Scsp
 
             case 0x1E:
                 _soundInterruptEnable = data;
-                CheckSoundInterrupts(0x7FF);
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x20:
@@ -213,18 +211,22 @@ public sealed partial class Scsp
 
             case 0x22:
                 _soundInterruptPending &= ~data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x24:
                 _soundInterruptLevel0 = data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x26:
                 _soundInterruptLevel1 = data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x28:
                 _soundInterruptLevel2 = data;
+                RecalculateSoundInterrupt();
                 return;
 
             case 0x2A:

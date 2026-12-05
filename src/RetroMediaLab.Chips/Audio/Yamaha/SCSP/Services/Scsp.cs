@@ -1,5 +1,4 @@
 using RetroMediaLab.Chips.CPU.Motorola.M68000;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -10,6 +9,7 @@ public sealed partial class Scsp : IDisposable
     private readonly bool _useScsp2;
     private readonly Scsp.Accurate? _accurate;
     public ScspEngine Engine { get; }
+    public bool UseDspDynarec { get => _dsp.UseDynarec; set => _dsp.UseDynarec = value; }
     private readonly byte[] _soundRam = new byte[0x80000];
     private readonly Scsp.Dsp _dsp;
     private readonly SaturnC68kInterface _soundCpu = new();

@@ -118,7 +118,7 @@ public sealed partial class Scsp
                         if (slot.SourceControl == 0)
                             sample = (ushort)((sample0 * (64 - (int)fraction) + sample1 * (int)fraction) >> 6);
                         // Preserve Mednafen's documented slot 31->0 reverse-FM limitation.
-                        slot.PhaseWhacker += (uint)(((0x400 ^ slot.FreqNum) + GetPitchLfo(slot)) << (slot.Octave ^ 8) >> 4);
+                        slot.PhaseWhacker += (uint)(((0x400 ^ slot.FreqNum) + (slot.PLFOModLevel == 0 ? 0 : GetPitchLfo(slot))) << (slot.Octave ^ 8) >> 4);
                         slot.CurrentAddr = (ushort)(slot.CurrentAddr + (slot.PhaseWhacker >> 14));
                         slot.PhaseWhacker &= (1u << 14) - 1;
                     }
@@ -130,7 +130,7 @@ public sealed partial class Scsp
                     if (!slot.SoundDirect)
                     {
                         level += slot.TotalLevel << 2;
-                        level += GetAmplitudeLfo(slot);
+                        level += slot.ALFOModLevel == 0 ? (byte)0 : GetAmplitudeLfo(slot);
                         if (level > 0x3FF) level = 0x3FF;
                         sample = (ushort)(((short)sample * ((level & 63) ^ 127)) >> ((level >> 6) + 7));
                     }
@@ -159,7 +159,9 @@ public sealed partial class Scsp
                 right = (right * _masterVolume) >> 8;
                 left = Math.Clamp(left, -32768, 32767);
                 right = Math.Clamp(right, -32768, 32767);
-                if (Dac18Bit) { left <<= 2; right <<= 2; }
+                // This API feeds a PCM16 sink. Mednafen's DAC18 extension adds
+                // two zero bits; normalizing that 18-bit value back to PCM16
+                // yields these clamped values, without a wrapping short cast.
                 outputLeft = (short)left;
                 outputRight = (short)right;
             }

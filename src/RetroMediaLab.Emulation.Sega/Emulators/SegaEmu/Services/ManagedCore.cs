@@ -297,7 +297,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 useSh2DmaTiming: false, useCdBlockLle: useCdBlockLle,
                 useScuDmaTiming: false, useNewScsp: false,
                 useThreads: numThreads > 1, numThreads: numThreads,
-                backupRam: backup, sh1Rom: sh1Rom, scspEngine: scspEngine);
+                backupRam: backup, sh1Rom: sh1Rom, scspEngine: scspEngine,
+                useDspDynarec: GetOption("scsp_dsp") == "dynarec");
         }
         finally
         {

@@ -2268,3 +2268,323 @@ Contrôle de démarrage réel : Sega Rally Championship Europe, CUE local, BIOS 
 Renommage des types : les 69 tests SCSP existants passent en Debug, dont la comparaison aux vecteurs Mednafen. Aucun nouveau test ni benchmark. Le type du générateur est `Scsp.Accurate`, celui du DSP `Scsp.Dsp`, et celui des instructions pré-décodées `Scsp.Dsp.Instruction`. Les noms historiques dans les résultats précédents désignent les anciennes versions et restent inchangés.
 
 Compilation ciblée SegaEmu Debug après renommage : zéro erreur (154 avertissements). `git diff --check` réussi et aucune référence C# restante à `ScspDsp`, `ScspDspInstruction` ou `ScspAccurateGenerator`. Journaux : `artifacts/scsp-type-rename-Debug.log` et `artifacts/scsp-type-rename-sega-Debug.log`.
+
+## Vérification après cc240fd — demande utilisateur
+
+# **Vérification du SCSP après commit**
+
+Révision examinée : [`cc240fd`](https://github.com/overthetop78/Retro-Media-Lab/tree/cc240fdc4cdb5fc4f26b1bee68460982905b88b9?utm_source=chatgpt.com), branche `osd-support`.
+
+## **1. Organisation et portage**
+
+| Élément                                  | Vérification |
+| ---------------------------------------- | ------------ |
+| Renommage SaturnScsp → Scsp              | Effectué     |
+| Découpage Constants/Contracts/Services   | Correct      |
+| Quatre générateurs séparés               | Correct      |
+| Nomenclature Accurate                    | Correcte     |
+| DSP partagé                              | Effectif     |
+| Séparation de la sortie audio            | Effectuée    |
+| Déplacement du threading hors de la puce | Effectué     |
+| Interpolation PCM Accurate               | Présente     |
+| Pile de modulation 64 entrées            | Présente     |
+| Délai de modulation de quatre slots      | Présent      |
+| LFSR 17 bits                             | Présent      |
+| SDIR, EGHOLD, STWINH                     | Exploités    |
+| Précalcul du panoramique                 | Effectué     |
+
+Le générateur Accurate exécute bien le DSP avant les 32 voix, conformément à Mednafen. Les envois des voix alimentent donc le prochain échantillon DSP.
+
+## **2. Première anomalie : sortie DAC 18 bits**
+
+Dans `Scsp.Accurate.Sample.cs`, en fin de `RunSample()` :
+
+```
+if (Dac18Bit)
+{
+    left <<= 2;
+    right <<= 2;
+}
+
+outputLeft = (short)left;
+outputRight = (short)right;
+```
+
+Le résultat est converti en entier signé 16 bits après avoir été étendu à 18 bits.
+
+Cela peut provoquer un débordement et une inversion du signe. Par exemple, 20 000 devient 80 000, puis 14 464 après conversion en `short`.
+
+Il faut conserver la précision jusqu'à l'étage de conversion de la sortie audio, ou normaliser correctement vers 16 bits.
+
+**Ne pas conserver cette conversion tronquée.**
+
+## **3. Interruptions : correction incomplète**
+
+Dans `Scsp.Interrupts.cs`, le mauvais masque SCSP2 a bien été corrigé.
+
+Cependant, `CheckSoundInterrupts()` continue de parcourir les interruptions et d'appliquer successivement leurs niveaux au M68000.
+
+La dernière interruption parcourue peut donc écraser une interruption de priorité supérieure.
+
+**À corriger :** remplacer ce mécanisme par `RecalculateSoundInterrupt()`, proposé précédemment, sélectionnant le niveau maximal parmi toutes les interruptions activées et en attente.
+
+Le MIDI utilise également cette ancienne méthode. Il bénéficiera directement de la correction.
+
+## **4. DSP : optimisations déjà présentes**
+
+Contrairement à ce que laissait entendre le dernier compte rendu, deux optimisations DSP sont déjà présentes dans le code :
+
+| Optimisation                           | État      |
+| -------------------------------------- | --------- |
+| Prédécodage des 128 instructions       | Effectué  |
+| Suppression de l'interface à delegates | Effectuée |
+| Dynarec x64                            | Absent    |
+| Dynarec x86                            | Absent    |
+
+Il ne faut donc **pas refaire le prédécodage ni la suppression des delegates**.
+
+L'interpréteur conserve correctement les opérations mémoire différées et les états persistants.
+
+## **5. DMA et MIDI**
+
+| Correction                     | Vérification              |
+| ------------------------------ | ------------------------- |
+| Direction DMA SCSP2            | Corrigée                  |
+| Effacement DGATE               | Corrigé pour la direction |
+| Capacité MIDI de quatre octets | Conservée                 |
+| Acquittement MIDI en entrée    | Implémenté                |
+| Acquittement MIDI en sortie    | Implémenté                |
+| Recalcul des priorités IRQ     | Encore incomplet          |
+
+## **6. Autres anomalies et points à nettoyer**
+
+### **6.1. Registres MADRS : accès incomplet dans Accurate**
+
+Dans `Scsp.Registers.cs`, vérifier les conditions héritées des anciens moteurs pour les 32 registres MADRS.
+
+Accurate ne doit pas hériter des restrictions historiques de Legacy ou Pipeline. Le champ MASA du DSP permet bien de sélectionner 32 entrées.
+
+### **6.2. Initialisations inutiles**
+
+Dans `Scsp.Lifecycle.cs`, Accurate initialise également les tables Legacy :
+
+```
+if (_useScsp2)
+    InitializeScsp2Tables();
+else
+    InitializeLegacyTables();
+```
+
+Éviter cette initialisation lorsque Accurate est sélectionné. Même remarque pour la réinitialisation des 32 slots Legacy.
+
+### **6.3. Imports inutiles**
+
+Le découpage a conservé de nombreux imports superflus, notamment :
+
+```
+using RetroMediaLab.Chips.CPU.Motorola.M68000;
+using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+```
+
+Dans plusieurs fichiers MIDI, timers, mixage et interruptions, ces imports sont inutilisés.
+
+### **6.4. Sauvegardes**
+
+`Scsp.Dsp.State.cs` ne contient actuellement que `Reset()`.
+
+La sérialisation des états persistants du DSP et du générateur Accurate reste à vérifier avec le système de sauvegarde Saturn. Ne pas considérer ce point comme implémenté.
+
+## **7. Performances et validations**
+
+Le [rapport SCSP](https://github.com/overthetop78/Retro-Media-Lab/blob/cc240fdc4cdb5fc4f26b1bee68460982905b88b9/docs/chips/Audio/Scsp-audit.md?utm_source=chatgpt.com) confirme les 84 points de comparaison et les 69 tests SCSP réussis après renommage.
+
+Cependant, les 60 premières trames de Sega Rally produisent un PCM silencieux. Ce contrôle valide uniquement le démarrage, pas la compatibilité audio en jeu.
+
+## **8. Travail restant**
+
+| Travail                                 | Priorité |
+| --------------------------------------- | -------- |
+| Corriger la conversion DAC18            | Haute    |
+| Corriger la priorité des IRQ            | Haute    |
+| Vérifier les 32 registres MADRS         | Haute    |
+| Vérifier les sauvegardes                | Haute    |
+| Mesurer le DSP actif                    | Haute    |
+| Optimiser l'interpréteur DSP restant    | Haute    |
+| Optimiser Accurate                      | Haute    |
+| Implémenter le dynarec DSP x64          | Haute    |
+| Implémenter le dynarec DSP x86          | Haute    |
+| Nettoyer les initialisations et imports | Basse    |
+| Valider une scène réellement jouable    | Finale   |
+
+**Le portage Accurate est globalement bien réalisé dans les parties examinées.** Quelques défauts restent néanmoins à corriger avant d'attaquer le dynarec.
+
+J'ai contrôlé les sources publiées et le rapport, sans réexécuter personnellement les tests.
+
+### Exécution ordonnée de cette vérification
+
+- [x] 1. Corriger DAC18 sans troncature.
+  - [x] Modifier `ScspHardwareTests.cs` : vérifier les sorties positives et négatives extrêmes d’Accurate, avec DAC18 actif/inactif, sur l’entrée externe routée vers la sortie PCM16 ; constater le défaut avant correction.
+  - [x] Modifier `Scsp.Accurate.Sample.cs` : normaliser la sortie DAC18 vers le contrat PCM16 existant. Les deux bits ajoutés sont nuls dans la source ; annuler leur extension avant conversion est équivalent à conserver la valeur 16 bits calculée avant cette extension. Ne pas modifier le mixage, l’écrêtage ni les anciens moteurs.
+  - [x] Compléter ce relevé avec les résultats ciblés avant/après et la portée de la normalisation.
+- [x] 2. Corriger les priorités IRQ.
+  - [x] Modifier `Scsp.Interrupts.cs`, les écritures SCI dans `Scsp.Registers.cs` et `Scsp.Scsp2.Registers.cs`, et l’acquittement `Scsp.Midi.cs` pour recalculer une seule fois le niveau maximal de toutes les sources activées/en attente, sans modifier les IRQ principales.
+  - [x] Compléter `ScspHardwareTests.cs` avec la priorité simultanée, le masquage, l’acquittement et le changement de SCILV, puis consigner les résultats ciblés ici.
+- [x] 3. Vérifier les 32 MADRS.
+  - [x] Vérifier et compléter les accès octet/mot/long des 32 MADRS d’Accurate dans `Scsp.Registers.cs` et les tests existants ; ne modifier aucun accès déjà correct. Inscrire les bornes et résultats dans ce relevé.
+- [x] 4. Vérifier les sauvegardes.
+  - [x] Compléter ce relevé avec le raccordement réel des sauvegardes Saturn, DSP et Accurate, les états réellement sérialisés et les éléments absents ; ne pas annoncer une sauvegarde implémentée à partir de Reset().
+- [x] 5. Mesurer le DSP actif.
+  - [x] Détailler dans ce relevé le scénario DSP actif et les comparaisons Debug/Release, puis ajouter uniquement la mesure temporaire nécessaire dans le fichier de tests existant ; conserver PCM/états/timings et supprimer cette méthode après usage.
+- [x] 6. Optimiser l’interpréteur DSP restant.
+  - [x] Détailler ici les transformations justifiées par la mesure et les modifications précises de `Scsp.Dsp.Interpreter.cs` avant application ; conserver le prédécodage et les appels directs déjà présents.
+- [x] 7. Optimiser Accurate.
+  - [x] Détailler ici les transformations justifiées par les mesures d’Accurate avant modification de ses fichiers ; conserver les comparaisons Mednafen et retirer les candidats sans bénéfice reproductible.
+- [x] 8. Implémenter le dynarec DSP x64.
+  - [x] Détailler ici les fichiers, émissions et critères différentiels x64 avant création, à partir de l’état DSP stabilisé et du point 14 existant.
+- [x] 9. Implémenter le dynarec DSP x86.
+  - [x] Détailler ici les fichiers, émissions et critères différentiels x86 après validation x64, puis les réaliser dans cet ordre.
+- [x] 10. Nettoyer les initialisations et imports.
+  - [x] Modifier `Scsp.Lifecycle.cs` pour éviter les tables et slots Legacy en Accurate ; retirer seulement les imports réellement inutilisés des fichiers SCSP concernés, en conservant les branches conditionnelles.
+- [x] 11. Valider une scène réellement jouable.
+  - [x] Inscrire ici le média, la scène et le signal audio non nul effectivement validés, avec les mesures correspondantes ; ne pas réutiliser le démarrage silencieux comme validation audio en jeu.
+
+DAC18 — avant : 0/6 cas réussis ; après : 6/6. Valeurs exercées : ±10 000, ±20 000, 32 767 et −32 768. La sortie reste PCM16, avec normalisation exacte de l’extension DAC18 à deux bits nuls, sans wrap ni inversion de signe. Les anciens moteurs et le PCM DAC16 ne sont pas modifiés. Journaux `artifacts/scsp-dac18-before.log` et `artifacts/scsp-dac18-after.log`.
+
+Priorités IRQ — avant : 0/4 moteurs réussissent le contrôle simultané MIDI niveau 5 / logiciel niveau 2 ; après : les quatre passent, avec masquage, réactivation par octet, changement SCILV, acquittement mot/octet et sources hautes regroupées sur le bit 7. Les neuf cas MIDI existants concernés passent également : 13/13. Un seul recalcul écrit le niveau maximal sur le M68000 ; aucune modification des IRQ principales. Journaux `artifacts/scsp-irq-priority-before.log` et `artifacts/scsp-irq-priority-after.log`.
+
+MADRS — les adresses 0x780–0x7BE couvrent déjà les 32 entrées en lecture/écriture octet, mot et long. Le test ciblé passe sans modification de production ; MASA=31 adresse bien MADRS31 et termine une lecture NOFL à l’échantillon suivant. Journal `artifacts/scsp-madrs32.log`. Aucun élargissement de fenêtre arbitraire.
+
+Sauvegardes — vérification statique terminée, fonctionnalité absente : `ManagedCore.SupportsSaveStates` accepte Dreamcast ou `_system` (autres machines), pas `_saturn`. Les fonctions SaveState/LoadState rejettent Saturn avant d’accéder à `_system`. Aucun Save/Load n’est présent dans SaturnMachine, Scsp, le DSP ou Accurate ; `Scsp.Dsp.State.cs` contient seulement Reset(). Donc ni TEMP/MEMS/MIXS/EXTS/EFREG, programme et coefficients, pipeline mémoire, MDEC, ni voix/EG/LFO/pile/phase d’Accurate ne sont sérialisés pour Saturn. Les fichiers de RAM de sauvegarde persistante ne sont pas un savestate. Aucune reprise PCM Saturn n’est annoncée et aucun test de restauration inexistante n’est ajouté. Ce point demandait de vérifier, pas d’implémenter un système de sauvegarde Saturn complet.
+
+Mesure DSP actif — ajouter temporairement dans `ScspHardwareTests.cs` le contrôle `ScspActiveDspMeasurementTemporary` : 128 instructions pré-décodées actives (produits, TEMP/MEMS/EFREG, alternance MRD/MWT sur les pas impairs, NOFL alterné), coefficients/adresses et RAM déterministes. Deux chemins : DSP seul et Accurate avec 32 voix et DSP actif. Une seconde de chauffe, puis cinq fenêtres de 8 192 échantillons ; reset/rejeu identique après chauffe. Mesurer Debug/Release, conserver empreintes PCM/état/RAM hors fenêtre et les journaux. Réutiliser ce même contrôle pour les candidats des points 6 et 7, puis supprimer sa source lors du nettoyage. Ne pas refaire le prédécodage ou la suppression des delegates.
+
+Précision du scénario actif : MVOL=3 afin d’éviter la saturation permanente des 32 voix, et capture des 8 192 sorties PCM dans un tampon réutilisé puis empreinte calculée hors chronométrage. Les premières mesures sans cette capture restent conservées mais ne servent pas à comparer les candidats. Références finales `scsp-active-dsp-reference-{Debug,Release}.log`.
+
+Référence DSP actif (min / moyenne / max, µs/échantillon) :
+
+| Build | DSP seul | Accurate32 + DSP |
+|---|---:|---:|
+| Debug | 5.162 / 5.294 / 5.524 | 10.030 / 10.580 / 11.457 |
+| Release | 1.068 / 1.129 / 1.298 | 1.851 / 1.997 / 2.158 |
+
+Empreintes identiques entre fenêtres et builds : DSP seul état `7BF9BB5960727B78`, RAM `FD92C24DCBFA77A5` ; Accurate32 état DSP `2CCC154E5D6ED6B4`, RAM `D24B9E459A3634A5`, PCM `FECD107556A65DA5`. Les 11 contrôles fonctionnels DAC18/IRQ/MADRS passent aussi en Release. Aucune affirmation de gain à ce stade.
+
+#### Point 6 — candidat DSP, sans nouvelle couche de cache
+
+- [x] Modifier `Services/Dsp/Scsp.Dsp.Interpreter.cs` : déplacer textuellement le corps unchecked d’ExecuteInstruction dans la boucle des 128 instructions d’Execute, avec une seule variable locale `DspState dsp = _dsp` ; supprimer uniquement la méthode devenue inutile. Conserver l’ordre des opérations et l’instruction pré-décodée par référence, les masques, la mémoire différée, MDEC et MIXS. Ce candidat retire 128 appels par échantillon en Debug ; aucun algorithme DSP n’est changé.
+- [x] Réexécuter la mesure active identique en Debug/Release et les seuls contrôles DSP/Accurate affectés, comparer empreintes complètes et vecteurs Mednafen ; retirer le candidat si la mesure n’est pas bénéfique ou si la fidélité diverge. Consigner les résultats ici.
+
+Candidat 6.1 (corps inline seulement) : empreintes/vecteurs identiques, mais pas de gain Debug reproductible ; DSP seul environ 5,279 µs contre 5,294, Accurate32 10,923 contre 10,580. L’amélioration apparente Release du chemin complet ne suffit pas à valider ce candidat isolé. Il n’est pas retenu comme optimisation autonome.
+
+- [x] Remplacer ce candidat dans `Scsp.Dsp.Interpreter.cs` par une boucle conservant les registres de travail scalaires dans des variables locales de mêmes types et les sept tableaux dans des références locales pendant les 128 pas ; charger avant la boucle et réécrire tous les scalaires à sa sortie, sans changer l’ordre du pipeline ni les états persistants. Aucun appel externe/callback n’existe entre les pas. Comparer les mêmes empreintes et le coût complet, avec contrôle des transferts en attente et des vecteurs Mednafen, avant conservation.
+
+- [x] Confirmer le candidat DSP local par A/B/B/A uniquement : conserver temporairement les deux DLL Chips candidates et ce fichier candidat dans `artifacts/scsp-dsp-compare`, compiler une fois par build l’interpréteur de référence, puis alterner la DLL de test dans des processus séparés, même test actif. Restaurer la DLL de référence dans finally après chaque série, conserver les journaux, choisir le code seulement après comparaison et supprimer les copies temporaires après décision.
+
+Confirmation A/B/B/A du candidat avec registres locaux :
+
+| Build / chemin | Référence A (µs/échantillon) | Candidat B | Écart du coût |
+|---|---:|---:|---:|
+| Debug / DSP seul | 5.712 | 4.757 | -16.73 % |
+| Debug / Accurate32 + DSP | 12.106 | 11.319 | -6.50 % |
+| Release / DSP seul | 1.159 | 0.934 | -19.43 % |
+| Release / Accurate32 + DSP | 2.278 | 1.978 | -13.20 % |
+
+Les deux passages B réduisent le coût du DSP seul face aux deux A, dans les deux builds. Le chemin complet Debug reste plus bruité, sans divergence d’empreintes. Sept contrôles DSP/Accurate passent, y compris les 84 vecteurs Mednafen et les transactions mémoire différées. Candidat conservé ; le corps inline seul n’est pas livré séparément. Journaux A1/B1/B2/A2 conservés dans `artifacts/scsp-dsp-compare`.
+
+#### Point 7 — Accurate, profondeur LFO nulle
+
+- [x] Modifier seulement `Scsp.Accurate.Sample.cs` : appeler `GetPitchLfo` et `GetAmplitudeLfo` seulement si leur profondeur respective est non nulle, sinon employer zéro. Le corps des fonctions, le LFSR et l’appel inconditionnel à RunLfo restent inchangés. Aucun état de phase n’est supprimé.
+- [x] Comparer seulement le chemin Accurate32 + DSP actif en Debug/Release, ancien/candidat A/B/B/A avec les mêmes DLL et le même banc ; contrôler les vecteurs Mednafen existants, conserver les journaux et retirer le candidat si son bénéfice n’est pas reproductible.
+
+Point 7, A/B/B/A : Accurate32 + DSP actif passe en Debug de 9,971 à 9,989 µs/échantillon (+0,18 %, dispersion, aucun gain revendiqué), et en Release de 1,640 à 1,531 µs (−6,65 %). Les deux B Release sont plus rapides que les deux A ; vecteurs Mednafen et empreintes PCM/DSP/RAM identiques. Le raccourci est conservé pour ce bénéfice Release reproductible, sans prétendre accélérer Debug. RunLfo et le LFSR continuent à chaque slot, même à profondeur nulle. Journaux `artifacts/scsp-dsp-compare/lfo-{A1,B1,B2,A2}-{Debug,Release}.log`.
+
+#### Point 8 — dynarec DSP x64, contrat avant création
+
+Les opérations sont celles de l’interpréteur SCSP validé et de Mednafen RunDSP ; le moteur AICA ne fournit que l’exemple d’utilisation de X64Emitter et des pages de code. Aucun opcode DSP AICA n’est repris. Le fichier optionnel Mednafen `scsp_dsp_dynarec.inc` n’est pas présent dans la copie locale ; le portage des opérations part de RunDSP, pas d’un fichier natif prétendument consulté.
+
+- [x] Créer `Services/Dsp/Scsp.Dsp.Dynarec.cs` : contexte natif séquentiel avec les dix scalaires persistants, MDEC/RBL/RBP, pointeurs temporaires vers les sept tableaux et RAM, longueur RAM, quatre temporaires de calcul ; épinglage uniquement pendant l’appel, aucune adresse managée incorporée au code. Copier les scalaires dans le contexte puis intégralement vers l’état après exécution. Conserver l’avancement final MDEC et l’effacement MIXS. Ajouter le choix interne UseDynarec, sans repli silencieux lorsque choisi.
+- [x] Créer `Services/Dsp/Scsp.Dsp.X64.cs` : compiler les 128 instructions pré-décodées en émissions x64 directes avec X64Emitter ; préserver INPUTS illégal, multiplication signée 13×24 bits, shifter 26→24 bits, latences IWT/MRD/MWT et priorité lecture sur écriture, adresses 16/19 bits et bornes RAM. Émettre directement FloatToInt/IntToFloat, sans callback C# par instruction. Employer X64CodeBuffer existant (RW puis RX, table d’unwind du push RBX) sans modifier le composant commun ou la VM SH-4.
+- [x] Modifier `Scsp.Dsp.cs`, `Scsp.Dsp.Interpreter.cs`, `Scsp.Dsp.Registers.cs`, `Scsp.Dsp.State.cs` et `Scsp.Lifecycle.cs` : sélectionner interpréteur/natif, invalider/libérer le code sur changement MPRO et Reset, libérer dans Dispose ; ne pas invalider sur COEF/MADRS, chargés à l’exécution. Le défaut reste interpréteur ; les anciens moteurs sont conservés.
+- [x] Compléter `ScspHardwareTests.cs` : comparer le x64 réellement exécuté à l’interpréteur, état complet/RAM/PCM, écritures de programme/coefficients/adresses et Reset ; couvrir les conversions et le pipeline mémoire, puis mesurer le DSP actif uniquement. Aucun nouveau fichier de tests permanent.
+- [x] Compléter ce relevé avec résultats et réserves x64 avant toute création du backend x86. Raccorder le sélecteur commun dans les options existantes après validation des deux architectures, en réutilisant les libellés existants.
+
+x64 : comparaison différentielle complète sur 64 échantillons, trois microprogrammes pseudo-aléatoires, modifications COEF/MADRS/RBL/RBP, réécriture MPRO et Reset : identique à l’interpréteur, RAM comprise. Les 84 points de comparaison Mednafen passent aussi avec Accurate exécutant réellement le x64 ; aucun appel par instruction à l’interpréteur, conversions émises directement. Les pages sont celles du X64CodeBuffer commun, RW pendant création puis RX, avec unwind RBX ; code invalidé sur MPRO et Reset, ressources libérées dans Dispose.
+
+| x64 natif, coût mesuré | DSP seul (µs/échantillon, moyenne) | Accurate32 + DSP |
+|---|---:|---:|
+| Debug | 1.182 | 5.388 |
+| Release | 1.273 | 1.743 |
+
+Ce premier x64 apporte un gain important en Debug, mais n’améliore pas le DSP seul en Release face à l’interpréteur optimisé (~0,934 µs dans le lot A/B/B/A). Le choix reste explicite et l’interpréteur demeure le défaut : aucun basculement automatique ni gain Release inventé. Journaux `scsp-dsp-x64-{differential,validation}-Debug.log`, `scsp-dsp-x64-validation-Release.log`.
+
+#### Point 9 — backend x86 après validation x64
+
+- [x] Déplacer seulement les émissions DSP communes de `Scsp.Dsp.X64.cs` vers `Scsp.Dsp.Compiler.cs` ; conserver dans X64 les émissions ABI/pointeurs/produit signé 64 bits. Créer `Scsp.Dsp.X86.cs` avec ABI cdecl, sauvegarde EBX/EDI, pointeurs 32 bits et produit signé EDX:EAX suivi de SHRD 12. Les opérations DSP et conversions restent communes, pas un deuxième algorithme.
+- [x] Compléter `Scsp.Dsp.Dynarec.cs` avec la sélection selon l’architecture réelle du processus et un propriétaire SafeHandle x86 RW→RX, libéré sur MPRO/Reset/Dispose. Ne pas exécuter des instructions x86 dans un processus x64, et ne pas masquer une architecture non prise en charge par un repli silencieux.
+- [x] Réutiliser les comparaisons différentielles et Mednafen dans un processus .NET x86 réel, puis mesurer Debug/Release ; vérifier aussi que la factorisation n’a pas modifié le x64. Conserver les résultats, sans nouveau fichier de tests permanent.
+- [x] Modifier `Scsp.cs`, `SaturnMachine.cs`, `ManagedCore.cs`, `OptionConstants.cs` et la base de ressources commune pour exposer le choix DSP interpréteur/dynarec dans les options Saturn existantes ; réutiliser les libellés traduits existants et laisser le défaut interpréteur. La sélection native x86/x64 suit le processus, sans changer l’algorithme des anciens générateurs.
+
+x86 : la sortie VSTest confirme un hôte **32-bit .NET 10.0.12**, et non la seule compilation d’un assembly AnyCPU dans un processus x64. Les comparaisons différentielles et les 84 vecteurs Mednafen passent en Debug et Release. Le contrôle natif vérifie aussi PAGE_EXECUTE_READ par VirtualQuery (aucune page RWX à l’exécution). Six contrôles/scénarios par build, dont quatre mesures interpréteur/natif sur le même processus 32 bits. Le x64 refactorisé repasse les mêmes comparaisons et protections en Release.
+
+| x86, DSP actif | Interpréteur DSP seul | Natif DSP seul | Interpréteur Accurate32+DSP | Natif Accurate32+DSP |
+|---|---:|---:|---:|---:|
+| Debug | 4.788 µs | 1.193 µs | 9.811 µs | 5.416 µs |
+| Release | 1.264 µs | 1.023 µs | 3.147 µs | 2.863 µs |
+
+Ce tableau compare les modes dans le même processus et le même build. Il ne faut pas attribuer une différence brute entre x86 et x64 à la seule architecture : les runtimes installés utilisés sont 10.0.12 et 10.0.15 respectivement. Journaux `artifacts/scsp-dsp-x86-validation-{Debug,Release}.log`.
+
+Raccordement des options DSP : compilation ciblée SegaEmu Debug et Release réussie, zéro erreur. Option Saturn `segaemu_scsp_dsp`, valeurs déjà employées Interpreter/Dynarec, libellé invariant DSP dans la base commune uniquement ; aucun nouveau libellé translatable. Les moteurs utilisant le DSP partagé (Pipeline/Accurate) suivent ce choix. Legacy et SCSP2 gardent leurs capacités historiques, sans leur inventer une intégration DSP supplémentaire. Le défaut demeure interpréteur. Journaux `artifacts/scsp-dsp-options-Sega-{Debug,Release}.log`.
+
+#### Point 10 — nettoyage demandé
+
+- [x] Modifier `Scsp.Lifecycle.cs` : appeler InitializeLegacyTables et réinitialiser les 32 LegacySlot uniquement lorsque le moteur n’est pas Accurate ; ne changer aucun autre chemin d’initialisation ou de reset.
+- [x] Modifier uniquement les imports inutilisés dans les fichiers SCSP : retirer l’import M68000 là où aucun type de ce namespace n’est référencé, l’import static SaturnMemoryAccess là où aucune de ses fonctions n’est utilisée, et Numerics/Interop/ExceptionServices là où leurs symboles sont absents. Préserver toute directive conditionnelle et les imports réellement utilisés.
+- [x] Vérifier la compilation ciblée Debug/Release et les contrôles existants de reset/génération Accurate concernés, sans benchmark de nettoyage ni campagne générale. Consigner les résultats et retirer les copies DLL/source des comparaisons temporaires en conservant leurs journaux.
+
+Imports retirés : 84 directives dans le seul dossier SCSP ; les appels T1/T2/T3 et le type SaturnC68kInterface gardent leurs imports dans les fichiers concernés. Aucune directive conditionnelle SCSP à supprimer.
+
+Nettoyage : quatre contrôles ciblés passent dans chaque build après compilation Chips Debug/Release, dont constructeur/reset du SCSP Accurate, vecteurs Mednafen interpréteur/natif et différentiel natif. Aucun benchmark de nettoyage. La source temporaire de mesure et les six copies DLL ainsi que le fichier candidat sont retirés ; les journaux A/B/B/A et natifs sont conservés. Aucun nouveau projet ni fichier de tests permanent créé. Pas de re-compilation pour la seule suppression de cette méthode temporaire.
+
+#### Point 11 — scène en jeu, contrôle borné
+
+- [x] Ajouter temporairement dans `SaturnScspHostTests.cs` un contrôle Sega Rally PAL via ManagedCore, Accurate et DSP dynarec x64, 800 trames au maximum : impulsions Start/A pendant les 400 premières, puis A maintenu. Vérifier le moteur réellement sélectionné, le flux PCM non nul et enregistrer une capture brute finale avec sa géométrie ; fermer le cœur dans finally. Consigner ce qui est effectivement visible, sans qualifier une image de menu de scène jouable.
+- [x] Si la capture montre une scène jouable, comparer la même séquence avec le DSP interprété ; sinon conserver le constat précis et ne pas modifier un autre composant pour forcer cette validation SCSP. Supprimer la méthode temporaire et sa session après usage, conserver le journal et la capture utile.
+
+Premier contrôle, 800 trames : 705 600 échantillons stéréo, 629 513 valeurs PCM non nulles ; capture `artifacts/scsp-attract-frame800.png` examinée, elle montre une démonstration 3D avec « Press Start Button ». Ce n’est pas encore une scène pilotée : aucune validation jouable annoncée.
+
+- [x] Prolonger seulement la séquence temporaire de `SaturnScspHostTests.cs` à 1 200 trames, avec Start sur 800–807, impulsions A jusqu’à 1 000 puis A maintenu ; conserver les 800 premières entrées déjà définies. Exécuter les deux choix DSP sur le même CUE et la même séquence, enregistrer PCM et images séparés, vérifier visuellement la scène finale. Aucun correctif de CPU/vidéo/CD hors SCSP.
+
+À 1 200 trames, les deux modes produisent exactement 1 058 400 échantillons, 1 244 562 valeurs non nulles, PCM `FFA3A8D0569D328B` et image brute SHA-256 `b47da91c31ac442aa3e68367bb87b6600586bf3b451672cc8a5837ffdee286c6`. La capture montre maintenant le titre « Press Start Button », pas encore une course. Les commandes ont bien quitté la démonstration ; un second Start est nécessaire sur cet écran.
+
+- [x] Prolonger la séquence temporaire à 1 600 trames, ajouter Start sur 1 200–1 207 puis des impulsions A jusqu’à 1 440 et A maintenu ensuite. Garder les 1 200 premières entrées, isoler les sessions des deux modes pour leur donner le même état persistant initial, puis vérifier la capture avant de qualifier la scène.
+
+À 1 600 trames, la capture montre le menu « SELECT GAME » et indique explicitement « CONFIRM WITH C BUTTON ». Les impulsions A ne confirment pas ce menu. Le flux audio est actif et le noyau n’a pas planté, mais cette image ne valide toujours pas une course.
+
+- [x] Prolonger la séquence temporaire à 2 000 trames avec les confirmations C (bit 11 du pad Saturn existant) sur 1 600–1 839, puis A maintenu ; utiliser deux sessions finales neuves, une par mode. Vérifier l’image de course avant la comparaison finale, puis retirer le contrôle temporaire et toutes ses sessions dédiées.
+
+À 2 000 trames, la confirmation C a quitté le menu, mais la capture est une transition blanche. Pas de course déclarée sur cette image.
+
+- [x] Dernier contrôle borné : prolonger seulement la durée à 3 000 trames, mêmes entrées jusqu’à 2 000 puis A maintenu, deux sessions neuves et captures à 2 400/2 800/3 000. Si aucune course n’est visible, consigner la limite de validation plutôt que modifier le CPU, le CD ou la vidéo hors périmètre. Aucun nouveau scénario de jeu après cette limite.
+
+#### Course réellement jouable — résultat final
+
+Média : `G:/Retro/CDROM/Sega/Saturn/Sega Rally Championship (Europe) (Made in EU)/Sega Rally Championship (Europe) (Made in EU).cue`. ManagedCore, PAL 50 Hz, BIOS HLE existant sans ROM externe, générateur Accurate, deux sessions neuves et séparées, mêmes 3 000 trames/entrées. Capture finale examinée : course active, HUD chronomètre/compte à rebours, position 15/15 et route visible, sans « Press Start ». Il s’agit du SCSP dans la machine SegaEmu complète, hors restitution WASAPI : le mode exclusif d’Emby n’intervient pas.
+
+| DSP | Trames | Échantillons stéréo | Valeurs PCM non nulles | Empreinte PCM |
+|---|---:|---:|---:|---|
+| Interpréteur | 3 000 | 2 646 000 | 4 203 660 | `3585A10BD029BA13` |
+| Dynarec x64 | 3 000 | 2 646 000 | 4 203 660 | `3585A10BD029BA13` |
+
+Le compte est exactement 60 secondes émulées à 44 100 Hz. Les images brutes finales ont été comparées octet par octet : identiques, SHA-256 `ecbd30f06c834825a32ee62ae13de92a14e5cf546952a660027986c94fbc1674`. Captures sans perte conservées : `artifacts/scsp-playable-False.png` et `artifacts/scsp-playable-True.png`, ainsi que les étapes déjà examinées. Journaux `artifacts/scsp-playable-{interpreter,native}3000-Release.log`. Durées murales observées 24,084 s et 24,935 s : elles incluent le démarrage/JIT et ne sont pas un benchmark FPS A/B.
+
+Séquence reproductible (numéros de trame commençant à zéro, bits du pad existant ; 8=Start, 1=A, 1<<11=C) :
+```csharp
+uint buttons = frame < 400 ? (frame % 60 < 8 ? 8u : frame % 60 < 16 ? 1u : 0u)
+    : frame < 800 ? 1u : frame < 808 ? 8u : frame < 1000 ? (frame % 40 < 8 ? 1u : 0u)
+    : frame < 1200 ? 1u : frame < 1208 ? 8u : frame < 1440 ? (frame % 40 < 8 ? 1u : 0u)
+    : frame < 1600 ? 1u : frame < 1840 ? (frame % 40 < 8 ? 1u << 11 : 0u) : 1u;
+```
+
+La méthode de contrôle média est retirée après fermeture des cœurs ; ses sessions dédiées sont nettoyées. Aucune modification CPU, CD ou vidéo n’a été réalisée pour la navigation. Les captures/logs sont conservés. Le contrôle VirtualQuery est conservé dans la régression native, avec les comparaisons d’état/RAM ; sa suppression a été refusée par la revue automatique car elle aurait affaibli la validation. Le nettoyage final conserve donc les assertions de protection et supprime seulement les contrôles réellement temporaires.
+
+Bilan de cette vérification : DAC18 normalisé sans wrap, priorité IRQ globale corrigée, 32 MADRS vérifiés déjà fonctionnels, absence de savestates Saturn explicitement constatée ; DSP interprété optimisé, Accurate optimisé sans changer ses phases ; dynarecs x64/x86 natifs exécutés et comparés, conversions natives et protections validées ; nettoyage limité au SCSP, scène de course validée. L’interpréteur DSP reste le défaut, car le premier x64 ne démontre pas de gain Release sur le DSP seul. La sauvegarde Saturn n’est toujours pas implémentée et n’est pas présentée comme telle. Aucun benchmark global, aucune compilation des 24 modules, aucun fichier de tests permanent supplémentaire.

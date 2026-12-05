@@ -215,6 +215,12 @@ internal static class OptionConstants
             [new(EmulationSettingConstants.Disabled, DisabledResource), new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
             Tab: EmulationMachineTab.Video, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(
+            "segaemu_scsp_dsp", "Emulation.Sega.Audio.Dsp", null, null,
+            Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Audio, RequiresRestart: true,
+            MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
+        new(
             "segaemu_scsp_engine", "Emulation.Option.segaemu.scsp_engine", null, null,
 #if USE_SCSP2
             "scsp2", "scsp2",
