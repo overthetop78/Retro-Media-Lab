@@ -1046,6 +1046,14 @@ public sealed class ScspHardwareTests
                         reference.SetMpro(op,i);native.SetMpro(op,i);
                     }
                 }
+                if (sample == 48 || sample == 50)
+                {
+                    for (uint i = 0; i < 128; i++)
+                    {
+                        ulong op = sample == 48 ? (1UL << 29) | (1UL << 30) | (1UL << 8) : 0;
+                        reference.SetMpro(op, i); native.SetMpro(op, i);
+                    }
+                }
                 for(uint i=0;i<64;i++){uint value=Next()&0x1FFF;reference.SetCoefficient(value,i);native.SetCoefficient(value,i);}
                 for(uint i=0;i<32;i++){uint value=Next()&0xFFFF;reference.SetMemoryAddress(value,i);native.SetMemoryAddress(value,i);}
                 for(uint i=0;i<16;i++){uint value=Next()&0xFFFFF;reference.AccumulateMix20(i,value);native.AccumulateMix20(i,value);}

@@ -2588,3 +2588,381 @@ uint buttons = frame < 400 ? (frame % 60 < 8 ? 8u : frame % 60 < 16 ? 1u : 0u)
 La méthode de contrôle média est retirée après fermeture des cœurs ; ses sessions dédiées sont nettoyées. Aucune modification CPU, CD ou vidéo n’a été réalisée pour la navigation. Les captures/logs sont conservés. Le contrôle VirtualQuery est conservé dans la régression native, avec les comparaisons d’état/RAM ; sa suppression a été refusée par la revue automatique car elle aurait affaibli la validation. Le nettoyage final conserve donc les assertions de protection et supprime seulement les contrôles réellement temporaires.
 
 Bilan de cette vérification : DAC18 normalisé sans wrap, priorité IRQ globale corrigée, 32 MADRS vérifiés déjà fonctionnels, absence de savestates Saturn explicitement constatée ; DSP interprété optimisé, Accurate optimisé sans changer ses phases ; dynarecs x64/x86 natifs exécutés et comparés, conversions natives et protections validées ; nettoyage limité au SCSP, scène de course validée. L’interpréteur DSP reste le défaut, car le premier x64 ne démontre pas de gain Release sur le DSP seul. La sauvegarde Saturn n’est toujours pas implémentée et n’est pas présentée comme telle. Aucun benchmark global, aucune compilation des 24 modules, aucun fichier de tests permanent supplémentaire.
+
+## Optimisation du dynarec après fb3417e — analyse utilisateur
+
+# **Analyse du dynarec DSP SCSP**
+
+J'ai récupéré le dernier commit [`fb3417e`](https://github.com/overthetop78/Retro-Media-Lab/tree/fb3417e9cf355d8cc0e466db725adb53b034c659?utm_source=chatgpt.com).
+
+**Je vois plusieurs raisons concrètes pour lesquelles le dynarec SCSP peut être plus lent que l'interpréteur optimisé.** Son code généré est beaucoup trop dépendant des accès mémoire.
+
+## **1. Les registres DSP ne sont pas conservés dans les registres du processeur hôte**
+
+Dans `Scsp.Dsp.Compiler.cs` :
+
+```
+private void Load(string name, X64Register register)
+    => _a.Load(Rbx, Offset(name), register, Dword);
+
+private void Store(string name, X64Register register)
+    => _a.Store(register, Rbx, Offset(name), Dword);
+```
+
+Presque chaque opération DSP recharge et sauvegarde ses valeurs dans `NativeContext`.
+
+Cela concerne notamment :
+
+- `Inputs`, `Shifted`, `YReg`, `FrcReg`.
+- `AdrsReg`, `MrdValue`, `IoAddr`.
+- `SignedInput`, `ShifterOutput`, `TempValue`, `Exponent`.
+
+Même les variables intermédiaires sont stockées en mémoire.
+
+Or l'interpréteur optimisé conserve désormais ces valeurs dans des variables locales, que le JIT .NET peut placer dans les registres du processeur.
+
+**Le dynarec réintroduit précisément les accès mémoire que nous avions cherché à supprimer dans l'interpréteur.**
+
+## **2. Les performances réelles sont dans l'audit**
+
+J'ai retrouvé les mesures manquantes dans `Scsp-audit.md`.
+
+| DSP actif seul            | Debug    | Release  |
+| ------------------------- | -------- | -------- |
+| Interpréteur x64 optimisé | 4,757 µs | 0,934 µs |
+| Dynarec x64               | 1,182 µs | 1,273 µs |
+| Interpréteur x86          | 4,788 µs | 1,264 µs |
+| Dynarec x86               | 1,193 µs | 1,023 µs |
+
+Le x64 est environ quatre fois plus rapide en Debug, mais présente un surcoût de 36,3 % en Release sur ces mesures. Le x86, lui, réduit son coût de 19,1 % en Release.
+
+Les mesures x64 ne proviennent toutefois pas d'une comparaison A/B alternée, contrairement à celles de l'optimisation initiale.
+
+## **3. Optimisations à effectuer dans le dynarec**
+
+### **3.1. Allocation des registres hôtes**
+
+**Fichiers :** `Scsp.Dsp.Compiler.cs`, `Scsp.Dsp.X64.cs`, `Scsp.Dsp.X86.cs`.
+
+Pour x64, une allocation possible serait :
+
+| Registre hôte | Utilisation          |
+| ------------- | -------------------- |
+| RBX           | Contexte DSP         |
+| R12D          | Accumulateur Shifted |
+| R13D          | Inputs               |
+| R14D          | YReg                 |
+| R15D          | FrcReg               |
+| ESI           | AdrsReg              |
+| EDI           | MdecCt               |
+
+Les registres persistants doivent être chargés au prologue et sauvegardés à l'épilogue.
+
+Adapter les sauvegardes des registres non volatils et les informations d'unwind Windows.
+
+Pour x86, réaliser une allocation distincte adaptée au nombre inférieur de registres disponibles. Ne pas imposer la stratégie x64 au backend x86.
+
+### **3.2. Supprimer les traitements mémoire inutiles**
+
+`EmitPendingMemory()` est systématiquement émis pour chacune des 128 instructions.
+
+Il génère deux chemins conditionnels complets, incluant la conversion Unpack, même lorsque le microprogramme ne demande aucun transfert.
+
+Analyser à la compilation la succession des opérations MRD/MWT pour spécialiser les étapes dont l'état est connu.
+
+Attention : préserver les opérations différées entre échantillons, notamment au passage de l'instruction 127 à l'instruction 0 et lorsque MRD/MWT sont simultanés.
+
+### **3.3. Supprimer les calculs temporaires inutilisés**
+
+Dans `Emit()` :
+
+```
+Load("MdecCt", Rax);
+Immediate(Add, op.Tra, Rax);
+Immediate(And, 127, Rax);
+ReadIndexed("Temp");
+Sign(24, Rax);
+Store("TempValue", Rax);
+```
+
+TEMP est systématiquement chargé, même lorsqu'il n'alimente ni X ni l'additionneur.
+
+La lecture peut être omise si :
+
+```
+bool needsTemp =
+    op.Xsel == 0 ||
+    (op.Zero == 0 && op.Bsel == 0);
+```
+
+De même, `SignedInput` et `ShifterOutput` ne doivent être matérialisés que lorsque leurs consommateurs en ont besoin.
+
+Conserver impérativement les mises à jour des registres persistants, même lorsqu'elles ne sont pas immédiatement utilisées.
+
+### **3.4. Précalculer les paramètres circulaires**
+
+Ces opérations sont émises à chaque instruction concernée :
+
+```
+Load("Rbl", Rcx);
+Move(0x2000, Rdx);
+_a.ShiftByCl(Left, Rdx, Dword);
+Immediate(Subtract, 1, Rdx);
+```
+
+Calculer une seule fois par échantillon :
+
+```
+uint ringMask = (0x2000u << rbl) - 1;
+uint ringBase = (uint)rbp << 12;
+```
+
+RBL, RBP et MDEC ne changent pas pendant les 128 instructions.
+
+Ne pas invalider le dynarec lors de leur modification : leurs valeurs doivent rester dynamiques.
+
+### **3.5. Réduire les rechargements de pointeurs**
+
+Chaque accès TEMP, MEMS, MIXS, RAM, COEF ou MADRS recharge actuellement son pointeur depuis `NativeContext`.
+
+Conserver les pointeurs les plus utilisés dans les registres hôtes disponibles, particulièrement en x64.
+
+Mesurer cette optimisation conjointement avec l'allocation des registres DSP afin d'éviter une pression excessive sur les registres.
+
+### **3.6. Réduire la taille du code généré**
+
+Remplacer les séquences de branchements courts du shifter et des conversions Pack/Unpack par des instructions conditionnelles `CMOV` lorsque cela réduit effectivement le coût.
+
+Le dynarec AICA peut servir de référence technique pour ces émissions, mais **pas pour les algorithmes de conversion SCSP**.
+
+## **4. Ordre des optimisations**
+
+| Priorité | Modification                                     |
+| -------- | ------------------------------------------------ |
+| 1        | Registres DSP conservés dans les registres hôtes |
+| 2        | Spécialisation des transferts mémoire différés   |
+| 3        | Suppression des calculs et lectures inutiles     |
+| 4        | Précalcul RBL/RBP                                |
+| 5        | Optimisation des pointeurs                       |
+| 6        | Réduction des branchements et du code généré     |
+
+Mesurer chaque candidat avant/après en Debug et Release, conserver uniquement les gains démontrés et réutiliser les comparaisons différentielles existantes.
+
+**Le problème du dynarec actuel est qu'il traduit les opérations DSP en instructions natives, mais sans véritable optimisation de l'utilisation des registres hôtes.**
+
+Ces causes sont identifiées dans le code effectivement consulté. Leur contribution individuelle au ralentissement reste à mesurer.
+
+### Actions ordonnées
+
+- [x] Référence et contrôle communs aux six candidats.
+  - [x] Ajouter temporairement dans `ScspHardwareTests.cs` une mesure du DSP natif seul, microprogrammes dense et à consommateurs partiels, même RAM/coefficients/MADRS, chauffe puis cinq fenêtres fixes ; enregistrer état/RAM et taille du code hors chronométrage. Exécuter x64/x86, Debug/Release, réutiliser les deux comparaisons natives existantes. Aucun benchmark de machine complète.
+- [x] 1. Registres DSP hôtes.
+  - [x] Modifier `Scsp.Dsp.Compiler.cs`, `Scsp.Dsp.X64.cs`, `Scsp.Dsp.X86.cs` et la référence unwind de `Scsp.Dsp.Dynarec.cs` : Load/Store/Set utilisent les registres persistants lorsqu’alloués ; x64 R12D=Shifted, R13D=Inputs, R14D=YReg, R15D=FrcReg, ESI=AdrsReg, EDI=MdecCt ; x86 ESI=Shifted et EBP=Inputs, EBX contexte/EDI pointeur conservés. Charger/sauvegarder au prologue/épilogue, adapter les pushes, l’argument cdecl et l’unwind x64.
+  - [x] Comparer fidélité et coûts avant/après, conserver uniquement les allocations bénéfiques et documenter les valeurs.
+- [x] 2. Transferts différés.
+  - [x] Modifier `Scsp.Dsp.Compiler.cs` : conserver l’étape 0 générale pour l’état entrant arbitraire, propager à la compilation la connaissance de NeedRead/NeedWrite après chaque instruction ; émettre seulement la lecture, l’écriture ou le contrôle encore nécessaire. Préserver la priorité lecture, une écriture restant pendante, les requêtes simultanées et la frontière 127→0.
+  - [x] Modifier le test différentiel existant dans `ScspHardwareTests.cs` : ajouter une chaîne de 128 MRD/MWT simultanés puis un programme nul, pour contrôler l’écriture pendante et 127→0 ; réutiliser les comparaisons natives et mesurer le candidat isolé, consigner les résultats.
+- [x] 3. Consommateurs des temporaires.
+  - [x] Modifier la mesure temporaire dans `ScspHardwareTests.cs` : porter les fenêtres de 16 384 à 131 072 échantillons, les premières fenêtres étant trop courtes ; conserver strictement les mêmes versions A/B et comparer les binaires alternés.
+  - [x] Modifier `Scsp.Dsp.Compiler.cs` : lire TEMP seulement si Xsel=0 ou Zero=0/Bsel=0 ; matérialiser SignedInput seulement pour Xsel, Yrl ou Adrl avec Shift!=3 ; matérialiser ShifterOutput seulement pour Frcl/Ewt/Twt/Mwt ou Adrl avec Shift=3. Continuer les mises à jour des registres persistants ; mesurer et vérifier séparément.
+- [x] 4. Paramètres circulaires.
+  - [x] Modifier `Scsp.Dsp.Dynarec.cs` et `Scsp.Dsp.Compiler.cs` : calculer RingMask/RingBase une fois lors de la construction du contexte de chaque échantillon, conserver RBL/RBP dynamiques, remplacer leurs calculs répétés dans les instructions ; mesurer et vérifier.
+- [x] 5. Pointeurs.
+  - [x] Modifier `Scsp.Dsp.Compiler.cs` et `Scsp.Dsp.X64.cs` : utiliser les registres libres pour les pointeurs les plus fréquents, avec l’allocation DSP du point 1 conservée et l’unwind adapté si RBP est employé ; ne pas imposer cette allocation au x86 déjà occupé. Mesurer l’ensemble et conserver seulement un bénéfice démontré.
+- [x] 6. Branches et taille.
+  - [x] Modifier les émissions du shifter et Pack/Unpack dans `Scsp.Dsp.Compiler.cs` pour comparer CMOV aux branches actuelles, sans changer les algorithmes SCSP ; mesurer, comparer tailles et états, retirer toute variante non bénéfique.
+- [x] Clôture.
+  - [x] Compléter ce relevé avec chaque résultat avant/après et les candidats retenus/retirés ; retirer la seule méthode temporaire de mesure et les copies de comparaison, conserver journaux et contrôles natifs de non-régression. Aucun commit sans demande.
+
+### Point 1 — résultats alternés A/B/B/A
+
+Coût en ns/échantillon, DSP seul. A = avant, B = allocation hôte. Les quatre passages et leurs cinq fenêtres sont conservés dans `artifacts/scsp-native-opt-1-paired-*.log`.
+
+| Architecture / build / programme | A1 | B1 | B2 | A2 | Écart des moyennes B/A |
+|---|---:|---:|---:|---:|---:|
+| x64 Debug / dense | 1059.61 | 1077.95 | 1028.41 | 1326.49 | -11.72 % |
+| x64 Debug / partiel | 978.28 | 958.98 | 963.70 | 1080.72 | -6.62 % |
+| x64 Release / dense | 950.38 | 957.28 | 1154.54 | 1157.77 | +0.17 % |
+| x64 Release / partiel | 878.08 | 776.55 | 741.26 | 1008.59 | -19.55 % |
+| x86 Debug / dense | 1144.24 | 878.58 | 882.60 | 1019.09 | -18.59 % |
+| x86 Debug / partiel | 1142.70 | 801.72 | 778.76 | 1000.56 | -26.26 % |
+| x86 Release / dense | 901.06 | 1079.74 | 914.48 | 858.66 | +13.33 % |
+| x86 Release / partiel | 928.55 | 722.59 | 683.77 | 959.28 | -25.50 % |
+
+Allocation retenue : bénéfice reproduit sur les programmes partiels et en x86 ; le programme dense x64 reste proche de la référence et ne démontre pas de gain isolé. Le premier passage Debug x64 défavorable ne se reproduit pas dans le contrôle alterné. États et RAM identiques ; les deux comparaisons différentielles natives passent en processus x64 et x86. Aucun gain FPS revendiqué.
+
+### Point 2 — spécialisation des transferts
+
+Les étapes générales ne subsistent qu’à l’entrée et lorsque l’écriture pendante est inconnue. Une lecture connue conserve la priorité et laisse l’écriture pendante. La chaîne simultanée MRD/MWT et le programme nul suivant sont ajoutés au test différentiel existant. Les quatre exécutions x64/x86 Debug/Release passent chacune les deux contrôles différentiels et les deux mesures.
+
+| Architecture / build | Dense ns/échantillon | Partiel ns/échantillon |
+|---|---:|---:|
+| x64 Debug | 814.45 | 707.02 |
+| x64 Release | 769.64 | 648.44 |
+| x86 Debug | 1027.54 | 784.39 |
+| x86 Release | 681.45 | 581.79 |
+
+Empreintes inchangées. Le passage dense x86 Debug est contrôlé séparément en B/A/A/B avant décision, car il est défavorable dans ce premier relevé. Journaux `artifacts/scsp-native-opt-2-*.log`.
+
+Contrôle x86 Debug B/A/A/B : dense A=968.18/998.46, B=865.91/839.80 ns (−13.27 % sur les moyennes) ; partiel A=1102.41/865.88, B=811.40/779.56 ns (−19.17 %). Spécialisation retenue, la régression du premier passage ne se reproduit pas.
+
+### Point 3 — temporaires, contrôle A/B/B/A prolongé
+
+| Architecture / build / programme | A1 | B1 | B2 | A2 | Écart B/A |
+|---|---:|---:|---:|---:|---:|
+| x64 Debug / dense | 888.71 | 915.48 | 1013.95 | 961.65 | +4.27 % |
+| x64 Debug / partiel | 970.74 | 782.25 | 746.00 | 848.76 | -16.01 % |
+| x64 Release / dense | 771.54 | 831.60 | 762.08 | 868.06 | -2.80 % |
+| x64 Release / partiel | 809.95 | 627.21 | 580.21 | 734.38 | -21.82 % |
+| x86 Debug / dense | 936.74 | 859.38 | 851.57 | 987.84 | -11.10 % |
+| x86 Debug / partiel | 840.27 | 859.12 | 691.85 | 809.57 | -5.99 % |
+| x86 Release / dense | 757.97 | 862.55 | 698.32 | 745.58 | +3.81 % |
+| x86 Release / partiel | 589.51 | 646.87 | 627.17 | 631.55 | +4.34 % |
+
+Programme dense : code généré inchangé (37 976 octets x64, 31 847 x86), ses écarts temporels mesurent donc la dispersion. Programme partiel : 32 336→27 898 octets x64, 27 386→23 492 x86. Conservation x64, gain partiel reproduit ; retrait x86 faute de bénéfice en Release. Les comparaisons différentielles et les empreintes restent identiques.
+
+- [x] Retrait du candidat 3 x86 avant le point 4 : modifier `Scsp.Dsp.X86.cs` et `Scsp.Dsp.Compiler.cs` pour conserver les émissions antérieures x86 ; le x64 garde la suppression des temporaires inutilisés.
+
+### Point 4 — paramètres circulaires par échantillon
+
+| Architecture / build / programme | Avant ns | Après ns | Écart |
+|---|---:|---:|---:|
+| x64 Debug / dense | 964.72 | 906.02 | -6.08 % |
+| x64 Debug / partiel | 764.13 | 750.76 | -1.75 % |
+| x64 Release / dense | 796.84 | 767.18 | -3.72 % |
+| x64 Release / partiel | 603.71 | 497.49 | -17.59 % |
+| x86 Debug / dense | 962.29 | 869.10 | -9.68 % |
+| x86 Debug / partiel | 824.92 | 709.70 | -13.97 % |
+| x86 Release / dense | 751.77 | 676.51 | -10.01 % |
+| x86 Release / partiel | 610.53 | 601.61 | -1.46 % |
+
+Retenu. Les deux comparaisons différentielles passent dans les quatre combinaisons architecture/build, notamment RBL/RBP modifiés à chaque échantillon. Empreintes état/RAM inchangées. Le microprogramme mesuré utilise TABLE=1 : ces coûts mesurent le précalcul de la base ; le masque circulaire est couvert fonctionnellement, sans gain isolé revendiqué. Journaux `artifacts/scsp-native-opt-4-*.log`.
+
+- [x] Contrôle du point 5 : conserver les versions des seuls fichiers `Scsp.Dsp.Compiler.cs` et `Scsp.Dsp.X64.cs` pour comparer directement les binaires Debug x64 A/B/B/A, le premier relevé dense étant défavorable ; écrire les résultats ici avant décision.
+
+### Point 5 — pointeurs x64
+
+TEMP/COEF/MADRS conservés en R8/R9/R11 ; aucune sauvegarde supplémentaire ni changement unwind. Allocation x86 inchangée.
+
+| Build / programme | Avant ns | Après ns | Écart |
+|---|---:|---:|---:|
+| Debug / dense | 906.02 | 1015.93 | +12.13 % |
+| Debug / partiel | 750.76 | 648.61 | -13.61 % |
+| Release / dense | 767.18 | 676.43 | -11.83 % |
+| Release / partiel | 497.49 | 481.34 | -3.25 % |
+
+Contrôle alterné Debug x64 :
+
+| Programme | A1 | B1 | B2 | A2 | Écart B/A |
+|---|---:|---:|---:|---:|---:|
+| dense | 954.72 | 963.13 | 780.87 | 1137.41 | -16.64 % |
+| partiel | 797.47 | 643.92 | 641.45 | 788.63 | -18.96 % |
+
+Retenu : gain confirmé par le contrôle ; états/RAM et goldens du générateur inchangés. Le test différentiel x86 passe après le changement du helper commun. Journaux `artifacts/scsp-native-opt-5-*.log`.
+
+### Point 6 — CMOV
+
+| Architecture / build / programme | Avant ns | CMOV ns | Écart |
+|---|---:|---:|---:|
+| x64 Debug / dense | 1015.93 | 963.19 | -5.19 % |
+| x64 Debug / partiel | 648.61 | 792.70 | +22.22 % |
+| x64 Release / dense | 676.43 | 844.36 | +24.83 % |
+| x64 Release / partiel | 481.34 | 626.31 | +30.12 % |
+| x86 Debug / dense | 869.10 | 757.17 | -12.88 % |
+| x86 Debug / partiel | 709.70 | 696.39 | -1.88 % |
+| x86 Release / dense | 676.51 | 734.15 | +8.52 % |
+| x86 Release / partiel | 601.61 | 603.07 | +0.24 % |
+
+Candidat retiré : réduction de taille, mais absence de bénéfice commun et dégradation Release dans les deux architectures. Aucun algorithme de conversion modifié. Les quatre séries fonctionnelles passent (état, RAM, goldens Accurate). Code dense/partiel x64 : 36 522/27 410→35 002/26 958 octets ; x86 : 31 463/27 002→29 843/26 150. Ces essais ne justifient pas de conserver CMOV. Journaux `artifacts/scsp-native-opt-6-*.log`.
+
+- [x] Clôture de la mesure : restaurer `Scsp.Dsp.Compiler.cs` depuis la version retenue au point 5 ; construire uniquement les tests Chips Debug/Release, contrôler les deux comparaisons différentielles x64/x86, comparer avant/après final en A/B/B/A sur les mêmes fenêtres prolongées. Conserver les journaux, puis retirer le contrôle temporaire et les copies.
+
+### Complément de comparaison du point 2
+
+| Architecture / build / programme | Avant (point 1 alterné) ns | Après ns | Écart |
+|---|---:|---:|---:|
+| x64 Debug / dense | 1053.18 | 814.45 | -22.67 % |
+| x64 Debug / partiel | 961.34 | 707.02 | -26.45 % |
+| x64 Release / dense | 1055.91 | 769.64 | -27.11 % |
+| x64 Release / partiel | 758.90 | 648.44 | -14.56 % |
+| x86 Debug / dense | 880.59 | 1027.54 | +16.69 % |
+| x86 Debug / partiel | 790.24 | 784.39 | -0.74 % |
+| x86 Release / dense | 997.11 | 681.45 | -31.66 % |
+| x86 Release / partiel | 703.18 | 581.79 | -17.26 % |
+
+Ces premières fenêtres de 16 384 échantillons sont plus dispersées que les fenêtres prolongées de 131 072 employées à partir du contrôle du point 3. Le résultat défavorable x86 Debug est remplacé pour la décision par le contrôle alterné détaillé au point 2, pas masqué.
+
+### Résultat final — code initial fb3417e contre lot retenu
+
+Même contrôle temporaire pour les deux binaires : RAM de 512 Kio, 128 instructions, entrées/coefficients/MADRS identiques, 0,5 s de chauffe, puis cinq fenêtres de 131 072 échantillons par passage, 1 024 échantillons de reprise avant chaque fenêtre, ordre A/B/B/A. Chronométrage sans compilation native ni calcul d’empreinte ; coût incluant le même raccordement managé et la même alimentation MIXS/EXTS. Il s’agit du DSP seul, pas de FPS machine.
+
+| Architecture / build / programme | Avant ns/échantillon | Après ns/échantillon | Écart de coût |
+|---|---:|---:|---:|
+| x64 Debug / dense | 1120.83 | 812.12 | -27.54 % |
+| x64 Debug / partiel | 1125.46 | 788.71 | -29.92 % |
+| x64 Release / dense | 1083.53 | 852.20 | -21.35 % |
+| x64 Release / partiel | 973.51 | 515.04 | -47.09 % |
+| x86 Debug / dense | 985.59 | 856.86 | -13.06 % |
+| x86 Debug / partiel | 1102.60 | 792.85 | -28.09 % |
+| x86 Release / dense | 1010.13 | 756.17 | -25.14 % |
+| x86 Release / partiel | 1166.63 | 662.00 | -43.26 % |
+
+Chaque moyenne regroupe dix fenêtres. Les empreintes état/RAM sont identiques sur toutes les fenêtres A/B de chaque scénario. Les deux tests permanents passent en Debug et Release, dans de vrais processus x64 et x86 (8 exécutions ciblées réussies) :
+
+- `DspNativeMatchesInterpreterAcrossProgramsMemoryAndReset` compare tous les registres/tableaux DSP et la RAM à chaque échantillon, programmes changés, reset, RBL/RBP/COEF/MADRS dynamiques, chaînes MRD/MWT et passage au programme nul ; vérifie aussi la protection RX du code natif.
+- `AccurateNativeMatchesOriginalMednafen` compare les références PCM, générateur, DSP et RAM des scènes Accurate existantes.
+
+Retenus : registres DSP x64/x86, transferts différés spécialisés, temporaires inutilisés supprimés en x64 seulement, paramètres circulaires par échantillon, pointeurs fréquents en x64. Retirés : suppression de temporaires x86 et candidat CMOV. Aucun algorithme DSP ou réglage par défaut modifié, aucun repli interpréteur ajouté.
+
+Journaux finaux : `artifacts/scsp-native-opt-final-*.log` ; journaux individuels : `artifacts/scsp-native-opt-0-*` à `scsp-native-opt-6-*`. Aucun benchmark de machine complète, aucun nouveau fichier permanent de tests.
+
+Nettoyage effectué : seule méthode de mesure temporaire retirée de `ScspHardwareTests.cs`, répertoire de copies `artifacts/scsp-native-opt-backup` supprimé, journaux conservés. Le test différentiel permanent reste enrichi du cas MRD/MWT. Pas de recompilation déclenchée pour ce retrait sans changement de production. Aucun commit effectué.
+
+## Comparaison interpréteur et FPS finaux — demande complémentaire
+
+- [x] DSP seul, mêmes programmes.
+  - [x] Ajouter temporairement dans `tests/RetroMediaLab.Chips.Tests/SegaEmu/ScspHardwareTests.cs` une comparaison interpréteur/natif A/B/B/A des programmes dense et partiel précédents, 0,5 s de chauffe et cinq fenêtres de 131 072 échantillons ; comparer les empreintes état/RAM, mesurer x64/x86 Debug/Release, consigner les coûts et écarts ici.
+- [x] Sega Rally final.
+  - [x] Ajouter temporairement dans `tests/RetroMediaLab.LocalEmulationTests/Emulation/SaturnScspHostTests.cs` une mesure de la machine ManagedCore complète, média PAL et séquence de 3 000 images déjà conservés, Accurate, DSP interprété puis natif x64, Debug/Release ; mesurer les 200 dernières images en dix fenêtres de vingt, publier min/moy/max et empreintes PCM/image, disposer chaque cœur en finally. Réutiliser les assemblies existantes et construire seulement les projets concernés.
+- [x] Clôture.
+  - [x] Compléter ce document avec les résultats ; retirer les deux méthodes temporaires et leurs sessions après fermeture des cœurs, conserver les journaux. Ne modifier aucune source de production, aucun commit.
+
+### DSP seul — interpréteur contre dynarec final
+
+Comparaison directe I/N/N/I, mêmes programmes dense/partiel et même protocole que la dernière comparaison native : cinq fenêtres de 131 072 échantillons par passage, chauffe 0,5 s, reprise 1 024 échantillons ; alimentation MIXS/EXTS comprise, compilation et empreintes exclues du temps.
+
+| Architecture / build / programme | Interpréteur ns/échantillon | Dynarec ns/échantillon | Écart de coût |
+|---|---:|---:|---:|
+| x64 Debug / dense | 4698.11 | 778.90 | -83.42 % |
+| x64 Debug / partiel | 4708.77 | 643.24 | -86.34 % |
+| x64 Release / dense | 1027.53 | 617.13 | -39.94 % |
+| x64 Release / partiel | 1207.85 | 511.34 | -57.67 % |
+| x86 Debug / dense | 5386.14 | 764.84 | -85.80 % |
+| x86 Debug / partiel | 5263.55 | 697.27 | -86.75 % |
+| x86 Release / dense | 1362.79 | 629.95 | -53.78 % |
+| x86 Release / partiel | 1446.22 | 601.67 | -58.40 % |
+
+Les huit scénarios passent ; les empreintes de l’état DSP complet et de la RAM sont contrôlées à chaque fenêtre et identiques entre interpréteur et natif. Processus réellement x64 et x86. Journaux `artifacts/scsp-interpreter-compare-{x64,x86}-{Debug,Release}.log`. Ces résultats locaux ne sont pas des FPS machine.
+
+### Sega Rally — résultats finaux, mise à jour progressive
+
+Machine SegaEmu complète via ManagedCore, processus x64, générateur Accurate, SH-2 Saturn interprétés, audio C68k existant ; seul le moteur DSP varie. Sega Rally Championship Europe, PAL 50 Hz, BIOS HLE, mêmes entrées de la séquence conservée, sessions neuves et séparées. Rendu logiciel Saturn et publication d’images CPU inclus, hors interface RML/WPF et hors WASAPI ; aucun backend GPU prétendu. Pas de limiteur.
+
+2 800 images de préparation, puis 200 images de course, dix fenêtres de vingt. Le temps cumule les appels RunFrame ; empreintes PCM/image et préparation des entrées hors chronométrage. Moyenne = 200 / temps total, min/max = fenêtres de vingt images.
+
+| Build | DSP | FPS min | FPS moyen | FPS max |
+|---|---|---:|---:|---:|
+| Debug | Interpréteur | 19.703 | 20.478 | 21.182 |
+| Debug | Dynarec DSP x64 | 19.880 | 21.136 | 21.720 |
+| Release | Interpréteur | 103.399 | 111.829 | 117.720 |
+| Release | Dynarec DSP x64 | 113.605 | 117.494 | 120.022 |
+
+Premier passage : 2 646 000 échantillons stéréo, PCM `3585A10BD029BA13`, image SHA-256 `ECBD30F06C834825A32EE62AE13DE92A14E5CF546952A660027986C94FBC1674`, identiques à la référence de course conservée. Journal `artifacts/scsp-final-fps-Debug.log`.
+
+Debug final : DSP natif +3.21 % de FPS moyens contre interpréteur ; mêmes 2 646 000 échantillons, même empreinte PCM et même image finale. Ce gain machine est distinct de la réduction de coût du DSP seul et ne démontre pas à lui seul un gain reproductible de 3.21 % (un passage machine par mode).
+
+Release final : 111.829→117.494 FPS moyens, soit +5.07 %. Les quatre passages machine retrouvent la référence de course : 2 646 000 échantillons, PCM `3585A10BD029BA13`, image SHA-256 `ECBD30F06C834825A32EE62AE13DE92A14E5CF546952A660027986C94FBC1674`. Journaux `artifacts/scsp-final-fps-{Debug,Release}.log`. Un passage par mode/build : les FPS finaux sont mesurés, les faibles écarts machine restent soumis à la dispersion ; aucune campagne supplémentaire demandée ou lancée.
+
+Les seules compilations de ce complément concernent les deux projets de tests, avec `BuildProjectReferences=false` et réutilisation des assemblies ; la DLL Chips finale est explicitement utilisée pour Sega Rally. Aucun code de production modifié pendant ces mesures.
+
+Clôture du complément : les deux contrôles temporaires et leurs imports dédiés ont été retirés ; les cœurs sont fermés en finally et leurs sessions supprimées. Les journaux sont conservés. Pas de nouvelle compilation pour le retrait de ces méthodes, pas de nouveau test permanent, pas de commit.

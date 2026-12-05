@@ -15,6 +15,7 @@ public sealed partial class Scsp
             public int NeedRead, NeedWrite;
             public uint IoAddr, WriteData, MdecCt;
             public int Rbl, Rbp;
+            public uint RingMask, RingBase;
             public nint Temp, Mems, Mixs, Exts, Coef, Madrs, Efreg, Ram;
             public uint RamWords;
             public int SignedInput, ShifterOutput, TempValue, Exponent;
@@ -47,7 +48,7 @@ public sealed partial class Scsp
             Architecture architecture=RuntimeInformation.ProcessArchitecture;
             if(architecture==Architecture.X64)
                 _native64 ??= X64CodeBuffer.Create(new X64Compiler().Compile(_decodedProgram),
-                    [1, 1, 1, 0, 1, 0x30, 0, 0]); // UWOP_PUSH_NONVOL RBX.
+                    X64Compiler.UnwindInfo);
             else if(architecture==Architecture.X86)
                 _native86 ??= X86CodeBuffer.Create(new X86Compiler().Compile(_decodedProgram));
             else throw new PlatformNotSupportedException("The SCSP DSP native backend requires an x86 or x64 process.");
@@ -58,6 +59,7 @@ public sealed partial class Scsp
                 FrcReg=d.FrcReg, AdrsReg=d.AdrsReg, MrdValue=d.MrdValue,
                 NeedRead=d.NeedRead, NeedWrite=d.NeedWrite, IoAddr=d.IoAddr,
                 WriteData=d.WriteData, MdecCt=d.MdecCt, Rbl=d.Rbl, Rbp=d.Rbp,
+                RingMask=unchecked((0x2000u << d.Rbl)-1), RingBase=unchecked((uint)d.Rbp << 12),
                 RamWords=(uint)(_soundRam.Length / 2)
             };
             fixed (int* temp=d.Temp, mems=d.Mems, mixs=d.Mixs)

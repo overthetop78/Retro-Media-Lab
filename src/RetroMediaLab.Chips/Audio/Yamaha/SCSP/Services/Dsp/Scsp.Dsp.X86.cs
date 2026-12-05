@@ -12,14 +12,26 @@ public sealed partial class Scsp
     {
         private sealed class X86Compiler : NativeCompiler
         {
+            protected override bool SkipUnusedCalculations => false;
             protected override X64Register PointerRegister => Rdi;
             protected override X64Width PointerWidth => Dword;
             protected override void Begin()
             {
-                _a.Push(Rbx); _a.Push(Rdi);
-                _a.Load(Rsp,12,Rbx,Dword); // cdecl context after the two four-byte pushes.
+                _a.Push(Rbx);_a.Push(Rdi);_a.Push(Rsi);_a.Push(Rbp);
+                _a.Load(Rsp,20,Rbx,Dword); // cdecl context after four four-byte pushes.
+                LoadMemory("Shifted",Rsi);LoadMemory("Inputs",Rbp);
             }
-            protected override void End() { Move(0,Rax); _a.Pop(Rdi); _a.Pop(Rbx); _a.Return(); }
+            protected override bool StateRegister(string name,out X64Register register)
+            {
+                if(name=="Shifted"){register=Rsi;return true;}
+                if(name=="Inputs"){register=Rbp;return true;}
+                register=default;return false;
+            }
+            protected override void End()
+            {
+                StoreMemory("Shifted",Rsi);StoreMemory("Inputs",Rbp);Move(0,Rax);
+                _a.Pop(Rbp);_a.Pop(Rsi);_a.Pop(Rdi);_a.Pop(Rbx);_a.Return();
+            }
             protected override void Multiply()
             {
                 _a.Unary(X64Unary.MultiplySigned,Rcx,Dword); // signed EDX:EAX = EAX * ECX
