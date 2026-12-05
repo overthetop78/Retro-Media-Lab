@@ -40,7 +40,7 @@ internal sealed partial class ManagedCore
             var network = ConfigureDreamcastNetwork(machine);
             bool useDynarec = ConfigureDreamcastExecution();
             DreamcastHost.RequestShutdown = _lifetime.Cancel;
-            AicaAudioOutput.Bind(CollectDreamcastAudio);
+            DreamcastAudioOutput.Bind(CollectDreamcastAudio);
             ConfigureDreamcastPorts();
             _dreamcast.LoadGame(DreamcastDiscPath);
             CompleteDreamcastNetwork(network);
@@ -110,7 +110,7 @@ internal sealed partial class ManagedCore
                 _dreamcastVideo = null;
                 DreamcastDiscDrive.PrecacheEnabled = null;
                 DreamcastHost.RequestShutdown = null;
-                AicaAudioOutput.Bind(null);
+                DreamcastAudioOutput.Bind(null);
                 AicaMachine.ConfigureArm7(true);
                 AicaMachine.ConfigureDsp(false, true);
                 Sh4Machine.BindContent(null);

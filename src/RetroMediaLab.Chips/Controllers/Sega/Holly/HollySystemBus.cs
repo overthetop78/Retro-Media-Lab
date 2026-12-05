@@ -172,8 +172,9 @@ internal sealed partial class HollySystemBus
         HollyArcadeDevices.Find(Sh4DreamcastRuntime.Platform.System)?.InitRegisters();
         PvrSystemBusRegisters.Init();
         MapleInterface.Init();
-        AicaInterface.SbInit();
+        HollyG2Dma.Init();
         DreamcastModem.Init();
+        Aica.MainInterruptChanged = AicaMainInterruptChanged;
     }
 
     internal static void Reset(bool hard)
@@ -203,20 +204,29 @@ internal sealed partial class HollySystemBus
         }
         PvrSystemBusRegisters.Reset(hard);
         MapleInterface.Reset(hard);
-        AicaInterface.SbReset(hard);
+        HollyG2Dma.Reset(hard);
+        Aica.ResynchronizeMainInterrupt();
     }
 
     internal static void Term()
     {
-        BroadbandAdapter.Term();
-        DreamcastModem.Term();
-        AicaInterface.SbTerm();
-        MapleInterface.Term();
-        PvrSystemBusRegisters.Term();
-        GdRomInterface.RegTerm();
-        HollyArcadeDevices.Find(Sh4DreamcastRuntime.Platform.System)?.TerminateRegisters();
-        HollyInterruptController.Term();
-        Registers.Terminate();
+        try
+        {
+            BroadbandAdapter.Term();
+            DreamcastModem.Term();
+            HollyG2Dma.Term();
+            MapleInterface.Term();
+            PvrSystemBusRegisters.Term();
+            GdRomInterface.RegTerm();
+            HollyArcadeDevices.Find(Sh4DreamcastRuntime.Platform.System)?.TerminateRegisters();
+            HollyInterruptController.Term();
+            Registers.Terminate();
+
+        }
+        finally
+        {
+            Aica.MainInterruptChanged = null;
+        }
     }
 
     internal static void Serialize(BinaryWriter writer)
@@ -246,6 +256,7 @@ internal sealed partial class HollySystemBus
             }
             SB_ADST = reader.ReadUInt32();
         }
+        Aica.ResynchronizeMainInterrupt();
     }
 }
 

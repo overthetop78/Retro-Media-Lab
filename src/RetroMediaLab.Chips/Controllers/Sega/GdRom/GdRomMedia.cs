@@ -29,6 +29,11 @@ public static unsafe class GdRomMedia
     private static readonly byte[] Subchannel = new byte[96];
     private static int _swapSchedulerId = -1;
 
+    public static void ReadAudioSample(out int left, out int right) => GdRomInterface.ReadCddaSample(out left, out right);
+    public static void ResetAudioSamples() => GdRomInterface.ResetAudioSamples();
+    public static void SerializeAudioSamples(BinaryWriter writer) => GdRomInterface.SerializeAudioSamples(writer);
+    public static void DeserializeAudioSamples(BinaryReader reader) => GdRomInterface.DeserializeAudioSamples(reader);
+
     public static void Mount(
         object owner, IReadOnlyList<GdRomMediaTrack> tracks,
         Func<int, Memory<byte>, bool> readData, Func<int, Memory<byte>, bool> readAudio,

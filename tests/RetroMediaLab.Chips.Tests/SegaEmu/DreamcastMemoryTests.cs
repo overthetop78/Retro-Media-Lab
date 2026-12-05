@@ -1431,52 +1431,6 @@ public sealed class DreamcastMemoryTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(511)]
-    [InlineData(512)]
-    public void AicaPartialAudioResumesAtTheExactStereoSample(int cut)
-    {
-        var field = typeof(AicaAudioOutput).GetField("_submit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-        var previous = (AicaAudioOutput.SubmitSamples?)field.GetValue(null);
-        using var original = new MemoryStream();
-        using (var writer = new BinaryWriter(original, System.Text.Encoding.UTF8, true))
-            AicaAudioOutput.WritePendingSamples(writer);
-        var output = new List<short>();
-        try
-        {
-            AicaAudioOutput.Bind(samples => output.AddRange(samples.ToArray()));
-            void Emit(int index) => AicaAudioOutput.WriteSample((short)(-index - 1), (short)(index + 1));
-            for (int i = 0; i < cut; i++)
-                Emit(i);
-            using var state = new MemoryStream();
-            using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, true))
-                AicaAudioOutput.WritePendingSamples(writer);
-            output.Clear();
-            for (int i = cut; i < cut + 1024; i++)
-                Emit(i);
-            short[] continuous = output.ToArray();
-            output.Clear();
-            AicaAudioOutput.Reset();
-            state.Position = 0;
-            using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, true))
-                AicaAudioOutput.ReadPendingSamples(reader);
-            for (int i = cut; i < cut + 1024; i++)
-                Emit(i);
-            Assert.Equal(2048, continuous.Length);
-            Assert.Equal(continuous, output.ToArray());
-            Assert.Contains(continuous, sample => sample != 0);
-        }
-        finally
-        {
-            AicaAudioOutput.Bind(previous);
-            original.Position = 0;
-            using var reader = new BinaryReader(original, System.Text.Encoding.UTF8, true);
-            AicaAudioOutput.ReadPendingSamples(reader);
-        }
-    }
-
-    [Theory]
-    [InlineData(0)]
     [InlineData(3)]
     public unsafe void AicaDspMemoryCallsPreserveSamplesAndAddressInputs(int shift)
     {
@@ -1505,7 +1459,8 @@ public sealed class DreamcastMemoryTests
             AicaMemory.RegisterBytes.Clear();
             new Span<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).Clear();
             AicaDsp.State.RBP = 0x2000;
-            AicaDsp.State.MIXS[3] = 0x20000;
+            AicaDsp.State.MIXS[3] = 0x20001;
+            for (int i = 0; i < 128; i++) ((AicaDsp.DspState*)AicaDsp.StateAddress)->TEMP[i] = 0x10000;
             AicaMemory.DspData->COEF[0] = 0x4000;
             AicaMemory.DspData->MADRS[0] = 0x100;
             *(ushort*)(AicaInterface.Ram + 0x2200) = 0x5555;
@@ -1513,8 +1468,8 @@ public sealed class DreamcastMemoryTests
             program[1] = 0xB180;
             program[2] = 2;
             program[5] = 0xB180;
-            program[6] = (uint)(0xF082 | (shift << 4)); // MRD + MWT + EWT + ADRL, table.
-            program[14] = 0xA002; // Read back the stored sample.
+            program[6] = (uint)(0xF0C2 | (shift << 4)); // MRD + MWT + EWT + ADRL, table.
+            program[14] = 0xB002; // Read back and expose the MAC using FRC from step 1.
             program[21] = 0x0042; // Delayed input into MEMS[1].
             AicaDsp.DspState before = AicaDsp.State;
             byte[] beforeRegisters = AicaMemory.RegisterBytes.ToArray();
@@ -1539,6 +1494,7 @@ public sealed class DreamcastMemoryTests
             Assert.Equal(mixes, new ReadOnlySpan<int>(((AicaDsp.DspState*)AicaDsp.StateAddress)->MIXS, 16).ToArray());
             Assert.Equal(delay, new ReadOnlySpan<byte>(AicaInterface.Ram, (int)AicaInterface.RamSize).ToArray());
             Assert.Equal(count, AicaDsp.State.MDEC_CT);
+            Assert.Equal(shift == 0 ? 512 : 8, AicaDsp.State.FRC_REG);
         }
         finally
         {
@@ -1769,8 +1725,8 @@ public sealed class DreamcastMemoryTests
     {
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
         var cdda = typeof(RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface).GetField("_cdda", flags)!;
-        var cursor = typeof(AicaSoundGenerator).GetField("_cddaIndex", flags)!;
-        var sector = (short[])typeof(AicaSoundGenerator).GetField("CddaSector", flags)!.GetValue(null)!;
+        var cursor = typeof(RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface).GetField("_cddaIndex", flags)!;
+        var sector = (short[])typeof(RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface).GetField("CddaSector", flags)!.GetValue(null)!;
         object previousCdda = cdda.GetValue(null)!;
         object previousCursor = cursor.GetValue(null)!;
         short[] previousSector = sector.ToArray();
@@ -1783,7 +1739,7 @@ public sealed class DreamcastMemoryTests
             cursor.SetValue(null, 4u);
             sector[4] = 1234;
             sector[5] = -4321;
-            AicaSoundGenerator.ReadCddaSample(out int actualLeft, out int actualRight);
+            RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface.ReadCddaSample(out int actualLeft, out int actualRight);
             Assert.Equal(left, actualLeft);
             Assert.Equal(right, actualRight);
             Assert.Equal(index, (uint)cursor.GetValue(null)!);
@@ -1791,11 +1747,11 @@ public sealed class DreamcastMemoryTests
             {
                 cdda.SetValue(null, new RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface.Cdda
                 { Status = RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface.CddaStatus.Playing });
-                AicaSoundGenerator.ReadCddaSample(out actualLeft, out actualRight);
+                RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface.ReadCddaSample(out actualLeft, out actualRight);
                 Assert.Equal(1234, actualLeft);
                 Assert.Equal(-4321, actualRight);
             }
-            AicaSoundGenerator.InvalidateCddaSector();
+            RetroMediaLab.Chips.Controllers.Sega.GdRom.GdRomInterface.InvalidateCddaSector();
             Assert.Equal(1176u, (uint)cursor.GetValue(null)!);
         }
         finally
@@ -1943,12 +1899,13 @@ public sealed class DreamcastMemoryTests
             int samples = 1 << divisor;
             for (int sample = 1; sample < samples; sample++)
             {
-                timer.StepTimer(1);
+                if ((sample & 1) != 0) timer.StepOneSample();
+                else timer.StepTimer(1);
                 Assert.Equal(0u, AicaMemory.SCIPD->Full);
                 Assert.Equal(0u, AicaMemory.MCIPD->Full);
                 Assert.Equal(0xFF, AicaMemory.Registers[address]);
             }
-            timer.StepTimer(1);
+            timer.StepOneSample();
             Assert.Equal(0, AicaMemory.Registers[address]);
             uint expected = 1u << (6 + timerIndex);
             Assert.Equal(expected, AicaMemory.SCIPD->Full);

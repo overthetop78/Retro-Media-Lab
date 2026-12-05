@@ -261,7 +261,7 @@ internal static unsafe partial class GdRomInterface
     internal static partial void SetDisc()
     {
         _cdda.Status = CddaStatus.NoInfo;
-        RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaSoundGenerator.InvalidateCddaSector();
+        InvalidateCddaSector();
         GdRomDiscType disc = GdRomMedia.GetDiscType();
         switch (disc)
         {
@@ -314,7 +314,7 @@ internal static unsafe partial class GdRomInterface
         Pio.Clear();
         _ataCommand = 0;
         _cdda = new Cdda { Status = CddaStatus.NoInfo, Repeats = 0 };
-        RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaSoundGenerator.InvalidateCddaSector();
+        InvalidateCddaSector();
     }
 
     private static void EndSpiPio(byte* buffer, uint length, DriveState nextState = DriveState.PioEnd)
@@ -644,7 +644,7 @@ internal static unsafe partial class GdRomInterface
                 case SPI_CD_READ2:
                 {
                     _cdda.Status = CddaStatus.NoInfo;
-                    RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaSoundGenerator.InvalidateCddaSector();
+                    InvalidateCddaSector();
                     ReadBlock read = _packet.ReadBlock;
                     uint sectorSize = 2048;
                     if (read.Header == 1 && read.Subheader == 1 && read.Data == 1 && read.ExpectedDataType == 3 && read.Other == 0)
@@ -786,7 +786,7 @@ internal static unsafe partial class GdRomInterface
                     if (parameterType is 1 or 2)
                     {
                         bool msf = parameterType == 2;
-                        RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaSoundGenerator.InvalidateCddaSector();
+                        InvalidateCddaSector();
                         _cdda.CurrentAddress.Fad = _cdda.StartAddress.Fad = GetFad(&packet[2], msf);
                         _cdda.EndAddress.Fad = GetFad(&packet[8], msf);
                         if (_cdda.EndAddress.Fad == 0)
@@ -837,7 +837,7 @@ internal static unsafe partial class GdRomInterface
                     if (parameterType is 1 or 2)
                     {
                         bool msf = parameterType == 2;
-                        RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaSoundGenerator.InvalidateCddaSector();
+                        InvalidateCddaSector();
                         _cdda.StartAddress.Fad = _cdda.CurrentAddress.Fad = GetFad(&packet[2], msf);
 #if STRICT_MODE
                         _sectorNumber.Status = GD_SEEK;
@@ -849,7 +849,7 @@ internal static unsafe partial class GdRomInterface
                     }
                     else if (parameterType == 3)
                     {
-                        RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaSoundGenerator.InvalidateCddaSector();
+                        InvalidateCddaSector();
                         _cdda.StartAddress.Fad = _cdda.CurrentAddress.Fad = 150;
                         _cdda.Status = CddaStatus.NoInfo;
 #if STRICT_MODE
@@ -1223,7 +1223,7 @@ internal static unsafe partial class GdRomInterface
         Pio.Clear();
         _ataCommand = 0;
         _cdda = default;
-        RetroMediaLab.Chips.Audio.Yamaha.AICA.AicaSoundGenerator.InvalidateCddaSector();
+        InvalidateCddaSector();
         _discType = GdRomDiscType.NoDisk;
         _dataWriteMode = 0;
         _driveSelect = 0xa0;

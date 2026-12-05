@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Chips.Controllers.Sega.GdRom;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Chips.Dreamcast.Holly;
@@ -359,6 +360,12 @@ internal sealed partial class DreamcastEmulator
         Sh4Machine.ResetScheduler(hard);
         PvrMachineLink.Reset(hard);
         AicaMachine.Reset(hard);
+        if (hard)
+        {
+            DreamcastMapleVmu.ResetTone();
+            GdRomMedia.ResetAudioSamples();
+        }
+        Sh4Machine.ResetAudioClock(hard);
         GetSh4Executor().Reset(true);
         Sh4Machine.ResetMemory(hard);
     }
@@ -450,6 +457,10 @@ internal sealed partial class DreamcastEmulator
         DreamcastDiscDrive.Init();
         PvrMachineLink.Init();
         AicaMachine.Init();
+        DreamcastMapleVmu.ResetTone();
+        GdRomMedia.ResetAudioSamples();
+        AicaMachine.ReadExternalAudio = GdRomMedia.ReadAudioSample;
+        Sh4Machine.InitializeAudioClock();
         Sh4Machine.InitializeMemory();
         DreamcastReios.Init();
 
@@ -738,7 +749,12 @@ internal sealed partial class DreamcastEmulator
                 }
                 PvrMachineLink.TerminateCustomTextures();
                 DreamcastReios.Term();
-                AicaMachine.Term();
+                try { Sh4Machine.TerminateAudioClock(); }
+                finally
+                {
+                    try { AicaMachine.Term(); }
+                    finally { AicaMachine.ReadExternalAudio = null; }
+                }
                 PvrMachineLink.Term();
                 Sh4Machine.TerminateMemory();
                 DreamcastDiscDrive.Term();
@@ -755,7 +771,12 @@ internal sealed partial class DreamcastEmulator
             }
             finally
             {
-                Sh4Machine.ReleaseAddressSpace();
+                try { Sh4Machine.TerminateAudioClock(); }
+                finally
+                {
+                    AicaMachine.ReadExternalAudio = null;
+                    Sh4Machine.ReleaseAddressSpace();
+                }
             }
         }
     }
@@ -805,7 +826,7 @@ internal sealed partial class DreamcastEmulator
 #if ANDROID
             _stopRequested = true;
 #else
-            AicaAudioOutput.Reset();
+            DreamcastAudioOutput.Reset();
             DreamcastFirmwareStorage.SaveFiles();
             DreamcastEvents.Broadcast(DreamcastEvent.Pause);
 #endif
@@ -881,7 +902,7 @@ internal sealed partial class DreamcastEmulator
         Sh4Machine.UnprotectWatchedMemory();
         Sh4Machine.ResetMemoryWatch();
 
-        AicaAudioOutput.Reset();
+        DreamcastAudioOutput.Reset();
         DreamcastStateSerializer.Deserialize(reader);
 
         Sh4Machine.SetMmuState();
@@ -959,7 +980,7 @@ internal sealed partial class DreamcastEmulator
         else
         {
             _stopRequested = false;
-            AicaAudioOutput.Reset();
+            DreamcastAudioOutput.Reset();
         }
 
         DreamcastEvents.Broadcast(DreamcastEvent.Resume);
@@ -968,7 +989,7 @@ internal sealed partial class DreamcastEmulator
     private void RunThread()
     {
         Thread.CurrentThread.Name ??= "SegaEmu-emu";
-        AicaAudioOutput.Reset();
+        DreamcastAudioOutput.Reset();
         try
         {
             while (_state == State.Running || _singleStep || _stepRangeTo != 0)
@@ -987,7 +1008,7 @@ internal sealed partial class DreamcastEmulator
         }
         finally
         {
-            AicaAudioOutput.Reset();
+            DreamcastAudioOutput.Reset();
         }
     }
 
@@ -1023,7 +1044,7 @@ internal sealed partial class DreamcastEmulator
             if (_stopRequested)
             {
                 _stopRequested = false;
-                AicaAudioOutput.Reset();
+                DreamcastAudioOutput.Reset();
                 DreamcastFirmwareStorage.SaveFiles();
                 DreamcastEvents.Broadcast(DreamcastEvent.Pause);
                 return false;
@@ -1221,7 +1242,7 @@ internal sealed partial class DreamcastEvents
                 break;
             case DreamcastEvent.Terminate:
                 MapleMachine.NotifyTerminate();
-                AicaAudioOutput.Reset();
+                DreamcastAudioOutput.Reset();
                 break;
             case DreamcastEvent.LoadState:
                 MapleMachine.NotifyLoadState();

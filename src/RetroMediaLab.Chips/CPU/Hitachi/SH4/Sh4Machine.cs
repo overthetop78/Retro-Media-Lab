@@ -50,6 +50,9 @@ public static class Sh4Machine
     public static void DeserializeTimerAndMmu(BinaryReader reader, int version) => Memory.DeserializeTimerAndMmu(reader, version);
 
     public static void ResetScheduler(bool hard) => Scheduler.Reset(hard);
+    public static void InitializeAudioClock() => Sh4DreamcastAudioClock.Init();
+    public static void ResetAudioClock(bool hard) => Sh4DreamcastAudioClock.Reset(hard);
+    public static void TerminateAudioClock() => Sh4DreamcastAudioClock.Term();
     public static ulong GetClockCycles() => Scheduler.Now64();
     public static void RecomputeNextEvent() => Scheduler.RecomputeNext();
 

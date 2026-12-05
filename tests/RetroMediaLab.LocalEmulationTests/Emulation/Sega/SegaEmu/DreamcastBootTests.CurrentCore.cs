@@ -1,3 +1,6 @@
+using System.Reflection;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
@@ -7,7 +10,6 @@ using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Constants;
 using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using SegaFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
 using SegaMachine = RetroMediaLab.Emulation.Sega.Common.Services.Machine;
 using ReadbackStatus = RetroMediaLab.Chips.Video.NEC.PowerVr2.PvrFrameReadbackStatus;
@@ -5156,4 +5158,106 @@ public sealed partial class DreamcastBootTests
             Directory.Delete(directory, recursive: true);
         }
     }
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(511)]
+    [InlineData(512)]
+    public void AicaPartialAudioResumesAtTheExactStereoSample(int cut)
+    {
+        var previousSink = AicaMachine.SampleOutput;
+        var field = typeof(DreamcastAudioOutput).GetField("_submit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var previous = (DreamcastAudioOutput.SubmitSamples?)field.GetValue(null);
+        using var original = new MemoryStream();
+        using (var writer = new BinaryWriter(original, System.Text.Encoding.UTF8, true))
+            DreamcastAudioOutput.WritePendingSamples(writer);
+        var output = new List<short>();
+        try
+        {
+            DreamcastAudioOutput.Bind(samples => output.AddRange(samples.ToArray()));
+            void Emit(int index) => DreamcastAudioOutput.WriteSample((short)(-index - 1), (short)(index + 1));
+            for (int i = 0; i < cut; i++)
+                Emit(i);
+            using var state = new MemoryStream();
+            using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, true))
+                DreamcastAudioOutput.WritePendingSamples(writer);
+            output.Clear();
+            for (int i = cut; i < cut + 1024; i++)
+                Emit(i);
+            short[] continuous = output.ToArray();
+            output.Clear();
+            DreamcastAudioOutput.Reset();
+            state.Position = 0;
+            using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, true))
+                DreamcastAudioOutput.ReadPendingSamples(reader);
+            for (int i = cut; i < cut + 1024; i++)
+                Emit(i);
+            Assert.Equal(2048, continuous.Length);
+            Assert.Equal(continuous, output.ToArray());
+            Assert.Contains(continuous, sample => sample != 0);
+        }
+        finally
+        {
+            DreamcastAudioOutput.Bind(previous);
+            original.Position = 0;
+            using var reader = new BinaryReader(original, System.Text.Encoding.UTF8, true);
+            DreamcastAudioOutput.ReadPendingSamples(reader);
+            AicaMachine.SampleOutput = previousSink;
+        }
+    }
+
+    [Fact]
+    public void VmuToneKeepsItsWaveformAndStateAndMixesOutsideTheAicaSignal()
+    {
+        bool enabled = DreamcastMapleVmu.SoundEnabled;
+        var previousSink = AicaMachine.SampleOutput;
+        var field = typeof(DreamcastAudioOutput).GetField("_submit", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var previous = (DreamcastAudioOutput.SubmitSamples?)field.GetValue(null);
+        using var originalTone = new MemoryStream();
+        using var originalOutput = new MemoryStream();
+        using (var writer = new BinaryWriter(originalTone, System.Text.Encoding.UTF8, true)) DreamcastMapleVmu.SerializeTone(writer);
+        using (var writer = new BinaryWriter(originalOutput, System.Text.Encoding.UTF8, true)) DreamcastAudioOutput.WritePendingSamples(writer);
+        try
+        {
+            DreamcastMapleVmu.SoundEnabled = true;
+            DreamcastMapleVmu.ResetTone();
+            DreamcastMapleVmu.SetTone(8, 64);
+            using var state = new MemoryStream();
+            using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, true)) DreamcastMapleVmu.SerializeTone(writer);
+            Assert.Equal(13, state.Length);
+            Assert.Equal(1, state.ToArray()[0]);
+            Assert.Equal(5930, BinaryPrimitives.ReadInt32LittleEndian(state.ToArray().AsSpan(9)));
+            int[] samples = Enumerable.Range(0, 160).Select(_ => DreamcastMapleVmu.ReadToneSample()).ToArray();
+            Assert.Equal(new[] { 16426, -11056, -8062, 16420, -16430, 290, 16418, -16424,
+                8660, 10440, -16422, 15036, 2076, -16206, 16416, -6286 }, samples[128..144]);
+            state.SetLength(0);
+            using (var writer = new BinaryWriter(state, System.Text.Encoding.UTF8, true)) DreamcastMapleVmu.SerializeTone(writer);
+            int[] continuous = Enumerable.Range(0, 64).Select(_ => DreamcastMapleVmu.ReadToneSample()).ToArray();
+            state.Position = 0;
+            using (var reader = new BinaryReader(state, System.Text.Encoding.UTF8, true)) DreamcastMapleVmu.DeserializeTone(reader, 851);
+            Assert.Equal(continuous, Enumerable.Range(0, 64).Select(_ => DreamcastMapleVmu.ReadToneSample()).ToArray());
+
+            var mixed = new List<short>();
+            DreamcastAudioOutput.Bind(block => mixed.AddRange(block.ToArray()));
+            for (int i = 0; i < 1024; i++) AicaMachine.SampleOutput!(0, 0); // Hardware output can be completely silent.
+            Assert.Equal(2048, mixed.Count);
+            Assert.Contains(mixed, sample => sample != 0);
+            for (int i = 0; i < mixed.Count; i += 2) Assert.Equal(mixed[i], mixed[i + 1]);
+            DreamcastMapleVmu.SetTone(0, 0);
+            for (int i = 0; i < 256; i++) DreamcastMapleVmu.ReadToneSample();
+            Assert.Equal(0, DreamcastMapleVmu.ReadToneSample());
+        }
+        finally
+        {
+            DreamcastMapleVmu.SoundEnabled = enabled;
+            originalTone.Position = 0;
+            using (var reader = new BinaryReader(originalTone, System.Text.Encoding.UTF8, true)) DreamcastMapleVmu.DeserializeTone(reader, 851);
+            DreamcastAudioOutput.Bind(previous);
+            originalOutput.Position = 0;
+            using (var reader = new BinaryReader(originalOutput, System.Text.Encoding.UTF8, true)) DreamcastAudioOutput.ReadPendingSamples(reader);
+            AicaMachine.SampleOutput = previousSink;
+        }
+    }
+
+
 }

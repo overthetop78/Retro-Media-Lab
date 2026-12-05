@@ -9,7 +9,7 @@ using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScreen?> publishScreen) : MapleHostedPeripheral(SegaVmu)
+internal partial class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScreen?> publishScreen) : MapleHostedPeripheral(SegaVmu)
 {
     private const int ScreenWidth = 48;
     private const int ScreenHeight = 32;
@@ -377,7 +377,7 @@ internal class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScreen?> pu
                         byte duration = R8();
                         R16();
                         Trace.TraceInformation($"BEEP: {on}/{duration}");
-                        AicaMachine.SetPeripheralTone(on, duration);
+                        SetTone(on, duration);
                         RelayMapleLink();
                         return MDRS_DeviceReply;
 
@@ -388,7 +388,7 @@ internal class DreamcastMapleVmu(Action<int, int, EmulationPeripheralScreen?> pu
 
             case MDC_DeviceReset:
             case MDC_DeviceKill:
-                AicaMachine.SetPeripheralTone(0, 0);
+                SetTone(0, 0);
                 return MDRS_DeviceReply;
 
             default:

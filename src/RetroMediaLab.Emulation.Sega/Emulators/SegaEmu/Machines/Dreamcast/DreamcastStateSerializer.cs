@@ -19,7 +19,10 @@ internal static partial class DreamcastStateSerializer
     internal static partial void Serialize(DreamcastStateWriter serializer)
     {
         BinaryWriter writer = serializer.Writer;
-        AicaMachine.Serialize(writer, serializer.Rollback);
+        AicaMachine.SerializeStatePrefix(writer, serializer.Rollback);
+        DreamcastMapleVmu.SerializeTone(writer);
+        GdRomMedia.SerializeAudioSamples(writer);
+        AicaMachine.SerializeStateSuffix(writer);
         HollyFirmware.Serialize(writer);
         DreamcastFirmwareStorage.Serialize(writer);
         GdRomFirmware.Serialize(writer);
@@ -48,7 +51,7 @@ internal static partial class DreamcastStateSerializer
         if (!serializer.Rollback)
         {
             writer.Write(PendingAudioTag);
-            AicaAudioOutput.WritePendingSamples(writer);
+            DreamcastAudioOutput.WritePendingSamples(writer);
         }
         Debug.WriteLine($"Saved {(uint)serializer.Size} bytes");
     }
@@ -59,7 +62,10 @@ internal static partial class DreamcastStateSerializer
         int version = (int)deserializer.Version;
         Debug.WriteLine($"Loading state version {version}");
 
-        AicaMachine.Deserialize(reader, version, deserializer.Rollback);
+        AicaMachine.DeserializeStatePrefix(reader, version, deserializer.Rollback);
+        DreamcastMapleVmu.DeserializeTone(reader, version);
+        GdRomMedia.DeserializeAudioSamples(reader);
+        AicaMachine.DeserializeStateSuffix(reader, version);
         HollyFirmware.Deserialize(reader, version);
         DreamcastFirmwareStorage.Deserialize(reader);
         GdRomFirmware.Deserialize(reader, version);
@@ -106,7 +112,7 @@ internal static partial class DreamcastStateSerializer
             && reader.BaseStream.Length - reader.BaseStream.Position >= PendingAudioTag.Length
             && reader.ReadBytes(PendingAudioTag.Length).AsSpan().SequenceEqual(PendingAudioTag))
         {
-            AicaAudioOutput.ReadPendingSamples(reader);
+            DreamcastAudioOutput.ReadPendingSamples(reader);
         }
         Sh4Machine.RecomputeNextEvent();
         Debug.WriteLine($"Loaded {(uint)deserializer.Size} bytes");
