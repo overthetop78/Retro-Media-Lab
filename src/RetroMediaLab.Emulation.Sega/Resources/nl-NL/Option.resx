@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Muisbewegingssnelheid. Standaard is het 2.00. Elke punt-apparaatpoort kan deze instelling automatisch of zijn eigen snelheid gebruiken. Wijzigingen zijn van toepassing zonder de console opnieuw te starten.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Geluidsgenerator</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Hardware-revisie</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM emulatiemotor</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Selecteer steekproef-gebaseerde of cyclus-gebaseerde synthese onafhankelijk van de fysieke chip variant.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM chipvariant</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automatisch volgt het geselecteerde model en de bordrevisie. Een expliciete variant overschrijft deze standaard zonder de emulatie-engine te veranderen.</value></data>
 </root>

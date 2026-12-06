@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Az egérmozgás sebessége. Az alapértelmezett 2.00. Minden egyes beállítási eszköz port automatikusan vagy saját sebességével használhatja ezt a beállítást. A módosítások a konzol újraindítása nélkül érvényesek.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Hanggenerátor</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>A hardver felülvizsgálata</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM emulációs motor</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Válassza ki a sample- alapú vagy cycle- alapú szintézist a fizikai chip változattól függetlenül.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM chip variáns</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automatikus követi a kiválasztott konzol modell és a tábla felülvizsgálata. Egy explicit változat felülírja ezt az alapértelmezett változtatás nélkül az emulációs motor.</value></data>
 </root>

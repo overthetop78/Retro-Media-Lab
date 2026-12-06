@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Hiirien liikenopeus. Oletusarvo on 2.00. Jokainen osoitin-laiteportti voi käyttää tätä asetusta automaattisesti tai omalla nopeudellaan. Muutokset koskevat konsolia uudelleenkäynnistämättä.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Äänigeneraattori</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Laitteiston tarkistus</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM emulointimoottori</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Valitse näytepohjainen tai syklipohjainen synteesi riippumatta fyysisen sirun variantin.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM siruversio</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automaattinen seuraa valittua konsolimallia ja lautaversiota. Yksinkertainen variantti ohittaa tämän oletuksen muuttamatta emulointimoottoria.</value></data>
 </root>

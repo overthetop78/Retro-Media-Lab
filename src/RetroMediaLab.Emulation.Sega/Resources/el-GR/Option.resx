@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Ταχύτητα κίνησης ποντικιού. Η προκαθορισμένη είναι 2.00. Κάθε θύρα-δείκτης μπορεί να χρησιμοποιήσει αυτή τη ρύθμιση αυτόματα ή τη δική της ταχύτητα. Οι αλλαγές ισχύουν χωρίς επανεκκίνηση της κονσόλας.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Γεννήτρια ήχου</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Αναθεώρηση υλικού</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM κινητήρας εξομοίωσης</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Επιλέξτε σύνθεση βασισμένη σε δείγματα ή με βάση τον κύκλο ανεξάρτητα από την παραλλαγή του φυσικού τσιπ.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM παραλλαγή τσιπ</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Αυτόματο ακολουθεί το επιλεγμένο μοντέλο κονσόλας και αναθεώρηση πίνακα. Μια ρητή παραλλαγή παρακάμπτει αυτό το προεπιλεγμένο χωρίς αλλαγή του κινητήρα εξομοίωσης.</value></data>
 </root>

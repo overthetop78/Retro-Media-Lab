@@ -57,4 +57,12 @@
   <data name="Emulation.Value.Scsp2"><value>SCSP2</value></data>
   <data name="Emulation.Value.ScspAccurate"><value>Accurate</value></data>
   <data name="Emulation.Sega.Audio.Dsp"><value>DSP</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM emulation engine</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Select sample-based or cycle-based synthesis independently of the physical chip variant.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM chip variant</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automatic follows the selected console model and board revision. An explicit variant overrides this default without changing the emulation engine.</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Sample"><value>Sample</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Cycle"><value>Cycle</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Ym2612"><value>YM2612 NMOS</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Ym3438"><value>YM3438 CMOS</value></data>
 </root>

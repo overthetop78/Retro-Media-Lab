@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Kecepatan pergerakan tetikus. Baku adalah 2.00. Tiap port perangkat titik dapat memakai pengaturan ini secara otomatis atau kecepatan sendiri. Perubahan berlaku tanpa memulai ulang konsol.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Generator suara</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revisi perangkat keras</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM mesin emulasi</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Pilih sample-berbasis atau cycle- berbasis sintesis secara independen dari varian chip fisik.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM varian chip</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Otomatis mengikuti model konsol dan revisi papan yang dipilih. Varian eksplisit menimpa bawaan ini tanpa mengubah mesin emulasi.</value></data>
 </root>

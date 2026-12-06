@@ -1,5 +1,5 @@
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Ym2612;
-using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
+using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 
 internal sealed class SoundConfiguration

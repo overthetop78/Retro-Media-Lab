@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>سرعة حركة الفئران، التخلف عن الدفع هو 2.00، ويمكن لكل ميناء منفذ أن يستخدم هذا الموقع تلقائياً أو سرعته الخاصة، وتطبق التغييرات دون إعادة تشغيل الضمادة.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>مولدات صوتية</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>تنقيح برامجيات المعدات</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM محرك الاختراع</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>اختيار العينات أو التوليف القائم على الدورة بمعزل عن متغير الرقاقة البدنية.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM الرقاقة</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>تتبع الآلية نموذج مجموعة مختارة من الضمادات وتنقيح اللوحات، وتغيّر متغير صريح في هذا التخلف دون تغيير محرك العزلة.</value></data>
 </root>

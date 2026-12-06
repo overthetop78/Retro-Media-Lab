@@ -1,0 +1,131 @@
+﻿
+namespace RetroMediaLab.Chips.Audio.Yamaha.YM3438;
+
+public sealed partial class Ym3438
+{
+    private void OPN2_Clock(State chip, Span<short> buffer)
+    {
+        unchecked
+        {
+            uint slot = chip.cycles;
+            int nextChannel = (int)((chip.channel + 1) % 6);
+            chip.lfo_inc = chip.mode_test_21[(int)(1)];
+            chip.pg_read >>= 1;
+            chip.eg_read[(int)(1)] >>= 1;
+            chip.eg_cycle++;
+            if (((chip.cycles == unchecked((uint)(1))) && (unchecked((int)(chip.eg_quotient)) == 2)))
+            {
+                if ((chip.eg_cycle_stop != 0))
+                {
+                    chip.eg_shift_lock = unchecked((byte)(0));
+                }
+                else
+                {
+                    chip.eg_shift_lock = unchecked((byte)((unchecked((int)(chip.eg_shift)) + 1)));
+                }
+                chip.eg_timer_low_lock = unchecked((byte)((unchecked((int)(chip.eg_timer)) & 3)));
+            }
+            switch (chip.cycles)
+            {
+                case 0:
+                    chip.lfo_pm = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) >> 2)));
+                    if (((unchecked((int)(chip.lfo_cnt)) & 64) != 0))
+                    {
+                        chip.lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) & 63)));
+                    }
+                    else
+                    {
+                        chip.lfo_am = unchecked((byte)((unchecked((int)(chip.lfo_cnt)) ^ 63)));
+                    }
+                    chip.lfo_am <<= 1;
+                    break;
+                case 1:
+                    chip.eg_quotient++;
+                    chip.eg_quotient %= unchecked((ushort)(3));
+                    chip.eg_cycle = unchecked((byte)(0));
+                    chip.eg_cycle_stop = unchecked((byte)(1));
+                    chip.eg_shift = unchecked((byte)(0));
+                    chip.eg_timer_inc |= unchecked((byte)((unchecked((int)(chip.eg_quotient)) >> 1)));
+                    chip.eg_timer = unchecked((ushort)((unchecked((int)(chip.eg_timer)) + unchecked((int)(chip.eg_timer_inc)))));
+                    chip.eg_timer_inc = unchecked((byte)((unchecked((int)(chip.eg_timer)) >> 12)));
+                    chip.eg_timer &= unchecked((ushort)(4095));
+                    break;
+                case 2:
+                    chip.pg_read = (chip.pg_phase[(int)(21)] & unchecked((uint)(1023)));
+                    chip.eg_read[(int)(1)] = unchecked((uint)(chip.eg_out[(int)(0)]));
+                    break;
+                case 13:
+                    chip.eg_cycle = unchecked((byte)(0));
+                    chip.eg_cycle_stop = unchecked((byte)(1));
+                    chip.eg_shift = unchecked((byte)(0));
+                    chip.eg_timer = unchecked((ushort)((unchecked((int)(chip.eg_timer)) + unchecked((int)(chip.eg_timer_inc)))));
+                    chip.eg_timer_inc = unchecked((byte)((unchecked((int)(chip.eg_timer)) >> 12)));
+                    chip.eg_timer &= unchecked((ushort)(4095));
+                    break;
+                case 23:
+                    chip.lfo_inc |= unchecked((byte)(1));
+                    break;
+            }
+            chip.eg_timer &= unchecked((ushort)((~(unchecked((int)(chip.mode_test_21[(int)(5)])) << unchecked((int)(chip.eg_cycle))))));
+            if (((((unchecked((int)(chip.eg_timer)) >> unchecked((int)(chip.eg_cycle))) | (unchecked((int)(chip.pin_test_in)) & unchecked((int)(chip.eg_custom_timer)))) & unchecked((int)(chip.eg_cycle_stop))) != 0))
+            {
+                chip.eg_shift = chip.eg_cycle;
+                chip.eg_cycle_stop = unchecked((byte)(0));
+            }
+            OPN2_DoIO(chip);
+            OPN2_DoTimerA(chip);
+            OPN2_DoTimerB(chip);
+            OPN2_KeyOn(chip);
+            OPN2_ChOutput(chip);
+            OPN2_ChGenerate(chip);
+            OPN2_FMPrepare(chip);
+            OPN2_FMGenerate(chip);
+            OPN2_PhaseGenerate(chip);
+            OPN2_PhaseCalcIncrement(chip);
+            OPN2_EnvelopeADSR(chip);
+            OPN2_EnvelopeGenerate(chip);
+            OPN2_EnvelopeSSGEG(chip);
+            OPN2_EnvelopePrepare(chip);
+            if ((chip.mode_ch3 != 0))
+            {
+                switch (slot)
+                {
+                    case 1:
+                        chip.pg_fnum = chip.fnum_3ch[(int)(1)];
+                        chip.pg_block = chip.block_3ch[(int)(1)];
+                        chip.pg_kcode = chip.kcode_3ch[(int)(1)];
+                        break;
+                    case 7:
+                        chip.pg_fnum = chip.fnum_3ch[(int)(0)];
+                        chip.pg_block = chip.block_3ch[(int)(0)];
+                        chip.pg_kcode = chip.kcode_3ch[(int)(0)];
+                        break;
+                    case 13:
+                        chip.pg_fnum = chip.fnum_3ch[(int)(2)];
+                        chip.pg_block = chip.block_3ch[(int)(2)];
+                        chip.pg_kcode = chip.kcode_3ch[(int)(2)];
+                        break;
+                    case 19:
+                    default:
+                        chip.pg_fnum = chip.fnum[nextChannel];
+                        chip.pg_block = chip.block[nextChannel];
+                        chip.pg_kcode = chip.kcode[nextChannel];
+                        break;
+                }
+            }
+            else
+            {
+                chip.pg_fnum = chip.fnum[nextChannel];
+                chip.pg_block = chip.block[nextChannel];
+                chip.pg_kcode = chip.kcode[nextChannel];
+            }
+            OPN2_UpdateLFO(chip);
+            OPN2_DoRegWrite(chip);
+            chip.cycles = ((chip.cycles + unchecked((uint)(1))) % unchecked((uint)(24)));
+            chip.channel = (chip.cycles % unchecked((uint)(6)));
+            buffer[0] = chip.mol;
+            buffer[1] = chip.mor;
+            if ((chip.status_time != 0)) chip.status_time--;
+        }
+    }
+}

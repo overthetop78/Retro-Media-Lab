@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Скорость движения мыши. По умолчанию 2.00. Каждый порт устройства-указателя может использовать эту настройку автоматически или собственную скорость. Изменения применяются без перезапуска консоли.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Звуковой генератор</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Редактирование аппаратного обеспечения</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM эмуляционный двигатель</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Выберите синтез на основе выборки или цикл на основе независимо от варианта физического чипа.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM Вариант чипа</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Автоматически следует выбранной модели консоли и доске ревизии. Явный вариант перекрывает этот по умолчанию, не меняя эмулятор.</value></data>
 </root>

@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Vitesse des déplacements de souris, réglée sur 2,00 par défaut. Chaque port équipé d’un périphérique de pointage peut reprendre ce réglage automatiquement ou utiliser sa propre vitesse. Les changements s’appliquent sans redémarrer la console.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Générateur de son</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Révision matérielle</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>Moteur d’émulation FM</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Choisir une synthèse par échantillon ou par cycle, indépendamment de la variante matérielle de la puce.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>Variante de puce FM</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Le mode automatique suit le modèle de console et la révision matérielle sélectionnés. Un choix explicite remplace ce défaut sans changer le moteur d’émulation.</value></data>
 </root>

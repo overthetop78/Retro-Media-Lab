@@ -256,4 +256,132 @@ public sealed class AudioMixingTests
     }
 
 
+
+    private static readonly (string Pcm, string State)[] Ym3438Reference =
+    [
+        ("456BC6D6FD9485CC35B7009D0D9B42846FB942777FA795EFC761DBED31BACBC2", "0EAE9710FA2AE8E75CD1272B8D5DF82957C8A7BC5E60FE68B58D7FAE030D4C48"),
+        ("3EBB268F586239A4C6A9530D7EBB469CED810B37D16EF21A17EC6EAAD84F1D8C", "04B942A60B63530D20307595764C32671820BC16B9E3D6B581FB0FB80692D1C9"),
+        ("193EA8F38D24EACE692F005A3215BAE9EEB2C924F0AC138F809D4B0478D90C30", "2A41628D70C6DAC28DFB046C29CA9C69A1893E69DDAF812928E271C339C6897D"),
+        ("50A0842E11E11F42159817A9444E0ADE06D6271186CDF8A92C0B0BDCD19EEAA6", "69105C95A11D1F705DBAFCF8EC4B0426F77FAE7E371FD5D09D2A77A285D3C0EC"),
+        ("56AC5F8CCB954471D704FFBA4BF9B8DBE3374A35ABF1F24E7AE405075933A7C7", "309ED094E0A8B397BC81A501372CFB72A39C70D130D013C305F2A0B8BC591FCB"),
+        ("5E111BC39ADCB4187252860ACA183D90E67270924D84238202B12B853B1D22DF", "F412F2C911806559C7A9D263255ACB8BBCC8EED90C8A40DA726C6208211164BA"),
+        ("5C9993B55266D876E463E2B25DB0616F5ECEA5887F8C5907B512CD4E9A28DC06", "73D26879C21C983CD2EDCCD29B9B7A07C0BB490492B76592CDF96F9D6D379755"),
+        ("3F3B2EFB7D9FBE2A6F6071AF6ACDB42F7003930829A0ACC7C0B4867984066225", "75B9D65BB11DE1B359A548620D00B63F3A57F4462F194FA386BF38EC7C15CC0D"),
+        ("1567413C0164DF61631ADF3365C73E6CC9DC08B5FB65E5A8AF88F1E94AEDAFEB", "1BAD53F5B823A6B6962A5FFC0C2B2A57F29F93BC3F703B51E9D724AE6EAD0268"),
+        ("76735BC7DDDAB0901EAF86BB5B18A4AEA16530689890C9700F767779DAC3400E", "E3C1B80348AB2190987DDC970B502F1283AF5320B70226B905550139E0986F89"),
+        ("06AC3C715EEBE9E600D69396EAFDC945BAFC03499A63075A5210DC9FEEFAE279", "AEF7C7E589EA6E58BDEF67AC8D1468B81A37E4D30007F30BF375444239F5FD04"),
+        ("A03BE677F16CB43E75D58CD2ADC1F89CAB9578F820639689FE37DFCE600EFC7D", "9C5B76D3517F02C698B1FEA1A23192C87B6E0AE1ABF4D08B2B01528D80BE8621"),
+        ("7707EE9EF81C32ED22A7FFD0CFBEB40E53602D829D56226B55FD8B94732E7F32", "F240E5E1ED2A080E75F33E48DB6ABAD431B9129F9EDCE21DE6AA31CC5FD2B729"),
+        ("12D5EF6024E16C87F7F4D6A398373D458A0EA93BC9E51C3470A240644D318A3A", "3D353EB54C2523DB22EA24D573ED04870715AC3A5D5F13509714AC74B1882725"),
+        ("49EA379A149901EFD7873C310C92E6D1F986C349864C7AADEECC6E7E6A74AE2D", "78B3A2BB42CE0E2C468E68B8CC764B46754171296F90938F7E55CB396CB8C182"),
+        ("3243786778632CB9CA98DFD1A01FD1627C84689988B6DAE44024F565DDC68EE9", "4F1ABF0F5E96E4A985359069380C4599EFC97323EEFD4B1BE45896CCEC39823A"),
+        ("456BC6D6FD9485CC35B7009D0D9B42846FB942777FA795EFC761DBED31BACBC2", "0EAE9710FA2AE8E75CD1272B8D5DF82957C8A7BC5E60FE68B58D7FAE030D4C48"),
+        ("3EBB268F586239A4C6A9530D7EBB469CED810B37D16EF21A17EC6EAAD84F1D8C", "04B942A60B63530D20307595764C32671820BC16B9E3D6B581FB0FB80692D1C9"),
+        ("193EA8F38D24EACE692F005A3215BAE9EEB2C924F0AC138F809D4B0478D90C30", "2A41628D70C6DAC28DFB046C29CA9C69A1893E69DDAF812928E271C339C6897D"),
+        ("50A0842E11E11F42159817A9444E0ADE06D6271186CDF8A92C0B0BDCD19EEAA6", "69105C95A11D1F705DBAFCF8EC4B0426F77FAE7E371FD5D09D2A77A285D3C0EC"),
+        ("56AC5F8CCB954471D704FFBA4BF9B8DBE3374A35ABF1F24E7AE405075933A7C7", "309ED094E0A8B397BC81A501372CFB72A39C70D130D013C305F2A0B8BC591FCB"),
+        ("5E111BC39ADCB4187252860ACA183D90E67270924D84238202B12B853B1D22DF", "F412F2C911806559C7A9D263255ACB8BBCC8EED90C8A40DA726C6208211164BA"),
+        ("5C9993B55266D876E463E2B25DB0616F5ECEA5887F8C5907B512CD4E9A28DC06", "73D26879C21C983CD2EDCCD29B9B7A07C0BB490492B76592CDF96F9D6D379755"),
+        ("3F3B2EFB7D9FBE2A6F6071AF6ACDB42F7003930829A0ACC7C0B4867984066225", "75B9D65BB11DE1B359A548620D00B63F3A57F4462F194FA386BF38EC7C15CC0D"),
+        ("1567413C0164DF61631ADF3365C73E6CC9DC08B5FB65E5A8AF88F1E94AEDAFEB", "1BAD53F5B823A6B6962A5FFC0C2B2A57F29F93BC3F703B51E9D724AE6EAD0268"),
+        ("76735BC7DDDAB0901EAF86BB5B18A4AEA16530689890C9700F767779DAC3400E", "E3C1B80348AB2190987DDC970B502F1283AF5320B70226B905550139E0986F89"),
+        ("06AC3C715EEBE9E600D69396EAFDC945BAFC03499A63075A5210DC9FEEFAE279", "AEF7C7E589EA6E58BDEF67AC8D1468B81A37E4D30007F30BF375444239F5FD04"),
+        ("A03BE677F16CB43E75D58CD2ADC1F89CAB9578F820639689FE37DFCE600EFC7D", "9C5B76D3517F02C698B1FEA1A23192C87B6E0AE1ABF4D08B2B01528D80BE8621"),
+        ("7707EE9EF81C32ED22A7FFD0CFBEB40E53602D829D56226B55FD8B94732E7F32", "F240E5E1ED2A080E75F33E48DB6ABAD431B9129F9EDCE21DE6AA31CC5FD2B729"),
+        ("12D5EF6024E16C87F7F4D6A398373D458A0EA93BC9E51C3470A240644D318A3A", "3D353EB54C2523DB22EA24D573ED04870715AC3A5D5F13509714AC74B1882725"),
+        ("49EA379A149901EFD7873C310C92E6D1F986C349864C7AADEECC6E7E6A74AE2D", "78B3A2BB42CE0E2C468E68B8CC764B46754171296F90938F7E55CB396CB8C182"),
+        ("3243786778632CB9CA98DFD1A01FD1627C84689988B6DAE44024F565DDC68EE9", "4F1ABF0F5E96E4A985359069380C4599EFC97323EEFD4B1BE45896CCEC39823A"),
+    ];
+
+    private static RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438 ProgrammedYm3438(uint type, int algorithm)
+    {
+        var chip = new RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438();
+        chip.Configure(type);
+        chip.Reset();
+        short[] tick = new short[2];
+        void Write(uint bank, uint address, uint value)
+        {
+            chip.Write(bank, (byte)address);
+            for (int i = 0; i < 24; i++) chip.Clock(tick);
+            chip.Write(bank + 1, (byte)value);
+            for (int i = 0; i < 24; i++) chip.Clock(tick);
+        }
+        Write(0, 0x22, 0x0f);
+        for (int channel = 0; channel < 6; channel++)
+        {
+            uint bank = channel < 3 ? 0u : 2u, local = (uint)channel % 3;
+            for (uint slot = 0; slot < 4; slot++)
+            {
+                uint offset = slot * 4 + local;
+                Write(bank, 0x30 + offset, 0x71);
+                Write(bank, 0x40 + offset, slot * 4);
+                Write(bank, 0x50 + offset, 0x1f);
+                Write(bank, 0x60 + offset, 0x89);
+                Write(bank, 0x70 + offset, 1);
+                Write(bank, 0x80 + offset, 0x0f);
+                Write(bank, 0x90 + offset, slot == 0 ? 8u : 0u);
+            }
+            Write(bank, 0xb0 + local, (uint)algorithm | 0x30);
+            Write(bank, 0xb4 + local, 0xf7);
+            Write(bank, 0xa4 + local, 0x22);
+            Write(bank, 0xa0 + local, (uint)(0x69 + channel * 7));
+            Write(0, 0x28, 0xf0u | (uint)(channel < 3 ? channel : channel + 1));
+        }
+        return chip;
+    }
+
+
+
+
+    [Fact]
+    public void Ym3438ReferenceAndPendingIoRestore()
+    {
+        for (uint variant = 0; variant < 4; variant++)
+        for (int algorithm = 0; algorithm < 8; algorithm++)
+        {
+            var chip = ProgrammedYm3438(variant, algorithm);
+            short[] pcm = new short[8192];
+            for (int i = 0; i < pcm.Length; i += 2) chip.Clock(pcm.AsSpan(i, 2));
+            Assert.Contains(pcm, sample => sample != 0);
+            chip.Write(0, 0x22);
+            chip.Clock(pcm.AsSpan(0, 2));
+            byte[] saved = new byte[RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438.ContextSize];
+            chip.SaveContext(saved);
+            short[] expected = new short[4096];
+            for (int i = 0; i < expected.Length; i += 2) chip.Clock(expected.AsSpan(i, 2));
+            byte[] final = new byte[saved.Length]; chip.SaveContext(final);
+            chip.LoadContext(saved);
+            short[] actual = new short[expected.Length];
+            for (int i = 0; i < actual.Length; i += 2) chip.Clock(actual.AsSpan(i, 2));
+            Assert.Equal(expected, actual);
+            byte[] restored = new byte[saved.Length]; chip.SaveContext(restored);
+            Assert.Equal(final, restored);
+            string pcmHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(expected.AsSpan())));
+            string stateHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(final));
+            Assert.Equal(Ym3438Reference[variant * 8 + algorithm], (pcmHash, stateHash));
+        }
+    }
+
+    [Fact]
+    public void Ym3438ConstructorMatchesResetAndConfigureRejectsUnknownFlags()
+    {
+        var chip = new RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438();
+        byte[] initial = new byte[RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438.ContextSize];
+        byte[] reset = new byte[initial.Length];
+        chip.SaveContext(initial); chip.Reset(); chip.SaveContext(reset);
+        Assert.Equal(initial, reset);
+        var type = chip.GetType().GetField("chip_type", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        for (uint flags = 0; flags < 4; flags++)
+        {
+            chip.Configure(flags);
+            Assert.Equal(flags, (uint)type.GetValue(chip)!);
+            foreach (uint invalid in new[] { 4u, 5u, uint.MaxValue })
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => chip.Configure(invalid));
+                Assert.Equal(flags, (uint)type.GetValue(chip)!);
+                chip.SaveContext(reset); Assert.Equal(initial, reset);
+            }
+        }
+        Assert.Throws<ArgumentException>(() => chip.Clock(new short[1]));
+    }
 }

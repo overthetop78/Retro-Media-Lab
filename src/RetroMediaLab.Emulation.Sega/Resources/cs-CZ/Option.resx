@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Rychlost pohybu myši. Výchozí je 2.00. Každý port point-device může toto nastavení použít automaticky nebo svou vlastní rychlostí. Změny platí bez restartování konzole.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Generátor zvuku</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revize hardwaru</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM emulační motor</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Vyberte syntézu založenou na sample- nebo cycle- nezávisle na fyzické čipové variantě.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM varianta čipu</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automaticky následuje zvolený model konzole a revize desky. Explicitní varianta tento výchozí stav překoná, aniž by se změnil emulační motor.</value></data>
 </root>

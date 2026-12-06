@@ -1,11 +1,8 @@
-using System.Buffers.Binary;
-using RetroMediaLab.Chips.Common.Memory;
-
-namespace RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction;
+﻿namespace RetroMediaLab.Chips.Audio.Yamaha.YM3438;
 
 public sealed partial class Ym3438
 {
-    private sealed class ym3438_t
+    private sealed class State
     {
         public uint cycles;
         public uint channel;

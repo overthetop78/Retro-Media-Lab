@@ -1,7 +1,7 @@
 using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
 using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Ym2612;
-using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
+using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438;
 using Opll = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413.Cycle;
 using System.Buffers.Binary;
 
@@ -26,8 +26,20 @@ internal sealed partial class SoundUnit
             if (_configuration.UseYm3438)
             {
                 offset += _ym3438!.SaveContext(state[offset..]);
-                foreach (short value in _ym3438Accumulator) WriteShort(state, ref offset, value);
-                foreach (int value in _ym3438Sample) WriteInt(state, ref offset, value);
+                // Preserve the historical 24 stereo short slots. Only the prefix
+                // preceding the current phase contributes to the next output sum.
+                int left = _ym3438SumLeft, right = _ym3438SumRight;
+                for (int i = 0; i < 24; i++)
+                {
+                    short l = i < _ym3438Cycles ? (short)Math.Clamp(left, short.MinValue, short.MaxValue) : (short)0;
+                    short r = i < _ym3438Cycles ? (short)Math.Clamp(right, short.MinValue, short.MaxValue) : (short)0;
+                    WriteShort(state, ref offset, l);
+                    WriteShort(state, ref offset, r);
+                    left -= l;
+                    right -= r;
+                }
+                WriteInt(state, ref offset, _ym3438SampleLeft);
+                WriteInt(state, ref offset, _ym3438SampleRight);
                 WriteInt(state, ref offset, _ym3438Cycles);
             }
             else offset += _ym2612!.SaveContext(state[offset..]);
@@ -87,9 +99,17 @@ internal sealed partial class SoundUnit
             {
                 _ym3438 ??= new();
                 offset += _ym3438.LoadContext(state[offset..]);
-                for (int i = 0; i < _ym3438Accumulator.Length; i++) _ym3438Accumulator[i] = ReadShort(state, ref offset);
-                for (int i = 0; i < _ym3438Sample.Length; i++) _ym3438Sample[i] = ReadInt(state, ref offset);
+                Span<short> previousAccumulator = stackalloc short[48];
+                for (int i = 0; i < previousAccumulator.Length; i++) previousAccumulator[i] = ReadShort(state, ref offset);
+                _ym3438SampleLeft = ReadInt(state, ref offset);
+                _ym3438SampleRight = ReadInt(state, ref offset);
                 _ym3438Cycles = (int)(unchecked((uint)ReadInt(state, ref offset)) % 24);
+                _ym3438SumLeft = _ym3438SumRight = 0;
+                for (int i = 0; i < _ym3438Cycles; i++)
+                {
+                    _ym3438SumLeft += previousAccumulator[i * 2];
+                    _ym3438SumRight += previousAccumulator[i * 2 + 1];
+                }
             }
             else
             {

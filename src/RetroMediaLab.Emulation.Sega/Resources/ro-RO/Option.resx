@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Viteza de miscare a soricelului. Neplata este de 2.00. Fiecare port de asezare poate folosi automat acest set sau viteza proprie. Modificările se aplică fără repornirea consolei.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Generator de sunet</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revizuire hardware</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM motor de emulare</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Selectaţi sinteza bazată pe eşantion sau pe ciclu independent de varianta cipului fizic.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM varianta chip</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automat urmează modelul consolei selectate și revizia bord. O variantă explicită suprascrie acest implicit fără a schimba motorul de emulație.</value></data>
 </root>

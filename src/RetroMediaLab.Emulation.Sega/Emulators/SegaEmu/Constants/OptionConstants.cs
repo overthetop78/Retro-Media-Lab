@@ -564,18 +564,28 @@ internal static class OptionConstants
             MachineIds: OptionMachineConstants.MasterSystem
         ),
         new(
-            "segaemu_ym2612",
-            "Emulation.Option.segaemu.segaemu_ym2612",
-            "Emulation.Option.segaemu.segaemu_ym2612.Description",
+            "segaemu_fm_engine",
+            "Emulation.Option.segaemu.FmEngine",
+            "Emulation.Option.segaemu.FmEngine.Description",
             null,
-            "mame (ym2612)",
-            "mame (ym2612)",
+            "sample",
+            "sample",
+            [new("sample", "Emulation.Option.segaemu.FmEngine.Sample"), new("cycle", "Emulation.Option.segaemu.FmEngine.Cycle")],
+            Tab: EmulationMachineTab.Audio,
+            RequiresRestart: true,
+            MachineIds: OptionMachineConstants.MegaDriveAndCd
+        ),
+        new(
+            "segaemu_fm_variant",
+            "Emulation.Option.segaemu.FmVariant",
+            "Emulation.Option.segaemu.FmVariant.Description",
+            null,
+            "auto",
+            "auto",
             [
-                new("mame (ym2612)", "Emulation.Option.segaemu.segaemu_ym2612.Value.mame (ym2612)"),
-                new("mame (asic ym3438)", "Emulation.Option.segaemu.segaemu_ym2612.Value.mame (asic ym3438)"),
-                new("mame (enhanced ym3438)", "Emulation.Option.segaemu.segaemu_ym2612.Value.mame (enhanced ym3438)"),
-                new("nuked (ym2612)", "Emulation.Option.segaemu.segaemu_ym2612.Value.nuked (ym2612)"),
-                new("nuked (ym3438)", "Emulation.Option.segaemu.segaemu_ym2612.Value.nuked (ym3438)")
+                new("auto", "Emulation.Sega.MegaDrive.Region.Automatic"),
+                new("ym2612", "Emulation.Option.segaemu.FmVariant.Ym2612"),
+                new("ym3438", "Emulation.Option.segaemu.FmVariant.Ym3438")
             ],
             Tab: EmulationMachineTab.Audio,
             RequiresRestart: true,

@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Bewegungsgeschwindigkeit der Maus. Standardmäßig ist 2,00. Jeder Pointing-Device-Port kann diese Einstellung automatisch oder seine eigene Geschwindigkeit verwenden. Änderungen gelten, ohne die Konsole neu zu starten.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Schallerzeuger</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Hardware-Überarbeitung</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM Emulationsmotor</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Wählen Sie die probenbasierte oder zyklusbasierte Synthese unabhängig von der physikalischen Chip-Variante.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM Chipvariante</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automatisch folgt die gewählte Konsolenmodell und Board Revision. Eine explizite Variante überschreibt diesen Standard, ohne die Emulations-Engine zu ändern.</value></data>
 </root>

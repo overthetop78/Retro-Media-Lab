@@ -5,7 +5,7 @@ using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
 using PsgType = RetroMediaLab.Chips.Audio.Sega.PSG.Enums.SegaPsgType;
 using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Ym2612;
-using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
+using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438;
 using RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
 
@@ -24,8 +24,8 @@ internal sealed partial class SoundUnit
     private Ym2413.Sample? _ym2413;
     private Ym3438? _ym3438;
     private Ym2413.Cycle? _opll;
-    private readonly short[] _ym3438Accumulator = new short[24 * 2];
-    private readonly int[] _ym3438Sample = new int[2];
+    private int _ym3438SumLeft, _ym3438SumRight;
+    private int _ym3438SampleLeft, _ym3438SampleRight;
     private int _ym3438Cycles;
     private int _opllSum;
     private int _opllSample, _opllCycles, _fmOutputEnabled;
@@ -86,7 +86,7 @@ internal sealed partial class SoundUnit
         }
         _fmBuffer = new int[1080 * 2 * 24];
         _fmCreated = true;
-        _ym2612?.Reset(); _ym3438?.Reset(); _ym2413?.Reset();
+        _ym2612?.Reset(); _ym2413?.Reset();
         ConfigureChannels();
     }
     public void Reset()
@@ -122,21 +122,21 @@ internal sealed partial class SoundUnit
 
     private void UpdateYm3438(Span<int> buffer, int length)
     {
+        Span<short> sample = stackalloc short[2];
         for (int i = 0; i < length; i++)
         {
-            _ym3438!.Clock(_ym3438Accumulator.AsSpan(_ym3438Cycles * 2, 2));
-            _ym3438Cycles = (_ym3438Cycles + 1) % 24;
-            if (_ym3438Cycles == 0)
+            _ym3438!.Clock(sample);
+            _ym3438SumLeft += sample[0];
+            _ym3438SumRight += sample[1];
+            if (++_ym3438Cycles == 24)
             {
-                _ym3438Sample.AsSpan().Clear();
-                for (int j = 0; j < 24; j++)
-                {
-                    _ym3438Sample[0] += _ym3438Accumulator[j * 2];
-                    _ym3438Sample[1] += _ym3438Accumulator[j * 2 + 1];
-                }
+                _ym3438SampleLeft = _ym3438SumLeft;
+                _ym3438SampleRight = _ym3438SumRight;
+                _ym3438SumLeft = _ym3438SumRight = 0;
+                _ym3438Cycles = 0;
             }
-            buffer[i * 2] = _ym3438Sample[0] * 11;
-            buffer[i * 2 + 1] = _ym3438Sample[1] * 11;
+            buffer[i * 2] = _ym3438SampleLeft * 11;
+            buffer[i * 2 + 1] = _ym3438SampleRight * 11;
         }
     }
 
@@ -165,7 +165,13 @@ internal sealed partial class SoundUnit
         Synchronize(unchecked((int)cycles));
         if (_isMd)
         {
-            if (_configuration.UseYm3438) _ym3438!.Reset();
+            if (_configuration.UseYm3438)
+            {
+                _ym3438!.Reset();
+                _ym3438SumLeft = _ym3438SumRight = 0;
+                _ym3438SampleLeft = _ym3438SampleRight = 0;
+                _ym3438Cycles = 0;
+            }
             else { _ym2612!.Reset(); _fmCyclesBusy = 0; }
         }
         else if (_configuration.UseOpll)

@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Tốc độ di chuyển của chuột. Mặc định là 2.00. Mỗi cổng chỉ có thể dùng thiết lập này tự động hay tốc độ riêng. Thay đổi được áp dụng mà không khởi chạy lại bảng điều khiển.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Bộ phát âm thanh</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Sửa đổi phần cứng</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM Máy mô phỏng</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Chọn sự tổng hợp dựa trên mẫu hoặc chu kỳ độc lập với biến thể chip vật lý.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM biến thế chip</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Tự động theo mô hình bàn điều khiển đã chọn và hiệu đính bảng. Một biến thể rõ ràng ghi đè lên giá trị mặc định này mà không thay đổi cơ chế mô phỏng.</value></data>
 </root>

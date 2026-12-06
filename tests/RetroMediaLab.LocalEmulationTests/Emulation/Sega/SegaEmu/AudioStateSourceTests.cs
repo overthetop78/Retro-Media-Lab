@@ -210,4 +210,101 @@ public sealed class AudioStateSourceTests
         }
         public void ReadSubchannel(int lba, Span<byte> destination) => destination.Clear();
     }
+
+    [Fact]
+    public void Ym3438ResetClearsExternalAccumulatorAndPhase()
+    {
+        SegaBoard? board = null;
+        try
+        {
+            var resources = MachineIntegrationTests.Resources();
+            resources.Configuration.Sound.UseYm3438 = true;
+            board = BoardFactory.Create("MegaDrive", resources);
+            Assert.True(board.Load("synthetic.md", MachineIntegrationTests.Program(0x80)));
+            var sound = BoardField<SoundUnit>(board, "_sound");
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            string[] fields = ["_ym3438SumLeft", "_ym3438SumRight", "_ym3438SampleLeft", "_ym3438SampleRight"];
+            foreach (string field in fields) typeof(SoundUnit).GetField(field, flags)!.SetValue(sound, 456);
+            typeof(SoundUnit).GetField("_ym3438Cycles", flags)!.SetValue(sound, 17);
+            sound.ResetFm(0);
+            foreach (string field in fields) Assert.Equal(0, (int)typeof(SoundUnit).GetField(field, flags)!.GetValue(sound)!);
+            Assert.Equal(0, (int)typeof(SoundUnit).GetField("_ym3438Cycles", flags)!.GetValue(sound)!);
+        }
+        finally { board?.Dispose(); }
+    }
+
+    private delegate void Ym3438Update(Span<int> buffer, int length);
+
+    [Fact]
+    public void Ym3438AccumulatorRestoresAllPhasesAndRemainsReadableByHistoricalAlgorithm()
+    {
+        SegaBoard? board = null;
+        try
+        {
+            var resources = MachineIntegrationTests.Resources();
+            resources.Configuration.Sound.UseYm3438 = true;
+            board = BoardFactory.Create("MegaDrive", resources);
+            Assert.True(board.Load("synthetic.md", MachineIntegrationTests.Program(0x80)));
+            var sound = BoardField<SoundUnit>(board, "_sound");
+            var update = typeof(SoundUnit).GetMethod("UpdateYm3438", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Ym3438Update>(sound);
+            byte[] pristine = new byte[sound.ContextSize]; sound.SaveContext(pristine);
+            const int accumulatorOffset = 1 + 1252;
+            foreach (int polarity in new[] { -1, 1 })
+            for (int phase = 0; phase < 24; phase++)
+            {
+                byte[] historical = (byte[])pristine.Clone();
+                var zone = historical.AsSpan(accumulatorOffset, 108);
+                short left = polarity > 0 ? short.MaxValue : short.MinValue;
+                short right = polarity > 0 ? short.MinValue : short.MaxValue;
+                for (int i = 0; i < 24; i++)
+                {
+                    BinaryPrimitives.WriteInt16LittleEndian(zone[(i * 4)..], left);
+                    BinaryPrimitives.WriteInt16LittleEndian(zone[(i * 4 + 2)..], right);
+                }
+                BinaryPrimitives.WriteInt32LittleEndian(zone[96..], 12345);
+                BinaryPrimitives.WriteInt32LittleEndian(zone[100..], -12345);
+                BinaryPrimitives.WriteInt32LittleEndian(zone[104..], phase);
+                sound.LoadContext(historical);
+                byte[] canonical = new byte[sound.ContextSize]; sound.SaveContext(canonical);
+                int sumLeft = 0, sumRight = 0;
+                for (int i = 0; i < phase; i++)
+                {
+                    sumLeft += BinaryPrimitives.ReadInt16LittleEndian(canonical.AsSpan(accumulatorOffset + i * 4));
+                    sumRight += BinaryPrimitives.ReadInt16LittleEndian(canonical.AsSpan(accumulatorOffset + i * 4 + 2));
+                }
+                Assert.Equal(phase * left, sumLeft); Assert.Equal(phase * right, sumRight);
+                Assert.Equal(historical.AsSpan(accumulatorOffset + 96).ToArray(), canonical.AsSpan(accumulatorOffset + 96).ToArray());
+                int[] expected = HistoricalOutput(historical);
+                Assert.Equal(expected, HistoricalOutput(canonical));
+                int[] actual = new int[192]; update(actual, 96);
+                Assert.Equal(expected, actual);
+                sound.LoadContext(canonical); update(actual, 96); Assert.Equal(expected, actual);
+            }
+        }
+        finally { board?.Dispose(); }
+
+        static int[] HistoricalOutput(byte[] context)
+        {
+            var chip = new RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438();
+            chip.LoadContext(context.AsSpan(1, 1252));
+            short[] accumulator = new short[48];
+            for (int i = 0; i < accumulator.Length; i++) accumulator[i] = BinaryPrimitives.ReadInt16LittleEndian(context.AsSpan(1 + 1252 + i * 2));
+            int l = BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(1 + 1252 + 96));
+            int r = BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(1 + 1252 + 100));
+            int phase = BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(1 + 1252 + 104));
+            int[] output = new int[192];
+            for (int i = 0; i < 96; i++)
+            {
+                chip.Clock(accumulator.AsSpan(phase * 2, 2));
+                phase = (phase + 1) % 24;
+                if (phase == 0)
+                {
+                    l = r = 0;
+                    for (int j = 0; j < 24; j++) { l += accumulator[j * 2]; r += accumulator[j * 2 + 1]; }
+                }
+                output[i * 2] = l * 11; output[i * 2 + 1] = r * 11;
+            }
+            return output;
+        }
+    }
 }

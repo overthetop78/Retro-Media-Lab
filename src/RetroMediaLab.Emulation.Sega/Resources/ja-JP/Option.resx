@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>マウスの移動速度。デフォルトは2.00です。各ポインティングデバイスポートは、この設定を自動的にまたは独自の速度で使用できます。変更はコンソールを再起動せずに適用します。</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>健全な発電機</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>ハードウェアのリビジョン</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM エミュレーションエンジン</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>物理チップの異種とは別にサンプルベースまたはサイクルベースの合成を選択します。</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM チップの変形</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>自動は選択したコンソールモデルとボードリビジョンに従います。 明示的なバリアントは、エミュレーションエンジンを変更することなく、このデフォルトをオーバーライドします。</value></data>
 </root>

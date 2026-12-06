@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Velocidade de movimento do mouse. O padrão é 2.00. Cada porta de ponteiros pode usar esta configuração automaticamente ou sua própria velocidade. Alterações se aplicam sem reiniciar a consola.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Gerador de som</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revisão do hardware</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM motor de emulação</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Selecione a síntese baseada em amostras ou em ciclos independentemente da variante física do chip.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM variante de chip</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automático segue o modelo de console selecionado e revisão de tabuleiro. Uma variante explícita substitui este padrão sem alterar o motor de emulação.</value></data>
 </root>

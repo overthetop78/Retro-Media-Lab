@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Velocidad de movimiento de ratón. El predeterminado es de 2,00. Cada puerto de dispositivo de puntero puede utilizar este ajuste automáticamente o su propia velocidad. Los cambios se aplican sin reiniciar la consola.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Generador de sonido</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Revisión de hardware</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM motor de emulación</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Seleccione la síntesis basada en muestras o basada en ciclos independientemente de la variante de chip físico.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM variante de chip</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automático sigue el modelo de consola seleccionado y la revisión de la tabla. Una variante explícita anula este predeterminado sin cambiar el motor de emulación.</value></data>
 </root>

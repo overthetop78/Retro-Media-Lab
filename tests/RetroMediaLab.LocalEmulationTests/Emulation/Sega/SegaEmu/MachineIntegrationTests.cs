@@ -154,6 +154,8 @@ public sealed class MachineIntegrationTests
         Assert.Contains(settings, field => field.Id == SettingsConstants.MegaDriveRegion
             && field.Tab == RetroMediaLab.Emulation.Enums.EmulationMachineTab.Cpu);
         Assert.DoesNotContain(settings, field => field.Id == SettingsConstants.MegaCdModel || field.Id == "segaemu_ym2612");
+        Assert.Contains(settings, field => field.Id == "segaemu_fm_engine" && field.Tab == EmulationMachineTab.Audio);
+        Assert.Contains(settings, field => field.Id == "segaemu_fm_variant" && field.Tab == EmulationMachineTab.Audio);
         Assert.Equal(hasCd, settings.Any(field => field.Id == RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants.MegaCdField
             && field.Tab == RetroMediaLab.Emulation.Enums.EmulationMachineTab.Rom));
         Assert.Equal(has32X, settings.Any(field => field.Id == "configuration.firmware.segaemu.12"
@@ -668,5 +670,57 @@ public sealed class MachineIntegrationTests
             new byte[] { 0x52,0x39,0x00,0xff,0x00,0x00,0x60,0xf8 }.CopyTo(rom,0x200);
         }
         return rom;
+    }
+
+    [Fact]
+    public void MegaDriveFmEngineAndVariantAreIndependentOfBoardRevision()
+    {
+        var revisions = new[]
+        {
+            (ModelConstants.MegaDrive, "VA4", false),
+            (ModelConstants.MegaDrive, "VA7", true),
+            (ModelConstants.MegaDriveII, "VA0", true),
+            (ModelConstants.MegaDriveII, "VA2", false)
+        };
+        foreach (var (model, revision, integrated) in revisions)
+        foreach (string engine in new[] { "sample", "cycle" })
+        foreach (string variant in new[] { "auto", "ym2612", "ym3438" })
+        {
+            var options = new Dictionary<string, string>
+            {
+                [SettingsConstants.MegaDriveRevision] = revision,
+                ["segaemu_fm_engine"] = engine,
+                ["segaemu_fm_variant"] = variant
+            };
+            var machine = new MachineConfiguration(model, CoreConstants.Id, options);
+            var sound = ConfiguredSound(machine);
+            bool cmos = variant == "ym3438" || variant == "auto" && integrated;
+            Assert.Equal(engine == "cycle", sound.UseYm3438);
+            Assert.Equal(cmos ? 1 : 0, sound.Ym2612Type);
+            Assert.Equal(cmos ? 2u : 1u, sound.Ym3438Type);
+            var fields = SettingsDescriptionFunctions.Create(machine).SelectMany(block => block.Fields).ToArray();
+            Assert.Equal(engine, fields.Single(field => field.Id == "segaemu_fm_engine").Value);
+            Assert.Equal(variant, fields.Single(field => field.Id == "segaemu_fm_variant").Value);
+        }
+        foreach (var (model, revision, integrated) in revisions)
+        {
+            var sound = ConfiguredSound(new(model, CoreConstants.Id,
+                new Dictionary<string, string> { [SettingsConstants.MegaDriveRevision] = revision }));
+            Assert.False(sound.UseYm3438);
+            Assert.Equal(integrated ? 1 : 0, sound.Ym2612Type);
+            Assert.Equal(integrated ? 2u : 1u, sound.Ym3438Type);
+        }
+
+        static SoundConfiguration ConfiguredSound(MachineConfiguration machine)
+        {
+            var core = new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services.ManagedCore();
+            try
+            {
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                core.GetType().GetField("_configuration", flags)!.SetValue(core, machine);
+                return ((SystemConfiguration)core.GetType().GetMethod("CreateSettings", flags)!.Invoke(core, null)!).Sound;
+            }
+            finally { core.Dispose(); }
+        }
     }
 }

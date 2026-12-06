@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>ความเร็วการเคลื่อนไหวของเมาส์ ค่าปริยายคือ 2.00 พอร์ตสําหรับชี้แต่ละพอร์ตสามารถใช้ค่านี้ได้โดยอัตโนมัติ หรือความเร็วของมัน การเปลี่ยนแปลงจะมีผลโดยไม่ต้องเริ่มการทํางานของคอนโซลใหม่อีกครั้ง</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>ตัวสร้างเสียง</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>แก้ไขฮาร์ดแวร์</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM กลไกการปั๊ม</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>เลือก schemes ที่อยู่บนตัวอย่างหรือวัฒนาของ sups โดยอิสระจาก ชิปตัวพิมพ์</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM แปรงทาสี</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>อัตโนมัติ ปฏิบัติตามรุ่นของคอนโซลและรุ่นกระดานแก้ไข โดยค่าความเหลื่อมล้ําที่ปรากฎให้โดยตรง จะเป็นการแทนที่ค่าปริยายนี้ โดยไม่ต้องเปลี่ยนค่ากลไกการจําลอง</value></data>
 </root>

@@ -28,4 +28,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed"><value>Mouse sensitivity</value></data>
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Mouse movement speed. The default is 2.00. Each pointing-device port can use this setting automatically or its own speed. Changes apply without restarting the console.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Sound generator</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM emulation engine</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Select sample-based or cycle-based synthesis independently of the physical chip variant.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM chip variant</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automatic follows the selected console model and board revision. An explicit variant overrides this default without changing the emulation engine.</value></data>
 </root>

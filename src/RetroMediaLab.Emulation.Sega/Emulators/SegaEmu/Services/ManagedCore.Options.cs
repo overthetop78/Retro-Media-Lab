@@ -1,7 +1,7 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Ym2612;
-using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
+using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438;
 using System.Globalization;
 using System.IO;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Functions;
@@ -145,15 +145,12 @@ internal sealed partial class ManagedCore
         SoundConfiguration sound = settings.Sound;
         sound.Ym2413Mode = GetOption("ym2413") switch { "enabled" => 1, "disabled" => 0, _ => 2 };
         sound.UseOpll = GetOption("ym2413_core") == "nuked";
-        string fm = GetOption("ym2612");
-        sound.UseYm3438 = fm.StartsWith("nuked", StringComparison.Ordinal);
-        sound.Ym3438Type = fm == "nuked (ym2612)" ? Ym3438.Ym2612Mode : Ym3438.ReadMode;
-        sound.Ym2612Type = fm == "mame (asic ym3438)" ? Ym2612.Integrated : fm == "mame (ym2612)" ? Ym2612.Discrete : Ym2612.Enhanced;
-        if (ModelConstants.IsMegaDriveFamily(model))
-        {
-            sound.UseYm3438 = false;
-            sound.Ym2612Type = _configuration.HasIntegratedMegaDriveFm ? Ym2612.Integrated : Ym2612.Discrete;
-        }
+        sound.UseYm3438 = GetOption("fm_engine") == "cycle";
+        string fmVariant = GetOption("fm_variant");
+        bool integratedFm = fmVariant == "ym3438"
+            || fmVariant == "auto" && _configuration.HasIntegratedMegaDriveFm;
+        sound.Ym3438Type = integratedFm ? Ym3438.ReadMode : Ym3438.Ym2612Mode;
+        sound.Ym2612Type = integratedFm ? Ym2612.Integrated : Ym2612.Discrete;
         sound.Mono = model == ModelConstants.Sg1000 || GetOption("sound_output") == "mono";
         sound.Filter = GetOption("audio_filter") switch { "low-pass" => 1, "EQ" => 2, _ => 0 };
         sound.LowPassRange = (uint)(Number("lowpass_range", 60) * 65536 / 100);

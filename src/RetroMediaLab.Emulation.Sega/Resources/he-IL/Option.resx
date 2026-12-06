@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>מהירות תנועת העכברים.ה ברירת המחדל היא 2.00.כל נמל מצביע יכול להשתמש בהגדרה זו באופן אוטומטי או במהירות שלו.שינויים חלים ללא הפעלת הקונסולה.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>גנרטור סאונד</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>עדכון חומרה</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM מנוע</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>סינתזה מבוססת מדגם או מחזור מבוסס על מחזור באופן עצמאי של קרינת השבב הפיזית.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM המונחים:</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>אוטומטית עוקב אחר מודל הקונסולה שנבחר ותיקון לוח הזמנים.גרסה מפורשת מעכבת את ברירת המחדל הזו מבלי לשנות את מנוע החיקוי.</value></data>
 </root>

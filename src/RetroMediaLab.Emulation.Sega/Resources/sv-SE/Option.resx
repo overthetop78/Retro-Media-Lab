@@ -29,4 +29,8 @@
   <data name="Emulation.Option.segaemu.PointerSpeed.Description"><value>Mus rörelsehastighet. Standarden är 2.00. Varje port som pekar på enheten kan använda denna inställning automatiskt eller sin egen hastighet. Förändringar gäller utan att starta om konsolen.</value></data>
   <data name="Emulation.Option.segaemu.scsp_engine"><value>Ljudgenerator</value></data>
   <data name="Emulation.Sega.MegaDrive.Revision"><value>Hardware revision</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine"><value>FM emuleringsmotor</value></data>
+  <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Välj provbaserad eller cykelbaserad syntes oberoende av den fysiska chip varianten.</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant"><value>FM chip-variant</value></data>
+  <data name="Emulation.Option.segaemu.FmVariant.Description"><value>Automatisk följer den valda konsolmodellen och styrelserevideringen. En explicit variant åsidosätter detta standard utan att ändra emuleringsmotorn.</value></data>
 </root>
