@@ -105,7 +105,7 @@ internal sealed partial class SoundUnit
             for (int i = 0; i < previousAccumulator.Length; i++) previousAccumulator[i] = ReadInt(state, ref offset);
             _opllSample = ReadInt(state, ref offset);
             _opllCycles = (int)(unchecked((uint)ReadInt(state, ref offset)) % 18);
-            _fmOutputEnabled = ReadInt(state, ref offset);
+            _fmOutputEnabled = ReadInt(state, ref offset) & 1;
             _opllSum = 0;
             for (int i = 0; i < _opllCycles * 2; i++)
                 _opllSum = unchecked(_opllSum + previousAccumulator[i]);

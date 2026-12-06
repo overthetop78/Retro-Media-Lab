@@ -87,7 +87,6 @@ internal sealed partial class SoundUnit
         _fmBuffer = new int[1080 * 2 * 24];
         _fmCreated = true;
         _ym2612?.Reset(); _ym3438?.Reset(); _ym2413?.Reset();
-        _opll?.Reset(Ym2413.Cycle.Ym2413);
         ConfigureChannels();
     }
     public void Reset()

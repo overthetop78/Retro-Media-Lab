@@ -6,6 +6,29 @@ namespace RetroMediaLab.Chips.Tests.Yamaha.YM2413;
 public sealed partial class Ym2413Tests
 {
     [Fact]
+    public void ResetPreservesReferencePhaseLfoAndFeedbackButClearsEnvelopeAndKeys()
+    {
+        var chip = new Chip.Sample(); Configure(chip); chip.Update(new int[8192], 4096);
+        byte[] before = new byte[Chip.Sample.ContextSize]; chip.SaveContext(before);
+        chip.Reset();
+        byte[] after = new byte[before.Length]; chip.SaveContext(after);
+        Assert.Equal(before.AsSpan(1688, 16).ToArray(), after.AsSpan(1688, 16).ToArray());
+        Assert.Equal(0u, Field<uint>(StateOf(chip), "eg_timer"));
+        Assert.Equal(0u, Field<uint>(StateOf(chip), "eg_cnt"));
+        Assert.Equal(1u, Field<uint>(StateOf(chip), "noise_rng"));
+        for (int channel = 0; channel < 9; channel++)
+        for (int slot = 0; slot < 2; slot++)
+        {
+            int offset = channel * 184 + slot * 84;
+            Assert.Equal(before.AsSpan(offset + 16, 4).ToArray(), after.AsSpan(offset + 16, 4).ToArray());
+            Assert.Equal(before.AsSpan(offset + 28, 8).ToArray(), after.AsSpan(offset + 28, 8).ToArray());
+            object op = Operator(chip, channel, slot);
+            Assert.Equal((byte)0, Field<byte>(op, "state"));
+            Assert.Equal(127, Field<int>(op, "volume"));
+            Assert.Equal(0u, Field<uint>(op, "key"));
+        }
+    }
+    [Fact]
     public void ResetTraceAndInstancesAreIndependent()
     {
         var a=new Chip.Sample();var b=new Chip.Sample();var other=new Chip.Sample();Configure(a);Configure(b);Configure(other);

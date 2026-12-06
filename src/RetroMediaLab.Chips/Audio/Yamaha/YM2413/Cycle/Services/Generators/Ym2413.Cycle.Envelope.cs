@@ -1,246 +1,290 @@
-using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
-public sealed partial class Cycle
-{
-    private void OPLL_EnvelopeKSLTL(State chip)
+    public sealed partial class Cycle
     {
-        unchecked
+        private void OPLL_EnvelopeKSLTL(State chip)
         {
-            int ksl = default;
-            ksl = unchecked((int)((eg_ksltable[(int)(chip.c_ksl_freq)] - unchecked((uint)(((8 - unchecked((int)(chip.c_ksl_block))) << 3))))));
-            if ((ksl < 0)) {
-            ksl = 0;
+            unchecked
+            {
+                int ksl = default;
+                ksl = unchecked((int)((eg_ksltable[(int)(chip.c_ksl_freq)] - unchecked((uint)(((8 - unchecked((int)(chip.c_ksl_block))) << 3))))));
+                if ((ksl < 0))
+                {
+                    ksl = 0;
+                }
+                ksl <<= 1;
+                if ((chip.c_ksl != 0))
+                {
+                    ksl = (ksl >> (3 - unchecked((int)(chip.c_ksl))));
+                }
+                else
+                {
+                    ksl = 0;
+                }
+                chip.eg_ksltl = unchecked((ushort)((ksl + (unchecked((int)(chip.c_tl)) << 1))));
             }
-            ksl <<= 1;
-            if ((chip.c_ksl != 0)) {
-            ksl = (ksl >> (3 - unchecked((int)(chip.c_ksl))));
-            } else {
-            ksl = 0;
+        }
+        private void OPLL_EnvelopeOutput(State chip)
+        {
+            unchecked
+            {
+                int level = unchecked((int)(chip.eg_level[(int)(((chip.cycles + 17u) % 18u))]));
+                level += unchecked((int)(chip.eg_ksltl));
+                if ((chip.c_am != 0))
+                {
+                    level += unchecked((int)(chip.lfo_am_out));
+                }
+                if ((level >= 128))
+                {
+                    level = 127;
+                }
+                if (((unchecked((int)(chip.testmode)) & 1) != 0))
+                {
+                    level = 0;
+                }
+                chip.eg_out = unchecked((byte)(level));
             }
-            chip.eg_ksltl = unchecked((ushort)((ksl + (unchecked((int)(chip.c_tl)) << 1))));
+        }
+        private void OPLL_EnvelopeGenerate(State chip)
+        {
+            unchecked
+            {
+                byte timer_inc = default;
+                byte timer_bit = default;
+                byte timer_low = default;
+                byte rate = default;
+                byte state_rate = default;
+                byte ksr = default;
+                byte sum = default;
+                byte rate_hi = default;
+                byte rate_lo = default;
+                int level = default;
+                int next_level = default;
+                byte zero = default;
+                byte state = default;
+                byte next_state = default;
+                int step = default;
+                int sl = default;
+                uint mcsel = (((chip.cycles + 1u) / 3u) & 1u);
+                if (((unchecked((int)(chip.eg_counter_state)) & 3) != 3))
+                {
+                    timer_inc = 0;
+                }
+                else if ((chip.cycles == 0u))
+                {
+                    timer_inc = 1;
+                }
+                else
+                {
+                    timer_inc = chip.eg_timer_carry;
+                }
+                timer_low = unchecked((byte)((chip.eg_timer & 3u)));
+                timer_bit = unchecked((byte)((chip.eg_timer & 1u)));
+                timer_bit += timer_inc;
+                chip.eg_timer_carry = unchecked((byte)((unchecked((int)(timer_bit)) >> 1)));
+                chip.eg_timer = (unchecked((uint)(((unchecked((int)(timer_bit)) & 1) << 17))) | (chip.eg_timer >> 1));
+                if (((unchecked((int)(chip.testmode)) & 8) != 0))
+                {
+                    chip.eg_timer &= 196607u;
+                    chip.eg_timer |= unchecked((uint)(((unchecked((int)(chip.write_data)) << (16 - 2)) & 65536)));
+                }
+                if (((!(chip.eg_timer_shift_stop != 0)) && (((chip.eg_timer >> 16) & 1u) != 0)))
+                {
+                    chip.eg_timer_shift = unchecked((byte)(chip.cycles));
+                }
+                if (((chip.cycles == 0u) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) == 1)))
+                {
+                    chip.eg_timer_low_lock = timer_low;
+                    chip.eg_timer_shift_lock = chip.eg_timer_shift;
+                    if ((unchecked((int)(chip.eg_timer_shift_lock)) > 13)) chip.eg_timer_shift_lock = 0;
+                    chip.eg_timer_shift = 0;
+                }
+                chip.eg_timer_shift_stop |= unchecked((byte)(((chip.eg_timer >> 16) & 1u)));
+                if ((chip.cycles == 0u))
+                {
+                    chip.eg_timer_shift_stop = 0;
+                }
+                chip.eg_counter_state_prev = chip.eg_counter_state;
+                if ((chip.cycles == 17u))
+                {
+                    chip.eg_counter_state++;
+                }
+                level = unchecked((int)(chip.eg_level[(int)(((chip.cycles + 16u) % 18u))]));
+                next_level = level;
+                zero = ((level == 0) ? (byte)1 : (byte)0);
+                chip.eg_silent = ((level == 127) ? (byte)1 : (byte)0);
+                if ((((unchecked((int)(chip.eg_state[(int)(((chip.cycles + 16u) % 18u))])) != 0) && ((unchecked((int)(chip.eg_off)) & 2) != 0)) && (!((chip.eg_dokon & 2u) != 0))))
+                {
+                    next_level = 127;
+                }
+                if (((chip.eg_maxrate != 0) && ((chip.eg_dokon & 2u) != 0)))
+                {
+                    next_level = 0;
+                }
+                state = chip.eg_state[(int)(((chip.cycles + 16u) % 18u))];
+                next_state = 0;
+                step = 0;
+                sl = unchecked((int)(chip.eg_sl));
+                switch (state)
+                {
+                    case 0:
+                        if ((((!(chip.eg_maxrate != 0)) && ((unchecked((int)(chip.eg_kon)) & 2) != 0)) && (!(zero != 0))))
+                        {
+                            int shift = ((unchecked((int)(chip.eg_rate_hi)) < 12) ? unchecked((int)(chip.eg_inc_lo)) : ((unchecked((int)(chip.eg_rate_hi)) - 11) + unchecked((int)(chip.eg_inc_hi))));
+                            if ((shift > 0))
+                            {
+                                step = ((~level) >> (5 - shift));
+                            }
+                        }
+                        if ((zero != 0))
+                        {
+                            next_state = 1;
+                        }
+                        else
+                        {
+                            next_state = 0;
+                        }
+                        break;
+                    case 1:
+                        if ((((!((unchecked((int)(chip.eg_off)) & 2) != 0)) && (!((chip.eg_dokon & 2u) != 0))) && ((level >> 3) != sl)))
+                        {
+                            byte i0 = (((unchecked((int)(chip.eg_rate_hi)) == 15) || ((unchecked((int)(chip.eg_rate_hi)) == 14) && (chip.eg_inc_hi != 0))) ? (byte)1 : (byte)0);
+                            byte i1 = ((((((((unchecked((int)(chip.eg_rate_hi)) == 14) && (!(chip.eg_inc_hi != 0))) || ((unchecked((int)(chip.eg_rate_hi)) == 13) && (chip.eg_inc_hi != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 13) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (chip.eg_inc_hi != 0)) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) || ((chip.eg_inc_lo != 0) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) ? (byte)1 : (byte)0);
+                            step = ((unchecked((int)(i0)) << 1) | unchecked((int)(i1)));
+                        }
+                        if (((level >> 3) == sl))
+                        {
+                            next_state = 2;
+                        }
+                        else
+                        {
+                            next_state = 1;
+                        }
+                        break;
+                    case 2:
+                    case 3:
+                        if (((!((unchecked((int)(chip.eg_off)) & 2) != 0)) && (!((chip.eg_dokon & 2u) != 0))))
+                        {
+                            byte i0 = (((unchecked((int)(chip.eg_rate_hi)) == 15) || ((unchecked((int)(chip.eg_rate_hi)) == 14) && (chip.eg_inc_hi != 0))) ? (byte)1 : (byte)0);
+                            byte i1 = ((((((((unchecked((int)(chip.eg_rate_hi)) == 14) && (!(chip.eg_inc_hi != 0))) || ((unchecked((int)(chip.eg_rate_hi)) == 13) && (chip.eg_inc_hi != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 13) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (chip.eg_inc_hi != 0)) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) || ((chip.eg_inc_lo != 0) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) ? (byte)1 : (byte)0);
+                            step = ((unchecked((int)(i0)) << 1) | unchecked((int)(i1)));
+                        }
+                        next_state = state;
+                        break;
+                }
+                if ((!((unchecked((int)(chip.eg_kon)) & 2) != 0)))
+                {
+                    next_state = 3;
+                }
+                if (((chip.eg_dokon & 2u) != 0))
+                {
+                    next_state = 0;
+                }
+                chip.eg_level[(int)(((chip.cycles + 16u) % 18u))] = unchecked((byte)((next_level + step)));
+                chip.eg_state[(int)(((chip.cycles + 16u) % 18u))] = next_state;
+                rate_hi = unchecked((byte)((unchecked((int)(chip.eg_rate)) >> 2)));
+                rate_lo = unchecked((byte)((unchecked((int)(chip.eg_rate)) & 3)));
+                chip.eg_inc_hi = unchecked((byte)(eg_stephi[(int)(rate_lo) * 4 + (int)(chip.eg_timer_low_lock)]));
+                sum = unchecked((byte)(((unchecked((int)(chip.eg_timer_shift_lock)) + unchecked((int)(rate_hi))) & 15)));
+                chip.eg_inc_lo = 0;
+                if (((unchecked((int)(rate_hi)) < 12) && (!(chip.eg_zerorate != 0))))
+                {
+                    switch (sum)
+                    {
+                        case 12:
+                            chip.eg_inc_lo = 1;
+                            break;
+                        case 13:
+                            chip.eg_inc_lo = unchecked((byte)(((unchecked((int)(rate_lo)) >> 1) & 1)));
+                            break;
+                        case 14:
+                            chip.eg_inc_lo = unchecked((byte)((unchecked((int)(rate_lo)) & 1)));
+                            break;
+                    }
+                }
+                chip.eg_maxrate = ((unchecked((int)(rate_hi)) == 15) ? (byte)1 : (byte)0);
+                chip.eg_rate_hi = rate_hi;
+                chip.eg_kon <<= 1;
+                chip.eg_kon |= chip.kon[(int)(ch_offset[(int)(chip.cycles)])];
+                chip.eg_off <<= 1;
+                chip.eg_off |= (((unchecked((int)(chip.eg_level[(int)(chip.cycles)])) >> 2) == 31) ? (byte)1 : (byte)0);
+                switch (chip.rm_select)
+                {
+                    case 0:
+                    case 3:
+                        chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 4) & 1)));
+                        break;
+                    case 4:
+                        chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 3) & 1)));
+                        break;
+                    case 2:
+                        chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 2) & 1)));
+                        break;
+                    case 5:
+                        chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 1) & 1)));
+                        break;
+                    case 1:
+                        chip.eg_kon |= unchecked((byte)((unchecked((int)(chip.rhythm)) & 1)));
+                        break;
+                }
+                rate = 0;
+                chip.eg_dokon <<= 1;
+                state_rate = chip.eg_state[(int)(chip.cycles)];
+                if ((((unchecked((int)(state_rate)) == 3) && ((unchecked((int)(chip.eg_kon)) & 1) != 0)) && ((unchecked((int)(chip.eg_off)) & 1) != 0)))
+                {
+                    state_rate = 0;
+                    chip.eg_dokon |= 1u;
+                }
+                switch (state_rate)
+                {
+                    case 0:
+                        rate = chip.c_adrr[0];
+                        break;
+                    case 1:
+                        rate = chip.c_adrr[1];
+                        break;
+                    case 2:
+                        if ((!(chip.c_et != 0)))
+                        {
+                            rate = chip.c_adrr[2];
+                        }
+                        break;
+                    case 3:
+                        if ((chip.son[(int)(ch_offset[(int)(chip.cycles)])] != 0))
+                        {
+                            rate = 5;
+                        }
+                        else
+                        {
+                            rate = chip.c_adrr[2];
+                        }
+                        break;
+                }
+                if (((((!((unchecked((int)(chip.eg_kon)) & 1) != 0)) && (!(mcsel != 0))) && (chip.rm_select != 2u)) && (chip.rm_select != 1u)))
+                {
+                    rate = 0;
+                }
+                if (((((unchecked((int)(chip.eg_kon)) & 1) != 0) && (unchecked((int)(chip.eg_state[(int)(chip.cycles)])) == 3)) && (!((unchecked((int)(chip.eg_off)) & 1) != 0))))
+                {
+                    rate = 12;
+                }
+                if (((((!((unchecked((int)(chip.eg_kon)) & 1) != 0)) && (!(chip.son[(int)(ch_offset[(int)(chip.cycles)])] != 0))) && (mcsel == 1u)) && (!(chip.c_et != 0))))
+                {
+                    rate = 7;
+                }
+                chip.eg_zerorate = ((unchecked((int)(rate)) == 0) ? (byte)1 : (byte)0);
+                ksr = chip.c_ksr_freq;
+                if ((!(chip.c_ksr != 0))) ksr >>= 2;
+                chip.eg_rate = unchecked((byte)(((unchecked((int)(rate)) << 2) + unchecked((int)(ksr)))));
+                if (((unchecked((int)(chip.eg_rate)) & 64) != 0))
+                {
+                    chip.eg_rate = unchecked((byte)((60 | (unchecked((int)(ksr)) & 3))));
+                }
+                chip.eg_sl = unchecked((ushort)(chip.c_sl));
+            }
         }
     }
-    private void OPLL_EnvelopeOutput(State chip)
-    {
-        unchecked
-        {
-            int level = unchecked((int)(chip.eg_level[(int)(((chip.cycles + unchecked((uint)(17))) % unchecked((uint)(18))))]));
-            level += unchecked((int)(chip.eg_ksltl));
-            if ((chip.c_am != 0)) {
-            level += unchecked((int)(chip.lfo_am_out));
-            }
-            if ((level >= 128)) {
-            level = 127;
-            }
-            if (((unchecked((int)(chip.testmode)) & 1) != 0)) {
-            level = 0;
-            }
-            chip.eg_out = unchecked((byte)(level));
-        }
-    }
-    private void OPLL_EnvelopeGenerate(State chip)
-    {
-        unchecked
-        {
-            byte timer_inc = default;
-            byte timer_bit = default;
-            byte timer_low = default;
-            byte rate = default;
-            byte state_rate = default;
-            byte ksr = default;
-            byte sum = default;
-            byte rate_hi = default;
-            byte rate_lo = default;
-            int level = default;
-            int next_level = default;
-            byte zero = default;
-            byte state = default;
-            byte next_state = default;
-            int step = default;
-            int sl = default;
-            uint mcsel = (((chip.cycles + unchecked((uint)(1))) / unchecked((uint)(3))) & unchecked((uint)(1)));
-            if (((unchecked((int)(chip.eg_counter_state)) & 3) != 3)) {
-            timer_inc = unchecked((byte)(0));
-            } else if ((chip.cycles == unchecked((uint)(0)))) {
-            timer_inc = unchecked((byte)(1));
-            } else {
-            timer_inc = chip.eg_timer_carry;
-            }
-            timer_low = unchecked((byte)((chip.eg_timer & unchecked((uint)(3)))));
-            timer_bit = unchecked((byte)((chip.eg_timer & unchecked((uint)(1)))));
-            timer_bit += timer_inc;
-            chip.eg_timer_carry = unchecked((byte)((unchecked((int)(timer_bit)) >> 1)));
-            chip.eg_timer = (unchecked((uint)(((unchecked((int)(timer_bit)) & 1) << 17))) | (chip.eg_timer >> 1));
-            if (((unchecked((int)(chip.testmode)) & 8) != 0)) {
-            chip.eg_timer &= unchecked((uint)(196607));
-            chip.eg_timer |= unchecked((uint)(((unchecked((int)(chip.write_data)) << (16 - 2)) & 65536)));
-            }
-            if (((!(chip.eg_timer_shift_stop != 0)) && (((chip.eg_timer >> 16) & unchecked((uint)(1))) != 0))) {
-            chip.eg_timer_shift = unchecked((byte)(chip.cycles));
-            }
-            if (((chip.cycles == unchecked((uint)(0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) == 1))) {
-            chip.eg_timer_low_lock = timer_low;
-            chip.eg_timer_shift_lock = chip.eg_timer_shift;
-            if ((unchecked((int)(chip.eg_timer_shift_lock)) > 13)) chip.eg_timer_shift_lock = unchecked((byte)(0));
-            chip.eg_timer_shift = unchecked((byte)(0));
-            }
-            chip.eg_timer_shift_stop |= unchecked((byte)(((chip.eg_timer >> 16) & unchecked((uint)(1)))));
-            if ((chip.cycles == unchecked((uint)(0)))) {
-            chip.eg_timer_shift_stop = unchecked((byte)(0));
-            }
-            chip.eg_counter_state_prev = chip.eg_counter_state;
-            if ((chip.cycles == unchecked((uint)(17)))) {
-            chip.eg_counter_state++;
-            }
-            level = unchecked((int)(chip.eg_level[(int)(((chip.cycles + unchecked((uint)(16))) % unchecked((uint)(18))))]));
-            next_level = level;
-            zero = ((level == 0) ? (byte)1 : (byte)0);
-            chip.eg_silent = ((level == 127) ? (byte)1 : (byte)0);
-            if ((((unchecked((int)(chip.eg_state[(int)(((chip.cycles + unchecked((uint)(16))) % unchecked((uint)(18))))])) != 0) && ((unchecked((int)(chip.eg_off)) & 2) != 0)) && (!((chip.eg_dokon & unchecked((uint)(2))) != 0)))) {
-            next_level = 127;
-            }
-            if (((chip.eg_maxrate != 0) && ((chip.eg_dokon & unchecked((uint)(2))) != 0))) {
-            next_level = 0;
-            }
-            state = chip.eg_state[(int)(((chip.cycles + unchecked((uint)(16))) % unchecked((uint)(18))))];
-            next_state = unchecked((byte)(0));
-            step = 0;
-            sl = unchecked((int)(chip.eg_sl));
-            switch (state) {
-            case 0:
-            if ((((!(chip.eg_maxrate != 0)) && ((unchecked((int)(chip.eg_kon)) & 2) != 0)) && (!(zero != 0)))) {
-            int shift = ((unchecked((int)(chip.eg_rate_hi)) < 12) ? unchecked((int)(chip.eg_inc_lo)) : ((unchecked((int)(chip.eg_rate_hi)) - 11) + unchecked((int)(chip.eg_inc_hi))));
-            if ((shift > 0)) {
-            step = ((~level) >> (5 - shift));
-            }
-            }
-            if ((zero != 0)) {
-            next_state = unchecked((byte)(1));
-            } else {
-            next_state = unchecked((byte)(0));
-            }
-            break;
-            case 1:
-            if ((((!((unchecked((int)(chip.eg_off)) & 2) != 0)) && (!((chip.eg_dokon & unchecked((uint)(2))) != 0))) && ((level >> 3) != sl))) {
-            byte i0 = (((unchecked((int)(chip.eg_rate_hi)) == 15) || ((unchecked((int)(chip.eg_rate_hi)) == 14) && (chip.eg_inc_hi != 0))) ? (byte)1 : (byte)0);
-            byte i1 = ((((((((unchecked((int)(chip.eg_rate_hi)) == 14) && (!(chip.eg_inc_hi != 0))) || ((unchecked((int)(chip.eg_rate_hi)) == 13) && (chip.eg_inc_hi != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 13) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (chip.eg_inc_hi != 0)) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) || ((chip.eg_inc_lo != 0) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) ? (byte)1 : (byte)0);
-            step = ((unchecked((int)(i0)) << 1) | unchecked((int)(i1)));
-            }
-            if (((level >> 3) == sl)) {
-            next_state = unchecked((byte)(2));
-            } else {
-            next_state = unchecked((byte)(1));
-            }
-            break;
-            case 2:
-            case 3:
-            if (((!((unchecked((int)(chip.eg_off)) & 2) != 0)) && (!((chip.eg_dokon & unchecked((uint)(2))) != 0)))) {
-            byte i0 = (((unchecked((int)(chip.eg_rate_hi)) == 15) || ((unchecked((int)(chip.eg_rate_hi)) == 14) && (chip.eg_inc_hi != 0))) ? (byte)1 : (byte)0);
-            byte i1 = ((((((((unchecked((int)(chip.eg_rate_hi)) == 14) && (!(chip.eg_inc_hi != 0))) || ((unchecked((int)(chip.eg_rate_hi)) == 13) && (chip.eg_inc_hi != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 13) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (chip.eg_inc_hi != 0)) && ((unchecked((int)(chip.eg_counter_state_prev)) & 1) != 0))) || (((unchecked((int)(chip.eg_rate_hi)) == 12) && (!(chip.eg_inc_hi != 0))) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) || ((chip.eg_inc_lo != 0) && ((unchecked((int)(chip.eg_counter_state_prev)) & 3) == 3))) ? (byte)1 : (byte)0);
-            step = ((unchecked((int)(i0)) << 1) | unchecked((int)(i1)));
-            }
-            next_state = state;
-            break;
-            }
-            if ((!((unchecked((int)(chip.eg_kon)) & 2) != 0))) {
-            next_state = unchecked((byte)(3));
-            }
-            if (((chip.eg_dokon & unchecked((uint)(2))) != 0)) {
-            next_state = unchecked((byte)(0));
-            }
-            chip.eg_level[(int)(((chip.cycles + unchecked((uint)(16))) % unchecked((uint)(18))))] = unchecked((byte)((next_level + step)));
-            chip.eg_state[(int)(((chip.cycles + unchecked((uint)(16))) % unchecked((uint)(18))))] = next_state;
-            rate_hi = unchecked((byte)((unchecked((int)(chip.eg_rate)) >> 2)));
-            rate_lo = unchecked((byte)((unchecked((int)(chip.eg_rate)) & 3)));
-            chip.eg_inc_hi = unchecked((byte)(eg_stephi[(int)(rate_lo) * 4 + (int)(chip.eg_timer_low_lock)]));
-            sum = unchecked((byte)(((unchecked((int)(chip.eg_timer_shift_lock)) + unchecked((int)(rate_hi))) & 15)));
-            chip.eg_inc_lo = unchecked((byte)(0));
-            if (((unchecked((int)(rate_hi)) < 12) && (!(chip.eg_zerorate != 0)))) {
-            switch (sum) {
-            case 12:
-            chip.eg_inc_lo = unchecked((byte)(1));
-            break;
-            case 13:
-            chip.eg_inc_lo = unchecked((byte)(((unchecked((int)(rate_lo)) >> 1) & 1)));
-            break;
-            case 14:
-            chip.eg_inc_lo = unchecked((byte)((unchecked((int)(rate_lo)) & 1)));
-            break;
-            }
-            }
-            chip.eg_maxrate = ((unchecked((int)(rate_hi)) == 15) ? (byte)1 : (byte)0);
-            chip.eg_rate_hi = rate_hi;
-            chip.eg_kon <<= 1;
-            chip.eg_kon |= chip.kon[(int)(ch_offset[(int)(chip.cycles)])];
-            chip.eg_off <<= 1;
-            chip.eg_off |= (((unchecked((int)(chip.eg_level[(int)(chip.cycles)])) >> 2) == 31) ? (byte)1 : (byte)0);
-            switch (chip.rm_select) {
-            case 0:
-            case 3:
-            chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 4) & 1)));
-            break;
-            case 4:
-            chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 3) & 1)));
-            break;
-            case 2:
-            chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 2) & 1)));
-            break;
-            case 5:
-            chip.eg_kon |= unchecked((byte)(((unchecked((int)(chip.rhythm)) >> 1) & 1)));
-            break;
-            case 1:
-            chip.eg_kon |= unchecked((byte)((unchecked((int)(chip.rhythm)) & 1)));
-            break;
-            }
-            rate = unchecked((byte)(0));
-            chip.eg_dokon <<= 1;
-            state_rate = chip.eg_state[(int)(chip.cycles)];
-            if ((((unchecked((int)(state_rate)) == 3) && ((unchecked((int)(chip.eg_kon)) & 1) != 0)) && ((unchecked((int)(chip.eg_off)) & 1) != 0))) {
-            state_rate = unchecked((byte)(0));
-            chip.eg_dokon |= unchecked((uint)(1));
-            }
-            switch (state_rate) {
-            case 0:
-            rate = chip.c_adrr[(int)(0)];
-            break;
-            case 1:
-            rate = chip.c_adrr[(int)(1)];
-            break;
-            case 2:
-            if ((!(chip.c_et != 0))) {
-            rate = chip.c_adrr[(int)(2)];
-            }
-            break;
-            case 3:
-            if ((chip.son[(int)(ch_offset[(int)(chip.cycles)])] != 0)) {
-            rate = unchecked((byte)(5));
-            } else {
-            rate = chip.c_adrr[(int)(2)];
-            }
-            break;
-            }
-            if (((((!((unchecked((int)(chip.eg_kon)) & 1) != 0)) && (!(mcsel != 0))) && (chip.rm_select != unchecked((uint)(2)))) && (chip.rm_select != unchecked((uint)(1))))) {
-            rate = unchecked((byte)(0));
-            }
-            if (((((unchecked((int)(chip.eg_kon)) & 1) != 0) && (unchecked((int)(chip.eg_state[(int)(chip.cycles)])) == 3)) && (!((unchecked((int)(chip.eg_off)) & 1) != 0)))) {
-            rate = unchecked((byte)(12));
-            }
-            if (((((!((unchecked((int)(chip.eg_kon)) & 1) != 0)) && (!(chip.son[(int)(ch_offset[(int)(chip.cycles)])] != 0))) && (mcsel == unchecked((uint)(1)))) && (!(chip.c_et != 0)))) {
-            rate = unchecked((byte)(7));
-            }
-            chip.eg_zerorate = ((unchecked((int)(rate)) == 0) ? (byte)1 : (byte)0);
-            ksr = chip.c_ksr_freq;
-            if ((!(chip.c_ksr != 0))) ksr >>= 2;
-            chip.eg_rate = unchecked((byte)(((unchecked((int)(rate)) << 2) + unchecked((int)(ksr)))));
-            if (((unchecked((int)(chip.eg_rate)) & 64) != 0)) {
-            chip.eg_rate = unchecked((byte)((60 | (unchecked((int)(ksr)) & 3))));
-            }
-            chip.eg_sl = unchecked((ushort)(chip.c_sl));
-        }
-    }
-}
 }

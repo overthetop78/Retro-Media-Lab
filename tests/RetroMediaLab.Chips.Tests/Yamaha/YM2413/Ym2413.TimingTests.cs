@@ -10,11 +10,18 @@ public sealed partial class Ym2413Tests
     {
         var chip=new Chip.Sample();Configure(chip);
         object state=typeof(Chip.Sample).GetField("ym2413",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(chip)!;
-        var frequencies=(uint[])typeof(Chip.Sample).GetField("fn_tab",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-        for(int i=0;i<1024;i++)Assert.Equal((uint)i<<12,frequencies[i]);
         var channels=(Array)state.GetType().GetField("P_CH")!.GetValue(state)!;
         Assert.Equal(9,channels.Length);
         foreach(object channel in channels)Assert.Equal(2,((Array)channel.GetType().GetField("SLOT")!.GetValue(channel)!).Length);
+        object firstChannel = channels.GetValue(0)!;
+        for (uint block = 0; block < 8; block++)
+        for (uint fnum = 0; fnum < 512; fnum++)
+        {
+            Register(chip, 0x10, fnum & 0xff);
+            Register(chip, 0x20, (block << 1) | (fnum >> 8));
+            uint expected = ((fnum << 1) << 12) >> (7 - (int)block);
+            Assert.Equal(expected, Field<uint>(firstChannel, "fc"));
+        }
         uint before=(uint)state.GetType().GetField("eg_cnt")!.GetValue(state)!;
         chip.Update(new int[2],1);
         Assert.Equal(before+1,(uint)state.GetType().GetField("eg_cnt")!.GetValue(state)!);

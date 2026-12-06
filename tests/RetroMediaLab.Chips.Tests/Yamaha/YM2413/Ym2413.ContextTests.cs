@@ -5,6 +5,32 @@ namespace RetroMediaLab.Chips.Tests.Yamaha.YM2413;
 
 public sealed partial class Ym2413Tests
 {
+    [Theory]
+    [InlineData(1672, 0xffffffffu)]
+    [InlineData(1676, 0xffffffffu)]
+    [InlineData(1680, 1u)]
+    [InlineData(1688, 0xffffffffu)]
+    [InlineData(1692, 0xffffffffu)]
+    [InlineData(1700, 0xffffffffu)]
+    [InlineData(1708, 0xffffffffu)]
+    [InlineData(1712, 0xffffffffu)]
+    [InlineData(168, 0xffffffffu)]
+    [InlineData(180, 0xffffffffu)]
+    [InlineData(0, 0xffffffffu)]
+    [InlineData(36, 0xffffffffu)]
+    [InlineData(48, 0xffffffffu)]
+    [InlineData(56, 0xffffffffu)]
+    [InlineData(60, 0xffffffffu)]
+    [InlineData(80, 2048u)]
+    public void InvalidIndicesAndTimingAreRejectedWithoutMutation(int offset, uint value)
+    {
+        var chip = new Chip.Sample(); Configure(chip); chip.Update(new int[64], 32);
+        byte[] before = new byte[Chip.Sample.ContextSize]; chip.SaveContext(before);
+        byte[] invalid = (byte[])before.Clone();
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalid.AsSpan(offset), value);
+        Assert.Throws<System.IO.InvalidDataException>(() => chip.LoadContext(invalid));
+        byte[] after = new byte[before.Length]; chip.SaveContext(after); Assert.Equal(before, after);
+    }
     [Fact]
     public void InvalidEnvelopeTimerIsRejectedBeforeMutation()
     {
@@ -15,18 +41,15 @@ public sealed partial class Ym2413Tests
         byte[] after=new byte[before.Length];chip.SaveContext(after);Assert.Equal(before,after);
     }
     [Fact]
-    public void SharedTablesAreCanonicalAndCannotBeChangedByAContext()
+    public void LegacyFrequencyValuesRemainCanonicalAndAreIgnoredOnLoad()
     {
         var first=new Chip.Sample();var second=new Chip.Sample();Configure(first);Configure(second);
-        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;
-        var frequency=(uint[])typeof(Chip.Sample).GetField("fn_tab",flags)!.GetValue(null)!;
         byte[] context=new byte[Chip.Sample.ContextSize];first.SaveContext(context);
         context.AsSpan(1868,4096).Fill(0xff);first.LoadContext(context);
-        Assert.Same(frequency,typeof(Chip.Sample).GetField("fn_tab",flags)!.GetValue(null));
-        for(int i=0;i<1024;i++)Assert.Equal((uint)i<<12,frequency[i]);
         int[] a=new int[256],b=new int[256];first.Update(a,128);second.Update(b,128);Assert.Equal(a,b);
         first.SaveContext(context);
-        Assert.Equal(0u,System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(context.AsSpan(1868)));
+        for (int i = 0; i < 1024; i++)
+            Assert.Equal((uint)i << 12, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(context.AsSpan(1868 + i * 4)));
     }
 }
 

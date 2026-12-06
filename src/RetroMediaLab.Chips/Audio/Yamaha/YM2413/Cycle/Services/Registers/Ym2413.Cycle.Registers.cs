@@ -1,113 +1,129 @@
-using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
 public sealed partial class Ym2413
 {
-public sealed partial class Cycle
-{
-
-    private void OPLL_DoModeWrite(State chip)
+    public sealed partial class Cycle
     {
-        unchecked
+
+        private void OPLL_DoModeWrite(State chip)
         {
-            byte slot = default;
-            if ((((unchecked((int)(chip.write_mode_address)) & 16) != 0) && (chip.write_d_en != 0))) {
-            slot = unchecked((byte)((unchecked((int)(chip.write_mode_address)) & 1)));
-            switch ((unchecked((int)(chip.write_mode_address)) & 15)) {
-            case 0:
-            case 1:
-            chip.patch.multi[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
-            chip.patch.ksr[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 1)));
-            chip.patch.et[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 5) & 1)));
-            chip.patch.vib[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 6) & 1)));
-            chip.patch.am[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 7) & 1)));
-            break;
-            case 2:
-            chip.patch.ksl[(int)(0)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 6) & 3)));
-            chip.patch.tl = unchecked((byte)((unchecked((int)(chip.write_data)) & 63)));
-            break;
-            case 3:
-            chip.patch.ksl[(int)(1)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 6) & 3)));
-            chip.patch.dc = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 1)));
-            chip.patch.dm = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 3) & 1)));
-            chip.patch.fb = unchecked((byte)((unchecked((int)(chip.write_data)) & 7)));
-            break;
-            case 4:
-            case 5:
-            chip.patch.dr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
-            chip.patch.ar[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 15)));
-            break;
-            case 6:
-            case 7:
-            chip.patch.rr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
-            chip.patch.sl[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 15)));
-            break;
-            case 14:
-            chip.rhythm = unchecked((byte)((unchecked((int)(chip.write_data)) & 63)));
-            if ((chip.chip_type == unchecked((uint)(1)))) {
-            chip.rhythm |= unchecked((byte)(32));
-            }
-            chip.rm_enable = unchecked((sbyte)(((unchecked((int)(chip.rm_enable)) & 127) | ((unchecked((int)(chip.rhythm)) << 2) & 128))));
-            break;
-            case 15:
-            chip.testmode = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
-            break;
-            }
+            unchecked
+            {
+                byte slot = default;
+                if ((((unchecked((int)(chip.write_mode_address)) & 16) != 0) && (chip.write_d_en != 0)))
+                {
+                    slot = unchecked((byte)((unchecked((int)(chip.write_mode_address)) & 1)));
+                    switch ((unchecked((int)(chip.write_mode_address)) & 15))
+                    {
+                        case 0:
+                        case 1:
+                            chip.patch.multi[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
+                            chip.patch.ksr[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 1)));
+                            chip.patch.et[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 5) & 1)));
+                            chip.patch.vib[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 6) & 1)));
+                            chip.patch.am[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 7) & 1)));
+                            break;
+                        case 2:
+                            chip.patch.ksl[0] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 6) & 3)));
+                            chip.patch.tl = unchecked((byte)((unchecked((int)(chip.write_data)) & 63)));
+                            break;
+                        case 3:
+                            chip.patch.ksl[1] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 6) & 3)));
+                            chip.patch.dc = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 1)));
+                            chip.patch.dm = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 3) & 1)));
+                            chip.patch.fb = unchecked((byte)((unchecked((int)(chip.write_data)) & 7)));
+                            break;
+                        case 4:
+                        case 5:
+                            chip.patch.dr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
+                            chip.patch.ar[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 15)));
+                            break;
+                        case 6:
+                        case 7:
+                            chip.patch.rr[(int)(slot)] = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
+                            chip.patch.sl[(int)(slot)] = unchecked((byte)(((unchecked((int)(chip.write_data)) >> 4) & 15)));
+                            break;
+                        case 14:
+                            chip.rhythm = unchecked((byte)((unchecked((int)(chip.write_data)) & 63)));
+                            if ((chip.chip_type == 1u))
+                            {
+                                chip.rhythm |= 32;
+                            }
+                            chip.rm_enable = unchecked((sbyte)(((unchecked((int)(chip.rm_enable)) & 127) | ((unchecked((int)(chip.rhythm)) << 2) & 128))));
+                            break;
+                        case 15:
+                            chip.testmode = unchecked((byte)((unchecked((int)(chip.write_data)) & 15)));
+                            break;
+                    }
+                }
             }
         }
-    }
-    private void OPLL_DoRegWrite(State chip)
-    {
-        unchecked
+        private void OPLL_DoRegWrite(State chip)
         {
-            uint channel = default;
-            if ((chip.write_a_en != 0)) {
-            if (((unchecked((int)(chip.write_data)) & 192) == 0)) {
-            chip.write_fm_address = unchecked((byte)(1));
-            chip.address = chip.write_data;
-            } else {
-            chip.write_fm_address = unchecked((byte)(0));
-            }
-            }
-            if (((chip.write_fm_address != 0) && (chip.write_d_en != 0))) {
-            chip.data = chip.write_data;
-            }
-            if (((chip.write_fm_data != 0) && (!(chip.write_a_en != 0)))) {
-            if (((unchecked((uint)((unchecked((int)(chip.address)) & 15))) == chip.cycles) && (chip.cycles < unchecked((uint)(16))))) {
-            channel = (chip.cycles % unchecked((uint)(9)));
-            switch ((unchecked((int)(chip.address)) & 240)) {
-            case 16:
-            chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.fnum[(int)(channel)])) & 256) | unchecked((int)(chip.data)))));
-            break;
-            case 32:
-            chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.fnum[(int)(channel)])) & 255) | ((unchecked((int)(chip.data)) & 1) << 8))));
-            chip.block[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 1) & 7)));
-            chip.kon[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 1)));
-            chip.son[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 5) & 1)));
-            break;
-            case 48:
-            chip.vol[(int)(channel)] = unchecked((byte)((unchecked((int)(chip.data)) & 15)));
-            chip.inst[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 15)));
-            break;
-            }
-            }
-            }
-            if ((chip.write_a_en != 0)) {
-            chip.write_fm_data = unchecked((byte)(0));
-            }
-            if (((chip.write_fm_address != 0) && (chip.write_d_en != 0))) {
-            chip.write_fm_data = unchecked((byte)(1));
-            }
-            if ((chip.write_a_en != 0)) {
-            if (((unchecked((int)(chip.write_data)) & 240) == 0)) {
-            chip.write_mode_address = unchecked((byte)((16 | (unchecked((int)(chip.write_data)) & 15))));
-            } else {
-            chip.write_mode_address = unchecked((byte)(0));
-            }
+            unchecked
+            {
+                uint channel = default;
+                if ((chip.write_a_en != 0))
+                {
+                    if (((unchecked((int)(chip.write_data)) & 192) == 0))
+                    {
+                        chip.write_fm_address = 1;
+                        chip.address = chip.write_data;
+                    }
+                    else
+                    {
+                        chip.write_fm_address = 0;
+                    }
+                }
+                if (((chip.write_fm_address != 0) && (chip.write_d_en != 0)))
+                {
+                    chip.data = chip.write_data;
+                }
+                if (((chip.write_fm_data != 0) && (!(chip.write_a_en != 0))))
+                {
+                    if (((unchecked((uint)((unchecked((int)(chip.address)) & 15))) == chip.cycles) && (chip.cycles < 16u)))
+                    {
+                        channel = (chip.cycles % 9u);
+                        switch ((unchecked((int)(chip.address)) & 240))
+                        {
+                            case 16:
+                                chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.fnum[(int)(channel)])) & 256) | unchecked((int)(chip.data)))));
+                                break;
+                            case 32:
+                                chip.fnum[(int)(channel)] = unchecked((ushort)(((unchecked((int)(chip.fnum[(int)(channel)])) & 255) | ((unchecked((int)(chip.data)) & 1) << 8))));
+                                chip.block[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 1) & 7)));
+                                chip.kon[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 1)));
+                                chip.son[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 5) & 1)));
+                                break;
+                            case 48:
+                                chip.vol[(int)(channel)] = unchecked((byte)((unchecked((int)(chip.data)) & 15)));
+                                chip.inst[(int)(channel)] = unchecked((byte)(((unchecked((int)(chip.data)) >> 4) & 15)));
+                                break;
+                        }
+                    }
+                }
+                if ((chip.write_a_en != 0))
+                {
+                    chip.write_fm_data = 0;
+                }
+                if (((chip.write_fm_address != 0) && (chip.write_d_en != 0)))
+                {
+                    chip.write_fm_data = 1;
+                }
+                if ((chip.write_a_en != 0))
+                {
+                    if (((unchecked((int)(chip.write_data)) & 240) == 0))
+                    {
+                        chip.write_mode_address = unchecked((byte)((16 | (unchecked((int)(chip.write_data)) & 15))));
+                    }
+                    else
+                    {
+                        chip.write_mode_address = 0;
+                    }
+                }
             }
         }
-    }
 
-}
+    }
 }

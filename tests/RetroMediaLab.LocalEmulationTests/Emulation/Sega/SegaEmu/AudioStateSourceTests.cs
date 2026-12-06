@@ -120,6 +120,12 @@ public sealed class AudioStateSourceTests
             byte[] muted=new byte[board.StateSize];board.SaveState(muted);
             sound.WriteFm(0,2,1);Assert.Equal(0xf9u,sound.ReadFm(0,2));
             Assert.Equal(muted.Length,board.LoadState(muted));Assert.Equal(0xf8u,sound.ReadFm(0,2));
+            sound.WriteFm(0,2,1);
+            sound.ResetFm(0);
+            Assert.Equal(0xf9u,sound.ReadFm(0,2));
+            sound.WriteFm(0,2,0);
+            sound.ResetFm(0);
+            Assert.Equal(0xf8u,sound.ReadFm(0,2));
             if(cycle)
             {
                 sound.ResetFm(0);
@@ -129,6 +135,8 @@ public sealed class AudioStateSourceTests
         }
         finally {board?.Dispose();}
     }
+
+
 
     private delegate void Ym2413CycleUpdate(Span<int> output,int count);
     [Fact]
@@ -155,6 +163,16 @@ public sealed class AudioStateSourceTests
                 int[] expected=new int[72];update(expected,36);
                 sound.LoadContext(legacy);int[] actual=new int[72];update(actual,36);Assert.Equal(expected,actual);
                 sound.LoadContext(saved);Assert.Equal(phase,(int)typeof(SoundUnit).GetField("_opllCycles",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(sound)!);
+            }
+            foreach (int latch in new[] { 0, 1, 2, 3, -1 })
+            {
+                byte[] saved = new byte[sound.ContextSize]; sound.SaveContext(saved);
+                const int latchOffset = accumulator + 38 * sizeof(int);
+                BinaryPrimitives.WriteInt32LittleEndian(saved.AsSpan(latchOffset), latch);
+                sound.LoadContext(saved);
+                Assert.Equal((uint)(0xf8 | (latch & 1)), sound.ReadFm(0, 2));
+                sound.SaveContext(saved);
+                Assert.Equal(latch & 1, BinaryPrimitives.ReadInt32LittleEndian(saved.AsSpan(latchOffset)));
             }
         }
         finally {board?.Dispose();}

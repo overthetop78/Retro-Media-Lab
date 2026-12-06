@@ -312,3 +312,182 @@ Les 240 passages (24 configurations × deux versions × cinq passages) sont réu
 Réserve Release Phantasy Star Sample natif : avant 1 872–1 998 FPS, après 1 236–2 059 FPS sur les cinq passages. Les fenêtres complètes ne durent que 49–81 ms après modification ; les médianes signalent une baisse observée mais ne suffisent pas à établir une causalité dans la puce. Aucun correctif CPU ou nouvelle optimisation n’est introduit pour compenser cette mesure.
 
 Nettoyage effectué : bloc temporaire retiré, contrôles permanents conservés, 38 fichiers de production et 12 fichiers de tests autonomes présents. Les journaux fonctionnels antérieurs attestent 38 contrôles fonctionnels et trois mesures réussis dans chaque build ; ils n’ont pas été relancés. `git diff --check` réussit. La réserve de performance reste ouverte ; les anciennes cases de clôture globale ne sont pas cochées artificiellement.
+
+## Suite — revue du commit 9e69bf151
+
+- [x] 1. Réinitialisation de l’activation FM.
+  - [x] Modifier le contrôle existant `Ym2413MachineOwnsEnableAndRestoresPartialFmState` dans `tests/RetroMediaLab.LocalEmulationTests/Emulation/Sega/SegaEmu/AudioStateSourceTests.cs` : vérifier ResetFm avec latch activé puis désactivé pour Sample et Cycle ; conserver le comportement historique établi dans le parent du commit.
+  - [x] Inscrire ici le résultat des deux cas ciblés et la comparaison avec le code historique ; ne modifier SoundUnit que si une différence est démontrée.
+- [x] 2. Validation des contextes Sample.
+  - [x] Modifier `Sample/Services/Ym2413.Sample.Context.cs` : valider avant mutation les indices et paramètres temporels effectivement utilisés par les générateurs ; conserver le format binaire.
+  - [x] Compléter `Ym2413.ContextTests.cs` avec les contextes invalides concernés et vérifier le rejet sans mutation.
+- [x] 3. Reset Sample.
+  - [x] Modifier `Ym2413.ResetTests.cs` pour contrôler après activité les champs remis à zéro et ceux conservés par la source originale, phases/LFO/feedback compris ; ne pas inventer une remise à zéro matérielle non établie.
+- [x] 4. Séparation des benchmarks.
+  - [x] Modifier `Ym2413.PerformanceTests.cs` : marquer les trois mesures avec une catégorie explicite pour les exclure des commandes fonctionnelles documentées ; conserver leur lancement ciblé.
+- [x] 5. Percussions.
+  - [x] Modifier `Ym2413.RhythmTests.cs` : distinguer chacune des cinq clés et vérifier leur effet propre, au-delà d’un PCM global non nul.
+- [x] 6. Nettoyage des expressions.
+  - [x] Modifier les seuls fichiers Sample/Cycle concernés pour simplifier les conversions réellement redondantes, sans modifier les promotions signées, débordements ou ordre des calculs ; comparer les contrôles concernés et les mesures avant/après.
+- [x] 7. Optimisations individuelles.
+  - [x] Modifier séparément `Ym2413.Sample.Envelope.cs`, puis `.Phase.cs` : essayer le parcours canal/opérateurs et mesurer chaque candidat avant conservation.
+  - [x] Modifier séparément `Ym2413.Sample.Audio.cs` : essayer deux scalaires à la place du tableau intermédiaire et mesurer avant conservation.
+  - [x] Modifier séparément `Ym2413.Cycle.Timing.cs` : essayer le compteur à remise à zéro puis examiner le coût de Clock/Span sans retirer les garanties de sécurité ; mesurer chaque candidat.
+  - [x] Modifier `SoundUnit.WriteFm` uniquement si l’absence d’effet temporel des écritures d’adresse Sample est confirmée ; mesurer le candidat isolé et conserver la synchronisation des données/activation.
+- [x] 8. Réserve Release.
+  - [x] Inscrire ici l’analyse ciblée du chemin Phantasy Star Sample natif, les différences identifiées et leur validation avant/après ; ne pas attribuer une fluctuation à un composant sans preuve.
+
+Point 1 : deux cas Debug réussis (Sample/Cycle), activation 0 et 1 conservée après ResetFm, comme dans le code parent. Journal `artifacts/ym2413-review-reset-latch.log`. Aucun changement de production.
+
+Point 3, référence examinée : https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/sound/ym2413.c, YM2413ResetChip. La source conserve elle aussi phases, LFO et historique du feedback ; elle remet à zéro le timer/enveloppe et le générateur de bruit. Une remise à zéro supplémentaire ne serait donc pas un rétablissement du portage. Sans confirmation matérielle indépendante, préserver ce comportement et le contrôler explicitement ; le défaut de clé de percussion corrigé précédemment reste corrigé.
+
+Validation des benchmarks : les trois mesures portent désormais `Category=Performance`. Commande fonctionnelle : `dotnet test ... --filter "FullyQualifiedName~Yamaha.YM2413&Category!=Performance"` ; commande des seules mesures : `--filter "FullyQualifiedName~Yamaha.YM2413&Category=Performance"`. La catégorie évite leur exécution dans la validation fonctionnelle ciblée ; une commande sans filtre les exécute encore, limitation explicitement conservée en attendant une séparation physique si demandée.
+
+### Complément concret au point 4 — exclusion par défaut
+- [x] Créer `tests/RetroMediaLab.Chips.Tests/functional.runsettings` avec `TestCaseFilter=Category!=Performance`, et raccorder RunSettingsFilePath dans le projet Chips.Tests. Une catégorie seule ne suffit pas à retirer les mesures du lancement fonctionnel par défaut. La ligne de commande `--filter Category=Performance` permet de demander explicitement les mesures.
+
+Invocation des mesures corrigée : VSTest combine le filtre runsettings au filtre de commande. Employer `-p:RunPerformanceTests=true --filter "FullyQualifiedName~Yamaha.YM2413&Category=Performance"` pour désactiver seulement le filtre fonctionnel par défaut. Le premier lancement contradictoire n’a exécuté aucune mesure ; il ne constitue pas une référence.
+
+Nettoyage 6 : conversions de constantes représentables uniquement, imports BinaryPrimitives inutilisés et mise en forme de YM2413Update ; conserver les unchecked et conversions sur les calculs dont le débordement/signage est significatif. Référence avant : `ym2413-review-baseline-{Debug,Release}.log`. Les trois benchmarks sont exclus par défaut avec RunPerformanceTests absent.
+
+### Contrôle inverse du nettoyage avant les candidats 7
+- [ ] Copier les seuls fichiers YM2413 modifiés par le nettoyage dans `artifacts/ym2413-review-cleanup-sources`, rétablir leur contenu de HEAD (sauf Context, correction fonctionnelle conservée), mesurer Debug, restaurer les fichiers dans finally puis mesurer le nettoyage Debug. Ne modifier aucun autre composant. Conserver les journaux ; supprimer les copies temporaires après décision.
+
+Nettoyage large retiré après deux paires Debug défavorables : Sample 590,619→657,349 puis 506,049→573,523 ns/unité ; Cycle 300,136→319,386 puis 302,567→329,718. Release 113,992→113,054 et 198,917→197,597. PCM de chaque fenêtre identique. Seuls le retrait des imports inutilisés et la condition rhythm équivalente explicitement citée par la revue sont conservés ; la réécriture de boucle et les substitutions globales de conversions sont retirées. Aucun correctif fonctionnel retiré.
+
+### Candidats individuels 7 — copies et validation
+- [x] Créer dans `artifacts/ym2413-review-cleanup-sources` les copies avant candidat des fichiers Envelope, Phase, Audio/Sample/Channel/Rhythm et Cycle/Timing ; appliquer chaque candidat séparément, mesurer uniquement le moteur concerné en Debug/Release, comparer les cinq empreintes existantes et restaurer uniquement le candidat en cas d’absence de bénéfice. Supprimer ces copies après les décisions, conserver les journaux.
+
+### Précisions utilisateur ajoutées pendant le candidat enveloppe
+- [x] Comparer IL et code JIT du nettoyage avant de conclure : ajouter un diagnostic temporaire conditionnel dans `Ym2413.PerformanceTests.cs`, conserver les dumps dans artifacts, retirer le diagnostic après comparaison. Stabiliser la chauffe du benchmark avant les décisions ; ne pas confondre Tier0/Tier1 et coût du moteur.
+- [x] Après les candidats et la réserve Release, modifier l’indentation des fichiers C# YM2413 uniquement, sans changement de logique ; comparer les empreintes IL et les contrôles fonctionnels finaux. Conserver les améliorations validées plutôt que revenir arbitrairement à la source Genesis Plus GX.
+
+IL comparé pour toutes les méthodes privées Sample/Cycle, variables locales comprises : **strictement identique entre la version originale et le nettoyage**, Debug et Release. Le ralentissement précédemment imputé au nettoyage n’est donc pas démontré. Les dumps natifs conservent les versions MinOpts/Tier0/Tier1 et leurs tailles ; les adresses de relocation sont neutralisées dans `artifacts/ym2413-review-il-jit-comparison.txt`. Le protocole court est sensible au tiering/PGO. Conserver le nettoyage équivalent plutôt que le retirer sur cette base.
+
+Pour isoler les candidats algorithmiques : mesurer cinq fenêtres de 1 048 576 unités avec le tiering désactivé **uniquement dans le processus de diagnostic**, en Debug/Release, mêmes commandes/PCM. Cela ne modifie aucun réglage d’émulation ou de l’application ; ne pas assimiler ces coûts intrinsèques aux FPS du jeu dans les paramètres normaux.
+
+Les étapes 2 et 3 ont 55 contrôles fonctionnels Debug réussis (38 contrôles antérieurs, 16 mutations invalides supplémentaires, un contrôle précis du reset). Les cinq cas percussion renforcés passent séparément. La séparation Performance est effective par runsettings par défaut, activable via RunPerformanceTests=true. Le nettoyage est conservé après preuve d’équivalence IL et MinOpts ; la première conclusion de régression de nettoyage est corrigée.
+
+Candidat enveloppe, protocole diagnostique fixe (médianes de cinq fenêtres, 1 048 576 échantillons, tiering désactivé dans le banc uniquement) :
+
+| Build | Avant ns/échantillon | Après | Écart de coût |
+|---|---:|---:|---:|
+| Debug | 627.779 | 561.148 | -10.61 % |
+| Release | 140.325 | 133.069 | -5.17 % |
+
+Enveloppe conservée à ce stade : coût inférieur dans les deux builds, cinq empreintes PCM identiques, aucune allocation mesurée. Les résultats du premier protocole court ne sont pas utilisés pour la décision.
+
+Candidat phase (même protocole fixe, enveloppe conservée dans les deux versions) :
+- Debug : 561.148 → 515.667 ns/échantillon (-8.10 %).
+- Release : 133.069 → 123.546 ns/échantillon (-7.16 %).
+Phase conservée, cinq empreintes PCM identiques.
+
+Le prochain candidat scalaires est comparé à phase.
+
+Candidat scalaires, comparé à phase :
+- Debug : 515.667 → 515.195 ns/échantillon (-0.09 %).
+- Release : 123.546 → 112.944 ns/échantillon (-8.58 %).
+Scalaires conservés ; PCM identique.
+
+Cycle compteur : Debug 314,222→313,488 ns/étape (−0,23 %), Release 63,639→63,436 (−0,32 %), cinq empreintes identiques. Gain trop faible pour être établi : candidat retiré. Le dump MinOpts contient une division ; cela ne suffit pas à démontrer un bénéfice global. Clock/Span : les deux sorties et le contrôle de longueur restent sûrs. Les accès/inlining sont visibles dans les dumps JIT ; aucune preuve d’un coût dominant justifiant une nouvelle API, aucun patch de sécurité ou pointeur non contrôlé ajouté.
+
+### Mesure ciblée WriteFm et réserve Phantasy Star
+- [x] Ajouter temporairement dans `AudioStateSourceTests.cs` un unique cas Phantasy Star Sample Release CPU natif x64 : mêmes ROM/état, chauffe JIT, cinq passages de vingt répétitions de la fenêtre historique de 100 images après 50 images fixes ; sommer les durées mesurées uniquement et contrôler le PCM de chaque fenêtre.
+- [x] Mesurer le SoundUnit actuel puis le candidat sans synchronisation des écritures d’adresse Sample uniquement ; comparer PCM et coût, conserver ou retirer ce seul candidat.
+- [x] Extraire temporairement les seules sources YM2413 et SoundUnit de HEAD^ pour produire deux DLL historiques Release isolées ; restaurer les sources dans finally. Comparer au code actuel sur le même cas, sans autre benchmark historique.
+- [x] Supprimer le cas temporaire et les copies sources/DLL après validation ; conserver état et journaux, relancer les contrôles fonctionnels YM2413 finaux puis appliquer l’indentation demandée sans changer l’IL.
+
+WriteFm adresse Sample : inspection de YM2413Write confirme une simple affectation d’adresse ; Cycle conserve ses événements bus. Essai isolé en jeu, protocole long identique : actuel 2163,073 FPS médian (1892,531–2212,798), candidat 2091,840 (1865,647–2205,393), PCM DAE4D874BC769005 strictement identique sur toutes les fenêtres. Aucun bénéfice établi : candidat retiré. La synchronisation d’origine est intégralement conservée.
+
+Pour distinguer l’ancienne mesure courte d’une vraie régression du commit, produire également une référence exacte 9e69bf151 (sources YM2413/SoundUnit), en plus de HEAD^ et du code actuel. Ces deux références ciblées servent exclusivement au cas Release Phantasy Star Sample natif, pas à une nouvelle matrice de jeux/commits. Sources restaurées dans finally et DLL de tests remises à la version finale après les essais.
+
+### Demande immédiate : indentation YM2413
+- [x] Modifier l’indentation des 38 fichiers C# sous `src/RetroMediaLab.Chips/Audio/Yamaha/YM2413` avec le formateur whitespace uniquement. Conserver dans `artifacts/ym2413-indentation-before.json` les empreintes des contenus sans espaces et vérifier leur identité après formatage ; ne modifier aucun autre fichier de production.
+
+Indentation effectuée sur les 38 fichiers, vérification des empreintes sans espaces réussie. Journal `artifacts/ym2413-indentation-format.log`. Aucun changement logique.
+
+Précision de l’exécution indentation : le chargement MSBuild du formateur ne sélectionnait aucun fichier à cause de NU1900 ; le premier contrôle sans changement ne prouvait donc pas une indentation réalisée. Invocation corrigée en mode dossier, sans chargement du projet : `dotnet format whitespace src/RetroMediaLab.Chips/Audio/Yamaha/YM2413 --folder`. Les fichiers sont maintenant effectivement réindentés, classes imbriquées et blocs inclus. Les 38 empreintes hors espaces restent identiques.
+
+## Résolution de la réserve Release Phantasy Star
+
+Même ROM japonaise, même état Sample, CPU natif x64, rendu brut, pas de sortie audio matérielle, réglages JIT normaux. Chauffe préalable de 3 s, puis cinq passages comprenant chacun vingt répétitions de la même fenêtre historique : rechargement, 50 images fixes, 100 images mesurées. Somme des seules durées de mesure (2000 images par passage), et non moyenne arithmétique des FPS. Chaque fenêtre conserve l’empreinte PCM complète DAE4D874BC769005.
+
+| Sources | FPS médian | Étendue des cinq passages |
+|---|---:|---:|
+| Parent de 9e69bf151, YM2413/SoundUnit historiques | 1885,875 | 1759,987–1896,924 |
+| Commit 9e69bf151, mêmes composants | 2044,500 | 1935,331–2100,871 |
+| Worktree final, candidats retenus | 2071,331 | 1858,703–2106,857 |
+
+Le commit à l’origine de la réserve ne reproduit pas la baisse : +8,41 % médian face à sa référence dans cette comparaison ciblée. Le worktree est à +9,83 % face à cette référence et +1,31 % face au commit, ce dernier écart restant dans la dispersion. Ne pas attribuer un gain global établi aux optimisations locales sur cette base. Les anciennes fenêtres de 100 images duraient environ 50 ms ; les dumps ont aussi établi des changements de niveau JIT dans le banc court. La mesure −13,17 % reste conservée comme observation du protocole court, mais ne constitue pas une régression logicielle confirmée. Aucune modification du CPU, du scheduler ou du rendu n’a été faite pour compenser cet écart.
+
+Les DLL historiques ont été construites avec les sources exactes demandées. Lors de la référence parent, les nouveaux types inutilisés restent présents dans l’assembly Chips mais SoundUnit appelle les anciens types Instruction. Les fichiers sources ont été restaurés dans finally et les DLL de test remises à la version finale après la comparaison. Journaux `ym2413-review-game-{committed,historical,final}.log`.
+
+## Clôture de la revue 9e69bf151
+
+- Indentation : 38 fichiers vérifiés, contenu hors espaces inchangé par le formatage.
+- Fonctionnel : les 38 contrôles antérieurs sont tous repassés ; avec les 16 contextes invalides supplémentaires et le contrôle précis du reset, **55 contrôles fonctionnels réussis dans chaque build**. Les cinq cas percussion existants sont renforcés sans ajouter de fichiers. Les journaux du dernier lancement comptent 58 réussites parce que les trois mesures Performance ont aussi été exécutées ; ne pas présenter ces mesures comme des contrôles fonctionnels supplémentaires.
+- Machine : **3 contrôles réussis dans chaque build**, activation Sample/Cycle, reprises PCM et les 18 phases de l’accumulateur Cycle.
+- Contextes : validation avant mutation des indices et temporisations, format binaire inchangé.
+- Reset : comportement de la source conservé pour phases/LFO/feedback, corrections précédentes conservées ; aucune remise à zéro supplémentaire inventée.
+- Optimisations conservées : parcours canal/opérateurs de l’enveloppe et de la phase, sorties scalaires. Les cinq empreintes du protocole intrinsèque sont identiques pour chaque candidat ; le PCM complet du jeu est aussi identique aux deux références.
+- Essais retirés : compteur modulo et omission de synchronisation d’adresse, faute de bénéfice démontré.
+- Nettoyage : IL identique entre original et nettoyage, et code natif Debug identique pour les trois méthodes examinées. Les casts dont les promotions/débordements sont significatifs sont conservés.
+- Performance Release Phantasy Star : baisse initiale non reproduite par le protocole long ciblé ; 1885,875 → 2044,500 → 2071,331 FPS médians, sans modification CPU/rendu/scheduler. Ne pas attribuer le petit écart final au-delà de la dispersion.
+- Benchmarks : conserver la catégorie Performance et les commandes filtrées ; **ne pas rétablir functional.runsettings ni modifier le projet**, conformément à la dernière instruction utilisateur. Les notes précédentes sur l’exclusion par défaut décrivent un état intermédiaire, pas le résultat livré.
+- Diagnostics IL et banc jeu temporaires retirés des tests ; sources/DLL temporaires supprimées après comparaison, journaux et états de référence conservés. Aucun nouveau fichier permanent de tests, aucun commit demandé pour ce lot.
+
+La revue demandée est traitée sur les scénarios explicitement décrits. Ce bilan n’est pas une preuve d’une revue exhaustive du silicium ou de tous les algorithmes internes des deux moteurs, réserve déjà formulée dans l’audit d’origine.
+
+## Dernier lot autorisé — uniquement les propositions utiles
+
+- [x] 1. Normaliser le latch Cycle restauré.
+  - [x] Modifier `SoundUnit.Context.cs` : ajouter `& 1` à la lecture Cycle de `_fmOutputEnabled`, sans changer le format binaire.
+  - [x] Compléter le contrôle machine existant `Ym2413CycleReconstructsAllLegacyAccumulatorPhases` : statuts 0, 1, 2, 3 et −1, lecture et nouvelle sérialisation sur un bit.
+- [x] 2. Retirer le reset d’initialisation redondant.
+  - [x] Modifier uniquement `EnsureFm()` dans `SoundUnit.cs` : supprimer `_opll?.Reset(...)`, conserver le constructeur et le reset matériel `ResetFm()`.
+  - [x] Exécuter les trois contrôles machine YM2413 concernés en Debug ; garder le journal.
+- [x] 3. Supprimer la table Sample calculable.
+  - [x] Établir la référence des seuls benchmarks Sample/Cycle existants, cinq fenêtres, Debug/Release, protocole diagnostique à tiering fixe ; conserver journaux et empreintes.
+  - [x] Modifier `Ym2413.Sample.Initialization.cs`, `.Phase.cs`, `.Registers.cs`, `.Context.cs` : remplacer fn_tab par le décalage équivalent, écrire les 1024 valeurs historiques directement, supprimer la table et sa fabrique.
+  - [x] Adapter le contrôle existant des tables canoniques dans `Ym2413.ContextTests.cs` : vérifier les 1024 valeurs sérialisées et l’ignorance de la zone historique corrompue, sans réflexion sur fn_tab.
+  - [x] Mesurer uniquement Sample avant/après, mêmes paramètres et empreintes, dans les deux builds.
+- [x] 4. Factoriser les indices du feedback Cycle.
+  - [x] Modifier `Ym2413.Cycle.Operator.cs` : calculer feedbackIndex puis index une seule fois à chaque endroit demandé, conserver conversions et ordre des écritures.
+  - [x] Mesurer uniquement Cycle avant/après en Debug/Release, mêmes paramètres et empreintes ; conserver le nettoyage équivalent sans annoncer un gain non démontré.
+- [x] 5. Clôturer ce lot.
+  - [x] Inscrire ici les résultats avant/après ; exécuter les seuls contrôles fonctionnels YM2413 et les contrôles machine concernés en Debug/Release, sans campagne globale.
+  - [x] Vérifier le diff et l’indentation des fichiers modifiés ; conserver les journaux, sans commit non demandé.
+
+La suppression de synchronisation des adresses Sample est explicitement exclue de ce lot. Ne pas réintroduire de configuration de test par défaut ou d’autre optimisation.
+
+Lot utile, étapes 1–2 : trois contrôles machine Debug réussis, avec les cinq valeurs de latch 0/1/2/3/−1 normalisées à la lecture et à la nouvelle sauvegarde. Reset constructeur conservé et ResetFm inchangé. Journal `artifacts/ym2413-useful-machine-initial-Debug.log`.
+
+Suppression fn_tab, protocole diagnostique fixe, médianes de cinq fenêtres :
+
+| Build | Avant ns/échantillon | Après | Écart de coût |
+|---|---:|---:|---:|
+| Debug | 533.201 | 537.780 | +0.86 % |
+| Release | 120.943 | 112.173 | -7.25 % |
+
+Cinq empreintes PCM identiques, allocation de boucle nulle. Suppression de 4096 octets de données statiques et de leur tableau, une seule fois par type, pas par instance. Les 1024 valeurs restent écrites dans le contexte pour garder les mêmes octets et la même taille.
+
+Factorisation feedback Cycle, médianes de cinq fenêtres du même protocole :
+
+| Build | Avant ns/étape | Après | Écart de coût |
+|---|---:|---:|---:|
+| Debug | 315.269 | 310.068 | -1.65 % |
+| Release | 65.316 | 67.719 | +3.68 % |
+
+Sorties de chaque fenêtre identiques ; aucun gain global en FPS revendiqué. La factorisation conserve les additions promues en int, le décalage arithmétique et la conversion short dans le bloc unchecked existant.
+
+Complément nécessaire à l’adaptation des contrôles de fréquence :
+- [x] Modifier aussi `Ym2413.TimingTests.cs`, qui accède à fn_tab par réflexion : contrôler la fréquence effective de l’opérateur sur les valeurs FNUM/bloc, via les registres et la formule attendue, sans recréer de table.
+
+Contrôle ciblé du résultat Release feedback (+3,68 % au premier passage) :
+- [x] Comparer uniquement Cycle Release avant/après la factorisation dans l’ordre inverse, avec dump JIT FullOpts de OPLL_Operator (tiering désactivé dans le banc), avant de qualifier cet écart de régression. Restaurer le fichier dans finally, conserver les journaux et dumps ; aucune autre optimisation.
+
+Feedback Release, contrôle inverse : 60.283 → 60.141 ns/étape (-0.24 %), empreintes identiques. Code natif FullOpts normalisé identique : False. Les valeurs de temps ne démontrent donc pas à elles seules une régression causée par la factorisation.
+
+Précision feedback : FullOpts passe de 1139 à 1128 octets ; les deux mesures Release changent de signe (+3,68 % puis −0,24 %). Aucun gain/perte de vitesse reproductible revendiqué. La factorisation est conservée pour supprimer les expressions répétées, conformément au lot autorisé.
+
+Clôture du dernier lot utile : **55 contrôles fonctionnels et 3 contrôles machine réussis par build, Debug et Release**. Les benchmarks ont été exclus explicitement du lancement fonctionnel. Les valeurs de fréquence effectives sont vérifiées pour les 512 FNUM et les huit blocs, les 1024 valeurs historiques restent canoniques dans les sauvegardes. Aucun accès à fn_tab/CreateFrequencyTable ne subsiste. Les cinq valeurs de latch restauré sont normalisées sur un bit. Format binaire conservé, synchronisation des adresses Sample inchangée, ResetFm conservé. Diff sans erreur d’espacement. Aucun nouveau fichier permanent de tests, aucune configuration de test ajoutée, aucun benchmark de machine complète, aucun commit.
