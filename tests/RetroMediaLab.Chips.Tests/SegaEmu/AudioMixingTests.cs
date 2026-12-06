@@ -369,6 +369,7 @@ public sealed class AudioMixingTests
         byte[] initial = new byte[RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438.ContextSize];
         byte[] reset = new byte[initial.Length];
         chip.SaveContext(initial); chip.Reset(); chip.SaveContext(reset);
+        Assert.Equal(0u, chip.ReadIrqPin());
         Assert.Equal(initial, reset);
         var type = chip.GetType().GetField("chip_type", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         for (uint flags = 0; flags < 4; flags++)

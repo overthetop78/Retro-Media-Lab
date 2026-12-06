@@ -122,7 +122,7 @@ public sealed partial class Ym3438
             OPN2_UpdateLFO(chip);
             OPN2_DoRegWrite(chip);
             chip.cycles = ((chip.cycles + unchecked((uint)(1))) % unchecked((uint)(24)));
-            chip.channel = (chip.cycles % unchecked((uint)(6)));
+            chip.channel = (uint)nextChannel;
             buffer[0] = chip.mol;
             buffer[1] = chip.mor;
             if ((chip.status_time != 0)) chip.status_time--;

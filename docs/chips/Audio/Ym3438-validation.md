@@ -216,3 +216,30 @@ Tous les passages avant/après ont 214 092 000 cycles et 177 460 échantillons s
 La dispersion Release est large dans certains passages : les pourcentages machine sont ceux des médianes observées, sans prétendre à une précision causale au centième. Tous les passages après restent plus rapides que ceux d’avant. Aucun changement de CPU, scheduler ou rendu n’a été ajouté pour poursuivre ces gains. Le Debug Cycle reste sous la cadence PAL. Les chiffres YM2612 Sample du précédent audit ne sont pas utilisés comme référence YM3438.
 
 Clôture : instruments temporaires retirés des deux fichiers de tests existants ; quatre DLL de comparaison et journal de travail supprimés. Les résultats utiles sont consolidés ici, les scènes YM2612 et YM3438 restent conservées. Les contrôles permanents ne dépendent d’aucun fichier ROM ni d’aucune DLL historique externe. Aucun algorithme hors YM3438 et son accumulation SegaEmu n’a été modifié. Audit original conservé intégralement. Diff sans erreur d’espacement, 21 fichiers YM3438 dans l’arborescence prescrite, aucune référence restante à ArrayPointer/Instruction. Aucune nouvelle compilation générale après nettoyage ; les sources de production n’ont reçu que le formatage après leurs validations. Aucun commit effectué.
+
+## Complément après revue de be2c34fc9
+
+- [x] Traiter les deux remarques sans autre changement.
+  - [x] Consigner ici la vérification de l’API : `ReadIrqPin()` est déjà publique dans `Services/Ym3438.Timers.cs`, membre de la classe partial Ym3438. Aucune restauration ni duplication n’est nécessaire.
+  - [x] Modifier `AudioMixingTests.cs` : appeler `ReadIrqPin()` dans le contrôle de reset existant ; ajouter une seule mesure temporaire ciblée pour établir le coût avant/après, puis retirer cette mesure.
+  - [x] Modifier `Services/Ym3438.Timing.cs` : remplacer uniquement l’affectation finale de channel par `(uint)nextChannel`. Vérifier les empreintes PCM/états existantes et mesurer Debug/Release à protocole identique ; annuler uniquement cette substitution si une régression significative se confirme.
+  - [x] Enregistrer les résultats ici, supprimer la méthode et le journal temporaires, vérifier le diff ; aucun benchmark machine ni compilation générale.
+
+NextChannel avant Debug : 561,216 ; 586,851 ; 594,326 ; 558,180 ; 532,980 ns/étape ; médiane 561.216
+
+NextChannel avant Release : 110,893 ; 101,366 ; 93,891 ; 88,016 ; 92,147 ns/étape ; médiane 93.891
+
+NextChannel après Debug : 473,098 ; 513,178 ; 513,264 ; 537,790 ; 538,021 ns/étape ; médiane 513.264
+
+NextChannel après Release : 82,255 ; 88,964 ; 83,115 ; 76,684 ; 79,409 ns/étape ; médiane 82.255
+
+Contrôles du complément : les 32 scénarios PCM/état et les reprises IO restent identiques, l’appel public ReadIrqPin compile et retourne zéro après reset, les validations de flags/tampon passent en Debug et Release. Mesure : 5 × 1 048 576 étapes, même programme, chauffe fixe, tiering désactivé ; le PCM complet conserve SHA256 `DA32D982FC1896CF82E2742EF5B7670518A55AB90136F29BC7039AEC0C364FA4`.
+
+| Build | Avant (ns/étape) | Après (ns/étape) | Écart observé |
+| --- | ---: | ---: | ---: |
+| Debug | 561,216 | 513,264 | −8,54 % |
+| Release | 93,891 | 82,255 | −12,39 % |
+
+Ces écarts observés ne sont pas attribués intégralement au calcul supprimé : les plages des lots se recouvrent légèrement et une dispersion de charge/fréquence était déjà présente. Aucune régression significative confirmée ; substitution demandée conservée. Le canal reste normalisé par Reset/Restore et aucun appel du pipeline ne le modifie avant l’affectation finale. L’équivalence est `(c + 1) % 24 % 6 == ((c % 6) + 1) % 6` pour les 24 phases valides. Aucun changement de cycles, d’ordre du pipeline ni d’autre registre.
+
+Méthode de mesure et journal temporaires supprimés après consolidation. Seul l’appel ReadIrqPin utile au test existant est conservé. Aucun benchmark machine, aucune compilation générale, aucun commit pour ce complément.
