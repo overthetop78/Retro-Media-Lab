@@ -16,7 +16,8 @@ internal sealed partial class MdCartridge
     }
     public int LoadContext(Span<byte> state)
     {
-        if (state.Length < ContextSize) throw new ArgumentException("MD cartridge context buffer is too short.", nameof(state));
+        int minimumSize = ContextSize - ((cart.special & 0x20) != 0 ? _bus.Yx5200ContextSize - 30 : 0);
+        if (state.Length < minimumSize) throw new ArgumentException("MD cartridge context buffer is too short.", nameof(state));
         cart.NotifyRomCodeContentChanged();
         return md_cart_context_load(new ArrayPointer<byte>(state));
     }
@@ -47,5 +48,5 @@ internal sealed partial class MdCartridge
     private int megasd_context_save(ArrayPointer<byte> state) => _bus.SaveMegaSdContext(state.Bytes(_bus.MegaSdContextSize));
     private int megasd_context_load(ArrayPointer<byte> state) => _bus.LoadMegaSdContext(state.Bytes(_bus.MegaSdContextSize));
     private int yx5200_context_save(ArrayPointer<byte> state) => _bus.SaveYx5200Context(state.Bytes(_bus.Yx5200ContextSize));
-    private int yx5200_context_load(ArrayPointer<byte> state) => _bus.LoadYx5200Context(state.Bytes(_bus.Yx5200ContextSize));
+    private int yx5200_context_load(ArrayPointer<byte> state) => _bus.LoadYx5200Context(state.Bytes(_bus.GetYx5200SavedContextSize(state.Bytes(12))));
 }

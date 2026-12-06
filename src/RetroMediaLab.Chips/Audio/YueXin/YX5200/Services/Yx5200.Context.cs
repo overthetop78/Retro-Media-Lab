@@ -1,0 +1,197 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
+using System.Buffers.Binary;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
+
+namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
+
+public sealed partial class Yx5200
+{
+    public static int GetSavedContextSize(ReadOnlySpan<byte> header)
+    {
+        if (header.Length < 4)
+            throw new ArgumentException("YX5200 context header is too short.", nameof(header));
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Yx5200ContextConstants.Magic)
+            return Yx5200ContextConstants.LegacySize;
+        if (header.Length < Yx5200ContextConstants.HeaderSize
+            || BinaryPrimitives.ReadInt32LittleEndian(header[4..]) != Yx5200ContextConstants.Version)
+            throw new ArgumentException("Unsupported YX5200 context version.", nameof(header));
+        int size = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+        if (size < Yx5200ContextConstants.Size)
+            throw new ArgumentException("Invalid YX5200 context size.", nameof(header));
+        return size;
+    }
+
+    public int SaveContext(Span<byte> state)
+    {
+        int size = ContextSize;
+        if (state.Length < size)
+            throw new ArgumentException("YX5200 context buffer is too short.", nameof(state));
+        BinaryPrimitives.WriteUInt32LittleEndian(state, Yx5200ContextConstants.Magic);
+        BinaryPrimitives.WriteInt32LittleEndian(state[4..], Yx5200ContextConstants.Version);
+        BinaryPrimitives.WriteInt32LittleEndian(state[8..], size);
+        Span<byte> payload = state[Yx5200ContextConstants.HeaderSize..];
+        WriteState(payload);
+        BinaryPrimitives.WriteUInt64LittleEndian(payload[Yx5200ContextConstants.SamplePositionOffset..], _track?.SamplePosition ?? 0);
+        state[Yx5200ContextConstants.PlaybackStateOffset] = (byte)_playbackState;
+        state[Yx5200ContextConstants.TxCycleOffset] = _txCycle;
+        state[Yx5200ContextConstants.TxByteOffset] = _txByte;
+        BinaryPrimitives.WriteInt32LittleEndian(state[Yx5200ContextConstants.TxCountOffset..], _txBytes.Count);
+        state[Yx5200ContextConstants.DeviceOffset] = (byte)_selectedDevice;
+        state[Yx5200ContextConstants.KindOffset] = (byte)_trackAddress.Kind;
+        BinaryPrimitives.WriteUInt16LittleEndian(state[Yx5200ContextConstants.FolderOffset..], _trackAddress.Folder);
+        state[Yx5200ContextConstants.ModeOffset] = (byte)_mode;
+        BinaryPrimitives.WriteInt32LittleEndian(state[Yx5200ContextConstants.RandomSeedOffset..], _randomSeed);
+        state.Slice(Yx5200ContextConstants.BackgroundFlagOffset,
+            Yx5200ContextConstants.Size - Yx5200ContextConstants.BackgroundFlagOffset).Clear();
+        if (_backgroundTrack is not null)
+        {
+            state[Yx5200ContextConstants.BackgroundFlagOffset] = 1;
+            state[Yx5200ContextConstants.BackgroundKindOffset] = (byte)_backgroundAddress.Kind;
+            BinaryPrimitives.WriteUInt16LittleEndian(state[Yx5200ContextConstants.BackgroundFolderOffset..], _backgroundAddress.Folder);
+            BinaryPrimitives.WriteUInt16LittleEndian(state[Yx5200ContextConstants.BackgroundIndexOffset..], _backgroundAddress.Index);
+            state[Yx5200ContextConstants.BackgroundModeOffset] = (byte)_backgroundMode;
+            state[Yx5200ContextConstants.BackgroundLoopOffset] = _backgroundLoop;
+            BinaryPrimitives.WriteUInt64LittleEndian(state[Yx5200ContextConstants.BackgroundPositionOffset..], _backgroundTrack.SamplePosition);
+        }
+        state[Yx5200ContextConstants.EqualizerOffset] = (byte)_equalizerPreset;
+        state[Yx5200ContextConstants.AmplifierEnabledOffset] = _amplifierEnabled ? (byte)1 : (byte)0;
+        state[Yx5200ContextConstants.AmplifierGainOffset] = _amplifierGain;
+        state[Yx5200ContextConstants.AdKey1Offset] = _adKey1;
+        state[Yx5200ContextConstants.AdKey2Offset] = _adKey2;
+        state[Yx5200ContextConstants.KeyModeOffset] = _interruptibleKeys ? (byte)1 : (byte)0;
+        state[Yx5200ContextConstants.RemotePendingOffset] = _remoteNumberPending ? (byte)1 : (byte)0;
+        BinaryPrimitives.WriteUInt16LittleEndian(state[Yx5200ContextConstants.RemoteNumberOffset..], _remoteNumber);
+        int offset = Yx5200ContextConstants.Size;
+        foreach (byte value in _txBytes)
+            state[offset++] = value;
+        return size;
+    }
+
+    private static bool IsValidBackgroundAddress(ReadOnlySpan<byte> state)
+    {
+        var kind = (Yx5200MediaKind)state[Yx5200ContextConstants.BackgroundKindOffset];
+        ushort folder = BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.BackgroundFolderOffset..]);
+        ushort index = BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.BackgroundIndexOffset..]);
+        if (index == 0) return false;
+        return kind switch
+        {
+            Yx5200MediaKind.Index => folder == 0 && index <= Yx5200Constants.MaximumTrackIndex,
+            Yx5200MediaKind.Mp3 => folder == 0,
+            Yx5200MediaKind.Folder => folder is > 0 and <= 99 && index <= (folder > 15 ? 255 : 4095),
+            _ => false
+        };
+    }
+
+    public int LoadContext(ReadOnlySpan<byte> state)
+    {
+        int size = GetSavedContextSize(state);
+        if (state.Length < size)
+            throw new ArgumentException("YX5200 context buffer is too short.", nameof(state));
+        bool legacy = size == Yx5200ContextConstants.LegacySize;
+        ReadOnlySpan<byte> payload = legacy ? state : state[Yx5200ContextConstants.HeaderSize..];
+        byte enabled = payload[Yx5200ContextConstants.PlaybackEnabledOffset];
+        ushort index = BinaryPrimitives.ReadUInt16LittleEndian(payload[Yx5200ContextConstants.TrackIndexOffset..]);
+        Yx5200PlaybackState savedState = legacy
+            ? enabled != 0 ? Yx5200PlaybackState.Playing : index != 0 ? Yx5200PlaybackState.Paused : Yx5200PlaybackState.Stopped
+            : (Yx5200PlaybackState)state[Yx5200ContextConstants.PlaybackStateOffset];
+        Yx5200MediaDevice device = legacy ? _selectedDevice : (Yx5200MediaDevice)state[Yx5200ContextConstants.DeviceOffset];
+        Yx5200MediaKind kind = legacy ? Yx5200MediaKind.Index : (Yx5200MediaKind)state[Yx5200ContextConstants.KindOffset];
+        ushort folder = legacy ? (ushort)0 : BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.FolderOffset..]);
+        PlaybackMode mode = legacy ? payload[Yx5200ContextConstants.PlaybackLoopOffset] != 0 ? PlaybackMode.RepeatOne : PlaybackMode.Single
+            : (PlaybackMode)state[Yx5200ContextConstants.ModeOffset];
+        int txCount = legacy ? 0 : BinaryPrimitives.ReadInt32LittleEndian(state[Yx5200ContextConstants.TxCountOffset..]);
+        if (payload[Yx5200ContextConstants.RxCycleOffset] > Yx5200UartConstants.StopCycle
+            || payload[Yx5200ContextConstants.RxCounterOffset] >= Yx5200UartConstants.FrameLength
+            || enabled > 1 || payload[Yx5200ContextConstants.PlaybackLoopOffset] > 1
+            || payload[Yx5200ContextConstants.AudioEnabledOffset] > 1
+            || payload[Yx5200ContextConstants.PlaybackVolumeOffset] > Yx5200AudioConstants.MaximumVolume
+            || (kind == Yx5200MediaKind.Index && index > Yx5200Constants.MaximumTrackIndex)
+            || !Enum.IsDefined(device) || device == Yx5200MediaDevice.Sleep
+            || !Enum.IsDefined(kind) || folder > 99 || !Enum.IsDefined(mode)
+            || (!legacy && (state[Yx5200ContextConstants.EqualizerOffset] > (byte)Yx5200EqualizerPreset.Bass
+                || state[Yx5200ContextConstants.AmplifierEnabledOffset] > 1
+                || state[Yx5200ContextConstants.AmplifierGainOffset] > 31
+                || state[Yx5200ContextConstants.AdKey1Offset] > 10
+                || (state[Yx5200ContextConstants.AdKey2Offset] != 0 && state[Yx5200ContextConstants.AdKey2Offset] is < 11 or > 20)
+                || state[Yx5200ContextConstants.KeyModeOffset] > 1 || state[Yx5200ContextConstants.RemotePendingOffset] > 1
+                || BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.RemoteNumberOffset..]) > 2999))
+            || (kind != Yx5200MediaKind.Folder && folder != 0)
+            || (kind == Yx5200MediaKind.Folder && (folder == 0 || index > (folder > 15 ? 255 : 4095)))
+            || !Enum.IsDefined(savedState)
+            || (savedState == Yx5200PlaybackState.Playing) != (enabled != 0)
+            || ((savedState == Yx5200PlaybackState.Playing || savedState == Yx5200PlaybackState.Paused) && index == 0)
+            || (!legacy && (txCount < 0 || txCount != size - Yx5200ContextConstants.Size
+                || state[Yx5200ContextConstants.TxCycleOffset] > Yx5200UartConstants.StopCycle)))
+            throw new ArgumentException("Invalid YX5200 context state.", nameof(state));
+
+        bool hasBackground = !legacy && state[Yx5200ContextConstants.BackgroundFlagOffset] != 0;
+        if (!legacy && (state[Yx5200ContextConstants.BackgroundFlagOffset] > 1
+            || (hasBackground && (kind != Yx5200MediaKind.Advertisement
+                || state[Yx5200ContextConstants.BackgroundKindOffset] > (byte)Yx5200MediaKind.Mp3
+                || state[Yx5200ContextConstants.BackgroundModeOffset] > (byte)PlaybackMode.Random
+                || state[Yx5200ContextConstants.BackgroundLoopOffset] > 1
+                || !IsValidBackgroundAddress(state)))))
+            throw new ArgumentException("Invalid YX5200 background state.", nameof(state));
+        bool completed = false;
+        try
+        {
+            UnloadAllTracks();
+            ReadState(payload);
+            ulong position = BinaryPrimitives.ReadUInt64LittleEndian(payload[Yx5200ContextConstants.SamplePositionOffset..]);
+            _trackIndex = 0;
+            _equalizerPreset = legacy ? Yx5200EqualizerPreset.Normal : (Yx5200EqualizerPreset)state[Yx5200ContextConstants.EqualizerOffset];
+            _amplifierEnabled = !legacy && state[Yx5200ContextConstants.AmplifierEnabledOffset] != 0;
+            _amplifierGain = legacy ? (byte)0 : state[Yx5200ContextConstants.AmplifierGainOffset];
+            _adKey1 = legacy ? (byte)0 : state[Yx5200ContextConstants.AdKey1Offset];
+            _adKey2 = legacy ? (byte)0 : state[Yx5200ContextConstants.AdKey2Offset];
+            _interruptibleKeys = legacy || state[Yx5200ContextConstants.KeyModeOffset] != 0;
+            _remoteNumberPending = !legacy && state[Yx5200ContextConstants.RemotePendingOffset] != 0;
+            _remoteNumber = legacy ? (ushort)0 : BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.RemoteNumberOffset..]);
+            _selectedDevice = device;
+            _trackAddress = new(device, kind, folder, index);
+            _mode = mode;
+            _randomSeed = legacy ? 1 : BinaryPrimitives.ReadInt32LittleEndian(state[Yx5200ContextConstants.RandomSeedOffset..]);
+            if (index != 0)
+            {
+                LoadTrack(index, _playbackLoop);
+                if (_track is not null)
+                {
+                    _track.SeekSample(position);
+                    _playbackState = savedState;
+                }
+            }
+            else _playbackState = savedState;
+            if (hasBackground && _track is not null)
+            {
+                _backgroundAddress = new(device, (Yx5200MediaKind)state[Yx5200ContextConstants.BackgroundKindOffset],
+                    BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.BackgroundFolderOffset..]),
+                    BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.BackgroundIndexOffset..]));
+                IYx5200AudioPlayback? background = null;
+                bool transferred = false;
+                try
+                {
+                    if (_media.OpenTrack(_backgroundAddress, _cancellation, out background) && background is not null
+                        && background.Channels is 1 or 2)
+                    {
+                        background.TrySetEqualizer(_equalizerPreset);
+                        background.SeekSample(BinaryPrimitives.ReadUInt64LittleEndian(state[Yx5200ContextConstants.BackgroundPositionOffset..]));
+                        _backgroundMode = (PlaybackMode)state[Yx5200ContextConstants.BackgroundModeOffset];
+                        _backgroundLoop = state[Yx5200ContextConstants.BackgroundLoopOffset];
+                        _backgroundTrack = background;
+                        transferred = true;
+                    }
+                }
+                finally { if (!transferred) background?.Dispose(); }
+            }
+            _txBytes.Clear();
+            _txCycle = legacy ? (byte)0 : state[Yx5200ContextConstants.TxCycleOffset];
+            _txByte = legacy ? (byte)0 : state[Yx5200ContextConstants.TxByteOffset];
+            for (int i = 0; i < txCount; i++)
+                _txBytes.Enqueue(state[Yx5200ContextConstants.Size + i]);
+            completed = true;
+            return size;
+        }
+        finally { if (!completed) UnloadAllTracks(); }
+    }
+}

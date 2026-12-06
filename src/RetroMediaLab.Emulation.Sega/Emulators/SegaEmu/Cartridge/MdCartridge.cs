@@ -26,6 +26,7 @@ internal interface IMdCartridgeBus
     void ResetYx5200();
     void WriteYx5200(uint data);
     int Yx5200ContextSize { get; }
+    int GetYx5200SavedContextSize(ReadOnlySpan<byte> header);
     int SaveYx5200Context(Span<byte> state);
     int LoadYx5200Context(Span<byte> state);
     void ResetMegaSd();

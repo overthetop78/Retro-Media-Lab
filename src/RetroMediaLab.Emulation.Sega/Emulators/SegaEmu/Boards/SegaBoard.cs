@@ -5,7 +5,8 @@ using System.IO;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 using RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction;
-using RetroMediaLab.Chips.Controllers.Audio.YX5200;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
 using RetroMediaLab.Chips.Controllers.Sega.Input;
 using RetroMediaLab.Chips.Video.Sega.VDP;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
@@ -18,7 +19,7 @@ using BlipBuffer = RetroMediaLab.Chips.Audio.Common.Resampling.BandLimitedBuffer
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
 
 internal abstract partial class SegaBoard : ICpuZ80Bus, IVdpBus, IInputBus,
-    ISmsCartridgeBus, IMdCartridgeBus, IScdHost, IMegaSdBus, IAudioTrackProvider, IDisposable
+    ISmsCartridgeBus, IMdCartridgeBus, IScdHost, IMegaSdBus, IYx5200MediaProvider, IDisposable
 {
     protected abstract Action<int> CreateFrameScheduler();
     private Action<int> _executeFrame = null!;

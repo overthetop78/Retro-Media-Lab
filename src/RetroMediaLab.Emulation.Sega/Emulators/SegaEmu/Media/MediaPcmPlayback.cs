@@ -1,10 +1,11 @@
 using System.IO;
-using RetroMediaLab.Chips.Controllers.Audio.YX5200;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
 using RetroMediaLab.MediaEngine.Images.Reading.Audio;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
 
-internal sealed class MediaPcmPlayback : IPcmPlayback
+internal sealed class MediaPcmPlayback : IYx5200AudioPlayback
 {
     private readonly PcmPlaybackSession _session;
     private readonly CancellationToken _cancellation;

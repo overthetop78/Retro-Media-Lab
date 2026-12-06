@@ -2,7 +2,8 @@ using System.IO;
 
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 
-using RetroMediaLab.Chips.Controllers.Audio.YX5200;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
 
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 
@@ -46,7 +47,8 @@ internal abstract partial class SegaBoard
     void IMdCartridgeBus.InitializeYx5200(int sampleRate) => _yx5200.Initialize(sampleRate);
     void IMdCartridgeBus.ResetYx5200() => _yx5200.Reset();
     void IMdCartridgeBus.WriteYx5200(uint data) => _yx5200.Write(data);
-    int IMdCartridgeBus.Yx5200ContextSize => Yx5200.ContextSize;
+    int IMdCartridgeBus.Yx5200ContextSize => _yx5200.ContextSize;
+    int IMdCartridgeBus.GetYx5200SavedContextSize(ReadOnlySpan<byte> header) => Yx5200.GetSavedContextSize(header);
     int IMdCartridgeBus.SaveYx5200Context(Span<byte> state) => _yx5200.SaveContext(state);
     int IMdCartridgeBus.LoadYx5200Context(Span<byte> state) => _yx5200.LoadContext(state);
     void IMdCartridgeBus.ResetMegaSd() => _megaSd.Reset();
@@ -108,16 +110,4 @@ internal abstract partial class SegaBoard
     int IMegaSdBus.SavePcmContext(Span<byte> state) => _cd.PcmChip.SaveContext(state);
     int IMegaSdBus.LoadPcmContext(Span<byte> state) => _cd.PcmChip.LoadContext(state);
 
-    bool IAudioTrackProvider.OpenTrack(ushort index, CancellationToken cancellation, out IPcmPlayback? playback)
-    {
-        playback = null; cancellation.ThrowIfCancellationRequested();
-        for (int digits = 1; digits <= 4; digits++)
-        {
-            string filename = Path.Combine(Path.GetDirectoryName(_mediaPath) ?? "",index.ToString("D" + digits,System.Globalization.CultureInfo.InvariantCulture) + ".mp3");
-            if (!File.Exists(filename)) continue;
-            try { playback = MediaPcmPlayback.OpenAsync(filename,cancellation).GetAwaiter().GetResult(); return true; }
-            catch (Exception error) when (error is IOException or NotSupportedException or AggregateException) { return true; }
-        }
-        return false;
-    }
 }
