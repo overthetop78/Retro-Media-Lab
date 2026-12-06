@@ -1,8 +1,8 @@
 using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
-using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction.Ym2413;
+using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Instruction.Ym2612;
 using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
-using Opll = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction.CycleOpll;
+using Opll = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413.Cycle;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
@@ -13,7 +13,7 @@ internal sealed partial class SoundUnit
     public int ContextSize => HardwareContextSize + OutputContextSize;
     private int FmContextSize => _isMd
         ? (_configuration.UseYm3438 ? Ym3438.ContextSize + 48 * sizeof(short) + 3 * sizeof(int) : Ym2612.ContextSize)
-        : (_configuration.UseOpll ? Opll.ContextSize + 39 * sizeof(int) : Ym2413.ContextSize);
+        : (_configuration.UseOpll ? Opll.ContextSize + 39 * sizeof(int) : Ym2413.Sample.ContextSize);
 
     public int SaveContext(Span<byte> state)
     {
@@ -38,12 +38,19 @@ internal sealed partial class SoundUnit
             if (_configuration.UseOpll)
             {
                 offset += _opll!.SaveContext(state[offset..]);
-                foreach (int value in _opllAccumulator) WriteInt(state, ref offset, value);
+                // Keep the 36 historical accumulator slots. Only their partial sum
+                // affects future output; this canonical form is readable by old hosts.
+                for (int i = 0; i < 36; i++) WriteInt(state, ref offset, i == 0 ? _opllSum : 0);
                 WriteInt(state, ref offset, _opllSample);
                 WriteInt(state, ref offset, _opllCycles);
-                WriteInt(state, ref offset, _opllStatus);
+                WriteInt(state, ref offset, _fmOutputEnabled);
             }
-            else offset += _ym2413!.SaveContext(state[offset..]);
+            else
+            {
+                int fmOffset = offset;
+                offset += _ym2413!.SaveContext(state[offset..]);
+                state[fmOffset + 5965] = (byte)_fmOutputEnabled;
+            }
         }
         offset += Psg.SaveContext(state[offset..]);
         WriteInt(state, ref offset, _fmCyclesStart);
@@ -70,7 +77,7 @@ internal sealed partial class SoundUnit
         bool alternate = state[0] != 0;
         int fmSize = _isMd
             ? (alternate ? Ym3438.ContextSize + 48 * sizeof(short) + 3 * sizeof(int) : Ym2612.ContextSize)
-            : (alternate ? Opll.ContextSize + 39 * sizeof(int) : Ym2413.ContextSize);
+            : (alternate ? Opll.ContextSize + 39 * sizeof(int) : Ym2413.Sample.ContextSize);
         if (state.Length < 1 + fmSize + Psg.ContextSize + sizeof(int)) throw new ArgumentException("Sound context buffer is too short.", nameof(state));
         EnsureFm();
         int offset = 1;
@@ -94,15 +101,21 @@ internal sealed partial class SoundUnit
         {
             _opll ??= new();
             offset += _opll.LoadContext(state[offset..]);
-            for (int i = 0; i < _opllAccumulator.Length; i++) _opllAccumulator[i] = ReadInt(state, ref offset);
+            Span<int> previousAccumulator = stackalloc int[36];
+            for (int i = 0; i < previousAccumulator.Length; i++) previousAccumulator[i] = ReadInt(state, ref offset);
             _opllSample = ReadInt(state, ref offset);
             _opllCycles = (int)(unchecked((uint)ReadInt(state, ref offset)) % 18);
-            _opllStatus = ReadInt(state, ref offset);
+            _fmOutputEnabled = ReadInt(state, ref offset);
+            _opllSum = 0;
+            for (int i = 0; i < _opllCycles * 2; i++)
+                _opllSum = unchecked(_opllSum + previousAccumulator[i]);
         }
         else
         {
             _ym2413 ??= new();
+            int fmOffset = offset;
             offset += _ym2413.LoadContext(state[offset..]);
+            _fmOutputEnabled = state[fmOffset + 5965] & 1;
         }
         offset += Psg.LoadContext(state[offset..]);
         _fmCyclesCount = _fmCyclesStart = ReadInt(state, ref offset);

@@ -3,10 +3,10 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using BlipBuffer = RetroMediaLab.Chips.Audio.Common.Resampling.BandLimitedBuffer;
 using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
 using PsgType = RetroMediaLab.Chips.Audio.Sega.PSG.Enums.SegaPsgType;
-using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction.Ym2413;
+using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
 using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Instruction.Ym2612;
 using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
-using Opll = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction.CycleOpll;
+using RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;
 
 internal sealed partial class SoundUnit
@@ -21,14 +21,14 @@ internal sealed partial class SoundUnit
     private readonly int[] _fmLast = new int[2];
     private int _fmPosition, _fmCyclesRatio, _fmCyclesStart, _fmCyclesCount, _fmCyclesBusy;
     private Ym2612? _ym2612;
-    private Ym2413? _ym2413;
+    private Ym2413.Sample? _ym2413;
     private Ym3438? _ym3438;
-    private Opll? _opll;
+    private Ym2413.Cycle? _opll;
     private readonly short[] _ym3438Accumulator = new short[24 * 2];
     private readonly int[] _ym3438Sample = new int[2];
     private int _ym3438Cycles;
-    private readonly int[] _opllAccumulator = new int[18 * 2];
-    private int _opllSample, _opllCycles, _opllStatus;
+    private int _opllSum;
+    private int _opllSample, _opllCycles, _fmOutputEnabled;
     public Psg Psg { get; }
     public BlipBuffer Output => _output;
     public void ConfigureChannels()
@@ -87,7 +87,7 @@ internal sealed partial class SoundUnit
         _fmBuffer = new int[1080 * 2 * 24];
         _fmCreated = true;
         _ym2612?.Reset(); _ym3438?.Reset(); _ym2413?.Reset();
-        _opll?.Reset(Opll.Ym2413);
+        _opll?.Reset(Ym2413.Cycle.Ym2413);
         ConfigureChannels();
     }
     public void Reset()
@@ -112,7 +112,11 @@ internal sealed partial class SoundUnit
             else _ym2612!.Update(buffer, samples);
         }
         else if (_configuration.UseOpll) UpdateOpll(buffer, samples);
-        else _ym2413!.Update(buffer, samples);
+        else
+        {
+            _ym2413!.Update(buffer, samples);
+            if (_fmOutputEnabled == 0) buffer.Clear();
+        }
         _fmPosition += samples * 2;
         _fmCyclesCount += samples * _fmCyclesRatio;
     }
@@ -139,16 +143,20 @@ internal sealed partial class SoundUnit
 
     private void UpdateOpll(Span<int> buffer, int length)
     {
+        Span<int> sample = stackalloc int[2];
         for (int i = 0; i < length; i++)
         {
-            _opll!.Clock(_opllAccumulator.AsSpan(_opllCycles * 2, 2));
-            _opllCycles = (_opllCycles + 1) % 18;
-            if (_opllCycles == 0)
+            _opll!.Clock(sample);
+            _opllSum += sample[0] + sample[1];
+            if (++_opllCycles == 18)
             {
-                _opllSample = 0;
-                for (int j = 0; j < 18; j++) _opllSample += _opllAccumulator[j * 2] + _opllAccumulator[j * 2 + 1];
+                _opllSample = _opllSum;
+                _opllSum = 0;
+                _opllCycles = 0;
             }
-            buffer[i * 2] = buffer[i * 2 + 1] = _opllSample * 16 * _opllStatus;
+            int value = _opllSample * 16 * _fmOutputEnabled;
+            buffer[i * 2] = value;
+            buffer[i * 2 + 1] = value;
         }
     }
 
@@ -161,7 +169,13 @@ internal sealed partial class SoundUnit
             if (_configuration.UseYm3438) _ym3438!.Reset();
             else { _ym2612!.Reset(); _fmCyclesBusy = 0; }
         }
-        else if (_configuration.UseOpll) _opll!.Reset(Opll.Ym2413);
+        else if (_configuration.UseOpll)
+        {
+            _opll!.Reset(Ym2413.Cycle.Ym2413);
+            _opllSum = 0;
+            _opllSample = 0;
+            _opllCycles = 0;
+        }
         else _ym2413!.Reset();
     }
 
@@ -186,26 +200,23 @@ internal sealed partial class SoundUnit
                 _ym2612!.Write(address, data);
             }
         }
-        else if (_configuration.UseOpll)
+        else if ((address & 2u) == 0)
         {
-            if ((address & 2) == 0)
-            {
-                Synchronize(unchecked((int)cycles));
-                _opll!.Write(address, unchecked((byte)data));
-            }
-            else _opllStatus = (int)data & 1;
+            Synchronize(unchecked((int)cycles));
+            if (_configuration.UseOpll) _opll!.Write(address, (byte)data);
+            else _ym2413!.Write(address, data);
         }
         else
         {
-            if ((address & 1) != 0) Synchronize(unchecked((int)cycles));
-            _ym2413!.Write(address, data);
+            Synchronize(unchecked((int)cycles));
+            _fmOutputEnabled = (int)data & 1;
         }
     }
 
     public uint ReadFm(uint cycles, uint address)
     {
         EnsureFm();
-        if (!_isMd) return _configuration.UseOpll ? (uint)(0xf8 | _opllStatus) : _ym2413!.Read();
+        if (!_isMd) return (uint)(0xf8 | _fmOutputEnabled);
         if (_configuration.UseYm3438)
         {
             Synchronize(unchecked((int)cycles));

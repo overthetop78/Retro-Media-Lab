@@ -1,33 +1,19 @@
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Common.Memory;
 
-namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction;
+namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
-public sealed partial class CycleOpll
+public sealed partial class Ym2413
 {
-    private sealed class opll_patch_t
-    {
-        public byte tl;
-        public byte dc;
-        public byte dm;
-        public byte fb;
-        public readonly byte[] am = new byte[2];
-        public readonly byte[] vib = new byte[2];
-        public readonly byte[] et = new byte[2];
-        public readonly byte[] ksr = new byte[2];
-        public readonly byte[] multi = new byte[2];
-        public readonly byte[] ksl = new byte[2];
-        public readonly byte[] ar = new byte[2];
-        public readonly byte[] dr = new byte[2];
-        public readonly byte[] sl = new byte[2];
-        public readonly byte[] rr = new byte[2];
-    }
-    private sealed class opll_t
+public sealed partial class Cycle
+{
+
+    public enum Variant : uint { Ym2413 = 0, Ds1001 = 1, Ym2413B = 2 }
+    private sealed class State
     {
         public uint chip_type;
         public uint cycles;
         public uint slot;
-        public opll_patch_t[] patchrom = [];
+        public Patch[] patchrom = [];
         public byte write_data;
         public byte write_a;
         public byte write_d;
@@ -96,9 +82,7 @@ public sealed partial class CycleOpll
         public readonly byte[] inst = new byte[9];
         public byte rhythm;
         public byte testmode;
-        private readonly opll_patch_t[] _patch = [new()];
-        public opll_patch_t patch => _patch[0];
-        public ArrayPointer<opll_patch_t> patch_pointer => new(_patch);
+        public readonly Patch patch = new();
         public byte c_instr;
         public byte c_op;
         public byte c_tl;
@@ -130,4 +114,5 @@ public sealed partial class CycleOpll
         public short output_m;
         public short output_r;
     }
+}
 }

@@ -1,12 +1,14 @@
+using System.IO;
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Common.Memory;
 
-namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413.Instruction;
+namespace RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 
-public sealed partial class CycleOpll
+public sealed partial class Ym2413
+{
+public sealed partial class Cycle
 {
     public const int ContextSize = 392;
-    private static void Writeopll_patch_t(opll_patch_t value, Span<byte> state)
+    private static void Writeopll_patch_t(Patch value, Span<byte> state)
     {
         state[0] = unchecked((byte)value.tl);
         state[1] = unchecked((byte)value.dc);
@@ -43,7 +45,7 @@ public sealed partial class CycleOpll
         state[22+i*1] = unchecked((byte)value.rr[i]);
         }
     }
-    private static void Readopll_patch_t(opll_patch_t value, ReadOnlySpan<byte> state)
+    private static void Readopll_patch_t(Patch value, ReadOnlySpan<byte> state)
     {
         value.tl = unchecked((byte)state[0]);
         value.dc = unchecked((byte)state[1]);
@@ -80,7 +82,7 @@ public sealed partial class CycleOpll
         value.rr[i] = unchecked((byte)state[22+i*1]);
         }
     }
-    private static void Writeopll_t(opll_t value, Span<byte> state)
+    private static void Writeopll_t(State value, Span<byte> state)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(0), value.chip_type);
         BinaryPrimitives.WriteUInt32LittleEndian(state.Slice(4), value.cycles);
@@ -209,7 +211,7 @@ public sealed partial class CycleOpll
         BinaryPrimitives.WriteInt16LittleEndian(state.Slice(386), value.output_m);
         BinaryPrimitives.WriteInt16LittleEndian(state.Slice(388), value.output_r);
     }
-    private static void Readopll_t(opll_t value, ReadOnlySpan<byte> state)
+    private static void Readopll_t(State value, ReadOnlySpan<byte> state)
     {
         value.chip_type = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(0));
         value.cycles = BinaryPrimitives.ReadUInt32LittleEndian(state.Slice(4));
@@ -338,4 +340,48 @@ public sealed partial class CycleOpll
         value.output_m = BinaryPrimitives.ReadInt16LittleEndian(state.Slice(386));
         value.output_r = BinaryPrimitives.ReadInt16LittleEndian(state.Slice(388));
     }
+    private void OPLL_Restore(State chip)
+    {
+        unchecked
+        {
+            uint i = default;
+            switch (chip.chip_type) {
+            case 1:
+            chip.patchrom = patch_ds1001;
+            break;
+            case 0:
+            case 2:
+            default:
+            chip.patchrom = patch_ym2413;
+            break;
+            }
+            chip.cycles %= unchecked((uint)(18));
+            chip.eg_timer_low_lock &= unchecked((byte)(3));
+            chip.c_multi &= unchecked((byte)(15));
+            for (i = unchecked((uint)(0)); (i < unchecked((uint)(2))); i++) {
+            chip.patch.multi[(int)(i)] &= unchecked((byte)(15));
+            }
+            for (i = unchecked((uint)(0)); (i < unchecked((uint)(9))); i++) {
+            chip.fnum[(int)(i)] &= unchecked((ushort)(511));
+            chip.inst[(int)(i)] &= unchecked((byte)(15));
+            }
+        }
+    }
+    public int SaveContext(Span<byte> state)
+    {
+        if (state.Length < ContextSize) throw new ArgumentException("OPLL context buffer is too short.", nameof(state));
+        state[..ContextSize].Clear();
+        Writeopll_t(_state, state);
+        return ContextSize;
+    }
+    public int LoadContext(ReadOnlySpan<byte> state)
+    {
+        if (state.Length < ContextSize) throw new ArgumentException("OPLL context buffer is too short.", nameof(state));
+        if (BinaryPrimitives.ReadUInt32LittleEndian(state) > Ym2413B)
+            throw new InvalidDataException("Invalid OPLL chip type.");
+        Readopll_t(_state, state);
+        OPLL_Restore(_state);
+        return ContextSize;
+    }
+}
 }

@@ -87,6 +87,81 @@ public sealed class AudioStateSourceTests
         finally { board?.Dispose(); }
     }
 
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void Ym2413MachineOwnsEnableAndRestoresPartialFmState(bool cycle)
+    {
+        SegaBoard? board=null;
+        try
+        {
+            var resources=MachineIntegrationTests.Resources();resources.Configuration.Sound.UseOpll=cycle;
+            resources.Configuration.Sound.Ym2413Mode=1;
+            board=BoardFactory.Create("MasterSystem",resources);
+            Assert.True(board.Load("synthetic.sms",MachineIntegrationTests.Program(0x20)));
+            var sound=BoardField<SoundUnit>(board,"_sound");Assert.Equal(0xf8u,sound.ReadFm(0,2));
+            sound.WriteFm(0,2,1);Assert.Equal(0xf9u,sound.ReadFm(0,2));
+            short[] pcm=new short[4096];
+            foreach(var command in new (uint Register,uint Value)[]{(0x30,0x10),(0x10,0x80),(0x20,0x15)})
+            {
+                sound.WriteFm(0,0,command.Register);sound.WriteFm(180,1,command.Value);board.RunFrame(pcm);
+            }
+            for(int i=0;i<4;i++)board.RunFrame(pcm);
+            for(int repeat=0;repeat<3;repeat++)
+            {
+                byte[] saved=new byte[board.StateSize];board.SaveState(saved);
+                int count=board.RunFrame(pcm);short[] expected=pcm.AsSpan(0,count*2).ToArray();
+                Assert.Contains(expected,v=>v!=0);
+                Assert.Equal(saved.Length,board.LoadState(saved));Assert.Equal(count,board.RunFrame(pcm));
+                Assert.Equal(expected,pcm.AsSpan(0,count*2).ToArray());Assert.Equal(0xf9u,sound.ReadFm(0,2));
+            }
+            // Synchronize the physical state before changing the machine's output latch.
+            sound.WriteFm(1080,2,0);Assert.Equal(0xf8u,sound.ReadFm(1080,2));
+            board.RunFrame(pcm);board.RunFrame(pcm);
+            byte[] muted=new byte[board.StateSize];board.SaveState(muted);
+            sound.WriteFm(0,2,1);Assert.Equal(0xf9u,sound.ReadFm(0,2));
+            Assert.Equal(muted.Length,board.LoadState(muted));Assert.Equal(0xf8u,sound.ReadFm(0,2));
+            if(cycle)
+            {
+                sound.ResetFm(0);
+                foreach(string field in new[]{"_opllSample","_opllCycles"})
+                    Assert.Equal(0,(int)typeof(SoundUnit).GetField(field,BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(sound)!);
+            }
+        }
+        finally {board?.Dispose();}
+    }
+
+    private delegate void Ym2413CycleUpdate(Span<int> output,int count);
+    [Fact]
+    public void Ym2413CycleReconstructsAllLegacyAccumulatorPhases()
+    {
+        SegaBoard? board=null;
+        try
+        {
+            var resources=MachineIntegrationTests.Resources();resources.Configuration.Sound.UseOpll=true;resources.Configuration.Sound.Ym2413Mode=1;
+            board=BoardFactory.Create("MasterSystem",resources);Assert.True(board.Load("synthetic.sms",MachineIntegrationTests.Program(0x20)));
+            var sound=BoardField<SoundUnit>(board,"_sound");sound.WriteFm(0,2,1);
+            var update=typeof(SoundUnit).GetMethod("UpdateOpll",BindingFlags.NonPublic|BindingFlags.Instance)!.CreateDelegate<Ym2413CycleUpdate>(sound);
+            const int accumulator=1+RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413.Cycle.ContextSize;
+            for(int phase=0;phase<18;phase++)
+            {
+                sound.ResetFm(0);int[] scratch=new int[36];update(scratch,phase);
+                byte[] saved=new byte[sound.ContextSize];sound.SaveContext(saved);
+                byte[] legacy=(byte[])saved.Clone();
+                int sum=BinaryPrimitives.ReadInt32LittleEndian(legacy.AsSpan(accumulator));
+                if(phase!=0)
+                {
+                    for(int i=0;i<phase*2;i++)BinaryPrimitives.WriteInt32LittleEndian(legacy.AsSpan(accumulator+i*4),i==0?sum-(phase*2-1):1);
+                }
+                int[] expected=new int[72];update(expected,36);
+                sound.LoadContext(legacy);int[] actual=new int[72];update(actual,36);Assert.Equal(expected,actual);
+                sound.LoadContext(saved);Assert.Equal(phase,(int)typeof(SoundUnit).GetField("_opllCycles",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(sound)!);
+            }
+        }
+        finally {board?.Dispose();}
+    }
+
+
+
     private static T BoardField<T>(SegaBoard board, string name) =>
         (T)typeof(SegaBoard).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
 
