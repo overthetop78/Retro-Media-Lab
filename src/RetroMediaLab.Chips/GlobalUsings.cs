@@ -82,3 +82,16 @@ global using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Constan
 global using RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants;
 global using RetroMediaLab.Chips.Custom.Acorn.Archimedes.Hardware.Constants;
 global using RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Services;
+
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Interfaces;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
+
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;

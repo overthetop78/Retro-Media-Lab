@@ -51,3 +51,16 @@ global using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Dictionaries;
 global using RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services;
 global using RetroMediaLab.Chips.Video.Philips.SAA50xx.SAA5050.Services;
 global using RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Services;
+
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
+
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Interfaces;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
+
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
+global using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;

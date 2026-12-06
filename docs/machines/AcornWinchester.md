@@ -1,6 +1,6 @@
 # Winchester Acorn BBC — examen du matériel et du raccordement
 
-Les fiches des composants sont [Acorn SCSI Host Adapter](<../project/emulations/Acorn/BBC Micro/Common/Hardware/Winchester/Scsi.HostAdapter.md>) et [Adaptec ACB-4000](../chips/Controllers/AdaptecAcb4000.md). Elles regroupent leurs fonctions, timings, couverture et limites propres. Le présent document conserve l'examen du montage Winchester, le raccordement aux machines et aux conteneurs, ainsi que l'historique détaillé des résultats. Les raccordements récents seulement compilés n'y valent pas validation fonctionnelle.
+Les fiches des composants sont [Acorn SCSI Host Adapter](<../project/emulations/Acorn/BBC Micro/Common/Hardware/Winchester/Scsi.HostAdapter.md>) et [Adaptec ACB-4000](Acorn/Winchester/ACB4000.md). Elles regroupent leurs fonctions, timings, couverture et limites propres. Le présent document conserve l'examen du montage Winchester, le raccordement aux machines et aux conteneurs, ainsi que l'historique détaillé des résultats. Les raccordements récents seulement compilés n'y valent pas validation fonctionnelle.
 
 ## Matériel identifié
 

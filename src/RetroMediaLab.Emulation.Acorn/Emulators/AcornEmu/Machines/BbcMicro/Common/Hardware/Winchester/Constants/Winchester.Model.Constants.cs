@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants;
 
 /// <summary>Mécanismes Winchester proposés par Acorn et limite d'adressage du contrôleur émulé.</summary>

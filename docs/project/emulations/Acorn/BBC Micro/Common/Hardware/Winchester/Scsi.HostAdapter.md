@@ -4,7 +4,7 @@
 
 État du 5 novembre 2026 : logique numérique de la carte hôte réalisée, raccordée au contrôleur natif et validée par les transactions CPU documentées. Cette carte du bus BBC 1 MHz n'est pas une puce SCSI monolithique. Elle assemble notamment des buffers, verrous, bascules et décodeurs TTL. Cette fiche décrit le comportement de carte représenté par `ScsiHostAdapter`, sans prétendre documenter séparément chaque 74LS.
 
-Sources : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Hardware/Winchester/Scsi/`, interface `IAcornScsiHostAdapter`, service `ScsiHostAdapter`. La cible est décrite dans [AdaptecAcb4000.md](../../../../../../../chips/Controllers/AdaptecAcb4000.md). Le raccordement aux machines et aux supports reste dans [AcornWinchester.md](../../../../../../../machines/AcornWinchester.md).
+Sources : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Hardware/Winchester/Scsi/`, interface `IAcornScsiHostAdapter`, service `ScsiHostAdapter`. La cible est décrite dans [AdaptecAcb4000.md](../../../../../../../machines/Acorn/Winchester/ACB4000.md). Le raccordement aux machines et aux supports reste dans [AcornWinchester.md](../../../../../../../machines/AcornWinchester.md).
 
 ## Références examinées
 
