@@ -16,6 +16,47 @@ internal static partial class X64
         private nint _functionTable;
         private Native.ExecutableMemory? _allocation;
         private bool _allocationLease;
+        private static readonly object PendingReleaseLock = new();
+        private static CodeBuffer? _pendingReleases;
+        private CodeBuffer? _nextPendingRelease;
+
+        internal static int PendingReleaseCount
+        {
+            get
+            {
+                lock (PendingReleaseLock)
+                {
+                    int count = 0;
+                    for (CodeBuffer? buffer = _pendingReleases; buffer is not null; buffer = buffer._nextPendingRelease)
+                        count++;
+                    return count;
+                }
+            }
+        }
+
+        internal static int RetryPendingReleases()
+        {
+            lock (PendingReleaseLock)
+            {
+                int released = 0;
+                CodeBuffer? previous = null;
+                CodeBuffer? buffer = _pendingReleases;
+                while (buffer is not null)
+                {
+                    CodeBuffer? next = buffer._nextPendingRelease;
+                    if (buffer.TryReleaseAllocation())
+                    {
+                        if (previous is null) _pendingReleases = next;
+                        else previous._nextPendingRelease = next;
+                        buffer._nextPendingRelease = null;
+                        released++;
+                    }
+                    else previous = buffer;
+                    buffer = next;
+                }
+                return released;
+            }
+        }
         public int Length { get; }
         public override bool IsInvalid => handle == 0;
 
@@ -33,6 +74,7 @@ internal static partial class X64
                 || unwindInfo[1] > code.Length || unwindInfo[3] != 0
                 || unwindInfo.Length != ((4 + unwindInfo[2] * 2 + 3) & ~3)))
                 throw new ArgumentException("Expected aligned Windows x64 UNWIND_INFO v1 without a frame register or handlers.", nameof(unwindInfo));
+            RetryPendingReleases();
             var buffer = new X64.CodeBuffer(code.Length);
             int unwindOffset = checked((code.Length + 3) & ~3);
             int tableOffset = checked(unwindOffset + unwindInfo.Length);
@@ -82,8 +124,19 @@ internal static partial class X64
 
         protected override bool ReleaseHandle()
         {
-            // Remove OS references before releasing their backing allocation.
-            // Existing execution leases keep the allocation alive during callbacks.
+            if (TryReleaseAllocation()) return true;
+            // SafeHandle does not retry failed releases. Root both the table and
+            // its allocation lease explicitly until Windows accepts removal.
+            lock (PendingReleaseLock)
+            {
+                _nextPendingRelease = _pendingReleases;
+                _pendingReleases = this;
+            }
+            return false;
+        }
+
+        private bool TryReleaseAllocation()
+        {
             if (_functionTable != 0 && !Windows.Unwind.Unregister(_functionTable)) return false;
             _functionTable = 0;
             if (_allocationLease)

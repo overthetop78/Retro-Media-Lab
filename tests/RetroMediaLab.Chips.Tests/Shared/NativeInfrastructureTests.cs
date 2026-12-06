@@ -5,6 +5,223 @@ namespace RetroMediaLab.Chips.Tests.Shared;
 public sealed class NativeInfrastructureTests
 {
     [Fact]
+    public void X64ZeroDisplacementsUseTheShortestValidBaseAndSibEncoding()
+    {
+        for (int baseNumber = 0; baseNumber < 16; baseNumber++)
+        foreach (bool indexed in new[] { false, true })
+        foreach (int displacement in new[] { 0, -128, 127, 128, -129 })
+        {
+            var emitter = new X64.Emitter();
+            if (indexed) emitter.LoadIndexed((X64.Register)baseNumber, X64.Register.Rcx, 2, displacement, X64.Register.Rax, X64.Width.Dword);
+            else emitter.Load((X64.Register)baseNumber, displacement, X64.Register.Rax, X64.Width.Dword);
+            var expected = new List<byte>();
+            if (baseNumber >= 8) expected.Add(0x41);
+            expected.Add(0x8b);
+            int b = baseNumber & 7;
+            int mode = displacement == 0 && b != 5 ? 0 : displacement >= -128 && displacement <= 127 ? 1 : 2;
+            expected.Add((byte)((mode << 6) | (indexed ? 4 : b)));
+            if (indexed) expected.Add((byte)(0x88 | b));
+            else if (b == 4) expected.Add(0x24);
+            if (mode == 1) expected.Add(unchecked((byte)displacement));
+            else if (mode == 2)
+            {
+                byte[] encoded = new byte[4];
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(encoded, displacement);
+                expected.AddRange(encoded);
+            }
+            Assert.Equal(expected, emitter.ToArray());
+        }
+    }
+
+    [Fact]
+    public unsafe void X64CompactMemoryAccessExecutesWithTheSameResult()
+    {
+        if (!OperatingSystem.IsWindows() || Native.Platform.Architecture != Native.Architecture.X64) return;
+        var emitter = new X64.Emitter();
+        emitter.Load(X64.Register.Rcx, 0, X64.Register.Rax, X64.Width.Dword);
+        emitter.BinaryLoad(X64.Arithmetic.Add, X64.Register.Rcx, 4, X64.Register.Rax, X64.Width.Dword);
+        emitter.Store(X64.Register.Rax, X64.Register.Rcx, 0, X64.Width.Dword);
+        emitter.Return();
+        X64.CodeBuffer? memory = null;
+        try
+        {
+            memory = X64.CodeBuffer.Create(emitter.ToArray());
+            int* values = stackalloc int[2] { 17, 29 };
+            Assert.Equal(46u, memory.Execute((nint)values, (nint)values));
+            Assert.Equal(46, values[0]);
+            Assert.Equal(29, values[1]);
+        }
+        finally { memory?.Dispose(); }
+    }
+
+    [Fact]
+    public void ArrayPointerUnitStepsPreserveCheckedBoundsAndNegativeTemporaryPositions()
+    {
+        Assert.Throws<OverflowException>(static () =>
+        {
+            var p = new RetroMediaLab.Chips.Common.Memory.ArrayPointer<byte>(Span<byte>.Empty, int.MaxValue);
+            p++;
+        });
+        Assert.Throws<OverflowException>(static () =>
+        {
+            var p = new RetroMediaLab.Chips.Common.Memory.ArrayPointer<byte>(Span<byte>.Empty, int.MinValue);
+            p--;
+        });
+        var pointer = new RetroMediaLab.Chips.Common.Memory.ArrayPointer<int>(new[] { 17, 29 });
+        pointer--;
+        pointer++;
+        Assert.Equal(17, pointer[0]);
+        pointer++;
+        Assert.Equal(29, pointer[0]);
+        pointer--;
+        Assert.Equal(17, pointer[0]);
+    }
+
+    [Fact]
+    public void X64FailedUnwindRemovalRemainsOwnedAndCanBeRetried()
+    {
+        if (!OperatingSystem.IsWindows() || Native.Platform.Architecture != Native.Architecture.X64) return;
+        X64.CodeBuffer? buffer = null;
+        nint table = 0;
+        nint address = 0;
+        bool tableRemoved = false;
+        try
+        {
+            int pending = X64.CodeBuffer.PendingReleaseCount;
+            buffer = X64.CodeBuffer.Create([0xc3], [1, 0, 0, 0]);
+            address = buffer.DangerousGetHandle();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            table = (nint)typeof(X64.CodeBuffer).GetField("_functionTable", flags)!.GetValue(buffer)!;
+            var allocation = (Native.ExecutableMemory)typeof(X64.CodeBuffer).GetField("_allocation", flags)!.GetValue(buffer)!;
+            Assert.True(Windows.Unwind.Unregister(table));
+            tableRemoved = true;
+            buffer.Dispose();
+            Assert.Equal(pending + 1, X64.CodeBuffer.PendingReleaseCount);
+            Assert.Equal(0, X64.CodeBuffer.RetryPendingReleases());
+            Assert.False(allocation.IsClosed);
+            Windows.Unwind.Register(table, address);
+            tableRemoved = false;
+            Assert.Equal(1, X64.CodeBuffer.RetryPendingReleases());
+            Assert.True(allocation.IsClosed);
+            Assert.Equal(pending, X64.CodeBuffer.PendingReleaseCount);
+        }
+        finally
+        {
+            if (tableRemoved) Windows.Unwind.Register(table, address);
+            buffer?.Dispose();
+            X64.CodeBuffer.RetryPendingReleases();
+        }
+    }
+
+    [Fact]
+    public void Arm64StackAdjustmentsCoverAllAlignedUshortSizesAndValidatePairs()
+    {
+        for (int size = 0; size <= ushort.MaxValue; size += 16)
+        foreach (bool subtract in new[] { false, true })
+        {
+            var emitter = new Arm64.Emitter();
+            if (subtract) emitter.AllocateStack((ushort)size);
+            else emitter.ReleaseStack((ushort)size);
+            byte[] code = emitter.ToArray();
+            Assert.InRange(code.Length, 4, 8);
+            int total = 0;
+            for (int offset = 0; offset < code.Length; offset += 4)
+            {
+                uint instruction = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(offset, 4));
+                Assert.Equal(subtract ? 0xd10003ffu : 0x910003ffu, instruction & ~0x007ffc00u);
+                total += (int)((instruction >> 10) & 4095) << ((instruction & 0x00400000) != 0 ? 12 : 0);
+            }
+            Assert.Equal(size, total);
+        }
+        var invalid = new Arm64.Emitter();
+        Assert.Throws<ArgumentException>(() => invalid.AllocateStack(1));
+        Assert.Throws<ArgumentException>(() => invalid.ReleaseStack(17));
+        Assert.Throws<ArgumentException>(() => invalid.PopPair(Arm64.Register.X0, Arm64.Register.X0));
+        Assert.Throws<ArgumentException>(() => invalid.PopPair(Arm64.Register.Zero, Arm64.Register.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => invalid.PushPair(Arm64.Register.Sp, Arm64.Register.X0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => invalid.PopPair(Arm64.Register.X0, Arm64.Register.Sp));
+        Assert.Throws<ArgumentOutOfRangeException>(() => invalid.PushPair((Arm64.Register)255, Arm64.Register.X0));
+        Assert.Equal(0, invalid.Position);
+        invalid.PushPair(Arm64.Register.X0, Arm64.Register.X0);
+        invalid.PopPair(Arm64.Register.X0, Arm64.Register.X1);
+        Assert.Equal(new byte[] { 0xe0, 0x03, 0xbf, 0xa9, 0xe0, 0x07, 0xc1, 0xa8 }, invalid.ToArray());
+    }
+
+    [Fact]
+    public void X64IndexedExtensionsEncodeEverySupportedWidth()
+    {
+        foreach (X64.Width source in Enum.GetValues<X64.Width>())
+        foreach (X64.Width destination in Enum.GetValues<X64.Width>())
+        foreach (bool signed in new[] { false, true })
+        {
+            var emitter = new X64.Emitter();
+            if (source >= destination)
+            {
+                Assert.Throws<ArgumentException>(() => emitter.LoadExtendIndexed(X64.Register.Rax, X64.Register.Rcx, 4, 0, X64.Register.Rdx, source, destination, signed));
+                Assert.Equal(0, emitter.Position);
+                continue;
+            }
+            emitter.LoadExtendIndexed(X64.Register.Rax, X64.Register.Rcx, 4, 0, X64.Register.Rdx, source, destination, signed);
+            var expected = new List<byte>();
+            if (destination == X64.Width.Word) expected.Add(0x66);
+            if (destination == X64.Width.Qword && (source != X64.Width.Dword || signed)) expected.Add(0x48);
+            if (source == X64.Width.Dword) expected.Add(signed ? (byte)0x63 : (byte)0x8b);
+            else
+            {
+                expected.Add(0x0f);
+                expected.Add((byte)((signed ? 0xbe : 0xb6) | (source == X64.Width.Word ? 1 : 0)));
+            }
+            expected.AddRange(new byte[] { 0x14, 0x88 });
+            Assert.Equal(expected, emitter.ToArray());
+        }
+        var invalid = new X64.Emitter();
+        Assert.Throws<ArgumentException>(() => invalid.LoadExtendIndexed(X64.Register.Rax, X64.Register.Rcx, 1, 0, X64.Register.Rdx, X64.Width.Byte, (X64.Width)255, true));
+        Assert.Equal(0, invalid.Position);
+    }
+
+    [Fact]
+    public void X64RelativeAddressesValidateTheFinalEncodedDisplacement()
+    {
+        if (!Environment.Is64BitProcess) return;
+        nuint start = unchecked((nuint)0x100000000UL);
+        foreach (bool call in new[] { true, false })
+        foreach (X64.Condition? condition in new X64.Condition?[] { null, X64.Condition.Zero })
+        {
+            if (call && condition.HasValue) continue;
+            int length = call || condition is null ? 5 : 6;
+            foreach (long relative in new[] { (long)int.MinValue, int.MaxValue })
+            {
+                var emitter = new X64.Emitter();
+                emitter.Append([0x90]);
+                nuint target = (nuint)((long)start + 1 + length + relative);
+                if (call) emitter.CallRelativeAddress(start, target);
+                else emitter.JumpRelativeAddress(start, target, condition);
+                byte[] bytes = emitter.ToArray();
+                Assert.Equal(length + 1, bytes.Length);
+                Assert.Equal(relative, (long)System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(bytes.Length - 4)));
+            }
+            foreach (long relative in new[] { (long)int.MinValue - 1, (long)int.MaxValue + 1 })
+            {
+                var emitter = new X64.Emitter();
+                nuint target = (nuint)((long)start + length + relative);
+                Assert.Throws<X64.EmitterException>(() =>
+                {
+                    if (call) emitter.CallRelativeAddress(start, target);
+                    else emitter.JumpRelativeAddress(start, target, condition);
+                });
+                Assert.Equal(0, emitter.Position);
+            }
+        }
+        foreach (X64.Condition? condition in new X64.Condition?[] { null, X64.Condition.Zero })
+        foreach (int relative in new[] { -128, 127 })
+        {
+            var emitter = new X64.Emitter();
+            emitter.JumpRelativeAddress(start, (nuint)((long)start + 2 + relative), condition);
+            Assert.Equal(new byte[] { condition is null ? (byte)0xeb : (byte)0x74, unchecked((byte)relative) }, emitter.ToArray());
+        }
+    }
+
+    [Fact]
     public void CodeBufferGrowsAndWritesLittleEndianWithoutExposingUnusedCapacity()
     {
         var buffer = new Native.CodeBuffer(1);

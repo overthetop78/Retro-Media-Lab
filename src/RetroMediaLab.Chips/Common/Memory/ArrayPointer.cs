@@ -94,9 +94,9 @@ public ref struct ArrayPointer<T>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator >=(ArrayPointer<T> left, ArrayPointer<T> right) => !(left < right);
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ArrayPointer<T> operator ++(ArrayPointer<T> pointer) => pointer + 1;
+    public static ArrayPointer<T> operator ++(ArrayPointer<T> pointer) { pointer._position = checked(pointer._position + Unsafe.SizeOf<T>()); return pointer; }
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ArrayPointer<T> operator --(ArrayPointer<T> pointer) => pointer - 1;
+    public static ArrayPointer<T> operator --(ArrayPointer<T> pointer) { pointer._position = checked(pointer._position - Unsafe.SizeOf<T>()); return pointer; }
 
     public static implicit operator ArrayPointer<T>(T[] memory) => new(memory);
     public static implicit operator ArrayPointer<T>(Span<T> memory) => new(memory);

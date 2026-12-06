@@ -91,7 +91,7 @@ internal static partial class X64
         public void CallRelativeAddress(nuint codeStart, nuint target)
         {
             long displacement = unchecked((long)((ulong)target - (ulong)codeStart)) - Position;
-            uint offset = unchecked(NearDisplacement(displacement) - 5);
+            uint offset = NearDisplacement(displacement - 5);
             Byte(0xe8);
             Integer(offset, 4);
         }
@@ -102,7 +102,6 @@ internal static partial class X64
                 Condition(cc);
 
             long displacement = unchecked((long)((ulong)target - (ulong)codeStart)) - Position;
-            uint encodedDisplacement = NearDisplacement(displacement);
             if (displacement - 2 is >= sbyte.MinValue and <= sbyte.MaxValue)
             {
                 Byte(condition is { } shortCondition ? 0x70 | (int)shortCondition : 0xeb);
@@ -110,7 +109,7 @@ internal static partial class X64
                 return;
             }
 
-            uint offset = unchecked(encodedDisplacement - (condition is null ? 5u : 6u));
+            uint offset = NearDisplacement(displacement - (condition is null ? 5 : 6));
             if (condition is { } nearCondition)
             {
                 Byte(0x0f);

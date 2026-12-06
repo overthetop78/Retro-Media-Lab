@@ -7,9 +7,15 @@ internal static partial class X64
         private void Memory(int field, X64.Register @base, int displacement)
         {
             int b = Encoded(@base) & 7;
+            if (displacement == 0 && b != 5)
+            {
+                Byte(((field & 7) << 3) | b);
+                if (b == 4) Byte(0x24);
+                return;
+            }
             bool shortDisplacement = displacement is >= -128 and <= 127;
             Byte((shortDisplacement ? 0x40 : 0x80) | ((field & 7) << 3) | b);
-            if (b == 4) Byte(0x24); // RSP/R12 base, no index.
+            if (b == 4) Byte(0x24);
             Integer(unchecked((uint)displacement), shortDisplacement ? 1 : 4);
         }
         public void Load(X64.Register @base, int displacement, X64.Register destination, X64.Width width)
@@ -63,6 +69,12 @@ internal static partial class X64
         }
         private void Indexed(int field, X64.Register @base, X64.Register index, byte scale, int displacement)
         {
+            if (displacement == 0 && ((int)@base & 7) != 5)
+            {
+                Byte(((field & 7) << 3) | 4);
+                Byte((scale << 6) | (((int)index & 7) << 3) | ((int)@base & 7));
+                return;
+            }
             bool small = displacement is >= -128 and <= 127;
             Byte((small ? 0x40 : 0x80) | ((field & 7) << 3) | 4);
             Byte((scale << 6) | (((int)index & 7) << 3) | ((int)@base & 7));
@@ -86,10 +98,19 @@ internal static partial class X64
         public void LoadExtendIndexed(X64.Register @base, X64.Register index, byte scale, int displacement,
             X64.Register destination, X64.Width sourceWidth, X64.Width destinationWidth, bool signed)
         {
+            if (sourceWidth >= destinationWidth || destinationWidth > X64.Width.Qword)
+                throw new ArgumentException("An extension must increase the operand width.");
             byte scaleBits = ScaleBits(scale);
-            Prefix(destinationWidth, destination, @base, memory: true, index);
-            Byte(0x0f);
-            Byte((signed ? 0xbe : 0xb6) | (sourceWidth == X64.Width.Word ? 1 : 0));
+            X64.Width encodedWidth = sourceWidth == X64.Width.Dword && !signed
+                ? X64.Width.Dword : destinationWidth;
+            Prefix(encodedWidth, destination, @base, memory: true, index);
+            if (sourceWidth == X64.Width.Dword)
+                Byte(signed ? 0x63 : 0x8b);
+            else
+            {
+                Byte(0x0f);
+                Byte((signed ? 0xbe : 0xb6) | (sourceWidth == X64.Width.Word ? 1 : 0));
+            }
             int mode = displacement == 0 && (Encoded(@base) & 7) != 5 ? 0
                 : displacement is >= sbyte.MinValue and <= sbyte.MaxValue ? 1 : 2;
             Byte((mode << 6) | ((Encoded(destination) & 7) << 3) | 4);
