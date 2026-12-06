@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
 
 namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
@@ -18,7 +19,7 @@ public sealed partial class Yx5200
         _amplifierGain = 0;
         _equalizerPreset = Enums.Yx5200EqualizerPreset.Normal;
         _equalizerAudioApplied = false;
-        _mode = PlaybackMode.Single;
+        _mode = Yx5200PlaybackMode.Single;
         _randomSeed = 1;
         _selectedDevice = _media.AvailableDevices.Contains(Enums.Yx5200MediaDevice.Usb)
             ? Enums.Yx5200MediaDevice.Usb : _media.AvailableDevices.Contains(Enums.Yx5200MediaDevice.Sd)
@@ -32,8 +33,10 @@ public sealed partial class Yx5200
         _rxCycle = _rxCounter = 0;
         _rxBuffer.AsSpan().Clear();
         _txBytes.Clear();
+        HostTransmitOverflowed = false;
         _txByte = _txCycle = 0;
-        _playbackEnabled = _playbackLoop = _playbackVolume = 0;
+        _playbackState = Yx5200PlaybackState.Stopped;
+        _playbackLoop = _playbackVolume = 0;
         _dacEnabled = false;
         _trackIndex = 0;
         _previousLeft = _previousRight = 0;

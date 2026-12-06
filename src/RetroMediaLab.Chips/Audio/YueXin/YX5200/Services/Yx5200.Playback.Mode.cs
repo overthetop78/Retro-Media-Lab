@@ -5,8 +5,7 @@ namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
 
 public sealed partial class Yx5200
 {
-    private enum PlaybackMode : byte { Single, RepeatOne, RepeatAll, RepeatFolder, Random }
-    private PlaybackMode _mode;
+    private Yx5200PlaybackMode _mode;
     private int _randomSeed = 1;
 
     private bool MoveTrack(bool previous)
@@ -20,18 +19,18 @@ public sealed partial class Yx5200
         int next = current + (previous ? -1 : 1);
         if (next < 0 || next >= tracks.Count)
         {
-            if (_mode is not (PlaybackMode.RepeatAll or PlaybackMode.RepeatFolder)) return true;
+            if (_mode is not (Yx5200PlaybackMode.RepeatAll or Yx5200PlaybackMode.RepeatFolder)) return true;
             next = previous ? tracks.Count - 1 : 0;
         }
         return LoadAddress(_trackAddress with { Index = tracks[next] }, _playbackLoop);
     }
 
-    private bool StartCatalog(Yx5200MediaKind kind, ushort folder, PlaybackMode mode)
+    private bool StartCatalog(Yx5200MediaKind kind, ushort folder, Yx5200PlaybackMode mode)
     {
         IReadOnlyList<ushort> tracks = _media.GetTracks(_selectedDevice, kind, folder);
         if (tracks.Count == 0) { QueueResponse(0x40, 6); return false; }
         _mode = mode;
-        if (mode == PlaybackMode.Random) _randomSeed = System.Random.Shared.Next();
+        if (mode == Yx5200PlaybackMode.Random) _randomSeed = System.Random.Shared.Next();
         return LoadAddress(new(_selectedDevice, kind, folder, tracks[0]), 0);
     }
 
@@ -47,9 +46,9 @@ public sealed partial class Yx5200
             _ => 0
         };
         if (response != 0) QueueResponse(response, finished);
-        if (_mode is PlaybackMode.RepeatAll or PlaybackMode.RepeatFolder)
+        if (_mode is Yx5200PlaybackMode.RepeatAll or Yx5200PlaybackMode.RepeatFolder)
             return MoveTrack(false) && _track is not null;
-        if (_mode == PlaybackMode.Random)
+        if (_mode == Yx5200PlaybackMode.Random)
         {
             IReadOnlyList<ushort> tracks = _media.GetTracks(_selectedDevice, _trackAddress.Kind, _trackAddress.Folder);
             if (tracks.Count != 0)

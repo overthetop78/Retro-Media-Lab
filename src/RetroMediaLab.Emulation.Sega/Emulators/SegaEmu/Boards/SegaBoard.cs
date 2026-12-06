@@ -79,7 +79,7 @@ internal abstract partial class SegaBoard : ICpuZ80Bus, IVdpBus, IInputBus,
     private MegaSd? _megaSdComponent;
     private MegaSd _megaSd => _megaSdComponent ??= new(this,cart,_backup,_addresses);
     private Yx5200? _yx5200Component;
-    private Yx5200 _yx5200 => _yx5200Component ??= new(_cartridgeAudio,this,_cancellation);
+    private Yx5200 _yx5200 => _yx5200Component ??= new(_cartridgeAudio,this,_cancellation, transmitConnected: false);
     private int DiscLoaded => _cdComponent?.Drive.Loaded ?? 0;
     private CpuZ80<SegaBoard> _z80;
     private SoundUnit _sound = null!;
@@ -180,6 +180,8 @@ internal abstract partial class SegaBoard : ICpuZ80Bus, IVdpBus, IInputBus,
             _gpu32XComposer?.BeginFrame();
             _executeFrame(skipVideo ? 1 : 0);
             _gpu32XComposer?.FinishFrame();
+            AdvanceYx5200Transmit(mcycles_vdp);
+            _yx5200UartCycle = _yx5200UartCycle > mcycles_vdp ? _yx5200UartCycle - mcycles_vdp : 0;
             FinishMachineAudioFrame(mcycles_vdp);
             int count = _sound.UpdateAudio(mcycles_vdp, audio);
             completed = true;

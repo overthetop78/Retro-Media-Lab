@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
 
@@ -7,7 +8,7 @@ public sealed partial class Yx5200
 {
     private IYx5200AudioPlayback? _backgroundTrack;
     private Yx5200MediaAddress _backgroundAddress;
-    private PlaybackMode _backgroundMode;
+    private Yx5200PlaybackMode _backgroundMode;
     private byte _backgroundLoop;
 
     private bool StartAdvertisement(ushort index)
@@ -20,7 +21,7 @@ public sealed partial class Yx5200
         if (index == 0) { QueueResponse(0x40, 5); return false; }
         IYx5200AudioPlayback background = _track!;
         Yx5200MediaAddress address = _trackAddress;
-        PlaybackMode mode = _mode;
+        Yx5200PlaybackMode mode = _mode;
         byte loop = _playbackLoop;
         _track = null;
         _trackIndex = 0;
@@ -34,7 +35,7 @@ public sealed partial class Yx5200
             _backgroundAddress = address;
             _backgroundMode = mode;
             _backgroundLoop = loop;
-            _mode = PlaybackMode.Single;
+            _mode = Yx5200PlaybackMode.Single;
             transferred = true;
             return true;
         }

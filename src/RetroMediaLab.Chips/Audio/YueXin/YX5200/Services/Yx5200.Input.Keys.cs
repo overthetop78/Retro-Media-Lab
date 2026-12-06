@@ -25,7 +25,7 @@ public sealed partial class Yx5200
         {
             case 1: _interruptibleKeys = !_interruptibleKeys; break;
             case 2: CycleDevice(); break;
-            case 3: StartCatalog(Yx5200MediaKind.Index, 0, PlaybackMode.RepeatAll); break;
+            case 3: StartCatalog(Yx5200MediaKind.Index, 0, Yx5200PlaybackMode.RepeatAll); break;
             case 4: TogglePlayPause(); break;
             case 5: ExecuteCommand(longPress ? Yx5200Command.VolumeDown : Yx5200Command.PreviousTrack, 0); break;
             case 6: ExecuteCommand(longPress ? Yx5200Command.VolumeUp : Yx5200Command.NextTrack, 0); break;
@@ -44,12 +44,12 @@ public sealed partial class Yx5200
         else if (_playbackState == Yx5200PlaybackState.Paused)
             ExecuteCommand(Yx5200Command.Resume, 0);
         else if (_playbackState == Yx5200PlaybackState.Stopped)
-            StartCatalog(Yx5200MediaKind.Index, 0, PlaybackMode.Single);
+            StartCatalog(Yx5200MediaKind.Index, 0, Yx5200PlaybackMode.Single);
     }
 
     private void CycleDevice()
     {
-        Yx5200MediaDevice[] order = [Yx5200MediaDevice.Usb, Yx5200MediaDevice.Sd, Yx5200MediaDevice.Flash];
+        var order = Yx5200InputKeysConstants.DeviceOrder;
         int current = _playbackState == Yx5200PlaybackState.Sleeping ? -1 : Array.IndexOf(order, _selectedDevice);
         for (int i = current + 1; i < order.Length; i++)
             if (_media.AvailableDevices.Contains(order[i])) { SelectDevice((ushort)order[i]); return; }

@@ -19,10 +19,9 @@ public sealed partial class Yx5200
             return;
         }
 
-        bool shortFrame = !_requireChecksum
-            && _rxCounter == Yx5200UartConstants.ShortFrameLength
-            && value == Yx5200UartConstants.EndMarker;
-        if (!shortFrame && _rxCounter != Yx5200UartConstants.FrameLength)
+        bool shortFrame = !_requireChecksum;
+        int frameLength = shortFrame ? Yx5200UartConstants.ShortFrameLength : Yx5200UartConstants.FrameLength;
+        if (_rxCounter != frameLength)
             return;
 
         if (value != Yx5200UartConstants.EndMarker)
@@ -30,7 +29,7 @@ public sealed partial class Yx5200
             RejectFrame(3);
             return;
         }
-        if (!shortFrame && _requireChecksum
+        if (!shortFrame
             && BinaryPrimitives.ReadUInt16BigEndian(_rxBuffer.AsSpan(Yx5200UartConstants.ChecksumOffset))
                 != ComputeChecksum(_rxBuffer.AsSpan(1, 6)))
         {

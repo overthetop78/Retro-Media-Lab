@@ -11,12 +11,15 @@ public sealed partial class Yx5200 : IYx5200
     private int _sampleRate;
     private readonly bool _requireChecksum;
 
-    public Yx5200(BandLimitedBuffer output, IYx5200MediaProvider media, CancellationToken cancellation, bool requireChecksum = false)
+    public Yx5200(BandLimitedBuffer output, IYx5200MediaProvider media, CancellationToken cancellation, bool requireChecksum = true, bool transmitConnected = true, int transmitBufferLimit = 4096)
     {
         _output = output;
         _media = media;
         _cancellation = cancellation;
         _requireChecksum = requireChecksum;
+        ArgumentOutOfRangeException.ThrowIfLessThan(transmitBufferLimit, Yx5200UartConstants.FrameLength);
+        _transmitConnected = transmitConnected;
+        _transmitBufferLimit = transmitBufferLimit;
     }
 
     public void Initialize(int sampleRate)

@@ -36,8 +36,8 @@ public sealed partial class Yx5200
             case Yx5200Command.PlayTrack:
             case Yx5200Command.RepeatTrack:
                 if (parameter == 0 || parameter > Yx5200Constants.MaximumTrackIndex) break;
-                _mode = command == Yx5200Command.RepeatTrack ? PlaybackMode.RepeatOne : PlaybackMode.Single;
-                return LoadAddress(new(_selectedDevice, Yx5200MediaKind.Index, 0, parameter), (byte)(_mode == PlaybackMode.RepeatOne ? 1 : 0));
+                _mode = command == Yx5200Command.RepeatTrack ? Yx5200PlaybackMode.RepeatOne : Yx5200PlaybackMode.Single;
+                return LoadAddress(new(_selectedDevice, Yx5200MediaKind.Index, 0, parameter), (byte)(_mode == Yx5200PlaybackMode.RepeatOne ? 1 : 0));
             case Yx5200Command.VolumeUp:
                 if (_playbackVolume < Yx5200AudioConstants.MaximumVolume) _playbackVolume++;
                 return true;
@@ -66,26 +66,26 @@ public sealed partial class Yx5200
                 return PlayFolder((ushort)(parameter >> 12), (ushort)(parameter & 4095), 15, 4095);
             case Yx5200Command.PlayMp3Track:
                 if (parameter == 0) break;
-                _mode = PlaybackMode.Single;
+                _mode = Yx5200PlaybackMode.Single;
                 return LoadAddress(new(_selectedDevice, Yx5200MediaKind.Mp3, 0, parameter), 0);
             case Yx5200Command.RepeatAll:
-                if (parameter == 1) return StartCatalog(Yx5200MediaKind.Index, 0, PlaybackMode.RepeatAll);
+                if (parameter == 1) return StartCatalog(Yx5200MediaKind.Index, 0, Yx5200PlaybackMode.RepeatAll);
                 if (parameter != 0) break;
-                _mode = PlaybackMode.Single; _playbackLoop = 0;
+                _mode = Yx5200PlaybackMode.Single; _playbackLoop = 0;
                 return true;
             case Yx5200Command.RepeatFolder:
                 if (parameter == 0 || parameter > 99) break;
-                return StartCatalog(Yx5200MediaKind.Folder, parameter, PlaybackMode.RepeatFolder);
+                return StartCatalog(Yx5200MediaKind.Folder, parameter, Yx5200PlaybackMode.RepeatFolder);
             case Yx5200Command.Random:
-                return StartCatalog(Yx5200MediaKind.Index, 0, PlaybackMode.Random);
+                return StartCatalog(Yx5200MediaKind.Index, 0, Yx5200PlaybackMode.Random);
             case Yx5200Command.PlayAdvertisement: return StartAdvertisement(parameter);
             case Yx5200Command.StopAdvertisement: return StopAdvertisement();
             case Yx5200Command.Stop: UnloadAllTracks(); return true;
             case Yx5200Command.SetLoop:
-                if (_playbackEnabled != 0)
+                if (_playbackState == Yx5200PlaybackState.Playing)
                 {
                     _playbackLoop = (byte)((parameter & 1) ^ 1);
-                    _mode = _playbackLoop != 0 ? PlaybackMode.RepeatOne : PlaybackMode.Single;
+                    _mode = _playbackLoop != 0 ? Yx5200PlaybackMode.RepeatOne : Yx5200PlaybackMode.Single;
                 }
                 return true;
             case Yx5200Command.SetAudioEnabled:

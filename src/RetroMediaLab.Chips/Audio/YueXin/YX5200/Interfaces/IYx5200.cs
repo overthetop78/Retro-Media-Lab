@@ -8,6 +8,7 @@ public interface IYx5200 : IDisposable
     void Reset();
     void Write(uint data);
     int UartBaudRate { get; }
+    bool HostTransmitOverflowed { get; }
     bool ClockTransmitBit();
     bool DacHighImpedance { get; }
     Yx5200PlaybackState PlaybackState { get; }

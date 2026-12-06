@@ -98,11 +98,11 @@ public sealed partial class Yx5200
         Yx5200MediaDevice device = legacy ? _selectedDevice : (Yx5200MediaDevice)state[Yx5200ContextConstants.DeviceOffset];
         Yx5200MediaKind kind = legacy ? Yx5200MediaKind.Index : (Yx5200MediaKind)state[Yx5200ContextConstants.KindOffset];
         ushort folder = legacy ? (ushort)0 : BinaryPrimitives.ReadUInt16LittleEndian(state[Yx5200ContextConstants.FolderOffset..]);
-        PlaybackMode mode = legacy ? payload[Yx5200ContextConstants.PlaybackLoopOffset] != 0 ? PlaybackMode.RepeatOne : PlaybackMode.Single
-            : (PlaybackMode)state[Yx5200ContextConstants.ModeOffset];
+        Yx5200PlaybackMode mode = legacy ? payload[Yx5200ContextConstants.PlaybackLoopOffset] != 0 ? Yx5200PlaybackMode.RepeatOne : Yx5200PlaybackMode.Single
+            : (Yx5200PlaybackMode)state[Yx5200ContextConstants.ModeOffset];
         int txCount = legacy ? 0 : BinaryPrimitives.ReadInt32LittleEndian(state[Yx5200ContextConstants.TxCountOffset..]);
         if (payload[Yx5200ContextConstants.RxCycleOffset] > Yx5200UartConstants.StopCycle
-            || payload[Yx5200ContextConstants.RxCounterOffset] >= Yx5200UartConstants.FrameLength
+            || payload[Yx5200ContextConstants.RxCounterOffset] >= (_requireChecksum ? Yx5200UartConstants.FrameLength : Yx5200UartConstants.ShortFrameLength)
             || enabled > 1 || payload[Yx5200ContextConstants.PlaybackLoopOffset] > 1
             || payload[Yx5200ContextConstants.AudioEnabledOffset] > 1
             || payload[Yx5200ContextConstants.PlaybackVolumeOffset] > Yx5200AudioConstants.MaximumVolume
@@ -125,11 +125,13 @@ public sealed partial class Yx5200
                 || state[Yx5200ContextConstants.TxCycleOffset] > Yx5200UartConstants.StopCycle)))
             throw new ArgumentException("Invalid YX5200 context state.", nameof(state));
 
+        if (_transmitConnected && txCount > _transmitBufferLimit)
+            throw new ArgumentException("Saved TX capture exceeds the host buffer budget.", nameof(state));
         bool hasBackground = !legacy && state[Yx5200ContextConstants.BackgroundFlagOffset] != 0;
         if (!legacy && (state[Yx5200ContextConstants.BackgroundFlagOffset] > 1
             || (hasBackground && (kind != Yx5200MediaKind.Advertisement
                 || state[Yx5200ContextConstants.BackgroundKindOffset] > (byte)Yx5200MediaKind.Mp3
-                || state[Yx5200ContextConstants.BackgroundModeOffset] > (byte)PlaybackMode.Random
+                || state[Yx5200ContextConstants.BackgroundModeOffset] > (byte)Yx5200PlaybackMode.Random
                 || state[Yx5200ContextConstants.BackgroundLoopOffset] > 1
                 || !IsValidBackgroundAddress(state)))))
             throw new ArgumentException("Invalid YX5200 background state.", nameof(state));
@@ -176,7 +178,7 @@ public sealed partial class Yx5200
                     {
                         background.TrySetEqualizer(_equalizerPreset);
                         background.SeekSample(BinaryPrimitives.ReadUInt64LittleEndian(state[Yx5200ContextConstants.BackgroundPositionOffset..]));
-                        _backgroundMode = (PlaybackMode)state[Yx5200ContextConstants.BackgroundModeOffset];
+                        _backgroundMode = (Yx5200PlaybackMode)state[Yx5200ContextConstants.BackgroundModeOffset];
                         _backgroundLoop = state[Yx5200ContextConstants.BackgroundLoopOffset];
                         _backgroundTrack = background;
                         transferred = true;
@@ -185,9 +187,10 @@ public sealed partial class Yx5200
                 finally { if (!transferred) background?.Dispose(); }
             }
             _txBytes.Clear();
-            _txCycle = legacy ? (byte)0 : state[Yx5200ContextConstants.TxCycleOffset];
-            _txByte = legacy ? (byte)0 : state[Yx5200ContextConstants.TxByteOffset];
-            for (int i = 0; i < txCount; i++)
+            HostTransmitOverflowed = false;
+            _txCycle = legacy || !_transmitConnected ? (byte)0 : state[Yx5200ContextConstants.TxCycleOffset];
+            _txByte = legacy || !_transmitConnected ? (byte)0 : state[Yx5200ContextConstants.TxByteOffset];
+            for (int i = 0; _transmitConnected && i < txCount; i++)
                 _txBytes.Enqueue(state[Yx5200ContextConstants.Size + i]);
             completed = true;
             return size;

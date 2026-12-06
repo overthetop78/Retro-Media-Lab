@@ -12,7 +12,7 @@ public sealed partial class Yx5200
             QueueResponse(0x40, 5);
             return false;
         }
-        _mode = PlaybackMode.Single;
+        _mode = Yx5200PlaybackMode.Single;
         return LoadAddress(new(_selectedDevice, Yx5200MediaKind.Folder, folder, index), 0);
     }
 }

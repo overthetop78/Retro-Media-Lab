@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 
-namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
+namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
 
 public readonly record struct Yx5200MediaAddress(Yx5200MediaDevice Device, Yx5200MediaKind Kind, ushort Folder, ushort Index);

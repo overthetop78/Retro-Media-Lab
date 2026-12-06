@@ -45,12 +45,40 @@ internal abstract partial class SegaBoard
     void IMdCartridgeBus.EnsureCdAudio() => EnsureCdAudio();
     void IMdCartridgeBus.EnsureCartridgeAudio() => EnsureCartridgeAudio();
     void IMdCartridgeBus.InitializeYx5200(int sampleRate) => _yx5200.Initialize(sampleRate);
-    void IMdCartridgeBus.ResetYx5200() => _yx5200.Reset();
-    void IMdCartridgeBus.WriteYx5200(uint data) => _yx5200.Write(data);
+    private uint _yx5200UartCycle;
+    private ulong _yx5200UartRemainder;
+
+    private void AdvanceYx5200Transmit(uint cycles)
+    {
+        if (_yx5200Component is null || cycles <= _yx5200UartCycle) return;
+        ulong ticks = _yx5200UartRemainder + (ulong)(cycles - _yx5200UartCycle) * (uint)_yx5200.UartBaudRate;
+        ulong bits = ticks / system_clock;
+        _yx5200UartRemainder = ticks % system_clock;
+        _yx5200UartCycle = cycles;
+        for (ulong bit = 0; bit < bits; bit++) _yx5200.ClockTransmitBit();
+    }
+
+    void IMdCartridgeBus.ResetYx5200()
+    {
+        _yx5200.Reset();
+        _yx5200UartCycle = MachineCpuCycles;
+        _yx5200UartRemainder = 0;
+    }
+    void IMdCartridgeBus.WriteYx5200(uint data)
+    {
+        AdvanceYx5200Transmit(MachineCpuCycles);
+        _yx5200.Write(data);
+    }
     int IMdCartridgeBus.Yx5200ContextSize => _yx5200.ContextSize;
     int IMdCartridgeBus.GetYx5200SavedContextSize(ReadOnlySpan<byte> header) => Yx5200.GetSavedContextSize(header);
     int IMdCartridgeBus.SaveYx5200Context(Span<byte> state) => _yx5200.SaveContext(state);
-    int IMdCartridgeBus.LoadYx5200Context(Span<byte> state) => _yx5200.LoadContext(state);
+    int IMdCartridgeBus.LoadYx5200Context(Span<byte> state)
+    {
+        int read = _yx5200.LoadContext(state);
+        _yx5200UartCycle = MachineCpuCycles;
+        _yx5200UartRemainder = 0; // TX is physically unconnected on this cartridge.
+        return read;
+    }
     void IMdCartridgeBus.ResetMegaSd() => _megaSd.Reset();
     void IMdCartridgeBus.WriteMegaSdRomMapper(uint address, uint data) => _megaSd.WriteRomMapper(address, data);
     void IMdCartridgeBus.WriteMegaSdEnhancedMapper(uint address, uint data) => _megaSd.WriteEnhancedMapper(address, data);

@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
 using System.Globalization;
 using System.IO;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;

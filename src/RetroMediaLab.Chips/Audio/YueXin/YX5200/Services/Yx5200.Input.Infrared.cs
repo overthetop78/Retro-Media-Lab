@@ -23,7 +23,7 @@ public sealed partial class Yx5200
         {
             case Yx5200InfraredKey.ToggleInterruptMode: _interruptibleKeys = !_interruptibleKeys; break;
             case Yx5200InfraredKey.CycleDevice: CycleDevice(); break;
-            case Yx5200InfraredKey.RepeatAll: StartCatalog(Yx5200MediaKind.Index, 0, PlaybackMode.RepeatAll); break;
+            case Yx5200InfraredKey.RepeatAll: StartCatalog(Yx5200MediaKind.Index, 0, Yx5200PlaybackMode.RepeatAll); break;
             case Yx5200InfraredKey.Previous:
                 ExecuteCommand(longPress ? Yx5200Command.VolumeDown : Yx5200Command.PreviousTrack, 0); break;
             case Yx5200InfraredKey.Next:

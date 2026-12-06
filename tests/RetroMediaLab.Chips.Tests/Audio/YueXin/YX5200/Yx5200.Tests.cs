@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 using System.Buffers.Binary;
 using System.IO;
@@ -8,9 +9,9 @@ namespace RetroMediaLab.Chips.Tests.Audio.YueXin.YX5200;
 
 public sealed class Yx5200Tests
 {
-    internal static byte[] Packet(byte command, ushort value = 0)
+    internal static byte[] Packet(byte command, ushort value = 0, byte feedback = 0)
     {
-        byte[] bytes = [0x7e, 0xff, 6, command, 0, (byte)(value >> 8), (byte)value, 0, 0, 0xef];
+        byte[] bytes = [0x7e, 0xff, 6, command, feedback, (byte)(value >> 8), (byte)value, 0, 0, 0xef];
         int sum = 0;
         for (int i = 1; i <= 6; i++) sum += bytes[i];
         ushort check = unchecked((ushort)-sum);
@@ -97,13 +98,16 @@ public sealed class Yx5200Tests
         Assert.Equal(Packet(0x40, 4), ReceiveResponse(strict));
         Send(strict, Packet(6, 15));
         Assert.Equal(15, State(strict)[14]);
-        using var compatible = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None);
+        using var compatible = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None, requireChecksum: false);
         compatible.Initialize(48000);
         compatible.Reset();
         Send(compatible, [0x7e, 0xff, 6, 6, 0, 0, 13, 0xef]);
         Assert.Equal(13, State(compatible)[14]);
-        Send(compatible, invalid);
-        Assert.Equal(15, State(compatible)[14]);
+        Send(strict, invalid);
+        Assert.Equal(15, State(strict)[14]);
+        Assert.Equal(Packet(0x40, 4), ReceiveResponse(strict));
+        Send(compatible, [0x7e, 0xff, 6, 6, 0, 0, 14, 0xef]);
+        Assert.Equal(14, State(compatible)[14]);
     }
 
     [Fact]
@@ -114,8 +118,7 @@ public sealed class Yx5200Tests
         chip.Reset();
         Assert.Equal(9600, chip.UartBaudRate);
         Assert.True(chip.ClockTransmitBit());
-        byte[] packet = Packet(6, 17);
-        packet[4] = 1;
+        byte[] packet = Packet(6, 17, feedback: 1);
         Send(chip, packet);
         Send(chip, Packet(0x43));
         Send(chip, Packet(0x42));
@@ -583,6 +586,98 @@ public sealed class Yx5200Tests
         Assert.Equal(1, media.LastAddress.Index);
     }
 
+    [Fact]
+    public void LongFramesAlwaysValidateChecksumAndDoNotEndAtChecksumEf()
+    {
+        using var chip = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None);
+        chip.Initialize(48000); chip.Reset();
+        byte[] invalid = Packet(6, 15);
+        invalid[8] ^= 1;
+        Send(chip, invalid);
+        Assert.Equal(30, State(chip)[14]);
+        Assert.Equal(Packet(0x40, 4), ReceiveResponse(chip));
+        invalid = Packet(6, 13);
+        invalid[7] = 0xef;
+        Send(chip, invalid[..8]);
+        Assert.Equal(30, State(chip)[14]);
+        Assert.True(chip.ClockTransmitBit());
+        Send(chip, invalid[8..]);
+        Assert.Equal(30, State(chip)[14]);
+        Assert.Equal(Packet(0x40, 4), ReceiveResponse(chip));
+    }
+
+    [Fact]
+    public void ShortReceiverRejectsAContextWhosePartialFrameExceedsItsFormat()
+    {
+        using var longReceiver = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None);
+        longReceiver.Initialize(48000); longReceiver.Reset();
+        Send(longReceiver, Packet(6, 15)[..8]);
+        byte[] partial = SavedState(longReceiver);
+        using var shortReceiver = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None, requireChecksum: false);
+        shortReceiver.Initialize(48000); shortReceiver.Reset();
+        byte[] before = SavedState(shortReceiver);
+        Assert.Throws<ArgumentException>(() => shortReceiver.LoadContext(partial));
+        Assert.Equal(before, SavedState(shortReceiver));
+    }
+
+    [Fact]
+    public void UnconnectedTransmitDoesNotAccumulateResponses()
+    {
+        using var chip = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None, transmitConnected: false);
+        chip.Initialize(48000); chip.Reset();
+        int size = chip.ContextSize;
+        for (int i = 0; i < 10000; i++) Send(chip, Packet(0x43));
+        Assert.Equal(size, chip.ContextSize);
+        Assert.False(chip.HostTransmitOverflowed);
+        for (int bit = 0; bit < 100; bit++) Assert.True(chip.ClockTransmitBit());
+    }
+
+    [Fact]
+    public void HostTransmitBudgetIsExplicitAndBounded()
+    {
+        using var chip = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None, transmitBufferLimit: 20);
+        chip.Initialize(48000); chip.Reset();
+        int size = chip.ContextSize;
+        for (int i = 0; i < 10000; i++) Send(chip, Packet(0x43));
+        Assert.Equal(size + 20, chip.ContextSize);
+        Assert.True(chip.HostTransmitOverflowed);
+        Assert.Equal(Packet(0x43, 30), ReceiveResponse(chip));
+        Assert.Equal(Packet(0x43, 30), ReceiveResponse(chip));
+        Assert.Equal(size, chip.ContextSize);
+        chip.Reset(); Assert.False(chip.HostTransmitOverflowed);
+    }
+
+    [Fact]
+    public void TransmitAdvancesWhenTheHostDoesNotObserveItsBits()
+    {
+        using var chip = new Yx5200(new BandLimitedBuffer(1024), new Media(), CancellationToken.None);
+        chip.Initialize(48000); chip.Reset();
+        int size = chip.ContextSize;
+        for (int i = 0; i < 100; i++)
+        {
+            Send(chip, Packet(0x43));
+            for (int bit = 0; bit < 100; bit++) _ = chip.ClockTransmitBit();
+            Assert.Equal(size, chip.ContextSize);
+        }
+        Assert.False(chip.HostTransmitOverflowed);
+    }
+
+    [Theory]
+    [InlineData(17, 1)] [InlineData(24, 0)]
+    public void DecoderFailureAfterAnAdvancedPositionCannotLoopWithoutPcm(byte command, ushort parameter)
+    {
+        var media = new Media { FailWithoutProgress = true };
+        var output = new BandLimitedBuffer(1024);
+        using var chip = new Yx5200(output, media, CancellationToken.None);
+        chip.Initialize(48000); chip.Reset(); Send(chip, Packet(command, parameter));
+        chip.Update(32);
+        Assert.Equal(Yx5200PlaybackState.Stopped, chip.PlaybackState);
+        Assert.True(media.Opened.Count <= media.GetTracks(Yx5200MediaDevice.Sd, Yx5200MediaKind.Index, 0).Count + 1);
+        Assert.All(media.Opened, track => Assert.True(track.Disposed));
+        short[] pcm = new short[64]; output.ReadSamples(pcm, 32);
+        Assert.All(pcm, value => Assert.Equal(0, value));
+    }
+
     internal sealed class Media : IYx5200MediaProvider
     {
         internal int Channels = 2;
@@ -591,6 +686,7 @@ public sealed class Yx5200Tests
         internal int Frames = 128;
         internal int MaxReadFrames = int.MaxValue;
         internal bool DifferentRates;
+        internal bool FailWithoutProgress;
         internal Playback? Last;
         internal Yx5200MediaAddress LastAddress;
         internal readonly List<Playback> Opened = new();
@@ -603,18 +699,18 @@ public sealed class Yx5200Tests
             cancellation.ThrowIfCancellationRequested();
             LastAddress = address;
             Last = new Playback(Channels, ThrowRead, Frames, MaxReadFrames,
-                DifferentRates && address.Index == 2 ? 24000 : 48000);
+                DifferentRates && address.Index == 2 ? 24000 : 48000, FailWithoutProgress);
             Opened.Add(Last);
             playback = Last;
             return Found;
         }
     }
-    internal sealed class Playback(int channels, bool throwRead, int totalFrames, int maxReadFrames, int sampleRate) : IYx5200AudioPlayback
+    internal sealed class Playback(int channels, bool throwRead, int totalFrames, int maxReadFrames, int sampleRate, bool failWithoutProgress) : IYx5200AudioPlayback
     {
         public int Channels => channels;
         public int SampleRate => sampleRate;
-        public ulong SamplePosition { get; private set; }
-        public bool HasError => false;
+        public ulong SamplePosition { get; private set; } = failWithoutProgress ? 1ul : 0ul;
+        public bool HasError => failWithoutProgress;
         internal bool Disposed;
         internal int ReadCalls;
         internal int SeekCalls;
@@ -624,6 +720,7 @@ public sealed class Yx5200Tests
         {
             if (throwRead) throw new IOException("Playback failure");
             ReadCalls++;
+            if (failWithoutProgress) return 0;
             int frames = Math.Min(Math.Min(destination.Length / Channels, maxReadFrames), totalFrames - (int)SamplePosition);
             for (int i = 0; i < frames; i++)
             {

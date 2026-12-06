@@ -6,6 +6,10 @@ namespace RetroMediaLab.Chips.Audio.YueXin.YX5200.Services;
 public sealed partial class Yx5200
 {
     private readonly Queue<byte> _txBytes = new();
+    private readonly bool _transmitConnected;
+    private readonly int _transmitBufferLimit;
+    // Host resource protection only: this is not an emulated hardware FIFO capacity.
+    public bool HostTransmitOverflowed { get; private set; }
     private byte _txByte;
     private byte _txCycle;
 
@@ -29,6 +33,12 @@ public sealed partial class Yx5200
 
     private void QueueResponse(byte command, ushort parameter)
     {
+        if (!_transmitConnected) return;
+        if (_txBytes.Count > _transmitBufferLimit - Yx5200UartConstants.FrameLength)
+        {
+            HostTransmitOverflowed = true;
+            return;
+        }
         Span<byte> frame = stackalloc byte[Yx5200UartConstants.FrameLength];
         frame[0] = Yx5200UartConstants.StartMarker;
         frame[1] = Yx5200UartConstants.Version;

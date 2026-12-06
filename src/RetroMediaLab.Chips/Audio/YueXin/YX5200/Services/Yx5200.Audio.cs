@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 
@@ -18,11 +19,13 @@ public sealed partial class Yx5200
         {
             short previousLeft = _previousLeft, previousRight = _previousRight;
             int samples = _output.ClocksNeeded(outputSamples);
-            if (_playbackEnabled != 0)
+            if (_playbackState == Yx5200PlaybackState.Playing)
             {
                 int remaining = samples;
                 uint clockOffset = 0;
-                while (remaining > 0 && _playbackEnabled != 0)
+                int transitionsWithoutProgress = 0;
+                int transitionLimit = 0;
+                while (remaining > 0 && _playbackState == Yx5200PlaybackState.Playing)
                 {
                     int frames = Math.Min(remaining, _audioBuffer.Length / _track!.Channels);
                     int available = ReadPlaybackSamples(frames, out int channels, out bool ended);
@@ -30,22 +33,25 @@ public sealed partial class Yx5200
                     int produced = available / channels;
                     clockOffset += (uint)produced;
                     remaining -= produced;
+                    if (produced > 0) transitionsWithoutProgress = 0;
                     if (ended)
                     {
                         _output.EndFrame(clockOffset);
                         clockOffset = 0;
-                        if (_track!.SamplePosition == 0 && _backgroundTrack is null)
+                        if (produced == 0 && transitionLimit == 0)
+                            transitionLimit = Math.Max(1, _media.GetTracks(_selectedDevice, _trackAddress.Kind, _trackAddress.Folder).Count) + (_backgroundTrack is null ? 0 : 1);
+                        if (produced == 0 && ++transitionsWithoutProgress > transitionLimit)
                         {
-                            UnloadTrack();
+                            UnloadAllTracks();
                             break;
                         }
                         if (!FinishTrack()) break;
                         remaining = _output.ClocksNeeded(outputSamples);
                     }
                 }
-                if (_playbackEnabled == 0)
+                if (_playbackState != Yx5200PlaybackState.Playing)
                     Silence(clockOffset, ref previousLeft, ref previousRight);
-                samples = (int)clockOffset + (_playbackEnabled == 0 ? _output.ClocksNeeded(outputSamples) : 0);
+                samples = (int)clockOffset + (_playbackState != Yx5200PlaybackState.Playing ? _output.ClocksNeeded(outputSamples) : 0);
             }
             else Silence(0, ref previousLeft, ref previousRight);
             _previousLeft = previousLeft;

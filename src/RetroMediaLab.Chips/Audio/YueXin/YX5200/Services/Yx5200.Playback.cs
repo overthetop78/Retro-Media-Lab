@@ -9,11 +9,6 @@ public sealed partial class Yx5200
     private Yx5200PlaybackState _playbackState;
     public Yx5200PlaybackState PlaybackState => _playbackState;
 
-    private byte _playbackEnabled
-    {
-        get => _playbackState == Yx5200PlaybackState.Playing ? (byte)1 : (byte)0;
-        set => _playbackState = value != 0 ? Yx5200PlaybackState.Playing : Yx5200PlaybackState.Stopped;
-    }
     private byte _playbackLoop;
 
     private int ReadPlaybackSamples(int samples, out int channels, out bool ended)

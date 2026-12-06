@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Contracts;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
 

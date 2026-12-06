@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Audio.YueXin.YX5200.Enums;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Constants;
 using RetroMediaLab.Chips.Audio.YueXin.YX5200.Interfaces;
 
@@ -23,7 +24,7 @@ public sealed partial class Yx5200
                 _equalizerAudioApplied = playback.TrySetEqualizer(_equalizerPreset);
                 _output.SetRates(playback.SampleRate, _sampleRate);
                 _trackIndex = index;
-                _playbackEnabled = 1;
+                _playbackState = Yx5200PlaybackState.Playing;
                 _playbackLoop = playbackLoop;
                 _track = playback;
                 transferred = true;
@@ -39,7 +40,8 @@ public sealed partial class Yx5200
         finally
         {
             _track = null;
-            _playbackEnabled = 0;
+            _equalizerAudioApplied = false;
+            _playbackState = Yx5200PlaybackState.Stopped;
             _trackIndex = 0;
         }
     }
