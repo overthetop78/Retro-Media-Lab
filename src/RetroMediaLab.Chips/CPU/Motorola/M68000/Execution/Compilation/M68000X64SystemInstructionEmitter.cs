@@ -1,8 +1,8 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 using O = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000NativeOperation;
 using K = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Cpu68000NativeControl;
 
@@ -12,7 +12,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 /// Native system-instruction sequencing. Shared status/exception services use
 /// the same core and bus; no opcode is redispatched to an instruction handler.
 /// </summary>
-internal sealed class M68000X64SystemInstructionEmitter(X64Emitter code, Cpu68000Configuration configuration,
+internal sealed class M68000X64SystemInstructionEmitter(M68000.X64.CompilationContext code, Cpu68000Configuration configuration,
     int ratio, int shift, List<int> faults)
 {
     private readonly M68000X64ContextEmitter _context = new(code);

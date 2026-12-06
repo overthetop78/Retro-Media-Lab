@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Registers;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using System.Globalization;
 using System.IO;

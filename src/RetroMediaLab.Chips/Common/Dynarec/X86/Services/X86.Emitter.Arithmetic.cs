@@ -1,0 +1,21 @@
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static partial class X86
+{
+    internal sealed partial class Emitter
+    {
+        private static int Op(Arithmetic operation) => (uint)operation < 8 ? (int)operation : throw new ArgumentOutOfRangeException(nameof(operation));
+        public void Binary(Arithmetic operation, Register source, Register destination) { int op = Op(operation); Reg(source); Reg(destination); Byte((op << 3) | 1); ModRm(Reg(source), destination); }
+        public void BinaryImmediate(Arithmetic operation, int value, Register destination)
+        {
+            int op = Op(operation); Reg(destination);
+            bool compact = value is >= -128 and <= 127;
+            Byte(compact ? 0x83 : 0x81); ModRm(op, destination);
+            if (compact) Byte(value); else _code.WriteUInt32(unchecked((uint)value));
+        }
+        public void Test(Register source, Register destination) { Reg(source); Reg(destination); Byte(0x85); ModRm(Reg(source), destination); }
+        public void ShiftLeft(Register destination, byte count) { Reg(destination); if (count > 31) throw new ArgumentOutOfRangeException(nameof(count)); Byte(0xc1); ModRm(4, destination); Byte(count); }
+        public void ShiftRight(Register destination, byte count, bool arithmetic = false) { Reg(destination); if (count > 31) throw new ArgumentOutOfRangeException(nameof(count)); Byte(0xc1); ModRm(arithmetic ? 7 : 5, destination); Byte(count); }
+        public void MultiplySigned(Register source, Register destination) { Reg(source); Reg(destination); Byte(0x0f); Byte(0xaf); ModRm(Reg(destination), source); }
+    }
+}

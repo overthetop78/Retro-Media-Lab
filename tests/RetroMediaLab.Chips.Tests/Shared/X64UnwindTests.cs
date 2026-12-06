@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Compilation;
 
 namespace RetroMediaLab.Chips.Tests.Shared;
@@ -82,15 +82,15 @@ public sealed unsafe class X64UnwindTests
     public void DisposingCodeRemovesItsFunctionTableAndOrdinaryBuffersStayUnregistered()
     {
         if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return;
-        X64CodeBuffer? block = null;
+        X64.CodeBuffer? block = null;
         try
         {
-            block = X64CodeBuffer.Create(Code, Unwind);
+            block = X64.CodeBuffer.Create(Code, Unwind);
             ulong pc = unchecked((ulong)block.DangerousGetHandle()) + 16;
             Assert.NotEqual(0, RtlLookupFunctionEntry(pc, out _, 0));
             block.Dispose(); block = null;
             Assert.Equal(0, RtlLookupFunctionEntry(pc, out _, 0));
-            block = X64CodeBuffer.Create([0xc3]);
+            block = X64.CodeBuffer.Create([0xc3]);
             Assert.Equal(0, RtlLookupFunctionEntry(unchecked((ulong)block.DangerousGetHandle()), out _, 0));
         }
         finally { block?.Dispose(); }
@@ -106,8 +106,8 @@ public sealed unsafe class X64UnwindTests
         Assert.Throws<ArgumentException>(() => Reject(Code, [1, 16, 4, 0]));
         static void Reject(byte[] code, byte[] unwind)
         {
-            X64CodeBuffer? block = null;
-            try { block = X64CodeBuffer.Create(code, unwind); }
+            X64.CodeBuffer? block = null;
+            try { block = X64.CodeBuffer.Create(code, unwind); }
             finally { block?.Dispose(); }
         }
     }

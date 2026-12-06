@@ -4,12 +4,12 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-using static X64Register;
-using static X64Width;
+using static X64.Register;
+using static X64.Width;
 using static Sh4BlockEndType;
 using static Sh4CanonicalParameterType;
 
@@ -21,9 +21,9 @@ internal sealed partial class Sh4X86RegisterAllocator
 
     internal partial void Allocate(Sh4RuntimeBlockInfo block) => Allocate(block, GeneralRegisters, FloatRegisters);
     protected override partial void Preload(Sh4Register guestRegister, int hostRegister) =>
-        _compiler.PreloadRegister(guestRegister, (X64Register)hostRegister);
+        _compiler.PreloadRegister(guestRegister, (X64.Register)hostRegister);
     protected override partial void WriteBack(Sh4Register guestRegister, int hostRegister) =>
-        _compiler.WriteBackRegister(guestRegister, (X64Register)hostRegister);
+        _compiler.WriteBackRegister(guestRegister, (X64.Register)hostRegister);
     protected override partial void PreloadFloat(Sh4Register guestRegister, int hostRegister) =>
         _compiler.PreloadFloat(guestRegister, hostRegister);
     protected override partial void WriteBackFloat(Sh4Register guestRegister, int hostRegister) =>
@@ -93,9 +93,9 @@ internal sealed unsafe partial class Sh4X86Compiler
         if (OperatingSystem.IsWindows())
             return;
         if (amount > 0)
-            RegisterImmediate(X64Arithmetic.Add, amount, Rsp, Dword);
+            RegisterImmediate(X64.Arithmetic.Add, amount, Rsp, Dword);
         else
-            RegisterImmediate(X64Arithmetic.Subtract, -amount, Rsp, Dword);
+            RegisterImmediate(X64.Arithmetic.Subtract, -amount, Rsp, Dword);
         Unwinder.AllocateStackAt(PositionAddress, -amount);
     }
 
@@ -108,11 +108,11 @@ internal sealed unsafe partial class Sh4X86Compiler
         CheckBlock(forceChecks, block);
         MoveFromMemory(Rax, CycleCounterAddress);
         Emitter.Test(Rax, Rax, Dword);
-        int noUpdate = ReserveShortJump(X64Condition.Greater);
+        int noUpdate = ReserveShortJump(X64.Condition.Greater);
         MoveImmediate(Rcx, block.VirtualAddress);
         CallAbsolute(_interruptScheduler);
         Bind(noUpdate);
-        MemoryImmediate(X64Arithmetic.Subtract, CycleCounterAddress, block.GuestCycles, Dword);
+        MemoryImmediate(X64.Arithmetic.Subtract, CycleCounterAddress, block.GuestCycles, Dword);
 
         _registers.Allocate(block);
         for (_currentOperationIndex = 0; _currentOperationIndex < (nuint)block.Opcodes.Count; _currentOperationIndex++)
@@ -149,9 +149,9 @@ internal sealed unsafe partial class Sh4X86Compiler
             case BET_Cond_0:
             case BET_Cond_1:
                 MoveImmediate(Rcx, block.NextAddress);
-                MemoryImmediate(X64Arithmetic.Compare, block.HasConditionalJump ? JumpAddress : TAddress,
+                MemoryImmediate(X64.Arithmetic.Compare, block.HasConditionalJump ? JumpAddress : TAddress,
                     (uint)block.BlockType & 1, Dword);
-                int notTaken = ReserveShortJump(X64Condition.NotZero);
+                int notTaken = ReserveShortJump(X64.Condition.NotZero);
                 MoveImmediate(Rcx, block.BranchAddress);
                 Bind(notTaken);
                 break;
@@ -185,7 +185,7 @@ internal sealed unsafe partial class Sh4X86Compiler
         {
             case BET_Cond_0:
             case BET_Cond_1:
-                MemoryImmediate(X64Arithmetic.Compare, block.HasConditionalJump ? JumpAddress : TAddress,
+                MemoryImmediate(X64.Arithmetic.Compare, block.HasConditionalJump ? JumpAddress : TAddress,
                     (uint)block.BlockType & 1, Dword);
                 if (MmuEnabled)
                 {
@@ -196,7 +196,7 @@ internal sealed unsafe partial class Sh4X86Compiler
                 }
                 else
                 {
-                    int noBranch = ReserveShortJump(X64Condition.NotZero);
+                    int noBranch = ReserveShortJump(X64.Condition.NotZero);
                     if (block.Branch is not null)
                         JumpAbsolute(CodeBuffer.ToExecutable(block.Branch.Code), forceNear: true);
                     else
@@ -272,7 +272,7 @@ internal sealed unsafe partial class Sh4X86Compiler
                         PushRegister(_registers.MapRegister(parameter));
                     else
                     {
-                        RegisterImmediate(X64Arithmetic.Subtract, 4, Rsp, Dword);
+                        RegisterImmediate(X64.Arithmetic.Subtract, 4, Rsp, Dword);
                         Emitter.Append([0xF3, 0x0F, 0x11, (byte)(0x04 | _registers.MapXRegister(parameter) << 3), 0x24]);
                     }
                 }
@@ -319,7 +319,7 @@ internal sealed unsafe partial class Sh4X86Compiler
 
     internal partial void FinishCanonicalCall(Sh4ShilOpcode opcode)
     {
-        RegisterImmediate(X64Arithmetic.Add, (int)_canonicalStackSize, Rsp, Dword);
+        RegisterImmediate(X64.Arithmetic.Add, (int)_canonicalStackSize, Rsp, Dword);
         Unwinder.AllocateStackAt(PositionAddress, -(int)_canonicalStackSize);
     }
 
@@ -361,14 +361,14 @@ internal sealed unsafe partial class Sh4X86Compiler
     internal partial void GenerateMainLoop()
     {
         Unwinder.Start(PositionAddress);
-        foreach (X64Register register in new[] { Rsi, Rdi, Rbp, Rbx })
+        foreach (X64.Register register in new[] { Rsi, Rdi, Rbp, Rbx })
         {
             PushRegister(register);
             Unwinder.PushRegister((uint)Emitter.Position, (int)register);
         }
         if (!OperatingSystem.IsWindows())
         {
-            RegisterImmediate(X64Arithmetic.Subtract, 12, Rsp, Dword);
+            RegisterImmediate(X64.Arithmetic.Subtract, 12, Rsp, Dword);
             Unwinder.AllocateStack((uint)Emitter.Position, 12);
         }
         Unwinder.EndProlog((uint)Emitter.Position);
@@ -380,13 +380,13 @@ internal sealed unsafe partial class Sh4X86Compiler
         MoveFromMemory(Rcx, PcAddress);
         int noUpdate = Emitter.Position;
         MoveFromMemory(Rdx, RunningAddress);
-        RegisterImmediate(X64Arithmetic.Compare, 0, Rdx, Dword);
-        int cleanup = ReserveShortJump(X64Condition.Zero);
+        RegisterImmediate(X64.Arithmetic.Compare, 0, Rdx, Dword);
+        int cleanup = ReserveShortJump(X64.Condition.Zero);
         if (!MmuEnabled)
         {
             Emitter.Move(Rcx, Rsi, Dword);
             MoveImmediate(Rax, (uint)Context.RecompilerControlBlock);
-            RegisterImmediate(X64Arithmetic.And, Sh4ContextLayout.FpcbMask << 1, Rcx, Dword);
+            RegisterImmediate(X64.Arithmetic.And, Sh4ContextLayout.FpcbMask << 1, Rcx, Dword);
             Emitter.Append([0xFF, 0x24, 0x48]);
         }
         else
@@ -399,19 +399,19 @@ internal sealed unsafe partial class Sh4X86Compiler
         Bind(cleanup);
         MoveToMemory(PcAddress, Rcx);
         if (!OperatingSystem.IsWindows())
-            RegisterImmediate(X64Arithmetic.Add, 12, Rsp, Dword);
-        foreach (X64Register register in new[] { Rbx, Rbp, Rdi, Rsi })
+            RegisterImmediate(X64.Arithmetic.Add, 12, Rsp, Dword);
+        foreach (X64.Register register in new[] { Rbx, Rbp, Rdi, Rsi })
             Emitter.Append([(byte)(0x58 + (int)register)]);
         Emitter.Return();
 
         int doIteration = Emitter.Position;
-        RegisterImmediate(X64Arithmetic.Add, 4, Rsp, Dword);
+        RegisterImmediate(X64.Arithmetic.Add, 4, Rsp, Dword);
         MoveFromMemory(Rcx, PcAddress);
         JumpAbsolute(ExecutableAt(noUpdate));
 
         int sharedLink = Emitter.Position;
         Emitter.Append([0x59]);
-        RegisterImmediate(X64Arithmetic.Subtract, 5, Rcx, Dword);
+        RegisterImmediate(X64.Arithmetic.Subtract, 5, Rcx, Dword);
         CallAbsolute((nuint)(delegate* unmanaged[Fastcall]<nuint, uint, nuint>)&LinkBlock);
         Emitter.JumpRegister(Rax);
         EndUnwind(0);
@@ -420,11 +420,11 @@ internal sealed unsafe partial class Sh4X86Compiler
         int startOffset = Emitter.Position;
         Unwinder.EndProlog(0);
         int interruptScheduler = Emitter.Position;
-        MemoryImmediate(X64Arithmetic.Add, CycleCounterAddress, (uint)Sh4Scheduler.TimeSlice, Dword);
+        MemoryImmediate(X64.Arithmetic.Add, CycleCounterAddress, (uint)Sh4Scheduler.TimeSlice, Dword);
         MoveToMemory(PcAddress, Rcx);
         CallAbsolute(Sh4RecompilerDriver.UpdateSystemInterruptsEntry);
-        RegisterImmediate(X64Arithmetic.Compare, 0, Rax, Dword);
-        JumpAbsolute(ExecutableAt(doIteration), X64Condition.NotZero);
+        RegisterImmediate(X64.Arithmetic.Compare, 0, Rax, Dword);
+        JumpAbsolute(ExecutableAt(doIteration), X64.Condition.NotZero);
         Emitter.Return();
 
         int linkConditionalNext = Emitter.Position;
@@ -457,8 +457,8 @@ internal sealed unsafe partial class Sh4X86Compiler
         CallAbsolute((nuint)(delegate* unmanaged[Fastcall]<uint, nuint>)&BlockCheckFailed);
         if (MmuEnabled)
         {
-            RegisterImmediate(X64Arithmetic.Compare, 0, Rax, Dword);
-            int jumpBlock = ReserveShortJump(X64Condition.NotZero);
+            RegisterImmediate(X64.Arithmetic.Compare, 0, Rax, Dword);
+            int jumpBlock = ReserveShortJump(X64.Condition.NotZero);
             MoveFromMemory(Rcx, PcAddress);
             JumpAbsolute(ExecutableAt(noUpdate));
             Bind(jumpBlock);
@@ -504,7 +504,7 @@ internal sealed unsafe partial class Sh4X86Compiler
                 case 2:
                     if (_registers.IsGeneralAllocated(destination))
                     {
-                        X64Register register = _registers.MapRegister(destination);
+                        X64.Register register = _registers.MapRegister(destination);
                         Emitter.Append([0x0F, opcode.Size == 1 ? (byte)0xBE : (byte)0xBF]);
                         AppendAbsoluteOperand((int)register, pointer);
                     }
@@ -597,7 +597,7 @@ internal sealed unsafe partial class Sh4X86Compiler
                 case 1:
                     if (_registers.IsGeneralAllocated(source))
                     {
-                        X64Register register = _registers.MapRegister(source);
+                        X64.Register register = _registers.MapRegister(source);
                         if ((int)register >= 4)
                         {
                             Emitter.Move(register, Rax, Dword);
@@ -671,8 +671,8 @@ internal sealed unsafe partial class Sh4X86Compiler
         if (MmuEnabled)
         {
             MoveFromMemory(Rax, PcAddress);
-            RegisterImmediate(X64Arithmetic.Compare, (int)block.VirtualAddress, Rax, Dword);
-            JumpAbsolute(_blockCheckFailed, X64Condition.NotZero);
+            RegisterImmediate(X64.Arithmetic.Compare, (int)block.VirtualAddress, Rax, Dword);
+            JumpAbsolute(_blockCheckFailed, X64.Condition.NotZero);
         }
         if (!selfModifyingCodeChecks)
             return;
@@ -685,10 +685,10 @@ internal sealed unsafe partial class Sh4X86Compiler
             if (pointer != 0)
             {
                 if (remaining == 2)
-                    MemoryImmediate(X64Arithmetic.Compare, pointer, unchecked((uint)*(short*)pointer), Word);
+                    MemoryImmediate(X64.Arithmetic.Compare, pointer, unchecked((uint)*(short*)pointer), Word);
                 else
-                    MemoryImmediate(X64Arithmetic.Compare, pointer, *(uint*)pointer, Dword);
-                JumpAbsolute(_blockCheckFailed, X64Condition.NotZero);
+                    MemoryImmediate(X64.Arithmetic.Compare, pointer, *(uint*)pointer, Dword);
+                JumpAbsolute(_blockCheckFailed, X64.Condition.NotZero);
             }
 
             remaining -= 4;
@@ -723,7 +723,7 @@ internal sealed unsafe partial class Sh4X86Compiler
 
     private nuint ExecutableAt(int offset) => CodeBuffer.ToExecutable(WritableCode + (nuint)offset);
 
-    private int ReserveShortJump(X64Condition condition) => Emitter.ReserveShortJump(condition);
+    private int ReserveShortJump(X64.Condition condition) => Emitter.ReserveShortJump(condition);
 
     private void Bind(int offset) => Emitter.PatchShortJump(offset, Emitter.Position);
 
@@ -733,7 +733,7 @@ internal sealed unsafe partial class Sh4X86Compiler
         AppendDword(unchecked((uint)(target - ExecutableAt(Emitter.Position + 4))));
     }
 
-    private void JumpAbsolute(nuint target, X64Condition? condition = null, bool forceNear = false)
+    private void JumpAbsolute(nuint target, X64.Condition? condition = null, bool forceNear = false)
     {
         int shortDisplacement = unchecked((int)(target - ExecutableAt(Emitter.Position + 2)));
         if (!forceNear && shortDisplacement is >= sbyte.MinValue and <= sbyte.MaxValue)
@@ -760,9 +760,9 @@ internal sealed unsafe partial class Sh4X86Compiler
         }
     }
 
-    private void MoveImmediate(X64Register register, uint value) => Emitter.MoveImmediate(value, register, Dword);
+    private void MoveImmediate(X64.Register register, uint value) => Emitter.MoveImmediate(value, register, Dword);
 
-    private void PushRegister(X64Register register) => Emitter.Append([(byte)(0x50 + (int)register)]);
+    private void PushRegister(X64.Register register) => Emitter.Append([(byte)(0x50 + (int)register)]);
 
     private void AppendDword(uint value)
     {
@@ -777,7 +777,7 @@ internal sealed unsafe partial class Sh4X86Compiler
         AppendDword((uint)address);
     }
 
-    private void MoveFromMemory(X64Register register, nuint address, X64Width width = Dword)
+    private void MoveFromMemory(X64.Register register, nuint address, X64.Width width = Dword)
     {
         if (width == Word)
             Emitter.Append([0x66]);
@@ -790,7 +790,7 @@ internal sealed unsafe partial class Sh4X86Compiler
             EmitAbsoluteInteger(width == Byte ? (byte)0x8A : (byte)0x8B, (int)register, address);
     }
 
-    private void MoveToMemory(nuint address, X64Register register, X64Width width = Dword)
+    private void MoveToMemory(nuint address, X64.Register register, X64.Width width = Dword)
     {
         if (width == Word)
             Emitter.Append([0x66]);
@@ -803,7 +803,7 @@ internal sealed unsafe partial class Sh4X86Compiler
             EmitAbsoluteInteger(width == Byte ? (byte)0x88 : (byte)0x89, (int)register, address);
     }
 
-    private void MoveMemoryImmediate(nuint address, uint value, X64Width width)
+    private void MoveMemoryImmediate(nuint address, uint value, X64.Width width)
     {
         if (width == Word)
             Emitter.Append([0x66]);
@@ -812,7 +812,7 @@ internal sealed unsafe partial class Sh4X86Compiler
         AppendImmediate(value, width);
     }
 
-    private void MemoryImmediate(X64Arithmetic operation, nuint address, uint value, X64Width width)
+    private void MemoryImmediate(X64.Arithmetic operation, nuint address, uint value, X64.Width width)
     {
         if (width == Word)
             Emitter.Append([0x66]);
@@ -822,7 +822,7 @@ internal sealed unsafe partial class Sh4X86Compiler
         AppendImmediate(value, shortImmediate ? Byte : width);
     }
 
-    private void RegisterImmediate(X64Arithmetic operation, int immediate, X64Register register, X64Width width)
+    private void RegisterImmediate(X64.Arithmetic operation, int immediate, X64.Register register, X64.Width width)
     {
         Debug.Assert(width == Dword);
         if (FitsSignedByte(unchecked((uint)immediate)))
@@ -840,7 +840,7 @@ internal sealed unsafe partial class Sh4X86Compiler
     private static bool FitsSignedByte(uint value) =>
         unchecked((uint)(sbyte)value) == value;
 
-    private void AppendImmediate(uint value, X64Width width)
+    private void AppendImmediate(uint value, X64.Width width)
     {
         switch (width)
         {
@@ -888,7 +888,7 @@ internal sealed unsafe class Sh4X86Dynarec : Sh4NativeBackend
         {
             _compiler.GenerateMainLoop();
         }
-        catch (X64EmitterException exception)
+        catch (X64.EmitterException exception)
         {
             Trace.TraceError("Fatal xbyak error: {0}", exception.Message);
         }
@@ -946,7 +946,7 @@ internal sealed unsafe class Sh4X86Dynarec : Sh4NativeBackend
         {
             _compiler.Compile(block, blockCheck, optimize);
         }
-        catch (X64EmitterException exception)
+        catch (X64.EmitterException exception)
         {
             Trace.TraceError("Fatal xbyak error: {0}", exception.Message);
         }

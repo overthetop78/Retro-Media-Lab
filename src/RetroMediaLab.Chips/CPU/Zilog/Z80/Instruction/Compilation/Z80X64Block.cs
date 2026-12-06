@@ -1,8 +1,8 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 using F = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation.Z80X64Field;
 
 namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation;
@@ -10,16 +10,16 @@ namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation;
 internal enum Z80X64Exit : uint { Boundary, CodeChanged, Interrupt, BusFault }
 internal sealed class Z80X64Block : IDisposable
 {
-    private readonly X64CodeBuffer _buffer;
+    private readonly X64.CodeBuffer _buffer;
     private readonly int _linkedOffset;
     public ushort Start { get; }
     public nint LinkedEntry => _buffer.DangerousGetHandle() + _linkedOffset;
-    private Z80X64Block(ushort start, X64CodeBuffer buffer, int linkedOffset)
+    private Z80X64Block(ushort start, X64.CodeBuffer buffer, int linkedOffset)
     { Start = start; _buffer = buffer; _linkedOffset = linkedOffset; }
     public static Z80X64Block Compile(ushort start, Func<int, byte> read, Z80X64Layout layout,
         int[][] cycles, ulong ratio, int shift)
     {
-        var code = new X64Emitter(); var context = new Z80X64ContextEmitter(code, layout);
+        var code = new X64.Emitter(); var context = new Z80X64ContextEmitter(code, layout);
         var boundaries = new List<int>(); var changed = new List<int>(); var interrupts = new List<int>(); var faults = new List<int>();
         code.Push(R.Rbx); code.Push(R.Rbp); code.Push(R.R12); code.Push(R.R13); code.Push(R.R14); code.Push(R.R15);
         code.Move(R.Rcx, R.R12, W.Qword); code.Move(R.Rdx, R.R13, W.Qword); code.Move(R.R8, R.Rbp, W.Dword);
@@ -58,7 +58,7 @@ internal sealed class Z80X64Block : IDisposable
         code.JumpRegister(R.R11);
         Exit(Z80X64Exit.Boundary, boundaries); Exit(Z80X64Exit.CodeChanged, changed);
         Exit(Z80X64Exit.Interrupt, interrupts); Exit(Z80X64Exit.BusFault, faults);
-        return new(start, X64CodeBuffer.Create(code.ToArray()), linked);
+        return new(start, X64.CodeBuffer.Create(code.ToArray()), linked);
         void Exit(Z80X64Exit reason, List<int> jumps)
         {
             foreach (int jump in jumps) code.PatchJump(jump, code.Position);

@@ -1,8 +1,8 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 using O = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000NativeOperation;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
@@ -12,7 +12,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 /// the existing core's split cycle additions and conditional extension prefetch.
 /// No stack operation, peripheral callback or skipped guest cycle is introduced.
 /// </summary>
-internal sealed class M68000X64ControlInstructionEmitter(X64Emitter code)
+internal sealed class M68000X64ControlInstructionEmitter(M68000.X64.CompilationContext code)
 {
     private readonly M68000X64ContextEmitter _context = new(code);
     public static bool CanEmit(in M68000DecodedInstruction instruction) =>

@@ -1,10 +1,10 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 using System.Runtime.InteropServices;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using S = RetroMediaLab.Chips.Common.Compilation.X64.X64Shift;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using S = RetroMediaLab.Chips.Common.Dynarec.X64.Shift;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 
@@ -23,10 +23,10 @@ internal enum M68000StateField
 /// </summary>
 internal sealed class M68000X64ContextEmitter
 {
-    private readonly X64Emitter _code;
+    private readonly M68000.X64.CompilationContext _code;
     private readonly R _registers;
     private readonly R _state;
-    public M68000X64ContextEmitter(X64Emitter code, R registers = R.Rcx, R state = R.Rdx)
+    public M68000X64ContextEmitter(M68000.X64.CompilationContext code, R registers = R.Rcx, R state = R.Rdx)
     {
         ArgumentNullException.ThrowIfNull(code);
         if (registers == state || registers > R.R15 || state > R.R15)
@@ -195,5 +195,5 @@ internal sealed class M68000X64ContextEmitter
     private void Condition(M68000StateField field, C condition, int byteOffset = 0) =>
         _code.SetMemoryCondition(condition, _state, StateOffset(field) + byteOffset);
     private void MaskByte(M68000StateField field, int byteOffset = 0) =>
-        _code.UnaryMemory(X64Unary.Negate, _state, StateOffset(field) + byteOffset, W.Byte);
+        _code.UnaryMemory(X64.Unary.Negate, _state, StateOffset(field) + byteOffset, W.Byte);
 }

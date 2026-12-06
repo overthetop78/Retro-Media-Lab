@@ -1,9 +1,9 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
-using S = RetroMediaLab.Chips.Common.Compilation.X64.X64Shift;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
+using S = RetroMediaLab.Chips.Common.Dynarec.X64.Shift;
 using F = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation.Z80X64Field;
 
 namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation;
@@ -52,7 +52,7 @@ internal sealed partial class Z80X64InstructionEmitter
     private void Rotate8(int kind, bool accumulator = false)
     {
         code.Move(R.R8, R.R10, W.Dword);
-        if (kind is 2 or 3) code.BitMemoryImmediate(X64Bit.Test, 0, R.R12, layout[F.Af], W.Dword);
+        if (kind is 2 or 3) code.BitMemoryImmediate(X64.Bit.Test, 0, R.R12, layout[F.Af], W.Dword);
         code.Shift(kind switch { 0 => S.RotateLeft, 1 => S.RotateRight, 2 => S.RotateCarryLeft,
             3 => S.RotateCarryRight, 4 or 6 => S.Left, 5 => S.ArithmeticRight, _ => S.Right }, 1, R.R10, W.Byte);
         code.MoveImmediate(0, R.R9, W.Dword); code.SetCondition(C.Carry, R.R9);

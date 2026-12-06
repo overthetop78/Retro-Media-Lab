@@ -1,12 +1,12 @@
 using System.Buffers.Binary;
 using System.Runtime.Intrinsics.X86;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 using static Sh4ShilOperation;
-using static X64Register;
-using static X64Width;
+using static X64.Register;
+using static X64.Width;
 
 #if !SH4_DYNAREC_NONE
 internal abstract unsafe class Sh4XbyakBaseCompiler
@@ -22,7 +22,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         CodeBuffer = codeBuffer;
         WritableCode = writableCode;
         ArchX64 = archX64;
-        Emitter = new X64Emitter();
+        Emitter = new X64.Emitter();
     }
 
     protected Sh4Context Context { get; }
@@ -30,12 +30,12 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
     protected nuint WritableCode { get; }
     protected bool ArchX64 { get; }
     private bool AllocateFloat64 => ArchX64 && OperatingSystem.IsWindows();
-    protected X64Emitter Emitter { get; }
+    protected X64.Emitter Emitter { get; }
     protected abstract Sh4SsaRegisterAllocator Allocator { get; }
 
-    private void GenerateBinaryOperation(Sh4ShilOpcode operation, X64Arithmetic instruction)
+    private void GenerateBinaryOperation(Sh4ShilOpcode operation, X64.Arithmetic instruction)
     {
-        X64Register destination = MapRegister(operation.Destination);
+        X64.Register destination = MapRegister(operation.Destination);
         Sh4ShilParameter right = operation.Source2;
         if (Allocator.MapGeneral(operation.Destination) != Allocator.MapGeneral(operation.Source1))
         {
@@ -43,8 +43,8 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             {
                 if (operation.Operation == shop_sub)
                 {
-                    Emitter.Unary(X64Unary.Negate, destination, Dword);
-                    Emitter.Binary(X64Arithmetic.Add, MapRegister(operation.Source1), destination, Dword);
+                    Emitter.Unary(X64.Unary.Negate, destination, Dword);
+                    Emitter.Binary(X64.Arithmetic.Add, MapRegister(operation.Source1), destination, Dword);
                     return;
                 }
                 right = operation.Source1;
@@ -111,7 +111,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             case shop_jcond:
             case shop_jdyn:
             {
-                X64Register destination = MapRegister(destinationParameter);
+                X64.Register destination = MapRegister(destinationParameter);
                 if (firstParameter.IsImmediate)
                 {
                     if (secondParameter.IsImmediate)
@@ -124,11 +124,11 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 }
                 else
                 {
-                    X64Register source = MapRegister(firstParameter);
+                    X64.Register source = MapRegister(firstParameter);
                     if (source != destination)
                         Emitter.Move(source, destination, Dword);
                     if (secondParameter.IsImmediate)
-                        Emitter.BinaryImmediate(X64Arithmetic.Add, unchecked((int)secondParameter.Immediate), destination, Dword);
+                        Emitter.BinaryImmediate(X64.Arithmetic.Add, unchecked((int)secondParameter.Immediate), destination, Dword);
                 }
                 break;
             }
@@ -142,48 +142,48 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 break;
             case shop_swaplb:
                 CopyFirstOperand(destinationParameter, firstParameter);
-                Emitter.Shift(X64Shift.RotateRight, 8, MapRegister(destinationParameter), Word);
+                Emitter.Shift(X64.Shift.RotateRight, 8, MapRegister(destinationParameter), Word);
                 break;
             case shop_neg:
                 CopyFirstOperand(destinationParameter, firstParameter);
-                Emitter.Unary(X64Unary.Negate, MapRegister(destinationParameter), Dword);
+                Emitter.Unary(X64.Unary.Negate, MapRegister(destinationParameter), Dword);
                 break;
             case shop_not:
                 CopyFirstOperand(destinationParameter, firstParameter);
-                Emitter.Unary(X64Unary.Complement, MapRegister(destinationParameter), Dword);
+                Emitter.Unary(X64.Unary.Complement, MapRegister(destinationParameter), Dword);
                 break;
             case shop_and:
-                GenerateBinaryOperation(operation, X64Arithmetic.And);
+                GenerateBinaryOperation(operation, X64.Arithmetic.And);
                 break;
             case shop_or:
-                GenerateBinaryOperation(operation, X64Arithmetic.Or);
+                GenerateBinaryOperation(operation, X64.Arithmetic.Or);
                 break;
             case shop_xor:
-                GenerateBinaryOperation(operation, X64Arithmetic.Xor);
+                GenerateBinaryOperation(operation, X64.Arithmetic.Xor);
                 break;
             case shop_add:
-                GenerateBinaryOperation(operation, X64Arithmetic.Add);
+                GenerateBinaryOperation(operation, X64.Arithmetic.Add);
                 break;
             case shop_sub:
-                GenerateBinaryOperation(operation, X64Arithmetic.Subtract);
+                GenerateBinaryOperation(operation, X64.Arithmetic.Subtract);
                 break;
             case shop_shl:
-                GenerateShift(operation, X64Shift.Left);
+                GenerateShift(operation, X64.Shift.Left);
                 break;
             case shop_shr:
-                GenerateShift(operation, X64Shift.Right);
+                GenerateShift(operation, X64.Shift.Right);
                 break;
             case shop_sar:
-                GenerateShift(operation, X64Shift.ArithmeticRight);
+                GenerateShift(operation, X64.Shift.ArithmeticRight);
                 break;
             case shop_ror:
-                GenerateShift(operation, X64Shift.RotateRight);
+                GenerateShift(operation, X64.Shift.RotateRight);
                 break;
             case shop_adc:
             {
-                Emitter.BinaryImmediate(X64Arithmetic.Compare, 1, MapRegister(operation.Source3), Dword);
-                X64Register destination = MapRegister(operation.Destination);
-                X64Register right = default;
+                Emitter.BinaryImmediate(X64.Arithmetic.Compare, 1, MapRegister(operation.Source3), Dword);
+                X64.Register destination = MapRegister(operation.Destination);
+                X64.Register right = default;
                 if (operation.Source2.IsRegister)
                 {
                     right = MapRegister(operation.Source2);
@@ -199,25 +199,25 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     Emitter.Move(MapRegister(operation.Source1), destination, Dword);
                 Emitter.Append([0xF5]);
                 if (operation.Source2.IsRegister)
-                    Emitter.Binary(X64Arithmetic.AddCarry, right, destination, Dword);
+                    Emitter.Binary(X64.Arithmetic.AddCarry, right, destination, Dword);
                 else
-                    Emitter.BinaryImmediate(X64Arithmetic.AddCarry, unchecked((int)operation.Source2.Immediate), destination, Dword);
-                EmitCarryFlag(MapRegister(operation.Destination2), X64Condition.Carry);
+                    Emitter.BinaryImmediate(X64.Arithmetic.AddCarry, unchecked((int)operation.Source2.Immediate), destination, Dword);
+                EmitCarryFlag(MapRegister(operation.Destination2), X64.Condition.Carry);
                 break;
             }
             case shop_rocr:
             case shop_rocl:
             {
-                X64Register destination = MapRegister(destinationParameter);
-                Emitter.BinaryImmediate(X64Arithmetic.Compare, 1, MapRegister(secondParameter), Dword);
+                X64.Register destination = MapRegister(destinationParameter);
+                Emitter.BinaryImmediate(X64.Arithmetic.Compare, 1, MapRegister(secondParameter), Dword);
                 if (firstParameter.IsImmediate)
                     Emitter.MoveImmediate(firstParameter.Immediate, destination, Dword);
                 else if (Allocator.MapGeneral(destinationParameter) != Allocator.MapGeneral(firstParameter))
                     Emitter.Move(MapRegister(firstParameter), destination, Dword);
                 Emitter.Append([0xF5]);
-                Emitter.Shift(operation.Operation == shop_rocr ? X64Shift.RotateCarryRight : X64Shift.RotateCarryLeft,
+                Emitter.Shift(operation.Operation == shop_rocr ? X64.Shift.RotateCarryRight : X64.Shift.RotateCarryLeft,
                     1, destination, Dword);
-                Emitter.SetCondition(X64Condition.Carry, Rax);
+                Emitter.SetCondition(X64.Condition.Carry, Rax);
                 Emitter.MoveExtend(Rax, MapRegister(operation.Destination2), Byte, Dword, signed: false);
                 break;
             }
@@ -228,30 +228,30 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     Emitter.Move(MapRegister(operation.Source2), Rcx, Dword);
                 else
                     Emitter.MoveImmediate(operation.Source2.Immediate, Rcx, Dword);
-                X64Register destination = MapRegister(operation.Destination);
+                X64.Register destination = MapRegister(operation.Destination);
                 if (operation.Source1.IsImmediate)
                     Emitter.MoveImmediate(operation.Source1.Immediate, destination, Dword);
                 else if (Allocator.MapGeneral(operation.Destination) != Allocator.MapGeneral(operation.Source1))
                     Emitter.Move(MapRegister(operation.Source1), destination, Dword);
 
-                Emitter.BinaryImmediate(X64Arithmetic.Compare, 0, Rcx, Dword);
-                int negative = Emitter.ReserveShortJump(X64Condition.Sign);
-                Emitter.ShiftByCl(X64Shift.Left, destination, Dword);
+                Emitter.BinaryImmediate(X64.Arithmetic.Compare, 0, Rcx, Dword);
+                int negative = Emitter.ReserveShortJump(X64.Condition.Sign);
+                Emitter.ShiftByCl(X64.Shift.Left, destination, Dword);
                 int exitAfterLeft = Emitter.ReserveShortJump();
 
                 Emitter.PatchShortJump(negative, Emitter.Position);
                 Emitter.TestImmediate(0x1F, Rcx, Dword);
-                int nonZero = Emitter.ReserveShortJump(X64Condition.NotZero);
+                int nonZero = Emitter.ReserveShortJump(X64.Condition.NotZero);
                 bool logical = operation.Operation == shop_shld;
                 if (logical)
-                    Emitter.Binary(X64Arithmetic.Xor, destination, destination, Dword);
+                    Emitter.Binary(X64.Arithmetic.Xor, destination, destination, Dword);
                 else
-                    Emitter.Shift(X64Shift.ArithmeticRight, 31, destination, Dword);
+                    Emitter.Shift(X64.Shift.ArithmeticRight, 31, destination, Dword);
                 int exitAfterZero = Emitter.ReserveShortJump();
 
                 Emitter.PatchShortJump(nonZero, Emitter.Position);
-                Emitter.Unary(X64Unary.Negate, Rcx, Dword);
-                Emitter.ShiftByCl(logical ? X64Shift.Right : X64Shift.ArithmeticRight, destination, Dword);
+                Emitter.Unary(X64.Unary.Negate, Rcx, Dword);
+                Emitter.ShiftByCl(logical ? X64.Shift.Right : X64.Shift.ArithmeticRight, destination, Dword);
                 Emitter.PatchShortJump(exitAfterLeft, Emitter.Position);
                 Emitter.PatchShortJump(exitAfterZero, Emitter.Position);
                 break;
@@ -263,7 +263,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             case shop_setae:
             case shop_setab:
             {
-                X64Register first = MapRegister(operation.Source1);
+                X64.Register first = MapRegister(operation.Source1);
                 Sh4ShilParameter second = operation.Source2;
                 if (operation.Operation == shop_test)
                 {
@@ -274,30 +274,30 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 }
                 else if (second.IsImmediate)
                 {
-                    Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)second.Immediate), first, Dword);
+                    Emitter.BinaryImmediate(X64.Arithmetic.Compare, unchecked((int)second.Immediate), first, Dword);
                 }
                 else
                 {
-                    Emitter.Binary(X64Arithmetic.Compare, MapRegister(second), first, Dword);
+                    Emitter.Binary(X64.Arithmetic.Compare, MapRegister(second), first, Dword);
                 }
 
                 switch (operation.Operation)
                 {
                     case shop_test:
                     case shop_seteq:
-                        Emitter.SetCondition(X64Condition.Zero, Rax);
+                        Emitter.SetCondition(X64.Condition.Zero, Rax);
                         break;
                     case shop_setge:
-                        Emitter.SetCondition(X64Condition.GreaterOrEqual, Rax);
+                        Emitter.SetCondition(X64.Condition.GreaterOrEqual, Rax);
                         break;
                     case shop_setgt:
-                        Emitter.SetCondition(X64Condition.Greater, Rax);
+                        Emitter.SetCondition(X64.Condition.Greater, Rax);
                         break;
                     case shop_setae:
-                        Emitter.SetCondition(X64Condition.NoCarry, Rax);
+                        Emitter.SetCondition(X64.Condition.NoCarry, Rax);
                         break;
                     case shop_setab:
-                        Emitter.SetCondition(X64Condition.Above, Rax);
+                        Emitter.SetCondition(X64.Condition.Above, Rax);
                         break;
                     default:
                         Sh4HostRuntime.Die("invalid case");
@@ -310,20 +310,20 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             {
                 Emitter.Move(MapRegister(operation.Source1), Rcx, Dword);
                 if (operation.Source2.IsInteger32)
-                    Emitter.Binary(X64Arithmetic.Xor, MapRegister(operation.Source2), Rcx, Dword);
+                    Emitter.Binary(X64.Arithmetic.Xor, MapRegister(operation.Source2), Rcx, Dword);
                 else
-                    Emitter.BinaryImmediate(X64Arithmetic.Xor, unchecked((int)operation.Source2.Immediate), Rcx, Dword);
-                X64Register destination = MapRegister(operation.Destination);
+                    Emitter.BinaryImmediate(X64.Arithmetic.Xor, unchecked((int)operation.Source2.Immediate), Rcx, Dword);
+                X64.Register destination = MapRegister(operation.Destination);
                 Emitter.MoveImmediate(1, destination, Dword);
                 Emitter.TestImmediate(unchecked((int)0xFF000000), Rcx, Dword);
-                int highMatch = Emitter.ReserveShortJump(X64Condition.Zero);
+                int highMatch = Emitter.ReserveShortJump(X64.Condition.Zero);
                 Emitter.TestImmediate(0x00FF0000, Rcx, Dword);
-                int highMiddleMatch = Emitter.ReserveShortJump(X64Condition.Zero);
+                int highMiddleMatch = Emitter.ReserveShortJump(X64.Condition.Zero);
                 Emitter.TestImmediate(0x0000FF00, Rcx, Dword);
-                int lowMiddleMatch = Emitter.ReserveShortJump(X64Condition.Zero);
-                Emitter.Binary(X64Arithmetic.Xor, destination, destination, Dword);
+                int lowMiddleMatch = Emitter.ReserveShortJump(X64.Condition.Zero);
+                Emitter.Binary(X64.Arithmetic.Xor, destination, destination, Dword);
                 Emitter.Test(Rcx, Rcx, Byte);
-                EmitCarryFlag(destination, X64Condition.Zero);
+                EmitCarryFlag(destination, X64.Condition.Zero);
                 Emitter.PatchShortJump(highMatch, Emitter.Position);
                 Emitter.PatchShortJump(highMiddleMatch, Emitter.Position);
                 Emitter.PatchShortJump(lowMiddleMatch, Emitter.Position);
@@ -335,7 +335,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     Emitter.MoveExtend(MapRegister(secondParameter), Rcx, Word, Dword, signed: false);
                 else
                     Emitter.MoveImmediate(secondParameter.Immediate & 0xFFFF, Rcx, Dword);
-                Emitter.Unary(X64Unary.Multiply, Rcx, Dword);
+                Emitter.Unary(X64.Unary.Multiply, Rcx, Dword);
                 Emitter.Move(Rax, MapRegister(destinationParameter), Dword);
                 break;
 
@@ -345,7 +345,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     Emitter.MoveExtend(MapRegister(secondParameter), Rcx, Word, Dword, signed: true);
                 else
                     Emitter.MoveImmediate(unchecked((short)secondParameter.Immediate), Rcx, Dword);
-                Emitter.Unary(X64Unary.Multiply, Rcx, Dword);
+                Emitter.Unary(X64.Unary.Multiply, Rcx, Dword);
                 Emitter.Move(Rax, MapRegister(destinationParameter), Dword);
                 break;
 
@@ -353,12 +353,12 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 Emitter.Move(MapRegister(firstParameter), Rax, Dword);
                 if (secondParameter.IsRegister)
                 {
-                    Emitter.Unary(X64Unary.Multiply, MapRegister(secondParameter), Dword);
+                    Emitter.Unary(X64.Unary.Multiply, MapRegister(secondParameter), Dword);
                 }
                 else
                 {
                     Emitter.MoveImmediate(secondParameter.Immediate, Rcx, Dword);
-                    Emitter.Unary(X64Unary.Multiply, Rcx, Dword);
+                    Emitter.Unary(X64.Unary.Multiply, Rcx, Dword);
                 }
                 Emitter.Move(Rax, MapRegister(destinationParameter), Dword);
                 break;
@@ -372,15 +372,15 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 if (ArchX64)
                 {
 #if !XBYAK32
-                    Emitter.Unary(X64Unary.Multiply, Rdx, Qword);
+                    Emitter.Unary(X64.Unary.Multiply, Rdx, Qword);
                     Emitter.Move(Rax, MapRegister(destinationParameter), Dword);
-                    Emitter.Shift(X64Shift.Right, 32, Rax, Qword);
+                    Emitter.Shift(X64.Shift.Right, 32, Rax, Qword);
                     Emitter.Move(Rax, MapRegister(operation.Destination2), Dword);
 #endif
                 }
                 else
                 {
-                    Emitter.Unary(X64Unary.Multiply, Rdx, Dword);
+                    Emitter.Unary(X64.Unary.Multiply, Rdx, Dword);
                     Emitter.Move(Rax, MapRegister(destinationParameter), Dword);
                     Emitter.Move(Rdx, MapRegister(operation.Destination2), Dword);
                 }
@@ -394,13 +394,13 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 break;
             case shop_xtrct:
             {
-                X64Register destination = MapRegister(operation.Destination);
-                X64Register first = Rcx;
+                X64.Register destination = MapRegister(operation.Destination);
+                X64.Register first = Rcx;
                 if (operation.Source1.IsRegister)
                     first = MapRegister(operation.Source1);
                 else
                     Emitter.MoveImmediate(operation.Source1.Immediate, first, Dword);
-                X64Register second = Rax;
+                X64.Register second = Rax;
                 if (operation.Source2.IsRegister)
                     second = MapRegister(operation.Source2);
                 else
@@ -409,25 +409,25 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 {
                     if (destination != first)
                         Emitter.Move(first, destination, Dword);
-                    Emitter.Shift(X64Shift.RotateRight, 16, destination, Dword);
+                    Emitter.Shift(X64.Shift.RotateRight, 16, destination, Dword);
                     break;
                 }
                 if (destination == second)
                 {
-                    Emitter.Shift(X64Shift.Left, 16, destination, Dword);
+                    Emitter.Shift(X64.Shift.Left, 16, destination, Dword);
                     Emitter.Move(first, Rax, Dword);
-                    Emitter.Shift(X64Shift.Right, 16, Rax, Dword);
-                    Emitter.Binary(X64Arithmetic.Or, Rax, destination, Dword);
+                    Emitter.Shift(X64.Shift.Right, 16, Rax, Dword);
+                    Emitter.Binary(X64.Arithmetic.Or, Rax, destination, Dword);
                     break;
                 }
                 else if (destination != first)
                 {
                     Emitter.Move(first, destination, Dword);
                 }
-                Emitter.Shift(X64Shift.Right, 16, destination, Dword);
+                Emitter.Shift(X64.Shift.Right, 16, destination, Dword);
                 Emitter.Move(second, Rax, Dword);
-                Emitter.Shift(X64Shift.Left, 16, Rax, Dword);
-                Emitter.Binary(X64Arithmetic.Or, Rax, destination, Dword);
+                Emitter.Shift(X64.Shift.Left, 16, Rax, Dword);
+                Emitter.Binary(X64.Arithmetic.Or, Rax, destination, Dword);
                 break;
             }
             case shop_fadd:
@@ -444,13 +444,13 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 break;
             case shop_fabs:
                 MoveFloatToGeneral(Rax, MapXRegister(firstParameter));
-                Emitter.BinaryImmediate(X64Arithmetic.And, 0x7FFFFFFF, Rax, Dword);
+                Emitter.BinaryImmediate(X64.Arithmetic.And, 0x7FFFFFFF, Rax, Dword);
                 MoveGeneralToFloat(MapXRegister(destinationParameter), Rax);
                 break;
 
             case shop_fneg:
                 MoveFloatToGeneral(Rax, MapXRegister(firstParameter));
-                Emitter.BinaryImmediate(X64Arithmetic.Xor, unchecked((int)0x80000000), Rax, Dword);
+                Emitter.BinaryImmediate(X64.Arithmetic.Xor, unchecked((int)0x80000000), Rax, Dword);
                 MoveGeneralToFloat(MapXRegister(destinationParameter), Rax);
                 break;
             case shop_fsqrt:
@@ -508,15 +508,15 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 EmitSseRegister(0, 0x2E, MapXRegister(operation.Source1), MapXRegister(operation.Source2));
                 if (operation.Operation == shop_fsetgt)
                 {
-                    Emitter.SetCondition(X64Condition.Above, Rax);
+                    Emitter.SetCondition(X64.Condition.Above, Rax);
                 }
                 else
                 {
 #if __FAST_MATH__
-                    Emitter.SetCondition(X64Condition.Zero, Rax);
+                    Emitter.SetCondition(X64.Condition.Zero, Rax);
 #else
                     Emitter.MoveImmediate(0, Rdx, Dword);
-                    Emitter.SetCondition(X64Condition.NoParity, Rax);
+                    Emitter.SetCondition(X64.Condition.NoParity, Rax);
                     Emitter.Append([0x0F, 0x45, 0xC2]);
 #endif
                 }
@@ -545,7 +545,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     else
                     {
                         MoveGeneralToFloat(MapXRegister(destination, 0), Rcx);
-                        Emitter.Shift(X64Shift.Right, 32, Rcx, Qword);
+                        Emitter.Shift(X64.Shift.Right, 32, Rcx, Qword);
                         MoveGeneralToFloat(MapXRegister(destination, 1), Rcx);
                     }
 #endif
@@ -570,19 +570,19 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             }
             case shop_cvt_f2i_t:
             {
-                X64Register destination = MapRegister(operation.Destination);
+                X64.Register destination = MapRegister(operation.Destination);
                 EmitSseRegister(0xF3, 0x2C, (int)Rdx, MapXRegister(operation.Source1));
                 Emitter.MoveImmediate(0x7FFFFFFF, destination, Dword);
-                Emitter.BinaryImmediate(X64Arithmetic.Compare, 0x7FFFFF80, Rdx, Dword);
-                int aboveMax = Emitter.ReserveShortJump(X64Condition.Greater);
+                Emitter.BinaryImmediate(X64.Arithmetic.Compare, 0x7FFFFF80, Rdx, Dword);
+                int aboveMax = Emitter.ReserveShortJump(X64.Condition.Greater);
                 Emitter.Move(Rdx, destination, Dword);
-                Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)0x80000000), destination, Dword);
-                int regular = Emitter.ReserveShortJump(X64Condition.NotZero);
-                Emitter.Binary(X64Arithmetic.Xor, Rax, Rax, Dword);
+                Emitter.BinaryImmediate(X64.Arithmetic.Compare, unchecked((int)0x80000000), destination, Dword);
+                int regular = Emitter.ReserveShortJump(X64.Condition.NotZero);
+                Emitter.Binary(X64.Arithmetic.Xor, Rax, Rax, Dword);
                 EmitSseRegister(0x66, 0xEF, 0, 0);
                 EmitSseRegister(0, 0x2E, MapXRegister(operation.Source1), 0);
-                Emitter.SetCondition(X64Condition.Carry, Rax);
-                Emitter.BinaryImmediate(X64Arithmetic.Add, 0x7FFFFFFF, Rax, Dword);
+                Emitter.SetCondition(X64.Condition.Carry, Rax);
+                Emitter.BinaryImmediate(X64.Arithmetic.Add, 0x7FFFFFFF, Rax, Dword);
                 Emitter.Move(Rax, destination, Dword);
                 Emitter.PatchShortJump(aboveMax, Emitter.Position);
                 Emitter.PatchShortJump(regular, Emitter.Position);
@@ -604,7 +604,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             Emitter.Move(MapRegister(first), MapRegister(result), Dword);
     }
 
-    private void GenerateShift(Sh4ShilOpcode operation, X64Shift shift)
+    private void GenerateShift(Sh4ShilOpcode operation, X64.Shift shift)
     {
         CopyFirstOperand(operation.Destination, operation.Source1);
         if (operation.Source2.IsImmediate)
@@ -613,7 +613,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             Sh4HostRuntime.Die("Unsupported operand");
     }
 
-    private void EmitCarryFlag(X64Register destination, X64Condition condition)
+    private void EmitCarryFlag(X64.Register destination, X64.Condition condition)
     {
         if ((int)destination >= 4 && !ArchX64)
         {
@@ -657,27 +657,27 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
     protected int GeneratePrecisionConversion(uint opcode)
     {
         bool narrow = (opcode & 0xff) == 0xbd;
-        X64Register cpu = ArchX64 ? R15 : Rcx;
+        X64.Register cpu = ArchX64 ? R15 : Rcx;
         if (!ArchX64)
             Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
         int fpscr = (int)Sh4ContextLayout.Fpscr;
         int fpul = (int)Sh4ContextLayout.Fpul;
         int high = (int)Sh4ContextLayout.FloatingRegisters + (int)((opcode >> 8) & 14) * 4;
         Emitter.TestMemoryImmediate(1 << 19, cpu, fpscr, Dword);
-        int illegal = Emitter.ReserveJump(X64Condition.Zero);
+        int illegal = Emitter.ReserveJump(X64.Condition.Zero);
         int enabled = -1;
         if (narrow)
         {
             Emitter.TestMemoryImmediate(7 << 7, cpu, fpscr, Dword);
-            enabled = Emitter.ReserveJump(X64Condition.NotZero);
+            enabled = Emitter.ReserveJump(X64.Condition.NotZero);
         }
         int exponentMask = narrow ? 0x7ff00000 : 0x7f800000;
         Emitter.Load(cpu, narrow ? high : fpul, Rax, Dword);
         MoveGeneralToFloat(0, Rax);
-        Emitter.BinaryImmediate(X64Arithmetic.And, exponentMask, Rax, Dword);
-        int tiny = Emitter.ReserveJump(X64Condition.Zero);
-        Emitter.BinaryImmediate(X64Arithmetic.Compare, exponentMask, Rax, Dword);
-        int nonfinite = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, exponentMask, Rax, Dword);
+        int tiny = Emitter.ReserveJump(X64.Condition.Zero);
+        Emitter.BinaryImmediate(X64.Arithmetic.Compare, exponentMask, Rax, Dword);
+        int nonfinite = Emitter.ReserveJump(X64.Condition.Zero);
         if (narrow)
         {
             Emitter.Load(cpu, high + 4, Rax, Dword);
@@ -692,7 +692,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         else
         {
             EmitSseRegister(0xf3, 0x5a, 0, 0); // CVTSS2SD is exact for every normal binary32.
-            Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
+            Emitter.BinaryMemoryImmediate(X64.Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
             MoveFloatToGeneral(Rax, 0);
             Emitter.Store(Rax, cpu, high + 4, Dword);
             EmitSseRegister(0, 0xc6, 0, 0);
@@ -720,14 +720,14 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         bool fromInteger = operation.Operation is shop_cvt_i2f_n or shop_cvt_i2f_z;
         bool squareRoot = operation.Operation == shop_fsqrt;
         bool reciprocalRoot = operation.Operation == shop_fsrra;
-        X64Register cpu = ArchX64 ? R15 : Rcx;
+        X64.Register cpu = ArchX64 ? R15 : Rcx;
         if (!ArchX64)
             Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
         var exceptional = new List<int>();
         if (!compare && !toInteger)
         {
             Emitter.TestMemoryImmediate((reciprocalRoot ? 1 : 7) << 7, cpu, (int)Sh4ContextLayout.Fpscr, Dword);
-            exceptional.Add(Emitter.ReserveJump(X64Condition.NotZero));
+            exceptional.Add(Emitter.ReserveJump(X64.Condition.NotZero));
         }
         if (fromInteger)
         {
@@ -761,7 +761,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             if (compare)
             {
                 EmitSseRegister(wide ? (byte)0x66 : (byte)0, 0x2e, 0, 1);
-                Emitter.SetCondition(operation.Operation == shop_fsetgt ? X64Condition.Above : X64Condition.Zero, Rax);
+                Emitter.SetCondition(operation.Operation == shop_fsetgt ? X64.Condition.Above : X64.Condition.Zero, Rax);
                 Emitter.MoveExtend(Rax, MapRegister(operation.Destination), Byte, Dword, signed: false);
                 ClearFloatingCause();
             }
@@ -774,8 +774,8 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                 Emitter.LoadMxcsr(Rsp, 0);
                 if (!ArchX64)
                     Emitter.Pop(Rdx);
-                Emitter.BinaryImmediate(X64Arithmetic.Compare, int.MinValue, Rax, Dword);
-                exceptional.Add(Emitter.ReserveJump(X64Condition.Zero));
+                Emitter.BinaryImmediate(X64.Arithmetic.Compare, int.MinValue, Rax, Dword);
+                exceptional.Add(Emitter.ReserveJump(X64.Condition.Zero));
                 Emitter.Move(Rax, MapRegister(operation.Destination), Dword);
                 ClearFloatingCause();
             }
@@ -786,7 +786,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     // Sign is in the high word for PR=1.
                     ReadTypedFloatingHighWord(0, wide);
                     Emitter.Test(Rax, Rax, Dword);
-                    exceptional.Add(Emitter.ReserveJump(X64Condition.Sign));
+                    exceptional.Add(Emitter.ReserveJump(X64.Condition.Sign));
                 }
                 if (reciprocalRoot)
                 {
@@ -795,8 +795,8 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                     MoveGeneralToFloat(0, Rax);
                     EmitSseRegister(0xf3, 0x5e, 0, 1);
                     ClearFloatingCause();
-                    X64Register statusBase = ArchX64 ? R15 : Rcx;
-                    Emitter.BinaryMemoryImmediate(X64Arithmetic.Or, (1 << 12) | (1 << 2), statusBase,
+                    X64.Register statusBase = ArchX64 ? R15 : Rcx;
+                    Emitter.BinaryMemoryImmediate(X64.Arithmetic.Or, (1 << 12) | (1 << 2), statusBase,
                         (int)Sh4ContextLayout.Fpscr, Dword);
                 }
                 else if (fused)
@@ -815,10 +815,10 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
 
     private void ClearFloatingCause()
     {
-        X64Register cpu = ArchX64 ? R15 : Rcx;
+        X64.Register cpu = ArchX64 ? R15 : Rcx;
         if (!ArchX64)
             Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, (int)Sh4ContextLayout.Fpscr, Dword);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.And, ~(0x3f << 12), cpu, (int)Sh4ContextLayout.Fpscr, Dword);
     }
 
     private void LoadTypedFloatingOperand(Sh4ShilParameter source, int scratch)
@@ -861,26 +861,26 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
     {
         ReadTypedFloatingHighWord(scratch, wide);
         int mask = wide ? 0x7ff00000 : 0x7f800000;
-        Emitter.BinaryImmediate(X64Arithmetic.And, mask, Rax, Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, mask, Rax, Dword);
         int zero = -1;
         if (allowZero)
         {
-            int normal = Emitter.ReserveJump(X64Condition.NotZero);
+            int normal = Emitter.ReserveJump(X64.Condition.NotZero);
             ReadTypedFloatingHighWord(scratch, wide);
-            Emitter.BinaryImmediate(X64Arithmetic.And, int.MaxValue, Rax, Dword);
+            Emitter.BinaryImmediate(X64.Arithmetic.And, int.MaxValue, Rax, Dword);
             if (wide)
             {
                 MoveFloatToGeneral(Rdx, scratch);
-                Emitter.Binary(X64Arithmetic.Or, Rdx, Rax, Dword);
+                Emitter.Binary(X64.Arithmetic.Or, Rdx, Rax, Dword);
             }
-            exceptional.Add(Emitter.ReserveJump(X64Condition.NotZero));
+            exceptional.Add(Emitter.ReserveJump(X64.Condition.NotZero));
             zero = Emitter.ReserveJump();
             Emitter.PatchJump(normal, Emitter.Position);
         }
         else
-            exceptional.Add(Emitter.ReserveJump(X64Condition.Zero));
-        Emitter.BinaryImmediate(X64Arithmetic.Compare, mask, Rax, Dword);
-        exceptional.Add(Emitter.ReserveJump(X64Condition.Zero));
+            exceptional.Add(Emitter.ReserveJump(X64.Condition.Zero));
+        Emitter.BinaryImmediate(X64.Arithmetic.Compare, mask, Rax, Dword);
+        exceptional.Add(Emitter.ReserveJump(X64.Condition.Zero));
         if (zero >= 0)
             Emitter.PatchJump(zero, Emitter.Position);
     }
@@ -912,7 +912,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
 
     protected int GenerateTruncateToInteger(uint opcode)
     {
-        X64Register cpu = ArchX64 ? R15 : Rcx;
+        X64.Register cpu = ArchX64 ? R15 : Rcx;
         if (!ArchX64)
         {
             Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
@@ -923,7 +923,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         int file = (int)Sh4ContextLayout.FloatingRegisters;
         int fpscr = (int)Sh4ContextLayout.Fpscr;
         Emitter.TestMemoryImmediate(1 << 19, cpu, fpscr, Dword);
-        int wide = Emitter.ReserveJump(X64Condition.NotZero);
+        int wide = Emitter.ReserveJump(X64.Condition.NotZero);
         Emitter.Load(cpu, file + n * 4, Rax, Dword);
         MoveGeneralToFloat(0, Rax);
         EmitSseRegister(0xf3, 0x2c, (int)Rax, 0);
@@ -941,9 +941,9 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         if (!ArchX64)
             Emitter.Pop(Rdx);
         // SSE uses INT_MIN both for a valid result and for every invalid conversion.
-        Emitter.BinaryImmediate(X64Arithmetic.Compare, int.MinValue, Rax, Dword);
-        int ambiguous = Emitter.ReserveJump(X64Condition.Zero);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.Compare, int.MinValue, Rax, Dword);
+        int ambiguous = Emitter.ReserveJump(X64.Condition.Zero);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
         Emitter.Store(Rax, cpu, (int)Sh4ContextLayout.Fpul, Dword);
         int done = Emitter.ReserveJump();
         Emitter.PatchJump(ambiguous, Emitter.Position);
@@ -952,18 +952,18 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
 
     protected int GenerateIntegerConversion(uint opcode)
     {
-        X64Register cpu = ArchX64 ? R15 : Rcx;
+        X64.Register cpu = ArchX64 ? R15 : Rcx;
         if (!ArchX64)
             Emitter.MoveImmediate((long)Context.NativeAddress, cpu, Dword);
         int fpscr = (int)Sh4ContextLayout.Fpscr;
         int n = (int)((opcode >> 8) & 15);
         int file = (int)Sh4ContextLayout.FloatingRegisters;
         Emitter.TestMemoryImmediate(1 << 7, cpu, fpscr, Dword);
-        int enabled = Emitter.ReserveJump(X64Condition.NotZero);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
+        int enabled = Emitter.ReserveJump(X64.Condition.NotZero);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.And, ~(0x3f << 12), cpu, fpscr, Dword);
         Emitter.Load(cpu, (int)Sh4ContextLayout.Fpul, Rdx, Dword);
         Emitter.TestMemoryImmediate(1 << 19, cpu, fpscr, Dword);
-        int wide = Emitter.ReserveJump(X64Condition.NotZero);
+        int wide = Emitter.ReserveJump(X64.Condition.NotZero);
 
         if (!ArchX64)
             Emitter.Push(Rax);
@@ -972,11 +972,11 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         EmitSseRegister(0xf3, 0x2c, (int)Rax, 0); // CVTTSS2SI
         Emitter.LoadMxcsr(Rsp, 0);
         // CVTTSS2SI returns INT_MIN for +2^31, which differs from every positive input.
-        Emitter.Binary(X64Arithmetic.Compare, Rdx, Rax, Dword);
+        Emitter.Binary(X64.Arithmetic.Compare, Rdx, Rax, Dword);
         if (!ArchX64)
             Emitter.Pop(Rdx);
-        int exact = Emitter.ReserveJump(X64Condition.Zero);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Or, (1 << 12) | (1 << 2), cpu, fpscr, Dword);
+        int exact = Emitter.ReserveJump(X64.Condition.Zero);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Or, (1 << 12) | (1 << 2), cpu, fpscr, Dword);
         Emitter.PatchJump(exact, Emitter.Position);
         MoveFloatToGeneral(Rax, 0);
         Emitter.Store(Rax, cpu, file + n * 4, Dword);
@@ -1018,7 +1018,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             // Windows x64 makes MXCSR[0:5] volatile. Preserve every control bit,
             // clear only status before this operation and publish its own causes.
             Emitter.StoreMxcsr(Rsp, 0);
-            Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~0x3f, Rsp, 0, Dword);
+            Emitter.BinaryMemoryImmediate(X64.Arithmetic.And, ~0x3f, Rsp, 0, Dword);
             Emitter.LoadMxcsr(Rsp, 0);
             if (fused)
                 Emitter.FusedMultiplyAdd231ScalarSingle(0, 1, 2);
@@ -1037,7 +1037,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             }
             Emitter.StoreMxcsr(Rsp, 0);
             Emitter.Load(Rsp, 0, Rax, Dword);
-            Emitter.BinaryImmediate(X64Arithmetic.And, ~0x3f, Rax, Dword);
+            Emitter.BinaryImmediate(X64.Arithmetic.And, ~0x3f, Rax, Dword);
             Emitter.Store(Rax, Rsp, 4, Dword);
             Emitter.LoadMxcsr(Rsp, 4);
             if (fused)
@@ -1054,36 +1054,36 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             }
         }
 
-        X64Register statusBase = ArchX64 ? R15 : Rcx;
+        X64.Register statusBase = ArchX64 ? R15 : Rcx;
         int offset = ArchX64 ? (int)Sh4ContextLayout.Fpscr : 0;
         if (!ArchX64)
             Emitter.MoveImmediate((long)(Context.NativeAddress + Sh4ContextLayout.Fpscr), Rcx, Dword);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.And, ~(0x3f << 12), statusBase, offset, Dword);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.And, ~(0x3f << 12), statusBase, offset, Dword);
         // Normal inputs can only raise precision, underflow, or overflow.
-        Emitter.BinaryImmediate(X64Arithmetic.And, 0x38, Rdx, Dword);
-        int exact = Emitter.ReserveJump(X64Condition.Zero);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, 0x38, Rdx, Dword);
+        int exact = Emitter.ReserveJump(X64.Condition.Zero);
         EmitArithmeticFlag(5, Sh4FpuCause.Inexact, statusBase, offset);
         EmitArithmeticFlag(4, Sh4FpuCause.Underflow, statusBase, offset);
         EmitArithmeticFlag(3, Sh4FpuCause.Overflow, statusBase, offset);
         Emitter.PatchJump(exact, Emitter.Position);
     }
 
-    private void EmitArithmeticFlag(int hostBit, Sh4FpuCause cause, X64Register statusBase, int offset)
+    private void EmitArithmeticFlag(int hostBit, Sh4FpuCause cause, X64.Register statusBase, int offset)
     {
         Emitter.Move(Rdx, Rax, Dword);
-        Emitter.BinaryImmediate(X64Arithmetic.And, 1 << hostBit, Rax, Dword);
-        int clear = Emitter.ReserveJump(X64Condition.Zero);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Or, ((int)cause << 12) | ((int)cause << 2), statusBase, offset, Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, 1 << hostBit, Rax, Dword);
+        int clear = Emitter.ReserveJump(X64.Condition.Zero);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Or, ((int)cause << 12) | ((int)cause << 2), statusBase, offset, Dword);
         Emitter.PatchJump(clear, Emitter.Position);
     }
 
     protected void MoveFloatRegister(int target, int source) => EmitSseRegister(0xF3, 0x10, target, source);
-    protected void MoveGeneralToFloat(int target, X64Register source) => EmitSseRegister(0x66, 0x6E, target, (int)source);
-    protected void MoveFloatToGeneral(X64Register target, int source) => EmitSseRegister(0x66, 0x7E, source, (int)target);
-    protected void LoadFloat(int target, X64Register address, int offset) => EmitSseMemory(0x10, target, address, offset);
-    protected void StoreFloat(int source, X64Register address, int offset) => EmitSseMemory(0x11, source, address, offset);
+    protected void MoveGeneralToFloat(int target, X64.Register source) => EmitSseRegister(0x66, 0x6E, target, (int)source);
+    protected void MoveFloatToGeneral(X64.Register target, int source) => EmitSseRegister(0x66, 0x7E, source, (int)target);
+    protected void LoadFloat(int target, X64.Register address, int offset) => EmitSseMemory(0x10, target, address, offset);
+    protected void StoreFloat(int source, X64.Register address, int offset) => EmitSseMemory(0x11, source, address, offset);
 
-    private void EmitSseMemory(byte opcode, int xmm, X64Register address, int offset, byte prefix = 0xf3)
+    private void EmitSseMemory(byte opcode, int xmm, X64.Register address, int offset, byte prefix = 0xf3)
     {
         int register = (int)address;
         EmitSsePrefix(prefix, xmm, register);
@@ -1100,7 +1100,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             EmitUInt32(unchecked((uint)offset));
     }
 
-    private void EmitAbsoluteInteger(byte opcode, X64Register register, uint address, bool indexed = false)
+    private void EmitAbsoluteInteger(byte opcode, X64.Register register, uint address, bool indexed = false)
     {
         Emitter.Append([opcode]);
         EmitAbsoluteAddress((int)register, address, indexed);
@@ -1127,9 +1127,9 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         Emitter.Append(bytes);
     }
 
-    private readonly record struct HostRegister(X64Register Integer, X64Width Width, int Float, bool IsFloat);
+    private readonly record struct HostRegister(X64.Register Integer, X64.Width Width, int Float, bool IsFloat);
 
-    protected void ShilParameterToHostRegister(Sh4ShilParameter parameter, X64Register target, X64Width width = Dword) =>
+    protected void ShilParameterToHostRegister(Sh4ShilParameter parameter, X64.Register target, X64.Width width = Dword) =>
         ShilParameterToHostRegister(parameter, new HostRegister(target, width, 0, false));
 
     protected void ShilParameterToHostRegister(Sh4ShilParameter parameter, int xmm) =>
@@ -1166,10 +1166,10 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
                         source = MapXRegister(parameter, 1);
                         Sh4HostRuntime.Verify(target.IsFloat || target.Integer != Rax || target.Width != Qword);
                         MoveFloatToGeneral(Rax, source);
-                        Emitter.Shift(X64Shift.Left, 32, Rax, Qword);
+                        Emitter.Shift(X64.Shift.Left, 32, Rax, Qword);
                         if (target.IsFloat || target.Width != Qword)
-                            throw new X64EmitterException("bad combination");
-                        Emitter.Binary(X64Arithmetic.Or, Rax, target.Integer, Qword);
+                            throw new X64.EmitterException("bad combination");
+                        Emitter.Binary(X64.Arithmetic.Or, Rax, target.Integer, Qword);
                     }
 #endif
                 }
@@ -1191,7 +1191,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             }
             else if (Allocator.IsGeneralAllocated(parameter))
             {
-                X64Register source = MapRegister(parameter);
+                X64.Register source = MapRegister(parameter);
                 if (target.IsFloat)
                     MoveGeneralToFloat(target.Float, source);
                 else if (target.Integer != source || target.Width != Dword)
@@ -1224,7 +1224,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         }
     }
 
-    protected void HostRegisterToShilParameter(Sh4ShilParameter parameter, X64Register source, X64Width width = Dword) =>
+    protected void HostRegisterToShilParameter(Sh4ShilParameter parameter, X64.Register source, X64.Width width = Dword) =>
         HostRegisterToShilParameter(parameter, new HostRegister(source, width, 0, false));
 
     protected void HostRegisterToShilParameter(Sh4ShilParameter parameter, int xmm) =>
@@ -1234,7 +1234,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
     {
         if (Allocator.IsGeneralAllocated(parameter))
         {
-            X64Register target = MapRegister(parameter);
+            X64.Register target = MapRegister(parameter);
             if (!source.IsFloat)
                 Emitter.Move(source.Integer, target, Dword);
             else
@@ -1252,8 +1252,8 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
             {
                 target = MapXRegister(parameter, 1);
                 if (source.IsFloat)
-                    throw new X64EmitterException("bad combination");
-                Emitter.Shift(X64Shift.Right, 32, source.Integer, source.Width);
+                    throw new X64.EmitterException("bad combination");
+                Emitter.Shift(X64.Shift.Right, 32, source.Integer, source.Width);
                 MoveGeneralToFloat(target, source.Integer);
             }
 #endif
@@ -1280,7 +1280,7 @@ internal abstract unsafe class Sh4XbyakBaseCompiler
         }
     }
 
-    protected abstract X64Register MapRegister(Sh4ShilParameter parameter);
+    protected abstract X64.Register MapRegister(Sh4ShilParameter parameter);
 
     protected abstract int MapXRegister(Sh4ShilParameter parameter, int index = 0);
 }

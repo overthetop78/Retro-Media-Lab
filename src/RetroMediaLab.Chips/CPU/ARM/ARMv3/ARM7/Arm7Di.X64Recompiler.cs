@@ -1,13 +1,13 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.Intrinsics.X86;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 
-using static X64Register;
-using static X64Width;
+using static X64.Register;
+using static X64.Width;
 
 #if !ARM7_DYNAREC_NONE
 internal static unsafe partial class Arm7DiRecompiler
@@ -15,9 +15,9 @@ internal static unsafe partial class Arm7DiRecompiler
     private static nuint _armDispatch;
     private static nuint _dispatchEntryPoints;
     private static readonly Sh4UnwindInfo X64Unwinder = new();
-    private static readonly X64Register[] X64CallRegisters = OperatingSystem.IsWindows()
+    private static readonly X64.Register[] X64CallRegisters = OperatingSystem.IsWindows()
         ? [Rcx, Rdx, R8, R9] : [Rdi, Rsi, Rdx, Rcx];
-    private static readonly X64Register[] X64AllocationRegisters = OperatingSystem.IsWindows()
+    private static readonly X64.Register[] X64AllocationRegisters = OperatingSystem.IsWindows()
         ? [Rbx, Rbp, Rdi, Rsi, R12, R13, R14] : [Rbx, Rbp, R12, R13, R14];
 
     private sealed class X64ArmRegAlloc(X64ArmCompiler assembler, IReadOnlyList<ArmOp> blockOperations)
@@ -29,14 +29,14 @@ internal static unsafe partial class Arm7DiRecompiler
         protected override void StoreReg(int hostRegister, Arm7Register register) =>
             assembler.StoreArmRegister(GetReg32(hostRegister), register);
 
-        private static X64Register GetReg32(int index)
+        private static X64.Register GetReg32(int index)
         {
             Sh4HostRuntime.Verify(index >= 0 && (uint)index < X64AllocationRegisters.Length,
                 "i >= 0 && (u32)i < alloc_regs.size()");
             return X64AllocationRegisters[index];
         }
 
-        internal X64Register MapReg(Arm7Register register) => GetReg32(Map(register));
+        internal X64.Register MapReg(Arm7Register register) => GetReg32(Map(register));
     }
 
     private sealed class X64ArmCompiler
@@ -52,11 +52,11 @@ internal static unsafe partial class Arm7DiRecompiler
         private const uint OverflowFlag = 1u << 28;
 
         private readonly nuint _code = (nuint)CurrentCode();
-        private readonly X64Emitter _emitter = new();
+        private readonly X64.Emitter _emitter = new();
 
-        private X64Register? GetOperand(ArmOp.Operand argument, X64Register scratch)
+        private X64.Register? GetOperand(ArmOp.Operand argument, X64.Register scratch)
         {
-            X64Register register;
+            X64.Register register;
             if (!argument.IsReg())
             {
                 if (argument.IsNone() || argument.ShiftImmediate)
@@ -82,13 +82,13 @@ internal static unsafe partial class Arm7DiRecompiler
                         switch (argument.ShiftType)
                         {
                             case ArmOp.ShiftOp.LSL:
-                                Shift(X64Shift.Left, register, argument.ShiftValue);
+                                Shift(X64.Shift.Left, register, argument.ShiftValue);
                                 break;
                             case ArmOp.ShiftOp.LSR:
-                                Shift(X64Shift.Right, register, argument.ShiftValue);
+                                Shift(X64.Shift.Right, register, argument.ShiftValue);
                                 break;
                             case ArmOp.ShiftOp.ASR:
-                                Shift(X64Shift.ArithmeticRight, register, argument.ShiftValue);
+                                Shift(X64.Shift.ArithmeticRight, register, argument.ShiftValue);
                                 break;
                             default:
                                 Sh4HostRuntime.Die("invalid");
@@ -104,7 +104,7 @@ internal static unsafe partial class Arm7DiRecompiler
                             if (_setCarryBit)
                             {
                                 Move(R10, register);
-                                Shift(X64Shift.Right, R10, 31);
+                                Shift(X64.Shift.Right, R10, 31);
                             }
                             Move(register, 0u);
                         }
@@ -113,23 +113,23 @@ internal static unsafe partial class Arm7DiRecompiler
                             if (_setCarryBit)
                             {
                                 Move(R10, register);
-                                Shift(X64Shift.Right, R10, 31);
+                                Shift(X64.Shift.Right, R10, 31);
                             }
-                            Shift(X64Shift.ArithmeticRight, register, 31);
+                            Shift(X64.Shift.ArithmeticRight, register, 31);
                         }
                         else if (argument.ShiftType == ArmOp.ShiftOp.ROR)
                         {
                             LoadArmRegister(R10, Arm7Register.RN_PSR_FLAGS);
-                            Shift(X64Shift.Left, R10, 2);
+                            Shift(X64.Shift.Left, R10, 2);
                             Sh4HostRuntime.Verify(register != Rax, "r != eax");
                             Move(Rax, register);
-                            Binary(X64Arithmetic.And, R10, 0x80000000u);
-                            Shift(X64Shift.Right, Rax, 1);
-                            Binary(X64Arithmetic.Or, Rax, R10);
+                            Binary(X64.Arithmetic.And, R10, 0x80000000u);
+                            Shift(X64.Shift.Right, Rax, 1);
+                            Binary(X64.Arithmetic.Or, Rax, R10);
                             if (_setCarryBit)
                             {
                                 Move(R10, register);
-                                Binary(X64Arithmetic.And, R10, 1u);
+                                Binary(X64.Arithmetic.And, R10, 1u);
                             }
                             Move(register, Rax);
                         }
@@ -145,26 +145,26 @@ internal static unsafe partial class Arm7DiRecompiler
                             if (_setCarryBit)
                                 Move(R10, register);
                             if (_setCarryBit)
-                                Shift(X64Shift.Right, R10, 32 - argument.ShiftValue);
-                            Shift(X64Shift.Left, register, argument.ShiftValue);
+                                Shift(X64.Shift.Right, R10, 32 - argument.ShiftValue);
+                            Shift(X64.Shift.Left, register, argument.ShiftValue);
                             if (_setCarryBit)
-                                Binary(X64Arithmetic.And, R10, 1u);
+                                Binary(X64.Arithmetic.And, R10, 1u);
                         }
                         else
                         {
                             if (_setCarryBit)
                             {
                                 Move(R10, register);
-                                Shift(X64Shift.Right, R10, argument.ShiftValue - 1);
-                                Binary(X64Arithmetic.And, R10, 1u);
+                                Shift(X64.Shift.Right, R10, argument.ShiftValue - 1);
+                                Binary(X64.Arithmetic.And, R10, 1u);
                             }
 
                             if (argument.ShiftType == ArmOp.ShiftOp.LSR)
-                                Shift(X64Shift.Right, register, argument.ShiftValue);
+                                Shift(X64.Shift.Right, register, argument.ShiftValue);
                             else if (argument.ShiftType == ArmOp.ShiftOp.ASR)
-                                Shift(X64Shift.ArithmeticRight, register, argument.ShiftValue);
+                                Shift(X64.Shift.ArithmeticRight, register, argument.ShiftValue);
                             else if (argument.ShiftType == ArmOp.ShiftOp.ROR)
-                                Shift(X64Shift.RotateRight, register, argument.ShiftValue);
+                                Shift(X64.Shift.RotateRight, register, argument.ShiftValue);
                             else
                                 Sh4HostRuntime.Die("Invalid shift");
                         }
@@ -172,7 +172,7 @@ internal static unsafe partial class Arm7DiRecompiler
                 }
                 else
                 {
-                    X64Register shiftRegister = _regAlloc!.MapReg(argument.ShiftRegister.ArmReg);
+                    X64.Register shiftRegister = _regAlloc!.MapReg(argument.ShiftRegister.ArmReg);
                     switch (argument.ShiftType)
                     {
                         case ArmOp.ShiftOp.LSL:
@@ -180,23 +180,23 @@ internal static unsafe partial class Arm7DiRecompiler
                             Move(Rcx, shiftRegister);
                             Move(Rax, 0u);
                             if (argument.ShiftType == ArmOp.ShiftOp.LSL)
-                                _emitter.ShiftByCl(X64Shift.Left, register, Dword);
+                                _emitter.ShiftByCl(X64.Shift.Left, register, Dword);
                             else
-                                _emitter.ShiftByCl(X64Shift.Right, register, Dword);
-                            Binary(X64Arithmetic.Compare, shiftRegister, 32u);
-                            ConditionalMove(X64Condition.NoCarry, register, Rax);
+                                _emitter.ShiftByCl(X64.Shift.Right, register, Dword);
+                            Binary(X64.Arithmetic.Compare, shiftRegister, 32u);
+                            ConditionalMove(X64.Condition.NoCarry, register, Rax);
                             break;
                         case ArmOp.ShiftOp.ASR:
                             Move(Rcx, shiftRegister);
                             Move(Rax, register);
-                            Shift(X64Shift.ArithmeticRight, Rax, 31);
-                            _emitter.ShiftByCl(X64Shift.ArithmeticRight, register, Dword);
-                            Binary(X64Arithmetic.Compare, shiftRegister, 32u);
-                            ConditionalMove(X64Condition.NoCarry, register, Rax);
+                            Shift(X64.Shift.ArithmeticRight, Rax, 31);
+                            _emitter.ShiftByCl(X64.Shift.ArithmeticRight, register, Dword);
+                            Binary(X64.Arithmetic.Compare, shiftRegister, 32u);
+                            ConditionalMove(X64.Condition.NoCarry, register, Rax);
                             break;
                         case ArmOp.ShiftOp.ROR:
                             Move(Rcx, shiftRegister);
-                            _emitter.ShiftByCl(X64Shift.RotateRight, register, Dword);
+                            _emitter.ShiftByCl(X64.Shift.RotateRight, register, Dword);
                             break;
                         default:
                             Sh4HostRuntime.Die("Invalid shift");
@@ -217,67 +217,67 @@ internal static unsafe partial class Arm7DiRecompiler
             switch (condition)
             {
                 case ArmOp.Condition.EQ:
-                    Binary(X64Arithmetic.And, Rax, ZeroFlag);
-                    return _emitter.ReserveJump(X64Condition.NotZero);
+                    Binary(X64.Arithmetic.And, Rax, ZeroFlag);
+                    return _emitter.ReserveJump(X64.Condition.NotZero);
                 case ArmOp.Condition.NE:
-                    Binary(X64Arithmetic.And, Rax, ZeroFlag);
-                    return _emitter.ReserveJump(X64Condition.Zero);
+                    Binary(X64.Arithmetic.And, Rax, ZeroFlag);
+                    return _emitter.ReserveJump(X64.Condition.Zero);
                 case ArmOp.Condition.CS:
-                    Binary(X64Arithmetic.And, Rax, CarryFlag);
-                    return _emitter.ReserveJump(X64Condition.NotZero);
+                    Binary(X64.Arithmetic.And, Rax, CarryFlag);
+                    return _emitter.ReserveJump(X64.Condition.NotZero);
                 case ArmOp.Condition.CC:
-                    Binary(X64Arithmetic.And, Rax, CarryFlag);
-                    return _emitter.ReserveJump(X64Condition.Zero);
+                    Binary(X64.Arithmetic.And, Rax, CarryFlag);
+                    return _emitter.ReserveJump(X64.Condition.Zero);
                 case ArmOp.Condition.MI:
-                    Binary(X64Arithmetic.And, Rax, NegativeFlag);
-                    return _emitter.ReserveJump(X64Condition.NotZero);
+                    Binary(X64.Arithmetic.And, Rax, NegativeFlag);
+                    return _emitter.ReserveJump(X64.Condition.NotZero);
                 case ArmOp.Condition.PL:
-                    Binary(X64Arithmetic.And, Rax, NegativeFlag);
-                    return _emitter.ReserveJump(X64Condition.Zero);
+                    Binary(X64.Arithmetic.And, Rax, NegativeFlag);
+                    return _emitter.ReserveJump(X64.Condition.Zero);
                 case ArmOp.Condition.VS:
-                    Binary(X64Arithmetic.And, Rax, OverflowFlag);
-                    return _emitter.ReserveJump(X64Condition.NotZero);
+                    Binary(X64.Arithmetic.And, Rax, OverflowFlag);
+                    return _emitter.ReserveJump(X64.Condition.NotZero);
                 case ArmOp.Condition.VC:
-                    Binary(X64Arithmetic.And, Rax, OverflowFlag);
-                    return _emitter.ReserveJump(X64Condition.Zero);
+                    Binary(X64.Arithmetic.And, Rax, OverflowFlag);
+                    return _emitter.ReserveJump(X64.Condition.Zero);
                 case ArmOp.Condition.HI:
-                    Binary(X64Arithmetic.And, Rax, CarryFlag | ZeroFlag);
-                    Binary(X64Arithmetic.Compare, Rax, CarryFlag);
-                    return _emitter.ReserveJump(X64Condition.Zero);
+                    Binary(X64.Arithmetic.And, Rax, CarryFlag | ZeroFlag);
+                    Binary(X64.Arithmetic.Compare, Rax, CarryFlag);
+                    return _emitter.ReserveJump(X64.Condition.Zero);
                 case ArmOp.Condition.LS:
-                    Binary(X64Arithmetic.And, Rax, CarryFlag | ZeroFlag);
-                    Binary(X64Arithmetic.Compare, Rax, CarryFlag);
-                    return _emitter.ReserveJump(X64Condition.NotZero);
+                    Binary(X64.Arithmetic.And, Rax, CarryFlag | ZeroFlag);
+                    Binary(X64.Arithmetic.Compare, Rax, CarryFlag);
+                    return _emitter.ReserveJump(X64.Condition.NotZero);
                 case ArmOp.Condition.GE:
                     Move(Rcx, Rax);
-                    Shift(X64Shift.Left, Rcx, 3);
-                    Binary(X64Arithmetic.Xor, Rax, Rcx);
-                    Binary(X64Arithmetic.And, Rax, NegativeFlag);
-                    return _emitter.ReserveJump(X64Condition.Zero);
+                    Shift(X64.Shift.Left, Rcx, 3);
+                    Binary(X64.Arithmetic.Xor, Rax, Rcx);
+                    Binary(X64.Arithmetic.And, Rax, NegativeFlag);
+                    return _emitter.ReserveJump(X64.Condition.Zero);
                 case ArmOp.Condition.LT:
                     Move(Rcx, Rax);
-                    Shift(X64Shift.Left, Rcx, 3);
-                    Binary(X64Arithmetic.Xor, Rax, Rcx);
-                    Binary(X64Arithmetic.And, Rax, NegativeFlag);
-                    return _emitter.ReserveJump(X64Condition.NotZero);
+                    Shift(X64.Shift.Left, Rcx, 3);
+                    Binary(X64.Arithmetic.Xor, Rax, Rcx);
+                    Binary(X64.Arithmetic.And, Rax, NegativeFlag);
+                    return _emitter.ReserveJump(X64.Condition.NotZero);
                 case ArmOp.Condition.GT:
                     Move(Rcx, Rax);
                     Move(Rdx, Rax);
-                    Shift(X64Shift.Left, Rcx, 3);
-                    Shift(X64Shift.Left, Rdx, 1);
-                    Binary(X64Arithmetic.Xor, Rax, Rcx);
-                    Binary(X64Arithmetic.Or, Rax, Rdx);
-                    Binary(X64Arithmetic.And, Rax, NegativeFlag);
-                    return _emitter.ReserveJump(X64Condition.Zero);
+                    Shift(X64.Shift.Left, Rcx, 3);
+                    Shift(X64.Shift.Left, Rdx, 1);
+                    Binary(X64.Arithmetic.Xor, Rax, Rcx);
+                    Binary(X64.Arithmetic.Or, Rax, Rdx);
+                    Binary(X64.Arithmetic.And, Rax, NegativeFlag);
+                    return _emitter.ReserveJump(X64.Condition.Zero);
                 case ArmOp.Condition.LE:
                     Move(Rcx, Rax);
                     Move(Rdx, Rax);
-                    Shift(X64Shift.Left, Rcx, 3);
-                    Shift(X64Shift.Left, Rdx, 1);
-                    Binary(X64Arithmetic.Xor, Rax, Rcx);
-                    Binary(X64Arithmetic.Or, Rax, Rdx);
-                    Binary(X64Arithmetic.And, Rax, NegativeFlag);
-                    return _emitter.ReserveJump(X64Condition.NotZero);
+                    Shift(X64.Shift.Left, Rcx, 3);
+                    Shift(X64.Shift.Left, Rdx, 1);
+                    Binary(X64.Arithmetic.Xor, Rax, Rcx);
+                    Binary(X64.Arithmetic.Or, Rax, Rdx);
+                    Binary(X64.Arithmetic.And, Rax, NegativeFlag);
+                    return _emitter.ReserveJump(X64.Condition.NotZero);
                 default:
                     Sh4HostRuntime.Die("Invalid condition code");
                     return null;
@@ -293,9 +293,9 @@ internal static unsafe partial class Arm7DiRecompiler
         private bool EmitDataProcessing(ArmOp operation)
         {
             bool saveOverflowFlag = true;
-            X64Register? arg0 = GetOperand(operation.Arg[0], R8);
-            X64Register? arg1 = GetOperand(operation.Arg[1], R9);
-            X64Register rd = default;
+            X64.Register? arg0 = GetOperand(operation.Arg[0], R8);
+            X64.Register? arg1 = GetOperand(operation.Arg[1], R9);
+            X64.Register rd = default;
             if (operation.Rd.IsReg())
                 rd = _regAlloc!.MapReg(operation.Rd.GetReg().ArmReg);
 
@@ -317,7 +317,7 @@ internal static unsafe partial class Arm7DiRecompiler
             {
                 case ArmOp.OpType.AND:
                     if (arg1 == rd)
-                        Binary(X64Arithmetic.And, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.And, rd, arg0!.Value);
                     else
                     {
                         if (rd != arg0)
@@ -326,15 +326,15 @@ internal static unsafe partial class Arm7DiRecompiler
                             Sh4HostRuntime.Verify(rd != arg1, "rd != arg1");
                         }
                         if (arg1.HasValue)
-                            Binary(X64Arithmetic.And, rd, arg1.Value);
+                            Binary(X64.Arithmetic.And, rd, arg1.Value);
                         else
-                            Binary(X64Arithmetic.And, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.And, rd, operation.Arg[1].GetImmediate());
                     }
                     saveOverflowFlag = false;
                     break;
                 case ArmOp.OpType.ORR:
                     if (arg1 == rd)
-                        Binary(X64Arithmetic.Or, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.Or, rd, arg0!.Value);
                     else
                     {
                         if (rd != arg0)
@@ -346,15 +346,15 @@ internal static unsafe partial class Arm7DiRecompiler
                             Sh4HostRuntime.Verify(rd != arg1, "rd != arg1");
                         }
                         if (arg1.HasValue)
-                            Binary(X64Arithmetic.Or, rd, arg1.Value);
+                            Binary(X64.Arithmetic.Or, rd, arg1.Value);
                         else
-                            Binary(X64Arithmetic.Or, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.Or, rd, operation.Arg[1].GetImmediate());
                     }
                     saveOverflowFlag = false;
                     break;
                 case ArmOp.OpType.EOR:
                     if (arg1 == rd)
-                        Binary(X64Arithmetic.Xor, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.Xor, rd, arg0!.Value);
                     else
                     {
                         if (rd != arg0)
@@ -363,9 +363,9 @@ internal static unsafe partial class Arm7DiRecompiler
                             Move(rd, arg0!.Value);
                         }
                         if (arg1.HasValue)
-                            Binary(X64Arithmetic.Xor, rd, arg1.Value);
+                            Binary(X64.Arithmetic.Xor, rd, arg1.Value);
                         else
-                            Binary(X64Arithmetic.Xor, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.Xor, rd, operation.Arg[1].GetImmediate());
                     }
                     saveOverflowFlag = false;
                     break;
@@ -381,15 +381,15 @@ internal static unsafe partial class Arm7DiRecompiler
                     {
                         if (arg1 != R9)
                             Move(R9, arg1.Value);
-                        _emitter.Unary(X64Unary.Complement, R9, Dword);
-                        Binary(X64Arithmetic.And, rd, R9);
+                        _emitter.Unary(X64.Unary.Complement, R9, Dword);
+                        Binary(X64.Arithmetic.And, rd, R9);
                     }
                     else
                     {
                         if (arg1 != rd)
                             Move(rd, arg1.Value);
-                        _emitter.Unary(X64Unary.Complement, rd, Dword);
-                        Binary(X64Arithmetic.And, rd, arg0!.Value);
+                        _emitter.Unary(X64.Unary.Complement, rd, Dword);
+                        Binary(X64.Arithmetic.And, rd, arg0!.Value);
                     }
                     saveOverflowFlag = false;
                     break;
@@ -404,19 +404,19 @@ internal static unsafe partial class Arm7DiRecompiler
                     if (arg0 != R8)
                         Move(R8, arg0!.Value);
                     if (arg1.HasValue)
-                        Binary(X64Arithmetic.Xor, R8, arg1.Value);
+                        Binary(X64.Arithmetic.Xor, R8, arg1.Value);
                     else
-                        Binary(X64Arithmetic.Xor, R8, operation.Arg[1].GetImmediate());
+                        Binary(X64.Arithmetic.Xor, R8, operation.Arg[1].GetImmediate());
                     saveOverflowFlag = false;
                     break;
                 case ArmOp.OpType.CMP:
                     if (arg1.HasValue)
-                        Binary(X64Arithmetic.Compare, arg0!.Value, arg1.Value);
+                        Binary(X64.Arithmetic.Compare, arg0!.Value, arg1.Value);
                     else
-                        Binary(X64Arithmetic.Compare, arg0!.Value, operation.Arg[1].GetImmediate());
+                        Binary(X64.Arithmetic.Compare, arg0!.Value, operation.Arg[1].GetImmediate());
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.NoCarry, R10);
+                        _emitter.SetCondition(X64.Condition.NoCarry, R10);
                         _setCarryBit = true;
                     }
                     break;
@@ -424,12 +424,12 @@ internal static unsafe partial class Arm7DiRecompiler
                     if (arg0 != R8)
                         Move(R8, arg0!.Value);
                     if (arg1.HasValue)
-                        Binary(X64Arithmetic.Add, R8, arg1.Value);
+                        Binary(X64.Arithmetic.Add, R8, arg1.Value);
                     else
-                        Binary(X64Arithmetic.Add, R8, operation.Arg[1].GetImmediate());
+                        Binary(X64.Arithmetic.Add, R8, operation.Arg[1].GetImmediate());
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.Carry, R10);
+                        _emitter.SetCondition(X64.Condition.Carry, R10);
                         _setCarryBit = true;
                     }
                     break;
@@ -451,7 +451,7 @@ internal static unsafe partial class Arm7DiRecompiler
                     {
                         if (arg0 != rd)
                             Move(rd, arg0.Value);
-                        _emitter.Unary(X64Unary.Complement, rd, Dword);
+                        _emitter.Unary(X64.Unary.Complement, rd, Dword);
                     }
                     if (_setFlags)
                     {
@@ -462,7 +462,7 @@ internal static unsafe partial class Arm7DiRecompiler
                 case ArmOp.OpType.SUB:
                     if (arg1 == rd)
                     {
-                        Binary(X64Arithmetic.Subtract, arg0!.Value, arg1.Value);
+                        Binary(X64.Arithmetic.Subtract, arg0!.Value, arg1.Value);
                         if (rd != arg0)
                             Move(rd, arg0.Value);
                     }
@@ -471,38 +471,38 @@ internal static unsafe partial class Arm7DiRecompiler
                         if (rd != arg0)
                             Move(rd, arg0!.Value);
                         if (!arg1.HasValue)
-                            Binary(X64Arithmetic.Subtract, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.Subtract, rd, operation.Arg[1].GetImmediate());
                         else
-                            Binary(X64Arithmetic.Subtract, rd, arg1.Value);
+                            Binary(X64.Arithmetic.Subtract, rd, arg1.Value);
                     }
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.NoCarry, R10);
+                        _emitter.SetCondition(X64.Condition.NoCarry, R10);
                         _setCarryBit = true;
                     }
                     break;
                 case ArmOp.OpType.RSB:
                     if (arg1 == rd)
-                        Binary(X64Arithmetic.Subtract, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.Subtract, rd, arg0!.Value);
                     else
                     {
                         if (rd != arg0)
                             Move(rd, arg0!.Value);
-                        _emitter.Unary(X64Unary.Negate, rd, Dword);
+                        _emitter.Unary(X64.Unary.Negate, rd, Dword);
                         if (!arg1.HasValue)
-                            Binary(X64Arithmetic.Add, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.Add, rd, operation.Arg[1].GetImmediate());
                         else
-                            Binary(X64Arithmetic.Add, rd, arg1.Value);
+                            Binary(X64.Arithmetic.Add, rd, arg1.Value);
                     }
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.Carry, R10);
+                        _emitter.SetCondition(X64.Condition.Carry, R10);
                         _setCarryBit = true;
                     }
                     break;
                 case ArmOp.OpType.ADD:
                     if (arg1 == rd)
-                        Binary(X64Arithmetic.Add, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.Add, rd, arg0!.Value);
                     else
                     {
                         if (rd != arg0)
@@ -513,45 +513,45 @@ internal static unsafe partial class Arm7DiRecompiler
                                 Move(rd, arg0.Value);
                         }
                         if (!arg1.HasValue)
-                            Binary(X64Arithmetic.Add, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.Add, rd, operation.Arg[1].GetImmediate());
                         else
-                            Binary(X64Arithmetic.Add, rd, arg1.Value);
+                            Binary(X64.Arithmetic.Add, rd, arg1.Value);
                     }
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.Carry, R10);
+                        _emitter.SetCondition(X64.Condition.Carry, R10);
                         _setCarryBit = true;
                     }
                     break;
                 case ArmOp.OpType.ADC:
                     LoadArmRegister(R11, Arm7Register.RN_PSR_FLAGS);
-                    Binary(X64Arithmetic.And, R11, CarryFlag);
-                    _emitter.Unary(X64Unary.Negate, R11, Dword);
+                    Binary(X64.Arithmetic.And, R11, CarryFlag);
+                    _emitter.Unary(X64.Unary.Negate, R11, Dword);
                     if (arg1 == rd)
-                        Binary(X64Arithmetic.AddCarry, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.AddCarry, rd, arg0!.Value);
                     else
                     {
                         if (rd != arg0)
                             Move(rd, arg0!.Value);
                         if (!arg1.HasValue)
-                            Binary(X64Arithmetic.AddCarry, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.AddCarry, rd, operation.Arg[1].GetImmediate());
                         else
-                            Binary(X64Arithmetic.AddCarry, rd, arg1.Value);
+                            Binary(X64.Arithmetic.AddCarry, rd, arg1.Value);
                     }
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.Carry, R10);
+                        _emitter.SetCondition(X64.Condition.Carry, R10);
                         _setCarryBit = true;
                     }
                     break;
                 case ArmOp.OpType.SBC:
                     LoadArmRegister(R11, Arm7Register.RN_PSR_FLAGS);
-                    Binary(X64Arithmetic.And, R11, CarryFlag);
-                    _emitter.Unary(X64Unary.Negate, R11, Dword);
+                    Binary(X64.Arithmetic.And, R11, CarryFlag);
+                    _emitter.Unary(X64.Unary.Negate, R11, Dword);
                     _emitter.Append([0xf5]);
                     if (arg1 == rd)
                     {
-                        Binary(X64Arithmetic.SubtractBorrow, arg0!.Value, arg1.Value);
+                        Binary(X64.Arithmetic.SubtractBorrow, arg0!.Value, arg1.Value);
                         if (rd != arg0)
                             Move(rd, arg0.Value);
                     }
@@ -560,34 +560,34 @@ internal static unsafe partial class Arm7DiRecompiler
                         if (rd != arg0)
                             Move(rd, arg0!.Value);
                         if (!arg1.HasValue)
-                            Binary(X64Arithmetic.SubtractBorrow, rd, operation.Arg[1].GetImmediate());
+                            Binary(X64.Arithmetic.SubtractBorrow, rd, operation.Arg[1].GetImmediate());
                         else
-                            Binary(X64Arithmetic.SubtractBorrow, rd, arg1.Value);
+                            Binary(X64.Arithmetic.SubtractBorrow, rd, arg1.Value);
                     }
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.NoCarry, R10);
+                        _emitter.SetCondition(X64.Condition.NoCarry, R10);
                         _setCarryBit = true;
                     }
                     break;
                 case ArmOp.OpType.RSC:
                     LoadArmRegister(R11, Arm7Register.RN_PSR_FLAGS);
-                    Binary(X64Arithmetic.And, R11, CarryFlag);
-                    _emitter.Unary(X64Unary.Negate, R11, Dword);
+                    Binary(X64.Arithmetic.And, R11, CarryFlag);
+                    _emitter.Unary(X64.Unary.Negate, R11, Dword);
                     _emitter.Append([0xf5]);
                     if (arg1 == rd)
-                        Binary(X64Arithmetic.SubtractBorrow, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.SubtractBorrow, rd, arg0!.Value);
                     else
                     {
                         if (!arg1.HasValue)
                             Move(rd, operation.Arg[1].GetImmediate());
                         else if (rd != arg1)
                             Move(rd, arg1.Value);
-                        Binary(X64Arithmetic.SubtractBorrow, rd, arg0!.Value);
+                        Binary(X64.Arithmetic.SubtractBorrow, rd, arg0!.Value);
                     }
                     if (_setFlags)
                     {
-                        _emitter.SetCondition(X64Condition.NoCarry, R10);
+                        _emitter.SetCondition(X64.Condition.NoCarry, R10);
                         _setCarryBit = true;
                     }
                     break;
@@ -601,7 +601,7 @@ internal static unsafe partial class Arm7DiRecompiler
 
         private void EmitMemoryOperation(ArmOp operation)
         {
-            X64Register? address = GetOperand(operation.Arg[0], X64CallRegisters[0]);
+            X64.Register? address = GetOperand(operation.Arg[0], X64CallRegisters[0]);
             if (address != X64CallRegisters[0])
             {
                 if (!address.HasValue)
@@ -614,20 +614,20 @@ internal static unsafe partial class Arm7DiRecompiler
             if (operation.PreIndex)
             {
                 ArmOp.Operand offset = operation.Arg[1];
-                X64Register? offsetRegister = GetOperand(offset, R9);
+                X64.Register? offsetRegister = GetOperand(offset, R9);
                 if (offsetRegister.HasValue)
                 {
                     if (operation.AddOffset)
-                        Binary(X64Arithmetic.Add, address!.Value, offsetRegister.Value);
+                        Binary(X64.Arithmetic.Add, address!.Value, offsetRegister.Value);
                     else
-                        Binary(X64Arithmetic.Subtract, address!.Value, offsetRegister.Value);
+                        Binary(X64.Arithmetic.Subtract, address!.Value, offsetRegister.Value);
                 }
                 else if (offset.IsImmediate() && offset.GetImmediate() != 0)
                 {
                     if (operation.AddOffset)
-                        Binary(X64Arithmetic.Add, address!.Value, offset.GetImmediate());
+                        Binary(X64.Arithmetic.Add, address!.Value, offset.GetImmediate());
                     else
-                        Binary(X64Arithmetic.Subtract, address!.Value, offset.GetImmediate());
+                        Binary(X64.Arithmetic.Subtract, address!.Value, offset.GetImmediate());
                 }
             }
 
@@ -656,46 +656,46 @@ internal static unsafe partial class Arm7DiRecompiler
             if (saveOverflowFlag)
             {
                 Move(R11, Rax);
-                Shift(X64Shift.Left, R11, 28 - 11);
+                Shift(X64.Shift.Left, R11, 28 - 11);
             }
-            Shift(X64Shift.Left, Rax, 30 - 6);
+            Shift(X64.Shift.Left, Rax, 30 - 6);
             if (saveOverflowFlag)
-                Binary(X64Arithmetic.And, R11, OverflowFlag);
-            Binary(X64Arithmetic.And, Rax, ZeroFlag | NegativeFlag);
+                Binary(X64.Arithmetic.And, R11, OverflowFlag);
+            Binary(X64.Arithmetic.And, Rax, ZeroFlag | NegativeFlag);
             if (saveOverflowFlag)
-                Binary(X64Arithmetic.Or, Rax, R11);
+                Binary(X64.Arithmetic.Or, Rax, R11);
 
             LoadArmRegister(R11, Arm7Register.RN_PSR_FLAGS);
             if (_setCarryBit)
             {
                 if (saveOverflowFlag)
-                    Binary(X64Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag | CarryFlag | OverflowFlag));
+                    Binary(X64.Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag | CarryFlag | OverflowFlag));
                 else
-                    Binary(X64Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag | CarryFlag));
-                Shift(X64Shift.Left, R10, 29);
-                Binary(X64Arithmetic.Or, R11, R10);
+                    Binary(X64.Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag | CarryFlag));
+                Shift(X64.Shift.Left, R10, 29);
+                Binary(X64.Arithmetic.Or, R11, R10);
             }
             else
             {
                 if (saveOverflowFlag)
-                    Binary(X64Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag | OverflowFlag));
+                    Binary(X64.Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag | OverflowFlag));
                 else
-                    Binary(X64Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag));
+                    Binary(X64.Arithmetic.And, R11, ~(ZeroFlag | NegativeFlag));
             }
-            Binary(X64Arithmetic.Or, R11, Rax);
+            Binary(X64.Arithmetic.Or, R11, Rax);
             StoreArmRegister(R11, Arm7Register.RN_PSR_FLAGS);
         }
 
         private void EmitBranch(ArmOp operation)
         {
-            X64Register? address = GetOperand(operation.Arg[0], Rax);
+            X64.Register? address = GetOperand(operation.Arg[0], Rax);
             if (!address.HasValue)
                 Move(Rax, operation.Arg[0].GetImmediate());
             else
             {
                 if (Rax != address.Value)
                     Move(Rax, address.Value);
-                Binary(X64Arithmetic.And, Rax, 0xfffffffcu);
+                Binary(X64.Arithmetic.And, Rax, 0xfffffffcu);
             }
             StoreArmRegister(Rax, Arm7Register.R15_ARM_NEXT);
         }
@@ -733,7 +733,7 @@ internal static unsafe partial class Arm7DiRecompiler
         {
             _regAlloc = new X64ArmRegAlloc(this, blockOperations);
 
-            BinaryArmRegisterImmediate(X64Arithmetic.Subtract, Arm7Register.CYCL_CNT, cycles);
+            BinaryArmRegisterImmediate(X64.Arithmetic.Subtract, Arm7Register.CYCL_CNT, cycles);
 
             ArmOp.Condition currentCondition = ArmOp.Condition.AL;
             int? conditionLabel = null;
@@ -810,7 +810,7 @@ internal static unsafe partial class Arm7DiRecompiler
 
             Call(CompileEntry);
             _emitter.Test(Rax, Rax, Dword);
-            int compileFailed = _emitter.ReserveJump(X64Condition.NotZero);
+            int compileFailed = _emitter.ReserveJump(X64.Condition.NotZero);
             int dispatchJump = _emitter.ReserveShortJump();
 
             int mainLoopOffset = _emitter.Position;
@@ -849,12 +849,12 @@ internal static unsafe partial class Arm7DiRecompiler
                 _emitter.LoadRipRelative(_code, (nuint)address, Rdx, Qword);
             LoadArmRegister(Rcx, Arm7Register.R15_ARM_NEXT);
             LoadArmRegister(Rax, Arm7Register.INTR_PEND);
-            BinaryArmRegisterImmediate(X64Arithmetic.Compare, Arm7Register.CYCL_CNT, 0);
-            int exitJump = _emitter.ReserveShortJump(X64Condition.LessOrEqual);
+            BinaryArmRegisterImmediate(X64.Arithmetic.Compare, Arm7Register.CYCL_CNT, 0);
+            int exitJump = _emitter.ReserveShortJump(X64.Condition.LessOrEqual);
             _emitter.Test(Rax, Rax, Dword);
-            int fiqJump = _emitter.ReserveShortJump(X64Condition.NotZero);
+            int fiqJump = _emitter.ReserveShortJump(X64.Condition.NotZero);
 
-            Binary(X64Arithmetic.And, Rcx, 0x7ffffc);
+            Binary(X64.Arithmetic.And, Rcx, 0x7ffffc);
             _emitter.Append([0xff, 0x24, 0x4a]);
 
             _emitter.PatchShortJump(fiqJump, _emitter.Position);
@@ -891,26 +891,26 @@ internal static unsafe partial class Arm7DiRecompiler
             Advance((uint)_emitter.Position);
         }
 
-        internal void LoadArmRegister(X64Register hostRegister, Arm7Register register) =>
+        internal void LoadArmRegister(X64.Register hostRegister, Arm7Register register) =>
             _emitter.Load(R15, (int)register * sizeof(uint), hostRegister, Dword);
 
-        internal void StoreArmRegister(X64Register hostRegister, Arm7Register register) =>
+        internal void StoreArmRegister(X64.Register hostRegister, Arm7Register register) =>
             _emitter.Store(hostRegister, R15, (int)register * sizeof(uint), Dword);
 
-        private void Move(X64Register destination, X64Register source) => _emitter.Move(source, destination, Dword);
+        private void Move(X64.Register destination, X64.Register source) => _emitter.Move(source, destination, Dword);
 
-        private void Move(X64Register destination, uint immediate) => _emitter.MoveImmediate(immediate, destination, Dword);
+        private void Move(X64.Register destination, uint immediate) => _emitter.MoveImmediate(immediate, destination, Dword);
 
-        private void Shift(X64Shift shift, X64Register destination, uint count) =>
+        private void Shift(X64.Shift shift, X64.Register destination, uint count) =>
             _emitter.Shift(shift, unchecked((byte)count), destination, Dword);
 
-        private void Binary(X64Arithmetic operation, X64Register destination, X64Register source) =>
+        private void Binary(X64.Arithmetic operation, X64.Register destination, X64.Register source) =>
             _emitter.Binary(operation, source, destination, Dword);
 
-        private void Binary(X64Arithmetic operation, X64Register destination, uint immediate) =>
+        private void Binary(X64.Arithmetic operation, X64.Register destination, uint immediate) =>
             _emitter.BinaryImmediate(operation, unchecked((int)immediate), destination, Dword);
 
-        private void ConditionalMove(X64Condition condition, X64Register destination, X64Register source)
+        private void ConditionalMove(X64.Condition condition, X64.Register destination, X64.Register source)
         {
             int rex = 0x40 | (((int)destination & 8) >> 1) | (((int)source & 8) >> 3);
             if (rex != 0x40)
@@ -919,7 +919,7 @@ internal static unsafe partial class Arm7DiRecompiler
             _emitter.Append([0x0f, (byte)(0x40 + (int)condition), (byte)modrm]);
         }
 
-        private void AndNot(X64Register destination, X64Register left, X64Register right)
+        private void AndNot(X64.Register destination, X64.Register left, X64.Register right)
         {
             int vexMap = 0x62 | ((~(int)destination & 8) << 4);
             vexMap &= 0xdf | ((~(int)right & 8) << 2);
@@ -928,13 +928,13 @@ internal static unsafe partial class Arm7DiRecompiler
             _emitter.Append([0xc4, (byte)vexMap, (byte)vexSource, 0xf2, (byte)modrm]);
         }
 
-        private void BinaryArmRegisterImmediate(X64Arithmetic operation, Arm7Register register, uint immediate) =>
+        private void BinaryArmRegisterImmediate(X64.Arithmetic operation, Arm7Register register, uint immediate) =>
             _emitter.BinaryMemoryImmediate(operation, unchecked((int)immediate), R15,
                 (int)register * sizeof(uint), Dword);
 
         private void Call(nuint target) => _emitter.CallRelativeAddress(_code, target);
 
-        private void PushAndRecord(X64Register register)
+        private void PushAndRecord(X64.Register register)
         {
             _emitter.Push(register);
             X64Unwinder.PushRegister((uint)_emitter.Position, (int)register);

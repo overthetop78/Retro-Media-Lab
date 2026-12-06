@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -15,12 +15,12 @@ internal sealed partial class Sh4X86RegisterAllocator(Sh4X86Compiler compiler, S
 
     internal partial void Allocate(Sh4RuntimeBlockInfo block);
 
-    internal X64Register MapRegister(Sh4ShilParameter parameter)
+    internal X64.Register MapRegister(Sh4ShilParameter parameter)
     {
         int register = MapGeneral(parameter);
         if (register == -1)
             Sh4HostRuntime.Die("Register not allocated");
-        return (X64Register)register;
+        return (X64.Register)register;
     }
 
     internal int MapXRegister(Sh4ShilParameter parameter, int index = 0)

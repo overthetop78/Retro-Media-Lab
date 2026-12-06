@@ -13,9 +13,11 @@ public ref struct ArrayPointer<T>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ArrayPointer(Span<T> memory, int position = 0)
     {
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+            throw new InvalidOperationException("Raw byte views cannot contain managed references.");
         ref byte first = ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(memory));
-        _bytes = MemoryMarshal.CreateSpan(ref first, memory.Length * Unsafe.SizeOf<T>());
-        _position = position * Unsafe.SizeOf<T>();
+        _bytes = MemoryMarshal.CreateSpan(ref first, checked(memory.Length * Unsafe.SizeOf<T>()));
+        _position = checked(position * Unsafe.SizeOf<T>());
         _memory = default;
         _memoryBacked = false;
     }
@@ -58,7 +60,7 @@ public ref struct ArrayPointer<T>
     public readonly ref T this[int index]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => ref Unsafe.As<byte, T>(ref MemoryMarshal.GetReference(_bytes.Slice(_position + index * Unsafe.SizeOf<T>(), Unsafe.SizeOf<T>())));
+        get => ref Unsafe.As<byte, T>(ref MemoryMarshal.GetReference(_bytes.Slice(checked(_position + index * Unsafe.SizeOf<T>()), Unsafe.SizeOf<T>())));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -77,9 +79,9 @@ public ref struct ArrayPointer<T>
     public readonly Span<byte> Bytes(int length) => _bytes.Slice(_position, length);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ArrayPointer<T> operator +(ArrayPointer<T> pointer, int offset) { pointer._position += offset * Unsafe.SizeOf<T>(); return pointer; }
+    public static ArrayPointer<T> operator +(ArrayPointer<T> pointer, int offset) { pointer._position = checked((int)((long)pointer._position + (long)offset * Unsafe.SizeOf<T>())); return pointer; }
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ArrayPointer<T> operator -(ArrayPointer<T> pointer, int offset) { pointer._position -= offset * Unsafe.SizeOf<T>(); return pointer; }
+    public static ArrayPointer<T> operator -(ArrayPointer<T> pointer, int offset) { pointer._position = checked((int)((long)pointer._position - (long)offset * Unsafe.SizeOf<T>())); return pointer; }
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int operator -(ArrayPointer<T> left, ArrayPointer<T> right) => unchecked((int)(Unsafe.ByteOffset(ref MemoryMarshal.GetReference(right._bytes), ref MemoryMarshal.GetReference(left._bytes)) + left._position - right._position)) / Unsafe.SizeOf<T>();
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

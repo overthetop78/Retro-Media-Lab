@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace RetroMediaLab.Chips.Common.Memory;
+namespace RetroMediaLab.Chips.Common.Registers;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public struct Register16

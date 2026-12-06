@@ -1,0 +1,27 @@
+namespace RetroMediaLab.Chips.Common.Dynarec;
+
+internal static partial class X86
+{
+    internal sealed partial class Emitter
+    {
+        private static int Xmm(int register) => (uint)register < 8 ? register : throw new ArgumentOutOfRangeException(nameof(register));
+        private void Simd(int opcode, int source, int destination, bool scalar)
+        {
+            Xmm(source); Xmm(destination);
+            if (scalar) Byte(0xf3);
+            Byte(0x0f); Byte(opcode); Byte(0xc0 | (destination << 3) | source);
+        }
+        public void AddSingle(int source, int destination, bool scalar = true) => Simd(0x58, source, destination, scalar);
+        public void SubtractSingle(int source, int destination, bool scalar = true) => Simd(0x5c, source, destination, scalar);
+        public void MultiplySingle(int source, int destination, bool scalar = true) => Simd(0x59, source, destination, scalar);
+        public void DivideSingle(int source, int destination, bool scalar = true) => Simd(0x5e, source, destination, scalar);
+        public void SqrtSingle(int source, int destination, bool scalar = true) => Simd(0x51, source, destination, scalar);
+        public void LoadSingle(Register @base, int displacement, int destination, bool scalar = true)
+        { Reg(@base); Xmm(destination); if (scalar) Byte(0xf3); Byte(0x0f); Byte(0x10); Memory(destination, @base, displacement); }
+        public void StoreSingle(int source, Register @base, int displacement, bool scalar = true)
+        { Reg(@base); Xmm(source); if (scalar) Byte(0xf3); Byte(0x0f); Byte(0x11); Memory(source, @base, displacement); }
+        public void LoadX87Single(Register @base, int displacement) { Reg(@base); Byte(0xd9); Memory(0, @base, displacement); }
+        public void StoreX87Single(Register @base, int displacement, bool pop = false) { Reg(@base); Byte(0xd9); Memory(pop ? 3 : 2, @base, displacement); }
+
+    }
+}

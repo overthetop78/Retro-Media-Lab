@@ -1,11 +1,11 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
 
 namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation;
 
-internal sealed class Z80X64ContextEmitter(X64Emitter code, Z80X64Layout layout)
+internal sealed class Z80X64ContextEmitter(X64.Emitter code, Z80X64Layout layout)
 {
     public int Offset(Z80X64Field field) => layout[field];
     public void LoadByte(Z80X64Field field, R result, int part = 0) => code.LoadExtend(R.R12, layout[field] + part, result, W.Byte, W.Dword, false);

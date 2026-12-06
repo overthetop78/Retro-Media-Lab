@@ -1,9 +1,9 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
-using S = RetroMediaLab.Chips.Common.Compilation.X64.X64Shift;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
+using S = RetroMediaLab.Chips.Common.Dynarec.X64.Shift;
 using O = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000NativeOperation;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
@@ -12,7 +12,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 /// BlastEm translate_shift register paths, adapted to Cpu68000's cycle additions
 /// and exact noncanonical flag payloads. Rotates retain their existing handler.
 /// </summary>
-internal sealed class M68000X64ShiftInstructionEmitter(X64Emitter code)
+internal sealed class M68000X64ShiftInstructionEmitter(M68000.X64.CompilationContext code)
 {
     private readonly M68000X64ContextEmitter _context = new(code);
     public static bool IsShift(O op) => op is O.ArithmeticShiftRight or O.ArithmeticShiftLeft or O.LogicalShiftRight or O.LogicalShiftLeft;

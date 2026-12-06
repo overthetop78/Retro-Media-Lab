@@ -1,13 +1,13 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 
 /// <summary>Calls the bus from a native instruction without redispatching that instruction.</summary>
-internal sealed class M68000X64BusEmitter(X64Emitter code, List<int> faults)
+internal sealed class M68000X64BusEmitter(M68000.X64.CompilationContext code, List<int> faults)
 {
     public void Emit(int function, int addressAdvance, R value = R.R10, R result = R.R10)
     {

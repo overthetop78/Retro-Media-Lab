@@ -1,10 +1,10 @@
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using static RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using static RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using static RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using static RetroMediaLab.Chips.Common.Compilation.X64.X64Shift;
-using static RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using RetroMediaLab.Chips.Common.Dynarec;
+using static RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using static RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using static RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using static RetroMediaLab.Chips.Common.Dynarec.X64.Shift;
+using static RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -14,18 +14,18 @@ public sealed partial class Scsp
     {
         private abstract class NativeCompiler
         {
-            protected readonly X64Emitter _a = new();
+            protected readonly X64.Emitter _a = new();
             protected virtual bool SkipUnusedCalculations => true;
             protected static int Offset(string name) => Marshal.OffsetOf<NativeContext>(name).ToInt32();
-            protected virtual bool StateRegister(string name, out X64Register register) { register=default; return false; }
-            protected void LoadMemory(string name, X64Register register) => _a.Load(Rbx,Offset(name),register,Dword);
-            protected void StoreMemory(string name, X64Register register) => _a.Store(register,Rbx,Offset(name),Dword);
-            private void Load(string name, X64Register register)
+            protected virtual bool StateRegister(string name, out X64.Register register) { register=default; return false; }
+            protected void LoadMemory(string name, X64.Register register) => _a.Load(Rbx,Offset(name),register,Dword);
+            protected void StoreMemory(string name, X64.Register register) => _a.Store(register,Rbx,Offset(name),Dword);
+            private void Load(string name, X64.Register register)
             {
                 if(StateRegister(name,out var cached)) { if(cached!=register)_a.Move(cached,register,Dword); }
                 else LoadMemory(name,register);
             }
-            private void Store(string name, X64Register register)
+            private void Store(string name, X64.Register register)
             {
                 if(StateRegister(name,out var cached)) { if(cached!=register)_a.Move(register,cached,Dword); }
                 else StoreMemory(name,register);
@@ -35,43 +35,43 @@ public sealed partial class Scsp
                 if(StateRegister(name,out var cached))Move(value,cached);
                 else _a.StoreImmediate(value,Rbx,Offset(name),Dword);
             }
-            protected void Move(int value, X64Register register) => _a.MoveImmediate(value, register, Dword);
-            private void Binary(X64Arithmetic op, X64Register source, X64Register destination) => _a.Binary(op, source, destination, Dword);
-            private void Immediate(X64Arithmetic op, int value, X64Register register) => _a.BinaryImmediate(op, value, register, Dword);
-            private void Shift(X64Shift op, byte count, X64Register register) => _a.Shift(op, count, register, Dword);
-            private void Sign(byte bits, X64Register register)
+            protected void Move(int value, X64.Register register) => _a.MoveImmediate(value, register, Dword);
+            private void Binary(X64.Arithmetic op, X64.Register source, X64.Register destination) => _a.Binary(op, source, destination, Dword);
+            private void Immediate(X64.Arithmetic op, int value, X64.Register register) => _a.BinaryImmediate(op, value, register, Dword);
+            private void Shift(X64.Shift op, byte count, X64.Register register) => _a.Shift(op, count, register, Dword);
+            private void Sign(byte bits, X64.Register register)
             { Shift(Left, (byte)(32-bits), register); Shift(ArithmeticRight, (byte)(32-bits), register); }
-            private int Jump(X64Condition? condition=null) => _a.ReserveJump(condition);
+            private int Jump(X64.Condition? condition=null) => _a.ReserveJump(condition);
             private void Mark(int jump) => _a.PatchJump(jump, _a.Position);
-            protected abstract X64Register PointerRegister { get; }
-            protected abstract X64Width PointerWidth { get; }
+            protected abstract X64.Register PointerRegister { get; }
+            protected abstract X64.Width PointerWidth { get; }
             protected abstract void Begin();
             protected abstract void End();
             protected abstract void Multiply();
-            protected virtual bool CachedPointer(string name, out X64Register register) { register = default; return false; }
-            private X64Register Pointer(string name)
+            protected virtual bool CachedPointer(string name, out X64.Register register) { register = default; return false; }
+            private X64.Register Pointer(string name)
             {
                 if (CachedPointer(name, out var cached)) return cached;
                 _a.Load(Rbx, Offset(name), PointerRegister, PointerWidth);
                 return PointerRegister;
             }
 
-            private void Read(string array, int index, X64Register output, bool word=false, bool signed=false)
+            private void Read(string array, int index, X64.Register output, bool word=false, bool signed=false)
             {
-                X64Register pointer = Pointer(array);
+                X64.Register pointer = Pointer(array);
                 if (word) _a.LoadExtend(pointer, index*2, output, Word, Dword, signed);
                 else _a.Load(pointer, index*4, output, Dword);
             }
-            private void Write(string array, int index, X64Register value, bool word=false)
-            { X64Register pointer = Pointer(array); _a.Store(value,pointer,index*(word?2:4),word?Word:Dword); }
+            private void Write(string array, int index, X64.Register value, bool word=false)
+            { X64.Register pointer = Pointer(array); _a.Store(value,pointer,index*(word?2:4),word?Word:Dword); }
             private void ReadIndexed(string array, bool word=false)
             {
-                X64Register pointer = Pointer(array);
+                X64.Register pointer = Pointer(array);
                 if (word) _a.LoadExtendIndexed(pointer,Rax,2,0,Rax,Word,Dword,false);
                 else _a.LoadIndexed(pointer,Rax,2,0,Rax,Dword);
             }
             private void WriteIndexed(string array, bool word=false)
-            { X64Register pointer = Pointer(array); _a.StoreIndexed(Rcx,pointer,Rax,word?(byte)1:(byte)2,0,word?Word:Dword); }
+            { X64.Register pointer = Pointer(array); _a.StoreIndexed(Rcx,pointer,Rax,word?(byte)1:(byte)2,0,word?Word:Dword); }
 
             internal byte[] Compile(Instruction[] program)
             {
@@ -138,7 +138,7 @@ public sealed partial class Scsp
                 if(op.Zero==0)
                 {
                     Load(op.Bsel!=0?"Shifted":"TempValue",Rcx);
-                    if(op.Negb!=0)_a.Unary(X64Unary.Negate,Rcx,Dword);
+                    if(op.Negb!=0)_a.Unary(X64.Unary.Negate,Rcx,Dword);
                     Binary(Add,Rcx,Rax);
                 }
                 Immediate(And,0x3FFFFFF,Rax);Store("Shifted",Rax);

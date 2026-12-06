@@ -1,8 +1,8 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 using O = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000NativeOperation;
 using M = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000OperandMode;
 
@@ -13,7 +13,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 /// backend. Guards run before guest-state changes. R13 is the read/write table;
 /// R14/R15 preserve the source value and destination EA. The block saves them.
 /// </summary>
-internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code, int multiplier = 1, int ratio = 1, int shift = 0,
+internal sealed partial class M68000X64MemoryInstructionEmitter(M68000.X64.CompilationContext code, int multiplier = 1, int ratio = 1, int shift = 0,
     Cpu68000Configuration? configuration = null, bool protectedWrites = false, bool busCallbacks = false, List<int>? busFaults = null)
 {
     private readonly M68000X64ContextEmitter _context = new(code);
@@ -115,7 +115,7 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
         {
             code.Move(address, R.R9, W.Dword);
             if (part != 0) code.BinaryImmediate(A.Add, 2, R.R9, W.Dword);
-            code.Shift(X64Shift.Right, 16, R.R9, W.Dword); code.BinaryImmediate(A.And, 255, R.R9, W.Dword);
+            code.Shift(X64.Shift.Right, 16, R.R9, W.Dword); code.BinaryImmediate(A.And, 255, R.R9, W.Dword);
             code.LoadIndexed(R.R13, R.R9, 3, write ? 2048 : 0, R.R10, W.Qword);
             code.Test(R.R10, R.R10, W.Qword);
             if (!busCallbacks || requireDirect) denied.Add(code.ReserveJump(C.Zero));
@@ -210,7 +210,7 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
     {
         code.Move(R.R15, R.R9, W.Dword);
         if (advance != 0) code.BinaryImmediate(A.Add, advance, R.R9, W.Dword);
-        code.Move(R.R9, R.Rax, W.Dword); code.Shift(X64Shift.Right, 16, R.Rax, W.Dword);
+        code.Move(R.R9, R.Rax, W.Dword); code.Shift(X64.Shift.Right, 16, R.Rax, W.Dword);
         code.BinaryImmediate(A.And, 255, R.Rax, W.Dword);
         code.LoadIndexed(R.R13, R.Rax, 3, mapped ? M68000X64MemoryMap.MappedReadOffset : write ? 2048 : 0, R.R11, W.Qword);
         code.BinaryImmediate(A.And, bytes ? 65535 : 65534, R.R9, W.Dword);
@@ -220,7 +220,7 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
     {
         ReadPart(size == M68000OperandSize.Byte, 0, R.R10, mapped);
         if (size != M68000OperandSize.Long) return;
-        code.Shift(X64Shift.Left, 16, R.R10, W.Dword); ReadPart(false, 2, R.R8, mapped);
+        code.Shift(X64.Shift.Left, 16, R.R10, W.Dword); ReadPart(false, 2, R.R8, mapped);
         code.Binary(A.Or, R.R8, R.R10, W.Dword);
     }
     private List<int> SlowAccesses(bool bytes)
@@ -234,7 +234,7 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
             code.Test(R.Rax, R.Rax, W.Dword); slow.Add(code.ReserveJump(C.NotZero));
             code.PatchJump(even, code.Position);
             // RAX must still be the bank index for protected stores.
-            code.Move(R.R15, R.Rax, W.Dword); code.Shift(X64Shift.Right, 16, R.Rax, W.Dword);
+            code.Move(R.R15, R.Rax, W.Dword); code.Shift(X64.Shift.Right, 16, R.Rax, W.Dword);
             code.BinaryImmediate(A.And, 255, R.Rax, W.Dword);
         }
         return slow;
@@ -261,7 +261,7 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
         if (busCallbacks && !bytes && _configuration.AddressErrors && advance != 0)
         {
             code.Move(R.R15, R.Rax, W.Dword); code.BinaryImmediate(A.Add, advance, R.Rax, W.Dword);
-            code.Shift(X64Shift.Right, 16, R.Rax, W.Dword); code.BinaryImmediate(A.And, 255, R.Rax, W.Dword);
+            code.Shift(X64.Shift.Right, 16, R.Rax, W.Dword); code.BinaryImmediate(A.And, 255, R.Rax, W.Dword);
         }
         StorePart(value, bytes ? W.Byte : W.Word, bytes);
         if (slow is null) return;
@@ -272,7 +272,7 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
     {
         if (size == M68000OperandSize.Long)
         {
-            code.Move(R.R10, R.R8, W.Dword); code.Shift(X64Shift.Right, 16, R.R8, W.Dword);
+            code.Move(R.R10, R.R8, W.Dword); code.Shift(X64.Shift.Right, 16, R.R8, W.Dword);
             if (lowFirst) { WritePart(false, 2, R.R10); WritePart(false, 0, R.R8); }
             else { WritePart(false, 0, R.R8); WritePart(false, 2, R.R10); }
         }
@@ -340,7 +340,7 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
         if (instruction.Operation == O.SetCondition)
         {
             new M68000X64ControlInstructionEmitter(code).EmitCondition(instruction.Condition);
-            code.Move(R.R8, R.R14, W.Dword); code.Unary(X64Unary.Negate, R.R14, W.Byte);
+            code.Move(R.R8, R.R14, W.Dword); code.Unary(X64.Unary.Negate, R.R14, W.Byte);
             Address(instruction.Destination, M68000OperandSize.Byte, instruction.Address, true);
             code.Move(R.R8, R.R15, W.Dword); code.Move(R.R14, R.R10, W.Dword); Write(M68000OperandSize.Byte); return;
         }
@@ -470,13 +470,13 @@ internal sealed partial class M68000X64MemoryInstructionEmitter(X64Emitter code,
         else if (operation == O.Clear) code.MoveImmediate(0, R.R10, W.Dword);
         else if (operation == O.Complement)
         {
-            code.Move(R.R9, R.R10, W.Dword); code.Unary(X64Unary.Complement, R.R10, W.Dword);
+            code.Move(R.R9, R.R10, W.Dword); code.Unary(X64.Unary.Complement, R.R10, W.Dword);
             if (size != M68000OperandSize.Long) code.BinaryImmediate(A.And, size == M68000OperandSize.Byte ? 255 : 65535, R.R10, W.Dword);
         }
         else if (operation == O.Negate)
         {
             code.Move(R.R9, R.R10, W.Dword);
-            code.Unary(X64Unary.Negate, R.R10, M68000X64ContextEmitter.Width(resultSize));
+            code.Unary(X64.Unary.Negate, R.R10, M68000X64ContextEmitter.Width(resultSize));
         }
         else
         {

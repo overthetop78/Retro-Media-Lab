@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Registers;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Buses;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;

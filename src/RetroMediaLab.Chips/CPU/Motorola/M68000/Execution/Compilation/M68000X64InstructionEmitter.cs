@@ -1,7 +1,7 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
 using O = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000NativeOperation;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
@@ -12,7 +12,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 /// must perform fetch/extensions, cycle accounting and exception boundaries.
 /// An unsupported body returns false before writing any bytes.
 /// </summary>
-internal sealed class M68000X64InstructionEmitter(X64Emitter code, int multiplier = 1, int ratio = 1, int shift = 0,
+internal sealed class M68000X64InstructionEmitter(M68000.X64.CompilationContext code, int multiplier = 1, int ratio = 1, int shift = 0,
     Cpu68000Configuration? configuration = null)
 {
     private readonly M68000X64ContextEmitter _context = new(code);
@@ -46,7 +46,7 @@ internal sealed class M68000X64InstructionEmitter(X64Emitter code, int multiplie
         if (operation == O.SetCondition && instruction.Destination.Mode == M68000OperandMode.DataRegister)
         {
             new M68000X64ControlInstructionEmitter(code).EmitCondition(instruction.Condition);
-            code.Move(R.R8, R.R10, W.Dword); code.Unary(X64Unary.Negate, R.R10, W.Byte);
+            code.Move(R.R8, R.R10, W.Dword); code.Unary(X64.Unary.Negate, R.R10, W.Byte);
             _context.StoreRegister(instruction.Destination.Register, R.R10, M68000OperandSize.Byte);
             // ST/SF have their own fixed timing entries; other true register
             // conditions add two clocks in the existing handlers.
@@ -54,7 +54,7 @@ internal sealed class M68000X64InstructionEmitter(X64Emitter code, int multiplie
             {
                 code.MultiplyImmediate(2 * multiplier, R.R8, R.R8, W.Dword);
                 code.MultiplyImmediate(ratio, R.R8, R.R8, W.Qword);
-                if (shift != 0) code.Shift(X64Shift.Right, (byte)shift, R.R8, W.Qword);
+                if (shift != 0) code.Shift(X64.Shift.Right, (byte)shift, R.R8, W.Qword);
                 _context.AddState(M68000StateField.cycles, R.R8);
             }
             return true;
@@ -183,14 +183,14 @@ internal sealed class M68000X64InstructionEmitter(X64Emitter code, int multiplie
         }
         if (operation == O.Complement)
         {
-            Load(destination, size, R.R10); code.Unary(X64Unary.Complement, R.R10, W.Dword); Mask(R.R10, size);
+            Load(destination, size, R.R10); code.Unary(X64.Unary.Complement, R.R10, W.Dword); Mask(R.R10, size);
             _context.StoreRegister(Index(destination), R.R10, size);
             _context.LogicalFlags(R.R10, size, R.R11); return true;
         }
         if (operation == O.Negate)
         {
             Load(destination, size, R.R10);
-            code.Unary(X64Unary.Negate, R.R10, M68000X64ContextEmitter.Width(size));
+            code.Unary(X64.Unary.Negate, R.R10, M68000X64ContextEmitter.Width(size));
             _context.CaptureArithmeticFlags(true);
             _context.StoreRegister(Index(destination), R.R10, size); return true;
         }

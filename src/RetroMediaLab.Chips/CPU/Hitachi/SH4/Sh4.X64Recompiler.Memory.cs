@@ -3,14 +3,14 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 using static Sh4BlockEndType;
 using static Sh4ShilOperation;
-using static X64Register;
-using static X64Width;
+using static X64.Register;
+using static X64.Width;
 
 #if !SH4_DYNAREC_NONE
 internal sealed unsafe partial class Sh4X64BlockCompiler
@@ -60,9 +60,9 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
 
 #if !SH4_STRICT_MODE
         Emitter.Move(CallRegisters[0], Rax, Dword);
-        Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)0xC0000000u), Rax, Dword);
-        int highRegion = Emitter.ReserveShortJump(X64Condition.NoCarry);
-        Emitter.Shift(X64Shift.Right, 12, Rax, Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.Compare, unchecked((int)0xC0000000u), Rax, Dword);
+        int highRegion = Emitter.ReserveShortJump(X64.Condition.NoCarry);
+        Emitter.Shift(X64.Shift.Right, 12, Rax, Dword);
         nuint table = Context.Mmu.AddressLookupTablePointer;
         if ((ulong)table >> 32 != 0)
         {
@@ -72,20 +72,20 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         else
             Emitter.LoadAbsoluteIndexed((uint)table, Rax, 4, Rax, Dword);
         Emitter.Test(Rax, Rax, Dword);
-        int inCache = Emitter.ReserveShortJump(X64Condition.NotZero);
+        int inCache = Emitter.ReserveShortJump(X64.Condition.NotZero);
         Emitter.PatchShortJump(highRegion, Emitter.Position);
 #endif
         Move(CallRegisters[1], write);
         Move(CallRegisters[2], unchecked(block.VirtualAddress + (uint)op.GuestOffset - (op.DelaySlot ? 2u : 0u)));
         GenerateCall(Sh4Mmu.DynarecLookupEntry);
         Emitter.Test(Rax, Rax, Qword);
-        Emitter.JumpRelativeAddress(ExecutableStart, (nuint)Sh4X64Recompiler.HandleExceptionEntry, X64Condition.Sign);
+        Emitter.JumpRelativeAddress(ExecutableStart, (nuint)Sh4X64Recompiler.HandleExceptionEntry, X64.Condition.Sign);
         Emitter.Move(Rax, CallRegisters[0], Dword);
 #if !SH4_STRICT_MODE
         int done = Emitter.ReserveShortJump();
         Emitter.PatchShortJump(inCache, Emitter.Position);
-        Emitter.BinaryImmediate(X64Arithmetic.And, 0xFFF, CallRegisters[0], Dword);
-        Emitter.Binary(X64Arithmetic.Or, Rax, CallRegisters[0], Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, 0xFFF, CallRegisters[0], Dword);
+        Emitter.Binary(X64.Arithmetic.Or, Rax, CallRegisters[0], Dword);
         Emitter.PatchShortJump(done, Emitter.Position);
 #endif
     }
@@ -309,15 +309,15 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
                     if (type == (int)Sh4X64Recompiler.MemoryType.Fast && addressSpace.VirtualMemoryEnabled)
                     {
                         Emitter.Move(CallRegisters[0], R9, Qword);
-                        Emitter.BinaryImmediate(X64Arithmetic.And, 0x1FFF_FFFF, CallRegisters[0], Dword);
+                        Emitter.BinaryImmediate(X64.Arithmetic.And, 0x1FFF_FFFF, CallRegisters[0], Dword);
                         if (OperatingSystem.IsWindows())
                         {
                             const int ramStart = 0x0C00_0000;
                             const int ramEnd = 0x1000_0000;
                             Emitter.Move(CallRegisters[0], Rax, Dword);
-                            Emitter.BinaryImmediate(X64Arithmetic.Subtract, ramStart, Rax, Dword);
-                            Emitter.BinaryImmediate(X64Arithmetic.Compare, ramEnd - ramStart - (1 << size) + 1, Rax, Dword);
-                            int mapped = Emitter.ReserveShortJump(X64Condition.Carry);
+                            Emitter.BinaryImmediate(X64.Arithmetic.Subtract, ramStart, Rax, Dword);
+                            Emitter.BinaryImmediate(X64.Arithmetic.Compare, ramEnd - ramStart - (1 << size) + 1, Rax, Dword);
+                            int mapped = Emitter.ReserveShortJump(X64.Condition.Carry);
                             Emitter.Move(R9, CallRegisters[0], Dword);
                             var fallback = !read && size >= (int)Sh4X64Recompiler.MemorySize.S32
                                 ? Sh4X64Recompiler.MemoryType.StoreQueue
@@ -359,11 +359,11 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
                         if (read || size < (int)Sh4X64Recompiler.MemorySize.S32)
                             continue;
                         Emitter.Move(CallRegisters[0], R9, Dword);
-                        Emitter.Shift(X64Shift.Right, 26, R9, Dword);
-                        Emitter.BinaryImmediate(X64Arithmetic.Compare, 0x38, R9, Dword);
-                        int noStoreQueue = Emitter.ReserveShortJump(X64Condition.NotZero);
+                        Emitter.Shift(X64.Shift.Right, 26, R9, Dword);
+                        Emitter.BinaryImmediate(X64.Arithmetic.Compare, 0x38, R9, Dword);
+                        int noStoreQueue = Emitter.ReserveShortJump(X64.Condition.NotZero);
                         Address(Rax, Context.NativeAddress + Sh4ContextLayout.StoreQueueBuffer);
-                        Emitter.BinaryImmediate(X64Arithmetic.And, 0x3F, CallRegisters[0], Dword);
+                        Emitter.BinaryImmediate(X64.Arithmetic.And, 0x3F, CallRegisters[0], Dword);
                         if (size == (int)Sh4X64Recompiler.MemorySize.S32)
                             Emitter.StoreIndexed(CallRegisters[1], Rax, CallRegisters[0], 0, 0, Dword);
                         else

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
@@ -26,7 +26,7 @@ internal sealed unsafe partial class Sh4X86Compiler : Sh4XbyakBaseCompiler
     }
 
     protected override Sh4SsaRegisterAllocator Allocator => _registers;
-    protected override X64Register MapRegister(Sh4ShilParameter parameter) => _registers.MapRegister(parameter);
+    protected override X64.Register MapRegister(Sh4ShilParameter parameter) => _registers.MapRegister(parameter);
     protected override int MapXRegister(Sh4ShilParameter parameter, int index = 0) => _registers.MapXRegister(parameter, index);
 
     internal partial void Compile(Sh4RuntimeBlockInfo block, bool forceChecks, bool optimise);
@@ -40,13 +40,13 @@ internal sealed unsafe partial class Sh4X86Compiler : Sh4XbyakBaseCompiler
 
     internal partial void FinishCanonicalCall(Sh4ShilOpcode opcode);
 
-    internal void PreloadRegister(Sh4Register guest, X64Register host)
+    internal void PreloadRegister(Sh4Register guest, X64.Register host)
     {
         Debug.WriteLine($"RegPreload reg {(uint)guest} -> {Register32Name(host)}");
         EmitAbsoluteOperand(0x8B, (int)host, guest);
     }
 
-    internal void WriteBackRegister(Sh4Register guest, X64Register host)
+    internal void WriteBackRegister(Sh4Register guest, X64.Register host)
     {
         Debug.WriteLine($"RegWriteback reg {(uint)guest} <- {Register32Name(host)}");
         EmitAbsoluteOperand(0x89, (int)host, guest);
@@ -64,16 +64,16 @@ internal sealed unsafe partial class Sh4X86Compiler : Sh4XbyakBaseCompiler
         EmitAbsoluteOperand(0x11, host, guest, scalarFloat: true);
     }
 
-    private static string Register32Name(X64Register register) => register switch
+    private static string Register32Name(X64.Register register) => register switch
     {
-        X64Register.Rax => "eax",
-        X64Register.Rcx => "ecx",
-        X64Register.Rdx => "edx",
-        X64Register.Rbx => "ebx",
-        X64Register.Rsp => "esp",
-        X64Register.Rbp => "ebp",
-        X64Register.Rsi => "esi",
-        X64Register.Rdi => "edi",
+        X64.Register.Rax => "eax",
+        X64.Register.Rcx => "ecx",
+        X64.Register.Rdx => "edx",
+        X64.Register.Rbx => "ebx",
+        X64.Register.Rsp => "esp",
+        X64.Register.Rbp => "ebp",
+        X64.Register.Rsi => "esi",
+        X64.Register.Rdi => "edi",
         _ => register.ToString().ToLowerInvariant() + "d",
     };
 

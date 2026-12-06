@@ -1,14 +1,14 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using S = RetroMediaLab.Chips.Common.Compilation.X64.X64Shift;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using S = RetroMediaLab.Chips.Common.Dynarec.X64.Shift;
 using O = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000NativeOperation;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 
 /// <summary>Native MULS/MULU, following BlastEm translate_m68k_mul with this core's variable cycles.</summary>
-internal sealed class M68000X64MultiplyInstructionEmitter(X64Emitter code)
+internal sealed class M68000X64MultiplyInstructionEmitter(M68000.X64.CompilationContext code)
 {
     private readonly M68000X64ContextEmitter _context = new(code);
     public static bool IsMultiply(O operation) => operation is O.MultiplySigned or O.MultiplyUnsigned;

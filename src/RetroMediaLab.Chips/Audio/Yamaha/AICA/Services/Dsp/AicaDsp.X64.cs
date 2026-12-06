@@ -1,11 +1,11 @@
 using System.Diagnostics;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 
-using static X64Register;
-using static X64Width;
+using static X64.Register;
+using static X64.Width;
 
 #if !AICA_DSP_DYNAREC_NONE
 internal static unsafe partial class AicaDsp
@@ -19,7 +19,7 @@ internal static unsafe partial class AicaDsp
 
     private sealed class X64DspAssembler(nuint codeBuffer, nuint size)
     {
-        private readonly X64Emitter _emitter = new();
+        private readonly X64.Emitter _emitter = new();
         private DspState* _dsp;
         private static AicaDspData* Data => (AicaDspData*)DataAddress;
 
@@ -41,21 +41,21 @@ internal static unsafe partial class AicaDsp
 
             _emitter.MoveImmediate((long)_dsp->TEMP, Rbx, Qword);
             _emitter.MoveImmediate((long)Data, Rbp, Qword);
-            const X64Register inputs = R8;
-            const X64Register acc = R12;
-            const X64Register b = R9;
-            const X64Register x = R10;
-            const X64Register y = R11;
-            const X64Register yRegister = R13;
-            const X64Register addressRegister = R14;
-            const X64Register mdec = R15;
+            const X64.Register inputs = R8;
+            const X64.Register acc = R12;
+            const X64.Register b = R9;
+            const X64.Register x = R10;
+            const X64.Register y = R11;
+            const X64.Register yRegister = R13;
+            const X64.Register addressRegister = R14;
+            const X64.Register mdec = R15;
             int shiftedSlot = OperatingSystem.IsWindows() ? 32 : 0;
             int inputsSlot = shiftedSlot + sizeof(int);
 
-            Binary(X64Arithmetic.Xor, acc, acc);
+            Binary(X64.Arithmetic.Xor, acc, acc);
             _emitter.StoreImmediate(0, Rbx, DspOperand(&_dsp->FRC_REG), Dword);
-            Binary(X64Arithmetic.Xor, yRegister, yRegister);
-            Binary(X64Arithmetic.Xor, addressRegister, addressRegister);
+            Binary(X64.Arithmetic.Xor, yRegister, yRegister);
+            Binary(X64.Arithmetic.Xor, addressRegister, addressRegister);
             _emitter.Load(Rbx, DspOperand(&_dsp->MDEC_CT), mdec, Dword);
 
             for (int step = 0; step < 128; ++step)
@@ -71,15 +71,15 @@ internal static unsafe partial class AicaDsp
                     else if (op.IRA <= 0x2f)
                     {
                         _emitter.Load(Rbx, DspOperand(_dsp->MIXS, op.IRA - 0x20), inputs, Dword);
-                        Shift(X64Shift.Left, inputs, 4);
+                        Shift(X64.Shift.Left, inputs, 4);
                     }
                     else if (op.IRA <= 0x31)
                     {
                         _emitter.Load(Rbx, DspOperand(Data->EXTS, op.IRA - 0x30), inputs, Dword);
-                        Shift(X64Shift.Left, inputs, 8);
+                        Shift(X64.Shift.Left, inputs, 8);
                     }
                     else
-                        Binary(X64Arithmetic.Xor, inputs, inputs);
+                        Binary(X64.Arithmetic.Xor, inputs, inputs);
                 }
 
                 if (op.IWT)
@@ -96,15 +96,15 @@ internal static unsafe partial class AicaDsp
                     {
                         Move(Rax, mdec);
                         if (op.TRA != 0)
-                            Binary(X64Arithmetic.Add, Rax, op.TRA);
-                        Binary(X64Arithmetic.And, Rax, 0x7f);
+                            Binary(X64.Arithmetic.Add, Rax, op.TRA);
+                        Binary(X64.Arithmetic.And, Rax, 0x7f);
                         _emitter.LoadIndexed(Rbx, Rax, 2, 0, b, Dword);
                     }
                     if (op.NEGB)
-                        _emitter.Unary(X64Unary.Negate, b, Dword);
+                        _emitter.Unary(X64.Unary.Negate, b, Dword);
                 }
 
-                X64Register xAlias = x;
+                X64.Register xAlias = x;
                 if (op.XSEL)
                     xAlias = inputs;
                 else
@@ -115,8 +115,8 @@ internal static unsafe partial class AicaDsp
                     {
                         Move(Rax, mdec);
                         if (op.TRA != 0)
-                            Binary(X64Arithmetic.Add, Rax, op.TRA);
-                        Binary(X64Arithmetic.And, Rax, 0x7f);
+                            Binary(X64.Arithmetic.Add, Rax, op.TRA);
+                        Binary(X64.Arithmetic.And, Rax, 0x7f);
                         _emitter.LoadIndexed(Rbx, Rax, 2, 0, x, Dword);
                     }
                 }
@@ -126,18 +126,18 @@ internal static unsafe partial class AicaDsp
                 else if (op.YSEL == 1)
                 {
                     _emitter.LoadExtend(Rbp, DspDataOperand(Data->COEF, coefficient), y, Word, Dword, signed: true);
-                    Shift(X64Shift.ArithmeticRight, y, 3);
+                    Shift(X64.Shift.ArithmeticRight, y, 3);
                 }
                 else if (op.YSEL == 2)
                 {
                     Move(y, yRegister);
-                    Shift(X64Shift.ArithmeticRight, y, 11);
+                    Shift(X64.Shift.ArithmeticRight, y, 11);
                 }
                 else if (op.YSEL == 3)
                 {
                     Move(y, yRegister);
-                    Shift(X64Shift.ArithmeticRight, y, 4);
-                    Binary(X64Arithmetic.And, y, 0x0fff);
+                    Shift(X64.Shift.ArithmeticRight, y, 4);
+                    Binary(X64.Arithmetic.And, y, 0x0fff);
                 }
 
                 if (op.YRL)
@@ -147,28 +147,28 @@ internal static unsafe partial class AicaDsp
                 {
                     if (op.SHIFT == 0)
                     {
-                        Binary(X64Arithmetic.Compare, acc, 0xff800000);
+                        Binary(X64.Arithmetic.Compare, acc, 0xff800000);
                         Move(Rdx, 0xff800000);
                         Move(Rax, 0x007fffff);
-                        ConditionalMove(X64Condition.GreaterOrEqual, Rdx, acc);
-                        Binary(X64Arithmetic.Compare, Rdx, 0x007fffff);
-                        ConditionalMove(X64Condition.Greater, Rdx, Rax);
+                        ConditionalMove(X64.Condition.GreaterOrEqual, Rdx, acc);
+                        Binary(X64.Arithmetic.Compare, Rdx, 0x007fffff);
+                        ConditionalMove(X64.Condition.Greater, Rdx, Rax);
                     }
                     else if (op.SHIFT == 1)
                     {
                         Move(Rcx, acc);
-                        Shift(X64Shift.Left, Rcx, 1);
-                        Binary(X64Arithmetic.Compare, Rcx, 0xff800000);
+                        Shift(X64.Shift.Left, Rcx, 1);
+                        Binary(X64.Arithmetic.Compare, Rcx, 0xff800000);
                         Move(Rdx, 0xff800000);
                         Move(Rax, 0x007fffff);
-                        ConditionalMove(X64Condition.GreaterOrEqual, Rdx, Rcx);
-                        Binary(X64Arithmetic.Compare, Rdx, 0x007fffff);
-                        ConditionalMove(X64Condition.Greater, Rdx, Rax);
+                        ConditionalMove(X64.Condition.GreaterOrEqual, Rdx, Rcx);
+                        Binary(X64.Arithmetic.Compare, Rdx, 0x007fffff);
+                        ConditionalMove(X64.Condition.Greater, Rdx, Rax);
                     }
                     else if (op.SHIFT == 2)
                     {
                         Move(Rdx, acc);
-                        Shift(X64Shift.Left, Rdx, 1);
+                        Shift(X64.Shift.Left, Rdx, 1);
                     }
                     else if (op.SHIFT == 3)
                         Move(Rdx, acc);
@@ -177,17 +177,17 @@ internal static unsafe partial class AicaDsp
                 _emitter.MoveExtend(xAlias, xAlias, Dword, Qword, signed: true);
                 _emitter.MoveExtend(y, Rax, Dword, Qword, signed: true);
                 _emitter.MultiplySigned(xAlias, Rax, Qword);
-                Shift(X64Shift.ArithmeticRight, Rax, 12, Qword);
+                Shift(X64.Shift.ArithmeticRight, Rax, 12, Qword);
                 Move(acc, Rax);
                 if (!op.ZERO)
-                    Binary(X64Arithmetic.Add, acc, b);
+                    Binary(X64.Arithmetic.Add, acc, b);
 
                 if (op.TWT)
                 {
                     Move(Rcx, mdec);
                     if (op.TWA != 0)
-                        Binary(X64Arithmetic.Add, Rcx, op.TWA);
-                    Binary(X64Arithmetic.And, Rcx, 0x7f);
+                        Binary(X64.Arithmetic.Add, Rcx, op.TWA);
+                    Binary(X64.Arithmetic.And, Rcx, 0x7f);
                     _emitter.StoreIndexed(Rdx, Rbx, Rcx, 2, 0, Dword);
                 }
 
@@ -195,9 +195,9 @@ internal static unsafe partial class AicaDsp
                 {
                     Move(Rcx, Rdx);
                     if (op.SHIFT == 3)
-                        Binary(X64Arithmetic.And, Rcx, 0xfff);
+                        Binary(X64.Arithmetic.And, Rcx, 0xfff);
                     else
-                        Shift(X64Shift.ArithmeticRight, Rcx, 11);
+                        Shift(X64.Shift.ArithmeticRight, Rcx, 11);
                     _emitter.Store(Rcx, Rbx, DspOperand(&_dsp->FRC_REG), Dword);
                 }
 
@@ -211,7 +211,7 @@ internal static unsafe partial class AicaDsp
                             _emitter.Store(inputs, Rsp, inputsSlot, Dword);
                     }
 
-                    const X64Register address = y;
+                    const X64.Register address = y;
                     if (op.MRD)
                     {
                         CalculateAddress(address, op, addressRegister, mdec);
@@ -219,7 +219,7 @@ internal static unsafe partial class AicaDsp
                         if (op.NOFL)
                         {
                             _emitter.LoadExtendIndexed(Rcx, address, 1, 0, Rax, Word, Dword, signed: true);
-                            Shift(X64Shift.Left, Rax, 8);
+                            Shift(X64.Shift.Left, Rax, 8);
                         }
                         else
                         {
@@ -234,7 +234,7 @@ internal static unsafe partial class AicaDsp
                         if (op.NOFL)
                         {
                             Move(Rax, Rdx);
-                            Shift(X64Shift.ArithmeticRight, Rax, 8);
+                            Shift(X64.Shift.ArithmeticRight, Rax, 8);
                         }
                         else
                         {
@@ -260,25 +260,25 @@ internal static unsafe partial class AicaDsp
                     if (op.SHIFT == 3)
                     {
                         Move(addressRegister, Rdx);
-                        Shift(X64Shift.ArithmeticRight, addressRegister, 12);
+                        Shift(X64.Shift.ArithmeticRight, addressRegister, 12);
                     }
                     else
                     {
                         Move(addressRegister, inputs);
-                        Shift(X64Shift.ArithmeticRight, addressRegister, 16);
+                        Shift(X64.Shift.ArithmeticRight, addressRegister, 16);
                     }
                 }
 
                 if (op.EWT)
                 {
-                    Shift(X64Shift.ArithmeticRight, Rdx, 8);
+                    Shift(X64.Shift.ArithmeticRight, Rdx, 8);
                     _emitter.Store(Rdx, Rbp, DspDataOperand(Data->EFREG, op.EWA), Dword);
                 }
             }
 
             Move(Rax, unchecked(_dsp->RBL + 1));
-            Binary(X64Arithmetic.Subtract, mdec, 1);
-            ConditionalMove(X64Condition.Zero, mdec, Rax);
+            Binary(X64.Arithmetic.Subtract, mdec, 1);
+            ConditionalMove(X64.Condition.Zero, mdec, Rax);
             _emitter.Store(mdec, Rbx, DspOperand(&_dsp->MDEC_CT), Dword);
 
             if (OperatingSystem.IsWindows())
@@ -302,106 +302,106 @@ internal static unsafe partial class AicaDsp
         private static int DspDataOperand(void* data, int index = 0, uint elementSize = 4) =>
             checked((int)((byte*)data - (byte*)Data + index * (long)elementSize));
 
-        private void CalculateAddress(X64Register address, Instruction op, X64Register addressRegister, X64Register mdec)
+        private void CalculateAddress(X64.Register address, Instruction op, X64.Register addressRegister, X64.Register mdec)
         {
             _emitter.Load(Rbp, DspDataOperand(Data->MADRS, op.MASA), address, Dword);
             if (op.ADREB)
             {
                 Move(Rcx, addressRegister);
-                Binary(X64Arithmetic.And, Rcx, 0x0fff);
-                Binary(X64Arithmetic.Add, address, Rcx);
+                Binary(X64.Arithmetic.And, Rcx, 0x0fff);
+                Binary(X64.Arithmetic.Add, address, Rcx);
             }
             if (op.NXADR)
-                Binary(X64Arithmetic.Add, address, 1);
+                Binary(X64.Arithmetic.Add, address, 1);
             if (!op.TABLE)
             {
-                Binary(X64Arithmetic.Add, address, mdec);
-                Binary(X64Arithmetic.And, address, _dsp->RBL);
+                Binary(X64.Arithmetic.Add, address, mdec);
+                Binary(X64.Arithmetic.And, address, _dsp->RBL);
             }
             else
-                Binary(X64Arithmetic.And, address, 0xffff);
+                Binary(X64.Arithmetic.And, address, 0xffff);
 
-            Shift(X64Shift.Left, address, 1);
-            Binary(X64Arithmetic.Add, address, _dsp->RBP);
-            Binary(X64Arithmetic.And, address, AicaInterface.RamMask);
+            Shift(X64.Shift.Left, address, 1);
+            Binary(X64.Arithmetic.Add, address, _dsp->RBP);
+            Binary(X64.Arithmetic.And, address, AicaInterface.RamMask);
         }
 
         // EAX input/output; ECX and EDX are scratch, all DSP registers remain live.
         private void EmitPack()
         {
             Move(Rdx, Rax);
-            Shift(X64Shift.Left, Rax, 1);
-            Binary(X64Arithmetic.Xor, Rax, Rdx);
-            Binary(X64Arithmetic.And, Rax, 0xffffff);
+            Shift(X64.Shift.Left, Rax, 1);
+            Binary(X64.Arithmetic.Xor, Rax, Rdx);
+            Binary(X64.Arithmetic.And, Rax, 0xffffff);
             _emitter.Append([0x0f, 0xbd, 0xc8]); // bsr ecx,eax; ZF identifies zero input.
             Move(Rax, 11);
-            ConditionalMove(X64Condition.Zero, Rcx, Rax);
+            ConditionalMove(X64.Condition.Zero, Rcx, Rax);
             Move(Rax, 23);
-            Binary(X64Arithmetic.Subtract, Rax, Rcx);
+            Binary(X64.Arithmetic.Subtract, Rax, Rcx);
             Move(Rcx, Rax);
             Move(Rax, 12);
-            Binary(X64Arithmetic.Compare, Rcx, 12);
-            ConditionalMove(X64Condition.Above, Rcx, Rax);
+            Binary(X64.Arithmetic.Compare, Rcx, 12);
+            ConditionalMove(X64.Condition.Above, Rcx, Rax);
             _emitter.Push(Rcx); // Preserve the exponent while CL holds min(exponent,11).
             Move(Rax, 11);
-            Binary(X64Arithmetic.Compare, Rcx, 11);
-            ConditionalMove(X64Condition.Above, Rcx, Rax);
+            Binary(X64.Arithmetic.Compare, Rcx, 11);
+            ConditionalMove(X64.Condition.Above, Rcx, Rax);
             Move(Rax, Rdx);
-            _emitter.ShiftByCl(X64Shift.Left, Rax, Dword);
-            Shift(X64Shift.ArithmeticRight, Rax, 11);
-            Binary(X64Arithmetic.And, Rax, 0x7ff);
-            Shift(X64Shift.Right, Rdx, 23);
-            Binary(X64Arithmetic.And, Rdx, 1);
-            Shift(X64Shift.Left, Rdx, 15);
-            Binary(X64Arithmetic.Or, Rax, Rdx);
+            _emitter.ShiftByCl(X64.Shift.Left, Rax, Dword);
+            Shift(X64.Shift.ArithmeticRight, Rax, 11);
+            Binary(X64.Arithmetic.And, Rax, 0x7ff);
+            Shift(X64.Shift.Right, Rdx, 23);
+            Binary(X64.Arithmetic.And, Rdx, 1);
+            Shift(X64.Shift.Left, Rdx, 15);
+            Binary(X64.Arithmetic.Or, Rax, Rdx);
             _emitter.Pop(Rcx);
-            Shift(X64Shift.Left, Rcx, 11);
-            Binary(X64Arithmetic.Or, Rax, Rcx);
+            Shift(X64.Shift.Left, Rcx, 11);
+            Binary(X64.Arithmetic.Or, Rax, Rcx);
         }
 
         private void EmitUnpack()
         {
             Move(Rdx, Rax);
-            Shift(X64Shift.Right, Rdx, 15);
-            Binary(X64Arithmetic.And, Rdx, 1);
+            Shift(X64.Shift.Right, Rdx, 15);
+            Binary(X64.Arithmetic.And, Rdx, 1);
             Move(Rcx, Rax);
-            Shift(X64Shift.Right, Rcx, 11);
-            Binary(X64Arithmetic.And, Rcx, 15);
-            Binary(X64Arithmetic.And, Rax, 0x7ff);
-            Shift(X64Shift.Left, Rax, 11);
-            Shift(X64Shift.Left, Rdx, 22);
-            Binary(X64Arithmetic.Or, Rax, Rdx);
-            Shift(X64Shift.Left, Rdx, 1);
-            Binary(X64Arithmetic.Or, Rax, Rdx);
+            Shift(X64.Shift.Right, Rcx, 11);
+            Binary(X64.Arithmetic.And, Rcx, 15);
+            Binary(X64.Arithmetic.And, Rax, 0x7ff);
+            Shift(X64.Shift.Left, Rax, 11);
+            Shift(X64.Shift.Left, Rdx, 22);
+            Binary(X64.Arithmetic.Or, Rax, Rdx);
+            Shift(X64.Shift.Left, Rdx, 1);
+            Binary(X64.Arithmetic.Or, Rax, Rdx);
             Move(Rdx, 0u);
-            Binary(X64Arithmetic.Compare, Rcx, 11);
-            _emitter.SetCondition(X64Condition.BelowOrEqual, Rdx);
-            Shift(X64Shift.Left, Rdx, 22);
-            Binary(X64Arithmetic.Xor, Rax, Rdx);
+            Binary(X64.Arithmetic.Compare, Rcx, 11);
+            _emitter.SetCondition(X64.Condition.BelowOrEqual, Rdx);
+            Shift(X64.Shift.Left, Rdx, 22);
+            Binary(X64.Arithmetic.Xor, Rax, Rdx);
             Move(Rdx, 11);
-            Binary(X64Arithmetic.Compare, Rcx, 11);
-            ConditionalMove(X64Condition.Above, Rcx, Rdx);
-            Shift(X64Shift.Left, Rax, 8);
-            Shift(X64Shift.ArithmeticRight, Rax, 8);
-            _emitter.ShiftByCl(X64Shift.ArithmeticRight, Rax, Dword);
+            Binary(X64.Arithmetic.Compare, Rcx, 11);
+            ConditionalMove(X64.Condition.Above, Rcx, Rdx);
+            Shift(X64.Shift.Left, Rax, 8);
+            Shift(X64.Shift.ArithmeticRight, Rax, 8);
+            _emitter.ShiftByCl(X64.Shift.ArithmeticRight, Rax, Dword);
         }
 
-        private void Move(X64Register destination, X64Register source) =>
+        private void Move(X64.Register destination, X64.Register source) =>
             _emitter.Move(source, destination, Dword);
 
-        private void Move(X64Register destination, uint immediate) =>
+        private void Move(X64.Register destination, uint immediate) =>
             _emitter.MoveImmediate(immediate, destination, Dword);
 
-        private void Binary(X64Arithmetic operation, X64Register destination, X64Register source) =>
+        private void Binary(X64.Arithmetic operation, X64.Register destination, X64.Register source) =>
             _emitter.Binary(operation, source, destination, Dword);
 
-        private void Binary(X64Arithmetic operation, X64Register destination, uint immediate) =>
+        private void Binary(X64.Arithmetic operation, X64.Register destination, uint immediate) =>
             _emitter.BinaryImmediate(operation, unchecked((int)immediate), destination, Dword);
 
-        private void Shift(X64Shift operation, X64Register register, byte count, X64Width width = Dword) =>
+        private void Shift(X64.Shift operation, X64.Register register, byte count, X64.Width width = Dword) =>
             _emitter.Shift(operation, count, register, width);
 
-        private void ConditionalMove(X64Condition condition, X64Register destination, X64Register source)
+        private void ConditionalMove(X64.Condition condition, X64.Register destination, X64.Register source)
         {
             int rex = 0x40 | (((int)destination & 8) >> 1) | (((int)source & 8) >> 3);
             if (rex != 0x40)
@@ -414,7 +414,7 @@ internal static unsafe partial class AicaDsp
         {
             byte[] bytes = _emitter.ToArray();
             if ((nuint)bytes.Length > size)
-                throw new X64EmitterException($"DSP code requires {bytes.Length} bytes, cache capacity is {size} bytes.");
+                throw new X64.EmitterException($"DSP code requires {bytes.Length} bytes, cache capacity is {size} bytes.");
             bytes.AsSpan().CopyTo(new Span<byte>((void*)codeBuffer, bytes.Length));
         }
     }
@@ -428,7 +428,7 @@ internal static unsafe partial class AicaDsp
             var assembler = new X64DspAssembler(_x64CodeBuffer, X64CodeBufferSize);
             assembler.Compile((DspState*)StateAddress);
         }
-        catch (X64EmitterException exception)
+        catch (X64.EmitterException exception)
         {
             Trace.TraceError($"Xbyak error: {exception.Message}");
             throw new InvalidOperationException($"DSP recompilation error: {exception.Message}");

@@ -1,8 +1,8 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 using System.Numerics;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
 using O = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000NativeOperation;
 using M = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation.M68000OperandMode;
 
@@ -127,13 +127,13 @@ internal sealed partial class M68000X64MemoryInstructionEmitter
             if (load)
             {
                 Read(M68000OperandSize.Byte);
-                code.Shift(X64Shift.Left, 8, R.R14, W.Dword); code.Binary(A.Or, R.R10, R.R14, W.Dword);
+                code.Shift(X64.Shift.Left, 8, R.R14, W.Dword); code.Binary(A.Or, R.R10, R.R14, W.Dword);
             }
             else
             {
                 code.Move(R.R14, R.R10, W.Dword);
                 int shift = (bytes - 1 - part) * 8;
-                if (shift != 0) code.Shift(X64Shift.Right, (byte)shift, R.R10, W.Dword);
+                if (shift != 0) code.Shift(X64.Shift.Right, (byte)shift, R.R10, W.Dword);
                 Write(M68000OperandSize.Byte);
             }
             if (part + 1 < bytes) code.BinaryImmediate(A.Add, 2, R.R15, W.Dword);

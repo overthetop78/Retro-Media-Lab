@@ -3,14 +3,14 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 using static Sh4BlockEndType;
 using static Sh4ShilOperation;
-using static X64Register;
-using static X64Width;
+using static X64.Register;
+using static X64.Width;
 
 #if !SH4_DYNAREC_NONE
 internal sealed unsafe partial class Sh4X64BlockCompiler
@@ -19,32 +19,32 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
     private void EmitRecentInstructionTranslation(int lookupFpcb)
     {
         Emitter.Test(Rdx, Rdx, Dword);
-        int differentRegion = Emitter.ReserveShortJump(X64Condition.NotZero);
+        int differentRegion = Emitter.ReserveShortJump(X64.Condition.NotZero);
         Address(R10, Context.Mmu.RecentTranslationPointer);
         Emitter.Load(R10, 0, R11, Qword);
         Emitter.Test(R11, R11, Qword);
-        int noRecentEntry = Emitter.ReserveShortJump(X64Condition.Zero);
+        int noRecentEntry = Emitter.ReserveShortJump(X64.Condition.Zero);
 
         Emitter.Move(Rax, R8, Dword);
-        Emitter.BinaryLoad(X64Arithmetic.And, R10, Sh4Mmu.RecentMaskOffset, R8, Dword);
-        Emitter.BinaryLoad(X64Arithmetic.Compare, R10, Sh4Mmu.RecentAddressOffset, R8, Dword);
-        int differentPage = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Emitter.BinaryLoad(X64.Arithmetic.And, R10, Sh4Mmu.RecentMaskOffset, R8, Dword);
+        Emitter.BinaryLoad(X64.Arithmetic.Compare, R10, Sh4Mmu.RecentAddressOffset, R8, Dword);
+        int differentPage = Emitter.ReserveShortJump(X64.Condition.NotZero);
         Emitter.Load(R11, sizeof(uint), Rdx, Dword);
         Emitter.TestImmediate(0x100, Rdx, Dword);
-        int invalidEntry = Emitter.ReserveShortJump(X64Condition.Zero);
+        int invalidEntry = Emitter.ReserveShortJump(X64.Condition.Zero);
         Emitter.TestImmediate(0x40, Rdx, Dword);
-        int supervisorPage = Emitter.ReserveShortJump(X64Condition.Zero);
+        int supervisorPage = Emitter.ReserveShortJump(X64.Condition.Zero);
         Emitter.TestImmediate(2, Rdx, Dword);
-        int shared = Emitter.ReserveShortJump(X64Condition.NotZero);
+        int shared = Emitter.ReserveShortJump(X64.Condition.NotZero);
         Address(R9, Context.Mmu.PageTableEntryHighPointer);
         Emitter.Load(R9, 0, R9, Byte);
-        Emitter.BinaryLoad(X64Arithmetic.Compare, R11, 0, R9, Byte);
-        int differentAsid = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Emitter.BinaryLoad(X64.Arithmetic.Compare, R11, 0, R9, Byte);
+        int differentAsid = Emitter.ReserveShortJump(X64.Condition.NotZero);
 
         Emitter.PatchShortJump(shared, Emitter.Position);
-        Emitter.BinaryImmediate(X64Arithmetic.And, 0x1ffffc00, Rdx, Dword);
-        Emitter.Binary(X64Arithmetic.Xor, R8, Rax, Dword);
-        Emitter.Binary(X64Arithmetic.Or, Rdx, Rax, Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, 0x1ffffc00, Rdx, Dword);
+        Emitter.Binary(X64.Arithmetic.Xor, R8, Rax, Dword);
+        Emitter.Binary(X64.Arithmetic.Or, Rdx, Rax, Dword);
         Jump(ExecutableStart + (uint)lookupFpcb);
 
         Emitter.PatchShortJump(differentRegion, Emitter.Position);
@@ -94,32 +94,32 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         int runLoop = Emitter.Position;
         Emitter.Load(R15, (int)Sh4ContextLayout.CpuRunning, Rdx, Dword);
         Emitter.Test(Rdx, Rdx, Dword);
-        int endRunLoop = Emitter.ReserveJump(X64Condition.Zero);
+        int endRunLoop = Emitter.ReserveJump(X64.Condition.Zero);
 
         int sliceLoop = Emitter.Position;
         Address(Rdx, Context.Mmu.EnabledAddress);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, Rdx, 0, Byte);
-        int translate = Emitter.ReserveJump(X64Condition.NotZero);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Compare, 0, Rdx, 0, Byte);
+        int translate = Emitter.ReserveJump(X64.Condition.NotZero);
 
         Emitter.Load(R15, (int)Sh4ContextLayout.Pc, Rax, Dword);
 #if !SH4_STRICT_MODE
         int lookupFpcb = Emitter.Position;
 #endif
-        Emitter.Shift(X64Shift.Right, 1, Rax, Dword);
-        Emitter.BinaryImmediate(X64Arithmetic.And, Sh4ContextLayout.FpcbMask, Rax, Dword);
+        Emitter.Shift(X64.Shift.Right, 1, Rax, Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, Sh4ContextLayout.FpcbMask, Rax, Dword);
         Address(Rdx, Context.RecompilerControlBlock);
         Emitter.LoadIndexed(Rdx, Rax, 3, 0, Rax, Qword);
 
         int dispatch = Emitter.Position;
         Emitter.CallRegister(Rax);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, R15, (int)Sh4ContextLayout.CycleCounter, Dword);
-        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)sliceLoop, X64Condition.Greater);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Add, Sh4Scheduler.TimeSlice, R15, (int)Sh4ContextLayout.CycleCounter, Dword);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, Sh4Scheduler.TimeSlice, R15, (int)Sh4ContextLayout.SchedulerNext, Dword);
-        int schedulerDue = Emitter.ReserveJump(X64Condition.Less);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Compare, 0, R15, (int)Sh4ContextLayout.InterruptPending, Dword);
-        int interruptPending = Emitter.ReserveJump(X64Condition.NotZero);
-        Emitter.BinaryMemoryImmediate(X64Arithmetic.Subtract, Sh4Scheduler.TimeSlice, R15, (int)Sh4ContextLayout.SchedulerNext, Dword);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Compare, 0, R15, (int)Sh4ContextLayout.CycleCounter, Dword);
+        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)sliceLoop, X64.Condition.Greater);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Add, Sh4Scheduler.TimeSlice, R15, (int)Sh4ContextLayout.CycleCounter, Dword);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Compare, Sh4Scheduler.TimeSlice, R15, (int)Sh4ContextLayout.SchedulerNext, Dword);
+        int schedulerDue = Emitter.ReserveJump(X64.Condition.Less);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Compare, 0, R15, (int)Sh4ContextLayout.InterruptPending, Dword);
+        int interruptPending = Emitter.ReserveJump(X64.Condition.NotZero);
+        Emitter.BinaryMemoryImmediate(X64.Arithmetic.Subtract, Sh4Scheduler.TimeSlice, R15, (int)Sh4ContextLayout.SchedulerNext, Dword);
         Jump(ExecutableStart + (uint)runLoop);
 
         Emitter.PatchJump(schedulerDue, Emitter.Position);
@@ -131,12 +131,12 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
 #if !SH4_STRICT_MODE
         Emitter.Load(R15, (int)Sh4ContextLayout.Pc, Rax, Dword);
         Emitter.Move(Rax, Rdx, Dword);
-        Emitter.BinaryImmediate(X64Arithmetic.And, unchecked((int)0xe0000001u), Rdx, Dword);
-        Emitter.BinaryImmediate(X64Arithmetic.Compare, unchecked((int)0x80000000u), Rdx, Dword);
-        int translatedRegion = Emitter.ReserveShortJump(X64Condition.NotZero);
+        Emitter.BinaryImmediate(X64.Arithmetic.And, unchecked((int)0xe0000001u), Rdx, Dword);
+        Emitter.BinaryImmediate(X64.Arithmetic.Compare, unchecked((int)0x80000000u), Rdx, Dword);
+        int translatedRegion = Emitter.ReserveShortJump(X64.Condition.NotZero);
         Emitter.Load(R15, (int)Sh4ContextLayout.SrStatus, R9, Dword);
         Emitter.TestImmediate(0x40000000, R9, Dword);
-        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)lookupFpcb, X64Condition.NotZero);
+        Emitter.JumpRelativeAddress(ExecutableStart, ExecutableStart + (uint)lookupFpcb, X64.Condition.NotZero);
         Emitter.PatchShortJump(translatedRegion, Emitter.Position);
         EmitRecentInstructionTranslation(lookupFpcb);
         Emitter.Move(Rax, CallRegisters[0], Dword);
@@ -185,7 +185,7 @@ internal sealed unsafe partial class Sh4X64BlockCompiler
         Sh4X64Recompiler.HandleExceptionEntry = (delegate* unmanaged<void>)exceptionEntry;
         CodeBuffer.Advance((uint)Emitter.Position);
 
-        void Push(X64Register register)
+        void Push(X64.Register register)
         {
             Emitter.Push(register);
             unwind.PushRegister((uint)Emitter.Position, (int)register);

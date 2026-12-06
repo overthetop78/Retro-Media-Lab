@@ -1,14 +1,14 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
-using S = RetroMediaLab.Chips.Common.Compilation.X64.X64Shift;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
+using S = RetroMediaLab.Chips.Common.Dynarec.X64.Shift;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 
 /// <summary>SR/CCR translation using the existing core's split flag representation.</summary>
-internal sealed class M68000X64StatusInstructionEmitter(X64Emitter code)
+internal sealed class M68000X64StatusInstructionEmitter(M68000.X64.CompilationContext code)
 {
     private readonly M68000X64ContextEmitter _context = new(code);
     // Result in R10, scratch R8/R9. MOVE from SR is unprivileged on 68000.

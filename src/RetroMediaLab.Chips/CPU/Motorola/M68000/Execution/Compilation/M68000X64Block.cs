@@ -1,10 +1,10 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 using System.Buffers;
 using System.Buffers.Binary;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.Compilation;
 
@@ -22,7 +22,7 @@ internal sealed class M68000X64Block : IDisposable
     private readonly uint _logicalBase;
     private MemoryHandle _pin;
     private bool _pinned, _disposed;
-    private X64CodeBuffer? _code;
+    private X64.CodeBuffer? _code;
     private int _linkedEntryOffset;
     public uint StartAddress { get; }
     public uint EndAddress { get; private set; }
@@ -65,7 +65,7 @@ internal sealed class M68000X64Block : IDisposable
         try
         {
             block._pin = window.Pin(); block._pinned = true;
-            var code = new X64Emitter { CacheExecutionState = keepHostState, CachePrefetch = keepHostState && configuration.Prefetch,
+            var code = new M68000.X64.CompilationContext { CacheExecutionState = keepHostState, CachePrefetch = keepHostState && configuration.Prefetch,
                 CacheGuestRegisters = cacheGuestRegisters, ReadOnlyDataBase = (long)block._pin.Pointer,
                 ObserveInstructionFetches = observeInstructionFetches };
             var context = new M68000X64ContextEmitter(code);
@@ -135,7 +135,7 @@ internal sealed class M68000X64Block : IDisposable
                     if (configuration.Prefetch) fetchOffset = block.Offset(unchecked(address + 2));
                 }
                 catch (WindowBoundary) { break; }
-                var body = new X64Emitter { CacheExecutionState = code.CacheExecutionState, CachePrefetch = code.CachePrefetch,
+                var body = new M68000.X64.CompilationContext { CacheExecutionState = code.CacheExecutionState, CachePrefetch = code.CachePrefetch,
                     CacheGuestRegisters = cacheGuestRegisters, ReadOnlyDataBase = code.ReadOnlyDataBase,
                     ObserveInstructionFetches = observeInstructionFetches };
                 bool systemBody = M68000X64SystemInstructionEmitter.HasBody(instruction);
@@ -304,10 +304,10 @@ internal sealed class M68000X64Block : IDisposable
                 }
                 code.TestImmediate(1, R.R8, W.Dword); noLink.Add(code.ReserveJump(C.NotZero));
                 code.BinaryImmediate(A.Compare, 0xffffff, R.R8, W.Dword); noLink.Add(code.ReserveJump(C.Above));
-                code.Move(R.R8, R.R9, W.Dword); code.Shift(X64Shift.Right, 12, R.R9, W.Dword);
+                code.Move(R.R8, R.R9, W.Dword); code.Shift(X64.Shift.Right, 12, R.R9, W.Dword);
                 code.LoadIndexed(linkRoot, R.R9, 3, 0, R.R10, W.Qword);
                 code.Test(R.R10, R.R10, W.Qword); noLink.Add(code.ReserveJump(C.Zero));
-                code.BinaryImmediate(A.And, 4095, R.R8, W.Dword); code.Shift(X64Shift.Right, 1, R.R8, W.Dword);
+                code.BinaryImmediate(A.And, 4095, R.R8, W.Dword); code.Shift(X64.Shift.Right, 1, R.R8, W.Dword);
                 code.LoadIndexed(R.R10, R.R8, 3, 0, R.R11, W.Qword);
                 code.Test(R.R11, R.R11, W.Qword); noLink.Add(code.ReserveJump(C.Zero));
                 // Every target in this table belongs to the same core and has
@@ -370,7 +370,7 @@ internal sealed class M68000X64Block : IDisposable
                 if (directMemory) { code.Pop(R.R15); code.Pop(R.R14); code.Pop(R.R13); }
                 code.Pop(R.R12);
             }
-            block._code = X64CodeBuffer.Create(code.ToArray());
+            block._code = X64.CodeBuffer.Create(code.ToArray());
             published = true; return block;
         }
         finally { if (!published) block.Dispose(); }

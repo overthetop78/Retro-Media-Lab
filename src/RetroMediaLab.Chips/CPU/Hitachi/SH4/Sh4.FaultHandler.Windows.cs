@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -16,7 +16,7 @@ internal static unsafe class Sh4WindowsFaultHandler
 
     private static nint _vectoredHandler;
     private static delegate* unmanaged[Stdcall]<ExceptionPointers*, int> _previousExceptionHandler;
-    private static X64CodeBuffer? _embeddedFaultEntry;
+    private static X64.CodeBuffer? _embeddedFaultEntry;
 
     internal static nint InstallForEmbeddedMachine()
     {
@@ -27,7 +27,7 @@ internal static unsafe class Sh4WindowsFaultHandler
             throw new PlatformNotSupportedException();
         Sh4CodeBuffer buffer = Sh4RecompilerDriver.Current.CodeBuffer;
         nuint start = buffer.ToExecutable(buffer.WritableBase);
-        X64CodeBuffer entry = X64CodeBuffer.Create(BuildEmbeddedFaultEntry(start, start + Sh4CodeBuffer.FullSize));
+        X64.CodeBuffer entry = X64.CodeBuffer.Create(BuildEmbeddedFaultEntry(start, start + Sh4CodeBuffer.FullSize));
         bool installed = false;
         try
         {
@@ -63,26 +63,26 @@ internal static unsafe class Sh4WindowsFaultHandler
 
     private static byte[] BuildEmbeddedFaultEntry(nuint start, nuint end)
     {
-        const X64Register exception = X64Register.Rcx;
-        const X64Register faultAddress = X64Register.Rax;
-        const X64Register bound = X64Register.Rdx;
-        const X64Width pointer = X64Width.Qword;
+        const X64.Register exception = X64.Register.Rcx;
+        const X64.Register faultAddress = X64.Register.Rax;
+        const X64.Register bound = X64.Register.Rdx;
+        const X64.Width pointer = X64.Width.Qword;
         int instructionAddressOffset = (int)Marshal.OffsetOf<ExceptionRecord>(nameof(ExceptionRecord.ExceptionAddress));
-        var emitter = new X64Emitter();
+        var emitter = new X64.Emitter();
         emitter.Load(exception, 0, faultAddress, pointer);
         emitter.Load(faultAddress, instructionAddressOffset, faultAddress, pointer);
         emitter.MoveImmediate(unchecked((long)start), bound, pointer);
-        emitter.Binary(X64Arithmetic.Compare, bound, faultAddress, pointer);
-        int belowStart = emitter.ReserveShortJump(X64Condition.Carry);
+        emitter.Binary(X64.Arithmetic.Compare, bound, faultAddress, pointer);
+        int belowStart = emitter.ReserveShortJump(X64.Condition.Carry);
         emitter.MoveImmediate(unchecked((long)end), bound, pointer);
-        emitter.Binary(X64Arithmetic.Compare, bound, faultAddress, pointer);
-        int afterEnd = emitter.ReserveShortJump(X64Condition.NoCarry);
+        emitter.Binary(X64.Arithmetic.Compare, bound, faultAddress, pointer);
+        int afterEnd = emitter.ReserveShortJump(X64.Condition.NoCarry);
         var callback = (delegate* unmanaged[Stdcall]<ExceptionPointers*, int>)&HandleEmbeddedFault;
         emitter.MoveImmediate((long)(nint)callback, faultAddress, pointer);
         emitter.JumpRegister(faultAddress);
         emitter.PatchShortJump(belowStart, emitter.Position);
         emitter.PatchShortJump(afterEnd, emitter.Position);
-        emitter.MoveImmediate(ContinueSearch, faultAddress, X64Width.Dword);
+        emitter.MoveImmediate(ContinueSearch, faultAddress, X64.Width.Dword);
         emitter.Return();
         return emitter.ToArray();
     }

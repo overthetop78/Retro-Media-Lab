@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -21,7 +21,7 @@ public sealed partial class Scsp
             public int SignedInput, ShifterOutput, TempValue, Exponent;
         }
 
-        private X64CodeBuffer? _native64;
+        private X64.CodeBuffer? _native64;
         private X86CodeBuffer? _native86;
         internal bool UseDynarec { get; set; }
 
@@ -47,7 +47,7 @@ public sealed partial class Scsp
                 throw new PlatformNotSupportedException("The SCSP DSP native backend requires Windows x86 or x64.");
             Architecture architecture=RuntimeInformation.ProcessArchitecture;
             if(architecture==Architecture.X64)
-                _native64 ??= X64CodeBuffer.Create(new X64Compiler().Compile(_decodedProgram),
+                _native64 ??= X64.CodeBuffer.Create(new X64Compiler().Compile(_decodedProgram),
                     X64Compiler.UnwindInfo);
             else if(architecture==Architecture.X86)
                 _native86 ??= X86CodeBuffer.Create(new X86Compiler().Compile(_decodedProgram));

@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using static RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using static RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
+using RetroMediaLab.Chips.Common.Dynarec;
+using static RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using static RetroMediaLab.Chips.Common.Dynarec.X64.Width;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -13,15 +13,15 @@ public sealed partial class Scsp
         private sealed class X86Compiler : NativeCompiler
         {
             protected override bool SkipUnusedCalculations => false;
-            protected override X64Register PointerRegister => Rdi;
-            protected override X64Width PointerWidth => Dword;
+            protected override X64.Register PointerRegister => Rdi;
+            protected override X64.Width PointerWidth => Dword;
             protected override void Begin()
             {
                 _a.Push(Rbx);_a.Push(Rdi);_a.Push(Rsi);_a.Push(Rbp);
                 _a.Load(Rsp,20,Rbx,Dword); // cdecl context after four four-byte pushes.
                 LoadMemory("Shifted",Rsi);LoadMemory("Inputs",Rbp);
             }
-            protected override bool StateRegister(string name,out X64Register register)
+            protected override bool StateRegister(string name,out X64.Register register)
             {
                 if(name=="Shifted"){register=Rsi;return true;}
                 if(name=="Inputs"){register=Rbp;return true;}
@@ -34,7 +34,7 @@ public sealed partial class Scsp
             }
             protected override void Multiply()
             {
-                _a.Unary(X64Unary.MultiplySigned,Rcx,Dword); // signed EDX:EAX = EAX * ECX
+                _a.Unary(X64.Unary.MultiplySigned,Rcx,Dword); // signed EDX:EAX = EAX * ECX
                 _a.Append([0x0F,0xAC,0xD0,12]); // shrd eax,edx,12: low 32 bits of signed product >> 12.
             }
         }

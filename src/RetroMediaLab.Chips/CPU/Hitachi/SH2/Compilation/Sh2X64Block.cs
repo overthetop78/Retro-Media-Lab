@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
+using RetroMediaLab.Chips.Common.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2.Compilation;
 
@@ -9,7 +9,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2.Compilation;
 /// from the CPU host; no payload calls a managed opcode handler.</remarks>
 internal sealed partial class Sh2X64Block : IDisposable
 {
-    private readonly X64CodeBuffer _buffer;
+    private readonly X64.CodeBuffer _buffer;
     internal byte[] Code { get; }
     internal bool RequiresMemory { get; }
     internal bool ExecutesInstructions { get; }
@@ -22,7 +22,7 @@ internal sealed partial class Sh2X64Block : IDisposable
         Code = code; RequiresMemory = memory; ExecutesInstructions = execution; LinkedEntryFetchWait = linkedEntryFetchWait; TimingInstrumented = timing;
         // UNWIND_INFO v1: 16-byte prologue, SUB RSP,48 at +7, PUSH RDI/RSI/RBX at +3/+2/+1.
         // The table belongs to the executable allocation and is removed before it is freed.
-        _buffer = X64CodeBuffer.Create(code, [1, 16, 4, 0, 7, 0x52, 3, 0x70, 2, 0x60, 1, 0x30]);
+        _buffer = X64.CodeBuffer.Create(code, [1, 16, 4, 0, 7, 0x52, 3, 0x70, 2, 0x60, 1, 0x30]);
     }
 
     internal static Sh2X64Block? TryCompile(ReadOnlySpan<ushort> instructions, bool timing = false, bool cachedReads = false, int[]? contextOffsets = null, bool mappedReads = false)

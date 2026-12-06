@@ -1,14 +1,14 @@
-using RetroMediaLab.Chips.Common.Compilation.X64;
-using R = RetroMediaLab.Chips.Common.Compilation.X64.X64Register;
-using W = RetroMediaLab.Chips.Common.Compilation.X64.X64Width;
-using A = RetroMediaLab.Chips.Common.Compilation.X64.X64Arithmetic;
-using C = RetroMediaLab.Chips.Common.Compilation.X64.X64Condition;
-using S = RetroMediaLab.Chips.Common.Compilation.X64.X64Shift;
+using RetroMediaLab.Chips.Common.Dynarec;
+using R = RetroMediaLab.Chips.Common.Dynarec.X64.Register;
+using W = RetroMediaLab.Chips.Common.Dynarec.X64.Width;
+using A = RetroMediaLab.Chips.Common.Dynarec.X64.Arithmetic;
+using C = RetroMediaLab.Chips.Common.Dynarec.X64.Condition;
+using S = RetroMediaLab.Chips.Common.Dynarec.X64.Shift;
 using F = RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation.Z80X64Field;
 
 namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Instruction.Compilation;
 
-internal sealed partial class Z80X64InstructionEmitter(X64Emitter code, Z80X64Layout layout,
+internal sealed partial class Z80X64InstructionEmitter(X64.Emitter code, Z80X64Layout layout,
     Z80NativeInstruction instruction, int[] extraCycles, ulong ratio, int cycleShift, List<int> faults)
 {
     private readonly Z80X64ContextEmitter _context = new(code, layout);

@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Registers;
 using RetroMediaLab.Chips.Common.Memory;
 
 using System.Buffers.Binary;

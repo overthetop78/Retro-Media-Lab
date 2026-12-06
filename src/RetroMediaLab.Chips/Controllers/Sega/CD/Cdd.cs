@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Registers;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 using RetroMediaLab.Chips.Common.Memory;
 
