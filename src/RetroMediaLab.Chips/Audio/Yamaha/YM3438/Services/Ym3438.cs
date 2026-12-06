@@ -4,7 +4,7 @@ namespace RetroMediaLab.Chips.Audio.Yamaha.YM3438;
 public sealed partial class Ym3438
 {
     private readonly int[] _channelVolumes = [100, 100, 100, 100, 100, 100];
-    private static ReadOnlySpan<int> OutputChannelOrder => [1, 5, 3, 0, 4, 2];
+    private static readonly int[] OutputChannelOrder = [1, 5, 3, 0, 4, 2];
     public Span<int> ChannelVolumes => _channelVolumes;
     public const uint Ym2612Mode = 1, ReadMode = 2;
     private uint chip_type = ReadMode;
@@ -24,11 +24,16 @@ public sealed partial class Ym3438
     }
     public void Clock(Span<short> stereo)
     {
-        if (stereo.Length < 2) throw new ArgumentException("Two output channels are required.", nameof(stereo));
+        if (stereo.Length < 2)
+            throw new ArgumentException("Two output channels are required.", nameof(stereo));
         int channel = OutputChannelOrder[(int)_state.cycles / 4];
         OPN2_Clock(_state, stereo);
-        stereo[0] = (short)(stereo[0] * _channelVolumes[channel] / 100);
-        stereo[1] = (short)(stereo[1] * _channelVolumes[channel] / 100);
+        int volume = _channelVolumes[channel];
+        if (volume != 100)
+        {
+            stereo[0] = (short)(stereo[0] * volume / 100);
+            stereo[1] = (short)(stereo[1] * volume / 100);
+        }
     }
     public void Write(uint port, byte data) => OPN2_Write(_state, port, data);
     public byte Read(uint port) => OPN2_Read(_state, port);

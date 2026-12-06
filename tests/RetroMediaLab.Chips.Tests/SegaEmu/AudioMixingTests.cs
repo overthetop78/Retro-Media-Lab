@@ -385,4 +385,26 @@ public sealed class AudioMixingTests
         }
         Assert.Throws<ArgumentException>(() => chip.Clock(new short[1]));
     }
+
+    [Fact]
+    public void Ym3438ChannelVolumesPreserveRoutingAndHardwareState()
+    {
+        var raw = ProgrammedYm3438(2, 7);
+        var mixed = ProgrammedYm3438(2, 7);
+        int[] volumes = [0, 50, 100, 150, 200, 75];
+        volumes.CopyTo(mixed.ChannelVolumes);
+        int[] order = [1, 5, 3, 0, 4, 2];
+        short[] original = new short[2], actual = new short[2];
+        for (int i = 0; i < 1536; i++)
+        {
+            raw.Clock(original); mixed.Clock(actual);
+            int volume = volumes[order[(i % 24) / 4]];
+            Assert.Equal((short)(original[0] * volume / 100), actual[0]);
+            Assert.Equal((short)(original[1] * volume / 100), actual[1]);
+        }
+        byte[] expectedState = new byte[RetroMediaLab.Chips.Audio.Yamaha.YM3438.Ym3438.ContextSize];
+        byte[] actualState = new byte[expectedState.Length];
+        raw.SaveContext(expectedState); mixed.SaveContext(actualState);
+        Assert.Equal(expectedState, actualState);
+    }
 }
