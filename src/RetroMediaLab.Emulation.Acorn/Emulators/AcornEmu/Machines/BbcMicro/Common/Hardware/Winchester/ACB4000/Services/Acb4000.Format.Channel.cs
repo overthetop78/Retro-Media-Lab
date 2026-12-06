@@ -1,8 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatChannelConstants;
 using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
 using L = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
-using M = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000MfmConstants;
 using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
 using R = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000PhysicalParameterConstants;
 
@@ -17,7 +15,6 @@ public sealed partial class Acb4000FormatChannel
     private Acb4000FormatChannelPhase phase;
     private int slots;
     private int slot;
-    private int cellsLeft;
     private uint firstAddress;
     private byte defectCount;
     private bool publishedGate;
@@ -31,13 +28,13 @@ public sealed partial class Acb4000FormatChannel
         WriteGateChanged?.Invoke(gate);
     }
 
-    public bool WriteGate => nativeGate;
+    public bool WriteGate => phase is not (Acb4000FormatChannelPhase.Idle or Acb4000FormatChannelPhase.Complete) && output.WriteGate;
     public bool WaitingForIndex => phase == Acb4000FormatChannelPhase.WaitForIndex;
     public bool Complete => phase == Acb4000FormatChannelPhase.Complete;
 
     /// <summary>Prend une copie de la carte de slots établie par le contrôleur ; les entrées restent empruntées.</summary>
     public void BeginTrack(ReadOnlySpan<byte> physicalMap, uint firstLogicalAddress, int blockSize,
-        bool sequential, byte fill, byte precedingDefects = 0, ReadOnlySpan<byte> physicalParameters = default)
+        byte fill, byte precedingDefects = 0, ReadOnlySpan<byte> physicalParameters = default)
     {
         Validate(physicalMap, firstLogicalAddress, blockSize, precedingDefects);
         if (!physicalParameters.IsEmpty)
@@ -55,31 +52,21 @@ public sealed partial class Acb4000FormatChannel
         slots = physicalMap.Length;
         firstAddress = firstLogicalAddress;
         defectCount = precedingDefects;
-        slot = cellsLeft = 0;
+        slot = 0;
         phase = Acb4000FormatChannelPhase.WaitForIndex;
         BeginNativeTrack(fill);
         PublishWriteGate();
     }
 
-    /// <summary>Le bit retourné est valable seulement lorsque WriteGate est actif après cet appel.</summary>
-    /// <remarks>INDEX ne termine l'écriture qu'au remplissage final, comme l'état 16 du séquenceur.</remarks>
-    public bool ClockCell(bool index) => ClockNativeCell(index);
-
     public void Reset()
     {
         phase = Acb4000FormatChannelPhase.Idle;
-        slots = slot = cellsLeft = 0;
+        slots = slot = 0;
         parameterFlagCount = 0;
         firstAddress = defectCount = 0;
         ResetNativeOutput();
         PublishWriteGate();
     }
-
-
-
-
-
-
 
     private static void Validate(ReadOnlySpan<byte> physicalMap, uint firstAddress, int blockSize, byte precedingDefects)
     {

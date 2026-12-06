@@ -4,6 +4,7 @@ public sealed partial class Acb4000
 {
     private readonly Aic010 _aic;
     private readonly Aic250 _aic250;
+    private readonly Acb4000WriteWiring _writeWiring;
     private readonly Aic300 _sequencerBuffer;
     private Aic010Ecc _eccRegisters => _aic.Ecc;
     internal Aic010 Aic => _aic;

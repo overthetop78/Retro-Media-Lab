@@ -3,33 +3,27 @@ using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
 using L = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatConstants;
 using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
-using E = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250WriteEncoderConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 public sealed partial class Acb4000FormatChannel
 {
     private readonly Aic010 aic;
-    private readonly Action clockReferenceCell;
-    private readonly Aic250WriteEncoder encoder;
-    private bool nativeGate;
-    private bool nativeStarted;
+    private readonly Acb4000WriteWiring output;
     private bool nativeData;
-    private byte nativePair;
 
-    internal Acb4000FormatChannel(Aic010 aic, Aic250 aic250, Action clockReferenceCell)
+    internal Acb4000FormatChannel(Aic010 aic, Acb4000WriteWiring output)
     {
         this.aic = aic;
-        this.clockReferenceCell = clockReferenceCell;
-        encoder = aic250.WriteEncoder;
+        this.output = output;
+        output.WriteGateChanged += _ => PublishWriteGate();
     }
 
     private void ResetNativeOutput()
     {
-        var wasWriting = nativeGate;
-        nativeGate = nativeStarted = nativeData = false;
-        nativePair = 0;
-        if (wasWriting) PublishWriteGate();
+        nativeData = false;
+        output.Reset();
+        PublishWriteGate();
     }
 
     private void BeginNativeTrack(byte fill)
@@ -63,10 +57,11 @@ public sealed partial class Acb4000FormatChannel
         aic.Sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + F.AddressByteCount), flags);
     }
 
-    private bool ClockNativeCell(bool index)
+    /// <summary>La cellule retournee reste soumise a WG ; INDEX peut fermer WG entre CLOCK et DATA.</summary>
+    public bool ClockCell(bool index)
     {
         if (Complete || phase == Acb4000FormatChannelPhase.Idle) return false;
-        clockReferenceCell();
+        var clockBit = output.BeginCell(out var data);
         var sequencer = aic.Sequencer;
         sequencer.SetIndex(index);
         if (phase == Acb4000FormatChannelPhase.WaitForIndex && sequencer.State == C.GapState)
@@ -76,26 +71,12 @@ public sealed partial class Acb4000FormatChannel
             sequencer.WriteBranch(C.PostDataState);
             phase = Acb4000FormatChannelPhase.Gap;
         }
-        if (cellsLeft != 0)
+        if (!clockBit)
         {
-            cellsLeft = 0;
-            // An immediate INDEX branch can close WG between the two MFM cells.
-            if (nativeGate && !sequencer.WriteGate)
-            {
-                nativeGate = false;
-                PublishWriteGate();
-            }
-            return (nativePair & 1) != 0;
+            output.CloseInactiveGate();
+            return data;
         }
-        sequencer.ClockBit(false);
-        nativePair = encoder.ClockBit(sequencer.NrzOutput, aic.WriteAddressMarkOutput);
-        var gate = sequencer.WriteGate;
-        if (nativeGate != gate)
-        {
-            nativeGate = gate;
-            PublishWriteGate();
-        }
-        nativeStarted |= nativeGate;
+        var cell = output.ClockBit(out var started, out _);
         if (nativeData && sequencer.State != C.DataState)
         {
             nativeData = false;
@@ -103,13 +84,13 @@ public sealed partial class Acb4000FormatChannel
             else ProgramNativeId();
         }
         if (sequencer.State == C.DataState) nativeData = true;
-        if (nativeStarted && sequencer.Stopped)
+        if (started && sequencer.Stopped)
         {
+            output.EndOutput();
             phase = Acb4000FormatChannelPhase.Complete;
             return false;
         }
-        if (nativeStarted) phase = Acb4000FormatChannelPhase.Gap;
-        cellsLeft = 1;
-        return (nativePair & (1 << E.ClockCellShift)) != 0;
+        if (started) phase = Acb4000FormatChannelPhase.Gap;
+        return cell;
     }
 }

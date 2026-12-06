@@ -1,5 +1,3 @@
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;

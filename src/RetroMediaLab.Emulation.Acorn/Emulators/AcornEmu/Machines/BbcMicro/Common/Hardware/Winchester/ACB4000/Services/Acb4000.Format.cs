@@ -98,7 +98,7 @@ public sealed partial class Acb4000
         var firstTrack = FormatCylinder == 0 && FormatHead == 0;
         if (firstTrack) Acb4000PhysicalParameters.Write(physicalParameters, _formatParameters);
         _formatChannel.BeginTrack(_formatMap.AsSpan(0, _formatRequest.Geometry.SectorsPerTrack), _address, BlockSize,
-            _formatRequest.Geometry.Interleave == F.SequentialInterleave, _formatRequest.Fill,
+            _formatRequest.Fill,
             checked((byte)_formatPrecedingDefects), firstTrack ? physicalParameters : default);
         _formatTrackPending = false;
         // Firmware 14A9-14AC waits for INDEX without the bounded search loop at 15BF.

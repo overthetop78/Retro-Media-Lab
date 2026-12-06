@@ -101,8 +101,9 @@ public sealed partial class Acb4000 : IAcb4000
         _aic250 = new Aic250();
         _readChannel = new(_aic, _aic250, ClockReferenceCell);
         _parameterChannel = new(_aic, _aic250, ClockReferenceCell);
-        _writeChannel = new(_aic, _aic250, ClockReferenceCell);
-        _formatChannel = new(_aic, _aic250, ClockReferenceCell);
+        _writeWiring = new(_aic, _aic250, ClockReferenceCell);
+        _writeChannel = new(_aic, _writeWiring);
+        _formatChannel = new(_aic, _writeWiring);
         InitializeMemory();
         _bus = new Acb4000Bus(ticksPerSecond);
         _bus.OutputsChanged += () => _hostInterfaceChanged = true;

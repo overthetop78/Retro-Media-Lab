@@ -1,11 +1,6 @@
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FormatChannelConstants;
-using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
-using M = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000MfmConstants;
-using P = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ParameterConstants;
 using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
 using W = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000WriteSequencerConstants;
-using Encoding = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250WriteEncoderConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
@@ -15,13 +10,8 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 public sealed class Acb4000WriteChannel
 {
     private Acb4000WriteChannelPhase phase;
-    private int cellsLeft;
     private readonly Aic010 aic;
-    private readonly Action clockReferenceCell;
-    private readonly Aic250WriteEncoder encoder;
-    private bool nativeGate;
-    private bool nativeStarted;
-    private byte nativePair;
+    private readonly Acb4000WriteWiring output;
     private bool publishedGate;
     public event Action<bool>? WriteGateChanged;
 
@@ -33,28 +23,20 @@ public sealed class Acb4000WriteChannel
         WriteGateChanged?.Invoke(gate);
     }
 
-    internal Acb4000WriteChannel(Aic010 aic, Aic250 aic250, Action clockReferenceCell)
+    internal Acb4000WriteChannel(Aic010 aic, Acb4000WriteWiring output)
     {
         this.aic = aic;
-        this.clockReferenceCell = clockReferenceCell;
-        encoder = aic250.WriteEncoder;
+        this.output = output;
+        output.WriteGateChanged += _ => PublishWriteGate();
     }
 
-    public bool WriteGate => nativeGate;
+    public bool WriteGate => phase is not (Acb4000WriteChannelPhase.Idle or Acb4000WriteChannelPhase.Complete) && output.WriteGate;
     public bool Complete => phase == Acb4000WriteChannelPhase.Complete;
-
-    /// <summary>Copie les données ; un refus ne modifie pas une émission déjà en cours.</summary>
-
-
-    /// <summary>La cellule retournée est valable si WriteGate reste actif après cet appel.</summary>
-    public bool ClockCell() => ClockNativeCell();
 
     public void Reset()
     {
         phase = Acb4000WriteChannelPhase.Idle;
-        cellsLeft = 0;
-        nativeGate = nativeStarted = false;
-        nativePair = 0;
+        output.Reset();
         PublishWriteGate();
     }
 
@@ -65,33 +47,21 @@ public sealed class Acb4000WriteChannel
         aic.Sequencer.Start(W.StartState);
     }
 
-    private bool ClockNativeCell()
+    /// <summary>La cellule retournee est valable si WriteGate reste actif apres cet appel.</summary>
+    public bool ClockCell()
     {
         if (Complete || phase == Acb4000WriteChannelPhase.Idle) return false;
-        clockReferenceCell();
-        if (cellsLeft != 0)
-        {
-            cellsLeft = 0;
-            return (nativePair & 1) != 0;
-        }
+        if (!output.BeginCell(out var data)) return data;
+        var cell = output.ClockBit(out var started, out var gate);
         var sequencer = aic.Sequencer;
-        sequencer.ClockBit(false);
-        nativePair = encoder.ClockBit(sequencer.NrzOutput, aic.WriteAddressMarkOutput);
-        var gate = sequencer.WriteGate;
-        if (nativeGate != gate)
+        if (started && !gate)
         {
-            nativeGate = gate;
-            PublishWriteGate();
-        }
-        nativeStarted |= nativeGate;
-        if (nativeStarted && !nativeGate)
-        {
+            output.EndOutput();
             phase = Acb4000WriteChannelPhase.Complete;
             sequencer.Start(S.StopState);
             return false;
         }
-        cellsLeft = 1;
-        return (nativePair & (1 << Encoding.ClockCellShift)) != 0;
+        return cell;
     }
 
 }

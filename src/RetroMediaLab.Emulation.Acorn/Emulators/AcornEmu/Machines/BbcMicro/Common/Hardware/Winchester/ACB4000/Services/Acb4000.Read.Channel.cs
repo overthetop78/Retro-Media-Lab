@@ -1,7 +1,6 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000MfmConstants;
 using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000FieldConstants;
 using A = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
 using R = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
@@ -18,7 +17,6 @@ public sealed class Acb4000ReadChannel
     private readonly Aic250ReadSynchronizer synchronizer;
     private readonly byte[] buffer = new byte[Acb4000ErrorCheckConstants.MaximumRecordLength];
     private ushort shift;
-    private int seenCells;
     private int fieldCells;
     private int count;
     private int expectedLength;
@@ -71,7 +69,7 @@ public sealed class Acb4000ReadChannel
     {
         StopRead();
         shift = 0;
-        seenCells = fieldCells = count = expectedLength = completedLength = 0;
+        fieldCells = count = expectedLength = completedLength = 0;
         active = previousData = clocksValid = false;
         FieldClockValid = false;
         FieldSequence = 0;
@@ -131,12 +129,10 @@ public sealed class Acb4000ReadChannel
     public Acb4000FieldKind Feed(bool cell)
     {
         if (nativeEnabled && !active && aic.Sequencer.Stopped) BeginIdRead();
-        var physicalSynchronization = false;
         clockReferenceCell();
-        physicalSynchronization = synchronizer.ClockCell(cell, nativeEnabled && aic.Sequencer.ReadGate);
+        var physicalSynchronization = synchronizer.ClockCell(cell, nativeEnabled && aic.Sequencer.ReadGate);
         cell = readPipeline.ClockCell(cell);
         shift = (ushort)((shift << 1) | (cell ? 1 : 0));
-        if (seenCells < Aic250MfmConstants.CellsPerByte) seenCells++;
         var synchronization = false;
         var syncByte = F.SyncByte;
         if (nativeEnabled)

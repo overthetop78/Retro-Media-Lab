@@ -29,8 +29,10 @@ public sealed class ScsiHostAdapterAcb4000WiringTests
         Assert.Same(chip.ReadSynchronizer, Field(parameterReader, "synchronizer"));
         Assert.Same(chip.ReadPipeline, Field(reader, "readPipeline"));
         Assert.Same(chip.ReadPipeline, Field(parameterReader, "readPipeline"));
-        Assert.Same(chip.WriteEncoder, Field(Field(board, "_writeChannel"), "encoder"));
-        Assert.Same(chip.WriteEncoder, Field(Field(board, "_formatChannel"), "encoder"));
+        var output = Field(board, "_writeWiring");
+        Assert.Same(output, Field(Field(board, "_writeChannel"), "output"));
+        Assert.Same(output, Field(Field(board, "_formatChannel"), "output"));
+        Assert.Same(chip.WriteEncoder, Field(output, "encoder"));
     }
 
     [Fact]
