@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Constants;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Constants;
 using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 using S = RetroMediaLab.Emulation.Constants.EmulationMechanicalSoundConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Dictionaries;

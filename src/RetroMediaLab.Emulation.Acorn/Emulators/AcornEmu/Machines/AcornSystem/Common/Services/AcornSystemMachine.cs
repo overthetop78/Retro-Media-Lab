@@ -1,9 +1,9 @@
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using RetroMediaLab.Chips.CPU.Common.Enums;
 using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemTape.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemClock.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemCpuClock.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemTape.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemClock.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemCpuClock.Services;
 using RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;

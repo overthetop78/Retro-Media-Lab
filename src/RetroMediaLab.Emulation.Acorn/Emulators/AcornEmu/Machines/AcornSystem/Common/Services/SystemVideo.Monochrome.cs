@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemClock.Interfaces;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemClock.Interfaces;
 using System.Runtime.InteropServices;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Constants.SystemVideoConstants;
 

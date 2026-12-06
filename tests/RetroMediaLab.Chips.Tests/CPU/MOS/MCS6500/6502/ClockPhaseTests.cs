@@ -1,6 +1,4 @@
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemClock.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemCpuClock.Services;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip65C12.Services;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip65C102.Services;
@@ -181,64 +179,6 @@ public sealed class ClockPhaseTests
     {
         Assert.Throws<NotSupportedException>(() => new Cpu65C12(new Bus(), 2_000_000).SetPhaseZeroInput(false));
         Assert.Throws<NotSupportedException>(() => new Cpu65C102(new Bus(), 4_000_000).SetPhaseZeroInput(false));
-    }
-
-    [Fact]
-    public void PhysicalClockAndWaitReadyCircuitSuspendAWriteAndReleaseTheExternalBus()
-    {
-        var (cpu, bus) = Start(0xa9, 0x5a, 0x8d, 0, 0x20, 0x4c, 5, 2);
-        var source = new SystemClockGenerator();
-        var control = new SystemCpuClockControl(2_000_000);
-        long independentEdges = 0;
-        try
-        {
-            bus.OnPreparation = control.SetCpuRead;
-            control.ReadyChanged = high => { bus.BuffersEnabled = high; cpu.SetReady(high); };
-            cpu.SetReady(control.Ready); bus.BuffersEnabled = control.BusBuffersEnabled;
-            control.CpuClockChanged = cpu.SetPhaseZeroInput;
-            cpu.SetPhaseZeroInput(control.CpuClockHigh);
-            source.Clock2MHzChanged = control.SetSelectedClock;
-            control.SetSelectedClock(source.Clock2MHz);
-            source.Clock1MHzChanged = _ => independentEdges++;
-            source.AdvanceClocks(60); // LDA and STA address prepared; write still pending.
-            Assert.True(bus.Writing);
-            Assert.Equal(0x2000, bus.Address);
-            var beforeWrite = bus.Transfers.Count;
-            var beforeCycles = cpu.Cycles;
-            var beforeIndependent = independentEdges;
-            control.SetMemoryReady(false);
-            source.AdvanceClocks(240);
-            Assert.True(cpu.PhaseTwoHigh);
-            Assert.Equal(beforeWrite, bus.Transfers.Count);
-            Assert.Equal(beforeCycles, cpu.Cycles);
-            Assert.True(independentEdges > beforeIndependent);
-            control.SetMemoryReady(true);
-            source.AdvanceClocks(12);
-            Assert.Equal(beforeWrite + 1, bus.Transfers.Count);
-            Assert.Equal(0x5a, bus.Memory[0x2000]);
-            source.AdvanceClocks(240);
-            Assert.Single(bus.Transfers, t => t.Write && t.Address == 0x2000);
-
-            beforeCycles = cpu.Cycles;
-            var beforeGrant = bus.Transfers.Count;
-            var pc = cpu.PC;
-            control.SetBusRequest(false);
-            source.AdvanceClocks(240);
-            Assert.False(control.Ready); Assert.False(bus.BuffersEnabled);
-            Assert.Equal(beforeGrant, bus.Transfers.Count);
-            Assert.Equal(pc, cpu.PC);
-            Assert.Equal(beforeCycles + 20, cpu.Cycles);
-            control.SetBusRequest(true);
-            source.AdvanceClocks(24);
-            Assert.True(bus.BuffersEnabled);
-            Assert.True(bus.Transfers.Count > beforeGrant);
-        }
-        finally
-        {
-            source.Clock2MHzChanged = null; source.Clock1MHzChanged = null;
-            control.CpuClockChanged = null; control.ReadyChanged = null;
-            bus.OnPreparation = null;
-        }
     }
 
     private static void Period(Cpu6502 cpu)

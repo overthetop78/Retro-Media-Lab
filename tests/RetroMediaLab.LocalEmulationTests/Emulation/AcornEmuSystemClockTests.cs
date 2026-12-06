@@ -1,6 +1,6 @@
 using System.Reflection;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemClock.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemCpuClock.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemClock.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemCpuClock.Services;
 using Fdc8271 = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services.Intel8271;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;

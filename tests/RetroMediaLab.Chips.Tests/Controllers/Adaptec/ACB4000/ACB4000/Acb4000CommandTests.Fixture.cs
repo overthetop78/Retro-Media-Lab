@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.CompilerServices;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Interfaces;
+using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Services;
 
@@ -31,7 +31,7 @@ public sealed partial class Acb4000CommandTests
         return target;
     }
 
-    private static Acb4000 CreateTarget(Func<int, IScsiStorage?> drives, int ticksPerSecond)
+    private static Acb4000 CreateTarget(Func<int, IAcb4000Storage?> drives, int ticksPerSecond)
     {
         var clock = new DiskClock();
         Acb4000? target = null;
@@ -162,7 +162,7 @@ public sealed partial class Acb4000CommandTests
         Assert.Fail("Target did not request a byte.");
     }
 
-    private sealed class Disk(ushort blockSize = 256) : IScsiStorage
+    private sealed class Disk(ushort blockSize = 256) : IAcb4000Storage
     {
         private byte[]? _parameters;
         internal byte[] Bytes { get; private set; } = Enumerable.Range(0, 2 * 2 * TrackSectors(blockSize) * blockSize)

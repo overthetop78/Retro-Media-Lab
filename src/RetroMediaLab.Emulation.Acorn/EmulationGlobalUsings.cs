@@ -56,3 +56,8 @@ global using ConfigurationDocument = RetroMediaLab.Emulation.Contracts.Emulation
 
 global using EmulatorCreationContext = RetroMediaLab.Emulation.Contracts.EmulatorCreationContext<RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Contracts.MachineConfiguration>;
 global using RetroMediaLab.Emulation.Acorn.Common.Machines.AcornElectron.Dictionaries;
+
+global using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants;
+global using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
+global using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Enums;
+global using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Services;

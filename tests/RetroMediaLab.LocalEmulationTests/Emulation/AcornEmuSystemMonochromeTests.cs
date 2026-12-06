@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.Acorn.SystemClock.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemClock.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services;
 using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services;
 using System.Reflection;
 using RetroMediaLab.Emulation.Enums;

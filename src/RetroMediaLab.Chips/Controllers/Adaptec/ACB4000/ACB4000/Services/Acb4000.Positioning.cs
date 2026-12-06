@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Interfaces;
+using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Interfaces;
 using C = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000Constants;
 using M = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000PositioningConstants;
 
@@ -13,7 +13,7 @@ public sealed partial class Acb4000
     private readonly bool[] _driveMoving = new bool[C.DriveCount];
     private readonly int[] _driveCylinder = new int[C.DriveCount];
     private long _positioningOffset;
-    private IScsiStorage? _positioningDrive;
+    private IAcb4000Storage? _positioningDrive;
     private Acb4000PositioningPurpose _positioningPurpose;
     private bool _positioningExpired;
 

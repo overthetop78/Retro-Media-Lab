@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
@@ -117,7 +118,7 @@ public sealed partial class AcornEmuWinchesterStorageTests
     {
         long time = 0;
         long wake = long.MaxValue;
-        var bus = new RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services.Winchester(true, () => time)
+        var bus = new RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services.Winchester(true, () => time)
         {
             NextClockEventChanged = next => wake = next ?? long.MaxValue
         };

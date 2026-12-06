@@ -1,5 +1,5 @@
 using System.IO;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Interfaces;
+using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Interfaces;
 using C = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000Constants;
@@ -15,7 +15,7 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Services;
 /// de diagnostic suivent la convention numérique explicitée dans la fiche du composant.</remarks>
 public sealed partial class Acb4000 : IAcb4000
 {
-    private readonly Func<int, IScsiStorage?> _drives;
+    private readonly Func<int, IAcb4000Storage?> _drives;
     private readonly Acb4000Positioning[] _positioners;
     private readonly Acb4000Bus _bus;
     private readonly Acb4000ReadChannel _readChannel;
@@ -25,7 +25,7 @@ public sealed partial class Acb4000 : IAcb4000
     private readonly Acb4000SearchBudget _searchBudget = new();
     private readonly Acb4000SearchDeadline _searchDeadline;
     private readonly IAcb4000RegisterBus? _registerBus;
-    private IScsiStorage? _writeDrive;
+    private IAcb4000Storage? _writeDrive;
     private readonly byte[] _formatMap = new byte[F.SmallBlockInterleavedSectors];
     private readonly byte[] _command = new byte[C.LongCdbLength];
     private readonly byte[] _buffer = new byte[C.BufferSize];
@@ -33,12 +33,12 @@ public sealed partial class Acb4000 : IAcb4000
     private readonly uint[] _senseAddress = new uint[C.AddressableUnitCount];
     private readonly bool[] _senseAddressValid = new bool[C.AddressableUnitCount];
     private readonly int[] _blockSizes = [C.DefaultBlockSize, C.DefaultBlockSize];
-    private readonly IScsiStorage?[] _parameterStorage = new IScsiStorage?[C.DriveCount];
+    private readonly IAcb4000Storage?[] _parameterStorage = new IAcb4000Storage?[C.DriveCount];
     private readonly bool[] _parametersLoaded = new bool[C.DriveCount];
     private readonly bool[] _hasFormat = new bool[C.DriveCount];
     private readonly bool[] _modeSelected = new bool[C.DriveCount];
     private readonly bool[] _sequentialLayout = new bool[C.DriveCount];
-    private readonly IScsiStorage?[] _invalidFormatStorage = new IScsiStorage?[C.DriveCount];
+    private readonly IAcb4000Storage?[] _invalidFormatStorage = new IAcb4000Storage?[C.DriveCount];
     private readonly Acb4000DriveParameters[] _activeParameters = new Acb4000DriveParameters[C.DriveCount];
     private readonly Acb4000DriveParameters[] _modeParameters = new Acb4000DriveParameters[C.DriveCount];
     private Acb4000Stage _stage;
@@ -81,9 +81,9 @@ public sealed partial class Acb4000 : IAcb4000
         UpdateDriveGates();
     }
     private int BlockSize => _blockSizes[Unit];
-    private IScsiStorage? Drive => Unit < C.DriveCount ? _drives(Unit) : null;
+    private IAcb4000Storage? Drive => Unit < C.DriveCount ? _drives(Unit) : null;
 
-    public Acb4000(Func<int, IScsiStorage?> drives, int ticksPerSecond,
+    public Acb4000(Func<int, IAcb4000Storage?> drives, int ticksPerSecond,
         int sequencerTStatesPerSecond = T.RevisionBSequencerClock, IAcb4000RegisterBus? registerBus = null)
     {
         ArgumentNullException.ThrowIfNull(drives);

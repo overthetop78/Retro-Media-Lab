@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Interfaces;
+using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
 using C = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000Constants;
 using S = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000SearchDataConstants;
@@ -12,7 +12,7 @@ public sealed partial class Acb4000
     private bool _searchingData;
     private bool _receivingSearchPattern;
     private bool _searchInverted;
-    private IScsiStorage? _searchDataDrive;
+    private IAcb4000Storage? _searchDataDrive;
 
     private void BeginSearchData()
     {

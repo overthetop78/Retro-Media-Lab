@@ -25,7 +25,7 @@ Le raccordement peut désormais transmettre au SN74LS165 les cinq broches C–G 
 
 ## Clarification et circuit numérique — 9 novembre, après échange utilisateur
 
-La demande de mesure électrique évoquée plus haut ne bloque plus le travail : la valeur nominale non publiée n'est pas nécessaire pour poursuivre. Le circuit utilise explicitement NL 20 ns typiques et les plafonds ROM 450/120/100 ns ; ces valeurs ne deviennent pas des mesures réelles de la carte. Le trajet latch/ROM/sérialiseur est maintenant réalisé dans `RetroMediaLab.Chips/Controllers/Acorn/Vdu80CharacterGenerator/`. Sept contrôles du trajet et 56 contrôles du groupe réussissent. Les conditions, limites et mesures figurent dans `docs/chips/Controllers/Vdu80CharacterGenerator.md`. Le remplacement de DrawMonochromeCell et le contrôle de la carte assemblée restent à réaliser avant clôture de System 5.
+La demande de mesure électrique évoquée plus haut ne bloque plus le travail : la valeur nominale non publiée n'est pas nécessaire pour poursuivre. Le circuit utilise explicitement NL 20 ns typiques et les plafonds ROM 450/120/100 ns ; ces valeurs ne deviennent pas des mesures réelles de la carte. Le trajet latch/ROM/sérialiseur est maintenant réalisé dans `RetroMediaLab.Chips/Controllers/Acorn/Vdu80CharacterGenerator/`. Sept contrôles du trajet et 56 contrôles du groupe réussissent. Les conditions, limites et mesures figurent dans `docs/project/emulations/Acorn/Acorn System/Common/Hardware/Vdu80.CharacterGenerator.md`. Le remplacement de DrawMonochromeCell et le contrôle de la carte assemblée restent à réaliser avant clôture de System 5.
 
 ## Phase du curseur révélée par le raccordement
 

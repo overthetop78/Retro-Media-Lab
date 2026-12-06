@@ -1,7 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Enums;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Services;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.Adaptec.ACB4000.ACB4000;
 
@@ -338,42 +336,6 @@ public sealed class Acb4000BusTests
     }
 
     [Fact]
-    public void AcornHostLatchClosesAllFourHandshakeEdgesInBothDirections()
-    {
-        var host = new ScsiHostAdapter();
-        var bus = new Acb4000Bus(2_000_000);
-        host.Write(0, 1);
-        host.Write(2, 0);
-        Drive(bus, host);
-        bus.Tick();
-        Publish(bus, host);
-        Assert.False(host.Select);
-        Drive(bus, host);
-        foreach (var phase in new[] { Acb4000BusPhase.Command, Acb4000BusPhase.DataOut, Acb4000BusPhase.DataIn,
-            Acb4000BusPhase.Status, Acb4000BusPhase.MessageIn })
-        {
-            Assert.True(bus.TryBeginTransfer(phase, 0xa5));
-            bus.Tick();
-            Publish(bus, host);
-            Assert.True((host.Read(1) & 0x20) != 0);
-            if (bus.InputOutput) Assert.Equal(0xa5, host.Read(0));
-            else host.Write(0, 0x3c);
-            Assert.True(host.Acknowledge);
-            Drive(bus, host);
-            Assert.False(bus.Request);
-            Assert.False(bus.TransferCompleted);
-            Publish(bus, host);
-            Assert.False(host.Acknowledge);
-            Drive(bus, host);
-            Assert.True(bus.TryTakeTransferredByte(out var data));
-            Assert.Equal(bus.InputOutput ? (byte)0xa5 : (byte)0x3c, data);
-        }
-        Assert.True(bus.TryReleaseBus());
-        Publish(bus, host);
-        Assert.Equal(0, host.Read(1));
-    }
-
-    [Fact]
     public void AttentionIsAnInputAndDoesNotSilentlyChangeAnActivePhase()
     {
         var bus = Selected();
@@ -395,20 +357,6 @@ public sealed class Acb4000BusTests
         foreach (var phase in new[] { Acb4000BusPhase.BusFree, Acb4000BusPhase.Selected, (Acb4000BusPhase)4, (Acb4000BusPhase)5 })
             Assert.Throws<ArgumentOutOfRangeException>(() => bus.TryBeginTransfer(phase));
     }
-
-    private static void Publish(Acb4000Bus bus, ScsiHostAdapter host)
-    {
-        var signals = ScsiBusSignals.None;
-        if (bus.Busy) signals |= ScsiBusSignals.Busy;
-        if (bus.Request) signals |= ScsiBusSignals.Request;
-        if (bus.InputOutput) signals |= ScsiBusSignals.InputOutput;
-        if (bus.ControlData) signals |= ScsiBusSignals.ControlData;
-        if (bus.Message) signals |= ScsiBusSignals.Message;
-        host.SetTarget(signals, bus.OutputData);
-    }
-
-    private static void Drive(Acb4000Bus bus, ScsiHostAdapter host) =>
-        bus.SetInitiator(host.OutputData, host.Select, host.Acknowledge, host.ResetAsserted);
 
     private static Acb4000Bus Selected(int clock = 10_000_000)
     {

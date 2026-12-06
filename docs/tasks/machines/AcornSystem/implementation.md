@@ -58,7 +58,7 @@ Débit System 2 actuel : trois fenêtres de 160 champs, 10,184747 / 10,293092 / 
 
 Nettoyage du diagnostic terminé : source supprimée, projet de tests régénéré sans dépendances, code 0 (quatre avertissements existants, aucune erreur). Aucune livraison de l’application effectuée.
 
-Circuit de répétition déplacé dans Chips, REPEAT sans AKD raccordé : 5 tests propres et 76 tests System réussis. Fiche `docs/chips/Controllers/SystemKeyboardRepeat.md`, valeurs nominales RC et portée explicites. Revue globale System 2 et mesures isolées des autres puces restent ouvertes.
+Circuit de répétition déplacé dans Chips, REPEAT sans AKD raccordé : 5 tests propres et 76 tests System réussis. Fiche `docs/project/emulations/Acorn/Acorn System/Common/Hardware/SystemKeyboard.Repeat.md`, valeurs nominales RC et portée explicites. Revue globale System 2 et mesures isolées des autres puces restent ouvertes.
 
 Débits séparés obtenus et consignés dans les cinq fiches : 6502 18,2–18,6 Mcycles/s ; HD6845S 20,3–21,4 Mcaractères/s ; SAA5050 5,81–5,83 Mcaractères/s ; INS8154 69,0–72,4 Mtransactions/s ; SystemTape 2647–2774 Mcycles PH2 de référence/s. Trois fenêtres par composant, scénarios isolés, pas de gain avant/après revendiqué.
 
@@ -100,7 +100,7 @@ Pendant l'attente du choix de délais VDU80, correction indépendante du raccord
 
 ### VDU80, reprise après clarification utilisateur — 9 novembre 2026
 
-La question des délais nominaux non publiés ne bloque plus le trajet : profil numérique explicite NL 20 ns typiques, ROM 450/120/100 ns maximums, sans les attribuer à une mesure de carte. `RetroMediaLab.Chips/Controllers/Acorn/Vdu80CharacterGenerator/` assemble les trois composants vérifiés, conserve les échéances locales et reçoit ses clocks par notifications. Sept contrôles propres et groupe final de 56 contrôles réussis en Debug (80 ms), banc temporaire retiré et assembly régénérée. Le suivi du bloc et les mesures sont dans `docs/tasks/chips/Vdu80CharacterGenerator/implementation.md` et `docs/chips/Controllers/Vdu80CharacterGenerator.md`.
+La question des délais nominaux non publiés ne bloque plus le trajet : profil numérique explicite NL 20 ns typiques, ROM 450/120/100 ns maximums, sans les attribuer à une mesure de carte. `RetroMediaLab.Chips/Controllers/Acorn/Vdu80CharacterGenerator/` assemble les trois composants vérifiés, conserve les échéances locales et reçoit ses clocks par notifications. Sept contrôles propres et groupe final de 56 contrôles réussis en Debug (80 ms), banc temporaire retiré et assembly régénérée. Le suivi du bloc et les mesures sont dans `docs/tasks/chips/Vdu80CharacterGenerator/implementation.md` et `docs/project/emulations/Acorn/Acorn System/Common/Hardware/Vdu80.CharacterGenerator.md`.
 
 Le montage source + trajet vidéo isolé atteint 18,88–19,10 % des 24 MHz nécessaires en Debug, sans CPU/CRTC. Ce n'est pas une nouvelle mesure de la machine complète. La conservation de la prochaine échéance n'a pas établi de gain significatif. Reste à raccorder ce circuit au rendu de la machine, puis réduire les coûts logiciels du montage sans supprimer les fronts matériels et vérifier l'ensemble. System 5 reste en cours ; les anciennes annonces de cadence ne couvrent pas ce nouveau raccordement.
 

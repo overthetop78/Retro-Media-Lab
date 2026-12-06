@@ -2,7 +2,7 @@ using RetroMediaLab.Emulation.HardDisks;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
-using W = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.WinchesterModelConstants;
+using W = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Constants.WinchesterModelConstants;
 using P = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000ParameterConstants;
 using F = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000FormatConstants;
 using RetroMediaLab.Emulation.Acorn.Common.Constants;

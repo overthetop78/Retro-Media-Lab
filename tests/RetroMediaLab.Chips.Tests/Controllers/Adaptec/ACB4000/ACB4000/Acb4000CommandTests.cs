@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Services;
 

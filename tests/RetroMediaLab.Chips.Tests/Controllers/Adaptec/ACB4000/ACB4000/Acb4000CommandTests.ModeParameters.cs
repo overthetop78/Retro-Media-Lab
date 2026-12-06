@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Interfaces;
+using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Services;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.Adaptec.ACB4000.ACB4000;
@@ -133,7 +133,7 @@ public sealed partial class Acb4000CommandTests
     {
         var first = new Disk();
         var second = new Disk(512);
-        IScsiStorage attached = first;
+        IAcb4000Storage attached = first;
         var target = CreateTarget(_ => attached, 2_000_000);
         Run(target, Short(0x1a, count: 22));
         Run(target, Short(0x1a, count: 22));

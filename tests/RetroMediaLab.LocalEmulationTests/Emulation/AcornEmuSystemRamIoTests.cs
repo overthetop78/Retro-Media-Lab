@@ -66,7 +66,7 @@ public sealed class AcornEmuSystemRamIoTests
         var board = new AcornSystemMachine(SystemCpuCard.Motorola6809, new byte[2048], new byte[960], [], false);
         try
         {
-            var tape = (RetroMediaLab.Chips.Controllers.Acorn.SystemTape.Services.SystemTapeInterface)typeof(AcornSystemMachine)
+            var tape = (RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemTape.Services.SystemTapeInterface)typeof(AcornSystemMachine)
                 .GetField("_tapeInterface", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
             var ticks = (long)typeof(AcornSystemMachine).GetField("_ticks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
             board.Write(0x098c, 0xe0);

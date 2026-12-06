@@ -9,8 +9,6 @@ global using RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 global using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums;
 global using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 global using RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
-global using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Enums;
-global using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Services;
 global using RetroMediaLab.Chips.Controllers.Generic.ATA.PIO.Enums;
 global using RetroMediaLab.Chips.Controllers.Generic.ATA.PIO.Services;
 global using RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums;

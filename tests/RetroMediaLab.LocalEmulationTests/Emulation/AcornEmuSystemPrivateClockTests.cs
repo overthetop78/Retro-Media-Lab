@@ -2,8 +2,8 @@ using System.Reflection;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemClock.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.SystemCpuClock.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemClock.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.SystemCpuClock.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Services;
 
@@ -73,8 +73,8 @@ public sealed class AcornEmuSystemPrivateClockTests
         var via = Field<RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services.Via6522>(actual, "_via");
         var otherVia = Field<RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services.Via6522>(reference, "_via");
         var video = Field<SystemVideo>(actual, "_video"); var otherVideo = Field<SystemVideo>(reference, "_video");
-        var actualVdu = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(video, "_monochrome");
-        var expectedVdu = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(otherVideo, "_monochrome");
+        var actualVdu = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(video, "_monochrome");
+        var expectedVdu = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(otherVideo, "_monochrome");
         var videoEvents = new List<(long, bool?)>(); var expectedVideoEvents = new List<(long, bool?)>();
         actualVdu.VideoChanged = level => videoEvents.Add((actualVdu.TimeNanoseconds, level));
         expectedVdu.VideoChanged = level => expectedVideoEvents.Add((expectedVdu.TimeNanoseconds, level));
@@ -87,8 +87,8 @@ public sealed class AcornEmuSystemPrivateClockTests
             Assert.Equivalent(otherVia.CaptureState(), via.CaptureState(), strict: true);
             Assert.Equal(expectedVideoEvents, videoEvents);
             expectedVideoEvents.Clear(); videoEvents.Clear();
-            var a = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(video, "_monochrome");
-            var b = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(otherVideo, "_monochrome");
+            var a = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(video, "_monochrome");
+            var b = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(otherVideo, "_monochrome");
             Assert.Equal((b.DotClockCount, b.CharacterClockCount, b.TimeNanoseconds),
                 (a.DotClockCount, a.CharacterClockCount, a.TimeNanoseconds));
         }
@@ -134,8 +134,8 @@ public sealed class AcornEmuSystemPrivateClockTests
             var crtc = Field<RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services.Crtc6845>(video, "_crtc");
             var other = Field<RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services.Crtc6845>(expected, "_crtc");
             Assert.Equivalent(other.CaptureState(), crtc.CaptureState(), strict: true);
-            var a = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(video, "_monochrome");
-            var b = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(expected, "_monochrome");
+            var a = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(video, "_monochrome");
+            var b = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(expected, "_monochrome");
             Assert.Equal((b.DotClockCount, b.CharacterClockCount, b.TimeNanoseconds, b.VideoWhite),
                 (a.DotClockCount, a.CharacterClockCount, a.TimeNanoseconds, a.VideoWhite));
             var address = (ushort)(0x1000 + ((field * 83) & 1023));
@@ -157,8 +157,8 @@ public sealed class AcornEmuSystemPrivateClockTests
         CompareFields(reference, actual, 8);
         Assert.True(video.RepresentedSettledCharacters > 0);
         Assert.Equal(0, expected.RepresentedSettledCharacters);
-        var a = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(video, "_monochrome");
-        var b = Field<RetroMediaLab.Chips.Controllers.Acorn.Vdu80CharacterGenerator.Services.Vdu80CharacterGenerator>(expected, "_monochrome");
+        var a = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(video, "_monochrome");
+        var b = Field<RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Hardware.Vdu80.Services.Vdu80CharacterGenerator>(expected, "_monochrome");
         Assert.Equal(b.DotClockCount, a.DotClockCount); Assert.Equal(b.CharacterClockCount, a.CharacterClockCount);
         Assert.Equal(b.TimeNanoseconds, a.TimeNanoseconds);
     }

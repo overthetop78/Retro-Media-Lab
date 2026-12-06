@@ -1,7 +1,8 @@
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Services;
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Enums;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using H = RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Constants.ScsiHostAdapterConstants;
+using H = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Scsi.Constants.ScsiHostAdapterConstants;
 using System.Reflection;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;

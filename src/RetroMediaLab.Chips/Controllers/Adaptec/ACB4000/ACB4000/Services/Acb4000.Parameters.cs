@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Acorn.Winchester.Scsi.Interfaces;
+using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Enums;
 using C = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000Constants;
 using F = RetroMediaLab.Chips.Controllers.Adaptec.ACB4000.ACB4000.Constants.Acb4000FormatConstants;
@@ -10,7 +10,7 @@ public sealed partial class Acb4000
 {
     private bool _completeAfterParameterAcquisition;
 
-    private bool LoadParameters(IScsiStorage storage)
+    private bool LoadParameters(IAcb4000Storage storage)
     {
         if (!ReferenceEquals(_parameterStorage[Unit], storage))
         {

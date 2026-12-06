@@ -1,0 +1,374 @@
+{"series": "clock-reference-debug", "retained": false, "raw": "mode,pair,before_ns_per_source_period,after_ns_per_source_period,checksum"}
+{"series": "clock-reference-debug", "retained": false, "raw": "0,0,104.526862,89.963370,-1638186858146571406"}
+{"series": "clock-reference-debug", "retained": false, "raw": "0,1,127.626679,90.460928,-1638186858146571406"}
+{"series": "clock-reference-debug", "retained": false, "raw": "0,2,88.763736,98.685897,-1638186858146571406"}
+{"series": "clock-reference-debug", "retained": false, "raw": "0,3,93.458486,90.525031,-1638186858146571406"}
+{"series": "clock-reference-debug", "retained": false, "raw": "0,4,123.192918,385.682234,-1638186858146571406"}
+{"series": "clock-reference-debug", "retained": false, "raw": "0,5,112.602259,93.936203,-1638186858146571406"}
+{"series": "clock-reference-debug", "retained": false, "raw": "0,6,111.242369,101.085165,-1638186858146571406"}
+{"series": "clock-reference-debug", "retained": false, "raw": "1,0,47.402320,38.980464,-3276373716293144734"}
+{"series": "clock-reference-debug", "retained": false, "raw": "1,1,57.835775,51.480464,-3276373716293144734"}
+{"series": "clock-reference-debug", "retained": false, "raw": "1,2,41.910867,39.322344,-3276373716293144734"}
+{"series": "clock-reference-debug", "retained": false, "raw": "1,3,87.670940,39.606227,-3276373716293144734"}
+{"series": "clock-reference-debug", "retained": false, "raw": "1,4,42.638889,45.383089,-3276373716293144734"}
+{"series": "clock-reference-debug", "retained": false, "raw": "1,5,46.468254,41.166056,-3276373716293144734"}
+{"series": "clock-reference-debug", "retained": false, "raw": "1,6,69.142247,48.617216,-3276373716293144734"}
+{"series": "clock-reference-debug", "retained": false, "raw": "2,0,0.006725,0.006582,6052887388668209408"}
+{"series": "clock-reference-debug", "retained": false, "raw": "2,1,0.006630,0.007250,6052887388668209408"}
+{"series": "clock-reference-debug", "retained": false, "raw": "2,2,0.006820,0.056090,6052887388668209408"}
+{"series": "clock-reference-debug", "retained": false, "raw": "2,3,0.006868,0.007250,6052887388668209408"}
+{"series": "clock-reference-debug", "retained": false, "raw": "2,4,0.006343,0.006487,6052887388668209408"}
+{"series": "clock-reference-debug", "retained": false, "raw": "2,5,0.006248,0.006534,6052887388668209408"}
+{"series": "clock-reference-debug", "retained": false, "raw": "2,6,0.006391,0.006582,6052887388668209408"}
+{"series": "clock-reference-release", "retained": false, "raw": "mode,pair,before_ns_per_source_period,after_ns_per_source_period,checksum"}
+{"series": "clock-reference-release", "retained": false, "raw": "0,0,41.250000,20.288462,-1638186858146571406"}
+{"series": "clock-reference-release", "retained": false, "raw": "0,1,20.155678,19.482601,-1638186858146571406"}
+{"series": "clock-reference-release", "retained": false, "raw": "0,2,19.893162,20.931013,-1638186858146571406"}
+{"series": "clock-reference-release", "retained": false, "raw": "0,3,19.681013,19.726801,-1638186858146571406"}
+{"series": "clock-reference-release", "retained": false, "raw": "0,4,21.799451,24.427656,-1638186858146571406"}
+{"series": "clock-reference-release", "retained": false, "raw": "0,5,20.131258,19.540598,-1638186858146571406"}
+{"series": "clock-reference-release", "retained": false, "raw": "0,6,19.679487,19.561966,-1638186858146571406"}
+{"series": "clock-reference-release", "retained": false, "raw": "1,0,20.784493,38.708791,-3276373716293144734"}
+{"series": "clock-reference-release", "retained": false, "raw": "1,1,23.621795,29.339133,-3276373716293144734"}
+{"series": "clock-reference-release", "retained": false, "raw": "1,2,23.153236,24.206349,-3276373716293144734"}
+{"series": "clock-reference-release", "retained": false, "raw": "1,3,19.668803,24.023199,-3276373716293144734"}
+{"series": "clock-reference-release", "retained": false, "raw": "1,4,19.874847,19.754274,-3276373716293144734"}
+{"series": "clock-reference-release", "retained": false, "raw": "1,5,26.892552,22.713675,-3276373716293144734"}
+{"series": "clock-reference-release", "retained": false, "raw": "1,6,27.251221,22.390110,-3276373716293144734"}
+{"series": "clock-reference-release", "retained": false, "raw": "2,0,0.002719,0.002671,6052887388668209408"}
+{"series": "clock-reference-release", "retained": false, "raw": "2,1,0.002766,0.002957,6052887388668209408"}
+{"series": "clock-reference-release", "retained": false, "raw": "2,2,0.002719,0.002957,6052887388668209408"}
+{"series": "clock-reference-release", "retained": false, "raw": "2,3,0.002719,0.002671,6052887388668209408"}
+{"series": "clock-reference-release", "retained": false, "raw": "2,4,0.002766,0.002814,6052887388668209408"}
+{"series": "clock-reference-release", "retained": false, "raw": "2,5,0.016646,0.002671,6052887388668209408"}
+{"series": "clock-reference-release", "retained": false, "raw": "2,6,0.002719,0.003053,6052887388668209408"}
+{"series": "clock-structure-debug", "retained": false, "raw": "mode,pair,before_ns_per_source_period,after_ns_per_source_period,checksum"}
+{"series": "clock-structure-debug", "retained": false, "raw": "0,0,84.989316,106.117216,-1638186858146571406"}
+{"series": "clock-structure-debug", "retained": false, "raw": "0,1,91.127900,95.775336,-1638186858146571406"}
+{"series": "clock-structure-debug", "retained": false, "raw": "0,2,119.020147,85.300672,-1638186858146571406"}
+{"series": "clock-structure-debug", "retained": false, "raw": "0,3,84.870269,92.808303,-1638186858146571406"}
+{"series": "clock-structure-debug", "retained": false, "raw": "0,4,386.335470,99.618437,-1638186858146571406"}
+{"series": "clock-structure-debug", "retained": false, "raw": "0,5,119.020147,86.127900,-1638186858146571406"}
+{"series": "clock-structure-debug", "retained": false, "raw": "0,6,131.033272,99.578755,-1638186858146571406"}
+{"series": "clock-structure-debug", "retained": false, "raw": "1,0,49.093407,41.961233,-3276373716293144734"}
+{"series": "clock-structure-debug", "retained": false, "raw": "1,1,45.663919,38.321123,-3276373716293144734"}
+{"series": "clock-structure-debug", "retained": false, "raw": "1,2,39.488706,42.506105,-3276373716293144734"}
+{"series": "clock-structure-debug", "retained": false, "raw": "1,3,44.816850,41.063797,-3276373716293144734"}
+{"series": "clock-structure-debug", "retained": false, "raw": "1,4,37.814408,39.635226,-3276373716293144734"}
+{"series": "clock-structure-debug", "retained": false, "raw": "1,5,60.296093,41.182845,-3276373716293144734"}
+{"series": "clock-structure-debug", "retained": false, "raw": "1,6,42.764042,48.018926,-3276373716293144734"}
+{"series": "clock-structure-debug", "retained": false, "raw": "2,0,0.006296,0.006057,6052887388668209408"}
+{"series": "clock-structure-debug", "retained": false, "raw": "2,1,0.006105,0.006964,6052887388668209408"}
+{"series": "clock-structure-debug", "retained": false, "raw": "2,2,0.006200,0.006248,6052887388668209408"}
+{"series": "clock-structure-debug", "retained": false, "raw": "2,3,0.006296,0.006057,6052887388668209408"}
+{"series": "clock-structure-debug", "retained": false, "raw": "2,4,0.005962,0.006105,6052887388668209408"}
+{"series": "clock-structure-debug", "retained": false, "raw": "2,5,0.006057,0.005914,6052887388668209408"}
+{"series": "clock-structure-debug", "retained": false, "raw": "2,6,0.006105,0.006391,6052887388668209408"}
+{"series": "move-debug-confirm", "retained": false, "raw": "component,pair,before_ns_per_unit,after_ns_per_unit,state"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemClock,0,101.932998,96.539988,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemClock,1,94.729472,99.188034,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemClock,2,113.501603,101.687271,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemClock,3,99.017094,97.724359,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemClock,4,143.496261,107.181777,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemClock,5,98.287927,105.016407,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemClock,6,95.754350,100.054563,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemCpuClock,0,111.412000,108.489000,100000/100000/True/True/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemCpuClock,1,108.318000,102.724000,100000/100000/True/True/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemCpuClock,2,107.401000,97.762000,100000/100000/True/True/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemCpuClock,3,109.343000,116.197000,100000/100000/True/True/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemCpuClock,4,126.273000,92.027000,100000/100000/True/True/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemCpuClock,5,124.890000,105.200000,100000/100000/True/True/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemCpuClock,6,94.109000,115.410000,100000/100000/True/True/False"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardOutput,0,298.575000,282.046000,1600000/31/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardOutput,1,230.592000,249.950000,1600000/31/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardOutput,2,271.858000,321.666000,1600000/31/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardOutput,3,302.748000,310.020000,1600000/31/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardOutput,4,248.813000,271.707000,1600000/31/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardOutput,5,251.551000,275.944000,1600000/31/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardOutput,6,272.727000,285.069000,1600000/31/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardRepeat,0,131.337000,134.014000,100000000000/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardRepeat,1,150.435000,142.456000,100000000000/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardRepeat,2,140.784000,137.913000,100000000000/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardRepeat,3,144.045000,130.615000,100000000000/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardRepeat,4,135.573000,143.012000,100000000000/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardRepeat,5,156.578000,150.487000,100000000000/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "KeyboardRepeat,6,132.558000,111.684000,100000000000/False/null"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemTape,0,203.412000,233.740000,12799872/True/False/128/12799878"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemTape,1,212.747000,220.689000,12799872/True/False/128/12799878"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemTape,2,238.502000,289.794000,12799872/True/False/128/12799878"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemTape,3,247.500000,290.029000,12799872/True/False/128/12799878"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemTape,4,277.006000,288.546000,12799872/True/False/128/12799878"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemTape,5,248.514000,268.276000,12799872/True/False/128/12799878"}
+{"series": "move-debug-confirm", "retained": false, "raw": "SystemTape,6,224.802000,260.978000,12799872/True/False/128/12799878"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Vdu80,0,719.330000,676.050000,6666666/10000/80000/False/0"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Vdu80,1,598.040000,697.390000,6666666/10000/80000/False/0"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Vdu80,2,659.940000,607.530000,6666666/10000/80000/False/0"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Vdu80,3,655.380000,895.920000,6666666/10000/80000/False/0"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Vdu80,4,614.260000,654.930000,6666666/10000/80000/False/0"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Vdu80,5,787.400000,627.330000,6666666/10000/80000/False/0"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Vdu80,6,582.490000,903.280000,6666666/10000/80000/False/0"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Scsi,0,38.838000,35.753000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Scsi,1,36.983000,36.389000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Scsi,2,39.516000,34.971000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Scsi,3,31.126000,45.030000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Scsi,4,41.985000,37.557000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Scsi,5,30.633000,36.394000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug-confirm", "retained": false, "raw": "Scsi,6,32.951000,38.270000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug", "retained": false, "raw": "component,pair,before_ns_per_unit,after_ns_per_unit,state"}
+{"series": "move-debug", "retained": false, "raw": "SystemClock,0,89.748932,164.549374,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemClock,1,88.500458,173.600427,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemClock,2,176.529304,94.882860,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemClock,3,93.819063,173.657280,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemClock,4,163.947268,169.465430,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemClock,5,93.166972,95.802808,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemClock,6,161.075626,101.094704,262080/False/False/False/False/False/False/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemCpuClock,0,110.837000,101.528000,100000/100000/True/True/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemCpuClock,1,106.183000,95.733000,100000/100000/True/True/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemCpuClock,2,334.404000,100.385000,100000/100000/True/True/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemCpuClock,3,110.116000,94.090000,100000/100000/True/True/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemCpuClock,4,100.883000,92.829000,100000/100000/True/True/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemCpuClock,5,95.688000,336.431000,100000/100000/True/True/False"}
+{"series": "move-debug", "retained": false, "raw": "SystemCpuClock,6,119.460000,104.532000,100000/100000/True/True/False"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardOutput,0,279.337000,263.609000,1600000/31/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardOutput,1,346.755000,295.273000,1600000/31/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardOutput,2,545.293000,328.797000,1600000/31/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardOutput,3,265.057000,611.146000,1600000/31/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardOutput,4,332.924000,537.170000,1600000/31/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardOutput,5,352.538000,290.571000,1600000/31/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardOutput,6,535.893000,379.021000,1600000/31/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardRepeat,0,194.335000,116.637000,100000000000/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardRepeat,1,196.612000,370.444000,100000000000/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardRepeat,2,179.387000,143.893000,100000000000/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardRepeat,3,170.886000,326.542000,100000000000/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardRepeat,4,174.742000,380.357000,100000000000/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardRepeat,5,164.292000,117.792000,100000000000/False/null"}
+{"series": "move-debug", "retained": false, "raw": "KeyboardRepeat,6,190.341000,431.006000,100000000000/False/null"}
+{"series": "move-debug", "retained": false, "raw": "SystemTape,0,201.170000,234.381000,12799872/True/False/128/12799878"}
+{"series": "move-debug", "retained": false, "raw": "SystemTape,1,198.965000,218.030000,12799872/True/False/128/12799878"}
+{"series": "move-debug", "retained": false, "raw": "SystemTape,2,193.739000,203.623000,12799872/True/False/128/12799878"}
+{"series": "move-debug", "retained": false, "raw": "SystemTape,3,202.464000,208.471000,12799872/True/False/128/12799878"}
+{"series": "move-debug", "retained": false, "raw": "SystemTape,4,195.971000,215.403000,12799872/True/False/128/12799878"}
+{"series": "move-debug", "retained": false, "raw": "SystemTape,5,216.420000,222.005000,12799872/True/False/128/12799878"}
+{"series": "move-debug", "retained": false, "raw": "SystemTape,6,205.170000,208.090000,12799872/True/False/128/12799878"}
+{"series": "move-debug", "retained": false, "raw": "Vdu80,0,607.500000,588.310000,6666666/10000/80000/False/0"}
+{"series": "move-debug", "retained": false, "raw": "Vdu80,1,607.270000,619.240000,6666666/10000/80000/False/0"}
+{"series": "move-debug", "retained": false, "raw": "Vdu80,2,742.830000,702.050000,6666666/10000/80000/False/0"}
+{"series": "move-debug", "retained": false, "raw": "Vdu80,3,597.610000,695.730000,6666666/10000/80000/False/0"}
+{"series": "move-debug", "retained": false, "raw": "Vdu80,4,666.120000,645.200000,6666666/10000/80000/False/0"}
+{"series": "move-debug", "retained": false, "raw": "Vdu80,5,649.040000,588.580000,6666666/10000/80000/False/0"}
+{"series": "move-debug", "retained": false, "raw": "Vdu80,6,598.730000,626.820000,6666666/10000/80000/False/0"}
+{"series": "move-debug", "retained": false, "raw": "Scsi,0,31.385000,44.994000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug", "retained": false, "raw": "Scsi,1,34.151000,37.229000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug", "retained": false, "raw": "Scsi,2,32.009000,41.942000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug", "retained": false, "raw": "Scsi,3,32.993000,39.307000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug", "retained": false, "raw": "Scsi,4,31.128000,37.364000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug", "retained": false, "raw": "Scsi,5,31.332000,31.846000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-debug", "retained": false, "raw": "Scsi,6,36.029000,35.245000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release-isolated", "retained": false, "raw": "component,pair,before_ns_per_unit,after_ns_per_unit,state"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemClock,0,18.880495,25.742903,262080/False/False/False/False/False/False/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemClock,1,26.046627,19.825244,262080/False/False/False/False/False/False/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemClock,2,18.618361,19.985882,262080/False/False/False/False/False/False/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemClock,3,19.524573,27.935363,262080/False/False/False/False/False/False/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemClock,4,24.740919,20.227030,262080/False/False/False/False/False/False/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemClock,5,26.330510,20.046551,262080/False/False/False/False/False/False/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemClock,6,18.734737,19.806548,262080/False/False/False/False/False/False/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemCpuClock,0,39.952000,14.757000,100000/100000/True/True/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemCpuClock,1,16.434000,19.231000,100000/100000/True/True/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemCpuClock,2,14.878000,15.438000,100000/100000/True/True/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemCpuClock,3,17.968000,15.320000,100000/100000/True/True/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemCpuClock,4,16.591000,15.869000,100000/100000/True/True/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemCpuClock,5,14.490000,14.900000,100000/100000/True/True/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemCpuClock,6,15.853000,15.410000,100000/100000/True/True/False"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardOutput,0,54.284000,35.248000,1600000/31/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardOutput,1,40.125000,34.658000,1600000/31/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardOutput,2,36.825000,36.718000,1600000/31/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardOutput,3,56.140000,35.147000,1600000/31/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardOutput,4,41.171000,35.258000,1600000/31/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardOutput,5,66.186000,34.904000,1600000/31/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardOutput,6,36.098000,35.179000,1600000/31/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardRepeat,0,22.805000,38.306000,100000000000/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardRepeat,1,23.012000,23.228000,100000000000/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardRepeat,2,23.268000,23.378000,100000000000/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardRepeat,3,23.322000,50.966000,100000000000/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardRepeat,4,23.239000,23.527000,100000000000/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardRepeat,5,23.061000,23.486000,100000000000/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "KeyboardRepeat,6,39.558000,23.417000,100000000000/False/null"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemTape,0,38.163000,44.278000,12799872/True/False/128/12799878"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemTape,1,38.178000,57.518000,12799872/True/False/128/12799878"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemTape,2,38.098000,62.494000,12799872/True/False/128/12799878"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemTape,3,37.982000,43.270000,12799872/True/False/128/12799878"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemTape,4,37.941000,64.068000,12799872/True/False/128/12799878"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemTape,5,37.993000,43.427000,12799872/True/False/128/12799878"}
+{"series": "move-release-isolated", "retained": false, "raw": "SystemTape,6,58.845000,42.811000,12799872/True/False/128/12799878"}
+{"series": "move-release-isolated", "retained": false, "raw": "Vdu80,0,114.150000,123.030000,6666666/10000/80000/False/0"}
+{"series": "move-release-isolated", "retained": false, "raw": "Vdu80,1,148.130000,351.980000,6666666/10000/80000/False/0"}
+{"series": "move-release-isolated", "retained": false, "raw": "Vdu80,2,116.200000,124.690000,6666666/10000/80000/False/0"}
+{"series": "move-release-isolated", "retained": false, "raw": "Vdu80,3,117.550000,151.660000,6666666/10000/80000/False/0"}
+{"series": "move-release-isolated", "retained": false, "raw": "Vdu80,4,114.170000,122.230000,6666666/10000/80000/False/0"}
+{"series": "move-release-isolated", "retained": false, "raw": "Vdu80,5,114.480000,124.400000,6666666/10000/80000/False/0"}
+{"series": "move-release-isolated", "retained": false, "raw": "Vdu80,6,272.920000,124.010000,6666666/10000/80000/False/0"}
+{"series": "move-release-isolated", "retained": false, "raw": "Scsi,0,3.504000,4.129000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release-isolated", "retained": false, "raw": "Scsi,1,3.487000,3.664000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release-isolated", "retained": false, "raw": "Scsi,2,3.454000,3.558000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release-isolated", "retained": false, "raw": "Scsi,3,4.095000,3.602000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release-isolated", "retained": false, "raw": "Scsi,4,4.094000,3.567000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release-isolated", "retained": false, "raw": "Scsi,5,4.128000,3.725000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release-isolated", "retained": false, "raw": "Scsi,6,4.094000,3.746000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release", "retained": false, "raw": "component,pair,before_ns_per_unit,after_ns_per_unit,state"}
+{"series": "move-release", "retained": false, "raw": "SystemClock,0,665.133547,538.661859,262080/False/False/False/False/False/False/False"}
+{"series": "move-release", "retained": false, "raw": "SystemClock,1,84.137286,33.335623,262080/False/False/False/False/False/False/False"}
+{"series": "move-release", "retained": false, "raw": "SystemClock,2,303.172695,205.610501,262080/False/False/False/False/False/False/False"}
+{"series": "move-release", "retained": false, "raw": "SystemClock,3,289.471917,541.281670,262080/False/False/False/False/False/False/False"}
+{"series": "move-release", "retained": false, "raw": "SystemClock,4,282.192842,111.470543,262080/False/False/False/False/False/False/False"}
+{"series": "move-release", "retained": false, "raw": "SystemClock,5,148.830128,28.360806,262080/False/False/False/False/False/False/False"}
+{"series": "move-release", "retained": false, "raw": "SystemClock,6,106.375534,22.782357,262080/False/False/False/False/False/False/False"}
+{"series": "move-release", "retained": false, "raw": "SystemCpuClock,0,31.841000,16.823000,100000/100000/True/True/False"}
+{"series": "move-release", "retained": false, "raw": "SystemCpuClock,1,220.281000,32.537000,100000/100000/True/True/False"}
+{"series": "move-release", "retained": false, "raw": "SystemCpuClock,2,24.707000,26.012000,100000/100000/True/True/False"}
+{"series": "move-release", "retained": false, "raw": "SystemCpuClock,3,24.479000,238.801000,100000/100000/True/True/False"}
+{"series": "move-release", "retained": false, "raw": "SystemCpuClock,4,23.920000,26.341000,100000/100000/True/True/False"}
+{"series": "move-release", "retained": false, "raw": "SystemCpuClock,5,214.591000,222.844000,100000/100000/True/True/False"}
+{"series": "move-release", "retained": false, "raw": "SystemCpuClock,6,25.262000,127.114000,100000/100000/True/True/False"}
+{"series": "move-release", "retained": false, "raw": "KeyboardOutput,0,48.452000,35.978000,1600000/31/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardOutput,1,291.416000,33.321000,1600000/31/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardOutput,2,67.722000,33.677000,1600000/31/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardOutput,3,54.445000,62.477000,1600000/31/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardOutput,4,37.209000,41.654000,1600000/31/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardOutput,5,71.322000,276.884000,1600000/31/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardOutput,6,276.592000,45.912000,1600000/31/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardRepeat,0,28.363000,23.959000,100000000000/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardRepeat,1,22.960000,24.597000,100000000000/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardRepeat,2,22.960000,23.650000,100000000000/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardRepeat,3,25.964000,222.886000,100000000000/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardRepeat,4,26.055000,26.195000,100000000000/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardRepeat,5,41.191000,26.378000,100000000000/False/null"}
+{"series": "move-release", "retained": false, "raw": "KeyboardRepeat,6,24.841000,26.029000,100000000000/False/null"}
+{"series": "move-release", "retained": false, "raw": "SystemTape,0,47.623000,235.766000,12799872/True/False/128/12799878"}
+{"series": "move-release", "retained": false, "raw": "SystemTape,1,52.366000,61.291000,12799872/True/False/128/12799878"}
+{"series": "move-release", "retained": false, "raw": "SystemTape,2,394.878000,237.617000,12799872/True/False/128/12799878"}
+{"series": "move-release", "retained": false, "raw": "SystemTape,3,44.167000,65.586000,12799872/True/False/128/12799878"}
+{"series": "move-release", "retained": false, "raw": "SystemTape,4,39.301000,224.249000,12799872/True/False/128/12799878"}
+{"series": "move-release", "retained": false, "raw": "SystemTape,5,39.144000,48.869000,12799872/True/False/128/12799878"}
+{"series": "move-release", "retained": false, "raw": "SystemTape,6,244.976000,80.460000,12799872/True/False/128/12799878"}
+{"series": "move-release", "retained": false, "raw": "Vdu80,0,227.780000,226.120000,6666666/10000/80000/False/0"}
+{"series": "move-release", "retained": false, "raw": "Vdu80,1,223.380000,226.760000,6666666/10000/80000/False/0"}
+{"series": "move-release", "retained": false, "raw": "Vdu80,2,1979.040000,124.310000,6666666/10000/80000/False/0"}
+{"series": "move-release", "retained": false, "raw": "Vdu80,3,116.270000,158.810000,6666666/10000/80000/False/0"}
+{"series": "move-release", "retained": false, "raw": "Vdu80,4,112.600000,125.690000,6666666/10000/80000/False/0"}
+{"series": "move-release", "retained": false, "raw": "Vdu80,5,113.080000,121.040000,6666666/10000/80000/False/0"}
+{"series": "move-release", "retained": false, "raw": "Vdu80,6,2246.530000,222.370000,6666666/10000/80000/False/0"}
+{"series": "move-release", "retained": false, "raw": "Scsi,0,6.918000,6.885000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release", "retained": false, "raw": "Scsi,1,4.517000,4.835000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release", "retained": false, "raw": "Scsi,2,8.496000,7.659000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release", "retained": false, "raw": "Scsi,3,7.078000,7.509000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release", "retained": false, "raw": "Scsi,4,7.141000,6.886000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release", "retained": false, "raw": "Scsi,5,5.986000,7.315000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-release", "retained": false, "raw": "Scsi,6,3.879000,3.993000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "component,pair,before_ns_per_unit,after_ns_per_unit,state"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemClock,0,85.619658,86.272512,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemClock,1,92.963217,92.737714,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemClock,2,94.344475,95.168269,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemClock,3,90.266712,88.742750,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemClock,4,92.328678,94.135379,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemClock,5,84.603175,90.041590,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemClock,6,85.311355,84.759234,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemCpuClock,0,97.207000,89.565000,100000/100000/True/True/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemCpuClock,1,104.037000,112.885000,100000/100000/True/True/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemCpuClock,2,103.465000,102.784000,100000/100000/True/True/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemCpuClock,3,91.842000,95.889000,100000/100000/True/True/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemCpuClock,4,96.154000,96.773000,100000/100000/True/True/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemCpuClock,5,97.685000,89.537000,100000/100000/True/True/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemCpuClock,6,94.205000,97.815000,100000/100000/True/True/False"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardOutput,0,286.944000,296.435000,1600000/31/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardOutput,1,273.990000,251.395000,1600000/31/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardOutput,2,271.086000,253.996000,1600000/31/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardOutput,3,298.314000,280.161000,1600000/31/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardOutput,4,296.648000,298.289000,1600000/31/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardOutput,5,289.105000,281.047000,1600000/31/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardOutput,6,289.394000,301.723000,1600000/31/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardRepeat,0,184.245000,122.433000,100000000000/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardRepeat,1,203.455000,114.789000,100000000000/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardRepeat,2,193.572000,121.675000,100000000000/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardRepeat,3,181.064000,123.505000,100000000000/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardRepeat,4,185.011000,135.404000,100000000000/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardRepeat,5,200.998000,125.641000,100000000000/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "KeyboardRepeat,6,205.437000,104.778000,100000000000/False/null"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemTape,0,189.255000,203.737000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemTape,1,205.969000,209.904000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemTape,2,214.468000,213.711000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemTape,3,202.520000,214.322000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemTape,4,187.272000,200.576000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemTape,5,221.165000,215.494000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "SystemTape,6,225.376000,249.449000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Vdu80,0,610.340000,707.310000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Vdu80,1,576.690000,742.280000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Vdu80,2,618.280000,709.550000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Vdu80,3,639.860000,782.050000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Vdu80,4,578.570000,787.780000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Vdu80,5,620.860000,707.410000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Vdu80,6,576.880000,744.450000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Scsi,0,32.709000,37.022000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Scsi,1,32.914000,31.989000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Scsi,2,32.763000,32.688000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Scsi,3,32.744000,38.705000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Scsi,4,32.822000,31.483000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Scsi,5,34.326000,36.093000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-debug", "retained": true, "raw": "Scsi,6,32.767000,31.290000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-release", "retained": true, "raw": "component,pair,before_ns_per_unit,after_ns_per_unit,state"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemClock,0,21.267933,25.283883,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemClock,1,22.926969,25.373168,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemClock,2,26.983745,23.392857,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemClock,3,23.231838,22.656059,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemClock,4,20.529228,19.922924,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemClock,5,20.049222,25.946276,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemClock,6,20.396444,25.655525,262080/False/False/False/False/False/False/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemCpuClock,0,16.331000,22.222000,100000/100000/True/True/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemCpuClock,1,22.678000,29.319000,100000/100000/True/True/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemCpuClock,2,14.172000,14.246000,100000/100000/True/True/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemCpuClock,3,16.708000,16.132000,100000/100000/True/True/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemCpuClock,4,16.509000,15.132000,100000/100000/True/True/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemCpuClock,5,39.532000,21.173000,100000/100000/True/True/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemCpuClock,6,28.661000,25.903000,100000/100000/True/True/False"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardOutput,0,43.853000,37.590000,1600000/31/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardOutput,1,48.299000,51.599000,1600000/31/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardOutput,2,39.653000,38.723000,1600000/31/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardOutput,3,37.815000,51.050000,1600000/31/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardOutput,4,39.541000,42.978000,1600000/31/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardOutput,5,45.818000,34.539000,1600000/31/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardOutput,6,48.976000,46.633000,1600000/31/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardRepeat,0,30.862000,29.536000,100000000000/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardRepeat,1,24.049000,24.649000,100000000000/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardRepeat,2,24.131000,24.067000,100000000000/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardRepeat,3,23.061000,22.578000,100000000000/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardRepeat,4,24.794000,31.619000,100000000000/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardRepeat,5,24.045000,23.145000,100000000000/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "KeyboardRepeat,6,24.708000,23.030000,100000000000/False/null"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemTape,0,38.202000,64.816000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemTape,1,44.314000,42.394000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemTape,2,51.261000,40.249000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemTape,3,62.293000,41.119000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemTape,4,43.215000,38.788000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemTape,5,41.536000,53.543000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-release", "retained": true, "raw": "SystemTape,6,38.949000,53.735000,12799872/True/False/128/12799878"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Vdu80,0,247.310000,161.880000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Vdu80,1,162.940000,114.590000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Vdu80,2,169.130000,114.870000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Vdu80,3,190.160000,117.110000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Vdu80,4,234.610000,153.970000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Vdu80,5,114.890000,165.950000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Vdu80,6,113.780000,194.020000,6666666/10000/80000/False/0"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Scsi,0,5.347000,5.595000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Scsi,1,3.827000,4.316000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Scsi,2,3.452000,3.459000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Scsi,3,4.094000,3.453000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Scsi,4,4.180000,3.451000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Scsi,5,7.140000,6.315000,True/False/0/Request, InputOutput/16500000"}
+{"series": "move-symmetric-release", "retained": true, "raw": "Scsi,6,5.236000,4.330000,True/False/0/Request, InputOutput/16500000"}
+{"series": "tape-debug", "retained": false, "raw": "component,pair,before_ns_per_unit,after_ns_per_unit,state"}
+{"series": "tape-debug", "retained": false, "raw": "SystemTape,0,201.764000,229.904000,12799872/True/False/128/12799878"}
+{"series": "tape-debug", "retained": false, "raw": "SystemTape,1,205.578000,218.815000,12799872/True/False/128/12799878"}
+{"series": "tape-debug", "retained": false, "raw": "SystemTape,2,224.999000,219.893000,12799872/True/False/128/12799878"}
+{"series": "tape-debug", "retained": false, "raw": "SystemTape,3,214.767000,226.912000,12799872/True/False/128/12799878"}
+{"series": "tape-debug", "retained": false, "raw": "SystemTape,4,227.557000,215.932000,12799872/True/False/128/12799878"}
+{"series": "tape-debug", "retained": false, "raw": "SystemTape,5,217.693000,243.219000,12799872/True/False/128/12799878"}
+{"series": "tape-debug", "retained": false, "raw": "SystemTape,6,224.829000,218.050000,12799872/True/False/128/12799878"}

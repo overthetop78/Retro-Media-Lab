@@ -61,7 +61,7 @@ La carte est construite par `BbcMicroMachine` et ses propriétaires de périphé
 | Disquettes 8271 / WD1770 / WD1772 | Contrôleurs séparés et propriétaires de lecteurs | `docs/chips/Controllers/Intel8271.md`, `Wd1770.md`, clôturés ; vérifier les configurations proposées par chaque machine lors du passage natif final |
 | ADC lorsque présent | Adc7002 | `docs/chips/IO/Upd7002.md`, clôturé |
 | Econet lorsque présent | Mc6854 dans Econet | `docs/chips/Network/Mc6854.md`, clôturé ; station, porte NMI et transport restent dans Acorn |
-| Winchester | Interface hôte Acorn, cible Adaptec ACB-4000, propriétaire de média dans Acorn | Reprise clôturée dans `e692844bc` ; fiches `docs/chips/Controllers/AcornScsi.md` et `AdaptecAcb4000.md`, preuves natives DAT/DSC et EMU sur BBC B ; les combinaisons complètes des machines restent distinctes de cette preuve de composant |
+| Winchester | Interface hôte Acorn, cible Adaptec ACB-4000, propriétaire de média dans Acorn | Reprise clôturée dans `e692844bc` ; fiches `docs/project/emulations/Acorn/BBC Micro/Common/Hardware/Winchester/Scsi.HostAdapter.md` et `AdaptecAcb4000.md`, preuves natives DAT/DSC et EMU sur BBC B ; les combinaisons complètes des machines restent distinctes de cette preuve de composant |
 | RAM/ROM et extensions proposées | SidewaysRoms, MemoryExtension, ModelBPlusMemory | Sélection/adressage dans la carte ; vérifier les combinaisons, collisions d’occupation et RAM vidéo/B+ avec les contrôleurs réellement utilisés |
 | Clavier, IC32, bus lent | Keyboard et logique de BbcMicroMachine/VIA | Vérifier l’intégration complète, les strobes et les entrées/sorties ; ne pas déduire sa conformité de la seule suite des puces |
 
