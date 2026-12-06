@@ -17,7 +17,7 @@ public sealed class Acb4000EccIntegrationTests
     public void PhysicalReadChannelFeedsTheSameProgrammableEccRegisters(uint polynomial)
     {
         var ecc = Create(polynomial);
-        var channel = new Acb4000ReadChannel(ecc);
+        var channel = new Acb4000ReadChannelReference(ecc);
         var record = new byte[262];
         Acb4000FieldCodec.WriteData(record, Enumerable.Range(0, 256).Select(index => (byte)index).ToArray(), polynomial);
         FeedRecord(channel, record);
@@ -34,7 +34,7 @@ public sealed class Acb4000EccIntegrationTests
     public void SharedRegistersCannotBeBypassedByASecondFixedPolynomialCheck()
     {
         var ecc = Create(0x04c11db7);
-        var channel = new Acb4000ReadChannel(ecc);
+        var channel = new Acb4000ReadChannelReference(ecc);
         var record = new byte[262];
         Acb4000FieldCodec.WriteData(record, new byte[256]);
         FeedRecord(channel, record);
@@ -42,7 +42,7 @@ public sealed class Acb4000EccIntegrationTests
         Assert.False(ecc.CheckPassed);
     }
 
-    private static void FeedRecord(Acb4000ReadChannel channel, byte[] record)
+    private static void FeedRecord(Acb4000ReadChannelReference channel, byte[] record)
     {
         var words = new ushort[record.Length];
         var previous = false;

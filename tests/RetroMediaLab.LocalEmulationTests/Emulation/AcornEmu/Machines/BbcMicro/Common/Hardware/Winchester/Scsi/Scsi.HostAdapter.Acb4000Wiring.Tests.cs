@@ -17,6 +17,23 @@ namespace RetroMediaLab.Tests.Emulation.AcornHardware.Winchester.Scsi;
 public sealed class ScsiHostAdapterAcb4000WiringTests
 {
     [Fact]
+    public void AllFourChannelsBorrowTheSamePhysicalAic250()
+    {
+        var board = new Acb4000(_ => null, 2_000_000);
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        object Field(object owner, string name) => owner.GetType().GetField(name, flags)!.GetValue(owner)!;
+        var chip = Assert.IsType<Aic250>(Field(board, "_aic250"));
+        var reader = Field(board, "_readChannel");
+        var parameterReader = Field(Field(board, "_parameterChannel"), "reader");
+        Assert.Same(chip.ReadSynchronizer, Field(reader, "synchronizer"));
+        Assert.Same(chip.ReadSynchronizer, Field(parameterReader, "synchronizer"));
+        Assert.Same(chip.ReadPipeline, Field(reader, "readPipeline"));
+        Assert.Same(chip.ReadPipeline, Field(parameterReader, "readPipeline"));
+        Assert.Same(chip.WriteEncoder, Field(Field(board, "_writeChannel"), "encoder"));
+        Assert.Same(chip.WriteEncoder, Field(Field(board, "_formatChannel"), "encoder"));
+    }
+
+    [Fact]
     public void AcornHostLatchClosesAllFourHandshakeEdgesInBothDirections()
     {
         var host = new ScsiHostAdapter();

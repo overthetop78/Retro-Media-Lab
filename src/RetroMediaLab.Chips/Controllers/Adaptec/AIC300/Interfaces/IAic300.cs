@@ -22,4 +22,21 @@ public interface IAic300 : IAic300Memory
     bool CompleteHostAcknowledgement();
     void CancelHostTransfer();
     bool TryTransferHost(byte incoming, out byte outgoing);
+    event Action<bool, uint>? PeripheralCycleChanged;
+    bool PeripheralCyclePending { get; }
+    uint PeripheralCycleEpoch { get; }
+    bool CompletePeripheralCycle();
+    event Action<bool, uint>? HostCycleChanged;
+    bool HostCyclePending { get; }
+    uint HostCycleEpoch { get; }
+    bool RequestHostRead();
+    bool RequestHostWrite(byte incoming);
+    bool CompleteHostCycle();
+    bool TryTakeHostCycle(out byte value);
+    event Action? HostOutputsChanged;
+    byte HostOutputState { get; }
+    bool HostArbitrationPending { get; }
+    bool HostInputEnabled { get; }
+    void SetHostBusInputs(bool select, bool busy, bool acknowledge = false);
+    void AdvanceHostInterfaceNanoseconds(uint nanoseconds);
 }

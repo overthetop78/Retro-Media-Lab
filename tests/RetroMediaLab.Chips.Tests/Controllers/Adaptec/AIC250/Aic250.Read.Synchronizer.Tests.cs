@@ -13,6 +13,23 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Adaptec.AIC250;
 
 public sealed class Aic250ReadSynchronizerTests
 {
+    [Fact]
+    public void ReadGateReleaseClearsAcquisitionWithoutResettingTheWritePath()
+    {
+        var chip = new Aic250();
+        var reference = new Aic250WriteEncoder();
+        Zeros(chip.ReadSynchronizer, 96);
+        Assert.True(Mark(chip.ReadSynchronizer));
+        for (int bit = 0; bit < 5; bit++)
+            Assert.Equal(reference.ClockBit(true, bit == 2), chip.WriteEncoder.ClockBit(true, bit == 2));
+        chip.SetReadGate(false);
+        for (int bit = 0; bit < 16; bit++)
+            Assert.Equal(reference.ClockBit((bit & 1) != 0, false), chip.WriteEncoder.ClockBit((bit & 1) != 0, false));
+        Assert.False(Mark(chip.ReadSynchronizer));
+        Zeros(chip.ReadSynchronizer, 96);
+        Assert.True(Mark(chip.ReadSynchronizer));
+    }
+
     [Theory]
     [InlineData(0, false)]
     [InlineData(16, false)]

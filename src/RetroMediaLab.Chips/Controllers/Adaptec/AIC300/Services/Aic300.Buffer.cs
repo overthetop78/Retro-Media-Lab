@@ -12,7 +12,6 @@ public sealed partial class Aic300
 
     private void SetBufferSize(byte value)
     {
-        size = value;
         _pointerMask = (value << Aic300BufferConstants.HighByteShift) | Aic300BufferConstants.PointerLowMask;
     }
 

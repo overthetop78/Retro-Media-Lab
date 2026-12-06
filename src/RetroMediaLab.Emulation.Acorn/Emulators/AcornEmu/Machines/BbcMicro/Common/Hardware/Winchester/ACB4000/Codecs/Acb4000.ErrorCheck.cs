@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Checksums;
 using System.Buffers.Binary;
 using System.Numerics;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ErrorCheckConstants;
@@ -12,8 +13,14 @@ public static class Acb4000ErrorCheck
     public static uint Compute(ReadOnlySpan<byte> bytes, uint polynomial = C.Polynomial)
     {
         var residue = C.InitialValue;
-        foreach (var value in bytes)
-            residue = AdvanceByte(residue, value, polynomial);
+        if (polynomial == C.Polynomial)
+        {
+            foreach (var value in bytes) residue = Crc32Msb.AdvanceByte(residue, value, Table);
+        }
+        else
+        {
+            foreach (var value in bytes) residue = Crc32Msb.AdvanceByte(residue, value, polynomial);
+        }
         return residue;
     }
 
@@ -69,16 +76,6 @@ public static class Acb4000ErrorCheck
         return true;
     }
 
-    internal static uint AdvanceByte(uint residue, byte value, uint polynomial)
-    {
-        if (polynomial == C.Polynomial)
-            return (residue << C.BitsPerByte) ^ Table[(byte)((residue >> (C.CheckBitCount - C.BitsPerByte)) ^ value)];
-        residue ^= (uint)value << (C.CheckBitCount - C.BitsPerByte);
-        for (var bit = 0; bit < C.BitsPerByte; bit++)
-            residue = (residue << 1) ^ ((residue & C.HighBit) != 0 ? polynomial : C.InitialValue);
-        return residue;
-    }
-
     private static uint ReverseShift(uint value, uint polynomial) => (value & 1) == 0 ? value >> 1
         : ((value ^ polynomial) >> 1) | C.HighBit;
 
@@ -95,13 +92,7 @@ public static class Acb4000ErrorCheck
     private static uint[] CreateTable()
     {
         var table = new uint[1 << C.BitsPerByte];
-        for (var value = 0; value < table.Length; value++)
-        {
-            var residue = (uint)value << (C.CheckBitCount - C.BitsPerByte);
-            for (var bit = 0; bit < C.BitsPerByte; bit++)
-                residue = (residue << 1) ^ ((residue & C.HighBit) != 0 ? C.Polynomial : C.InitialValue);
-            table[value] = residue;
-        }
+        Crc32Msb.FillTable(table, C.Polynomial);
         return table;
     }
 }

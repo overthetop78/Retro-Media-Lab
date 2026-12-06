@@ -170,3 +170,8 @@ Les deux nouveaux controles permanents sont autonomes : invalidation de la table
 Architecture : AIC010 depend seulement du bus IAic010SequencerBus ; AIC300 conserve la RAM byte[] empruntee et ne depend pas d’AIC010 ; l’adaptateur et les notifications d’arbitrage appartiennent a l’ACB4000. Aucune dependance projet Chips vers AcornEmu. Pas de nouvelle RAM ni copie par transfert. Algorithmes de carte/firmware/Winchester non optimises. Les references constructeur et toutes les sections historiques de la fiche ont ete conservees dans les six documents cibles.
 
 Cloture : banc source temporaire et copies binaires de reference supprimes ; CSV, dumps JIT et documentation constructeur conserves dans artifacts/adaptec-review. Anciens repertoires ACB4000 de Chips/Chips.Tests verifies vides puis supprimes. Diff sans erreur d’espacement ; aucun ancien type/namespace en production ou tests. Aucun commit effectue.
+
+
+## Revue du commit 871911c
+
+Le nettoyage, le partage de l’AIC250 et la validation complementaire sont suivis dans [Adaptec.Corrections.871911c.md](Adaptec.Corrections.871911c.md). L’ancienne mesure AIC250 avec somme nulle ne prouve pas une acquisition : elle est remplacee pour la qualification par deux parcours explicites, attente et 4096 detections AMD reussies. Les mesures historiques ci-dessus restent conservees avec cette limite.

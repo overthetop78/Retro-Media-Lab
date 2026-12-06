@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000MfmConstants;
@@ -5,17 +6,16 @@ using F = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 using A = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010RegisterConstants;
 using R = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Constants.Acb4000ReadSequencerConstants;
 using S = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010SequencerConstants;
-using D = RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants.Aic250ReadSynchronizerConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 
 /// <summary>Détection et assemblage sériel des champs ; le propriétaire fournit chaque cellule de lecture.</summary>
 public sealed class Acb4000ReadChannel
 {
-    private readonly Aic010Ecc ecc;
-    private readonly Aic010? aic;
-    private readonly Action? clockReferenceCell;
-    private readonly Aic250ReadSynchronizer synchronizer = new();
+    private readonly Aic010 aic;
+    private readonly Aic250 aic250;
+    private readonly Action clockReferenceCell;
+    private readonly Aic250ReadSynchronizer synchronizer;
     private readonly byte[] buffer = new byte[Acb4000ErrorCheckConstants.MaximumRecordLength];
     private ushort shift;
     private int seenCells;
@@ -32,26 +32,28 @@ public sealed class Acb4000ReadChannel
     private bool nativeAccepted;
     private bool nativeEnabled;
     private ulong nativeTransferStart;
-    private readonly Aic250ReadPipeline readPipeline = new();
+    private readonly Aic250ReadPipeline readPipeline;
     private bool nativeAddressMarkDetected;
 
-    public Acb4000ReadChannel(int blockSize = Acb4000ParameterConstants.MinimumBlockSize)
-        : this(Acb4000.CreateFirmwareEcc(), blockSize) { }
-
-    public Acb4000ReadChannel(Aic010Ecc ecc, int blockSize = Acb4000ParameterConstants.MinimumBlockSize)
+    internal Acb4000ReadChannel(Aic010 aic, Aic250 aic250, Action clockReferenceCell,
+        int blockSize = Acb4000ParameterConstants.MinimumBlockSize)
     {
-        ArgumentNullException.ThrowIfNull(ecc);
-        this.ecc = ecc;
-        Configure(blockSize);
+        ArgumentNullException.ThrowIfNull(aic);
+        ArgumentNullException.ThrowIfNull(aic250);
+        ArgumentNullException.ThrowIfNull(clockReferenceCell);
+        if (blockSize is not (Acb4000ParameterConstants.MinimumBlockSize or Acb4000ParameterConstants.MediumBlockSize or Acb4000ParameterConstants.MaximumBlockSize))
+            throw new ArgumentOutOfRangeException(nameof(blockSize));
+        this.aic = aic;
+        this.aic250 = aic250;
+        this.clockReferenceCell = clockReferenceCell;
+        this.blockSize = blockSize;
+        synchronizer = aic250.ReadSynchronizer;
+        readPipeline = aic250.ReadPipeline;
     }
 
-    internal Acb4000ReadChannel(Aic010 aic, Action clockReferenceCell, int blockSize = Acb4000ParameterConstants.MinimumBlockSize)
-        : this(aic?.Ecc ?? throw new ArgumentNullException(nameof(aic)), blockSize) { this.aic = aic; this.clockReferenceCell = clockReferenceCell; }
-
-    public bool IntegrityValid => completedLength != 0 && (aic is null ? ecc.CheckPassed
-        : nativeAccepted && aic.Sequencer.ReadFieldCompleted && aic.Sequencer.ReadFieldEccValid);
+    public bool IntegrityValid => completedLength != 0 && (nativeAccepted && aic.Sequencer.ReadFieldCompleted && aic.Sequencer.ReadFieldEccValid);
     public ReadOnlySpan<byte> Field => buffer.AsSpan(0, completedLength);
-    internal ulong TransferredBytes => aic is null ? 0 : unchecked(aic.Sequencer.TransferByteCount - nativeTransferStart);
+    internal ulong TransferredBytes => unchecked(aic.Sequencer.TransferByteCount - nativeTransferStart);
     public bool FieldClockValid { get; private set; }
     /// <summary>Compteur des synchronisations, y compris les champs interrompus ou de marque inconnue.</summary>
     public uint FieldSequence { get; private set; }
@@ -80,10 +82,8 @@ public sealed class Acb4000ReadChannel
 
     internal void BeginIdRead()
     {
-        if (aic is null) return;
-        synchronizer.Reset();
+        aic250.ResetReadSynchronization();
         nativeAccepted = nativeAddressMarkDetected = false;
-        readPipeline.Reset();
         nativeEnabled = true;
         aic.TryWrite((byte)(S.RamBase + R.IdCompletionState), S.StopState);
         aic.TryWrite((byte)(S.RamBase + R.IdEccState), R.CheckedIdNext);
@@ -93,10 +93,8 @@ public sealed class Acb4000ReadChannel
 
     internal void BeginDataRead()
     {
-        if (aic is null) return;
-        synchronizer.Reset();
+        aic250.ResetReadSynchronization();
         nativeAccepted = nativeAddressMarkDetected = false;
-        readPipeline.Reset();
         nativeEnabled = true;
         aic.TryWrite(A.Branch, R.RetryBranch);
         aic.TryWrite(A.StartStatus, R.ReadDataStart);
@@ -104,11 +102,11 @@ public sealed class Acb4000ReadChannel
 
     internal void StopRead()
     {
-        synchronizer.Reset();
+        aic250.SetReadGate(aic.Sequencer.ReadGate);
         nativeAccepted = nativeAddressMarkDetected = false;
-        readPipeline.Reset();
         nativeEnabled = false;
-        if (aic is not null) aic.TryWrite(A.StartStatus, S.StopState);
+        aic.TryWrite(A.StartStatus, S.StopState);
+        aic250.SetReadGate(aic.Sequencer.ReadGate);
         active = false;
     }
 
@@ -118,7 +116,6 @@ public sealed class Acb4000ReadChannel
     private bool ReadIdFromStack(bool parameterOnly, out Acb4000IdField id)
     {
         id = default;
-        if (aic is null) return Acb4000FieldCodec.TryDecodeId(Field, out id);
         if (completedLength != F.IdRecordLength || !nativeAccepted) return false;
         Span<byte> record = stackalloc byte[F.IdRecordLength];
         Field.CopyTo(record);
@@ -133,20 +130,16 @@ public sealed class Acb4000ReadChannel
 
     public Acb4000FieldKind Feed(bool cell)
     {
-        if (aic is not null && nativeEnabled && !active && aic.Sequencer.Stopped) BeginIdRead();
+        if (nativeEnabled && !active && aic.Sequencer.Stopped) BeginIdRead();
         var physicalSynchronization = false;
-        if (aic is not null)
-        {
-            clockReferenceCell!();
-            physicalSynchronization = synchronizer.ClockCell(cell, nativeEnabled && aic.Sequencer.ReadGate);
-            cell = readPipeline.ClockCell(cell);
-        }
+        clockReferenceCell();
+        physicalSynchronization = synchronizer.ClockCell(cell, nativeEnabled && aic.Sequencer.ReadGate);
+        cell = readPipeline.ClockCell(cell);
         shift = (ushort)((shift << 1) | (cell ? 1 : 0));
-        if (seenCells < C.CellsPerByte) seenCells++;
-        var synchronization = seenCells == C.CellsPerByte && shift == C.MissingClockA1;
+        if (seenCells < Aic250MfmConstants.CellsPerByte) seenCells++;
+        var synchronization = false;
         var syncByte = F.SyncByte;
-        if (aic is not null) synchronization = false;
-        if (aic is not null && nativeEnabled)
+        if (nativeEnabled)
         {
             if (physicalSynchronization)
             {
@@ -181,19 +174,13 @@ public sealed class Acb4000ReadChannel
             kind = Acb4000FieldKind.None;
             FieldClockValid = false;
             buffer[0] = syncByte;
-            if (aic is null)
-            {
-                ecc.BeginField();
-                ecc.TryClockDataByte(F.SyncByte);
-            }
             return Acb4000FieldKind.None;
         }
         if (!active) return Acb4000FieldKind.None;
         fieldCells++;
         // After synchronization the first cell is CLOCK, the second DATA.
         // Keep the visible syndrome current even between assembled bytes.
-        if (aic is null && fieldCells % C.CellsPerBit == 0) ecc.TryClockDataBit(cell);
-        if (fieldCells != C.CellsPerByte) return Acb4000FieldKind.None;
+        if (fieldCells != Aic250MfmConstants.CellsPerByte) return Acb4000FieldKind.None;
         fieldCells = 0;
         var value = Acb4000MfmEncoding.Decode(shift, ref previousData, out var valid);
         clocksValid &= valid;

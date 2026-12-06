@@ -3,8 +3,8 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
 /// <summary>Contrôle et taps ECC AIC-010, description constructeur Rev B, pages 13–15.</summary>
 public static class Aic010EccConstants
 {
-    public const int FirstPolynomialRegister = 0x74;
-    public const int LastPolynomialRegister = 0x77;
+    public const int FirstPolynomialRegister = Aic010RegisterConstants.FirstPolynomial;
+    public const int LastPolynomialRegister = Aic010RegisterConstants.LastPolynomial;
     public const int BitsPerByte = 8;
     public const int HighByteShift = 24;
     public const int MiddleByteShift = 16;

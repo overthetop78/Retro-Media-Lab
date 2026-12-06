@@ -2,12 +2,6 @@ using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Enums;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Interfaces;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Services;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Constants;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Interfaces;
-using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.Adaptec.AIC010;
 

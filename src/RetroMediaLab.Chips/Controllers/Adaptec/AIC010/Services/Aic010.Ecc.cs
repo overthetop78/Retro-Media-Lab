@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Checksums;
 using C = RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Constants.Aic010EccConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
@@ -17,7 +18,7 @@ public sealed partial class Aic010Ecc
     private uint _feedbackPolynomial = 1U << C.LowBit16;
     private bool _dataClockEnabled;
 
-    internal bool ShiftPending => _shiftPending;
+    public bool ShiftPending => _shiftPending;
     public byte Control => _control;
     public bool ResetAsserted => (_control & C.Reset) != 0;
     public bool SectorBranchEnabled => (_control & C.SectorBranch) != 0;
@@ -113,7 +114,8 @@ public sealed partial class Aic010Ecc
         if (!_dataClockEnabled) return false;
         if ((_control & (C.LengthMask | C.DisableFeedback | C.Clear)) == C.Length32)
         {
-            _syndrome = AdvanceByte32(_syndrome, value);
+            if (!_byteTableValid || _tablePolynomial != Polynomial) EnsureByteTable();
+            _syndrome = Crc32Msb.AdvanceByte(_syndrome, value, _byteTable);
             return true;
         }
         for (var bit = C.BitsPerByte - 1; bit >= 0; bit--)

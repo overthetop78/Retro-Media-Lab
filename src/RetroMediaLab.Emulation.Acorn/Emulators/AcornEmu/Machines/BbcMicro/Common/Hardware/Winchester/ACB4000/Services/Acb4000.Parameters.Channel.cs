@@ -21,10 +21,8 @@ public sealed class Acb4000ParameterChannel
     private uint firstLogicalAddress;
     private bool sequentialLayout;
 
-    public Acb4000ParameterChannel() : this(Acb4000.CreateFirmwareEcc()) { }
-
-    public Acb4000ParameterChannel(Aic010Ecc ecc) => reader = new(ecc);
-    internal Acb4000ParameterChannel(Aic010 aic, Action clockReferenceCell) => reader = new(aic, clockReferenceCell);
+    internal Acb4000ParameterChannel(Aic010 aic, Aic250 aic250, Action clockReferenceCell) =>
+        reader = new(aic, aic250, clockReferenceCell);
 
     public int ParametersRead => count;
     public bool WaitingForIndex => active && !reading;

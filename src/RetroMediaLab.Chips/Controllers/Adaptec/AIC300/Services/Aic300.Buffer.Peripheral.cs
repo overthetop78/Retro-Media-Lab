@@ -13,6 +13,7 @@ public sealed partial class Aic300
     private bool peripheralWriteReady;
     private byte peripheralReadLatch;
     private byte peripheralWriteLatch;
+    /// <summary>Niveau de requête RAM A et identité, publiés après mutation des latches.</summary>
     public event Action<bool, uint>? PeripheralCycleChanged;
     public bool PeripheralCyclePending => peripheralReadPending || peripheralWritePending;
     public uint PeripheralCycleEpoch { get; private set; }
@@ -60,6 +61,7 @@ public sealed partial class Aic300
         return true;
     }
 
+    /// <summary>Cycle RAM périphérique effectivement accordé par le propriétaire des horloges.</summary>
     public bool CompletePeripheralCycle()
     {
         if (ResetAsserted) return false;
@@ -87,6 +89,7 @@ public sealed partial class Aic300
         PeripheralCycleChanged?.Invoke(false, PeripheralCycleEpoch);
     }
 
+    /// <summary>Cycle périphérique achevé ; son sens vient de ROP/WOP, sans limite STOP.</summary>
     public bool TryTransferPeripheral(byte incoming, out byte outgoing)
     {
         outgoing = 0;

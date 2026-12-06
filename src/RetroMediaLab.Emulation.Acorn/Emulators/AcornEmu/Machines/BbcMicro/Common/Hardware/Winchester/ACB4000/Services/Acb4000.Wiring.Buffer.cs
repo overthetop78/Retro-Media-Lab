@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 public sealed partial class Acb4000
 {
     private readonly Aic010 _aic;
+    private readonly Aic250 _aic250;
     private readonly Aic300 _sequencerBuffer;
     private Aic010Ecc _eccRegisters => _aic.Ecc;
     internal Aic010 Aic => _aic;
@@ -18,13 +19,10 @@ public sealed partial class Acb4000
 
     private void ConnectBufferClockInputs()
     {
-        if (_sequencerBuffer is not null)
-        {
-            _sequencerBuffer.PeripheralCycleChanged += ReceivePeripheralCycle;
-            _sequencerBuffer.HostCycleChanged += ReceiveHostCycle;
-            ReceivePeripheralCycle(_sequencerBuffer.PeripheralCyclePending, _sequencerBuffer.PeripheralCycleEpoch);
-            ReceiveHostCycle(_sequencerBuffer.HostCyclePending, _sequencerBuffer.HostCycleEpoch);
-        }
+        _sequencerBuffer.PeripheralCycleChanged += ReceivePeripheralCycle;
+        _sequencerBuffer.HostCycleChanged += ReceiveHostCycle;
+        ReceivePeripheralCycle(_sequencerBuffer.PeripheralCyclePending, _sequencerBuffer.PeripheralCycleEpoch);
+        ReceiveHostCycle(_sequencerBuffer.HostCyclePending, _sequencerBuffer.HostCycleEpoch);
         _aic.Clocks.BufferClockFell += BufferClockFell;
     }
 
@@ -63,13 +61,13 @@ public sealed partial class Acb4000
         // The generator calls only at an actual selected, driven CLKA falling edge.
         if (peripheralAddressSampled)
         {
-            _sequencerBuffer!.CompletePeripheralCycle();
+            _sequencerBuffer.CompletePeripheralCycle();
             _aic.Sequencer.PollBufferTransfers();
             peripheralAddressSampled = false;
         }
         else if (hostAddressSampled)
         {
-            _sequencerBuffer!.CompleteHostCycle();
+            _sequencerBuffer.CompleteHostCycle();
             hostAddressSampled = false;
         }
         // The first edge samples the address, the next granted edge completes RAM.

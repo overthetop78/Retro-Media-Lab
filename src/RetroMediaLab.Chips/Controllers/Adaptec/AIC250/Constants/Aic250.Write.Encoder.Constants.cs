@@ -4,7 +4,7 @@ namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
 public static class Aic250WriteEncoderConstants
 {
     public const int DelayBits = 3;
-    public const int CellsPerBit = 2;
+    public const int CellsPerBit = Aic250MfmConstants.CellsPerBit;
     public const int DelayCells = DelayBits * CellsPerBit;
     public const int ClockCellShift = 1;
     public const byte PairMask = 3;

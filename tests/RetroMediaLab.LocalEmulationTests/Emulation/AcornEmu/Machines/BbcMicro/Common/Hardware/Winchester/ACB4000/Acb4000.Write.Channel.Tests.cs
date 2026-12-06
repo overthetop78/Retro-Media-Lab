@@ -20,7 +20,7 @@ public sealed class Acb4000WriteChannelTests
     [Fact]
     public void WriteGatePublishesOnlyItsOpeningClosingAndResetEdges()
     {
-        var channel = new Acb4000WriteChannel();
+        var channel = new Acb4000WriteChannelReference();
         var edges = new List<(int Cell, bool Gate)>();
         var cell = 0;
         channel.WriteGateChanged += gate => { Assert.Equal(channel.WriteGate, gate); edges.Add((cell, gate)); };
@@ -37,7 +37,7 @@ public sealed class Acb4000WriteChannelTests
     [Fact]
     public void SegmentMatchesTheIndependentDataEccVectorAndExactGateLength()
     {
-        var channel = new Acb4000WriteChannel();
+        var channel = new Acb4000WriteChannelReference();
         channel.Begin(Enumerable.Repeat((byte)0x6c, 256).ToArray());
         var words = ReadWords(channel, 15 + 262 + 2);
         var previous = false;
@@ -73,10 +73,10 @@ public sealed class Acb4000WriteChannelTests
     {
         var payload = Enumerable.Range(0, size).Select(index => (byte)index).ToArray();
         var expected = payload.ToArray();
-        var channel = new Acb4000WriteChannel();
+        var channel = new Acb4000WriteChannelReference();
         channel.Begin(payload);
         Array.Fill(payload, (byte)0);
-        var reader = new Acb4000ReadChannel(size);
+        var reader = new Acb4000ReadChannelReference(size);
         var fields = 0;
         foreach (var word in ReadWords(channel, 15 + size + 6 + 2))
             for (var bit = 15; bit >= 0; bit--)
@@ -99,7 +99,7 @@ public sealed class Acb4000WriteChannelTests
     [InlineData(4463)]
     public void ResetInterruptsAnySegmentWithoutEmittingAnotherCell(int cells)
     {
-        var channel = new Acb4000WriteChannel();
+        var channel = new Acb4000WriteChannelReference();
         channel.Begin(new byte[256]);
         for (var index = 0; index < cells; index++) channel.ClockCell();
         channel.Reset();
@@ -113,8 +113,8 @@ public sealed class Acb4000WriteChannelTests
     [Fact]
     public void InvalidSizeOrRestartDoesNotChangeThePendingCells()
     {
-        var channel = new Acb4000WriteChannel();
-        var reference = new Acb4000WriteChannel();
+        var channel = new Acb4000WriteChannelReference();
+        var reference = new Acb4000WriteChannelReference();
         var payload = Enumerable.Repeat((byte)0xff, 256).ToArray();
         channel.Begin(payload);
         reference.Begin(payload);
@@ -132,7 +132,7 @@ public sealed class Acb4000WriteChannelTests
     [Fact]
     public void ClockingDoesNotAllocateAfterConstructionAndPreparation()
     {
-        var channel = new Acb4000WriteChannel();
+        var channel = new Acb4000WriteChannelReference();
         var payload = new byte[1024];
         channel.Begin(payload);
         while (channel.WriteGate) channel.ClockCell();
@@ -143,7 +143,7 @@ public sealed class Acb4000WriteChannelTests
         Assert.Equal(before, after);
     }
 
-    private static ushort[] ReadWords(Acb4000WriteChannel channel, int count)
+    private static ushort[] ReadWords(Acb4000WriteChannelReference channel, int count)
     {
         var words = new ushort[count];
         for (var index = 0; index < count; index++)

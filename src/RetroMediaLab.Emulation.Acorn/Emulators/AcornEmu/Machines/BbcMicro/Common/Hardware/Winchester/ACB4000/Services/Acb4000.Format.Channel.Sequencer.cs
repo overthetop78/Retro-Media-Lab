@@ -9,31 +9,33 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 
 public sealed partial class Acb4000FormatChannel
 {
-    private readonly Aic010? aic;
-    private readonly Action? clockReferenceCell;
-    private readonly Aic250WriteEncoder encoder = new();
+    private readonly Aic010 aic;
+    private readonly Action clockReferenceCell;
+    private readonly Aic250WriteEncoder encoder;
     private bool nativeGate;
     private bool nativeStarted;
     private bool nativeData;
     private byte nativePair;
 
-    public Acb4000FormatChannel() { }
-
-    internal Acb4000FormatChannel(Aic010 aic, Action clockReferenceCell) { this.aic = aic; this.clockReferenceCell = clockReferenceCell; }
+    internal Acb4000FormatChannel(Aic010 aic, Aic250 aic250, Action clockReferenceCell)
+    {
+        this.aic = aic;
+        this.clockReferenceCell = clockReferenceCell;
+        encoder = aic250.WriteEncoder;
+    }
 
     private void ResetNativeOutput()
     {
         var wasWriting = nativeGate;
         nativeGate = nativeStarted = nativeData = false;
         nativePair = 0;
-        encoder.Reset();
         if (wasWriting) PublishWriteGate();
     }
 
     private void BeginNativeTrack(byte fill)
     {
         ResetNativeOutput();
-        var sequencer = aic!.Sequencer;
+        var sequencer = aic.Sequencer;
         sequencer.TryWriteProgram((byte)(S.RamBase + C.IdEccState), C.IdContinuationState);
         sequencer.TryWriteProgram((byte)(S.RamBase + C.DataEccState), C.DataContinuation);
         sequencer.TryWriteProgram((byte)(S.RamBase + C.TailGapState), C.TailContinuation);
@@ -56,16 +58,16 @@ public sealed partial class Acb4000FormatChannel
         var address = firstAddress + (uint)(entry & L.LogicalSectorMask);
         if (defective) address |= F.DefectiveAddressMask;
         for (var index = 0; index < F.AddressByteCount; index++)
-            aic!.Sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + index),
+            aic.Sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + index),
                 (byte)(address >> ((F.AddressByteCount - 1 - index) * S.BitsPerByte)));
-        aic!.Sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + F.AddressByteCount), flags);
+        aic.Sequencer.TryWriteProgram((byte)(S.RamBase + S.DataColumn * S.ColumnStride + F.AddressByteCount), flags);
     }
 
     private bool ClockNativeCell(bool index)
     {
         if (Complete || phase == Acb4000FormatChannelPhase.Idle) return false;
-        clockReferenceCell!();
-        var sequencer = aic!.Sequencer;
+        clockReferenceCell();
+        var sequencer = aic.Sequencer;
         sequencer.SetIndex(index);
         if (phase == Acb4000FormatChannelPhase.WaitForIndex && sequencer.State == C.GapState)
         {

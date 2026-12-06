@@ -45,8 +45,8 @@ public sealed partial class Aic010
         return (byte)((gpioControl & (gpioControl >> C.DecodeShift)) & selected);
     }
 
-    internal void BeginExternalCycle(byte register, bool writing) => externalDecode = DecodeExternalCycle(register, writing);
-    internal void EndExternalCycle() => externalDecode = 0;
+    public void BeginExternalCycle(byte register, bool writing) => externalDecode = DecodeExternalCycle(register, writing);
+    public void EndExternalCycle() => externalDecode = 0;
 
     public bool TryRead(byte register, out byte value)
     {

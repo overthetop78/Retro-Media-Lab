@@ -336,6 +336,17 @@ public sealed class Aic010SequencerTests
 
     private sealed class Buffer : IAic010SequencerBus
     {
+        // This fixture supplies complete, unclocked cycles only. It never grants a clocked request.
+        public void ConfigureClockedTransfers(bool enabled)
+        {
+            if (enabled) throw new NotSupportedException("This fixture has no RAM clock source.");
+        }
+        public void RequestBufferRead() => throw new InvalidOperationException("Unexpected clocked read.");
+        public bool TryCompleteBufferRead(out byte value) { value = 0; return false; }
+        public void RequestBufferWrite(byte value) => throw new InvalidOperationException("Unexpected clocked write.");
+        public bool TryCompleteBufferWrite() => false;
+        public void CancelBufferTransfers() { }
+
         internal byte[] Data { get; } = new byte[65536];
         internal int Reads;
         internal int Writes;

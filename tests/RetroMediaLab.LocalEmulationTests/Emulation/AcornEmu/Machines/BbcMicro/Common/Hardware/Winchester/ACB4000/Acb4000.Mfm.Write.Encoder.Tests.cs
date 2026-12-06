@@ -35,7 +35,7 @@ public sealed class Acb4000MfmWriteEncoderTests
     public void FirmwareWamPulseCreatesTheMissingClockA1()
     {
         var encoder = new Aic250WriteEncoder();
-        Assert.Equal(Acb4000MfmConstants.MissingClockA1,
+        Assert.Equal(Aic250MfmConstants.MissingClockA1,
             EncodeByte(encoder, Acb4000FieldConstants.SyncByte, Acb4000AicFirmwareConstants.InitialWriteAddressMark));
     }
 
@@ -86,6 +86,17 @@ public sealed class Acb4000MfmWriteEncoderTests
 
     private sealed class Buffer : IAic010SequencerBus
     {
+        // This fixture supplies complete, unclocked cycles only. It never grants a clocked request.
+        public void ConfigureClockedTransfers(bool enabled)
+        {
+            if (enabled) throw new NotSupportedException("This fixture has no RAM clock source.");
+        }
+        public void RequestBufferRead() => throw new InvalidOperationException("Unexpected clocked read.");
+        public bool TryCompleteBufferRead(out byte value) { value = 0; return false; }
+        public void RequestBufferWrite(byte value) => throw new InvalidOperationException("Unexpected clocked write.");
+        public bool TryCompleteBufferWrite() => false;
+        public void CancelBufferTransfers() { }
+
         public byte ReadBuffer() => 0;
         public void WriteBuffer(byte value) { }
     }

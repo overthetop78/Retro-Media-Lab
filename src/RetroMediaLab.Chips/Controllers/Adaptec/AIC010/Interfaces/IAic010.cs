@@ -2,6 +2,7 @@ using RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Services;
 namespace RetroMediaLab.Chips.Controllers.Adaptec.AIC010.Interfaces;
 public interface IAic010
 {
+    const int SystemClockEdgesPerCycle = Constants.Aic010ClockConstants.EdgesPerCycle;
     Aic010Ecc Ecc { get; }
     Aic010Sequencer Sequencer { get; }
     Aic010Clocks Clocks { get; }
@@ -25,6 +26,8 @@ public interface IAic010
     void SetGpioInputs(byte levels);
     void SetBranchInput(bool level);
     bool TrySynchronizeRead(byte shiftedNrz, bool addressMarkDetected);
+    void BeginExternalCycle(byte register, bool writing);
+    void EndExternalCycle();
     byte DecodeExternalCycle(byte register, bool writing);
     void Reset();
     void ConfigureClockedBufferTransfers(bool enabled);

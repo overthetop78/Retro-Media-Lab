@@ -20,7 +20,7 @@ public sealed class Acb4000FormatChannelTests
     [Fact]
     public void FormatGatePublishesIndexOpeningTailClosingAndResetWithoutStableNotifications()
     {
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         var levels = new List<bool>();
         channel.WriteGateChanged += gate => { Assert.Equal(channel.WriteGate, gate); levels.Add(gate); };
         channel.BeginTrack([0, 0x41], 0, 256, false, 0x6c);
@@ -44,11 +44,11 @@ public sealed class Acb4000FormatChannelTests
     {
         byte[] flags = [0, 2, 0x31, 0x22, 0x16, 1, 0x16, 1, 0];
         byte[] map = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0x49];
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         channel.BeginTrack(map, 0, 256, false, 0x6c, physicalParameters: flags);
         // BeginTrack owns a copy; subsequent changes in the caller cannot change an ID.
         Array.Fill(flags, (byte)0x7f);
-        var reader = new Acb4000ReadChannel(256);
+        var reader = new Acb4000ReadChannelReference(256);
         var ids = new List<Acb4000IdField>();
         foreach (var word in ReadWords(channel, 10 * 310))
             for (var bit = 15; bit >= 0; bit--)
@@ -69,7 +69,7 @@ public sealed class Acb4000FormatChannelTests
     [Fact]
     public void FirstSectorMatchesTheFirmwareByteSequenceAndIndependentEccVectors()
     {
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         channel.BeginTrack([0, 0x41], 0, 256, false, 0x6c);
         var words = ReadWords(channel, 310);
         var expected = Enumerable.Repeat((byte)0x4e, 9).Concat(new byte[12])
@@ -97,11 +97,11 @@ public sealed class Acb4000FormatChannelTests
         Assert.True(Acb4000FormatGeometry.TryCreate(parameters, 0, sequential ? (byte)1 : (byte)2, out var geometry));
         var map = new byte[slots];
         Assert.True(Acb4000TrackLayout.TryBuild(parameters, geometry, 1, 0, default, map, out _));
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         channel.BeginTrack(map, 256, size, sequential, 0x37);
         var length = slots * (size + overhead) - (sequential ? 10 : 0);
         var words = ReadWords(channel, length + 8);
-        var reader = new Acb4000ReadChannel(size);
+        var reader = new Acb4000ReadChannelReference(size);
         var ids = new List<Acb4000IdField>();
         var data = new List<byte[]>();
         foreach (var word in words)
@@ -142,7 +142,7 @@ public sealed class Acb4000FormatChannelTests
     [InlineData(true, 19)]
     public void SequentialSelectionChangesOnlyTheGapsAfterTheFirstSector(bool sequential, int gap)
     {
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         channel.BeginTrack([0, 0x41], 0, 256, sequential, 0x6c);
         var words = ReadWords(channel, 310 + gap + 12 + 10);
         var bytes = words.Select(DataBits).ToArray();
@@ -156,13 +156,13 @@ public sealed class Acb4000FormatChannelTests
     [Fact]
     public void DefectiveSlotsKeepTheirMarkAndAdvanceTheRecordedDefectCounter()
     {
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         byte[] map = [0, 0x80, 0x41];
         channel.BeginTrack(map, 100, 256, false, 0x6c, precedingDefects: 3);
         // The channel owns its copy, not a reference to the caller's mutable table.
         map.AsSpan().Fill(0xff);
         var words = ReadWords(channel, 3 * 310);
-        var reader = new Acb4000ReadChannel();
+        var reader = new Acb4000ReadChannelReference();
         var fields = new List<Acb4000IdField>();
         foreach (var word in words)
             for (var bit = 15; bit >= 0; bit--)
@@ -178,7 +178,7 @@ public sealed class Acb4000FormatChannelTests
     [Fact]
     public void IndexStartsWritingButDoesNotInterruptTheSectorSequence()
     {
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         channel.BeginTrack([0x40], 0, 256, false, 0x6c);
         for (var cell = 0; cell < 1000; cell++) Assert.False(channel.ClockCell(index: false));
         Assert.True(channel.WaitingForIndex);
@@ -200,7 +200,7 @@ public sealed class Acb4000FormatChannelTests
     [Fact]
     public void ResetDropsTheGateAtEverySectionOfTheWrittenRecord()
     {
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         foreach (var cells in new[] { 0, 1, 9 * 16, 21 * 16, 31 * 16, 46 * 16, 308 * 16, 310 * 16 + 7 })
         {
             channel.BeginTrack([0x40], 0, 256, false, 0x6c);
@@ -216,8 +216,8 @@ public sealed class Acb4000FormatChannelTests
     [Fact]
     public void InvalidNewTrackLeavesAnExistingWriteUntouched()
     {
-        var channel = new Acb4000FormatChannel();
-        var control = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
+        var control = new Acb4000FormatChannelReference();
         channel.BeginTrack([0x40], 0, 256, false, 0x6c);
         control.BeginTrack([0x40], 0, 256, false, 0x6c);
         Assert.Equal(control.ClockCell(true), channel.ClockCell(true));
@@ -232,7 +232,7 @@ public sealed class Acb4000FormatChannelTests
     [Fact]
     public void WritingAndPreparingTheNextTrackDoNotAllocateAfterConstruction()
     {
-        var channel = new Acb4000FormatChannel();
+        var channel = new Acb4000FormatChannelReference();
         byte[] map = [0, 0x41];
         channel.BeginTrack(map, 0, 256, false, 0x6c);
         for (var cell = 0; cell < 1000; cell++) channel.ClockCell(cell == 0);
@@ -247,7 +247,7 @@ public sealed class Acb4000FormatChannelTests
         Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
     }
 
-    private static ushort[] ReadWords(Acb4000FormatChannel channel, int count)
+    private static ushort[] ReadWords(Acb4000FormatChannelReference channel, int count)
     {
         var words = new ushort[count];
         for (var cell = 0; cell < count * 16; cell++)

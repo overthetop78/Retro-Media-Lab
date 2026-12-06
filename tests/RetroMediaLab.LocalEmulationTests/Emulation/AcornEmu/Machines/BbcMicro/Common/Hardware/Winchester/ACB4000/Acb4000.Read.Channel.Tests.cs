@@ -47,7 +47,7 @@ public sealed class Acb4000ReadChannelTests
     public void NativeDecoderCompletesOnlyAfterTheFourBitNrzDelay(bool dataField)
     {
         var owner = new Acb4000(_ => null, 2_000_000);
-        var channel = new Acb4000ReadChannel(owner.Aic, typeof(Acb4000).GetMethod("ClockReferenceCell", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Action>(owner));
+        var channel = new Acb4000ReadChannel(owner.Aic, (Aic250)typeof(Acb4000).GetField("_aic250", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(owner)!, typeof(Acb4000).GetMethod("ClockReferenceCell", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Action>(owner));
         byte[] record;
         if (dataField)
         {
@@ -72,7 +72,7 @@ public sealed class Acb4000ReadChannelTests
     public void ReadGateResetDiscardsDelayedCellsAndRequiresANewPreamble()
     {
         var owner = new Acb4000(_ => null, 2_000_000);
-        var channel = new Acb4000ReadChannel(owner.Aic, typeof(Acb4000).GetMethod("ClockReferenceCell", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Action>(owner));
+        var channel = new Acb4000ReadChannel(owner.Aic, (Aic250)typeof(Acb4000).GetField("_aic250", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(owner)!, typeof(Acb4000).GetMethod("ClockReferenceCell", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Action>(owner));
         var results = new List<ReadEvent>();
         channel.BeginIdRead();
         for (var index = 0; index < 12; index++) FeedWord(channel, 0xaaaa, results);
@@ -96,7 +96,7 @@ public sealed class Acb4000ReadChannelTests
         for (uint address = 0; address < 256; address++)
             foreach (byte flags in new byte[] { 0, 1, 0x80, 0xff })
             {
-                var channel = new Acb4000ReadChannel();
+                var channel = new Acb4000ReadChannelReference();
                 var id = new byte[10];
                 Acb4000FieldCodec.WriteId(id, address, flags);
                 var results = new List<ReadEvent>();
@@ -115,7 +115,7 @@ public sealed class Acb4000ReadChannelTests
     {
         var actual = Acb4000.CreateFirmwareEcc();
         var expected = Acb4000.CreateFirmwareEcc();
-        var channel = new Acb4000ReadChannel(actual);
+        var channel = new Acb4000ReadChannelReference(actual);
         var results = new List<ReadEvent>();
         FeedWord(channel, 0x4489, results);
         expected.TryClockDataByte(0xa1);
@@ -181,7 +181,7 @@ public sealed class Acb4000ReadChannelTests
         Acb4000FieldCodec.WriteData(data, payload);
         for (var phase = 0; phase < 16; phase++)
         {
-            var channel = new Acb4000ReadChannel(size);
+            var channel = new Acb4000ReadChannelReference(size);
             for (var bit = 0; bit < phase; bit++) channel.Feed(false);
             var results = new List<ReadEvent>();
             FeedField(channel, Id(), results);
@@ -202,7 +202,7 @@ public sealed class Acb4000ReadChannelTests
     [Fact]
     public void OrdinaryA1CannotStartAFieldWithoutItsMissingClock()
     {
-        var channel = new Acb4000ReadChannel();
+        var channel = new Acb4000ReadChannelReference();
         var results = new List<ReadEvent>();
         var previous = false;
         foreach (var value in Id()) FeedWord(channel, Acb4000MfmEncoding.Encode(value, ref previous), results);
@@ -213,7 +213,7 @@ public sealed class Acb4000ReadChannelTests
     [Fact]
     public void ANewSyncAbandonsTheIncompleteFieldAndAnUnknownMarkIsIgnored()
     {
-        var channel = new Acb4000ReadChannel();
+        var channel = new Acb4000ReadChannelReference();
         var results = new List<ReadEvent>();
         FeedField(channel, new byte[] { 0xa1, 0xf8, 0, 0, 0 }, results);
         Assert.Empty(results);
@@ -233,7 +233,7 @@ public sealed class Acb4000ReadChannelTests
         var previous = false;
         Acb4000MfmEncoding.WriteField(data, words, ref previous);
         words[10] ^= 0x8000;
-        var channel = new Acb4000ReadChannel();
+        var channel = new Acb4000ReadChannelReference();
         var results = new List<ReadEvent>();
         foreach (var word in words) FeedWord(channel, word, results);
         var received = Assert.Single(results);
@@ -253,7 +253,7 @@ public sealed class Acb4000ReadChannelTests
         Acb4000MfmEncoding.WriteField(data, words, ref previous);
         words[10] ^= 1;
         var results = new List<ReadEvent>();
-        var channel = new Acb4000ReadChannel();
+        var channel = new Acb4000ReadChannelReference();
         foreach (var word in words) FeedWord(channel, word, results);
         var received = Assert.Single(results);
         Assert.Equal(data[10] ^ 1, received.Bytes[10]);
@@ -267,7 +267,7 @@ public sealed class Acb4000ReadChannelTests
     [Fact]
     public void ResetAndReconfigurationDoNotRetainPartialOrCompletedFields()
     {
-        var channel = new Acb4000ReadChannel();
+        var channel = new Acb4000ReadChannelReference();
         var results = new List<ReadEvent>();
         FeedField(channel, Id(), results);
         Assert.False(channel.Field.IsEmpty);
@@ -301,7 +301,7 @@ public sealed class Acb4000ReadChannelTests
     private static byte[] Id() => Convert.FromHexString("A1FE00123480CFFFCE8F");
     private sealed record ReadEvent(Acb4000FieldKind Kind, byte[] Bytes, bool ClocksValid);
 
-    private static void FeedField(Acb4000ReadChannel channel, byte[] field, List<ReadEvent> results)
+    private static void FeedField(Acb4000ReadChannelReference channel, byte[] field, List<ReadEvent> results)
     {
         var words = new ushort[field.Length];
         var previous = false;
@@ -309,6 +309,21 @@ public sealed class Acb4000ReadChannelTests
         foreach (var word in words) FeedWord(channel, word, results);
     }
 
+    private static void FeedWord(Acb4000ReadChannelReference channel, ushort word, List<ReadEvent> results)
+    {
+        for (var bit = 15; bit >= 0; bit--)
+        {
+            var kind = channel.Feed((word & (1 << bit)) != 0);
+            if (kind != Acb4000FieldKind.None) results.Add(new(kind, channel.Field.ToArray(), channel.FieldClockValid));
+        }
+    }
+    private static void FeedField(Acb4000ReadChannel channel, byte[] field, List<ReadEvent> results)
+    {
+        var words = new ushort[field.Length];
+        var previous = false;
+        Acb4000MfmEncoding.WriteField(field, words, ref previous);
+        foreach (var word in words) FeedWord(channel, word, results);
+    }
     private static void FeedWord(Acb4000ReadChannel channel, ushort word, List<ReadEvent> results)
     {
         for (var bit = 15; bit >= 0; bit--)

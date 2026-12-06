@@ -91,17 +91,18 @@ public sealed partial class Acb4000 : IAcb4000
         _registerBus = registerBus;
         _aicOwnerTicksPerSecond = ticksPerSecond;
         _aicSystemHalfCyclesPerSecond = (long)sequencerTStatesPerSecond
-            * Aic010ClockConstants.EdgesPerCycle;
+            * IAic010.SystemClockEdgesPerCycle;
         _aicSystemEdgesPerTick = (int)Math.DivRem(_aicSystemHalfCyclesPerSecond, ticksPerSecond,
             out _aicSystemEdgeRemainder);
         _sequencerBuffer = new(_buffer);
         _aic = new(new Acb4000SequencerBus(_sequencerBuffer));
         ConnectBufferClockInputs();
         InitializeAic();
-        _readChannel = new(_aic, ClockReferenceCell);
-        _parameterChannel = new(_aic, ClockReferenceCell);
-        _writeChannel = new(_aic, ClockReferenceCell);
-        _formatChannel = new(_aic, ClockReferenceCell);
+        _aic250 = new Aic250();
+        _readChannel = new(_aic, _aic250, ClockReferenceCell);
+        _parameterChannel = new(_aic, _aic250, ClockReferenceCell);
+        _writeChannel = new(_aic, _aic250, ClockReferenceCell);
+        _formatChannel = new(_aic, _aic250, ClockReferenceCell);
         InitializeMemory();
         _bus = new Acb4000Bus(ticksPerSecond);
         _bus.OutputsChanged += () => _hostInterfaceChanged = true;

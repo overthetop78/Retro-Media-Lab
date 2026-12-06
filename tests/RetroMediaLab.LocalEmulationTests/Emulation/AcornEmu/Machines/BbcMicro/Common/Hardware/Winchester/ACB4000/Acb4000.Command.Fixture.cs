@@ -236,8 +236,8 @@ public sealed partial class Acb4000CommandTests
         private int readCell;
         private long seekOffset;
         private int rotationCell;
-        private Acb4000ReadChannel? writtenChannel;
-        private readonly Acb4000ReadChannel observedReadChannel = new(blockSize);
+        private Acb4000ReadChannelReference? writtenChannel;
+        private readonly Acb4000ReadChannelReference observedReadChannel = new(blockSize);
         private Acb4000IdField? observedId;
         private Acb4000IdField? writtenId;
         private TrackCapture? capturing;
@@ -310,7 +310,7 @@ public sealed partial class Acb4000CommandTests
                         capturing = formattingPrepared && sameTrack ? last! : new TrackCapture(cylinder, head);
                         if (!ReferenceEquals(capturing, last)) TrackWrites.Add(capturing);
                         capturing.Windows++;
-                        writtenChannel ??= new Acb4000ReadChannel(SectorSize);
+                        writtenChannel ??= new Acb4000ReadChannelReference(SectorSize);
                         writtenChannel.Configure(SectorSize);
                         if (!formattingPrepared) writtenId = observedId;
                         else if (!sameTrack) writtenId = null;

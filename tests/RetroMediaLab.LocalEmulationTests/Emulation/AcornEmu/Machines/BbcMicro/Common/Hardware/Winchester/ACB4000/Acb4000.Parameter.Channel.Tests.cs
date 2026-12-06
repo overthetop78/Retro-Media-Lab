@@ -24,7 +24,7 @@ public sealed class Acb4000ParameterChannelTests
     {
         var flags = new byte[9];
         Acb4000PhysicalParameters.Write(flags, Acb4000DriveParameters.Default);
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         channel.SetIndex(true);
         for (var index = 0; index < flags.Length; index++)
@@ -48,7 +48,7 @@ public sealed class Acb4000ParameterChannelTests
         };
         var flags = new byte[9];
         Acb4000PhysicalParameters.Write(flags, expected);
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         FeedParameters(channel, flags);
         Assert.False(channel.Complete);
@@ -69,7 +69,7 @@ public sealed class Acb4000ParameterChannelTests
     {
         var flags = new byte[9];
         Acb4000PhysicalParameters.Write(flags, Acb4000DriveParameters.Default);
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         channel.SetIndex(true);
         FeedId(channel, 0, flags[0]);
@@ -88,7 +88,7 @@ public sealed class Acb4000ParameterChannelTests
     {
         var flags = new byte[9];
         Acb4000PhysicalParameters.Write(flags, Acb4000DriveParameters.Default);
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         channel.SetIndex(true);
         for (var index = 0; index < flags.Length; index++) FeedId(channel, 0x7fffff, flags[index], defective: true);
@@ -102,7 +102,7 @@ public sealed class Acb4000ParameterChannelTests
     {
         var flags = new byte[9];
         Acb4000PhysicalParameters.Write(flags, Acb4000DriveParameters.Default);
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         channel.SetIndex(true);
         FeedId(channel, 0, flags[0]);
@@ -122,7 +122,7 @@ public sealed class Acb4000ParameterChannelTests
     [Fact]
     public void ValidIdsWithInvalidParameterValuesRemainAnInvalidFormat()
     {
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         channel.SetIndex(true);
         FeedParameters(channel, new byte[9]);
@@ -133,7 +133,7 @@ public sealed class Acb4000ParameterChannelTests
     [Fact]
     public void FourthBadCheckOfTheRequestedOrdinalEndsAcquisition()
     {
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         for (var attempt = 0; attempt < 4; attempt++)
         {
@@ -161,7 +161,7 @@ public sealed class Acb4000ParameterChannelTests
         var expected = Acb4000DriveParameters.Default with { Cylinders = 306, Heads = 4, LandingZone = 100 };
         var flags = new byte[9];
         Acb4000PhysicalParameters.Write(flags, expected);
-        var channel = new Acb4000ParameterChannel();
+        var channel = new Acb4000ParameterChannelReference();
         channel.Begin(Acb4000DriveParameters.Default);
         for (var ordinal = 0; ordinal < flags.Length; ordinal++)
         {
@@ -180,12 +180,12 @@ public sealed class Acb4000ParameterChannelTests
         Assert.Equal(expected, channel.Parameters);
     }
 
-    private static void FeedParameters(Acb4000ParameterChannel channel, byte[] flags)
+    private static void FeedParameters(Acb4000ParameterChannelReference channel, byte[] flags)
     {
         for (var index = 0; index < flags.Length; index++) FeedId(channel, (uint)(index * 2), flags[index]);
     }
 
-    private static void FeedId(Acb4000ParameterChannel channel, uint address, byte flags,
+    private static void FeedId(Acb4000ParameterChannelReference channel, uint address, byte flags,
         bool defective = false, bool corrupt = false)
     {
         Span<byte> id = stackalloc byte[10];

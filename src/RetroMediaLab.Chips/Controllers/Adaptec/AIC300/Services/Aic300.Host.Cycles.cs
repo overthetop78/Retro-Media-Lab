@@ -58,6 +58,7 @@ public sealed partial class Aic300
         hostCycleRequested = hostCycleReady = false;
         HostCycleChanged?.Invoke(false, HostCycleEpoch);
     }
+    /// <summary>Cycle RAM de lecture vers l'hôte ; DONE attend l'acquittement complet.</summary>
     public bool TryBeginHostRead(out byte outgoing)
     {
         outgoing = 0;
@@ -70,6 +71,7 @@ public sealed partial class Aic300
         return true;
     }
 
+    /// <summary>Cycle RAM après prélèvement de la donnée hôte à ACK ; DONE reste différé.</summary>
     public bool TryBeginHostWrite(byte incoming)
     {
         if (PeripheralReading || !HostTransferEnabled) return false;
@@ -91,6 +93,7 @@ public sealed partial class Aic300
         return true;
     }
 
+    /// <summary>Bus hôte libéré avant la fin du cycle ; aucune complétion DMA ni annulation des écritures RAM.</summary>
     public void CancelHostTransfer()
     {
         CancelHostCycle();
@@ -99,6 +102,7 @@ public sealed partial class Aic300
         PublishHostOutputs();
     }
 
+    /// <summary>Échange hôte complet, pour un propriétaire qui a déjà achevé REQ/ACK.</summary>
     public bool TryTransferHost(byte incoming, out byte outgoing)
     {
         outgoing = 0;
