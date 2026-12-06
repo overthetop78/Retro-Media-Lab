@@ -4,7 +4,7 @@ using BlipBuffer = RetroMediaLab.Chips.Audio.Common.Resampling.BandLimitedBuffer
 using Psg = RetroMediaLab.Chips.Audio.Sega.PSG.Services.SegaPsg;
 using PsgType = RetroMediaLab.Chips.Audio.Sega.PSG.Enums.SegaPsgType;
 using Ym2413 = RetroMediaLab.Chips.Audio.Yamaha.YM2413.Ym2413;
-using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Instruction.Ym2612;
+using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Ym2612;
 using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
 using RetroMediaLab.Chips.Audio.Yamaha.YM2413;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Audio;

@@ -1,6 +1,6 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 
-using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Instruction.Ym2612;
+using Ym2612 = RetroMediaLab.Chips.Audio.Yamaha.YM2612.Ym2612;
 using Ym3438 = RetroMediaLab.Chips.Audio.Yamaha.YM3438.Instruction.Ym3438;
 using System.Globalization;
 using System.IO;

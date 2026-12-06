@@ -1,9 +1,33 @@
-using RetroMediaLab.Chips.Common.Memory;
 
-namespace RetroMediaLab.Chips.Audio.Yamaha.YM2612.Instruction;
+namespace RetroMediaLab.Chips.Audio.Yamaha.YM2612;
 
 public sealed partial class Ym2612
 {
+    private static readonly uint[] DiscreteOutputMasks =
+    [
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffe0u,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffe0u,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffe0u,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffe0u,
+        0xffffffffu, 0xffffffe0u, 0xffffffffu, 0xffffffe0u,
+        0xffffffffu, 0xffffffe0u, 0xffffffe0u, 0xffffffe0u,
+        0xffffffffu, 0xffffffe0u, 0xffffffe0u, 0xffffffe0u,
+        0xffffffe0u, 0xffffffe0u, 0xffffffe0u, 0xffffffe0u,
+    ];
+
+    private static readonly uint[] EnhancedOutputMasks =
+    [
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
+    ];
+
+
     private static ReadOnlySpan<uint> sl_table =>
     [
         0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 992,
