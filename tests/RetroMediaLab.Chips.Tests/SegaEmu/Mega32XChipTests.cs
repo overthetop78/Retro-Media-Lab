@@ -526,4 +526,113 @@ public sealed class Mega32XChipTests
         }
         finally { chip.Cpu.ClearCodeCache(); }
     }
+
+    [Theory]
+    [InlineData(2)] [InlineData(4)]
+    public void IdenticalCachedWritesKeepCodeVersionAndEpoch(int size)
+    {
+        var memory = new Sh2Tests.MemoryBus();
+        memory.Write32(0x300, 0x12345678);
+        var chip = new Sh7095(memory);
+        try
+        {
+            chip.Write8(0xfffffe92, 1);
+            Assert.Equal(0x12345678u, chip.Read32(0x300));
+            var bus = new Sh7095.CpuBus(chip);
+            bus.MarkCode(0x300, 2);
+            long version = bus.CodeVersion(0x300);
+            long external = memory.CodeVersion(0x300);
+            ulong epoch = bus.CodeEpoch(0x300);
+            if (size == 2) chip.Write16(0x300, 0x1234);
+            else chip.Write32(0x300, 0x12345678);
+            Assert.NotEqual(external, memory.CodeVersion(0x300)); // Write-through still reaches the external bus.
+            Assert.Equal(version, bus.CodeVersion(0x300));
+            Assert.Equal(epoch, bus.CodeEpoch(0x300));
+            Assert.Equal(0x12345678u, chip.Read32(0x300));
+            if (size == 2) chip.Write16(0x300, 0x5678);
+            else chip.Write32(0x300, 0x56789abc);
+            Assert.NotEqual(version, bus.CodeVersion(0x300));
+            Assert.NotEqual(epoch, bus.CodeEpoch(0x300));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(2)] [InlineData(4)]
+    public void WideCachedWritesInvalidateOnlyChangedCompiledWords(int size)
+    {
+        var memory = new Sh2Tests.MemoryBus(); memory.Write32(0x300, 0x11112222);
+        var chip = new Sh7095(memory);
+        try
+        {
+            chip.Write8(0xfffffe92, 1); chip.Read32(0x300);
+            var bus = new Sh7095.CpuBus(chip); bus.MarkCode(0x302, 2);
+            ulong epoch = bus.CodeEpoch(0x300);
+            if (size == 2) chip.Write16(0x300, 0x3333); else chip.Write32(0x300, 0x33332222);
+            Assert.Equal(epoch, bus.CodeEpoch(0x300));
+            Assert.Equal(0x33332222u, chip.Read32(0x300));
+            if (size == 2) chip.Write16(0x302, 0x4444); else chip.Write32(0x300, 0x33334444);
+            Assert.NotEqual(epoch, bus.CodeEpoch(0x300));
+            Assert.Equal(0x33334444u, chip.Read32(0x300));
+            Assert.Equal(0x33334444u, memory.Read32(0x300));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(2, 15)] [InlineData(4, 13)] [InlineData(4, 14)] [InlineData(4, 15)]
+    public void UnalignedCachedWritesPreserveBothLines(int size, uint offset)
+    {
+        var memory = new Sh2Tests.MemoryBus();
+        var chip = new Sh7095(memory);
+        try
+        {
+            chip.Write8(0xfffffe92, 1); chip.Read32(0x300); chip.Read32(0x310);
+            var bus = new Sh7095.CpuBus(chip); bus.MarkCode(0x310, 2);
+            ulong epoch = bus.CodeEpoch(0x310);
+            uint address = 0x300 + offset;
+            if (size == 2) { chip.Write16(address, 0x1234); Assert.Equal(0x1234, chip.Read16(address)); }
+            else { chip.Write32(address, 0x12345678); Assert.Equal(0x12345678u, chip.Read32(address)); }
+            for (uint i = 0; i < 32; i++) Assert.Equal(memory.Read8(0x300 + i), chip.Read8(0x300 + i));
+            Assert.NotEqual(epoch, bus.CodeEpoch(0x310));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, 2)] [InlineData(false, 4)]
+    [InlineData(true, 2)] [InlineData(true, 4)]
+    public void CompiledCodeFollowsWideSelfModifyingWrites(bool native, int size)
+    {
+        var memory = new Sh2Tests.MemoryBus();
+        memory.Write16(0x300, 0xe001); memory.Write16(0x302, 9);
+        memory.Write16(0x304, 0xaffc); memory.Write16(0x306, 9);
+        var chip = new Sh7095(memory);
+        try
+        {
+            chip.Write8(0xfffffe92, 1);
+            chip.Cpu.UseCompiledBlocks = true;
+            chip.Cpu.UseX64RegisterBlocks = native;
+            void Run(uint expected)
+            {
+                chip.Cpu.ProgramCounter = 0x300;
+                chip.Execute(40);
+                Assert.Equal(expected, chip.Cpu.R[0]);
+                Assert.True(chip.Cpu.CompiledBlockBuildCount > 0);
+                if (native) Assert.True(chip.Cpu.X64RegisterBlockExecutions > 0);
+            }
+            Run(1);
+            if (size == 2) chip.Write16(0x300, 0xe002);
+            else chip.Write32(0x300, 0xe0020009);
+            Run(2);
+            if (size == 2) chip.Write16(0x300, 0xe001);
+            else chip.Write32(0x300, 0xe0010009);
+            Run(1);
+            memory.Write16(0x300, 0xe003);
+            Run(1); // The old instruction remains in the hardware cache until purge.
+            chip.Write8(0x40000300, 0);
+            Run(3);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
 }

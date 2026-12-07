@@ -109,4 +109,96 @@ public sealed partial class Sh7095Tests
         }
         finally { chip.Cpu.ClearCodeCache(); }
     }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)]
+    public void ContextV2RestoresEachRawRoundRobinPhase(byte phase)
+    {
+        var chip = new Sh7095(new DmaBus());
+        try
+        {
+            byte[] data = new byte[Sh7095.ContextSize];
+            chip.SaveContext(data);
+            Assert.Equal(6208, data.Length);
+            Assert.Equal(0x70950002u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
+            data[6144] = phase;
+            Assert.True(Sh7095.CanLoadContext(data));
+            chip.LoadContext(data);
+            byte[] actual = new byte[data.Length];
+            chip.SaveContext(actual);
+            Assert.Equal(data, actual);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0x70950001u, 0)] [InlineData(0x70950001u, 1)]
+    [InlineData(0x70950002u, 2)] [InlineData(0x70950002u, 255)]
+    public void OldContextsAndInvalidRoundRobinPhasesAreRejectedWithoutMutation(uint signature, byte phase)
+    {
+        var chip = new Sh7095(new DmaBus());
+        try
+        {
+            byte[] before = new byte[Sh7095.ContextSize];
+            chip.SaveContext(before);
+            byte[] invalid = (byte[])before.Clone();
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalid, signature);
+            invalid[6144] = phase;
+            Assert.False(Sh7095.CanLoadContext(invalid));
+            Assert.Throws<ArgumentException>(() => chip.LoadContext(invalid));
+            byte[] actual = new byte[before.Length];
+            chip.SaveContext(actual);
+            Assert.Equal(before, actual);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(6, 6, 0, 0x31)] [InlineData(2, 6, 0, 0x32)]
+    [InlineData(4, 6, 0, 0x32)] [InlineData(2, 4, 0, 0)]
+    [InlineData(6, 6, 3, 0x55)] [InlineData(6, 6, 4, 0x55)]
+    public void DmaInterruptSelectionKeepsFlagsChannelOrderAndExternalPriority(byte first, byte second, int externalPriority, int expected)
+    {
+        var chip = new Sh7095(new DmaBus());
+        try
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var io = (byte[])typeof(Sh7095).GetField("_io", flags)!.GetValue(chip)!;
+            io[0x18f] = first; io[0x19f] = second; io[0xe2] = 3;
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(io.AsSpan(0x1a0, 4), 0xaabbccb1);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(io.AsSpan(0x1a8, 4), 0x112233b2);
+            chip.SetExternalInterrupt(externalPriority, externalPriority == 0 ? 0 : 0x55);
+            typeof(Sh7095).GetMethod("UpdateInterrupt", flags)!.CreateDelegate<Action>(chip)();
+            Assert.Equal(expected, (int)chip.Cpu.GetType().BaseType!.GetField("_irqVector", flags)!.GetValue(chip.Cpu)!);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0, 1, true, false, 1u, 1)] [InlineData(1, 1, true, false, 1u, 1)]
+    [InlineData(0, 1, false, false, 1u, 0)] [InlineData(1, 1, false, false, 1u, 0)]
+    [InlineData(0, 1, false, true, 1u, 1)] [InlineData(1, 1, false, true, 1u, 1)]
+    [InlineData(0, 0, true, false, 1u, 0)] [InlineData(1, 3, true, false, 1u, 0)]
+    [InlineData(0, 1, true, false, 0u, 0)] [InlineData(1, 1, true, false, 3u, 0)]
+    [InlineData(0, 1, true, false, 5u, 0)] [InlineData(1, 1, true, false, 9u, 1)]
+    public void DmaReadyTransfersOnlyWhenChannelAndRequestAreEnabled(int channel, byte flags, bool automatic, bool request, uint dmaor, int expected)
+    {
+        var bus = new DmaBus();
+        var chip = new Sh7095(bus);
+        try
+        {
+            uint start = 0xffffff80u + (uint)channel * 16;
+            chip.Write32(start, 0x06000300);
+            chip.Write32(start + 4, 0x06000400);
+            chip.Write32(start + 8, 1);
+            chip.Write32(start + 12, (uint)(flags | 0x5000 | (automatic ? 0x200 : 0)));
+            chip.SetDreq(channel, request);
+            chip.Write32(0xffffffb0, dmaor);
+            chip.AdvanceCycles(2);
+            Assert.Equal(expected, bus.DmaReads);
+            Assert.Equal(expected, bus.Writes);
+            Assert.Equal(expected == 1 ? 0u : 1u, chip.Read32(start + 8));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
 }

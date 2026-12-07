@@ -12,9 +12,12 @@ public sealed partial class Sh7095
         // 0x65 is the SCI transmit-end vector, not an FRT vector.
         // Equal-priority sources retain this hardware ordering (manual table 5.4).
         if ((_io[0x10b] & 3) == 3) Consider(_io[0xe2] >> 4, (int)Io32(0x10c));
-        for (int channel = 0; channel < C.DmaChannelCount; channel++)
-            if ((Io32(0x18c + channel * 16) & 6) == 6)
-                Consider(_io[0xe2] & 15, (int)Io32(0x1a0 + channel * 8));
+        int dmaPriority = _io[0xe2] & 15;
+        if (dmaPriority > level)
+        {
+            if ((_io[0x18f] & 6) == 6) Consider(dmaPriority, _io[0x1a3]);
+            else if ((_io[0x19f] & 6) == 6) Consider(dmaPriority, _io[0x1ab]);
+        }
         if ((_io[0x80] & 0x80) != 0) Consider(_io[0xe3] >> 4, _io[0xe4]);
         // BSC refresh interrupt is not implemented yet; no synthetic request is generated.
         int sciControl = _io[C.SerialControlRegister];

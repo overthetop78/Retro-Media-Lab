@@ -321,3 +321,58 @@ Validation intermédiaire : 137/137 contrôles Debug (354 ms), comprenant les te
 Mesures après le point 7 défini, min/médiane/max ns : INTC Debug 62,159/62,559/67,194 et Release 4,955/4,956/5,038 ; DMA 203,193/204,097/212,475 et 32,383/32,692/38,979 ; DIVU 151,235/164,019/177,159 et 6,910/6,925/8,741 ; Save 3249,100/3271,140/3442,280 et 301,620/304,640/518,770 ; Load 3214,430/3742,360/3773,650 et 357,350/361,580/421,170. Contexte du banc 5C2EA04A06B377B79EEC54461B5F20D24B1EC0972E6E6486C4B1E20DDEC0E7CB, différence attendue des valeurs BSC initiales. 2 080 000 lectures et autant d’écritures.
 
 Validation Release du même état intermédiaire : 137/137 (323 ms). Le bloc SSR/WDT attend la réponse à la clarification ; aucun test ou FPS de clôture annoncé tant que ce choix n’est pas arrêté. Les bancs temporaires restent nécessaires à la suite du lot. Aucun commit.
+
+## Revue du commit 5757e7d — quatre modifications ciblées
+
+- [x] 1 — Contexte round-robin.
+  - [x] Modifier `Constants/Sh7095.Context.Constants.cs` et `Services/Context/Sh7095.Context.cs`, `.Save.cs`, `.Load.cs` : phase brute 0/1, validation <=1, signature 0x70950002 et anciens états refusés selon la réponse utilisateur.
+  - [x] Modifier `tests/RetroMediaLab.Chips.Tests/CPU/Hitachi/SH7095/Sh7095.Tests.DMAC.cs` : phase 0/1 restaurée, octets invalides rejetés sans mutation, anciens formats selon la politique retenue.
+- [x] 2 — Transferts simples DMA.
+  - [x] Modifier le banc existant `artifacts/sh7095-corrections/Program.cs` pour les quatre tailles DMA, INTC et DmaReady ; enregistrer la référence Debug/Release ici.
+  - [x] Modifier `Services/DMAC/Sh7095.DMAC.Transfer.cs` avec le switch proposé : transferts simples sans boucle, quatre lectures et écritures limitées pour le bloc ; mesurer ce seul changement.
+- [x] 3 — Lecture CHCR de l’INTC.
+  - [x] Modifier `Services/INTC/Sh7095.INTC.cs` : utiliser les octets TE/IE et VCR avec priorité testée une seule fois ; compléter les tests existants d’arbitrage DMA et mesurer séparément.
+- [x] 4 — DmaReady.
+  - [x] Modifier `Services/DMAC/Sh7095.DMAC.cs` : contrôle DMAOR puis deux conditions explicites sur les octets CHCR ; vérifier les combinaisons TE/DE/AR/DREQ dans les tests existants et mesurer séparément.
+- [x] Validation du lot de revue.
+  - [x] Modifier ce document avec les mesures et les résultats des seuls tests SH7095, puces 32X et chemins cache natif concernés en Debug/Release ; préserver toutes les corrections matérielles et les réserves du lot initial.
+  - [x] Supprimer `artifacts/sh7095-corrections/` et ses sources temporaires après conservation des résultats utiles lorsque le banc n’est plus nécessaire au lot en cours.
+
+## Suite ajoutée par l’utilisateur
+
+- [ ] Après les quatre modifications de la revue 5757e7d et leur validation, traiter le [nouvel audit complémentaire](sh7095-audit-complementaire.md), copié intégralement depuis le document utilisateur. Définir les actions de fichiers de chaque point à sa prise en charge, conserver son ordre, ne pas anticiper ses modifications dans le lot actuel.
+
+Décision explicite pour le contexte de la revue : signature 0x70950002, anciens états refusés, phase brute 0/1 validée <=1, taille 6208 inchangée. L’encodage 1/2 du premier avis est abandonné conformément à cette décision.
+
+### Résultat de la revue 5757e7d
+
+Contexte versionné conformément à la décision utilisateur : signature 0x70950002, taille 6208, phase brute 0/1. Les anciens formats sont refusés ; les six tests nouveaux vérifient les deux phases, les anciens états 0/1 et les phases invalides 2/255, avec rejet sans mutation.
+
+Trois optimisations appliquées séparément, sans retrait de correction matérielle. Protocole inchangé : .NET 10 x64, tiered compilation désactivée, chauffe 20 000 appels, cinq passages de 100 000 opérations, médiane en ns. Aucun appel de réflexion dans la boucle chronométrée. Les lectures/écritures DMA et l’état final restent identiques pour chaque comparaison d’optimisation.
+
+| Switch DMA | Debug avant → après | Release avant → après |
+|---|---:|---:|
+| 8 bits | 163,269 → 150,646 | 16,868 → 15,436 |
+| 16 bits | 174,949 → 150,353 | 17,152 → 18,547 |
+| 32 bits | 176,091 → 149,728 | 19,755 → 19,339 |
+| 128 bits | 233,444 → 192,935 | 32,764 → 28,306 |
+
+Min/max avant Debug : 157,995–168,135 ; 158,909–187,022 ; 162,286–179,863 ; 211,336–317,890. Après Debug : 148,863–159,764 ; 147,260–157,665 ; 148,501–159,885 ; 192,011–200,417. Avant Release : 16,824–22,770 ; 17,045–20,059 ; 17,301–27,834 ; 32,070–62,826. Après Release : 15,083–17,653 ; 15,082–21,969 ; 15,889–21,269 ; 28,272–32,721 ns.
+
+Le premier passage 16 bits Release a une médiane plus haute, avec plages recouvrantes. Une répétition du même switch, avant les deux optimisations suivantes, donne 15,264 / 15,118 / 15,182 / 28,343 ns pour les quatre tailles Release. La dégradation 16 bits n’est pas reproduite ; aucun gain uniforme n’est déduit d’un seul passage. Les médianes de contexte ne sont pas assimilées à des FPS.
+
+| Optimisation isolée | Debug avant → après | Release avant → après |
+|---|---:|---:|
+| INTC, sans DMA actif | 63,660 → 27,835 | 4,961 → 4,785 |
+| INTC, DMA actif | 99,160 → 33,730 | 5,439 → 5,074 |
+| DmaReady | 28,663 → 6,855 | 4,126 → 3,879 |
+
+Min/max INTC sans DMA : 63,333–85,340 → 27,203–33,789 Debug ; 4,960–5,927 → 4,759–4,808 Release. DMA actif : 83,687–106,599 → 30,637–48,330 Debug ; 5,386–6,998 → 4,965–5,337 Release. DmaReady : 25,706–33,890 → 6,792–8,838 Debug ; 4,113–4,325 → 3,878–3,945 Release.
+
+Le banc du cas INTC actif a initialement conservé une requête CPU après avoir modifié directement les registres de test ; cela a créé une incohérence au contrôle de restauration. Le banc a été corrigé pour rematérialiser l’INTC après ce changement de fixture, sans correctif de production pour masquer ce défaut. Seuls les passages avec contrôle final réussi figurent ci-dessus.
+
+Après ajout de ce scénario, l’empreinte de contexte commune aux comparaisons INTC/DmaReady est 6B2BDDDFF290FFBF70FBC4F1504885A1FD3E256D5A29272A4252DDBC3E3696ED (3640000 lectures et autant d’écritures). Le switch DMA seul, avec l’ancien scénario du banc et la nouvelle signature, donne 0476B8373ABBD906D39B56AF1C1866610606D635FD54267CA57C7C19EDC87F13 dans les deux builds. La différence entre ces deux empreintes correspond aux registres du scénario ajouté, pas aux optimisations. Aucun octet alloué par appel INTC/DMA/DmaReady.
+
+**161/161 tests ciblés Debug (344 ms), 161/161 Release (306 ms)**. Les nouveaux contrôles couvrent aussi TE/IE, deux canaux simultanés, vecteurs dont les octets supérieurs sont non nuls, priorité externe égale/supérieure, demandes automatiques ou DREQ, DE/TE et arrêt DMAOR AE/NMIF. Les tests existants continuent de contrôler quatre lectures par bloc 16 octets, TCR 1–5, ordre des interruptions, reprise de contexte, cache natif et idle. Aucun nouveau fichier permanent de tests. Pas de campagne globale ni nouvelle correction matérielle dans cette revue. Les compléments matériels et FPS de l’audit d’ensemble ne sont pas déclarés terminés.
+
+Banc de cette revue et scripts temporaires supprimés. Le manuel est transféré au dossier temporaire du lot suivant afin d’éviter son téléchargement répété. Aucun commit automatique.

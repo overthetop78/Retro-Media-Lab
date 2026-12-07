@@ -16,29 +16,40 @@ public sealed partial class Sh7095
             uint source = Io32(offset), destination = Io32(offset + 4), count = Io32(offset + 8) & 0xffffff;
             if (count == 0) count = 0x1000000;
             int sizeCode = (int)(control >> 10 & 3), size = sizeCode == 3 ? 4 : 1 << sizeCode;
-            int burst = sizeCode == 3 ? (int)Math.Min(4u, count) : 1;
             int sm = (int)(control >> 12 & 3), dm = (int)(control >> 14 & 3);
             uint sourceStep = unchecked((uint)(sm == 1 ? size : sm == 2 ? -size : 0));
             uint destinationStep = unchecked((uint)(dm == 1 ? size : dm == 2 ? -size : 0));
             if (((source | destination) & (uint)(size - 1)) != 0) { _io[0x1b3] |= 4; return false; }
-            Span<uint> block = sizeCode == 3 ? stackalloc uint[4] : Span<uint>.Empty;
-            if (sizeCode == 3)
+            uint physicalSource = source & C.PhysicalAddressMask;
+            uint physicalDestination = destination & C.PhysicalAddressMask;
+            switch (sizeCode)
             {
-                // SAR advances by 16 regardless of SM; even a partial final block reads four words.
-                for (int word = 0; word < 4; word++)
-                    block[word] = _external.ReadDma32(unchecked(source + (uint)(word * 4)) & C.PhysicalAddressMask);
-                source = unchecked(source + 16);
+                case 0:
+                    _external.Write8(physicalDestination, _external.ReadDma8(physicalSource));
+                    break;
+                case 1:
+                    _external.Write16(physicalDestination, _external.ReadDma16(physicalSource));
+                    break;
+                case 2:
+                    _external.Write32(physicalDestination, _external.ReadDma32(physicalSource));
+                    break;
+                case 3:
+                    Span<uint> block = stackalloc uint[4];
+                    for (int i = 0; i < 4; i++)
+                        block[i] = _external.ReadDma32(unchecked(source + (uint)(i * 4)) & C.PhysicalAddressMask);
+                    int words = (int)Math.Min(4u, count);
+                    for (int i = 0; i < words; i++)
+                    {
+                        _external.Write32(destination & C.PhysicalAddressMask, block[i]);
+                        destination = unchecked(destination + destinationStep);
+                    }
+                    source = unchecked(source + 16);
+                    count -= (uint)words;
+                    break;
             }
-            for (int i = 0; i < burst; i++)
+            if (sizeCode != 3)
             {
-                uint data = sizeCode == 3 ? block[i]
-                    : size == 1 ? _external.ReadDma8(source & C.PhysicalAddressMask)
-                    : size == 2 ? _external.ReadDma16(source & C.PhysicalAddressMask)
-                    : _external.ReadDma32(source & C.PhysicalAddressMask);
-                if (size == 1) _external.Write8(destination & C.PhysicalAddressMask, (byte)data);
-                else if (size == 2) _external.Write16(destination & C.PhysicalAddressMask, (ushort)data);
-                else _external.Write32(destination & C.PhysicalAddressMask, data);
-                if (sizeCode != 3) source = unchecked(source + sourceStep);
+                source = unchecked(source + sourceStep);
                 destination = unchecked(destination + destinationStep);
                 count--;
             }

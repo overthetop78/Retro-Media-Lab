@@ -9,7 +9,7 @@ public sealed partial class Sh7095
     {
         SynchronizePeripherals();
         if (data.Length != ContextSize) throw new ArgumentException(nameof(data)); data.Clear();
-        BinaryPrimitives.WriteUInt32LittleEndian(data, 0x70950001);
+        BinaryPrimitives.WriteUInt32LittleEndian(data, C.ContextSignature);
         Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
         int offset = 140;
         _io.CopyTo(data[offset..]); offset += _io.Length;

@@ -51,7 +51,10 @@ public sealed partial class Sh7095
         if (a < 0x40000000 && a < 0xfffffe00)
         {
             if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write16(a & 0x1fffffff, v); return; }
-            uint p = a & 0x1fffffff; UpdateCached(p, (byte)(v >> 8)); UpdateCached(p + 1, (byte)v); _external.Write16(p, v); return;
+            uint p = a & 0x1fffffff;
+            if ((p & 1) == 0) UpdateCached16(p, v);
+            else { UpdateCached(p, (byte)(v >> 8)); UpdateCached(p + 1, (byte)v); }
+            _external.Write16(p, v); return;
         }
         Write8(a, (byte)(v >> 8)); Write8(a + 1, (byte)v);
     }
@@ -60,7 +63,9 @@ public sealed partial class Sh7095
         if (a < 0x40000000)
         {
             if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write32(a & 0x1fffffff, v); return; }
-            uint p = a & 0x1fffffff; for (int i = 0; i < 4; i++) UpdateCached(p + (uint)i, (byte)(v >> ((3 - i) * 8)));
+            uint p = a & 0x1fffffff;
+            if ((p & 3) == 0) UpdateCached32(p, v);
+            else for (int i = 0; i < 4; i++) UpdateCached(p + (uint)i, (byte)(v >> ((3 - i) * 8)));
             _external.Write32(p, v); return;
         }
         Write16(a, (ushort)(v >> 16)); Write16(a + 2, (ushort)v);
