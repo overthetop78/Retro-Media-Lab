@@ -79,7 +79,7 @@ public sealed partial class Hd63463Tests
     public void PhysicalErrorsReturnStatusAndAResultBlockInsteadOfThrowing(int scenario, int error)
     {
         using var disk = new Disk { IsReadOnly = scenario == 4, Bad = scenario == 5 };
-        var controller = scenario == 0 ? new Hd63463(_ => disk, 1000000)
+        var controller = scenario == 0 ? new Hd63463(_ => disk, 1000000, driveSignals: _ => disk.Mechanics)
             : Controller(_ => scenario == 1 ? null : disk);
         Issue(controller, scenario == 4 ? (byte)0x87 : (byte)0x40,
             Transfer(1, 0, scenario == 2 ? 2 : 0, scenario == 3 ? 4 : 0, 1));
@@ -440,7 +440,7 @@ public sealed partial class Hd63463Tests
     public void PollingIsBusyUntilStoppedOrADriveErrorOccurs()
     {
         using var disk = new Disk();
-        IDiskImage? first = disk;
+        Disk? first = disk;
         var controller = Controller(unit => unit == 0 ? first : disk);
         Issue(controller, 0x10, []);
         controller.Advance(100000);
@@ -454,7 +454,7 @@ public sealed partial class Hd63463Tests
         Assert.Equal(0x4c, controller.Status);
         Assert.True(controller.Irq);
         Assert.Equal(new byte[] { 0, 0x20, 1, 4 }, Results(controller, 4));
-        var uninitialized = new Hd63463(_ => disk);
+        var uninitialized = new Hd63463(_ => disk, driveSignals: _ => disk.Mechanics);
         Issue(uninitialized, 0x10, []);
         Assert.Equal(0x10, uninitialized.ReadParameter());
     }
@@ -1029,9 +1029,9 @@ public sealed partial class Hd63463Tests
         Assert.Equal(data.Length, offset);
     }
 
-    private static Hd63463 Controller(Func<int, IDiskImage?> disk, byte mode = 0x80, byte stepLow = 0, byte recordLength = 1, byte? operationMode = null)
+    private static Hd63463 Controller(Func<int, Disk?> disk, byte mode = 0x80, byte stepLow = 0, byte recordLength = 1, byte? operationMode = null)
     {
-        var controller = new Hd63463(disk, 1000000);
+        var controller = new Hd63463(disk, 1000000, driveSignals: unit => disk(unit)?.Mechanics);
         Issue(controller, 0xe8, [operationMode ?? (recordLength == 1 ? (byte)0x1f : (byte)0x1e), mode, stepLow, 6, 16, 2, 1, 3, (byte)(0x20 | recordLength), 10, 13, 12, 0, 0, 0, 0]);
         for (var unit = 0; unit < 2; unit++)
         {
@@ -1120,7 +1120,18 @@ public sealed partial class Hd63463Tests
         Assert.False(controller.Busy);
     }
 
-    internal sealed class Disk(byte seed = 0, int sectorSize = 256, int recordSize = 256, int sectorsPerTrack = 4) : IDiskImage, IDisposable
+    internal sealed record DiskSector(long Index, ReadOnlyMemory<byte> Data, int Cylinder, int Head, int Number,
+        bool? IntegrityValid = null, byte? DiagnosticCode = null) : IDiskSector
+    {
+        public ReadOnlyMemory<byte> RecordedErrorCheckCode { get; init; }
+        public ReadOnlyMemory<byte> RecordedDataPrefix { get; init; }
+        public bool? HeaderIntegrityValid { get; init; }
+        public bool? DataIntegrityValid { get; init; }
+        public bool? DeletedDataMark { get; init; }
+        public byte? RecordedSizeCode { get; init; }
+    }
+
+    internal sealed class Disk(byte seed = 0, int sectorSize = 256, int recordSize = 256, int sectorsPerTrack = 4) : IDiskSectors, IDisposable
     {
         private readonly Dictionary<long, bool> _dataMarks = new();
         private readonly byte[] _bytes = Enumerable.Range(0, 3 * 2 * sectorsPerTrack * recordSize).Select(index => (byte)(seed + index * 13 + index / 256 * 7)).ToArray();
@@ -1147,14 +1158,14 @@ public sealed partial class Hd63463Tests
         public IReadOnlyList<long> GetTrackSectors(int cylinder, int head) => cylinder >= 0 && cylinder < Cylinders && head >= 0 && head < Heads
             ? (TrackOrder ?? Enumerable.Range(0, SectorsPerTrack).ToArray())
                 .Select(number => ((long)cylinder * Heads + head) * SectorsPerTrack + number).ToArray() : [];
-        public ValueTask<DiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
+        public ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
         {
             var sector = new DiskSector(index, _bytes.AsMemory(checked((int)(index * sectorSize)), sectorSize).ToArray(),
                 (int)(index / SectorsPerTrack / Heads), (int)(index / SectorsPerTrack % Heads), (int)(index % SectorsPerTrack), !Bad)
             {
                 DeletedDataMark = _dataMarks.TryGetValue(index, out var deleted) ? deleted : null
             };
-            return ValueTask.FromResult(ReadTransform?.Invoke(sector) ?? sector);
+            return ValueTask.FromResult<IDiskSector>(ReadTransform?.Invoke(sector) ?? sector);
         }
         public void WriteSector(long index, ReadOnlySpan<byte> data)
         {

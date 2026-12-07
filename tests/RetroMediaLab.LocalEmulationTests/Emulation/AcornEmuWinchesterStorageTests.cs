@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.Emulation.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 using System.IO;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
@@ -13,11 +15,14 @@ namespace RetroMediaLab.Tests.Emulation;
 public sealed partial class AcornEmuWinchesterStorageTests
 {
     [Fact]
-    public void AcornAssemblyUsesOnlyTheSdkBridgeForMediaEngine()
+    public void AcornUsesTheSdkHardwareViewWithoutReferencingMediaEngine()
     {
         var references = typeof(WinchesterStorage).Assembly.GetReferencedAssemblies();
-        Assert.DoesNotContain(references, reference => reference.Name == "retromedialab.mediaengine"
-            || reference.Name == "RetroMediaLab.MediaEngine");
+        Assert.DoesNotContain(references, reference => reference.Name == "retromedialab.mediaengine");
+        Assert.True(typeof(IDiskSectors).IsAssignableFrom(typeof(IEmulationDiskImage)));
+        var read = typeof(RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Functions.AcornDiskFunctions)
+            .GetMethod("Read", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        Assert.Equal(typeof(IDiskSector), read.ReturnType);
     }
 
     [Theory]
@@ -205,11 +210,15 @@ public sealed partial class AcornEmuWinchesterStorageTests
             return new(track.Revolutions.Select(revolution => new EmulationDiskRevolution(
                 revolution.IndexTimeNanoseconds, revolution.FluxIntervalsNanoseconds)).ToArray());
         }
-        public ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
+        public IReadOnlyList<long> GetTrackSectors(int cylinder, int head)
+            => cylinder >= 0 && cylinder < Cylinders && head >= 0 && head < Heads
+                ? Enumerable.Range(0, SectorsPerTrack).Select(offset => ((long)cylinder * Heads + head) * SectorsPerTrack + offset).ToArray()
+                : [];
+        public ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
         {
             ReadCount++;
             if (FailReads) throw new IOException();
-            return ValueTask.FromResult(new EmulationDiskSector(index, Data.AsMemory(checked((int)index * SectorSize), SectorSize), 0, 0, 0, IntegrityValid));
+            return ValueTask.FromResult<IDiskSector>(new EmulationDiskSectorView(new MediaDiskSector(index, Data.AsMemory(checked((int)index * SectorSize), SectorSize), 0, 0, 0, IntegrityValid)));
         }
         public void WriteSector(long index, ReadOnlySpan<byte> data)
         {

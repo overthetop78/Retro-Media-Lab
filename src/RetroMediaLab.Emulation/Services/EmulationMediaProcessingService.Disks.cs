@@ -1,8 +1,10 @@
-﻿using RetroMediaLab.MediaEngine.Interfaces;
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.MediaEngine.Contracts;
+using RetroMediaLab.MediaEngine.Interfaces;
 
 namespace RetroMediaLab.Emulation.Services;
 
-/// <summary>Projection des accès secteurs sur le contrat SDK, sans exposer les types de MediaEngine.</summary>
+/// <summary>Projection des accès secteurs sur le contrat SDK, avec les contrats sectoriels communs de MediaEngine.</summary>
 internal sealed partial class EmulationMediaProcessingService
 {
     /// <inheritdoc/>
@@ -40,19 +42,14 @@ internal sealed partial class EmulationMediaProcessingService
         }
         public long? FindSector(int cylinder, int head, int number) => image.FindSector(cylinder, head, number);
         public IReadOnlyList<long> GetTrackSectors(int cylinder, int head) => image.GetTrackSectors(cylinder, head);
-        public async ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
+        public ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
         {
-            var sector = await image.ReadSectorAsync(index, cancellationToken).ConfigureAwait(false);
-            return new(sector.Index, sector.Data, sector.Cylinder, sector.Head, sector.Number, sector.IntegrityValid, sector.DiagnosticCode)
-            {
-                RecordedErrorCheckCode = sector.RecordedErrorCheckCode,
-                RecordedDataPrefix = sector.RecordedDataPrefix,
-                HeaderIntegrityValid = sector.HeaderIntegrityValid,
-                DataIntegrityValid = sector.DataIntegrityValid,
-                DeletedDataMark = sector.DeletedDataMark,
-                RecordedSizeCode = sector.RecordedSizeCode
-            };
+            var read = image.ReadSectorAsync(index, cancellationToken);
+            return read.IsCompletedSuccessfully ? ValueTask.FromResult<IDiskSector>(new EmulationDiskSectorView(read.Result))
+                : AwaitSector(read);
         }
+        private static async ValueTask<IDiskSector> AwaitSector(ValueTask<MediaDiskSector> read)
+            => new EmulationDiskSectorView(await read.ConfigureAwait(false));
         public void WriteSector(long index, ReadOnlySpan<byte> data) => image.WriteSector(index, data);
         public void WriteSector(long index, ReadOnlySpan<byte> data, bool deletedDataMark) => image.WriteSector(index, data, deletedDataMark);
         public EmulationDiskTrack ReadTrack(int cylinder, int head, string encodingId, uint bitCellNanoseconds,
@@ -69,18 +66,8 @@ internal sealed partial class EmulationMediaProcessingService
             => image.WriteTrackWindow(cylinder, head, encodingId, bitCellNanoseconds, indexTimeNanoseconds,
                 startNanoseconds, durationNanoseconds, transitionOffsetsNanoseconds, attributes, includeEndingInstant);
         public Task FlushAsync(CancellationToken cancellationToken = default) => image.FlushAsync(cancellationToken);
-        public void FormatTrack(int cylinder, int head, IReadOnlyList<EmulationDiskSector> sectors,
-            int? dataRate = null, bool? mfm = null) => image.FormatTrack(cylinder, head,
-            sectors.Select(sector => new RetroMediaLab.MediaEngine.Contracts.MediaDiskSector(sector.Index, sector.Data,
-                sector.Cylinder, sector.Head, sector.Number, sector.IntegrityValid, sector.DiagnosticCode)
-            {
-                HeaderIntegrityValid = sector.HeaderIntegrityValid,
-                DataIntegrityValid = sector.DataIntegrityValid,
-                DeletedDataMark = sector.DeletedDataMark,
-                RecordedSizeCode = sector.RecordedSizeCode,
-                RecordedErrorCheckCode = sector.RecordedErrorCheckCode,
-                RecordedDataPrefix = sector.RecordedDataPrefix
-            }).ToArray(), dataRate, mfm);
+        public void FormatTrack(int cylinder, int head, IReadOnlyList<IDiskSector> sectors,
+            int? dataRate = null, bool? mfm = null) => image.FormatTrack(cylinder, head, sectors.Select(EmulationDiskSectorView.Materialize).ToArray(), dataRate, mfm);
         public void Dispose() => image.Dispose();
     }
 }

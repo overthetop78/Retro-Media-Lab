@@ -1,7 +1,7 @@
 using System.IO;
 using RetroMediaLab.Chips.Controllers.NEC.UPD765.UPD765.Enums;
 using RetroMediaLab.Chips.Controllers.NEC.UPD765.UPD765.Services;
-using RetroMediaLab.MediaEngine.Images.Writing.Encoding;
+using TrackEncodingAttributeKeys = RetroMediaLab.Emulation.Constants.EmulationDiskEncoding;
 using C = RetroMediaLab.Chips.Controllers.NEC.UPD765.UPD765.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
@@ -110,11 +110,11 @@ internal sealed class Sf7000DiskDrive
     private IReadOnlyList<bool> Track()
     {
         if (_tracks[_cylinder] is { } track) return track;
-        var sectors = new TrackSector[SectorsPerTrack];
+        var sectors = new (int Number, byte[] Data)[SectorsPerTrack];
         int offset = _cylinder * SectorsPerTrack * SectorSize;
         for (int sector = 0; sector < sectors.Length; sector++)
-            sectors[sector] = new TrackSector(sector + 1, _image!.AsSpan(offset + sector * SectorSize, SectorSize).ToArray());
-        return _tracks[_cylinder] = new IsoMfmTrackEncoder().Encode(
-            new TrackEncodeRequest(_cylinder, 0, sectors, s_encoding, CellTicks, RevolutionCells * CellTicks)).Bits;
+            sectors[sector] = (sector + 1, _image!.AsSpan(offset + sector * SectorSize, SectorSize).ToArray());
+        return _tracks[_cylinder] = EmulationSdk.MediaProcessing.EncodeMfmTrack(
+            _cylinder, 0, sectors, s_encoding, CellTicks, RevolutionCells * CellTicks);
     }
 }

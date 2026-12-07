@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.Emulation.Services;
+using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.Chips.Memory.Generic.I2C.EEPROM128.Services;
 using RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Services;
 using RetroMediaLab.Chips.Custom.Acorn.Master512.Refresh.Services;
@@ -105,7 +108,8 @@ public sealed class AcornEmuMasterTests
         public IReadOnlyDictionary<string, string> Metadata { get; } = new Dictionary<string, string>();
         public long? FindSector(int cylinder, int head, int number) => throw new NotSupportedException();
         public void UpdateMetadata(IReadOnlyDictionary<string, string> metadata) => throw new NotSupportedException();
-        public ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken token = default) => throw new NotSupportedException();
+        public IReadOnlyList<long> GetTrackSectors(int cylinder, int head) => throw new NotSupportedException();
+        public ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken token = default) => throw new NotSupportedException();
         public void WriteSector(long index, ReadOnlySpan<byte> data) => throw new NotSupportedException();
         public Task FlushAsync(CancellationToken token = default) => Task.CompletedTask;
         public void Dispose() { }

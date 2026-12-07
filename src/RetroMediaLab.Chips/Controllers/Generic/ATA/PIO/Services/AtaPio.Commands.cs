@@ -38,6 +38,7 @@ public sealed partial class AtaPio
         if (_command != AtaCommand.Diagnostic && !ReferenceEquals(Current.Image, _disk(_unit)))
         {
             Current.Image = _disk(_unit);
+        Current.Signals = Current.Image is null ? null : _driveSignals?.Invoke(_unit);
             Finish(C.AbortError);
             return;
         }
@@ -95,8 +96,8 @@ public sealed partial class AtaPio
                 SetFeatures();
                 break;
             case AtaCommand.Recalibrate:
-                Current.Image?.Mechanics.SetMotor(true);
-                Current.Image?.Mechanics.Seek(0, Current.Head & C.HeadMask);
+                Current.Signals?.SetMotor(true);
+                Current.Signals?.Seek(0, Current.Head & C.HeadMask);
                 if (Current.Track != 0) Current.Seeks++;
                 Current.Track = 0;
                 Finish();
@@ -211,9 +212,9 @@ public sealed partial class AtaPio
             ? (int)(native / image.SectorsPerTrack / image.Heads) : 0;
         var head = image.Heads > 0 && image.SectorsPerTrack > 0
             ? (int)(native / image.SectorsPerTrack % image.Heads) : 0;
-        image.Mechanics.SetMotor(true);
-        image.Mechanics.SetActivity(!writing, writing);
-        image.Mechanics.Seek(cylinder, head, logicalBlock: block);
+        Current.Signals?.SetMotor(true);
+        Current.Signals?.SetActivity(!writing, writing);
+        Current.Signals?.Seek(cylinder, head, logicalBlock: block);
         if (Current.Track != cylinder) Current.Seeks++;
         Current.Track = cylinder;
     }

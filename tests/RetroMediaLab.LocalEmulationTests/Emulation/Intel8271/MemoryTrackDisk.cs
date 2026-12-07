@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.Emulation.Services;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.MediaEngine.Images.Writing.Encoding;
@@ -11,7 +13,7 @@ namespace RetroMediaLab.Tests.Emulation.Intel8271;
 internal class MemoryTrackDisk : IEmulationDiskImage
 {
     private readonly Dictionary<(int Cylinder, int Head), EmulationDiskTrack> _tracks = new();
-    internal List<EmulationDiskSector> Sectors { get; }
+    internal List<MediaDiskSector> Sectors { get; }
     internal Func<int, int>? HeaderCylinder;
     private int _physicalTrack;
     internal int RequestedHead;
@@ -42,8 +44,8 @@ internal class MemoryTrackDisk : IEmulationDiskImage
         return Sectors.Select(sector => sector.Index).ToArray();
     }
     public virtual long? FindSector(int cylinder, int head, int number) => throw new InvalidOperationException("The receiver must search the physical IDs.");
-    public virtual ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult(HeaderCylinder is null ? Sectors[(int)index] : Sectors[(int)index] with { Cylinder = HeaderCylinder(_physicalTrack) });
+    public virtual ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<IDiskSector>(new EmulationDiskSectorView(HeaderCylinder is null ? Sectors[(int)index] : Sectors[(int)index] with { Cylinder = HeaderCylinder(_physicalTrack) }));
     public virtual void WriteSector(long index, ReadOnlySpan<byte> data) => Sectors[(int)index] = Sectors[(int)index] with { Data = data.ToArray() };
     public EmulationDiskTrack ReadTrack(int cylinder, int head, string encodingId, uint bitCellNanoseconds,
         uint indexTimeNanoseconds, IReadOnlyDictionary<string, int>? attributes = null)
@@ -82,7 +84,7 @@ internal class MemoryTrackDisk : IEmulationDiskImage
         AfterWrite = revolution;
         _tracks[(cylinder, head)] = new([new(indexTimeNanoseconds, revolution.FluxIntervalsNanoseconds)]);
         var decoded = new IsoFmDecoder().Decode(new FluxRevolution(indexTimeNanoseconds, revolution.FluxIntervalsNanoseconds), bitCellNanoseconds);
-        var sectors = new List<EmulationDiskSector>();
+        var sectors = new List<MediaDiskSector>();
         foreach (var sector in decoded.Sectors)
             sectors.Add(new(sectors.Count, (sector.Data ?? []).ToArray(), sector.Cylinder, sector.Head, sector.Number, sector.IntegrityValid)
             {
@@ -97,7 +99,7 @@ internal class MemoryTrackDisk : IEmulationDiskImage
         HasChanges = true;
     }
 
-    protected virtual void ReplaceTrack(int cylinder, int head, IReadOnlyList<EmulationDiskSector> sectors)
+    protected virtual void ReplaceTrack(int cylinder, int head, IReadOnlyList<MediaDiskSector> sectors)
     {
         Sectors.Clear();
         Sectors.AddRange(sectors);

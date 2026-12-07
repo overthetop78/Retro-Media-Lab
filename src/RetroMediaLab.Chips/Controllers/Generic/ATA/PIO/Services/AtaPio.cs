@@ -11,7 +11,8 @@ public sealed partial class AtaPio
     private sealed class Drive
     {
         public readonly byte[] Buffer = new byte[C.SectorBytes * C.MaximumMultiple];
-        public IDiskImage? Image;
+        public IDiskSectors? Image;
+        public IDriveSignals? Signals;
         public byte Error = C.DiagnosticPassed;
         public byte Features;
         public byte Count = 1;
@@ -35,7 +36,8 @@ public sealed partial class AtaPio
         public long Seeks;
     }
 
-    private readonly Func<int, IDiskImage?> _disk;
+    private readonly Func<int, IDiskSectors?> _disk;
+    private readonly Func<int, IDriveSignals?>? _driveSignals;
     private readonly int _clock;
     private readonly Drive[] _drives = [new(), new()];
     private AtaPhase _phase;
@@ -54,11 +56,12 @@ public sealed partial class AtaPio
     private bool _addressWrapped;
     private Drive Current => _drives[_unit];
 
-    public AtaPio(Func<int, IDiskImage?> disk, int ticksPerSecond = C.DefaultClockHz)
+    public AtaPio(Func<int, IDiskSectors?> disk, int ticksPerSecond = C.DefaultClockHz, Func<int, IDriveSignals?>? driveSignals = null)
     {
         ArgumentNullException.ThrowIfNull(disk);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
         _disk = disk;
+        _driveSignals = driveSignals;
         _clock = ticksPerSecond;
         Reset();
     }
@@ -167,7 +170,7 @@ public sealed partial class AtaPio
             {
                 drive.Status = C.Busy;
                 drive.Interrupt = false;
-                drive.Image?.Mechanics.SetActivity(false, false);
+                drive.Signals?.SetActivity(false, false);
             }
         }
         else if (wasReset) BeginReset(hardware: false);
@@ -196,7 +199,8 @@ public sealed partial class AtaPio
         {
             var drive = _drives[unit];
             drive.Image = _disk(unit);
-            drive.Image?.Mechanics.SetActivity(false, false);
+            drive.Signals = drive.Image is null ? null : _driveSignals?.Invoke(unit);
+            drive.Signals?.SetActivity(false, false);
             ResetRegisters(drive);
             DefaultGeometry(drive);
             if (hardware || !drive.PreserveSettings)
@@ -217,6 +221,7 @@ public sealed partial class AtaPio
         var interrupted = _phase is not (AtaPhase.Idle or AtaPhase.Reset);
         var head = Current.Head;
         Current.Image = image;
+        Current.Signals = image is null ? null : _driveSignals?.Invoke(_unit);
         ResetRegisters(Current);
         Current.Head = head;
         DefaultGeometry(Current);
@@ -264,7 +269,7 @@ public sealed partial class AtaPio
         _delay = 0;
         Current.Error = error;
         Current.Status = (byte)(C.IdleStatus | (error != 0 ? C.Error : 0) | (writeFault ? C.WriteFault : 0));
-        Current.Image?.Mechanics.SetActivity(false, false);
+        Current.Signals?.SetActivity(false, false);
         if (interrupt) Current.Interrupt = true;
         UpdateInterrupt();
     }

@@ -273,7 +273,7 @@ public sealed class AtaTests
     {
         using var disk = new Disk(sectorSize: 512, recordSize: 512);
         Disk? connected = disk;
-        var device = new AtaPio(unit => unit == 0 ? connected : null, ticksPerSecond: 1000);
+        var device = new AtaPio(unit => unit == 0 ? connected : null, ticksPerSecond: 1000, driveSignals: unit => unit == 0 ? connected?.Mechanics : null);
         device.Advance(100);
         Address(device, 0, 1);
         Issue(device, (ushort)command);
@@ -364,7 +364,7 @@ public sealed class AtaTests
 
     private static AtaPio Device(Disk master, Disk? slave = null)
     {
-        var device = new AtaPio(unit => unit == 0 ? master : slave, ticksPerSecond: 1000);
+        var device = new AtaPio(unit => unit == 0 ? master : slave, ticksPerSecond: 1000, driveSignals: unit => (unit == 0 ? master : slave)?.Mechanics);
         device.Advance(100);
         return device;
     }

@@ -1,18 +1,15 @@
 using System.Buffers.Binary;
 using System.IO;
 using RetroMediaLab.Chips.Controllers.Sega.CD;
-using RetroMediaLab.MediaEngine.Constants;
-using RetroMediaLab.MediaEngine.Contracts;
-using RetroMediaLab.MediaEngine.Enums;
-using RetroMediaLab.MediaEngine.Images.Reading.Optical;
+using RetroMediaLab.Emulation.Interfaces;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
 
 /// <summary>Adapts already decoded MediaEngine optical tracks to the emulated drive.</summary>
 internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
 {
-    private readonly OpticalDiscSession _image;
-    private readonly OpticalDiscTrack[] _tracks;
+    private readonly IEmulationOpticalDisc _image;
+    private readonly IEmulationOpticalTrack[] _tracks;
     private readonly CdTrack[] _driveTracks;
     private readonly CancellationToken _cancellation;
     private readonly bool _bigEndianAudio;
@@ -26,7 +23,7 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
     public bool HasLoopInformation => _tracks.Any(track => track.LoopMode != 0);
     public string FormatId => _image.FormatId;
 
-    private MediaEngineDisc(OpticalDiscSession image, CancellationToken cancellation)
+    private MediaEngineDisc(IEmulationOpticalDisc image, CancellationToken cancellation)
     {
         _image = image; _cancellation = cancellation;
         _tracks = image.Tracks.ToArray();
@@ -36,17 +33,16 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
         long gapOffset = 0;
         for (int i = 0; i < _tracks.Length; i++)
         {
-            OpticalDiscTrack track = _tracks[i];
+            IEmulationOpticalTrack track = _tracks[i];
             // The BIN/CUE reader numbers content sectors consecutively; the drive also needs INDEX 00 and virtual gaps.
-            if (image.FormatId == OpticalImageFormatIds.BinCue)
+            if (image.IsBinCue)
             {
                 gapOffset = checked(gapOffset + track.PregapSectors + track.StoredPregapSectors);
                 if (i > 0) gapOffset = checked(gapOffset + _tracks[i - 1].PostgapSectors);
             }
             int start = checked((int)(track.FirstSector + gapOffset));
             int end = checked(start + (int)track.SectorCount);
-            int type = track.IsAudio ? 0 : track.Mode is OpticalTrackMode.Mode2Raw2352 or OpticalTrackMode.Mode2Data2336 or
-                OpticalTrackMode.Mode2Form1Data2048 or OpticalTrackMode.Mode2Form2Data2324 or OpticalTrackMode.Mode2FormMixData2336 ? 2 : 1;
+            int type = track.IsAudio ? 0 : track.IsMode2 ? 2 : 1;
             _driveTracks[i] = new(start,end,type,track.LoopMode,track.LoopOffset);
         }
         LeadOutLba = checked(_driveTracks[^1].EndLba + (int)_tracks[^1].PostgapSectors);
@@ -56,7 +52,7 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
 
     public static async Task<MediaEngineDisc> OpenAsync(string path, CancellationToken cancellation, bool precache = false)
     {
-        OpticalDiscSession image = await OpticalDiscSession.OpenAsync(path,cancellation,includeCompanionAudio:true).ConfigureAwait(false);
+        IEmulationOpticalDisc image = await EmulationSdk.MediaProcessing.OpenOpticalDiscAsync(path,cancellation,includeCompanionAudio:true).ConfigureAwait(false);
         bool transferred = false;
         try
         {
@@ -68,7 +64,7 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
     public void ReadHeader(Span<byte> destination)
     {
         CheckAlive();
-        OpticalDiscTrack track = _tracks[0];
+        IEmulationOpticalTrack track = _tracks[0];
         ReadSector(0, 0, _dataSector, audio: false);
         if (destination.Length > track.UserDataLength) throw new ArgumentException("The disc header exceeds a user-data sector.", nameof(destination));
         _dataSector.AsSpan(track.UserDataOffset, destination.Length).CopyTo(destination);
@@ -77,7 +73,7 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
     {
         CheckAlive(); int index = FindTrack(lba);
         if (index < 0 || _tracks[index].IsAudio) { destination.Clear(); subheader.Clear(); return; }
-        OpticalDiscTrack track = _tracks[index];
+        IEmulationOpticalTrack track = _tracks[index];
         long relative = lba - _driveTracks[index].StartLba;
         ReadSector(index, relative, _dataSector, audio: false);
         int offset = track.UserDataOffset;
@@ -101,7 +97,7 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
         CheckAlive();
         if ((destination.Length & 1) != 0) throw new ArgumentException("Stereo samples are required.", nameof(destination));
         if ((uint)trackIndex >= _tracks.Length || !_tracks[trackIndex].IsAudio) { destination.Clear(); return 0; }
-        OpticalDiscTrack track = _tracks[trackIndex];
+        IEmulationOpticalTrack track = _tracks[trackIndex];
         int completed = 0, requested = destination.Length / 2;
         while (completed < requested)
         {
@@ -139,7 +135,7 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
     private void ReadSector(int track, long index, byte[] buffer, bool audio)
     {
         if (audio ? _audioTrack == track && _audioIndex == index : _dataTrack == track && _dataIndex == index) return;
-        OpticalDiscTrack descriptor = _tracks[track];
+        IEmulationOpticalTrack descriptor = _tracks[track];
         _image.ReadStoredSectorAsync(track,index,buffer.AsMemory(0,descriptor.StoredSectorSize),_cancellation).GetAwaiter().GetResult();
         if (audio) { _audioTrack = track; _audioIndex = index; } else { _dataTrack = track; _dataIndex = index; }
     }

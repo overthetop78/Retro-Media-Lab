@@ -9,7 +9,8 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 /// Le propriétaire avance l'horloge ; les images restent empruntées et ne sont jamais fermées ici.</summary>
 public sealed partial class Hd63463
 {
-    private readonly Func<int, IDiskImage?> _disk;
+    private readonly Func<int, IDiskSectors?> _disk;
+    private readonly Func<int, IDriveSignals?>? _driveSignals;
     private readonly int _clock;
     private readonly byte[] _parameters = new byte[C.ParameterBytes];
     private readonly byte[] _specification = new byte[C.ParameterBytes];
@@ -52,11 +53,12 @@ public sealed partial class Hd63463
     private bool _initialized;
     private bool _testMode;
 
-    public Hd63463(Func<int, IDiskImage?> disk, int ticksPerSecond = C.DefaultClockHz)
+    public Hd63463(Func<int, IDiskSectors?> disk, int ticksPerSecond = C.DefaultClockHz, Func<int, IDriveSignals?>? driveSignals = null)
     {
         ArgumentNullException.ThrowIfNull(disk);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
         _disk = disk;
+        _driveSignals = driveSignals;
         _clock = ticksPerSecond;
         Reset();
     }
@@ -74,7 +76,7 @@ public sealed partial class Hd63463
     public long SeekCount(int unit) => _seeks[CheckedUnit(unit)];
     public long ReadBlocks(int unit) => _reads[CheckedUnit(unit)];
     public long WrittenBlocks(int unit) => _writes[CheckedUnit(unit)];
-    private IDiskImage? Image => _disk(_unit);
+    private IDiskSectors? Image => _disk(_unit);
 
     public void MediaChanged(int unit)
     {

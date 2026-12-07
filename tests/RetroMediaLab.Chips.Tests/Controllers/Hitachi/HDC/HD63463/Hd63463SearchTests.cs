@@ -66,7 +66,7 @@ public sealed partial class Hd63463Tests
     public void AValidIdThatPassesAfterTheDeadlineStillTimesOut()
     {
         using var disk = new Disk();
-        var controller = new Hd63463(_ => disk, 8000000);
+        var controller = new Hd63463(_ => disk, 8000000, driveSignals: _ => disk.Mechanics);
         controller.Configure(0, 0, 100, rotationsPerMinute: 3000);
         controller.Advance(150);
         SpecifySearchController(controller, 8000000, 1);
@@ -116,7 +116,7 @@ public sealed partial class Hd63463Tests
 
     private static Hd63463 SearchController(Disk disk, int clock, byte timeout)
     {
-        var controller = new Hd63463(_ => disk, clock);
+        var controller = new Hd63463(_ => disk, clock, driveSignals: _ => disk.Mechanics);
         controller.Configure(0, 0, 100);
         controller.Advance(ClockTicks(clock, 150));
         SpecifySearchController(controller, clock, timeout);

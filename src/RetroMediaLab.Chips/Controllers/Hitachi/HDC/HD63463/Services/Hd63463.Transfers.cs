@@ -24,7 +24,7 @@ public sealed partial class Hd63463
         return true;
     }
 
-    private long FragmentAddress(IDiskImage image) =>
+    private long FragmentAddress(IDiskSectors image) =>
         ((long)_tracks[_unit] * image.Heads + _parameters[C.PhysicalHeadParameter])
         * image.SectorsPerTrack * image.SectorSize + (long)PhysicalRecord * RecordBytes + _recordOffset;
 
@@ -162,7 +162,7 @@ public sealed partial class Hd63463
     {
         if (_phase is Phase.Reading or Phase.Checking) _reads[_unit]++;
         else if (_phase is Phase.Writing or Phase.Formatting) _writes[_unit]++;
-        Image!.Mechanics.Seek(_tracks[_unit], _parameters[C.PhysicalHeadParameter], PhysicalRecord);
+        _driveSignals?.Invoke(_unit)?.Seek(_tracks[_unit], _parameters[C.PhysicalHeadParameter], PhysicalRecord);
     }
 
     private static bool MediaFailure(Exception error) =>

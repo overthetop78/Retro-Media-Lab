@@ -221,7 +221,7 @@ public sealed partial class Hd63463Tests
 
     private static Hd63463 RotatingController(Disk disk)
     {
-        var controller = new Hd63463(_ => disk, 8000000);
+        var controller = new Hd63463(_ => disk, 8000000, driveSignals: _ => disk.Mechanics);
         controller.Configure(0, 0, 100, rotationsPerMinute: 3000);
         controller.Configure(1, 0, 100, rotationsPerMinute: 3000);
         controller.Advance(150);

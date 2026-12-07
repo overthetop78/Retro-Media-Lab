@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 using CommonHost = RetroMediaLab.Emulation.Acorn.Common.Functions.CoreHostFunctions;
 using RetroMediaLab.Emulation.HardDisks;
 
@@ -8,7 +9,7 @@ internal static class AcornDiskFunctions
 {
     /// <summary>Transfère au cœur la possession de l'image ; les formats restent gérés par MediaEngine.</summary>
     internal static IEmulationDiskImage Open(string path, bool writable, string? formatId = null, IEmulationDriveMechanics? mechanics = null) => CommonHost.MediaProcessing.OpenDiskAsync(path, writable, formatId, mechanics: mechanics).GetAwaiter().GetResult();
-    internal static EmulationDiskSector Read(IEmulationDiskImage image, long sector) => image.ReadSectorAsync(sector).GetAwaiter().GetResult();
+    internal static IDiskSector Read(IEmulationDiskImage image, long sector) => image.ReadSectorAsync(sector).GetAwaiter().GetResult();
     internal static void Save(IEmulationDiskImage image) => image.FlushAsync().GetAwaiter().GetResult();
     /// <summary>Réutilise la publication du conteneur et la préparation de volume fournies par le SDK.</summary>
     internal static void CreateWinchester(string path, long bytes, bool fixedSize, HardDiskPreparation preparation, DiskImageGeometry? geometry)

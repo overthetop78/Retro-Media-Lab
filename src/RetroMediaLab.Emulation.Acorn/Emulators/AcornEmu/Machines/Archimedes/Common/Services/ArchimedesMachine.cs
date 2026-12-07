@@ -82,7 +82,7 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
         }
         if (st506)
         {
-            _hardDisk = new Hd63463(unit => _hardDisks[unit], C.IocClockHz);
+            _hardDisk = new Hd63463(unit => _hardDisks[unit], C.IocClockHz, driveSignals: unit => _hardDisks[unit]?.Mechanics);
             _hardDisk.InterruptChanged = _ => RefreshHardDiskInterrupt();
             _hardDisk.DataRequestChanged = _ => RefreshHardDiskInterrupt();
         }

@@ -7,6 +7,18 @@ namespace RetroMediaLab.Emulation.Interfaces;
 /// Les types des bibliothèques médias restent encapsulés derrière ces contrats.</remarks>
 public interface IEmulationMediaProcessing
 {
+    /// <summary>Encode les secteurs fournis dans leur ordre physique avec l'encodeur MFM du service média.</summary>
+    IReadOnlyList<bool> EncodeMfmTrack(int cylinder, int head, IReadOnlyList<(int Number, byte[] Data)> sectors, IReadOnlyDictionary<string, int> attributes, uint bitCellTicks, uint indexTimeTicks)
+        => throw new NotSupportedException();
+    /// <summary>Ouvre une session GD-ROM ; l'appelant doit la libérer.</summary>
+    Task<IEmulationGdRomDisc> OpenGdRomDiscAsync(string path, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    /// <summary>Ouvre une session optique ; l'appelant doit la libérer.</summary>
+    Task<IEmulationOpticalDisc> OpenOpticalDiscAsync(string path, CancellationToken cancellationToken = default, bool includeCompanionAudio = false)
+        => throw new NotSupportedException();
+    /// <summary>Ouvre une session PCM ; l'appelant doit la libérer.</summary>
+    Task<IEmulationPcmPlayback> OpenPcmPlaybackAsync(string path, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     /// <summary>Crée l'image vierge correspondant au format déclaré par le modèle du lecteur.</summary>
     Task CreateBlankDiskAsync(string path, string formatId, CancellationToken cancellationToken = default);
     /// <summary>Crée un disque et ses fichiers associés avec la géométrie déclarée et une préparation de volume facultative.</summary>

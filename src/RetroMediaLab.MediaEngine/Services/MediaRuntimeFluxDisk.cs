@@ -61,6 +61,12 @@ internal sealed class MediaRuntimeFluxDisk : IMediaRuntimeDisk
         return null;
     }
 
+    public IReadOnlyList<long> GetTrackSectors(int cylinder, int head)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        return [];
+    }
+
     public ValueTask<MediaDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);

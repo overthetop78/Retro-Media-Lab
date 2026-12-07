@@ -4,7 +4,7 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Controllers.Sega.GdRom;
 using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
-using RetroMediaLab.MediaEngine.Images.Reading.Optical;
+using GdRomDisc = RetroMediaLab.Emulation.Interfaces.IEmulationGdRomDisc;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Memory.Flash;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;

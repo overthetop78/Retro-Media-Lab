@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.Emulation.Services;
 using System.IO;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Interfaces;
@@ -49,12 +51,16 @@ internal sealed class MemoryTrackDisk(byte seed = 0) : IEmulationDiskImage
     public long? FindSector(int cylinder, int head, int number) => cylinder is >= 0 and < TrackCount
         && head is >= 0 and < HeadCount && number is >= 0 and < TrackSectors
             ? (cylinder * (long)HeadCount + head) * TrackSectors + number : null;
-    public ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
+    public IReadOnlyList<long> GetTrackSectors(int cylinder, int head)
+        => cylinder >= 0 && cylinder < Cylinders && head >= 0 && head < Heads
+            ? Enumerable.Range(0, SectorsPerTrack).Select(offset => ((long)cylinder * Heads + head) * SectorsPerTrack + offset).ToArray()
+            : [];
+    public ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
     {
         var cylinder = (int)(index / (HeadCount * TrackSectors));
         var head = (int)(index / TrackSectors % HeadCount);
         var number = (int)(index % TrackSectors);
-        return ValueTask.FromResult(new EmulationDiskSector(index, Bytes(cylinder, head, number), cylinder, head, number, !Bad));
+        return ValueTask.FromResult<IDiskSector>(new EmulationDiskSectorView(new MediaDiskSector(index, Bytes(cylinder, head, number), cylinder, head, number, !Bad)));
     }
     public void WriteSector(long index, ReadOnlySpan<byte> data)
     {

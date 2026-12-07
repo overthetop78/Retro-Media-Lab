@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.Emulation.Contracts;
 
 namespace RetroMediaLab.Tests.Emulation.Intel8271;
@@ -73,7 +74,7 @@ public sealed class FieldTransferTests
         using var disk = CreateDisk();
         disk.Sectors[0] = disk.Sectors[0] with { Number = 7, RecordedSizeCode = 3 };
         disk.Sectors[1] = disk.Sectors[1] with { Number = 2, RecordedSizeCode = 1 };
-        disk.Sectors.Add(new EmulationDiskSector(2, new byte[128], 0, 0, 7) { RecordedSizeCode = 0 });
+        disk.Sectors.Add(new MediaDiskSector(2, new byte[128], 0, 0, 7) { RecordedSizeCode = 0 });
         using var chip = Controller(disk);
         Command(chip, 0x5b, 0, 0, 3);
         Assert.Equal(new byte[] { 0, 0, 7, 3, 0, 0, 2, 1, 0, 0, 7, 0 }, Run(chip).Bytes);

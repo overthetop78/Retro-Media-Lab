@@ -54,7 +54,7 @@ public sealed partial class Hd63463
         if (_cylinder >= image.Cylinders) { Finish(C.SeekNotComplete); return; }
         if (_tracks[_unit] != _cylinder) _seeks[_unit]++;
         _tracks[_unit] = _cylinder;
-        image.Mechanics.Seek(_cylinder, 0, 0);
+        _driveSignals?.Invoke(_unit)?.Seek(_cylinder, 0, 0);
         Array.Clear(_parameters);
         _parameters[C.DriveResultSelection] = (byte)(_unit + 1);
         _phase = Phase.Idle;

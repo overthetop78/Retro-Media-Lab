@@ -14,8 +14,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
-using RetroMediaLab.MediaEngine;
-using RetroMediaLab.MediaEngine.Contracts;
+using RetroMediaLab.Emulation.Contracts;
 using SegaEmuFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
@@ -33,7 +32,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     private MachineConfiguration? _configuration;
     private SystemConfiguration _settings = new();
     private SegaBoard? _system;
-    private MediaTapeSignal? _sc3000Tape;
+    private EmulationTapeSignal? _sc3000Tape;
     private string? _masterSystemCartridge, _masterSystemSegaCard;
     private SaturnMachine? _saturn;
     private readonly SaturnPeripheral _saturnPeripheral = new();
@@ -669,7 +668,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
         }
         else if (_system is Sc3000Machine computer && media.Category == MediaCategory.Tape)
         {
-            MediaTapeSignal tape = ReadSc3000Tape(media.Path);
+            EmulationTapeSignal tape = ReadSc3000Tape(media.Path);
             computer.Cassette.Insert(tape);
             _sc3000Tape = tape;
         }
@@ -719,11 +718,11 @@ internal sealed partial class ManagedCore : IEmulatorCore
         }
         else { SavePersistent(); _contentPath = string.Empty; StartSystem(savePrevious: false); }
     }
-    private MediaTapeSignal ReadSc3000Tape(string path)
+    private EmulationTapeSignal ReadSc3000Tape(string path)
     {
         if (!Path.GetExtension(path).Equals(".wav", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(ErrorMessages.ContentRefused());
-        return MediaEngineComposition.RuntimePreparation.ReadTapeAsync(path, _lifetime.Token)
+        return EmulationSdk.MediaProcessing.ReadTapeAsync(path, _lifetime.Token)
             .GetAwaiter().GetResult();
     }
 

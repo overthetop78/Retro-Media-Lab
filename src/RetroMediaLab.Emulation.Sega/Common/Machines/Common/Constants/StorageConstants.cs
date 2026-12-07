@@ -55,7 +55,7 @@ internal static class StorageSettingsFunctionsConstants
     internal const string CompactDiscDriveLabel = "Optical disc";
     internal const string GdRomDriveLabel = "GD-ROM";
     internal static IReadOnlySet<string> DreamcastDiscExtensions { get; } = new HashSet<string>(
-        [RetroMediaLab.MediaEngine.Constants.DiskImageFileExtensions.Gdi,
-         RetroMediaLab.MediaEngine.Constants.DiskImageFileExtensions.Cue,
-         RetroMediaLab.MediaEngine.Constants.DiskImageFileExtensions.Chd], StringComparer.OrdinalIgnoreCase);
+        [CommonCoreHostFunctions.MediaProcessing.FileExtensions["Gdi"],
+         CommonCoreHostFunctions.MediaProcessing.FileExtensions["Cue"],
+         CommonCoreHostFunctions.MediaProcessing.FileExtensions["Chd"]], StringComparer.OrdinalIgnoreCase);
 }

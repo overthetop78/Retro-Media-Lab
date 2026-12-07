@@ -12,7 +12,7 @@ public sealed partial class Hd63463Tests
         int clock, int recall, int specify, int outputs, int abort)
     {
         using var disk = new Disk();
-        var controller = new Hd63463(_ => disk, clock);
+        var controller = new Hd63463(_ => disk, clock, driveSignals: _ => disk.Mechanics);
         controller.Advance((int)(((long)clock * 150 + 7999999) / 8000000));
         controller.Configure(0, 0, 0);
         byte[] parameters = [0x1f, 0x80, 0, 6, 16, 2, 1, 3, 0x21, 10, 13, 12, 0, 0, 0, 0];
@@ -82,7 +82,7 @@ public sealed partial class Hd63463Tests
     public void AbortBeforeSpecifyCompletesDoesNotInstallItsPendingParameters()
     {
         using var disk = new Disk();
-        var controller = new Hd63463(_ => disk, 1000000);
+        var controller = new Hd63463(_ => disk, 1000000, driveSignals: _ => disk.Mechanics);
         controller.Advance(19);
         byte[] parameters = [0x1f, 0x80, 0, 6, 16, 2, 1, 3, 0x21, 10, 13, 12, 0, 0, 0, 0];
         for (var offset = 0; offset < parameters.Length; offset += 2)

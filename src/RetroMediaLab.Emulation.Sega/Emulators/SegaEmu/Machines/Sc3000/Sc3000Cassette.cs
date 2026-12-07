@@ -1,4 +1,4 @@
-using RetroMediaLab.MediaEngine.Contracts;
+using RetroMediaLab.Emulation.Contracts;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
 
@@ -14,7 +14,7 @@ internal sealed class Sc3000Cassette
     private static readonly IReadOnlySet<EmulationTapeCommand> s_endCommands =
         new HashSet<EmulationTapeCommand> { EmulationTapeCommand.Rewind };
 
-    private MediaTapeSignal? _signal;
+    private EmulationTapeSignal? _signal;
     private volatile EmulationTapeState _state;
     private ulong _frameStart;
     private ulong _playStart;
@@ -30,7 +30,7 @@ internal sealed class Sc3000Cassette
         _ => EmptyCommands,
     };
 
-    internal void Insert(MediaTapeSignal signal)
+    internal void Insert(EmulationTapeSignal signal)
     {
         if (signal.SampleRate <= 0)
             throw new ArgumentOutOfRangeException(nameof(signal));
@@ -89,7 +89,7 @@ internal sealed class Sc3000Cassette
 
     private int PositionAt(ulong ticks, uint clock)
     {
-        MediaTapeSignal signal = _signal!;
+        EmulationTapeSignal signal = _signal!;
         ulong elapsed = ticks - _playStart;
         ulong samples = elapsed / clock * (uint)signal.SampleRate
             + elapsed % clock * (uint)signal.SampleRate / clock;

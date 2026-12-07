@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.Emulation.Services;
+using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Images.Writing.Encoding;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 using RetroMediaLab.Emulation.Contracts;
@@ -284,7 +287,11 @@ public sealed class AcornEmuDiskControllerTests
         internal bool Disposed { get; private set; }
         internal byte[] Data(long index) { if (!_data.TryGetValue(index, out var data)) _data[index] = data = Enumerable.Repeat((byte)(seed + index), SectorSize).ToArray(); return data; }
         public long? FindSector(int cylinder, int head, int number) => cylinder is >= 0 and < 2 && head is >= 0 and < 2 && number is >= 0 and < 10 ? (cylinder * 2L + head) * 10 + number : null;
-        public ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default) => ValueTask.FromResult(new EmulationDiskSector(index, Data(index), (int)(index / 20), (int)(index / 10 % 2), (int)(index % 10), index != BadSector));
+        public IReadOnlyList<long> GetTrackSectors(int cylinder, int head)
+            => cylinder >= 0 && cylinder < Cylinders && head >= 0 && head < Heads
+                ? Enumerable.Range(0, SectorsPerTrack).Select(offset => ((long)cylinder * Heads + head) * SectorsPerTrack + offset).ToArray()
+                : [];
+        public ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default) => ValueTask.FromResult<IDiskSector>(new EmulationDiskSectorView(new MediaDiskSector(index, Data(index), (int)(index / 20), (int)(index / 10 % 2), (int)(index % 10), index != BadSector)));
         public void WriteSector(long index, ReadOnlySpan<byte> data) { if (IsReadOnly) throw new UnauthorizedAccessException(); if (data.Length != SectorSize) throw new ArgumentException(nameof(data)); _data[index] = data.ToArray(); HasChanges = true; }
         public EmulationDiskTrack ReadTrack(int cylinder, int head, string encodingId, uint bitCellNanoseconds,
             uint indexTimeNanoseconds, IReadOnlyDictionary<string, int>? attributes = null)

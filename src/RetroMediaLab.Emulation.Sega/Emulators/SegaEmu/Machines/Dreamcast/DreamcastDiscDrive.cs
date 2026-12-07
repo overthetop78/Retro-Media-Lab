@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.Controllers.Sega.GdRom;
-using RetroMediaLab.MediaEngine.Images.Reading.Optical;
+using GdRomDisc = RetroMediaLab.Emulation.Interfaces.IEmulationGdRomDisc;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
@@ -40,7 +40,7 @@ internal static class DreamcastDiscDrive
 
     private static void MountDisk(string path)
     {
-        GdRomDisc disc = GdRomDisc.OpenAsync(path).GetAwaiter().GetResult();
+        GdRomDisc disc = EmulationSdk.MediaProcessing.OpenGdRomDiscAsync(path).GetAwaiter().GetResult();
         GdRomDisc? previous = _disc;
         bool mounted = false;
         try

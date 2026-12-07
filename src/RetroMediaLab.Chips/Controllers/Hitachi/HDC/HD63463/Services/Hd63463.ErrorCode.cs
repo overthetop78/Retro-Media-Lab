@@ -20,7 +20,7 @@ public sealed partial class Hd63463
         _lastEccAvailable = false;
     }
 
-    private bool CheckRecordedData(DiskSector sector, int buffer, bool storeInBuffer)
+    private bool CheckRecordedData(IDiskSector sector, int buffer, bool storeInBuffer)
     {
         var code = sector.RecordedErrorCheckCode.Span;
         if (code.IsEmpty) return true;

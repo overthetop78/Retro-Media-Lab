@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.Emulation.Services;
+using RetroMediaLab.MediaEngine.Contracts;
 using System.IO;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
@@ -18,7 +21,7 @@ internal sealed class AcornTestDisk(byte seed = 0, int sectorSize = 256, int rec
     public bool HasChanges { get; private set; }
     public IReadOnlyDictionary<string, string> Metadata { get; } = new Dictionary<string, string>();
     public bool Bad { get; init; }
-    internal Func<EmulationDiskSector, EmulationDiskSector>? ReadTransform { get; init; }
+    internal Func<MediaDiskSector, MediaDiskSector>? ReadTransform { get; init; }
     internal IReadOnlyList<int>? TrackOrder { get; init; }
     internal bool Disposed { get; private set; }
 
@@ -27,13 +30,13 @@ internal sealed class AcornTestDisk(byte seed = 0, int sectorSize = 256, int rec
     public void UpdateMetadata(IReadOnlyDictionary<string, string> metadata) => throw new NotSupportedException();
     public long? FindSector(int cylinder, int head, int number) => cylinder >= 0 && cylinder < Cylinders && head >= 0 && head < Heads && number >= 0 && number < SectorsPerTrack ? (cylinder * Heads + head) * SectorsPerTrack + number : null;
     public IReadOnlyList<long> GetTrackSectors(int cylinder, int head) => cylinder >= 0 && cylinder < Cylinders && head >= 0 && head < Heads ? (TrackOrder ?? Enumerable.Range(0, SectorsPerTrack).ToArray()).Select(number => ((long)cylinder * Heads + head) * SectorsPerTrack + number).ToArray() : [];
-    public ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
+    public ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default)
     {
-        var sector = new EmulationDiskSector(index, _bytes.AsMemory(checked((int)(index * sectorSize)), sectorSize).ToArray(), (int)(index / SectorsPerTrack / Heads), (int)(index / SectorsPerTrack % Heads), (int)(index % SectorsPerTrack), !Bad)
+        var sector = new MediaDiskSector(index, _bytes.AsMemory(checked((int)(index * sectorSize)), sectorSize).ToArray(), (int)(index / SectorsPerTrack / Heads), (int)(index / SectorsPerTrack % Heads), (int)(index % SectorsPerTrack), !Bad)
         {
             DeletedDataMark = _dataMarks.TryGetValue(index, out var deleted) ? deleted : null
         };
-        return ValueTask.FromResult(ReadTransform?.Invoke(sector) ?? sector);
+        return ValueTask.FromResult<IDiskSector>(new EmulationDiskSectorView(ReadTransform?.Invoke(sector) ?? sector));
     }
 
     public void WriteSector(long index, ReadOnlySpan<byte> data)

@@ -61,7 +61,7 @@ public sealed partial class Hd63463
         BinaryPrimitives.WriteUInt16BigEndian(identifier, (ushort)cylinder);
         identifier[C.ParameterWordBytes] = (byte)head;
         identifier[C.ParameterWordBytes + 1] = (byte)number;
-        image.Mechanics.Seek(_cylinder, _head, _sector);
+        _driveSignals?.Invoke(_unit)?.Seek(_cylinder, _head, _sector);
         _identifierIndex++;
         _searchTimeout = 0;
         _remaining--;

@@ -45,6 +45,7 @@ public sealed partial class AtaPio
     {
         if (ReferenceEquals(Current.Image, _disk(_unit))) return true;
         Current.Image = _disk(_unit);
+        Current.Signals = Current.Image is null ? null : _driveSignals?.Invoke(_unit);
         Finish(C.AbortError);
         return false;
     }

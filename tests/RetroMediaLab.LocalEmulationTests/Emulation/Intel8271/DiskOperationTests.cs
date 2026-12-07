@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+using RetroMediaLab.Emulation.Services;
+using RetroMediaLab.MediaEngine.Contracts;
 using System.IO;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Interfaces;
@@ -180,9 +183,9 @@ public sealed class DiskOperationTests
         public override IReadOnlyList<long> GetTrackSectors(int cylinder, int head) =>
             Enumerable.Range(0, SectorsPerTrack).Select(number => FindSector(cylinder, head, number))
                 .Where(index => index.HasValue).Select(index => index!.Value).ToArray();
-        public override ValueTask<EmulationDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default) => ValueTask.FromResult(new EmulationDiskSector(index, Data(index), (int)(index / 20), (int)(index / 10 % 2), (int)(index % 10), index != BadSector));
+        public override ValueTask<IDiskSector> ReadSectorAsync(long index, CancellationToken cancellationToken = default) => ValueTask.FromResult<IDiskSector>(new EmulationDiskSectorView(new MediaDiskSector(index, Data(index), (int)(index / 20), (int)(index / 10 % 2), (int)(index % 10), index != BadSector)));
         public override void WriteSector(long index, ReadOnlySpan<byte> data) { if (IsReadOnly) throw new UnauthorizedAccessException(); if (data.Length != SectorSize) throw new ArgumentException(nameof(data)); _data[index] = data.ToArray(); HasChanges = true; }
-        protected override void ReplaceTrack(int cylinder, int head, IReadOnlyList<EmulationDiskSector> sectors)
+        protected override void ReplaceTrack(int cylinder, int head, IReadOnlyList<MediaDiskSector> sectors)
         {
             foreach (var sector in sectors)
             {

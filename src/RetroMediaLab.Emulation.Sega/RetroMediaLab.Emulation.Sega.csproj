@@ -27,7 +27,6 @@
     <ProjectReference Include="..\RetroMediaLab.Emulation\RetroMediaLab.Emulation.csproj" />
     <ProjectReference Include="..\RetroMediaLab.Network\RetroMediaLab.Network.csproj" />
     <ProjectReference Include="..\RetroMediaLab.Chips\RetroMediaLab.Chips.csproj" />
-    <ProjectReference Include="..\RetroMediaLab.MediaEngine\RetroMediaLab.MediaEngine.csproj" />
   </ItemGroup>
   <ItemGroup>
 
