@@ -139,3 +139,11 @@ Validation finale : **197/197 tests HD63463 Debug (454 ms), 197/197 Release (423
 Aucune autre puce, machine, interface commune ou temporisation modifiée. Aucune compilation globale, campagne de jeu ou mesure FPS. Aucun commit automatique.
 
 Banc temporaire de cette revue supprimé après conservation des résultats ci-dessus.
+
+## Finition après revue dc7e96b
+
+- [x] Libération du support au reset.
+  - [x] Modifier `Services/Control/Hd63463.Control.Reset.cs` : remettre `_selectedImage` à null, sans fermer le support emprunté.
+  - [x] Modifier le test existant `PhysicalListsAreDiscardedOnFinishResetAndMediaNotification` dans `Hd63463IdentifierTests.cs` : vérifier la référence avant et après Reset, puis consigner sa validation ciblée ici.
+
+Validation ciblée Debug : 1/1 test réussi (44 ms), référence présente avant Reset et nulle après. Aucun benchmark ni campagne complète relancé pour cette libération de référence. Audit HD63463 clôturé ; finition non commitée.

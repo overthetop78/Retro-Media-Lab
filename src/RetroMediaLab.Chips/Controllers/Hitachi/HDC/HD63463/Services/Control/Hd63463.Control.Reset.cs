@@ -13,6 +13,7 @@ public sealed partial class Hd63463
         _parameterRead = _parameterWrite = _buffer = _bufferOffset = 0;
         _unit = _cylinder = _head = _sector = _remaining = _delay = _activity = 0;
         _polling = _selected = _initialized = _testMode = false;
+        _selectedImage = null;
         _timeoutClockPhase = 0;
         _identifierIndex = _identifierDmaBytes = _identifierSectors = 0;
         _formatDmaBytes = _formatRecordCount = 0;

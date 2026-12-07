@@ -99,7 +99,9 @@ public sealed partial class Hd63463Tests
         Assert.NotNull(CachedTrack(controller, "_identifierTrackSectors"));
         controller.MediaChanged(0);
         Assert.NotNull(CachedTrack(controller, "_identifierTrackSectors"));
+        Assert.Same(disk, CachedTrack(controller, "_selectedImage"));
         controller.Reset();
+        Assert.Null(CachedTrack(controller, "_selectedImage"));
         Assert.Null(CachedTrack(controller, "_identifierTrackSectors"));
         Assert.Null(CachedTrack(controller, "_recordTrackSectors"));
     }
