@@ -36,7 +36,7 @@ public sealed class Mega32XIntegrationTests
             Assert.True(polling[0]);
             Assert.Equal(0x1234u, core.R[1]);
             Assert.Equal(0x06000204u, core.ProgramCounter);
-            byte[] context = new byte[RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<RetroMediaLab.Chips.Controllers.Hitachi.SH7095.Sh7095.CpuBus>.ContextSize];
+            byte[] context = new byte[RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CpuBus>.ContextSize];
             core.SaveContext(context);
             Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(100)));
             adapter.Master.Write16(0x06000400, 0x5678);
@@ -114,7 +114,7 @@ public sealed class Mega32XIntegrationTests
                 Assert.Equal(value, soc.Read32(address));
                 Assert.Equal(soc.Read16(address), soc.Fetch16(address, out int waits)); Assert.Equal(6, waits);
             }
-            var bus = new RetroMediaLab.Chips.Controllers.Hitachi.SH7095.Sh7095.CpuBus(soc);
+            var bus = new RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CpuBus(soc);
             Assert.True(bus.TryMapFetch(0x02401234, out var memory, out uint start, out int mappedWaits));
             Assert.Equal(0x02400000u, start); Assert.Equal(0x400000, memory.Length); Assert.Equal(6, mappedWaits);
             Assert.Equal(ByteAt(0x1234), memory.Span[0x1234]);
@@ -167,7 +167,7 @@ public sealed class Mega32XIntegrationTests
             bus.Write16(0xa15130, 0xff05);
             Assert.Equal(0x185, adapter.Pwm.Read(0, 0));
             adapter.Master.Write16(0x20004032, 101);
-            var coreBus = new RetroMediaLab.Chips.Controllers.Hitachi.SH7095.Sh7095.CpuBus(adapter.Master);
+            var coreBus = new RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CpuBus(adapter.Master);
             Assert.Equal(100UL, coreBus.NextEventCycle);
             byte[] pwmState = new byte[RetroMediaLab.Chips.Audio.Sega.PWM32X.Pwm32X.ContextSize];
             adapter.Pwm.SaveContext(pwmState);
@@ -380,7 +380,7 @@ public sealed class Mega32XIntegrationTests
             Assert.True(board.Load("synthetic.32x", Program()));
             Bus(board).Write16(0xa15100, 3);
             var master = board.Adapter32X!.Master;
-            master.MemoryMode = RetroMediaLab.Chips.Controllers.Hitachi.SH7095.Sh7095MemoryMode.DirectMapped;
+            master.MemoryMode = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums.Sh7095MemoryMode.DirectMapped;
             master.Cpu.UseCompiledBlocks = true;
             Assert.Equal(0xe011, master.Read16(0x06000200));
 

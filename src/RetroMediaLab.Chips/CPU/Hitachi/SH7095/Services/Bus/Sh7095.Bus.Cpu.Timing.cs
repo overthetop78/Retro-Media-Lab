@@ -1,0 +1,44 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+
+public sealed partial class Sh7095
+{
+    public readonly partial struct CpuBus
+    {
+        public bool TryGetNativeIdleClocks(uint firstAddress, int words, out int clocks)
+        {
+            clocks = 0;
+            if (words is < 2 or > 3 || owner._memoryMode != Sh7095MemoryMode.Cached
+                // Instruction-inhibited cached aliases may still get zero
+                // data waits from an existing line. Keep that case in the helper.
+                || firstAddress < 0x20000000 && (owner._io[0x92] & 3) == 3
+                || !owner.TryMapFetch(firstAddress, out var memory, out uint start, out _)
+                || firstAddress < start || (ulong)(firstAddress - start) + (uint)(words * 2) > (ulong)memory.Length) return false;
+            if ((firstAddress >> 29) == 6
+                || firstAddress < 0x20000000 && (owner._io[0x92] & 3) == 1)
+            { clocks = words + 1; return true; }
+            return owner._external is ISh2NativeIdleBus provider
+                && provider.TryGetNativeIdleClocks(firstAddress & 0x1fffffff, words, out clocks);
+        }
+
+
+
+        public int CyclesUntilEvent => (int)Math.Min(int.MaxValue, owner._nextPeripheralEvent > owner.Ticks ? owner._nextPeripheralEvent - owner.Ticks : 0);
+
+        public bool DeferClockUpdates => true;
+
+        public ulong NextEventCycle => Math.Min(owner._nextPeripheralEvent, owner._external.NextEventCycle);
+
+        public bool IsTimedAccess(uint address)
+        {
+            if ((address >> 29) == 6) return false;
+            uint physical = address & C.PhysicalAddressMask;
+            return !(address < 0x40000000 && (physical < 0x4000 || physical is >= 0x02000000 and < 0x06040000));
+        }
+
+        public void AdvanceCycles(int clocks) => owner.AdvanceCycles(clocks);
+    }
+}

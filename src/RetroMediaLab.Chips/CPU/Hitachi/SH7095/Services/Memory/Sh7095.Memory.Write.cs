@@ -1,0 +1,68 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+
+public sealed partial class Sh7095
+{
+    public void Write8(uint address, byte value)
+    {
+        if (address >= C.InternalRegisterStart) { SynchronizePeripherals(); WriteInternalByte((int)(address & 511), value); SchedulePeripheralEvent(); return; }
+        uint area = address >> 29;
+        if (area == 6)
+        {
+            int offset = (int)(address & 4095);
+            if (_cache[offset] != value)
+            {
+                _codeVersions[address >> 4 & 255]++;
+                if ((_compiledCacheWords[offset >> 4] & (1 << (offset >> 1 & 7))) != 0) _codeEpochCounter++;
+            }
+            _cache[offset] = value; return;
+        }
+        if (area == 2) { Purge(address); return; }
+        if (area == 3)
+        {
+            WriteAddressArray(address); return;
+        }
+        uint physical = address & C.PhysicalAddressMask;
+        if (_memoryMode == Sh7095MemoryMode.DirectMapped && area < 2) { _external.Write8(physical, value); return; }
+        int cached = FindLine(physical);
+        if (cached >= 0)
+        {
+            int offset = cached * 16 + (int)(physical & 15);
+            if (_cache[offset] != value)
+            {
+                _codeVersions[cached]++;
+                if ((_compiledCacheWords[cached] & (1 << (offset >> 1 & 7))) != 0) _codeEpochCounter++;
+            }
+            _cache[offset] = value;
+        }
+        _external.Write8(physical, value);
+    }
+    public void Write16(uint a, ushort v)
+    {
+        if (a == 0xfffffe80)
+        {
+            SynchronizePeripherals();
+            WriteWatchdog(v);
+            UpdateInterrupt(); SchedulePeripheralEvent();
+            return;
+        }
+        if (a < 0x40000000 && a < 0xfffffe00)
+        {
+            if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write16(a & 0x1fffffff, v); return; }
+            uint p = a & 0x1fffffff; UpdateCached(p, (byte)(v >> 8)); UpdateCached(p + 1, (byte)v); _external.Write16(p, v); return;
+        }
+        Write8(a, (byte)(v >> 8)); Write8(a + 1, (byte)v);
+    }
+    public void Write32(uint a, uint v)
+    {
+        if (a < 0x40000000)
+        {
+            if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write32(a & 0x1fffffff, v); return; }
+            uint p = a & 0x1fffffff; for (int i = 0; i < 4; i++) UpdateCached(p + (uint)i, (byte)(v >> ((3 - i) * 8)));
+            _external.Write32(p, v); return;
+        }
+        Write16(a, (ushort)(v >> 16)); Write16(a + 2, (ushort)v);
+    }
+}

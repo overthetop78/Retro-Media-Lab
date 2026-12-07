@@ -1,0 +1,43 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+
+public sealed partial class Sh7095
+{
+    private readonly byte[] _nativeReadPolicy = [1];
+
+    public Sh2NativeReadMap GetNativeReadMap()
+    {
+        Sh2NativeReadMap map = _external is ISh2NativeMappedBus provider ? provider.GetNativeReadMap() : default;
+        return map.Pages.IsEmpty ? default : new(map.Pages, _io, _nativeReadPolicy);
+    }
+
+    private bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
+    {
+        waitStates = 0; uint area = address >> 29, physical = address & C.PhysicalAddressMask;
+        if (area == 6) { memory = _cache; start = address & ~4095u; return true; }
+        if (area < 2)
+        {
+            if (_memoryMode == Sh7095MemoryMode.DirectMapped)
+            {
+                if (_external.TryMapFetch(physical, out memory, out start, out waitStates))
+                {
+                    start |= address & 0xe0000000;
+                    if (area == 0 && (_io[0x92] & 3) == 1) waitStates = 0;
+                    return true;
+                }
+                memory = default; start = 0; return false;
+            }
+            if (area == 0 && (_io[0x92] & 3) == 1)
+            {
+                int line = FindLine(physical);
+                if (line >= 0) { memory = _cache.AsMemory(line * 16, 16); start = address & ~15u; return true; }
+            }
+            else if (_external.TryMapFetch(physical, out memory, out start, out waitStates))
+            { start |= address & 0xe0000000; return true; }
+        }
+        memory = default; start = 0; return false;
+    }
+}

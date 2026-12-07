@@ -1,0 +1,22 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+
+public sealed partial class Sh7095
+{
+    public int WaitStates(uint address, bool write)
+    {
+        if (address >= 0xfffffe00 || (address >> 29) >= 2) return 0;
+        uint physical = address & C.PhysicalAddressMask;
+        if (_memoryMode == Sh7095MemoryMode.DirectMapped)
+            return !write && address < 0x20000000 && (_io[0x92] & 5) == 1 ? 0 : _external.WaitStates(physical, write);
+        if (!write && address < 0x20000000 && (_io[0x92] & 1) != 0 && FindLine(physical) >= 0) return 0;
+        return _external.WaitStates(physical, write);
+    }
+    public readonly partial struct CpuBus
+    {
+        public int WaitStates(uint address, bool write) => owner.WaitStates(address, write);
+        public int MaximumWaitStates => owner._external.MaximumWaitStates;
+    }
+}

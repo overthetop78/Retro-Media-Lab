@@ -1,53 +1,9 @@
-using System.Buffers.Binary;
-using RetroMediaLab.Chips.Controllers.Hitachi.SH7095;
-using RetroMediaLab.Chips.CPU.Hitachi.SH2;
-using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
-namespace RetroMediaLab.Chips.Tests.Controllers.Hitachi;
+namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 
-public sealed class Sh7095TimerTests
+public sealed partial class Sh7095Tests
 {
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void DmaReadsDoNotUseCpuPollingAccesses(int sizeCode)
-    {
-        var bus = new DmaBus();
-        var chip = new Sh7095(bus);
-        try
-        {
-            bus.CpuReads = 0;
-            chip.Write32(0xffffff80, 0x06000300);
-            chip.Write32(0xffffff84, 0x06000400);
-            chip.Write32(0xffffff88, 8);
-            chip.Write32(0xffffff8c, (uint)(0x5201 | sizeCode << 10));
-            chip.Write32(0xffffffb0, 1);
-            chip.AdvanceCycles(16);
-            Assert.Equal(0u, chip.Read32(0xffffff88));
-            Assert.Equal(0, bus.CpuReads);
-            Assert.Equal(8, bus.DmaReads);
-            Assert.Equal(8, bus.Writes);
-            Assert.Equal(sizeCode == 0 ? 1 : sizeCode == 1 ? 2 : 4, bus.Width);
-        }
-        finally { chip.Cpu.ClearCodeCache(); }
-    }
-
-    private sealed class DmaBus : ISh2Bus
-    {
-        public int CpuReads, DmaReads, Writes, Width;
-        public byte Read8(uint address) { CpuReads++; return 0; }
-        public ushort Read16(uint address) { CpuReads++; return 0; }
-        public uint Read32(uint address) { CpuReads++; return 0; }
-        public byte ReadDma8(uint address) { DmaReads++; Width = 1; return 0x12; }
-        public ushort ReadDma16(uint address) { DmaReads++; Width = 2; return 0x1234; }
-        public uint ReadDma32(uint address) { DmaReads++; Width = 4; return 0x12345678; }
-        public void Write8(uint address, byte value) { Assert.Equal((byte)0x12, value); Writes++; }
-        public void Write16(uint address, ushort value) { Assert.Equal((ushort)0x1234, value); Writes++; }
-        public void Write32(uint address, uint value) { Assert.Equal(0x12345678u, value); Writes++; }
-    }
-
     [Theory]
     [InlineData(0, 1, 1, true, 0)]
     [InlineData(0, 1, 65535, true, 65534)]
@@ -113,10 +69,4 @@ public sealed class Sh7095TimerTests
         }
         finally { c.Cpu.ClearCodeCache(); }
     }
-    private sealed class Bus : ISh2Bus
-    {
-        public byte Read8(uint address) => 0; public ushort Read16(uint address) => 0; public uint Read32(uint address) => 0;
-        public void Write8(uint address, byte value) { } public void Write16(uint address, ushort value) { } public void Write32(uint address, uint value) { }
-    }
 }
-

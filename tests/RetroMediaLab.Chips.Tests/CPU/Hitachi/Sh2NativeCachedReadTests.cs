@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Controllers.Hitachi.SH7095;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Compilation;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;

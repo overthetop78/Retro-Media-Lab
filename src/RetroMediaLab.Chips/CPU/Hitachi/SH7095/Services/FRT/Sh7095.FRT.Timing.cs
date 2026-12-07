@@ -1,0 +1,65 @@
+using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+
+public sealed partial class Sh7095
+{
+    private bool _useCoalescedLatchedTimerEvents;
+
+    /// <summary>Skip FRT wakeups that cannot change a latched flag. Select on the owner outside Execute.</summary>
+    public bool UseCoalescedLatchedTimerEvents
+    {
+        get => _useCoalescedLatchedTimerEvents;
+        set
+        {
+            if (value == _useCoalescedLatchedTimerEvents) return;
+            Cpu.SynchronizeBusClock(); SynchronizePeripherals();
+            _useCoalescedLatchedTimerEvents = value;
+            SchedulePeripheralEvent(); Cpu.SynchronizeBusClock();
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private void AdvanceFreeRunningTimer(int cycles)
+    {
+        int select = _io[C.FrtControlRegister] & 3;
+        if (select != 3)
+        {
+            int divisor = select == 0 ? 8 : select == 1 ? 32 : 128;
+            _frtRemainder += cycles; int steps = _frtRemainder / divisor; _frtRemainder %= divisor;
+            if (steps != 0)
+            {
+                int counter = (_io[0x12] << 8) | _io[0x13];
+                int Distance(int target) { int distance = (target - counter) & 65535; return distance == 0 ? 65536 : distance; }
+                int a = Distance(_ocra), b = Distance(_ocrb), overflow = 65536 - counter;
+                bool clear = (_io[0x11] & 1) != 0 && _ocra != 0;
+                int beforeClear = clear ? Math.Min(steps, a) : steps;
+                if (beforeClear >= overflow) _io[0x11] |= 2;
+                if (beforeClear >= b || (clear && steps >= a && _ocrb > 0 && _ocrb <= _ocra && steps - a >= _ocrb)) _io[0x11] |= 4;
+                if (steps >= a) _io[0x11] |= 8;
+                counter = clear && steps >= a ? (steps - a) % _ocra : counter + steps;
+                _io[0x12] = (byte)(counter >> 8); _io[0x13] = (byte)counter;
+            }
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private ulong NextFreeRunningTimerEvent(ulong next)
+    {
+        int select = _io[C.FrtControlRegister] & 3;
+        if (select != 3)
+        {
+            int divisor = select == 0 ? 8 : select == 1 ? 32 : 128;
+            int counter = _io[0x12] << 8 | _io[0x13];
+            int a = (_ocra - counter) & 65535, b = (_ocrb - counter) & 65535;
+            int steps = Math.Min(65536 - counter, Math.Min(a == 0 ? 65536 : a, b == 0 ? 65536 : b));
+            // No flag transition or interrupt update can result while all three
+            // periodic flags remain latched. Register reads/writes and state
+            // capture materialize the counter. Keep one full-period checkpoint
+            // so deferred elapsed-clock arithmetic stays bounded.
+            if (_useCoalescedLatchedTimerEvents && (_io[0x11] & 0x0e) == 0x0e) steps = 65536;
+            next = Ticks + (ulong)(steps * divisor - _frtRemainder);
+        }
+        return next;
+    }
+}

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Reflection;
-using RetroMediaLab.Chips.Controllers.Hitachi.SH7095;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Compilation;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;

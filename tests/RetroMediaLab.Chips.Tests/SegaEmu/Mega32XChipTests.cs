@@ -1,5 +1,6 @@
 using RetroMediaLab.Chips.Tests.CPU.Hitachi;
-using RetroMediaLab.Chips.Controllers.Hitachi.SH7095;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 using RetroMediaLab.Chips.Video.Sega.VDP32X;
 using RetroMediaLab.Chips.Audio.Sega.PWM32X;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
