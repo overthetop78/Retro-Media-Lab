@@ -6,8 +6,16 @@ public sealed partial class Sh7095
 {
     public void ReceiveSerial(byte data)
     {
-        if ((_io[2] & 0x10) == 0) return;
-        if ((_io[C.SerialStatusRegister] & 0x40) != 0) _io[C.SerialStatusRegister] |= 0x20;
-        _io[5] = data; _io[C.SerialStatusRegister] |= 0x40; UpdateInterrupt();
+        if ((_io[C.SerialControlRegister] & C.SerialReceiveEnable) == 0) return;
+        if ((_io[C.SerialStatusRegister] & C.SerialErrors) != 0) return;
+        if ((_io[C.SerialStatusRegister] & C.SerialReceiveFull) != 0)
+        {
+            _io[C.SerialStatusRegister] |= C.SerialOverrun;
+            UpdateInterrupt();
+            return;
+        }
+        _io[C.SerialReceiveRegister] = data;
+        _io[C.SerialStatusRegister] |= C.SerialReceiveFull;
+        UpdateInterrupt();
     }
 }

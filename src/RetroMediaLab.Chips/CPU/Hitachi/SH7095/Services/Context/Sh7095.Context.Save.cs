@@ -1,3 +1,4 @@
+using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
@@ -11,10 +12,14 @@ public sealed partial class Sh7095
         BinaryPrimitives.WriteUInt32LittleEndian(data, 0x70950001);
         Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
         int offset = 140;
-        foreach (var bytes in new[] { _io, _cache, _valid, _lru }) { bytes.CopyTo(data[offset..]); offset += bytes.Length; }
+        _io.CopyTo(data[offset..]); offset += _io.Length;
+        _cache.CopyTo(data[offset..]); offset += _cache.Length;
+        _valid.CopyTo(data[offset..]); offset += _valid.Length;
+        _lru.CopyTo(data[offset..]); offset += _lru.Length;
         foreach (uint tag in _tags) { BinaryPrimitives.WriteUInt32LittleEndian(data[offset..], tag); offset += 4; }
-        int[] words = [_ocra, _ocrb, _frtRemainder, _wdtRemainder, _dmaBudget, _externalLevel, _externalVector, Dreq[0] ? 1 : 0, Dreq[1] ? 1 : 0];
+        Span<int> words = stackalloc int[9] {_ocra, _ocrb, _frtRemainder, _wdtRemainder, _dmaBudget, _externalLevel, _externalVector, Dreq[0] ? 1 : 0, Dreq[1] ? 1 : 0 };
         foreach (int word in words) { BinaryPrimitives.WriteInt32LittleEndian(data[offset..], word); offset += 4; }
+        data[C.DmaNextChannelOffset] = (byte)_nextDmaChannel;
         BinaryPrimitives.WriteUInt64LittleEndian(data[offset..], Ticks); BinaryPrimitives.WriteUInt64LittleEndian(data[(offset + 8)..], _serialReady);
     }
 }

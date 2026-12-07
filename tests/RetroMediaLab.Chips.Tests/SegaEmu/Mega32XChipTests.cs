@@ -425,4 +425,105 @@ public sealed class Mega32XChipTests
         Assert.Contains(grouped.Pcm, value => value != 0);
     }
 
+
+    [Theory]
+    [InlineData(false, -1, 0xffffffffu, 0x80000000u, 0x7fffffffu)]
+    [InlineData(true, -1, 0xffffffffu, 0x80000000u, 0x7fffffffu)]
+    [InlineData(true, -1, 0u, 0x80000001u, 0x80000000u)]
+    [InlineData(true, 0, 0xffffffffu, 0u, 0x80000000u)]
+    [InlineData(true, 0, 0u, 1u, 0x7fffffffu)]
+    public void SoCDivisionOverflowSaturatesAccordingToTheQuotientSign(bool wide, int divisor, uint high, uint low, uint expected)
+    {
+        var chip = new Sh7095(new Sh2Tests.MemoryBus());
+        try
+        {
+            chip.Write32(0xffffff00, unchecked((uint)divisor));
+            if (wide) { chip.Write32(0xffffff10, high); chip.Write32(0xffffff14, low); }
+            else chip.Write32(0xffffff04, low);
+            Assert.Equal(expected, chip.Read32(0xffffff14));
+            Assert.Equal(1u, chip.Read32(0xffffff08) & 1);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void SoCBscResetValuesPreserveTheSelectedBusRole(bool slave)
+    {
+        var chip = new Sh7095(new Sh2Tests.MemoryBus(), slave);
+        try
+        {
+            Assert.Equal(slave ? 0x83f0u : 0x03f0u, chip.Read32(0xffffffe0));
+            Assert.Equal(0x00fcu, chip.Read32(0xffffffe4));
+            Assert.Equal(0xaaffu, chip.Read32(0xffffffe8));
+            for (uint address = 0xffffffec; address <= 0xfffffff8; address += 4) Assert.Equal(0u, chip.Read32(address));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void SoCSerialOverrunPreservesTheOldByteUntilErrorsAreCleared()
+    {
+        var chip = new Sh7095(new Sh2Tests.MemoryBus());
+        try
+        {
+            chip.Write8(0xfffffe02, 0x10);
+            chip.ReceiveSerial(0x12); chip.ReceiveSerial(0x34); chip.ReceiveSerial(0x56);
+            Assert.Equal(0x12, chip.Read8(0xfffffe05));
+            Assert.Equal(0x60, chip.Read8(0xfffffe04) & 0x60);
+            chip.Write8(0xfffffe04, 0x84);
+            chip.ReceiveSerial(0x78);
+            Assert.Equal(0x78, chip.Read8(0xfffffe05));
+            Assert.Equal(0x40, chip.Read8(0xfffffe04) & 0x78);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0x38, 0x40, 0x60)] [InlineData(0x40, 0x40, 0x61)]
+    [InlineData(0x80, 0x80, 0x62)] [InlineData(0x04, 0x04, 0x63)]
+    [InlineData(0xfc, 0xc4, 0x60)]
+    public void SoCSerialInterruptsHaveTheirSeparateEnablesAndVectors(byte status, byte control, int expected)
+    {
+        var chip = new Sh7095(new Sh2Tests.MemoryBus());
+        try
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var io = (byte[])typeof(Sh7095).GetField("_io", flags)!.GetValue(chip)!;
+            io[4] = status;
+            for (int i = 0; i < 4; i++) chip.Write8(0xfffffe62u + (uint)i, (byte)(0x60 + i));
+            chip.Write8(0xfffffe60, 0x30);
+            chip.Write8(0xfffffe02, control);
+            Assert.Equal(expected, (int)chip.Cpu.GetType().BaseType!.GetField("_irqVector", flags)!.GetValue(chip.Cpu)!);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void SoCEqualPriorityInterruptsFollowTheHardwareRanking()
+    {
+        var chip = new Sh7095(new Sh2Tests.MemoryBus());
+        try
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var io = (byte[])typeof(Sh7095).GetField("_io", flags)!.GetValue(chip)!;
+            void Set(int offset, uint value) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(io.AsSpan(offset, 4), value);
+            Set(0x10c, 0x50); Set(0x1a0, 0x51);
+            io[0xe4] = 0x52; io[0x62] = 0x53; io[0x67] = 0x54;
+            io[0xe2] = 0x33; io[0xe3] = 0x30; io[0x60] = 0x33;
+            io[0x10b] = 3; Set(0x18c, 6); io[0x80] = 0x80;
+            io[2] = 0x40; io[4] = 0x38; io[0x10] = 8; io[0x11] = 8;
+            var update = typeof(Sh7095).GetMethod("UpdateInterrupt", flags)!.CreateDelegate<Action>(chip);
+            int[] clear = [0x10b, 0x18f, 0x80, 4];
+            for (int i = 0; i < 5; i++)
+            {
+                update();
+                Assert.Equal(0x50 + i, (int)chip.Cpu.GetType().BaseType!.GetField("_irqVector", flags)!.GetValue(chip.Cpu)!);
+                if (i < clear.Length) io[clear[i]] = 0;
+            }
+            chip.SetExternalInterrupt(3, 0x55);
+            Assert.Equal(0x55, (int)chip.Cpu.GetType().BaseType!.GetField("_irqVector", flags)!.GetValue(chip.Cpu)!);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
 }

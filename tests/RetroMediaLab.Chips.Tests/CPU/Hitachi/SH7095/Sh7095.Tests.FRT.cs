@@ -69,4 +69,28 @@ public sealed partial class Sh7095Tests
         }
         finally { c.Cpu.ClearCodeCache(); }
     }
+
+    [Theory]
+    [InlineData(0x88, 0x08, 0x52, 3)]
+    [InlineData(0x0a, 0x02, 0x53, 3)]
+    [InlineData(0x8e, 0x8e, 0x51, 3)]
+    [InlineData(0x80, 0x08, 0, 0)]
+    public void FrtVectorUsesOnlyEnabledPendingSources(byte status, byte enabled, int vector, int level)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var io = (byte[])typeof(Sh7095).GetField("_io", flags)!.GetValue(chip)!;
+            io[0x11] = status;
+            chip.Write8(0xfffffe66, 0x51);
+            chip.Write8(0xfffffe67, 0x52);
+            chip.Write8(0xfffffe68, 0x53);
+            chip.Write8(0xfffffe60, 3);
+            chip.Write8(0xfffffe10, enabled);
+            Assert.Equal(level, (int)chip.Cpu.GetType().BaseType!.GetField("_irqLevel", flags)!.GetValue(chip.Cpu)!);
+            Assert.Equal(vector, (int)chip.Cpu.GetType().BaseType!.GetField("_irqVector", flags)!.GetValue(chip.Cpu)!);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
 }

@@ -12,7 +12,12 @@ public sealed partial class Sh7095
         long quotient = overflow ? (dividend < 0 ? int.MinValue : int.MaxValue) : dividend / divisor;
         long remainder = overflow ? dividend : dividend % divisor;
         overflow |= quotient > int.MaxValue || quotient < int.MinValue;
-        if (overflow) { _io[0x10b] |= 1; quotient = dividend < 0 ? int.MinValue : int.MaxValue; }
+        if (overflow)
+        {
+            _io[0x10b] |= 1;
+            bool negative = divisor == 0 ? dividend < 0 : (dividend < 0) != (divisor < 0);
+            quotient = negative ? int.MinValue : int.MaxValue;
+        }
         SetIo32(0x104, unchecked((uint)quotient)); SetIo32(0x114, unchecked((uint)quotient)); SetIo32(0x110, unchecked((uint)remainder));
         SetIo32(0x118, unchecked((uint)remainder)); SetIo32(0x11c, unchecked((uint)quotient));
     }

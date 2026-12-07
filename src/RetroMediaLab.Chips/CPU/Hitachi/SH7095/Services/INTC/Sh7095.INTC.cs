@@ -10,11 +10,30 @@ public sealed partial class Sh7095
         void Consider(int candidate, int irqVector) { if (candidate > level) { level = candidate; vector = irqVector & C.InterruptVectorMask; } }
         // VCRC high = capture, VCRC low = compare A/B, VCRD high = overflow.
         // 0x65 is the SCI transmit-end vector, not an FRT vector.
-        if ((_io[0x11] & _io[0x10] & 0x8e) != 0) Consider(_io[0x60] & 15, (_io[0x11] & 0x80) != 0 ? _io[0x66] : (_io[0x11] & 0x0c) != 0 ? _io[0x67] : _io[0x68]);
-        for (int channel = 0; channel < 2; channel++) if ((Io32(0x18c + channel * 16) & 6) == 6) Consider(_io[0xe2] & 15, (int)Io32(0x1a0 + channel * 8));
-        if ((_io[0x80] & 0x80) != 0) Consider(_io[0xe3] >> 4, _io[0xe4]);
-        if ((_io[4] & _io[2] & 0xc0) != 0) Consider(_io[0x60] >> 4, (_io[4] & 0x40) != 0 ? _io[0x63] : _io[0x64]);
+        // Equal-priority sources retain this hardware ordering (manual table 5.4).
         if ((_io[0x10b] & 3) == 3) Consider(_io[0xe2] >> 4, (int)Io32(0x10c));
+        for (int channel = 0; channel < C.DmaChannelCount; channel++)
+            if ((Io32(0x18c + channel * 16) & 6) == 6)
+                Consider(_io[0xe2] & 15, (int)Io32(0x1a0 + channel * 8));
+        if ((_io[0x80] & 0x80) != 0) Consider(_io[0xe3] >> 4, _io[0xe4]);
+        // BSC refresh interrupt is not implemented yet; no synthetic request is generated.
+        int sciControl = _io[C.SerialControlRegister];
+        int sciStatus = _io[C.SerialStatusRegister];
+        int sciPriority = _io[0x60] >> 4;
+        if ((sciControl & 0x40) != 0)
+        {
+            if ((sciStatus & C.SerialErrors) != 0) Consider(sciPriority, _io[0x62]);
+            if ((sciStatus & C.SerialReceiveFull) != 0) Consider(sciPriority, _io[0x63]);
+        }
+        if ((sciControl & sciStatus & 0x80) != 0) Consider(sciPriority, _io[0x64]);
+        if ((sciControl & sciStatus & 0x04) != 0) Consider(sciPriority, _io[0x65]);
+        int frtPending = _io[0x11] & _io[0x10] & 0x8e;
+        if (frtPending != 0)
+        {
+            int frtVector = (frtPending & 0x80) != 0 ? _io[0x66]
+                : (frtPending & 0x0c) != 0 ? _io[0x67] : _io[0x68];
+            Consider(_io[0x60] & 15, frtVector);
+        }
         Cpu.SetInterrupt(level, vector);
     }
 }

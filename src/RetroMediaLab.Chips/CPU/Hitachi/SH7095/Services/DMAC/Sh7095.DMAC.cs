@@ -6,6 +6,10 @@ public sealed partial class Sh7095
 {
     private int _dmaBudget;
 
+    private int _nextDmaChannel;
+
+    private int FirstDmaChannel => (_io[0x1b3] & 8) != 0 ? _nextDmaChannel : 0;
+
     private bool _inDma;
 
     private bool DmaReady()
