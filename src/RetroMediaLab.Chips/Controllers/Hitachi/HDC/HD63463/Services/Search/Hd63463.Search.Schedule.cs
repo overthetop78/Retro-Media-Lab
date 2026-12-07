@@ -24,7 +24,7 @@ public sealed partial class Hd63463
             return;
         }
         if (!TrackFitsRotation(records)
-            || (_command == Command.ReadErroneousData ? !IdentifierPresent : !LocateRecord(records)))
+            || (_command == Command.ReadErroneousData ? !IdentifierPresent : !LocateRecord()))
         {
             _recordStage = Stage.MissingIdentifier;
             _delay = 0;

@@ -1,11 +1,12 @@
 using System.IO;
-using System.Buffers;
 using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
 public sealed partial class Hd63463
 {
+    private byte[] _writeSectorBuffer = [];
+
     private void StoreFragment(ReadOnlySpan<byte> data)
     {
         var image = Image!;
@@ -26,21 +27,12 @@ public sealed partial class Hd63463
         if (sector.Data.Length != sectorSize)
             throw new InvalidDataException();
 
-        var rented = ArrayPool<byte>.Shared.Rent(sectorSize);
+        if (_writeSectorBuffer.Length < sectorSize)
+            _writeSectorBuffer = new byte[sectorSize];
 
-        try
-        {
-            var original = rented.AsSpan(0, sectorSize);
-
-            sector.Data.Span.CopyTo(original);
-            data.CopyTo(original.Slice(
-                (int)offset, C.SectorBytes));
-
-            image.WriteSector(index, original);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(rented);
-        }
+        var original = _writeSectorBuffer.AsSpan(0, sectorSize);
+        sector.Data.Span.CopyTo(original);
+        data.CopyTo(original.Slice((int)offset, C.SectorBytes));
+        image.WriteSector(index, original);
     }
 }

@@ -95,3 +95,47 @@ Les nouveaux contrôles couvrent lecture/écriture des ID dupliqués selon la pr
 Compilations ciblées Acorn Debug et Release réussies. Les quatre contrats communs et les projets restent inchangés. Aucun formatage non canonique, autre contrôleur, CPU ou scheduler ajouté au périmètre. Aucun commit créé automatiquement.
 
 Bancs, références de source et artefacts temporaires supprimés après conservation de ces résultats. Aucun test ni build relancé pour cette suppression.
+
+## Suite de la revue du commit 1281b1f
+
+- [x] A — Changement effectif de support.
+  - [x] Modifier `Services/Drives/Hd63463.Drive.cs`, `.Selection.cs` et `.Media.cs` pour mémoriser le support sélectionné et terminer la commande lors de son remplacement, sans interrompre une notification du même objet.
+  - [x] Modifier `Hd63463IdentifierTests.cs` pour couvrir remplacement, notification identique et unité non sélectionnée.
+- [x] B — Tampon d’écriture par instance.
+  - [x] Créer un banc temporaire sous `artifacts/hd63463-review/` pour mesurer StoreFragment en Debug/Release avant/après, avec contrôle des octets et allocations.
+  - [x] Modifier `Services/Transfers/Hd63463.Transfer.Fragment.Write.cs` : tampon privé agrandi uniquement si nécessaire, sans ArrayPool par fragment.
+- [x] C — Recherche physique.
+  - [x] Modifier `Services/Search/Hd63463.Search.Identifier.cs` et `.Schedule.cs` : supprimer le paramètre inutilisé et examiner les identifiants dans l’ordre de prochaine rencontre, arrêt au premier identifiant correspondant, en conservant les doublons et délais.
+  - [x] Compléter le banc temporaire pour comparer le nombre de lectures et le coût de la recherche avant/après.
+- [x] D — CRC d’en-tête.
+  - [x] Modifier `Services/Search/Hd63463.Search.Identifier.cs` selon le comportement documenté du manuel Hitachi ; compléter les tests existants pour distinguer CRC d’en-tête, CRC de données et information inconnue.
+- [x] Validation et clôture.
+  - [x] Modifier les seuls fichiers de tests existants concernés après exécution Debug/Release si un défaut de test est démontré ; consigner les résultats et mesures dans ce document.
+  - [x] Supprimer `artifacts/hd63463-review/` après conservation des résultats utiles dans ce document.
+
+### Résultats de la suite 1281b1f
+
+A : le support mémorisé lors de la sélection est comparé par identité à celui reçu lors de MediaChanged. Le remplacement de l’unité active termine la commande avec NotReady, libère ses listes et ne transfère rien au nouveau support. Une notification du même objet et celle d’une autre unité ne terminent pas la commande.
+
+B : le tampon d’écriture appartient désormais à l’instance ; il grandit à la demande et conserve le secteur entier avant modification du fragment. Plus de Rent/Return par fragment. Aucun changement de contrat WriteSector, ni de propriété des médias empruntés.
+
+C : suppression de LocateRecord(int records). Une recherche binaire sur les positions angulaires calcule le premier ID à rencontrer ; la lecture continue dans l’ordre physique avec retour au début, jusqu’au premier ID correspondant. Aucun index permanent supplémentaire. Les identifiants dupliqués et les délais de ScheduleRecordSearch sont conservés.
+
+D : HeaderIntegrityValid == false exclut l’ID de la recherche normale ; null conserve le comportement des médias sans information d’en-tête. Le CRC des données ne sert pas à sélectionner l’ID. ReadErroneousData conserve son chemin existant. Référence : [manuel Hitachi HD63463](https://datasheet4u.com/pdf/1285972/HD63463.pdf), pages imprimées 413 (commandes, RED), 422 (CRC d’ID distinct du code DATA), 431 (recherche ID RD/WD et timeout TOV). Aucun nouveau code d’erreur SMD ajouté au chemin ST506.
+
+Mesures intrinsèques : .NET 10 x64, compilation tiercée désactivée, chauffe de 20 000 appels, médiane de cinq passages. Écriture : 200 000 fragments de 256 octets dans un secteur de 512 octets par passage ; moitié écrite vérifiée et moitié non écrite strictement préservée. Le média du banc prête le même objet secteur, sans allocation ; le tampon est déjà dimensionné après chauffe. Les chiffres ne se comparent donc pas directement aux anciens bancs dont le média allouait 40 octets par lecture.
+
+| Chemin | Debug avant → final (ns/appel) | Release avant → final (ns/appel) | Réduction du coût Debug / Release |
+|---|---:|---:|---:|
+| Écriture partielle | 185,431 → 165,627 | 75,242 → 52,117 | 10,68 % / 30,73 % |
+| Recherche ID | 2 533,568 → 252,083 | 674,437 → 64,755 | 90,05 % / 90,40 % |
+
+Min/max : écriture Debug avant 183,589–193,345, final 158,762–174,368 ; Release avant 74,469–75,535, final 51,499–52,389. Recherche Debug avant 2 501,867–2 626,127, final 246,476–265,599 ; Release avant 668,907–745,827, final 59,785–83,290 ns/appel. Zéro octet alloué par écriture en régime établi avant et après : le gain vient ici de la suppression des appels au pool, pas d’une nouvelle réduction d’allocations.
+
+La recherche est mesurée sur 32 ID dupliqués dont le prochain correspond : 32 lectures avant, une seule après ; 100 000 recherches par passage. C’est un cas favorable démontré, pas une promesse de gain identique sur toutes les pistes. Si aucun ID ne correspond, tous les ID doivent toujours être examinés. Les mesures finales incluent le contrôle HeaderIntegrityValid. Mesures intermédiaires isolées : après tampon seul, écriture 164,048 ns Debug / 52,703 ns Release ; après recherche, avant contrôle d’en-tête, recherche 230,070 ns Debug / 56,009 ns Release.
+
+Validation finale : **197/197 tests HD63463 Debug (454 ms), 197/197 Release (423 ms)**. Les cinq cas supplémentaires contrôlent le remplacement effectif, les notifications sans remplacement, les en-têtes valides/inconnus après un doublon invalide, l’absence d’ID valide et la distinction avec un CRC DATA invalide. Les tests existants couvrent notamment les doublons, rotations, transferts, ValueTask différées et identifiants physiques. Aucun nouveau fichier permanent de tests. Deux attentes du test de lectures ont été corrigées pendant ce lot : la recherche optimisée ne lit plus les ID après le premier correspondant ; le scénario CRC DATA rencontre d’abord l’ID non correspondant 4, puis l’ID 91 et sa donnée. Aucune assertion matérielle ni contrôle CRC supprimé.
+
+Aucune autre puce, machine, interface commune ou temporisation modifiée. Aucune compilation globale, campagne de jeu ou mesure FPS. Aucun commit automatique.
+
+Banc temporaire de cette revue supprimé après conservation des résultats ci-dessus.

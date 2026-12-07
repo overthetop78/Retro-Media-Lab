@@ -1,12 +1,11 @@
 using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
-using E = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
 public sealed partial class Hd63463
 {
     /// <summary>Compare les adresses logiques des ID de la piste sélectionnée, sans déplacer les têtes.</summary>
-    private bool LocateRecord(int records)
+    private bool LocateRecord()
     {
         var image = Image!;
         var unit = _unit;
@@ -29,49 +28,36 @@ public sealed partial class Hd63463
         var trackSectors = _recordTrackSectors!;
 
         var position = _rotationPositions[unit];
-        var period = RotationPeriod;
         var recordSpan = RecordSpanBytes;
         var gap = Gap1Bytes + SyncBytes;
 
-        var found = false;
-        var soonest = long.MaxValue;
-
-        for (var record = 0;
-             record < trackSectors.Count;
-             record++)
+        // First ID whose address mark has not passed the head yet.
+        var low = 0;
+        var high = trackSectors.Count;
+        while (low < high)
         {
-            var identifier = ReadSector(
-                image, trackSectors[record]);
-
+            var middle = low + (high - low) / 2;
+            if (ByteAngle(gap + (long)middle * recordSpan) <= position)
+                low = middle + 1;
+            else
+                high = middle;
+        }
+        var first = low == trackSectors.Count ? 0 : low;
+        for (var examined = 0; examined < trackSectors.Count; examined++)
+        {
+            var record = first + examined;
+            if (record >= trackSectors.Count) record -= trackSectors.Count;
+            var identifier = ReadSector(image, trackSectors[record]);
+            if (identifier.HeaderIntegrityValid == false)
+                continue;
             if (identifier.Cylinder != _cylinder ||
                 identifier.Head != _head ||
                 identifier.Number != _sector)
-            {
-                continue;
-            }
-
-            var start = gap + (long)record * recordSpan;
-
-            var end = start +
-                C.AddressMarkBytes +
-                C.IdentifierBytes +
-                E.CrcBytes;
-
-            var angle = (long)ByteAngle(end);
-
-            if (ByteAngle(start) <= position)
-                angle += period;
-
-            var distance = angle - position;
-
-            if (distance >= soonest)
                 continue;
 
-            soonest = distance;
             _physicalRecord = record;
-            found = true;
+            return true;
         }
-
-        return found;
+        return false;
     }
 }

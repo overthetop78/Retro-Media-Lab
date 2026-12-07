@@ -9,6 +9,8 @@ public sealed partial class Hd63463
 
     private bool _selected;
 
+    private IDiskSectors? _selectedImage;
+
     public int Unit => _unit;
 
     private static int CheckedUnit(int unit)

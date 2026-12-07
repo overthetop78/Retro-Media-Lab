@@ -7,12 +7,19 @@ public sealed partial class Hd63463
     public void MediaChanged(int unit)
     {
         CheckedUnit(unit);
-        if (unit == _unit)
+        var image = _disk(unit);
+        var replaced = unit == _unit && !ReferenceEquals(_selectedImage, image);
+        if (replaced)
         {
+            _selectedImage = image;
             _recordTrackSectors = null;
             _identifierTrackSectors = null;
         }
-        if (_disk(unit) is not null) return;
+        if (image is not null)
+        {
+            if (replaced && _selected && Busy) Finish(C.NotReady);
+            return;
+        }
         _validUnits &= (byte)~UnitBit(unit);
         _completedSeeks &= (byte)~UnitBit(unit);
         _seekDelays[unit] = 0;

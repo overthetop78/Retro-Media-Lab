@@ -17,7 +17,8 @@ public sealed partial class Hd63463
         _unit = selected - 1;
         _selected = true;
         if (!_specified[_unit]) { Finish(C.NotInitialized); return false; }
-        if (Image is null) { Finish(C.NotReady); return false; }
+        _selectedImage = Image;
+        if (_selectedImage is null) { Finish(C.NotReady); return false; }
         if (_command != Command.CheckDrive && _seekDelays[_unit] > 0) { Finish(C.InSeek); return false; }
         return true;
     }

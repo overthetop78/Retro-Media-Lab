@@ -61,7 +61,8 @@ public sealed partial class Hd63463Tests
         WaitDrq(controller);
         Assert.Equal(disk.Sectors[4].Data.ToArray(), ReadAvailable(controller, 256));
         Assert.Equal(0x60, controller.Status);
-        Assert.Equal(4, disk.Pending.Count); // Three identifiers and the selected DATA field.
+        Assert.Equal(new long[] { 4, 4 }, disk.Reads); // Next matching ID, then its DATA field.
+        Assert.Equal(2, disk.Pending.Count);
     }
 
     [Theory]
@@ -97,12 +98,78 @@ public sealed partial class Hd63463Tests
         RawRotationCommand(controller, 0x60, [1, 0, 0, 0, 0, 1]);
         Assert.NotNull(CachedTrack(controller, "_identifierTrackSectors"));
         controller.MediaChanged(0);
-        Assert.Null(CachedTrack(controller, "_identifierTrackSectors"));
+        Assert.NotNull(CachedTrack(controller, "_identifierTrackSectors"));
         controller.Reset();
         Assert.Null(CachedTrack(controller, "_identifierTrackSectors"));
         Assert.Null(CachedTrack(controller, "_recordTrackSectors"));
     }
 
+    [Fact]
+    public void ReplacingSelectedMediaStopsTheActiveCommandButIdenticalNotificationsDoNot()
+    {
+        using var first = new PhysicalDisk();
+        using var second = new PhysicalDisk();
+        PhysicalDisk current = first;
+        var controller = new Hd63463(_ => current, 8000000);
+        controller.Configure(0, 0, 100, rotationsPerMinute: 3000);
+        controller.Advance(150);
+        SpecifyRotatingController(controller);
+        RawRotationCommand(controller, 0x40, Transfer(1, 0, 0, 1, 1));
+        Assert.True(controller.Busy);
+        controller.MediaChanged(1);
+        Assert.True(controller.Busy);
+        controller.MediaChanged(0);
+        Assert.True(controller.Busy);
+        current = second;
+        controller.MediaChanged(0);
+        Assert.False(controller.Busy);
+        Assert.False(controller.Drq);
+        Assert.True(controller.Irq);
+        controller.Advance(600000);
+        Assert.Empty(second.Reads);
+        Assert.Null(CachedTrack(controller, "_recordTrackSectors"));
+    }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void HeaderCrcRejectsTheBadDuplicateAndPreservesUnknownOrValidHeaders(bool? valid)
+    {
+        using var disk = new PhysicalDisk();
+        disk.Sectors[13] = disk.Sectors[13] with { HeaderIntegrityValid = false };
+        disk.Sectors[91] = disk.Sectors[91] with { HeaderIntegrityValid = valid };
+        var controller = PhysicalController(disk);
+        RawRotationCommand(controller, 0x40, Transfer(1, 0, 0, 0, 1));
+        WaitDrq(controller);
+        Assert.Equal(disk.Sectors[91].Data.ToArray(), ReadAvailable(controller, 256));
+        Assert.Equal(0x60, controller.Status);
+    }
+
+    [Fact]
+    public void OnlyBadMatchingHeadersTimeOutWithoutReadingData()
+    {
+        using var disk = new PhysicalDisk();
+        disk.Sectors[13] = disk.Sectors[13] with { HeaderIntegrityValid = false };
+        disk.Sectors[91] = disk.Sectors[91] with { HeaderIntegrityValid = false };
+        var controller = PhysicalController(disk);
+        RawRotationCommand(controller, 0x40, Transfer(1, 0, 0, 0, 1));
+        controller.Advance(600000);
+        Assert.False(controller.Busy);
+        Assert.False(controller.Drq);
+        Assert.Equal(3, disk.Reads.Count);
+    }
+    [Fact]
+    public void DataCrcFailureDoesNotMakeTheSearchSkipAValidHeader()
+    {
+        using var disk = new PhysicalDisk();
+        disk.Sectors[91] = disk.Sectors[91] with { HeaderIntegrityValid = true, IntegrityValid = false };
+        var controller = PhysicalController(disk);
+        RawRotationCommand(controller, 0x40, Transfer(1, 0, 0, 0, 1));
+        controller.Advance(600000);
+        Assert.False(controller.Busy);
+        Assert.False(controller.Drq);
+        Assert.Equal(0x64, controller.Status);
+        Assert.Equal(new long[] { 4, 91, 91 }, disk.Reads); // Nonmatching ID, matching ID, then its bad DATA field.
+    }
     private static object? CachedTrack(Hd63463 controller, string field)
         => typeof(Hd63463).GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(controller);
 
