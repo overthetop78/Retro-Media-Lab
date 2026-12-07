@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
+
 namespace RetroMediaLab.Chips.Tests.Shared;
 
 /// <summary>Broches de lecteur sans sortie audio ni ressource externe.</summary>

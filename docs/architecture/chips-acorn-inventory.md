@@ -6,7 +6,7 @@ Les chemins concernent les implémentations existantes ; leur déplacement ne si
 |---|---|
 | `Components/AcornScsi/` | `Controllers/Acorn/Winchester/Scsi/` |
 | `Components/Arm26/` | `CPU/ARM/ARMv2/ARM2/` |
-| `Components/Ata/` | `Controllers/Generic/ATA/PIO/` |
+| `Components/Ata/` | `RetroMediaLab.Emulation/Controllers/ATA/PIO/` |
 | `Components/Hd63463/` | `Controllers/Hitachi/HDC/HD63463/` |
 | `Components/Intel80186/` | `CPU/Intel/MCS80x86/80186/` |
 | `Components/Intel8271/` | `Controllers/Intel/FDC/8271/` |

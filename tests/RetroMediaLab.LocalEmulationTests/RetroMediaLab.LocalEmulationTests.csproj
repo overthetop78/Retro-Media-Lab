@@ -73,4 +73,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RetroMediaLab.Chips\RetroMediaLab.Chips.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\RetroMediaLab.Chips.Tests\Controllers\Hitachi\HDC\HD63463\Hd63463.Disk.cs" Link="Shared\Controllers\Hd63463.Disk.cs" />
+    <Compile Include="..\RetroMediaLab.Chips.Tests\Shared\TestDriveSignals.cs" Link="Shared\Controllers\TestDriveSignals.cs" />
+  </ItemGroup>
 </Project>

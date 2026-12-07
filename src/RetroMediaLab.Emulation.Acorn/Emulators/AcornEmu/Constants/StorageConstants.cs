@@ -56,13 +56,13 @@ internal static class StorageConstants
     /// <summary>Suffixe affiché après une durée exprimée en millisecondes.</summary>
     internal const string MillisecondsSuffix = "ms";
     /// <summary>Vitesse de transfert initiale, en pourcentage de la vitesse normale.</summary>
-    internal const int DefaultSpeedPercent = RetroMediaLab.Chips.Controllers.Generic.ATA.PIO.Constants.AtaTimingConstants.DefaultSpeedPercent;
+    internal const int DefaultSpeedPercent = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants.DefaultSpeedPercent;
 
     /// <summary>Latence initiale des accès au disque dur, en millisecondes.</summary>
-    internal const int DefaultHardDiskLatencyMilliseconds = RetroMediaLab.Chips.Controllers.Generic.ATA.PIO.Constants.AtaTimingConstants.DefaultHardDiskLatencyMilliseconds;
+    internal const int DefaultHardDiskLatencyMilliseconds = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants.DefaultHardDiskLatencyMilliseconds;
 
     /// <summary>Latence maximale configurable, en millisecondes.</summary>
-    internal const int MaximumLatencyMilliseconds = RetroMediaLab.Chips.Controllers.Generic.ATA.PIO.Constants.AtaTimingConstants.MaximumLatencyMilliseconds;
+    internal const int MaximumLatencyMilliseconds = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants.MaximumLatencyMilliseconds;
     internal static IReadOnlyList<string> HardDiskOptions { get; } = Array.AsReadOnly<string>([ProtectedOption, ReadLatencyOption, WriteLatencyOption, SpeedOption, MechanicalSoundOption, SoundVolumeOption]);
     /// <summary>Préfixe des options persistantes des lecteurs de disquettes AcornEmu.</summary>
     internal const string FloppyPrefix = "acornemu.floppy.";
