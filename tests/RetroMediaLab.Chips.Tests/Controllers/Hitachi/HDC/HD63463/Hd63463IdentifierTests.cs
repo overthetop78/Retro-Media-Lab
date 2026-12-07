@@ -1,3 +1,4 @@
+using Disk = RetroMediaLab.Chips.Tests.Shared.Controllers.Disk;
 using System.IO;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.Hitachi.HDC.HD63463;

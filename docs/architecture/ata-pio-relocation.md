@@ -100,3 +100,15 @@ Min/max finaux : Debug lecture 56,354–61,270 ; écriture 42,328–43,593 ; Rel
 Validation finale : **28/28 tests ATA Debug (705 ms), 28/28 Release (700 ms)** ; SDK compilé dans les deux configurations. Les cinq cas supplémentaires vérifient le reset des anciens/nouveaux signaux, les deux directions PIO avec un appel disque par mot, une vraie ValueTask non terminée basée sur IValueTaskSource et le transfert complet du bloc multiple contenant un secteur corrompu. Le contrôle de déconnexion préexistant vérifie aussi l'arrêt effectif des anciens signaux.
 
 `CompleteSector` et la poursuite du bloc multiple en erreur sont conservés ; aucune des modifications 1.2/1.3 annulées n'a été appliquée. Les quatre contrats communs sont inchangés. Aucun CPU, scheduler, autre contrôleur ou algorithme média n'a été optimisé. Les sources du banc, copies de référence et artefacts temporaires ont été supprimés ; résultats conservés ici. Aucun commit créé automatiquement.
+## Nettoyage après revue du commit 9745dcc
+
+- [x] Réserves A à D
+  - [x] Modifier `Models/AtaPio.Drive.State.cs`, `Services/Drives/AtaPio.Drive.cs` et `Services/Timing/AtaPio.Timing.cs` : supprimer S et employer C pour les mêmes constantes.
+  - [x] Modifier `Services/Drives/AtaPio.Drive.Attachment.cs` et `Services/Timing/AtaPio.Timing.Event.cs` : mutualiser uniquement l'arrêt et le remplacement des références image/signaux, récupérer l'image une seule fois dans ExecuteEvent ; préserver les différences de reset des registres entre observation publique et événement temporisé.
+  - [x] Déplacer la fixture `Hd63463.Disk.cs` vers `tests/RetroMediaLab.Chips.Tests/Shared/Controllers/Disk.Sectors.cs`, avec types indépendants des tests Hitachi ; modifier les alias des tests HD63463 et ATA ainsi que le lien LocalEmulationTests.csproj.
+  - [x] Réécrire `docs/architecture/ata-pio-follow-up.md` : décisions définitives uniquement, conserver les références et résultats dans le relevé existant.
+  - [x] Compléter `AtaPio.Tests.cs` avec un contrôle ciblé du remplacement pendant ExecuteEvent, sans double récupération ni reset supplémentaire des registres ; consigner les compilations ciblées et résultats ATA/HD63463 Debug/Release dans ce relevé.
+
+Validation de ces seules réserves : SDK compilé en Debug et Release ; **29/29 tests ATA Debug (975 ms) et Release (907 ms)** ; **178/178 tests HD63463 Debug (425 ms) et Release (374 ms)** après déplacement de la fixture. Le contrôle supplémentaire provoque le remplacement entre l'observation d'Advance et ExecuteEvent : une seule récupération pour l'événement, arrêt des anciens signaux, erreur d'abandon et conservation des registres Count/Sector. Les durées de suites ne sont pas des mesures de performance.
+
+Aucun benchmark ni campagne générale d'optimisation relancé. Les gains historiques ci-dessus ne sont pas de nouvelles mesures de ce nettoyage. Aucun commit créé automatiquement pour ces réserves.

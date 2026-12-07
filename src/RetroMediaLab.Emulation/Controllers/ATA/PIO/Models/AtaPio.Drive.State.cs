@@ -1,6 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 using C = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants;
-using S = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants;
 
 namespace RetroMediaLab.Emulation.Controllers.ATA.PIO.Services;
 
@@ -26,9 +25,9 @@ public sealed partial class AtaPio
         public bool EightBit;
         public bool PreserveSettings;
         public bool Interrupt;
-        public int ReadLatency = S.DefaultHardDiskLatencyMilliseconds;
-        public int WriteLatency = S.DefaultHardDiskLatencyMilliseconds;
-        public int Speed = S.DefaultSpeedPercent;
+        public int ReadLatency = C.DefaultHardDiskLatencyMilliseconds;
+        public int WriteLatency = C.DefaultHardDiskLatencyMilliseconds;
+        public int Speed = C.DefaultSpeedPercent;
         public long Reads;
         public long Writes;
         public long Seeks;

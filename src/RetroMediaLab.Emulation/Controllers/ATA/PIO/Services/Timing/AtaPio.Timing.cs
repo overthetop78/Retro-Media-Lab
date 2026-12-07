@@ -1,6 +1,5 @@
 using RetroMediaLab.Emulation.Controllers.ATA.PIO.Enums;
 using C = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants;
-using S = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants;
 
 namespace RetroMediaLab.Emulation.Controllers.ATA.PIO.Services;
 
@@ -27,6 +26,6 @@ public sealed partial class AtaPio
     }
 
     private void ScheduleDelay(int milliseconds) => _delay = Current.Speed == 0 ? 1
-        : Math.Max(1, (long)_clock * milliseconds * S.DefaultSpeedPercent
+        : Math.Max(1, (long)_clock * milliseconds * C.DefaultSpeedPercent
             / C.MillisecondsPerSecond / Current.Speed);
 }

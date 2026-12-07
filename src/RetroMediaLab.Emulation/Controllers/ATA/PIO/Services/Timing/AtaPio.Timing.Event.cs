@@ -14,13 +14,15 @@ public sealed partial class AtaPio
             UpdateInterrupt();
             return;
         }
-        if (_command != AtaCommand.Diagnostic && !ReferenceEquals(Current.Image, _disk(_unit)))
+        if (_command != AtaCommand.Diagnostic)
         {
-            Current.Signals?.SetActivity(false, false);
-            Current.Image = _disk(_unit);
-            Current.Signals = Current.Image is null ? null : _driveSignals?.Invoke(_unit);
-            Finish(C.AbortError);
-            return;
+            var image = _disk(_unit);
+            if (!ReferenceEquals(Current.Image, image))
+            {
+                ReplaceImage(Current, image);
+                Finish(C.AbortError);
+                return;
+            }
         }
         switch (_phase)
         {

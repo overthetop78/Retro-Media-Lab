@@ -1,3 +1,5 @@
+using Disk = RetroMediaLab.Chips.Tests.Shared.Controllers.Disk;
+using DiskSector = RetroMediaLab.Chips.Tests.Shared.Controllers.DiskSector;
 using System.Buffers.Binary;
 using Codes = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Functions.Hd63463ErrorCodeFunctions;
 

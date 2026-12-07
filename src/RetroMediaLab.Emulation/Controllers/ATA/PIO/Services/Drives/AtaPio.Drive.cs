@@ -1,5 +1,4 @@
 using C = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants;
-using S = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants;
 
 namespace RetroMediaLab.Emulation.Controllers.ATA.PIO.Services;
 
@@ -20,9 +19,9 @@ public sealed partial class AtaPio
     {
         var drive = _drives[CheckedUnit(unit)];
         ArgumentOutOfRangeException.ThrowIfNegative(readLatency);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(readLatency, S.MaximumLatencyMilliseconds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(readLatency, C.MaximumLatencyMilliseconds);
         ArgumentOutOfRangeException.ThrowIfNegative(writeLatency);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(writeLatency, S.MaximumLatencyMilliseconds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(writeLatency, C.MaximumLatencyMilliseconds);
         ArgumentOutOfRangeException.ThrowIfNegative(speedPercent);
         drive.ReadLatency = readLatency;
         drive.WriteLatency = writeLatency;

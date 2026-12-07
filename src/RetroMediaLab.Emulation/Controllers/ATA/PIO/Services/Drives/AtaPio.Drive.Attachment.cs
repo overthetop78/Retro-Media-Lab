@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 using RetroMediaLab.Emulation.Controllers.ATA.PIO.Enums;
 using C = RetroMediaLab.Emulation.Controllers.ATA.PIO.Constants.AtaConstants;
 
@@ -12,9 +13,7 @@ public sealed partial class AtaPio
         if (ReferenceEquals(drive.Image, image)) return;
         var interrupted = _phase is not (AtaPhase.Idle or AtaPhase.Reset);
         var head = drive.Head;
-        drive.Signals?.SetActivity(false, false);
-        drive.Image = image;
-        drive.Signals = image is null ? null : _driveSignals?.Invoke(_unit);
+        ReplaceImage(drive, image);
         ResetRegisters(drive);
         drive.Head = head;
         DefaultGeometry(drive);
@@ -29,4 +28,10 @@ public sealed partial class AtaPio
         }
     }
 
+    private void ReplaceImage(Drive drive, IDiskSectors? image)
+    {
+        drive.Signals?.SetActivity(false, false);
+        drive.Image = image;
+        drive.Signals = image is null ? null : _driveSignals?.Invoke(_unit);
+    }
 }

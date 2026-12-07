@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Threading.Tasks.Sources;
 using RetroMediaLab.Chips.Controllers.Common.Interfaces;
-using Disk = RetroMediaLab.Chips.Tests.Controllers.Hitachi.HDC.HD63463.Hd63463Tests.Disk;
+using Disk = RetroMediaLab.Chips.Tests.Shared.Controllers.Disk;
 
 namespace RetroMediaLab.Tests.Controllers.ATA.PIO;
 
@@ -365,6 +365,33 @@ public sealed class AtaTests
         Assert.Equal(0x51, device.ReadCommand(7));
         Assert.False(device.Drq);
         Assert.False(disk.HasChanges);
+    }
+
+    [Fact]
+    public void TimedReplacementFetchesTheNewImageOnceAndPreservesTheTaskFile()
+    {
+        using var first = new Disk(sectorSize: 512, recordSize: 512);
+        using var second = new Disk(sectorSize: 512, recordSize: 512);
+        bool armed = false;
+        int checks = 0;
+        var oldSignals = new RecordingSignals();
+        var newSignals = new RecordingSignals();
+        var device = new AtaPio(_ => armed && ++checks >= 2 ? second : first, 1000,
+            _ => armed && checks >= 2 ? newSignals : oldSignals);
+        device.Advance(100);
+        device.WriteControl(6, 2); // Mask IRQ so its lookup is not part of the event check.
+        Address(device, 3, 7);
+        device.WriteCommand(7, 0x20);
+        oldSignals.SetActivity(true, false);
+        armed = true;
+        device.Advance(1000);
+        Assert.Equal(2, checks); // Public Advance observation, then the timed event.
+        Assert.False(oldSignals.Active);
+        Assert.False(device.Busy);
+        Assert.Equal(4, device.ReadCommand(1));
+        Assert.Equal(7, device.ReadCommand(2));
+        Assert.Equal(3, device.ReadCommand(3));
+        Assert.Equal(0, device.ReadBlocks(0));
     }
 
     [Fact]
