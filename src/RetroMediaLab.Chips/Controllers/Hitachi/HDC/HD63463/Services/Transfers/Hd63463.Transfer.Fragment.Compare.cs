@@ -7,20 +7,50 @@ public sealed partial class Hd63463
 {
     private bool StoreOrCompareFragment(int buffer)
     {
-        var image = Image!;
-        var offset = checked(FragmentAddress(image));
-        var index = offset / image.SectorSize;
-        if (_phase == Phase.Comparing)
+        if (_phase != Phase.Comparing)
         {
-            var original = image.ReadSectorAsync(index).GetAwaiter().GetResult();
-            if (original.IntegrityValid == false && original.RecordedErrorCheckCode.IsEmpty)
-            { Finish(C.DataError); return false; }
-            if (_recordOffset == 0 && !CheckRecordedData(original, buffer, storeInBuffer: false)) return false;
-            if (_readFieldStatus != 0) { Finish(_readFieldStatus); return false; }
-            if (!original.Data.Span.Slice((int)(offset % image.SectorSize), C.SectorBytes).SequenceEqual(_buffers[buffer]))
-            { Finish(C.DataCompareError); return false; }
+            StoreFragment(_buffers[buffer]);
+            return true;
         }
-        else StoreFragment(_buffers[buffer]);
+
+        var image = Image!;
+        var sectorSize = image.SectorSize;
+
+        var index = Math.DivRem(
+            FragmentAddress(image),
+            sectorSize,
+            out var offset);
+
+        var original = ReadSector(image, index);
+
+        if (original.IntegrityValid == false &&
+            original.RecordedErrorCheckCode.IsEmpty)
+        {
+            Finish(C.DataError);
+            return false;
+        }
+
+        if (_recordOffset == 0 &&
+            !CheckRecordedData(
+                original, buffer, storeInBuffer: false))
+        {
+            return false;
+        }
+
+        if (_readFieldStatus != 0)
+        {
+            Finish(_readFieldStatus);
+            return false;
+        }
+
+        if (!original.Data.Span
+            .Slice((int)offset, C.SectorBytes)
+            .SequenceEqual(_buffers[buffer]))
+        {
+            Finish(C.DataCompareError);
+            return false;
+        }
+
         return true;
     }
 }

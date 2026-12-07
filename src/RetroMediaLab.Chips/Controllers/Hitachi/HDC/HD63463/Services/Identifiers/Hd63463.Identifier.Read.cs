@@ -17,9 +17,15 @@ public sealed partial class Hd63463
         var number = _sector;
         if (image.SectorSize == RecordBytes)
         {
-            var index = ((long)_tracks[_unit] * image.Heads + _parameters[C.PhysicalHeadParameter])
-                * image.SectorsPerTrack + _sector;
-            var recorded = image.ReadSectorAsync(index).GetAwaiter().GetResult();
+            var sectors = _identifierTrackSectors;
+
+            if (sectors is null || (uint)_sector >= (uint)sectors.Count)
+            {
+                Finish(C.DataError);
+                return;
+            }
+
+            var recorded = ReadSector(image, sectors[_sector]);
             cylinder = recorded.Cylinder;
             head = recorded.Head;
             number = recorded.Number;

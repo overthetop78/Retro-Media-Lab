@@ -7,11 +7,28 @@ public sealed partial class Hd63463
 {
     private int TicksToAngle(long angle)
     {
-        if (_speeds[_unit] == 0) return 1;
-        var distance = angle - _rotationPositions[_unit];
-        if (distance <= 0) distance += RotationPeriod;
-        var rate = (Int128)_rotationsPerMinute[_unit] * _speeds[_unit];
-        return (int)Int128.Clamp(((Int128)distance + rate - 1) / rate, 1, int.MaxValue);
+        var rate = _rotationRates[_unit];
+
+        if (rate == 0)
+            return 1;
+
+        var distance = angle -
+            _rotationPositions[_unit];
+
+        if (distance <= 0)
+            distance += RotationPeriod;
+
+        if (distance <= 0)
+            return 1;
+
+        var ticks = Math.DivRem(
+            distance, rate, out var remainder);
+
+        if (remainder != 0)
+            ticks++;
+
+        return (int)Math.Clamp(
+            ticks, 1L, int.MaxValue);
     }
 
     private int TicksToIndex() => TicksToAngle(0);
@@ -20,10 +37,22 @@ public sealed partial class Hd63463
 
     private int ByteTransferTicks(int bytes)
     {
-        if (_speeds[_unit] == 0) return 1;
-        var numerator = (Int128)bytes * C.ByteBits * _clock * C.DefaultSpeedPercent;
-        var denominator = (Int128)C.DataBitsPerSecond * _speeds[_unit];
-        return (int)Int128.Clamp((numerator + denominator - 1) / denominator, 1, int.MaxValue);
+        var speed = _speeds[_unit];
+
+        if (speed == 0)
+            return 1;
+
+        var numerator = (long)bytes * _clock;
+        var denominator = (long)C.ByteAngleDivisor * speed;
+
+        var ticks = Math.DivRem(
+            numerator, denominator, out var remainder);
+
+        if (remainder > 0)
+            ticks++;
+
+        return (int)Math.Clamp(
+            ticks, 1L, int.MaxValue);
     }
 
     private void ScheduleIdentifier()

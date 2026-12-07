@@ -8,6 +8,50 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Hitachi.HDC.HD63463;
 public sealed partial class Hd63463Tests
 {
     [Fact]
+    public void ByteTablesPreserveTheBitwiseAlgorithmsAndGenericCrcPolynomials()
+    {
+        var random = new Random(63463);
+        byte[] prefix = new byte[7], data = new byte[1024];
+        for (int sample = 0; sample < 256; sample++)
+        {
+            random.NextBytes(prefix);
+            random.NextBytes(data);
+            data[0] = (byte)sample;
+            var head = prefix.AsSpan(0, sample % 8);
+            var payload = data.AsSpan(0, sample * 4 + 1);
+            Assert.Equal(BitwiseFire(BitwiseFire(0, head), payload), Codes.Fire(head, payload));
+            foreach (ushort polynomial in new ushort[] { 0x1021, 0x0001, 0x8005 })
+            {
+                ushort initial = (ushort)random.Next(65536);
+                var expected = BitwiseCrc(BitwiseCrc(initial, head, polynomial), payload, polynomial);
+                Assert.Equal(expected, Codes.Crc(head, payload, polynomial, initial));
+            }
+        }
+    }
+
+    private static uint BitwiseFire(uint state, ReadOnlySpan<byte> data)
+    {
+        foreach (byte value in data)
+        {
+            state ^= (uint)value << 24;
+            for (int bit = 0; bit < 8; bit++)
+                state = (state << 1) ^ ((state & 0x80000000u) != 0 ? 0x00a00805u : 0u);
+        }
+        return state;
+    }
+
+    private static ushort BitwiseCrc(ushort state, ReadOnlySpan<byte> data, ushort polynomial)
+    {
+        foreach (byte value in data)
+        {
+            state ^= (ushort)(value << 8);
+            for (int bit = 0; bit < 8; bit++)
+                state = unchecked((ushort)((state << 1) ^ ((state & 0x8000) != 0 ? polynomial : 0)));
+        }
+        return state;
+    }
+
+    [Fact]
     public void ErrorCodesMatchACapturedHd63463FormatOnARealDrive()
     {
         // timw, 3 June 2026, raw logic-analyzer capture and decoded first

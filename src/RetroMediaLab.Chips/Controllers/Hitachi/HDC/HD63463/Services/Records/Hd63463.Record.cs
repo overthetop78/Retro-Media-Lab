@@ -32,6 +32,8 @@ public sealed partial class Hd63463
 
     private void ResetRecord()
     {
+        _recordTrackSectors = null;
+        _identifierTrackSectors = null;
         _physicalRecord = 0;
         _recordOffset = _hostChunksRemaining = 0;
         _diskBuffer = _buffer;

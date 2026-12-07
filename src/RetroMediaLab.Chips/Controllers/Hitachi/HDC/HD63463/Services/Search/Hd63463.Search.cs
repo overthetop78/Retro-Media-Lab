@@ -4,6 +4,7 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 
 public sealed partial class Hd63463
 {
+    private IReadOnlyList<long>? _recordTrackSectors;
     private int _physicalRecord;
 
     private int _searchTimeout;
@@ -13,6 +14,6 @@ public sealed partial class Hd63463
     private bool IdentifierPresent => Image is { } image
         && _head == _parameters[C.PhysicalHeadParameter]
         && _head < image.Heads && _cylinder < image.Cylinders
-        && _tracks[_unit] == _cylinder && _sector < _sectors[_unit]
-        && _sector < (long)image.SectorsPerTrack * image.SectorSize / RecordBytes;
+        && _tracks[_unit] == _cylinder && _sector < (_identifierTrackSectors?.Count ?? _sectors[_unit])
+        && _sector < (_identifierTrackSectors?.Count ?? (long)image.SectorsPerTrack * image.SectorSize / RecordBytes);
 }

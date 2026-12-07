@@ -11,7 +11,9 @@ public static partial class Hd63463ErrorCodeFunctions
         address = 0;
         pattern = 0;
         if (syndrome == 0 || dataBytes < E.PatternBytes) return false;
-        var candidate = ReverseZeros(syndrome, E.FireBits);
+        var candidate = syndrome;
+        for (var index = 0; index < E.FireBytes; index++)
+            candidate = ReverseFireByte(candidate);
         var found = false;
         // Undo the zero suffix following each possible three-byte error window.
         // A Fire burst is at most eleven bits; equivalent overlapping windows
@@ -30,7 +32,7 @@ public static partial class Hd63463ErrorCodeFunctions
                 address = normalizedAddress;
                 pattern = normalizedPattern;
             }
-            candidate = ReverseZeros(candidate, C.ByteBits);
+            candidate = ReverseFireByte(candidate);
         }
         return found;
     }
@@ -40,5 +42,27 @@ public static partial class Hd63463ErrorCodeFunctions
         for (var bit = 0; bit < bits; bit++)
             state = (state & 1) != 0 ? ((state ^ E.FirePolynomial) >> 1) | E.FireHighBit : state >> 1;
         return state;
+    }
+
+    private static readonly uint[] ReverseFireTable =
+        BuildReverseFireTable();
+
+    private static uint[] BuildReverseFireTable()
+    {
+        var table = new uint[256];
+
+        for (var index = 0; index < table.Length; index++)
+        {
+            table[index] = ReverseZeros(
+                (uint)index, C.ByteBits);
+        }
+
+        return table;
+    }
+
+    private static uint ReverseFireByte(uint state)
+    {
+        return (state >> C.ByteBits) ^
+            ReverseFireTable[(byte)state];
     }
 }

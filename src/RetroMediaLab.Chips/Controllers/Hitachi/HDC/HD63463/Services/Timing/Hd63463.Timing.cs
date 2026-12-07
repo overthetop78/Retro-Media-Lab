@@ -8,7 +8,6 @@ public sealed partial class Hd63463
     public void Advance(int ticks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
-        _activity = Math.Max(0, _activity - ticks);
         Span<bool> completed = stackalloc bool[C.UnitCount];
         while (ticks > 0)
         {
@@ -26,6 +25,7 @@ public sealed partial class Hd63463
                 if (_seekDelays[unit] > 0) _seekDelays[unit] -= elapsed;
             }
             ticks -= elapsed;
+            _activity = Math.Max(0, _activity - elapsed);
             AdvanceRotation(elapsed);
             AdvanceSearchClock(elapsed);
             if (searchExpired) Finish(C.Timeout);

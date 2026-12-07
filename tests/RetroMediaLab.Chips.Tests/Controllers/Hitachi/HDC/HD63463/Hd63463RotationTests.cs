@@ -1,10 +1,74 @@
 using Disk = RetroMediaLab.Chips.Tests.Shared.Controllers.Disk;
 using RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 using System.Buffers.Binary;
+using System.Numerics;
+using System.Reflection;
 namespace RetroMediaLab.Chips.Tests.Controllers.Hitachi.HDC.HD63463;
 
 public sealed partial class Hd63463Tests
 {
+    [Fact]
+    public void ActivityExpiresIdenticallyWhenASeekCompletesInsideBulkOrSplitAdvance()
+    {
+        using var first = new Disk();
+        using var second = new Disk();
+        var bulk = RotatingController(first);
+        var split = RotatingController(second);
+        foreach (var controller in new[] { bulk, split })
+            RawRotationCommand(controller, 0xc0, [1, 0, 0, 1]);
+        bulk.Advance(500000);
+        for (int part = 0; part < 500; part++) split.Advance(1000);
+        Assert.False(bulk.Active(0));
+        Assert.False(split.Active(0));
+        Assert.Equal(bulk.Status, split.Status);
+        Assert.Equal(bulk.Irq, split.Irq);
+        Assert.Equal(bulk.SeekCount(0), split.SeekCount(0));
+        var activity = typeof(Hd63463).GetField("_activity", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Assert.Equal(0, activity.GetValue(bulk));
+        Assert.Equal(activity.GetValue(bulk), activity.GetValue(split));
+        var positions = typeof(Hd63463).GetField("_rotationPositions", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Assert.Equal((long[])positions.GetValue(bulk)!, (long[])positions.GetValue(split)!);
+    }
+
+    [Theory]
+    [InlineData(2000000, 3600, 100)]
+    [InlineData(8000000, 3000, 0)]
+    [InlineData(int.MaxValue, int.MaxValue, int.MaxValue)]
+    public void RotationArithmeticPreservesExactDivisionRoundingAndWideFallback(int clock, int rpm, int speed)
+    {
+        using var disk = new Disk();
+        var controller = new Hd63463(_ => disk, clock);
+        controller.Configure(0, 0, speed, rotationsPerMinute: rpm);
+        controller.Configure(1, 0, speed, rotationsPerMinute: rpm);
+        var angle = typeof(Hd63463).GetMethod("ByteAngle", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Func<long, Int128>>(controller);
+        var delay = typeof(Hd63463).GetMethod("TicksToAngle", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Func<long, int>>(controller);
+        var transfer = typeof(Hd63463).GetMethod("ByteTransferTicks", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Func<int, int>>(controller);
+        foreach (long bytes in new long[] { -256, -1, 0, 1, 65536, long.MaxValue })
+        {
+            BigInteger expected = (BigInteger)bytes * 8 * clock * rpm * 100 / 5000000;
+            Assert.Equal((Int128)expected, angle(bytes));
+        }
+        long period = (long)clock * 60 * 100;
+        BigInteger rate = (BigInteger)rpm * speed;
+        foreach (long value in new long[] { -1, 0, 1, period - 1, long.MaxValue })
+        {
+            BigInteger distance = value <= 0 ? (BigInteger)value + period : value;
+            int expected = speed == 0 ? 1 : (int)BigInteger.Clamp((distance + rate - 1) / rate, 1, int.MaxValue);
+            Assert.Equal(expected, delay(value));
+        }
+        foreach (int bytes in new int[] { int.MinValue, 0, 1, 256, int.MaxValue })
+        {
+            BigInteger denominator = (BigInteger)5000000 * speed;
+            BigInteger numerator = (BigInteger)bytes * 8 * clock * 100;
+            int expected = speed == 0 ? 1 : (int)BigInteger.Clamp((numerator + denominator - 1) / denominator, 1, int.MaxValue);
+            Assert.Equal(expected, transfer(bytes));
+        }
+        controller.Advance(int.MaxValue);
+        var positions = (long[])typeof(Hd63463).GetField("_rotationPositions", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(controller)!;
+        long expectedPosition = speed == 0 ? 0 : (long)((BigInteger)int.MaxValue * rate % period);
+        Assert.All(positions, position => Assert.Equal(expectedPosition, position));
+    }
+
     [Theory]
     [InlineData(0x40, 0, 164109)]
     [InlineData(0x40, 1, 8205)]

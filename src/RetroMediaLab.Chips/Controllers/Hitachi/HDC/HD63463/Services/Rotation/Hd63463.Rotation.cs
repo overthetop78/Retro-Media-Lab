@@ -14,17 +14,32 @@ public sealed partial class Hd63463
 
     private void AdvanceRotation(int ticks)
     {
+        var period = RotationPeriod;
+
         for (var unit = 0; unit < C.UnitCount; unit++)
         {
             var rate = _rotationRates[unit];
-            if (rate == 0 || _disk(unit) is null) continue;
-            if (ticks <= (long.MaxValue - _rotationPositions[unit]) / rate)
+
+            if (rate == 0 || _disk(unit) is null)
+                continue;
+
+            var position = _rotationPositions[unit];
+
+            if (ticks <= (long.MaxValue - position) / rate)
             {
-                var position = _rotationPositions[unit] + ticks * rate;
-                _rotationPositions[unit] = position < RotationPeriod ? position : position % RotationPeriod;
+                position += ticks * rate;
+
+                _rotationPositions[unit] =
+                    position < period
+                        ? position
+                        : position % period;
             }
             else
-                _rotationPositions[unit] = (long)(((Int128)ticks * rate + _rotationPositions[unit]) % RotationPeriod);
+            {
+                _rotationPositions[unit] = (long)(
+                    ((Int128)ticks * rate + position)
+                    % period);
+            }
         }
     }
 }

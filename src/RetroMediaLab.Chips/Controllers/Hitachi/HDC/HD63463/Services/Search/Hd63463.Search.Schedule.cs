@@ -10,8 +10,19 @@ public sealed partial class Hd63463
     private void ScheduleRecordSearch()
     {
         if (!CheckAddress(requireIdentifier: false)) return;
-        var records = checked(Image!.SectorsPerTrack * Image.SectorSize / RecordBytes);
+        var image = Image!;
+        _recordTrackSectors = image.SectorSize == RecordBytes
+            ? image.GetTrackSectors(_tracks[_unit], _parameters[C.PhysicalHeadParameter])
+            : null;
+        var records = _recordTrackSectors?.Count
+            ?? checked(image.SectorsPerTrack * image.SectorSize / RecordBytes);
         StartSearchTimeout();
+        if (records == 0)
+        {
+            _recordStage = Stage.MissingIdentifier;
+            _delay = 0;
+            return;
+        }
         if (!TrackFitsRotation(records)
             || (_command == Command.ReadErroneousData ? !IdentifierPresent : !LocateRecord(records)))
         {

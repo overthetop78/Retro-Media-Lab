@@ -7,6 +7,11 @@ public sealed partial class Hd63463
     public void MediaChanged(int unit)
     {
         CheckedUnit(unit);
+        if (unit == _unit)
+        {
+            _recordTrackSectors = null;
+            _identifierTrackSectors = null;
+        }
         if (_disk(unit) is not null) return;
         _validUnits &= (byte)~UnitBit(unit);
         _completedSeeks &= (byte)~UnitBit(unit);
