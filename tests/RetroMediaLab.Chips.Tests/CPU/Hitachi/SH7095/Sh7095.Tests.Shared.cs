@@ -4,6 +4,477 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 
 public sealed partial class Sh7095Tests
 {
+    [Fact]
+    public void MemoryAreaBoundariesMatchHardwareWithoutChangingUndefinedRouting()
+    {
+        var type = typeof(global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095);
+        var decode = type.GetMethod("DecodeArea", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var compatible = type.GetMethod("DecodeCompatibleRegion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .CreateDelegate<Func<uint, uint>>();
+        (uint First, uint Last, string Area)[] regions =
+        [
+            (0, 0x07ffffff, "Cached"), (0x08000000, 0x1fffffff, "Reserved"),
+            (0x20000000, 0x27ffffff, "CacheThrough"), (0x28000000, 0x3fffffff, "Reserved"),
+            (0x40000000, 0x47ffffff, "AssociativePurge"), (0x48000000, 0x5fffffff, "Reserved"),
+            (0x60000000, 0x7fffffff, "AddressArray"), (0x80000000, 0xbfffffff, "Reserved"),
+            (0xc0000000, 0xc0000fff, "DataArray"), (0xc0001000, 0xffff7fff, "Reserved"),
+            (0xffff8000, 0xffffbfff, "SdramMode"), (0xffffc000, 0xfffffdff, "Reserved"),
+            (0xfffffe00, uint.MaxValue, "InternalRegisters")
+        ];
+        foreach (var region in regions)
+        foreach (uint address in new[] { region.First, region.Last })
+        {
+            Assert.Equal(region.Area, decode.Invoke(null, [address])!.ToString());
+            Assert.Equal(address >> 29, compatible(address));
+        }
+    }
+
+    [Theory]
+    [InlineData(0xffffffe0u, 0x03f0u, 0x1ff7u)]
+    [InlineData(0xffffffe4u, 0x00fcu, 0x00fcu)]
+    [InlineData(0xffffffe8u, 0xaaffu, 0xffffu)]
+    [InlineData(0xffffffecu, 0u, 0xfefcu)]
+    [InlineData(0xfffffff0u, 0u, 0x78u)]
+    [InlineData(0xfffffff4u, 0u, 0xffu)]
+    [InlineData(0xfffffff8u, 0u, 0xffu)]
+    public void BscWidthsKeyAndReservedBits(uint address, uint initial, uint expected)
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            Assert.Equal(initial, chip.Read32(address));
+            chip.Write32(address, 0xffffffff); Assert.Equal(initial, chip.Read32(address));
+            chip.Write16(address, 0xffff); chip.Write16(address + 2, 0xffff);
+            chip.Write8(address + 2, 0xff); chip.Write8(address + 3, 0xff);
+            Assert.Equal(initial, chip.Read32(address));
+            chip.Write32(address, 0xa55affff);
+            Assert.Equal(expected, chip.Read32(address)); Assert.Equal((ushort)expected, chip.Read16(address + 2));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void BscRefreshAcknowledgeSurvivesContextAndMasterIsReadOnly()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus(), true);
+        try
+        {
+            chip.Write32(0xffffffe0, 0xa55a0000); Assert.Equal(0x8000u, chip.Read32(0xffffffe0));
+            chip.Write32(0xffffffec, 0xa55affff); Assert.Equal(0xfef4u, chip.Read32(0xffffffec));
+            byte[] state = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize];
+            chip.SaveContext(state); state[140 + 0x1f3] = 0x80; chip.LoadContext(state);
+            chip.Write32(0xfffffff0, 0xa55a0000);
+            chip.SaveContext(state); Assert.Equal(0x80, state[140 + 0x1f3]);
+            Assert.Equal(0x80, chip.Read16(0xfffffff2));
+            chip.SaveContext(state); chip.Reset(); chip.LoadContext(state);
+            chip.Write32(0xfffffff0, 0xa55a0000); Assert.Equal(0u, chip.Read32(0xfffffff0));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void WatchdogOverflowNeedsAReadAndPreservesAcknowledgeAcrossState()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            chip.Write16(0xfffffe80, 0xa580); Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            chip.Write16(0xfffffe80, 0xa520); chip.AdvanceCycles(512);
+            byte[] state = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize];
+            chip.SaveContext(state); Assert.NotEqual(0, state[140 + 0x80] & 0x80);
+            chip.Write16(0xfffffe80, 0xa500); chip.SaveContext(state);
+            Assert.NotEqual(0, state[140 + 0x80] & 0x80);
+            Assert.Equal(0x98, chip.Read8(0xfffffe80));
+            chip.Write16(0xfffffe80, 0xa580); chip.SaveContext(state); // Writing one cannot clear OVF.
+            chip.Reset(); chip.LoadContext(state);
+            chip.Write16(0xfffffe80, 0xa500); Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            chip.Write16(0xfffffe80, 0x5a75); Assert.Equal(0x75, chip.Read8(0xfffffe81));
+            chip.Write16(0xfffffe80, 0x007f); Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            chip.Reset(); Assert.Equal(0x18, chip.Read8(0xfffffe80));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory, InlineData(6145), InlineData(6146)]
+    public void ContextRejectsInvalidRegisterReadLatches(int offset)
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            byte[] state = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize];
+            chip.SaveContext(state); state[offset] = 2;
+            Assert.False(global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CanLoadContext(state));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0x00, 10)] [InlineData(0x20, 11)] [InlineData(0x30, 11)]
+    [InlineData(0x40, 9)] [InlineData(0x48, 10)] [InlineData(0x04, 11)] [InlineData(0x64, 10)]
+    [InlineData(0x01, 10)] [InlineData(0x02, 10)] [InlineData(0x03, 10)]
+    public void SerialAsyncPinsRoundTripFormatsAndClockSelections(byte mode, int length)
+    {
+        var a = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        var b = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            int period = 128 * 2 * (1 << ((mode & 3) * 2));
+            foreach (var chip in new[] { a, b }) { chip.Write8(0xfffffe00, mode); chip.Write8(0xfffffe01, 1); }
+            a.Write8(0xfffffe02, 0x20); b.Write8(0xfffffe02, 0x10);
+            a.SerialTransmitChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialReceiveInput(level); };
+            a.Read8(0xfffffe04); a.Write8(0xfffffe03, 0xa5); a.Write8(0xfffffe04, 1);
+            Assert.False(a.SerialTransmitOutput);
+            a.AdvanceCycles(period * length); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+            Assert.Equal((mode & 0x40) == 0 ? 0xa5 : 0x25, b.Read8(0xfffffe05));
+            Assert.Equal(0x40, b.Read8(0xfffffe04) & 0x78);
+            Assert.Equal(0x84, a.Read8(0xfffffe04) & 0x84); Assert.True(a.SerialTransmitOutput);
+        }
+        finally { a.SerialTransmitChanged = null; try { a.Cpu.ClearCodeCache(); } finally { b.Cpu.ClearCodeCache(); } }
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void SerialSynchronousPinsShiftOnFallingAndReceiveOnRising(bool internalClock)
+    {
+        var a = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        var b = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            foreach (var chip in new[] { a, b }) { chip.Write8(0xfffffe00, 0x80); chip.Write8(0xfffffe01, 1); }
+            a.Write8(0xfffffe02, internalClock ? (byte)0x20 : (byte)0x22); b.Write8(0xfffffe02, 0x12);
+            var clocks = new List<bool>();
+            a.SerialTransmitChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialReceiveInput(level); };
+            if (internalClock) a.SerialClockChanged = level => { clocks.Add(level); b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialClockInput(level); };
+            a.Read8(0xfffffe04); a.Write8(0xfffffe03, 0x96); a.Write8(0xfffffe04, 0);
+            if (internalClock) a.AdvanceCycles(256);
+            else for (int bit = 0; bit < 8; bit++)
+            {
+                a.AdvanceCycles(16); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+                a.SetSerialClockInput(false); b.SetSerialClockInput(false);
+                Assert.Equal(((0x96 >> bit) & 1) != 0, a.SerialTransmitOutput);
+                Assert.Equal(0, b.Read8(0xfffffe04) & 0x40);
+                a.AdvanceCycles(16); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+                a.SetSerialClockInput(true); b.SetSerialClockInput(true);
+            }
+            Assert.Equal(0x96, b.Read8(0xfffffe05)); Assert.Equal(0x40, b.Read8(0xfffffe04) & 0x78);
+            Assert.True(a.SerialTransmitOutput); // MSB is retained in synchronous mode.
+            if (internalClock) { Assert.Equal(16, clocks.Count); Assert.True(a.SerialClockOutput); }
+        }
+        finally { a.SerialTransmitChanged = null; a.SerialClockChanged = null; try { a.Cpu.ClearCodeCache(); } finally { b.Cpu.ClearCodeCache(); } }
+    }
+
+    [Fact]
+    public void SerialTdrTsrBufferingProtectsStatusAndPreservesThreeBytes()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            var sent = new List<byte>(); chip.SerialTransmitted = sent.Add;
+            chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0xa4);
+            chip.Write8(0xfffffe03, 0x12); chip.Write8(0xfffffe04, 0); chip.AdvanceCycles(1280);
+            Assert.Empty(sent); // TDRE was not read, so its clear is rejected.
+            chip.Read8(0xfffffe04); chip.Write8(0xfffffe04, 0);
+            Assert.Equal(0x80, chip.Read8(0xfffffe04) & 0x84);
+            chip.Write8(0xfffffe03, 0x34); chip.Write8(0xfffffe04, 0);
+            Assert.Equal(0, chip.Read8(0xfffffe04) & 0x84);
+            chip.AdvanceCycles(1151); Assert.Equal(0, chip.Read8(0xfffffe04) & 0x80);
+            chip.AdvanceCycles(1); Assert.Equal(0x80, chip.Read8(0xfffffe04) & 0x84);
+            chip.Write8(0xfffffe03, 0x56); chip.Write8(0xfffffe04, 0);
+            chip.AdvanceCycles(128); Assert.Equal(new byte[] { 0x12 }, sent);
+            chip.AdvanceCycles(2560); Assert.Equal(new byte[] { 0x12, 0x34, 0x56 }, sent);
+            Assert.True(chip.SerialTransmitOutput);
+            Assert.Equal(0x84, chip.Read8(0xfffffe04) & 0x84);
+            chip.ReceiveSerial(0xff); chip.Write8(0xfffffe05, 0xff); Assert.Equal(0, chip.Read8(0xfffffe05));
+        }
+        finally { chip.SerialTransmitted = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void SerialPinsRestoreMidFrameWithoutSyntheticEdges(bool sync)
+    {
+        var a = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        var b = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            foreach (var chip in new[] { a, b }) { chip.Write8(0xfffffe00, sync ? (byte)0x80 : (byte)0x20); chip.Write8(0xfffffe01, 0); }
+            a.Write8(0xfffffe02, 0x20); b.Write8(0xfffffe02, sync ? (byte)0x12 : (byte)0x10);
+            var edges = new List<(ulong, bool)>();
+            a.SerialTransmitChanged = level => { edges.Add((a.Ticks, level)); b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialReceiveInput(level); };
+            if (sync) a.SerialClockChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialClockInput(level); };
+            a.Read8(0xfffffe04); a.Write8(0xfffffe03, 0x5a); a.Write8(0xfffffe04, 0);
+            int period = sync ? 16 : 128;
+            a.AdvanceCycles(period * 5 + period / 4); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+            byte[] sa = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize], sb = new byte[sa.Length];
+            a.SaveContext(sa); b.SaveContext(sb); edges.Clear();
+            a.AdvanceCycles(period * 8); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+            byte[] ea = new byte[sa.Length], eb = new byte[sa.Length]; a.SaveContext(ea); b.SaveContext(eb); var trace = edges.ToArray();
+            a.LoadContext(sa); b.LoadContext(sb); edges.Clear();
+            a.AdvanceCycles(period * 8); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+            a.SaveContext(sa); b.SaveContext(sb);
+            Assert.Equal(ea, sa); Assert.Equal(eb, sb); Assert.Equal(trace, edges); Assert.Equal(0x5a, b.Read8(0xfffffe05));
+        }
+        finally { a.SerialTransmitChanged = null; a.SerialClockChanged = null; try { a.Cpu.ClearCodeCache(); } finally { b.Cpu.ClearCodeCache(); } }
+    }
+
+    [Theory]
+    [InlineData(false, false, 0)] [InlineData(true, false, 8)] [InlineData(false, true, 16)] [InlineData(true, true, 24)]
+    public void SerialReceivePinsDetectParityFramingAndProtectErrorClear(bool badParity, bool badStop, int errors)
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            chip.Write8(0xfffffe00, 0x20); chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0x10);
+            void Bit(bool level) { chip.SetSerialReceiveInput(level); chip.AdvanceCycles(128); }
+            Bit(false); for (int bit = 0; bit < 8; bit++) Bit(((0x55 >> bit) & 1) != 0);
+            Bit(badParity); Bit(!badStop); chip.SetSerialReceiveInput(true);
+            Assert.Equal(0x55, chip.Read8(0xfffffe05));
+            chip.Write8(0xfffffe04, 0x84); // No status read: errors/RDRF cannot be cleared yet.
+            Assert.Equal(errors, chip.Read8(0xfffffe04) & 0x38);
+            Assert.Equal(errors == 0 ? 0x40 : 0, chip.Read8(0xfffffe04) & 0x40);
+            chip.Write8(0xfffffe04, 0x84); Assert.Equal(0, chip.Read8(0xfffffe04) & 0x78);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void SerialMultiprocessorFiltersDataUntilAnAddressFrame()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            chip.Write8(0xfffffe00, 4); chip.Write8(0xfffffe02, 0x18);
+            chip.ReceiveSerial(0x12, false); Assert.Equal(0, chip.Read8(0xfffffe04) & 0x40);
+            chip.ReceiveSerial(0x34, true); Assert.Equal(0x42, chip.Read8(0xfffffe04) & 0x42);
+            Assert.Equal(0, chip.Read8(0xfffffe02) & 8); Assert.Equal(0x34, chip.Read8(0xfffffe05));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void SerialAsynchronousExternalClockDividesBySixteenAndRestoresPartialPulses()
+    {
+        var a = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        var b = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            a.Write8(0xfffffe02, 0x22); b.Write8(0xfffffe02, 0x12);
+            a.SerialTransmitChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialReceiveInput(level); };
+            a.Read8(0xfffffe04); a.Write8(0xfffffe03, 0x69); a.Write8(0xfffffe04, 0);
+            void Pulse()
+            {
+                a.AdvanceCycles(4); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+                a.SetSerialClockInput(false); b.SetSerialClockInput(false);
+                a.AdvanceCycles(4); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+                a.SetSerialClockInput(true); b.SetSerialClockInput(true);
+            }
+            for (int i = 0; i < 70; i++) Pulse();
+            byte[] sa = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize], sb = new byte[sa.Length];
+            a.SaveContext(sa); b.SaveContext(sb);
+            void Finish()
+            {
+                for (int i = 71; i <= 161; i++)
+                {
+                    Pulse();
+                    if (i == 151) Assert.Equal(0, b.Read8(0xfffffe04) & 0x40);
+                    if (i == 152) Assert.Equal(0x40, b.Read8(0xfffffe04) & 0x40);
+                }
+            }
+            Finish(); byte[] ea = new byte[sa.Length], eb = new byte[sa.Length]; a.SaveContext(ea); b.SaveContext(eb);
+            a.LoadContext(sa); b.LoadContext(sb); Finish(); a.SaveContext(sa); b.SaveContext(sb);
+            Assert.Equal(ea, sa); Assert.Equal(eb, sb); Assert.Equal(0x69, b.Read8(0xfffffe05));
+        }
+        finally { a.SerialTransmitChanged = null; try { a.Cpu.ClearCodeCache(); } finally { b.Cpu.ClearCodeCache(); } }
+    }
+
+    [Fact]
+    public void SerialAsynchronousClockOutputRunsIndependentlyAtTheBaudRate()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            var edges = new List<(ulong, bool)>();
+            chip.SerialClockChanged = level => edges.Add((chip.Ticks, level));
+            chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 1); chip.AdvanceCycles(256);
+            Assert.Equal(new[] { (64UL, false), (128UL, true), (192UL, false), (256UL, true) }, edges);
+            Assert.True(chip.SerialClockIsOutput); Assert.True(chip.SerialClockOutput);
+        }
+        finally { chip.SerialClockChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void SerialFullDuplexKeepsBothShiftRegistersIndependent(bool synchronous)
+    {
+        var a = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        var b = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            foreach (var chip in new[] { a, b }) { chip.Write8(0xfffffe00, synchronous ? (byte)0x80 : (byte)0); chip.Write8(0xfffffe01, 0); }
+            a.Write8(0xfffffe02, 0x30); b.Write8(0xfffffe02, synchronous ? (byte)0x32 : (byte)0x30);
+            a.SerialTransmitChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialReceiveInput(level); };
+            b.SerialTransmitChanged = a.SetSerialReceiveInput;
+            if (synchronous) a.SerialClockChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialClockInput(level); };
+            foreach (var pair in new[] { (a, (byte)0x3c), (b, (byte)0xa5) })
+            { pair.Item1.Read8(0xfffffe04); pair.Item1.Write8(0xfffffe03, pair.Item2); pair.Item1.Write8(0xfffffe04, 0); }
+            if (synchronous) a.AdvanceCycles(128);
+            else for (int step = 0; step < 20; step++)
+            {
+                a.AdvanceCycles(64); b.AdvanceCycles((int)(a.Ticks - b.Ticks));
+            }
+            Assert.Equal(0xa5, a.Read8(0xfffffe05)); Assert.Equal(0x3c, b.Read8(0xfffffe05));
+            Assert.Equal(0x40, a.Read8(0xfffffe04) & 0x78); Assert.Equal(0x40, b.Read8(0xfffffe04) & 0x78);
+        }
+        finally
+        {
+            a.SerialTransmitChanged = b.SerialTransmitChanged = null; a.SerialClockChanged = null;
+            try { a.Cpu.ClearCodeCache(); } finally { b.Cpu.ClearCodeCache(); }
+        }
+    }
+
+    [Fact]
+    public void SerialDmaRequestsNeedEnablesAndAcknowledgeTheInternalDataRegisters()
+    {
+        var memory = new global::RetroMediaLab.Chips.Tests.CPU.Hitachi.Sh2Tests.MemoryBus();
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(memory);
+        try
+        {
+            chip.Write8(0xfffffe02, 0x10); chip.ReceiveSerial(0x5a); Assert.False(chip.SerialReceiveDmaRequest);
+            chip.Write8(0xfffffe02, 0x50); Assert.True(chip.SerialReceiveDmaRequest);
+            chip.Write8(0xfffffe72, 0xfd); Assert.Equal(1, chip.Read8(0xfffffe72));
+            chip.Write32(0xffffff90, 0xfffffe05); chip.Write32(0xffffff94, 0x300);
+            chip.Write32(0xffffff98, 1); chip.Write32(0xffffff9c, 0x4045); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(2);
+            Assert.Equal(0x5a, memory.Read8(0x300)); Assert.False(chip.SerialReceiveDmaRequest);
+            Assert.Equal(0u, chip.Read32(0xffffff98)); Assert.Equal(2u, chip.Read32(0xffffff9c) & 2);
+            chip.Write32(0xffffff94, 0x301); chip.Write32(0xffffff98, 1); chip.Write32(0xffffff9c, 0x4045);
+            chip.ReceiveSerial(0x6b); chip.AdvanceCycles(2); Assert.Equal(0x6b, memory.Read8(0x301));
+            chip.Reset(); memory.Write8(0x300, 0x12); memory.Write8(0x301, 0x34);
+            chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0x20); Assert.False(chip.SerialTransmitDmaRequest);
+            chip.Write8(0xfffffe02, 0xa0); Assert.True(chip.SerialTransmitDmaRequest);
+            var sent = new List<byte>(); chip.SerialTransmitted = sent.Add;
+            chip.Write8(0xfffffe71, 2); chip.Write32(0xffffff80, 0x300); chip.Write32(0xffffff84, 0xfffffe03);
+            chip.Write32(0xffffff88, 2); chip.Write32(0xffffff8c, 0x1045); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(4); Assert.Equal(0u, chip.Read32(0xffffff88));
+            Assert.False(chip.SerialTransmitDmaRequest); // TSR busy and second byte waiting in TDR.
+            chip.AdvanceCycles(2560); Assert.Equal(new byte[] { 0x12, 0x34 }, sent);
+            Assert.True(chip.SerialTransmitDmaRequest);
+        }
+        finally { chip.SerialTransmitted = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void SerialReceiveDmaDoesNotConsumeCyclesBeforeTheRequestExists()
+    {
+        var memory = new global::RetroMediaLab.Chips.Tests.CPU.Hitachi.Sh2Tests.MemoryBus();
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(memory);
+        try
+        {
+            chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0x50); chip.Write8(0xfffffe72, 1);
+            chip.Write32(0xffffff90, 0xfffffe05); chip.Write32(0xffffff94, 0x300);
+            chip.Write32(0xffffff98, 1); chip.Write32(0xffffff9c, 0x4045); chip.Write32(0xffffffb0, 1);
+            chip.SetSerialReceiveInput(false); chip.AdvanceCycles(128);
+            for (int bit = 0; bit < 8; bit++) { chip.SetSerialReceiveInput(((0x5a >> bit) & 1) != 0); chip.AdvanceCycles(128); }
+            chip.SetSerialReceiveInput(true); chip.AdvanceCycles(63);
+            Assert.False(chip.SerialReceiveDmaRequest); Assert.Equal(0, memory.Read8(0x300));
+            chip.AdvanceCycles(1); Assert.True(chip.SerialReceiveDmaRequest); Assert.Equal(0, memory.Read8(0x300));
+            chip.AdvanceCycles(1); Assert.Equal(0, memory.Read8(0x300));
+            chip.AdvanceCycles(1); Assert.Equal(0x5a, memory.Read8(0x300)); Assert.False(chip.SerialReceiveDmaRequest);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void SerialSynchronousOverrunKeepsTheBufferedTsrUntilErrorsAreCleared()
+    {
+        var a = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        var b = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            foreach (var chip in new[] { a, b }) { chip.Write8(0xfffffe00, 0x80); chip.Write8(0xfffffe01, 0); }
+            a.Write8(0xfffffe02, 0x20); b.Write8(0xfffffe02, 0x32);
+            var sent = new List<byte>(); b.SerialTransmitted = sent.Add;
+            a.SerialTransmitChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialReceiveInput(level); };
+            a.SerialClockChanged = level => { b.AdvanceCycles((int)(a.Ticks - b.Ticks)); b.SetSerialClockInput(level); };
+            void Send(global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095 chip, byte data, byte flags = 0x40)
+            { chip.Read8(0xfffffe04); chip.Write8(0xfffffe03, data); chip.Write8(0xfffffe04, flags); }
+            Send(b, 0xaa); Send(a, 0x11); a.AdvanceCycles(128);
+            Send(b, 0xbb); Send(a, 0x22); a.AdvanceCycles(16); Send(b, 0xcc); a.AdvanceCycles(112);
+            Assert.Equal(0x60, b.Read8(0xfffffe04) & 0x60); Assert.Equal(0x11, b.Read8(0xfffffe05));
+            Assert.Equal(new byte[] { 0xaa, 0xbb }, sent);
+            byte[] state = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize]; b.SaveContext(state);
+            b.Reset(); b.LoadContext(state); b.Read8(0xfffffe04); b.Write8(0xfffffe04, 0x84);
+            Send(a, 0x33); a.AdvanceCycles(128);
+            Assert.Equal(new byte[] { 0xaa, 0xbb, 0xcc }, sent); Assert.Equal(0x33, b.Read8(0xfffffe05));
+        }
+        finally
+        {
+            a.SerialTransmitChanged = null; a.SerialClockChanged = null; b.SerialTransmitted = null;
+            try { a.Cpu.ClearCodeCache(); } finally { b.Cpu.ClearCodeCache(); }
+        }
+    }
+
+    [Fact]
+    public void SerialTendInterruptPrecedesTheEndOfTheStopBit()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe60, 0x30); chip.Write8(0xfffffe65, 0x63);
+            chip.Write8(0xfffffe02, 0x24); chip.Cpu.StatusRegister = 0;
+            var sent = new List<byte>(); chip.SerialTransmitted = sent.Add;
+            chip.Read8(0xfffffe04); chip.Write8(0xfffffe03, 0x5a); chip.Write8(0xfffffe04, 0);
+            Assert.False(chip.Cpu.InterruptReady); chip.AdvanceCycles(1151); Assert.False(chip.Cpu.InterruptReady);
+            chip.AdvanceCycles(1); Assert.True(chip.Cpu.InterruptReady); Assert.Empty(sent);
+            chip.AdvanceCycles(128); Assert.Equal(new byte[] { 0x5a }, sent);
+        }
+        finally { chip.SerialTransmitted = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(6149, 13)] [InlineData(6150, 200)] [InlineData(6153, 2)]
+    [InlineData(6154, 12)] [InlineData(6160, 16)] [InlineData(6161, 16)]
+    public void ContextRejectsInvalidSerialCounters(int offset, byte value)
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            byte[] state = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize]; chip.SaveContext(state);
+            state[offset] = value; Assert.False(global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CanLoadContext(state));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void SerialResetDrivesTheTransmitLineBackToMark()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            var levels = new List<bool>(); chip.SerialTransmitChanged = levels.Add;
+            chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0x20);
+            chip.Read8(0xfffffe04); chip.Write8(0xfffffe03, 0); chip.Write8(0xfffffe04, 0);
+            Assert.False(chip.SerialTransmitOutput); chip.Reset(); Assert.True(chip.SerialTransmitOutput);
+            Assert.Equal(new[] { false, true }, levels); Assert.Equal(0x84, chip.Read8(0xfffffe04));
+        }
+        finally { chip.SerialTransmitChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void DisabledSerialHasNoDeadlineAndEmitsNoClockOrDataEdges()
+    {
+        var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
+        try
+        {
+            int edges = 0; chip.SerialTransmitChanged = _ => edges++; chip.SerialClockChanged = _ => edges++;
+            var next = chip.GetType().GetMethod("NextSerialEvent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .CreateDelegate<Func<ulong, ulong>>(chip);
+            Assert.Equal(ulong.MaxValue, next(ulong.MaxValue));
+            chip.AdvanceCycles(1000000);
+            Assert.Equal(0, edges); Assert.Equal(ulong.MaxValue, next(ulong.MaxValue));
+            Assert.True(chip.SerialTransmitOutput); Assert.False(chip.SerialClockIsOutput);
+        }
+        finally { chip.SerialTransmitChanged = null; chip.SerialClockChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
     private sealed class DmaBus : ISh2Bus
     {
         public int CpuReads, DmaReads, Writes, Width;

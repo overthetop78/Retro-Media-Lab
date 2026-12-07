@@ -4,7 +4,10 @@ public sealed partial class Sh7095
 {
     private void WriteInternalByte(int offset, byte value)
     {
-        if (offset == 0x1e2 && _busSlave is bool slave) value = (byte)((value & 0x7f) | (slave ? 0x80 : 0));
+        if (offset is 0x71 or 0x72) { _io[offset] = (byte)(value & 3); return; }
+        if (offset <= 5) { WriteSerialRegister(offset, value); return; }
+        // BSC accepts only protected 32-bit writes, handled before byte decomposition.
+        if (offset is >= 0x1e0 and <= 0x1fb) return;
         if (offset is 0x92 or 0x93)
         {
             WriteCacheControl(value); return;
@@ -17,7 +20,6 @@ public sealed partial class Sh7095
             return;
         }
         _io[offset] = value;
-        if (offset == 3 && (_io[2] & 0x20) != 0) StartSerialTransmission();
         if (offset == 0x107) Divide(false);
         if (offset == 0x117) Divide(true);
         UpdateInterrupt();

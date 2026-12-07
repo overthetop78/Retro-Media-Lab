@@ -8,6 +8,7 @@ public sealed partial class Sh7095
     public void LoadContext(ReadOnlySpan<byte> data)
     {
         if (!CanLoadContext(data)) throw new ArgumentException(nameof(data));
+        _signalGeneration++;
         ResetCodeTracking();
         Array.Clear(_codeVersions);
         _fetchMapVersion++;
@@ -22,6 +23,13 @@ public sealed partial class Sh7095
         _externalLevel = words[5]; _externalVector = words[6]; _dreq[0] = words[7] != 0; _dreq[1] = words[8] != 0;
         Ticks = BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]); _serialReady = BinaryPrimitives.ReadUInt64LittleEndian(data[(offset + 8)..]); _peripheralTicks = Ticks;
         _nextDmaChannel = data[C.DmaNextChannelOffset];
+        _refreshCompareRead = data[C.RefreshCompareReadOffset] != 0;
+        _watchdogOverflowRead = data[C.WatchdogOverflowReadOffset] != 0;
+        byte pins = data[C.SignalPinsOffset];
+        _timerClockInput = (pins & 1) != 0; _timerCaptureInput = (pins & 2) != 0;
+        _timerOutputA = (pins & 4) != 0; _timerOutputB = (pins & 8) != 0;
+        _watchdogReleaseAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogReleaseOffset..]);
+        LoadSerialState(data);
         _inDma = false; UpdateInterrupt(); SchedulePeripheralEvent(); Cpu.SynchronizeBusClock();
     }
 }

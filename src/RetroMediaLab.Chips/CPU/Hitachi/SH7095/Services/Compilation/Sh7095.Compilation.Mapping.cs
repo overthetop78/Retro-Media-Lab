@@ -16,7 +16,7 @@ public sealed partial class Sh7095
 
     private bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
     {
-        waitStates = 0; uint area = address >> 29, physical = address & C.PhysicalAddressMask;
+        waitStates = 0; uint area = DecodeCompatibleRegion(address), physical = address & C.PhysicalAddressMask;
         if (area == 6) { memory = _cache; start = address & ~4095u; return true; }
         if (area < 2)
         {

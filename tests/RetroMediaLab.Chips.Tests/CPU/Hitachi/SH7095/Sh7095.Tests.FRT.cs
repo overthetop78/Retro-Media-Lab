@@ -93,4 +93,70 @@ public sealed partial class Sh7095Tests
         }
         finally { chip.Cpu.ClearCodeCache(); }
     }
+    [Fact]
+    public void TimerPinsCountCaptureAndPublishCompareLevels()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            var edges = new List<string>();
+            chip.TimerOutputAChanged = level => edges.Add("A" + level);
+            chip.TimerOutputBChanged = level => edges.Add("B" + level);
+            chip.Write16(0xfffffe14, 2);
+            chip.Write8(0xfffffe17, 0x10); chip.Write16(0xfffffe14, 3);
+            chip.Write8(0xfffffe17, 3); chip.Write8(0xfffffe16, 3);
+            for (int n = 0; n < 3; n++)
+            {
+                chip.SetTimerClockInput(true); chip.SetTimerClockInput(true);
+                chip.AdvanceCycles(6); chip.SetTimerClockInput(false); chip.AdvanceCycles(6);
+            }
+            Assert.Equal(3, chip.Read16(0xfffffe12)); Assert.Equal(new[] { "ATrue", "BTrue" }, edges);
+            chip.SetTimerCaptureInput(true); Assert.Equal(0, chip.Read16(0xfffffe18));
+            chip.SetTimerCaptureInput(false); Assert.Equal(3, chip.Read16(0xfffffe18));
+            chip.Write8(0xfffffe16, 0x83); chip.SetTimerClockInput(true);
+            chip.SetTimerCaptureInput(true); Assert.Equal(4, chip.Read16(0xfffffe18));
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            chip.Reset(); chip.LoadContext(state);
+            chip.SetTimerClockInput(true); Assert.Equal(4, chip.Read16(0xfffffe12));
+            Assert.True(chip.TimerOutputA); Assert.True(chip.TimerOutputB);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0, 2)] [InlineData(1, 64)] [InlineData(2, 128)] [InlineData(3, 256)]
+    [InlineData(4, 512)] [InlineData(5, 1024)] [InlineData(6, 4096)] [InlineData(7, 8192)]
+    public void WatchdogPinUsesSelectedClockAndRestoresThe128CyclePulse(int select, int divisor)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            var edges = new List<(ulong, bool)>();
+            chip.WatchdogOverflowChanged = active => edges.Add((chip.Ticks, active));
+            chip.Write16(0xfffffe80, (ushort)(0xa560 | select)); chip.Write16(0xfffffe80, 0x5aff);
+            chip.AdvanceCycles(divisor - 1); Assert.False(chip.WatchdogOverflowActive);
+            chip.AdvanceCycles(1); Assert.True(chip.WatchdogOverflowActive);
+            Assert.Equal(0, chip.Read8(0xfffffe80) & 0x80);
+            chip.AdvanceCycles(64); byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            chip.AdvanceCycles(64); Assert.False(chip.WatchdogOverflowActive);
+            Assert.Equal(new[] { ((ulong)divisor, true), ((ulong)divisor + 128, false) }, edges);
+            chip.LoadContext(state); chip.AdvanceCycles(63); Assert.True(chip.WatchdogOverflowActive);
+            chip.AdvanceCycles(1); Assert.False(chip.WatchdogOverflowActive);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void ResetFromWatchdogPinDoesNotAdvanceTheOldExecutionSlice()
+    {
+        var chip = new Sh7095(new Bus()); var reset = new Sh7095(new Bus());
+        try
+        {
+            chip.WatchdogOverflowChanged = active => { if (active) chip.Reset(); };
+            chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff); chip.AdvanceCycles(1000);
+            byte[] actual = new byte[Sh7095.ContextSize], expected = new byte[actual.Length];
+            chip.SaveContext(actual); reset.SaveContext(expected); Assert.Equal(expected, actual);
+        }
+        finally { try { chip.Cpu.ClearCodeCache(); } finally { reset.Cpu.ClearCodeCache(); } }
+    }
 }

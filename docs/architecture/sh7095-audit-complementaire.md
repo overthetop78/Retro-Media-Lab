@@ -491,3 +491,8 @@ Le contrat `CPU/Hitachi/SH2/Contracts/ISh2NativeReadCacheBus.cs` n’expose que 
 
 
 Répétition ciblée, sans compilation ni changement du binaire, du cas 16 bits identique après inlining : Debug interpréteur 51,908/52,008/87,017 ns, x64 230,600/238,700/299,933 ; Release interpréteur 45,925/47,017/87,733, x64 207,108/233,317/260,125. La forte hausse de la série précédente n’est donc pas reproduite. Aucun gain dynarec uniforme n’est revendiqué. Les empreintes restent exactement identiques ; ces répétitions servent à distinguer la dispersion d’une régression de code, pas à sélectionner uniquement les meilleurs chiffres.
+
+
+### Suite après revue e237039
+
+L’utilisateur a autorisé l’évolution du contrat SH-2 générique nécessaire au pseudo-LRU. Ce motif de report est levé : correction et validations consignées dans [sh7095-revue-e237039.md](sh7095-revue-e237039.md). Le profilage et l’essai de préparation différée sont également documentés ; le surcoût global du dynarec et les périphériques non spécifiés restent ouverts.

@@ -120,7 +120,7 @@ public sealed partial class Sh7095Tests
             byte[] data = new byte[Sh7095.ContextSize];
             chip.SaveContext(data);
             Assert.Equal(6208, data.Length);
-            Assert.Equal(0x70950002u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
+            Assert.Equal(0x70950003u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
             data[6144] = phase;
             Assert.True(Sh7095.CanLoadContext(data));
             chip.LoadContext(data);
@@ -133,7 +133,8 @@ public sealed partial class Sh7095Tests
 
     [Theory]
     [InlineData(0x70950001u, 0)] [InlineData(0x70950001u, 1)]
-    [InlineData(0x70950002u, 2)] [InlineData(0x70950002u, 255)]
+    [InlineData(0x70950002u, 0)] [InlineData(0x70950002u, 1)]
+    [InlineData(0x70950003u, 2)] [InlineData(0x70950003u, 255)]
     public void OldContextsAndInvalidRoundRobinPhasesAreRejectedWithoutMutation(uint signature, byte phase)
     {
         var chip = new Sh7095(new DmaBus());
@@ -198,6 +199,19 @@ public sealed partial class Sh7095Tests
             Assert.Equal(expected, bus.DmaReads);
             Assert.Equal(expected, bus.Writes);
             Assert.Equal(expected == 1 ? 0u : 1u, chip.Read32(start + 8));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+    [Theory]
+    [InlineData(0x00000065u)] [InlineData(0x1234ffe5u)] [InlineData(0xffffff65u)]
+    public void DivuVectorIgnoresUpperBytesAndMasksBitSeven(uint vector)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write8(0xfffffee2, 0xf0); chip.Write32(0xffffff0c, vector); chip.Write32(0xffffff08, 3);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Assert.Equal(0x65, (int)chip.Cpu.GetType().BaseType!.GetField("_irqVector", flags)!.GetValue(chip.Cpu)!);
         }
         finally { chip.Cpu.ClearCodeCache(); }
     }

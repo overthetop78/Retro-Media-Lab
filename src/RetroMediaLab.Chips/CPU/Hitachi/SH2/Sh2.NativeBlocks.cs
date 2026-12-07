@@ -84,7 +84,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
     {
         var access = NativeMemoryCallback(); nint function = _nativeMemoryPointer;
         Span<ulong> timing = stackalloc ulong[_useNativeTimingProfile ? Sh2NativeTimingLayout.Words : 0]; timing.Clear();
-        Span<nint> descriptor = stackalloc nint[10]; descriptor.Clear(); descriptor[0] = function;
+        Span<nint> descriptor = stackalloc nint[11]; descriptor.Clear(); descriptor[0] = function;
         var copy = _nativeMemoryCore!;
         copy(pointer, 0, 0, 0x240);
         var run = _activeLiveState != 0 ? (_liveLoopCore ??= ResolveCompiledHelper(LiveLoopCoreMethod).CreateDelegate<Sh2X64Loop>(this)) : (_nativeLoopCore ??= ResolveCompiledHelper(NativeLoopCoreMethod).CreateDelegate<Sh2X64Loop>(this));
@@ -300,7 +300,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
     {
         Span<uint> state = stackalloc uint[Sh2X64Context.Words]; CaptureX64State(state);
         Span<ulong> timing = stackalloc ulong[block.TimingInstrumented ? Sh2NativeTimingLayout.Words : 0]; timing.Clear();
-        Span<nint> descriptor = stackalloc nint[10]; descriptor.Clear();
+        Span<nint> descriptor = stackalloc nint[11]; descriptor.Clear();
         Sh2X64MemoryAccess? access = null;
         nint function = 0;
         _nativeMemoryFailure = null;

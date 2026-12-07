@@ -6,6 +6,7 @@ public sealed partial class Sh7095
     {
         int line = FindLine(address);
         if (line < 0) return;
+        TouchCacheLine(line);
         int offset = (line << 4) + (int)(address & 15);
         if (_cache[offset] == value) return;
         _cache[offset] = value;
@@ -19,6 +20,7 @@ public sealed partial class Sh7095
     {
         int line = FindLine(address);
         if (line < 0) return;
+        TouchCacheLine(line);
         int offset = (line << 4) + (int)(address & 15);
         var bytes = _cache.AsSpan(offset, 2);
         ushort previous = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(bytes);
@@ -33,6 +35,7 @@ public sealed partial class Sh7095
     {
         int line = FindLine(address);
         if (line < 0) return;
+        TouchCacheLine(line);
         int offset = (line << 4) + (int)(address & 15);
         var bytes = _cache.AsSpan(offset, 4);
         uint previous = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes);

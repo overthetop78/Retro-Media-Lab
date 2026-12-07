@@ -34,9 +34,10 @@ public sealed partial class Sh7095
 
         public bool IsTimedAccess(uint address)
         {
-            if ((address >> 29) == 6) return false;
-            uint physical = address & C.PhysicalAddressMask;
-            return !(address < 0x40000000 && (physical < 0x4000 || physical is >= 0x02000000 and < 0x06040000));
+            uint region = DecodeCompatibleRegion(address);
+            if ((region) == 6) return false;
+            if (region >= 2) return true;
+            return owner._external.IsTimedAccess(address & C.PhysicalAddressMask);
         }
 
         public void AdvanceCycles(int clocks) => owner.AdvanceCycles(clocks);

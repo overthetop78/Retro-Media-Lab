@@ -12,7 +12,7 @@ public sealed partial class Sh7095
         {
             int channel = (firstChannel + candidate) & 1;
             int offset = 0x180 + channel * 16; uint control = Io32(offset + 12);
-            if ((control & 3) != 1 || ((control & 0x200) == 0 && !_dreq[channel])) continue;
+            if ((control & 3) != 1 || ((control & 0x200) == 0 && !RequestedDma(channel))) continue;
             uint source = Io32(offset), destination = Io32(offset + 4), count = Io32(offset + 8) & 0xffffff;
             if (count == 0) count = 0x1000000;
             int sizeCode = (int)(control >> 10 & 3), size = sizeCode == 3 ? 4 : 1 << sizeCode;
@@ -20,12 +20,16 @@ public sealed partial class Sh7095
             uint sourceStep = unchecked((uint)(sm == 1 ? size : sm == 2 ? -size : 0));
             uint destinationStep = unchecked((uint)(dm == 1 ? size : dm == 2 ? -size : 0));
             if (((source | destination) & (uint)(size - 1)) != 0) { _io[0x1b3] |= 4; return false; }
+            uint generation = _signalGeneration;
             uint physicalSource = source & C.PhysicalAddressMask;
             uint physicalDestination = destination & C.PhysicalAddressMask;
             switch (sizeCode)
             {
                 case 0:
-                    _external.Write8(physicalDestination, _external.ReadDma8(physicalSource));
+                    byte data = source == 0xfffffe05 ? ReadSerialDmaData() : _external.ReadDma8(physicalSource);
+                    if (generation != _signalGeneration) return false;
+                    if (destination == 0xfffffe03) WriteSerialDmaData(data);
+                    else _external.Write8(physicalDestination, data);
                     break;
                 case 1:
                     _external.Write16(physicalDestination, _external.ReadDma16(physicalSource));
@@ -47,6 +51,7 @@ public sealed partial class Sh7095
                     count -= (uint)words;
                     break;
             }
+            if (generation != _signalGeneration) return false;
             if (sizeCode != 3)
             {
                 source = unchecked(source + sourceStep);

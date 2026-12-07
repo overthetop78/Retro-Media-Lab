@@ -101,7 +101,16 @@ internal sealed partial class Sh2X64Block
             {
                 var next = new Label(); Move(0, 8); if (way != 0) Group(0, 0, (uint)(way * 64));
                 IndexedLoad(1, 10, 0, 0, 1); Reg(0x85, 1, 1); Jump(next, 4);
-                IndexedLoad(1, 11, 0, 2, 4); Reg(0x39, 1, 9); Jump(found, 4); Mark(next);
+                IndexedLoad(1, 11, 0, 2, 4); Reg(0x39, 1, 9); Jump(next, 5);
+                // Descriptor field 10 is distinct from the mapped-memory fields 7–9.
+                Load(11, 3, 80, true); IndexedLoad(9, 11, 8, 0, 1);
+                if (way == 0) Group(4, 9, 0x07);
+                else if (way == 1) { Group(4, 9, 0x39); Group(1, 9, 0x20); }
+                else if (way == 2) { Group(4, 9, 0x3e); Group(1, 9, 0x14); }
+                else Group(1, 9, 0x0b);
+                Bytes.AddRange([0x47, 0x88, 0x0c, 0x03]); // MOV [R11+R8], R9B
+                Jump(found); Mark(next);
+                Load(11, 3, 24, true);
                 if (way == 2)
                 {
                     Load(1, 3, 40, true); NarrowLoad(1, 1, 0x92); Group(4, 1, 8); Reg(0x85, 1, 1); Jump(fallback, 5);

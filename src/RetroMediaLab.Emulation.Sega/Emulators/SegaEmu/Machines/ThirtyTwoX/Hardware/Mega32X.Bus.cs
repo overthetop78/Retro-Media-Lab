@@ -76,6 +76,8 @@ internal sealed partial class Mega32X
             long time = checked((long)owner._cpuOriginMaster * 3 + (long)common * 7 - (long)owner._epoch * 3);
             if (time >= 0) owner.Pwm.UpdateAtMasterClockThirds(time);
         }
+        public bool IsTimedAccess(uint address) => !(address < 0x4000
+            || address is >= 0x02000000 and < 0x06040000);
         public int MaximumWaitStates => 6;
         public int WaitStates(uint address, bool write) => address switch { >= 0x02000000 and < 0x04000000 => 6, >= 0x04000000 and < 0x06000000 => write ? 0 : 4, >= 0x06000000 and < 0x06040000 => write ? 0 : 2, _ => 0 };
         public byte Read8(uint address) => Read8Core(address, true);

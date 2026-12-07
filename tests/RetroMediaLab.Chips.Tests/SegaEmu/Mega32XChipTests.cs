@@ -29,6 +29,8 @@ public sealed class Mega32XChipTests
         var memory = new Sh2Tests.MemoryBus(); memory.Program(9);
         memory.Write16(0x300, 0x1234); memory.ReadWaitStates = 3;
         var soc = new Sh7095(memory); soc.Write8(0xfffffe92, 1);
+        // Install way 0 explicitly: two-way mode excludes it; reset replacement now correctly starts at way 3.
+        soc.Write32(0x60000304, 0); soc.Write16(0xc0000300, 0x1234);
         Assert.Equal(0x1234, soc.Read16(0x300));
         Assert.Equal(0, soc.WaitStates(0x300, false));
         byte[] saved = new byte[Sh7095.ContextSize]; soc.SaveContext(saved);
@@ -196,9 +198,14 @@ public sealed class Mega32XChipTests
     public void SoCSerialConnectsToABorrowedReceiver()
     {
         var a = new Sh7095(new Sh2Tests.MemoryBus()); var b = new Sh7095(new Sh2Tests.MemoryBus());
-        a.SerialTransmitted = b.ReceiveSerial; a.Write8(0xfffffe02, 0x20); b.Write8(0xfffffe02, 0x10);
-        a.Write8(0xfffffe03, 0x5a); a.AdvanceCycles(100000);
-        Assert.Equal(0x5a, b.Read8(0xfffffe05)); Assert.Equal(0x40, b.Read8(0xfffffe04) & 0x40);
+        try
+        {
+            a.SerialTransmitted = b.ReceiveSerial; a.Write8(0xfffffe02, 0x20); b.Write8(0xfffffe02, 0x10);
+            a.Read8(0xfffffe04); a.Write8(0xfffffe03, 0x5a); a.Write8(0xfffffe04, 0x04);
+            a.AdvanceCycles(400000);
+            Assert.Equal(0x5a, b.Read8(0xfffffe05)); Assert.Equal(0x40, b.Read8(0xfffffe04) & 0x40);
+        }
+        finally { a.SerialTransmitted = null; try { a.Cpu.ClearCodeCache(); } finally { b.Cpu.ClearCodeCache(); } }
     }
 
     [Theory]

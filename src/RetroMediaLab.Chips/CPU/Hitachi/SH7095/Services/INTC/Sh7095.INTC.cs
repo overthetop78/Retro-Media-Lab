@@ -11,7 +11,7 @@ public sealed partial class Sh7095
         // VCRC high = capture, VCRC low = compare A/B, VCRD high = overflow.
         // 0x65 is the SCI transmit-end vector, not an FRT vector.
         // Equal-priority sources retain this hardware ordering (manual table 5.4).
-        if ((_io[0x10b] & 3) == 3) Consider(_io[0xe2] >> 4, (int)Io32(0x10c));
+        if ((_io[0x10b] & 3) == 3) Consider(_io[0xe2] >> 4, _io[0x10f]);
         int dmaPriority = _io[0xe2] & 15;
         if (dmaPriority > level)
         {

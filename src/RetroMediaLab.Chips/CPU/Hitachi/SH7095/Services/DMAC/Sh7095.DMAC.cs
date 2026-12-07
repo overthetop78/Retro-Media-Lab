@@ -13,7 +13,7 @@ public sealed partial class Sh7095
     private bool DmaReady()
     {
         if ((_io[0x1b3] & 7) != 1) return false;
-        return ((_io[0x18f] & 3) == 1 && ((_io[0x18e] & 2) != 0 || _dreq[0]))
-            || ((_io[0x19f] & 3) == 1 && ((_io[0x19e] & 2) != 0 || _dreq[1]));
+        return ((_io[0x18f] & 3) == 1 && ((_io[0x18e] & 2) != 0 || RequestedDma(0)))
+            || ((_io[0x19f] & 3) == 1 && ((_io[0x19e] & 2) != 0 || RequestedDma(1)));
     }
 }

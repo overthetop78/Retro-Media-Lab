@@ -27,20 +27,27 @@ public sealed partial class Sh7095
         {
             int divisor = select == 0 ? 8 : select == 1 ? 32 : 128;
             _frtRemainder += cycles; int steps = _frtRemainder / divisor; _frtRemainder %= divisor;
-            if (steps != 0)
-            {
-                int counter = (_io[0x12] << 8) | _io[0x13];
-                int Distance(int target) { int distance = (target - counter) & 65535; return distance == 0 ? 65536 : distance; }
-                int a = Distance(_ocra), b = Distance(_ocrb), overflow = 65536 - counter;
-                bool clear = (_io[0x11] & 1) != 0 && _ocra != 0;
-                int beforeClear = clear ? Math.Min(steps, a) : steps;
-                if (beforeClear >= overflow) _io[0x11] |= 2;
-                if (beforeClear >= b || (clear && steps >= a && _ocrb > 0 && _ocrb <= _ocra && steps - a >= _ocrb)) _io[0x11] |= 4;
-                if (steps >= a) _io[0x11] |= 8;
-                counter = clear && steps >= a ? (steps - a) % _ocra : counter + steps;
-                _io[0x12] = (byte)(counter >> 8); _io[0x13] = (byte)counter;
-            }
+            if (steps != 0) AdvanceFreeRunningTimerSteps(steps);
         }
+    }
+
+    private void AdvanceFreeRunningTimerSteps(int steps)
+    {
+        int counter = (_io[0x12] << 8) | _io[0x13];
+        int Distance(int target) { int distance = (target - counter) & 65535; return distance == 0 ? 65536 : distance; }
+        int a = Distance(_ocra), b = Distance(_ocrb), overflow = 65536 - counter;
+        bool clear = (_io[0x11] & 1) != 0 && _ocra != 0;
+        int beforeClear = clear ? Math.Min(steps, a) : steps;
+        if (beforeClear >= overflow) _io[0x11] |= 2;
+        bool matchB = beforeClear >= b || (clear && steps >= a && _ocrb > 0 && _ocrb <= _ocra && steps - a >= _ocrb);
+        if (matchB) _io[0x11] |= 4;
+        if (steps >= a) _io[0x11] |= 8;
+        counter = clear && steps >= a ? (steps - a) % _ocra : counter + steps;
+        _io[0x12] = (byte)(counter >> 8); _io[0x13] = (byte)counter;
+        uint generation = _signalGeneration;
+        if (steps >= a) PublishTimerOutput(true, (_io[0x17] & 2) != 0);
+        if (generation != _signalGeneration) return;
+        if (matchB) PublishTimerOutput(false, (_io[0x17] & 1) != 0);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -57,7 +64,8 @@ public sealed partial class Sh7095
             // periodic flags remain latched. Register reads/writes and state
             // capture materialize the counter. Keep one full-period checkpoint
             // so deferred elapsed-clock arithmetic stays bounded.
-            if (_useCoalescedLatchedTimerEvents && (_io[0x11] & 0x0e) == 0x0e) steps = 65536;
+            if (_useCoalescedLatchedTimerEvents && (_io[0x11] & 0x0e) == 0x0e
+                && _timerOutputA == ((_io[0x17] & 2) != 0) && _timerOutputB == ((_io[0x17] & 1) != 0)) steps = 65536;
             next = Ticks + (ulong)(steps * divisor - _frtRemainder);
         }
         return next;

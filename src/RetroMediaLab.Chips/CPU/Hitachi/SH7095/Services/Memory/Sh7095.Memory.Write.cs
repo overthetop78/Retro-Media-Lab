@@ -8,7 +8,7 @@ public sealed partial class Sh7095
     public void Write8(uint address, byte value)
     {
         if (address >= C.InternalRegisterStart) { SynchronizePeripherals(); WriteInternalByte((int)(address & 511), value); SchedulePeripheralEvent(); return; }
-        uint area = address >> 29;
+        uint area = DecodeCompatibleRegion(address);
         if (area == 6)
         {
             int offset = (int)(address & 4095);
@@ -29,6 +29,7 @@ public sealed partial class Sh7095
         int cached = FindLine(physical);
         if (cached >= 0)
         {
+            TouchCacheLine(cached);
             int offset = cached * 16 + (int)(physical & 15);
             if (_cache[offset] != value)
             {
@@ -41,6 +42,7 @@ public sealed partial class Sh7095
     }
     public void Write16(uint a, ushort v)
     {
+        if (a >= 0xffffffe0) return;
         if (a == 0xfffffe80)
         {
             SynchronizePeripherals();
@@ -48,7 +50,7 @@ public sealed partial class Sh7095
             UpdateInterrupt(); SchedulePeripheralEvent();
             return;
         }
-        if (a < 0x40000000 && a < 0xfffffe00)
+        if (DecodeCompatibleRegion(a) < 2 && a < 0xfffffe00)
         {
             if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write16(a & 0x1fffffff, v); return; }
             uint p = a & 0x1fffffff;
@@ -60,7 +62,13 @@ public sealed partial class Sh7095
     }
     public void Write32(uint a, uint v)
     {
-        if (a < 0x40000000)
+        if (IsBscRegister(a))
+        {
+            SynchronizePeripherals(); WriteBscRegister(a, v); SchedulePeripheralEvent(); return;
+        }
+        uint region = DecodeCompatibleRegion(a);
+        if ((region) == 3) { WriteAddressArray(a, v); return; }
+        if (region < 2)
         {
             if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write32(a & 0x1fffffff, v); return; }
             uint p = a & 0x1fffffff;

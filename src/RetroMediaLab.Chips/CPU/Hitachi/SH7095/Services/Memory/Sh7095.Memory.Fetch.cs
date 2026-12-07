@@ -10,7 +10,7 @@ public sealed partial class Sh7095
 
     public ushort Fetch16(uint address, out int waitStates)
     {
-        uint area = address >> 29, physical = address & C.PhysicalAddressMask;
+        uint area = DecodeCompatibleRegion(address), physical = address & C.PhysicalAddressMask;
         if (area == 6) { waitStates = 0; return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan((int)(address & 4094), 2)); }
         if (area < 2)
         {
@@ -22,7 +22,7 @@ public sealed partial class Sh7095
             if (area == 0 && (_io[0x92] & 3) == 1)
             {
                 int line = FindLine(physical);
-                if (line >= 0) { waitStates = 0; return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan(line * 16 + (int)(physical & 14), 2)); }
+                if (line >= 0) { TouchCacheLine(line); waitStates = 0; return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan(line * 16 + (int)(physical & 14), 2)); }
                 waitStates = _external.WaitStates(physical, false);
                 line = LoadCacheLine(physical);
                 return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan(line * 16 + (int)(physical & 14), 2));

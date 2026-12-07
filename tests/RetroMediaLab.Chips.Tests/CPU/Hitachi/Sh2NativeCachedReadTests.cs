@@ -146,6 +146,132 @@ public sealed class Sh2NativeCachedReadTests
         }
     }
 
+    [Fact]
+    public void EveryLruStateMatchesNativeReadMasksAndAddressArray()
+    {
+        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return;
+        var a = new Sh7095(new Bus()); var b = new Sh7095(new Bus());
+        Sh2X64Block? block = null;
+        try
+        {
+            b.Cpu.UseNativeCachedReads = true;
+            block = Sh2X64Block.TryCompile([0x6102], true, true)!;
+            for (int way = 0; way < 4; way++)
+            for (uint lru = 0; lru < 64; lru++)
+            {
+                Configure(a, 0x1000, way, 1, false); Configure(b, 0x1000, way, 1, false);
+                foreach (var soc in new[] { a, b })
+                {
+                    soc.Write8(0xfffffe92, (byte)(1 | way << 6));
+                    soc.Write32(0x60001004, lru << 4);
+                    Prepare(soc, 0x1000, false);
+                }
+                uint expected = way switch { 0 => lru & 7, 1 => (lru & 0x39) | 0x20, 2 => (lru & 0x3e) | 0x14, _ => lru | 0x0b };
+                Interpret(a.Cpu, 0x6102); b.Cpu.ExecuteX64Payload(block);
+                Assert.Equal(expected, (a.Read32(0x60000000) >> 4) & 63);
+                Assert.Equal(expected, (b.Read32(0x60000000) >> 4) & 63);
+                Equal(a, b);
+            }
+        }
+        finally { try { block?.Dispose(); } finally { try { b.Cpu.ClearCodeCache(); } finally { a.Cpu.ClearCodeCache(); } } }
+    }
+
+    [Fact]
+    public void ReplacementUsesHardwareOrderAndCompilerLookupsLeaveLruUntouched()
+    {
+        var soc = new Sh7095(new Bus());
+        try
+        {
+            soc.Write8(0xfffffe92, 1);
+            foreach (int way in new[] { 3, 2, 1, 0 })
+            {
+                uint address = (uint)((3 - way) * 1024);
+                soc.Read32(address);
+                soc.Write8(0xfffffe92, (byte)(1 | way << 6));
+                Assert.Equal(address | 4u, soc.Read32(0x60000000) & ~0x3f0u);
+            }
+            uint before = soc.Read32(0x60000000);
+            var bus = new Sh7095.CpuBus(soc);
+            Assert.True(bus.TryMapFetch(0, out _, out _, out _));
+            bus.CodeVersion(0);
+            Assert.Equal(before, soc.Read32(0x60000000));
+        }
+        finally { soc.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void CcrIdenticalWritesKeepMappingAndExplicitPurgeClearsLruAndValidity()
+    {
+        var soc = new Sh7095(new Bus());
+        try
+        {
+            soc.Write8(0xfffffe92, 1); soc.Read32(0);
+            var bus = new Sh7095.CpuBus(soc);
+            uint version = bus.FetchMapVersion;
+            soc.Write8(0xfffffe92, 1);
+            Assert.Equal(version, bus.FetchMapVersion);
+            Assert.NotEqual(0u, soc.Read32(0x60000000) & 0x3f0u);
+            soc.Write8(0xfffffe92, 0x11);
+            Assert.NotEqual(version, bus.FetchMapVersion);
+            Assert.Equal(0u, soc.Read32(0x60000000) & 0x3f4u);
+            version = bus.FetchMapVersion;
+            soc.Write8(0xfffffe92, 0x11);
+            Assert.NotEqual(version, bus.FetchMapVersion);
+            soc.Write8(0xfffffe92, 9);
+            Assert.Equal(9, soc.Read8(0xfffffe92));
+        }
+        finally { soc.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void TimedAccessDelegatesOnlyPhysicalExternalAddresses()
+    {
+        var external = new Bus(); var soc = new Sh7095(external);
+        try
+        {
+            var bus = new Sh7095.CpuBus(soc);
+            Assert.False(bus.IsTimedAccess(0xc0000300));
+            Assert.Null(external.LastTimedAddress);
+            Assert.True(bus.IsTimedAccess(0xfffffe92));
+            Assert.Null(external.LastTimedAddress);
+            external.TimedResult = false;
+            Assert.False(bus.IsTimedAccess(0x26001234));
+            Assert.Equal(0x06001234u, external.LastTimedAddress);
+            external.TimedResult = true;
+            Assert.True(bus.IsTimedAccess(0x00001000));
+            Assert.Equal(0x1000u, external.LastTimedAddress);
+        }
+        finally { soc.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void CachedInstructionFetchesAndDataHitsKeepNativeLruIdentical()
+    {
+        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return;
+        var a = new Sh7095(new Sh2Tests.MemoryBus()); var b = new Sh7095(new Sh2Tests.MemoryBus());
+        try
+        {
+            foreach (var soc in new[] { a, b })
+            {
+                soc.Write16(0x100, 0x6102); soc.Write16(0x102, 0xaffd); soc.Write16(0x104, 0x0009);
+                soc.Write32(0x500, 0x12345678);
+                soc.Write8(0xfffffe92, 1);
+                soc.Read32(0x100); soc.Read32(0x500);
+                soc.Cpu.ProgramCounter = 0x100; soc.Cpu.R[0] = 0x500;
+                soc.Cpu.AccelerateIdleLoops = false;
+            }
+            b.Cpu.UseCompiledBlocks = b.Cpu.UseFullX64Blocks = b.Cpu.UseMultiInstructionX64Blocks = true;
+            b.Cpu.UseNativeCachedReads = true;
+            foreach (int budget in new[] { 1, 2, 3, 17, 64, 127 })
+            {
+                Assert.Equal(a.Cpu.Execute(budget), b.Cpu.Execute(budget));
+                Equal(a, b);
+            }
+            Assert.True(b.Cpu.FullNativeInstructions > 0);
+        }
+        finally { try { b.Cpu.ClearCodeCache(); } finally { a.Cpu.ClearCodeCache(); } }
+    }
+
     private static void Configure(Sh7095 soc, uint start, int way, byte control, bool direct)
     {
         soc.Reset(); soc.MemoryMode = Sh7095MemoryMode.Cached;
@@ -176,6 +302,9 @@ public sealed class Sh2NativeCachedReadTests
     {
         internal readonly List<(uint Address, int Size)> Reads = [];
         internal Action? OnRead;
+        internal uint? LastTimedAddress;
+        internal bool? TimedResult;
+        public bool IsTimedAccess(uint address) { LastTimedAddress = address; return TimedResult ?? !(address < 0x4000 || address is >= 0x02000000 and < 0x06040000); }
         private static byte Value(uint a) => (byte)(a * 13 + (a >> 10) + 3);
         public byte Read8(uint address) { Reads.Add((address, 1)); OnRead?.Invoke(); return Value(address); }
         public ushort Read16(uint address) { Reads.Add((address, 2)); OnRead?.Invoke(); return (ushort)(Value(address) << 8 | Value(address + 1)); }

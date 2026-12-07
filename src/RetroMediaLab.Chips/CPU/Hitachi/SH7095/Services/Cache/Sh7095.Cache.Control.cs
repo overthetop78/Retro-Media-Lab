@@ -7,9 +7,17 @@ public sealed partial class Sh7095
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private void WriteCacheControl(byte value)
     {
-        _fetchMapVersion++;
+        byte previous = _io[0x92];
         byte next = (byte)(value & 0xcf);
-        if (_memoryMode == Sh7095MemoryMode.DirectMapped && ((_io[0x92] ^ next) & 3) != 0) Cpu.ClearCodeCache();
-        if ((value & 0x10) != 0) Array.Clear(_valid); _io[0x92] = next;
+        bool purge = (value & 0x10) != 0;
+        if (previous != next || purge) _fetchMapVersion++;
+        if (_memoryMode == Sh7095MemoryMode.DirectMapped && ((previous ^ next) & 3) != 0)
+            Cpu.ClearCodeCache();
+        if (purge)
+        {
+            Array.Clear(_valid);
+            Array.Clear(_lru);
+        }
+        _io[0x92] = next;
     }
 }

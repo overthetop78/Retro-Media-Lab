@@ -7,16 +7,24 @@ public sealed partial class Sh7095
         if (Ticks == _peripheralTicks) return;
         int cycles = checked((int)(Ticks - _peripheralTicks)); _peripheralTicks = Ticks;
         byte timerFlags = _io[0x11], watchdogFlags = _io[0x80], serialFlags = _io[4];
-        uint dma0 = Io32(0x18c), dma1 = Io32(0x19c);
+        int dma0 = _io[0x18f] & 6, dma1 = _io[0x19f] & 6;
+        bool dmaWasReady = !_inDma && DmaReady();
+        uint generation = _signalGeneration;
         AdvanceFreeRunningTimer(cycles);
+        if (generation != _signalGeneration) return;
         AdvanceWatchdog(cycles);
+        if (generation != _signalGeneration) return;
         CompleteSerialTransmission();
+        if (generation != _signalGeneration) return;
         if (!_inDma && DmaReady())
         {
-            RunDma(cycles);
+            // A request created at this endpoint cannot spend clocks preceding it.
+            if (dmaWasReady) RunDma(cycles);
+            else _dmaBudget = 0;
         }
         else _dmaBudget = 0;
-        if (timerFlags != _io[0x11] || watchdogFlags != _io[0x80] || serialFlags != _io[4] || dma0 != Io32(0x18c) || dma1 != Io32(0x19c)) UpdateInterrupt();
+        if (generation != _signalGeneration) return;
+        if (timerFlags != _io[0x11] || watchdogFlags != _io[0x80] || serialFlags != _io[4] || dma0 != (_io[0x18f] & 6) || dma1 != (_io[0x19f] & 6)) UpdateInterrupt();
         SchedulePeripheralEvent();
     }
 }

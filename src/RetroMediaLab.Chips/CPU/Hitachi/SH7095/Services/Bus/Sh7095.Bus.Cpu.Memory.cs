@@ -8,7 +8,7 @@ public sealed partial class Sh7095
     {
         public Sh2NativeReadMap GetNativeReadMap() => owner.GetNativeReadMap();
 
-        public Sh2NativeReadCache GetNativeReadCache() => new(owner._cache, owner._tags, owner._valid, owner._io, owner._nativeReadPolicy);
+        public Sh2NativeReadCache GetNativeReadCache() => new(owner._cache, owner._tags, owner._valid, owner._io, owner._nativeReadPolicy, owner._lru);
 
         public byte Read8(uint address) => owner.Read8(address);
 

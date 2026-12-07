@@ -7,7 +7,7 @@ public sealed partial class Sh7095
 {
     public int WaitStates(uint address, bool write)
     {
-        if (address >= 0xfffffe00 || (address >> 29) >= 2) return 0;
+        if (address >= 0xfffffe00 || (DecodeCompatibleRegion(address)) >= 2) return 0;
         uint physical = address & C.PhysicalAddressMask;
         if (_memoryMode == Sh7095MemoryMode.DirectMapped)
             return !write && address < 0x20000000 && (_io[0x92] & 5) == 1 ? 0 : _external.WaitStates(physical, write);
