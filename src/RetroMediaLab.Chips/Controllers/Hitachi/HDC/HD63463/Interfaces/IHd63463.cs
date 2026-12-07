@@ -1,11 +1,4 @@
-using System.Buffers.Binary;
 using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
-using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
-using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
-using E = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463ErrorCodeConstants;
-using Codes = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Functions.Hd63463ErrorCodeFunctions;
-using Stage = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463RecordStage;
-using System.IO;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Interfaces;
 /// <summary>Contrat matériel du composant Hd63463 ; aucune ressource hôte n'est possédée par ce contrat.</summary>

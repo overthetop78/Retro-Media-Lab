@@ -1,0 +1,46 @@
+using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Command = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Command;
+using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
+
+namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
+
+public sealed partial class Hd63463
+{
+    private void BeginBufferAccess(int length)
+    {
+        if (length != C.BufferParameterLength)
+        {
+            Finish(C.InvalidParameter);
+            return;
+        }
+        var pointer = ParameterWord(0);
+        if ((pointer & C.BufferReservedMask) != 0 || (pointer & 1) != 0)
+        {
+            Finish(C.InvalidParameter);
+            return;
+        }
+        _buffer = (pointer & C.BufferSelect) == 0 ? 0 : 1;
+        _bufferOffset = pointer & C.BufferOffsetMask;
+        _phase = Phase.OpeningBuffer;
+        _status |= C.Busy;
+        var cycles = _command is Command.OpenBufferRead or Command.OpenBufferWrite
+            ? C.OpenBufferCycles : C.BufferDmaCycles;
+        _delay = ControllerCycles(cycles);
+    }
+
+    private void OpenBuffer()
+    {
+        _phase = _command switch
+        {
+            Command.OpenBufferRead => Phase.OpenReadBuffer,
+            Command.OpenBufferWrite => Phase.OpenWriteBuffer,
+            Command.BufferToMemory => Phase.ReadBuffer,
+            _ => Phase.WriteBuffer
+        };
+        // PIO has completed its command, but DTR remains connected to the buffer
+        // until Recall. DMA is completed only by the external DONE input.
+        if (_phase is Phase.OpenReadBuffer or Phase.OpenWriteBuffer) _status = C.ParameterReject;
+        else SetDrq(true);
+        UpdateInterrupt();
+    }
+}

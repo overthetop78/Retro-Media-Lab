@@ -1,0 +1,52 @@
+using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
+using System.Buffers.Binary;
+
+namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
+
+public sealed partial class Hd63463
+{
+    private void CollectIdentifier()
+    {
+        if (Image is not { } image) { Finish(C.NotReady); return; }
+        // A sector container can retain recorded identifiers. Block images,
+        // split records and combined records expose only canonical geometry.
+        // DATA integrity is deliberately not interpreted as an ID CRC error.
+        var cylinder = _cylinder;
+        var head = _head;
+        var number = _sector;
+        if (image.SectorSize == RecordBytes)
+        {
+            var index = ((long)_tracks[_unit] * image.Heads + _parameters[C.PhysicalHeadParameter])
+                * image.SectorsPerTrack + _sector;
+            var recorded = image.ReadSectorAsync(index).GetAwaiter().GetResult();
+            cylinder = recorded.Cylinder;
+            head = recorded.Head;
+            number = recorded.Number;
+            if (cylinder is < ushort.MinValue or > ushort.MaxValue
+                || head is < byte.MinValue or > byte.MaxValue
+                || number is < byte.MinValue or > byte.MaxValue)
+            { Finish(C.DataError); return; }
+        }
+        var offset = _identifierIndex * C.IdentifierBytes;
+        var identifier = _buffers[offset / C.SectorBytes].AsSpan(offset % C.SectorBytes, C.IdentifierBytes);
+        BinaryPrimitives.WriteUInt16BigEndian(identifier, (ushort)cylinder);
+        identifier[C.ParameterWordBytes] = (byte)head;
+        identifier[C.ParameterWordBytes + 1] = (byte)number;
+        _driveSignals?.Invoke(_unit)?.Seek(_cylinder, _head, _sector);
+        _identifierIndex++;
+        _searchTimeout = 0;
+        _remaining--;
+        _parameters[C.IdentifierCountParameter] = (byte)_remaining;
+        _sector = (_sector + 1) % _identifierSectors;
+        if (_remaining != 0)
+        {
+            StartSearchTimeout();
+            ScheduleIdentifier();
+            return;
+        }
+        if (!DmaMode) { Finish(); return; }
+        _phase = Phase.ReadIdentifierBuffer;
+        SetDrq(true);
+    }
+}

@@ -1,0 +1,21 @@
+using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+using Phase = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Enums.Hd63463Phase;
+
+namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
+
+public sealed partial class Hd63463
+{
+    private bool _testMode;
+
+    private void BeginControl(Phase phase, int cycles)
+    {
+        _phase = phase;
+        _status = C.ParameterReject | C.Busy;
+        _parameterRead = _parameterWrite = 0;
+        _delay = ControllerCycles(cycles);
+        SetDrq(false);
+        UpdateInterrupt();
+    }
+
+    public bool DriveOutputsEnabled => !_testMode;
+}

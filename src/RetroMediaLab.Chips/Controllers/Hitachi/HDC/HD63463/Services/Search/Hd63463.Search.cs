@@ -1,0 +1,18 @@
+using C = RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Constants.Hd63463Constants;
+
+namespace RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
+
+public sealed partial class Hd63463
+{
+    private int _physicalRecord;
+
+    private int _searchTimeout;
+
+    private long _timeoutClockPhase;
+
+    private bool IdentifierPresent => Image is { } image
+        && _head == _parameters[C.PhysicalHeadParameter]
+        && _head < image.Heads && _cylinder < image.Cylinders
+        && _tracks[_unit] == _cylinder && _sector < _sectors[_unit]
+        && _sector < (long)image.SectorsPerTrack * image.SectorSize / RecordBytes;
+}
