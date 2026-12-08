@@ -20,8 +20,8 @@ public sealed partial class Sh7095
         Span<int> words = stackalloc int[9] {_ocra, _ocrb, _frtRemainder, _wdtRemainder, _dmaBudget, _externalLevel, _externalVector, Dreq[0] ? 1 : 0, Dreq[1] ? 1 : 0 };
         foreach (int word in words) { BinaryPrimitives.WriteInt32LittleEndian(data[offset..], word); offset += 4; }
         data[C.DmaNextChannelOffset] = (byte)_nextDmaChannel;
-        data[C.RefreshCompareReadOffset] = _refreshCompareRead ? (byte)1 : (byte)0;
-        data[C.WatchdogOverflowReadOffset] = _watchdogOverflowRead ? (byte)1 : (byte)0;
+        data[C.RefreshCompareReadOffset] = (byte)((_refreshCompareRead ? 1 : 0) | (_refreshPending ? 2 : 0));
+        data[C.WatchdogOverflowReadOffset] = (byte)((_watchdogOverflowRead ? 1 : 0) | (_watchdogResetRead ? 2 : 0));
         data[C.SignalPinsOffset] = (byte)((_timerClockInput ? 1 : 0) | (_timerCaptureInput ? 2 : 0) | (_timerOutputA ? 4 : 0) | (_timerOutputB ? 8 : 0));
         SaveSerialState(data);
         BinaryPrimitives.WriteUInt16LittleEndian(data[C.RefreshRemainderOffset..], (ushort)_refreshRemainder);

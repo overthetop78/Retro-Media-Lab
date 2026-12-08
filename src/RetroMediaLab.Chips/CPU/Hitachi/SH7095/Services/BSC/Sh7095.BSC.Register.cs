@@ -33,11 +33,17 @@ public sealed partial class Sh7095
                 data &= _busSlave == true ? 0xfef4u : 0xfefcu;
                 break;
             case 0xfffffff0:
-                uint match = Io32(offset) & 0x80;
+            {
+                uint previous = Io32(offset);
+                uint match = previous & 0x80;
                 if (_refreshCompareRead && (data & 0x80) == 0)
                 { match = 0; _refreshCompareRead = false; }
-                data = match | (data & 0x78);
+                uint next = match | (data & 0x78);
+                // Divider phase on CKS change is an explicit emulation assumption, not confirmed on silicon.
+                if (((previous ^ next) & 0x38) != 0) _refreshRemainder = 0;
+                data = next;
                 break;
+            }
             default: data &= 0xff; break;
         }
         SetIo32(offset, data);

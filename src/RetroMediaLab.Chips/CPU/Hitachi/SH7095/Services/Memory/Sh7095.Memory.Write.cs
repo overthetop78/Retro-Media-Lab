@@ -43,6 +43,10 @@ public sealed partial class Sh7095
     public void Write16(uint a, ushort v)
     {
         if (a >= 0xffffffe0) return;
+        if (a == 0xfffffe82)
+        {
+            SynchronizePeripherals(); WriteWatchdogReset(v); SchedulePeripheralEvent(); return;
+        }
         if (a == 0xfffffe80)
         {
             SynchronizePeripherals();
@@ -62,6 +66,8 @@ public sealed partial class Sh7095
     }
     public void Write32(uint a, uint v)
     {
+        // WDT protected registers accept word transfers only (manual 12.2.4).
+        if (a is 0xfffffe80 or 0xfffffe82) return;
         if (IsBscRegister(a))
         {
             SynchronizePeripherals(); WriteBscRegister(a, v); SchedulePeripheralEvent(); return;

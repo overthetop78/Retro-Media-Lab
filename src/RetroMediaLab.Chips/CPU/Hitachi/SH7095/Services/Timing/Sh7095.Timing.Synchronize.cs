@@ -11,11 +11,11 @@ public sealed partial class Sh7095
         int dma0 = _io[0x18f] & 6, dma1 = _io[0x19f] & 6;
         bool dmaWasReady = !_inDma && DmaReady();
         uint generation = _signalGeneration;
+        AdvanceRefreshTimer(cycles);
         AdvanceFreeRunningTimer(cycles);
         if (generation != _signalGeneration) return;
         AdvanceWatchdog(cycles);
         if (generation != _signalGeneration) return;
-        AdvanceRefreshTimer(cycles);
         CompleteSerialTransmission();
         if (generation != _signalGeneration) return;
         if (!_inDma && DmaReady())

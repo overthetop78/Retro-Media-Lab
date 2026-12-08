@@ -159,4 +159,65 @@ public sealed partial class Sh7095Tests
         }
         finally { try { chip.Cpu.ClearCodeCache(); } finally { reset.Cpu.ClearCodeCache(); } }
     }
+    [Fact]
+    public void WatchdogOverflowResetsItsCounterAndKeepsThe128ClockPulse()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            var edges = new List<(ulong, bool)>();
+            chip.WatchdogOverflowChanged = active => edges.Add((chip.Ticks, active));
+            chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            chip.AdvanceCycles(1000);
+            Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            Assert.Equal(0, chip.Read8(0xfffffe81));
+            Assert.Equal(new[] { (2ul, true), (130ul, false) }, edges);
+            Assert.Equal(0x9f, chip.Read8(0xfffffe83));
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Assert.Equal(0, (int)typeof(Sh7095).GetField("_wdtRemainder", flags)!.GetValue(chip)!);
+        }
+        finally { chip.WatchdogOverflowChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void WatchdogResetStatusUsesProtectedWordWritesAndSavedReadAcknowledgement()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            Assert.Equal(0x1f, chip.Read8(0xfffffe83));
+            chip.Write8(0xfffffe83, 0xff); chip.Write32(0xfffffe82, 0x5a600000); chip.Write16(0xfffffe82, 0x1260);
+            Assert.Equal(0x1f, chip.Read8(0xfffffe83));
+            chip.Write16(0xfffffe82, 0x5a60); Assert.Equal(0x7f, chip.Read8(0xfffffe83));
+            chip.Write16(0xfffffe82, 0x5a00);
+            chip.Write32(0xfffffe80, 0xa5605aff); Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff); chip.AdvanceCycles(2);
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.Equal(0x9f, state[140 + 0x83]);
+            chip.Write16(0xfffffe82, 0xa500); chip.SaveContext(state);
+            Assert.Equal(0x9f, state[140 + 0x83]); // Reading another register did not acknowledge WOVF.
+            Assert.Equal(0x9f, chip.Read8(0xfffffe83)); chip.SaveContext(state);
+            chip.Write16(0xfffffe82, 0x5a60); Assert.Equal(0xff, chip.Read8(0xfffffe83));
+            chip.Write16(0xfffffe82, 0xa501); Assert.Equal(0xff, chip.Read8(0xfffffe83));
+            chip.Write16(0xfffffe82, 0xa500); Assert.Equal(0x7f, chip.Read8(0xfffffe83));
+            chip.LoadContext(state); chip.Write16(0xfffffe82, 0xa500); Assert.Equal(0x1f, chip.Read8(0xfffffe83));
+            chip.Reset(true); Assert.Equal(0x1f, chip.Read8(0xfffffe83));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void IntervalOverflowDoesNotSetWatchdogResetStatus()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write16(0xfffffe80, 0xa520); chip.Write16(0xfffffe80, 0x5aff); chip.AdvanceCycles(2);
+            Assert.Equal(0x80, chip.Read8(0xfffffe80) & 0x80);
+            Assert.Equal(0x1f, chip.Read8(0xfffffe83));
+            Assert.False(chip.WatchdogOverflowActive);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
 }

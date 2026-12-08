@@ -8,7 +8,7 @@ public sealed partial class Sh7095
         // serial and DMA state needs materializing in this deadline-based model.
         int end = offset + size - 1;
         if ((offset <= 5 && end >= 0) || (offset <= 0x19 && end >= 0x10)
-            || (offset <= 0x81 && end >= 0x80) || (offset <= 0x19f && end >= 0x180))
+            || (offset <= 0x83 && end >= 0x80) || (offset <= 0x19f && end >= 0x180))
             SynchronizePeripherals();
     }
     private byte ReadInternalByte(int offset)
@@ -19,6 +19,12 @@ public sealed partial class Sh7095
             byte status = _io[0x80];
             _watchdogOverflowRead = (status & 0x80) != 0;
             return (byte)(status | 0x18);
+        }
+        if (offset == 0x83)
+        {
+            byte status = (byte)(_io[0x83] | 0x1f);
+            _watchdogResetRead = (status & 0x80) != 0;
+            return status;
         }
         if (offset is 0x14 or 0x15) return ReadCompareRegister(offset);
         if (offset is 0x92 or 0x93) return _io[0x92];

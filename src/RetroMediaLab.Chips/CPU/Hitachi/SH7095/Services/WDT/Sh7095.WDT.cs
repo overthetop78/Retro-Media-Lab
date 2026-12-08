@@ -6,7 +6,7 @@ public sealed partial class Sh7095
 {
     private int _wdtRemainder;
 
-    private bool _watchdogOverflowRead;
+    private bool _watchdogOverflowRead, _watchdogResetRead;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private void WriteWatchdog(ushort value)
@@ -26,4 +26,15 @@ public sealed partial class Sh7095
         }
         else if (key == 0x5a) _io[0x81] = data;
     }
+    private void WriteWatchdogReset(ushort value)
+    {
+        if ((value >> 8) == 0x5a)
+            _io[0x83] = (byte)((_io[0x83] & 0x80) | (value & 0x60) | 0x1f);
+        else if (value == 0xa500 && _watchdogResetRead)
+        {
+            _io[0x83] &= 0x7f;
+            _watchdogResetRead = false;
+        }
+    }
+
 }

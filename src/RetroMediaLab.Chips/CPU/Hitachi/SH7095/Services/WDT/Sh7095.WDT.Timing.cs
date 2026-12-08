@@ -21,7 +21,7 @@ public sealed partial class Sh7095
             if (count > 255)
             {
                 if ((_io[C.WatchdogControlRegister] & 0x40) == 0) _io[C.WatchdogControlRegister] |= 0x80;
-                else AssertWatchdogOverflow();
+                else HandleWatchdogOverflow();
             }
         }
     }

@@ -12,7 +12,7 @@ public sealed partial class Sh7095
         {
             WriteCacheControl(value); return;
         }
-        if (offset is 0x80 or 0x81) return;
+        if (offset is >= 0x80 and <= 0x83) return;
         if (offset == 0x11) { _io[offset] = (byte)((_io[offset] & value & 0x8e) | (value & 1)); UpdateInterrupt(); return; }
         if (offset is 0x14 or 0x15)
         {
