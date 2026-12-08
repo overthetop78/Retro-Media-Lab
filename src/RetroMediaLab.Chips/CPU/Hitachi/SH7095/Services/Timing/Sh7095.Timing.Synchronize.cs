@@ -6,6 +6,7 @@ public sealed partial class Sh7095
     {
         if (Ticks == _peripheralTicks) return;
         int cycles = checked((int)(Ticks - _peripheralTicks)); _peripheralTicks = Ticks;
+        byte refreshFlags = (byte)(_io[0x1f3] & 0x80);
         byte timerFlags = _io[0x11], watchdogFlags = _io[0x80], serialFlags = _io[4];
         int dma0 = _io[0x18f] & 6, dma1 = _io[0x19f] & 6;
         bool dmaWasReady = !_inDma && DmaReady();
@@ -14,6 +15,7 @@ public sealed partial class Sh7095
         if (generation != _signalGeneration) return;
         AdvanceWatchdog(cycles);
         if (generation != _signalGeneration) return;
+        AdvanceRefreshTimer(cycles);
         CompleteSerialTransmission();
         if (generation != _signalGeneration) return;
         if (!_inDma && DmaReady())
@@ -24,7 +26,7 @@ public sealed partial class Sh7095
         }
         else _dmaBudget = 0;
         if (generation != _signalGeneration) return;
-        if (timerFlags != _io[0x11] || watchdogFlags != _io[0x80] || serialFlags != _io[4] || dma0 != (_io[0x18f] & 6) || dma1 != (_io[0x19f] & 6)) UpdateInterrupt();
+        if (refreshFlags != (_io[0x1f3] & 0x80) || timerFlags != _io[0x11] || watchdogFlags != _io[0x80] || serialFlags != _io[4] || dma0 != (_io[0x18f] & 6) || dma1 != (_io[0x19f] & 6)) UpdateInterrupt();
         SchedulePeripheralEvent();
     }
 }

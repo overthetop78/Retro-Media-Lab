@@ -30,6 +30,7 @@ public sealed partial class Sh7095
         _timerOutputA = (pins & 4) != 0; _timerOutputB = (pins & 8) != 0;
         _watchdogReleaseAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogReleaseOffset..]);
         LoadSerialState(data);
+        _refreshRemainder = BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
         _inDma = false; UpdateInterrupt(); SchedulePeripheralEvent(); Cpu.SynchronizeBusClock();
     }
 }

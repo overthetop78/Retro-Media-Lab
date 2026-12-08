@@ -14,5 +14,6 @@ public sealed partial class Sh7095
         if (_busSlave == true)
             _io[0x1e2] |= 0x80;
         _refreshCompareRead = false;
+        _refreshRemainder = 0;
     }
 }

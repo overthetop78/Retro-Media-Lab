@@ -24,6 +24,7 @@ public sealed partial class Sh7095
         data[C.WatchdogOverflowReadOffset] = _watchdogOverflowRead ? (byte)1 : (byte)0;
         data[C.SignalPinsOffset] = (byte)((_timerClockInput ? 1 : 0) | (_timerCaptureInput ? 2 : 0) | (_timerOutputA ? 4 : 0) | (_timerOutputB ? 8 : 0));
         SaveSerialState(data);
+        BinaryPrimitives.WriteUInt16LittleEndian(data[C.RefreshRemainderOffset..], (ushort)_refreshRemainder);
         BinaryPrimitives.WriteUInt64LittleEndian(data[C.WatchdogReleaseOffset..], _watchdogReleaseAt);
         BinaryPrimitives.WriteUInt64LittleEndian(data[offset..], Ticks); BinaryPrimitives.WriteUInt64LittleEndian(data[(offset + 8)..], _serialReady);
     }

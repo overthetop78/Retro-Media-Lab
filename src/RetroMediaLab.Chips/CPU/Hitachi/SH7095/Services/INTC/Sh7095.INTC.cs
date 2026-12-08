@@ -19,7 +19,7 @@ public sealed partial class Sh7095
             else if ((_io[0x19f] & 6) == 6) Consider(dmaPriority, _io[0x1ab]);
         }
         if ((_io[0x80] & 0x80) != 0) Consider(_io[0xe3] >> 4, _io[0xe4]);
-        // BSC refresh interrupt is not implemented yet; no synthetic request is generated.
+        if ((_io[0x1f3] & 0xc0) == 0xc0) Consider(_io[0xe3] >> 4, _io[0xe5]);
         int sciControl = _io[C.SerialControlRegister];
         int sciStatus = _io[C.SerialStatusRegister];
         int sciPriority = _io[0x60] >> 4;

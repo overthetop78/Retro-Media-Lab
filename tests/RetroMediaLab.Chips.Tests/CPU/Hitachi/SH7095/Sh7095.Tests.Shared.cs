@@ -498,11 +498,11 @@ public sealed partial class Sh7095Tests
             var io = (byte[])typeof(Sh7095).GetField("_io", flags)!.GetValue(chip)!;
             io[0x1f3] |= 0x80;
             chip.Read32(0xfffffff0); // Preserve the read-before-clear latch as well.
+            chip.AdvanceCycles(37);
             uint[] before = Enumerable.Range(0, 7).Select(n => chip.Read32(0xffffffe0u + (uint)n * 4)).ToArray();
             chip.Write8(0xfffffe02, 0x30);
             chip.Write16(0xfffffe12, 0x1234);
             chip.Write32(0xffffff80, 0x06000300);
-            chip.AdvanceCycles(37);
             chip.Reset(manual ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn);
             uint[] expected = manual ? before : new uint[] { slave ? 0x83f0u : 0x03f0u, 0xfc, 0xaaff, 0, 0, 0, 0 };
             Assert.Equal(expected, Enumerable.Range(0, 7).Select(n => chip.Read32(0xffffffe0u + (uint)n * 4)).ToArray());
@@ -556,6 +556,132 @@ public sealed partial class Sh7095Tests
             Assert.False(chip.WatchdogOverflowActive);
         }
         finally { chip.WatchdogOverflowChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void ResetTypeAndLegacyWarmSelectMatchingVectors(bool manual, bool legacy)
+    {
+        var chip = new Sh7095(new ResetVectorBus());
+        try
+        {
+            chip.Write32(0xffffffe8, 0xa55a1234);
+            chip.AdvanceCycles(13);
+            if (legacy) chip.Reset(manual);
+            else chip.Reset(manual ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn);
+            Assert.Equal(manual ? 0x300u : 0x100u, chip.Cpu.ProgramCounter);
+            Assert.Equal(manual ? 0x4000u : 0x2000u, chip.Cpu.R[15]);
+            Assert.Equal(manual ? 13ul : 0ul, chip.Ticks);
+            Assert.Equal(manual ? 0x1234u : 0xaaffu, chip.Read32(0xffffffe8));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Theory]
+    [InlineData(0, 0)] [InlineData(1, 4)] [InlineData(2, 16)] [InlineData(3, 64)]
+    [InlineData(4, 256)] [InlineData(5, 1024)] [InlineData(6, 2048)] [InlineData(7, 4096)]
+    public void RefreshCounterUsesDocumentedDivisorsAndCompare(int select, int divisor)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xfffffff8, 0xa55a0003);
+            chip.Write32(0xfffffff0, 0xa55a0000u | (uint)(select << 3));
+            if (divisor == 0)
+            {
+                chip.AdvanceCycles(100000);
+                Assert.Equal(0u, chip.Read32(0xfffffff4));
+                Assert.Equal(0u, chip.Read32(0xfffffff0));
+                return;
+            }
+            chip.AdvanceCycles(divisor * 3 - 1);
+            Assert.Equal(2u, chip.Read32(0xfffffff4));
+            Assert.Equal(0u, chip.Read32(0xfffffff0) & 0x80);
+            chip.AdvanceCycles(1);
+            Assert.Equal(0u, chip.Read32(0xfffffff4));
+            Assert.Equal(0x80u, chip.Read32(0xfffffff0) & 0x80);
+            chip.Write32(0xfffffff0, 0xa55a0000u | (uint)(select << 3));
+            Assert.Equal(0u, chip.Read32(0xfffffff0) & 0x80);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void RefreshInterruptUsesItsOwnVectorAndEnable(bool enabled)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write8(0xfffffee3, 0x50); chip.Write8(0xfffffee4, 0x31); chip.Write8(0xfffffee5, 0x63);
+            chip.Write32(0xfffffff8, 0xa55a0001);
+            chip.Write32(0xfffffff0, enabled ? 0xa55a0048u : 0xa55a0008u);
+            chip.AdvanceCycles(4);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Assert.Equal(enabled ? 0x63 : 0, (int)chip.Cpu.GetType().BaseType!.GetField("_irqVector", flags)!.GetValue(chip.Cpu)!);
+            Assert.Equal(0x80u, chip.Read32(0xfffffff0) & 0x80);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void RefreshCounterWrapsAndPreservesPhaseAcrossManualResetAndContext()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xfffffff4, 0xa55a00ff);
+            chip.Write32(0xfffffff8, 0xa55a0000);
+            chip.Write32(0xfffffff0, 0xa55a0008);
+            chip.AdvanceCycles(3);
+            chip.Reset(Sh7095ResetType.Manual); // Phase must be materialized before the other peripherals reset.
+            Assert.Equal(3ul, chip.Ticks);
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.True(Sh7095.CanLoadContext(state));
+            chip.AdvanceCycles(1);
+            Assert.Equal(0u, chip.Read32(0xfffffff4));
+            Assert.Equal(0x80u, chip.Read32(0xfffffff0) & 0x80);
+            byte[] expected = new byte[state.Length]; chip.SaveContext(expected);
+            chip.LoadContext(state); chip.AdvanceCycles(1);
+            Assert.Equal(0u, chip.Read32(0xfffffff4));
+            Assert.Equal(0x80u, chip.Read32(0xfffffff0) & 0x80);
+            byte[] actual = new byte[state.Length]; chip.SaveContext(actual);
+            Assert.Equal(expected, actual);
+            chip.Reset();
+            chip.Write32(0xfffffff8, 0xa55a0002); chip.Write32(0xfffffff0, 0xa55a0008);
+            chip.AdvanceCycles(3); Assert.Equal(0u, chip.Read32(0xfffffff4));
+            chip.AdvanceCycles(1); Assert.Equal(1u, chip.Read32(0xfffffff4));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void InvalidRefreshPhaseIsRejectedWithoutMutation()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xfffffff0, 0xa55a0008); chip.AdvanceCycles(3);
+            byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+            byte[] invalid = (byte[])before.Clone(); invalid[6204] = 4;
+            Assert.False(Sh7095.CanLoadContext(invalid));
+            Assert.Throws<ArgumentException>(() => chip.LoadContext(invalid));
+            byte[] after = new byte[before.Length]; chip.SaveContext(after); Assert.Equal(before, after);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    private sealed class ResetVectorBus : ISh2Bus
+    {
+        public byte Read8(uint address) => 0;
+        public ushort Read16(uint address) => 0;
+        public uint Read32(uint address) => address switch { 0 => 0x100, 4 => 0x2000, 8 => 0x300, 12 => 0x4000, _ => 0 };
+        public void Write8(uint address, byte value) { }
+        public void Write16(uint address, ushort value) { }
+        public void Write32(uint address, uint value) { }
     }
 
     private sealed class DmaBus : ISh2Bus
