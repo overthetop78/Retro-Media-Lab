@@ -14,22 +14,39 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
     public int Execute(int clocks)
     {
         if (clocks <= 0) return 0;
-        ulong start = Ticks;
-        while (Ticks - start < (uint)clocks)
+        int executedTotal = 0;
+        uint generation = _signalGeneration;
+        while (executedTotal < clocks)
         {
-            CompleteWatchdogCpuReset();
-            int remaining = clocks - checked((int)(Ticks - start));
-            if (WatchdogInternalResetActive)
-            {
-                Cpu.Idle((int)Math.Min((ulong)remaining, _watchdogInternalResetUntil - Ticks));
-                continue;
-            }
-            int executed;
+            ulong before = _elapsedClocks;
             _executingCpu = true;
-            try { executed = Cpu.Execute(remaining); }
-            finally { _executingCpu = false; CompleteWatchdogCpuReset(); }
-            if (executed == 0) break;
+            try
+            {
+                int remaining = clocks - executedTotal;
+                if (WatchdogInternalResetActive)
+                {
+                    int idle = _nextPeripheralEvent <= Ticks ? 0 : (int)Math.Min((ulong)remaining, _nextPeripheralEvent - Ticks);
+                    if (idle == 0) AdvanceCycles(0);
+                    else Cpu.Idle(idle);
+                }
+                else Cpu.Execute(remaining);
+            }
+            catch (CpuTransitionException) { } // The old frame is discarded; no hardware exception is synthesized.
+            finally
+            {
+                _executingCpu = false;
+                CompleteCpuTransition();
+                CompleteWatchdogCpuReset();
+            }
+            int consumed = checked((int)(_elapsedClocks - before));
+            executedTotal = checked(executedTotal + consumed);
+            if (generation != _signalGeneration)
+            {
+                if (_watchdogResetGeneration != _signalGeneration) return executedTotal;
+                generation = _signalGeneration;
+            }
+            if (consumed == 0) break;
         }
-        return checked((int)(Ticks - start));
+        return executedTotal;
     }
 }

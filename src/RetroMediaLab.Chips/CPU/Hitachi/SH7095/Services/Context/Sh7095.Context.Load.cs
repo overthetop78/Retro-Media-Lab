@@ -13,7 +13,7 @@ public sealed partial class Sh7095
         ResetCodeTracking();
         Array.Clear(_codeVersions);
         _fetchMapVersion++;
-        Cpu.LoadContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize)); int offset = 140;
+        RequestCpuRestore(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize)); int offset = 140;
         data.Slice(offset, _io.Length).CopyTo(_io); offset += _io.Length;
         data.Slice(offset, _cache.Length).CopyTo(_cache); offset += _cache.Length;
         data.Slice(offset, _valid.Length).CopyTo(_valid); offset += _valid.Length;
@@ -24,6 +24,9 @@ public sealed partial class Sh7095
         _externalLevel = words[5]; _externalVector = words[6]; _dreq[0] = words[7] != 0; _dreq[1] = words[8] != 0;
         Ticks = BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]); _serialReady = BinaryPrimitives.ReadUInt64LittleEndian(data[(offset + 8)..]); _peripheralTicks = Ticks;
         _nextDmaChannel = data[C.DmaNextChannelOffset];
+        _nmiInput = data[C.NmiInputOffset] != 0;
+        _nmiPending = data[C.NmiPendingOffset] != 0;
+        _dmaStatusRead = data[C.DmaStatusReadOffset];
         _refreshCompareRead = (data[C.RefreshCompareReadOffset] & 1) != 0;
         _refreshPending = (data[C.RefreshCompareReadOffset] & 2) != 0;
         _watchdogOverflowRead = (data[C.WatchdogOverflowReadOffset] & 1) != 0;
@@ -35,6 +38,6 @@ public sealed partial class Sh7095
         _watchdogInternalResetUntil = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogInternalResetOffset..]);
         LoadSerialState(data);
         _refreshRemainder = BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
-        _inDma = false; UpdateInterrupt(); SchedulePeripheralEvent(); Cpu.SynchronizeBusClock();
+        _inDma = false; UpdateInterrupt(); SchedulePeripheralEvent(); if (!_executingCpu) Cpu.SynchronizeBusClock();
     }
 }

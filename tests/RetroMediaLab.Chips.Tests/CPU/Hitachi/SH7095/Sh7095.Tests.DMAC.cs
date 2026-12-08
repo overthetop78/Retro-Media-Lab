@@ -119,8 +119,8 @@ public sealed partial class Sh7095Tests
         {
             byte[] data = new byte[Sh7095.ContextSize];
             chip.SaveContext(data);
-            Assert.Equal(6216, data.Length);
-            Assert.Equal(0x70950004u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
+            Assert.Equal(6219, data.Length);
+            Assert.Equal(0x70950005u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
             data[6144] = phase;
             Assert.True(Sh7095.CanLoadContext(data));
             chip.LoadContext(data);
@@ -135,7 +135,8 @@ public sealed partial class Sh7095Tests
     [InlineData(0x70950001u, 0)] [InlineData(0x70950001u, 1)]
     [InlineData(0x70950002u, 0)] [InlineData(0x70950002u, 1)]
     [InlineData(0x70950003u, 0)] [InlineData(0x70950003u, 1)]
-    [InlineData(0x70950004u, 2)] [InlineData(0x70950004u, 255)]
+    [InlineData(0x70950004u, 0)] [InlineData(0x70950004u, 1)]
+    [InlineData(0x70950005u, 2)] [InlineData(0x70950005u, 255)]
     public void OldContextsAndInvalidRoundRobinPhasesAreRejectedWithoutMutation(uint signature, byte phase)
     {
         var chip = new Sh7095(new DmaBus());
@@ -195,6 +196,9 @@ public sealed partial class Sh7095Tests
             chip.Write32(start + 8, 1);
             chip.Write32(start + 12, (uint)(flags | 0x5000 | (automatic ? 0x200 : 0)));
             chip.SetDreq(channel, request);
+            // Hardware status flags cannot be manufactured by software writes.
+            var io = (byte[])typeof(Sh7095).GetField("_io", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(chip)!;
+            io[0x1b3] = (byte)(dmaor & 6);
             chip.Write32(0xffffffb0, dmaor);
             chip.AdvanceCycles(2);
             Assert.Equal(expected, bus.DmaReads);
@@ -256,6 +260,31 @@ public sealed partial class Sh7095Tests
             Assert.Equal(replacement, actual);
         }
         finally { bus.AfterDmaRead = bus.AfterDmaWrite = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void NmiStopsDmaAfterItsCurrentUnitAndRequiresReadBeforeFlagClear()
+    {
+        var bus = new DmaBus(); var chip = new Sh7095(bus);
+        try
+        {
+            chip.Write32(0xffffff80, 0x06000300); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, 2); chip.Write32(0xffffff8c, 0x5a01);
+            chip.Write32(0xffffffb0, 1);
+            bus.AfterDmaRead = () => { bus.AfterDmaRead = null; chip.SetNmiInput(false); };
+            chip.AdvanceCycles(2);
+            Assert.Equal(1, bus.DmaReads); Assert.Equal(1, bus.Writes);
+            Assert.Equal(1u, chip.Read32(0xffffff88));
+            chip.Write32(0xffffffb0, 1); // No status read yet.
+            Assert.Equal(3u, chip.Read32(0xffffffb0));
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            chip.Reset(); chip.LoadContext(saved);
+            chip.Write32(0xffffffb0, 1); // Restore also preserves the read acknowledgement.
+            chip.AdvanceCycles(2);
+            Assert.Equal(2, bus.DmaReads); Assert.Equal(2, bus.Writes);
+            Assert.Equal(0u, chip.Read32(0xffffff88));
+        }
+        finally { bus.AfterDmaRead = null; chip.Cpu.ClearCodeCache(); }
     }
 
 }

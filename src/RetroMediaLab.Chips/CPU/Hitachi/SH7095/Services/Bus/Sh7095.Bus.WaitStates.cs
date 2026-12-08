@@ -16,7 +16,12 @@ public sealed partial class Sh7095
     }
     public readonly partial struct CpuBus
     {
-        public int WaitStates(uint address, bool write) => owner.WaitStates(address, write);
+        public int WaitStates(uint address, bool write)
+        {
+            int value = owner.WaitStates(address, write);
+            if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            return value;
+        }
         public int MaximumWaitStates => owner._external.MaximumWaitStates;
     }
 }

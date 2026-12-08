@@ -13,6 +13,7 @@ public sealed partial class Sh7095
     }
     private byte ReadInternalByte(int offset)
     {
+        if (offset == 0xe0) return (byte)((_io[offset] & 1) | (_nmiInput ? 0x80 : 0));
         if (offset == 4) return ReadSerialStatus();
         if (offset == 0x80)
         {

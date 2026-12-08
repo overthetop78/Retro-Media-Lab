@@ -40,6 +40,10 @@ public sealed partial class Sh7095
             return owner._external.IsTimedAccess(address & C.PhysicalAddressMask);
         }
 
-        public void AdvanceCycles(int clocks) => owner.AdvanceCycles(clocks);
+        public void AdvanceCycles(int clocks)
+        {
+            owner.AdvanceCycles(clocks);
+            if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+        }
     }
 }

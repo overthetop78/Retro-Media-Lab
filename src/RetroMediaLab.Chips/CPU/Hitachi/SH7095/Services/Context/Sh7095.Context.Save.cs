@@ -7,10 +7,13 @@ public sealed partial class Sh7095
 {
     public void SaveContext(Span<byte> data)
     {
+        if (data.Length != ContextSize) throw new ArgumentException(nameof(data));
         SynchronizePeripherals();
         CompleteWatchdogCpuReset();
+        if (_cpuTransition != CpuTransition.None)
+            throw new InvalidOperationException("Save the state after the current CPU transition completes.");
         if (_watchdogCpuResetDue) throw new InvalidOperationException("Save the reset state after the current CPU transaction completes.");
-        if (data.Length != ContextSize) throw new ArgumentException(nameof(data)); data.Clear();
+        data.Clear();
         BinaryPrimitives.WriteUInt32LittleEndian(data, C.ContextSignature);
         Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
         int offset = 140;
@@ -21,6 +24,9 @@ public sealed partial class Sh7095
         foreach (uint tag in _tags) { BinaryPrimitives.WriteUInt32LittleEndian(data[offset..], tag); offset += 4; }
         Span<int> words = stackalloc int[9] {_ocra, _ocrb, _frtRemainder, _wdtRemainder, _dmaBudget, _externalLevel, _externalVector, Dreq[0] ? 1 : 0, Dreq[1] ? 1 : 0 };
         foreach (int word in words) { BinaryPrimitives.WriteInt32LittleEndian(data[offset..], word); offset += 4; }
+        data[C.NmiInputOffset] = (byte)(_nmiInput ? 1 : 0);
+        data[C.NmiPendingOffset] = (byte)(_nmiPending ? 1 : 0);
+        data[C.DmaStatusReadOffset] = _dmaStatusRead;
         data[C.DmaNextChannelOffset] = (byte)_nextDmaChannel;
         data[C.RefreshCompareReadOffset] = (byte)((_refreshCompareRead ? 1 : 0) | (_refreshPending ? 2 : 0));
         data[C.WatchdogOverflowReadOffset] = (byte)((_watchdogOverflowRead ? 1 : 0) | (_watchdogResetRead ? 2 : 0));

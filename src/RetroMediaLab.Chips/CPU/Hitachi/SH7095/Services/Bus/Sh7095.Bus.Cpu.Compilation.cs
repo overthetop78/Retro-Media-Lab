@@ -14,6 +14,7 @@ public sealed partial class Sh7095
             if (region >= 2) return -1;
             uint physical = address & C.PhysicalAddressMask;
             long external = owner._external.CodeVersion(physical);
+            if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return external;
             if (external < 0) return -1;
             long mode = (long)owner._io[0x92] << 48;
@@ -37,11 +38,19 @@ public sealed partial class Sh7095
             return owner._external.CodeEpoch(address & C.PhysicalAddressMask);
         }
 
-        public void MarkCode(uint start, int length) => owner.MarkCode(start, length);
+        public void MarkCode(uint start, int length)
+        {
+            owner.MarkCode(start, length);
+            if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+        }
 
         public uint FetchMapVersion => owner._fetchMapVersion;
 
         public bool TryMapFetch(uint address, out ReadOnlyMemory<byte> memory, out uint start, out int waitStates)
-            => owner.TryMapFetch(address, out memory, out start, out waitStates);
+        {
+            bool mapped = owner.TryMapFetch(address, out memory, out start, out waitStates);
+            if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            return mapped;
+        }
     }
 }

@@ -39,7 +39,7 @@ public sealed partial class Sh7095
         steps -= distance;
         int period = _io[C.RefreshConstantRegister];
         if (period == 0) period = 256;
-        _io[C.RefreshCounterRegister] = (byte)(steps % period);
+        _io[C.RefreshCounterRegister] = steps < period ? (byte)steps : (byte)(steps % period);
         _io[C.RefreshControlRegister] |= C.RefreshCompareFlag;
         RequestMemoryRefresh();
     }
@@ -49,6 +49,12 @@ public sealed partial class Sh7095
     {
         byte control = _io[C.RefreshControlRegister];
         if ((control & C.RefreshClockMask) == 0) return next;
+        if ((control & C.RefreshCompareFlag) != 0 && (_io[0x1ef] & 8) == 0 && !_refreshPending)
+        {
+            // No new flag or physical refresh can be produced. Keep elapsed arithmetic bounded;
+            // RTCNT and the divider phase are materialized by the next synchronization.
+            return Math.Min(next, Ticks + int.MaxValue);
+        }
         int shift = GetRefreshShift(control);
         ulong deadline = Ticks + (ulong)((RefreshStepsUntilMatch() << shift) - _refreshRemainder);
         return Math.Min(next, deadline);

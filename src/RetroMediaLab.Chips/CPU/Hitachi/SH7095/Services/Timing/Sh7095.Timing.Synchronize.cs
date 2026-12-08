@@ -4,7 +4,7 @@ public sealed partial class Sh7095
 {
     private void SynchronizePeripherals()
     {
-        if (Ticks == _peripheralTicks && _nextPeripheralEvent > Ticks) return;
+        if (Ticks == _peripheralTicks && (_nextPeripheralEvent > Ticks || _inDma)) return;
         int cycles = checked((int)(Ticks - _peripheralTicks)); _peripheralTicks = Ticks;
         if (WatchdogInternalResetActive)
         {

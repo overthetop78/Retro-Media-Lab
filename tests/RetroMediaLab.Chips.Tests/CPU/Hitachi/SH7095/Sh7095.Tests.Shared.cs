@@ -882,6 +882,110 @@ public sealed partial class Sh7095Tests
         finally { chip.Cpu.ClearCodeCache(); }
     }
 
+
+    [Theory]
+    [InlineData(0x1000u, 0x1003u, 0u, 4, true)]
+    [InlineData(0x1000u, 0x1003u, 0u, 2, false)]
+    [InlineData(0x1002u, 0x1003u, 0u, 2, true)]
+    [InlineData(0x1000u, 0x1003u, 0u, 1, false)]
+    [InlineData(0x10a5u, 0x1000u, 0xffu, 1, true)]
+    public void UbcAddressComparisonHonorsOperandSizeAndMask(uint address, uint expected, uint mask, int size, bool match)
+    {
+        var method = typeof(Sh7095).GetMethod("MatchBreakAddress", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        Assert.Equal(match, method.Invoke(null, new object[] { address, expected, mask, size }));
+    }
+
+    [Theory]
+    [InlineData(0x1234a5u, 0xffffa5a5u, 0u, 1, true)]
+    [InlineData(0x1234a5a5u, 0xffffa5a5u, 0u, 2, true)]
+    [InlineData(0x12345678u, 0x12345670u, 15u, 4, true)]
+    [InlineData(0x12345678u, 0x12345670u, 0u, 4, false)]
+    public void UbcDataComparisonHonorsWidthAndMask(uint data, uint expected, uint mask, int size, bool match)
+    {
+        var method = typeof(Sh7095).GetMethod("MatchBreakData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        Assert.Equal(match, method.Invoke(null, new object[] { data, expected, mask, size }));
+    }
+
+    [Theory]
+    [InlineData(0x56, false, true, false, 2, true)] [InlineData(0x56, false, false, false, 2, false)]
+    [InlineData(0x6a, false, false, true, 2, true)] [InlineData(0x6a, true, false, true, 2, false)]
+    [InlineData(0xa5, true, false, false, 1, true)] [InlineData(0xa5, true, false, false, 4, false)]
+    [InlineData(0, false, true, false, 2, false)] [InlineData(0xfc, true, true, true, 4, true)]
+    public void UbcCycleComparisonRequiresEveryConfiguredGroup(ushort control, bool peripheral, bool instruction, bool write, int size, bool match)
+    {
+        var method = typeof(Sh7095).GetMethod("MatchBreakCycle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        Assert.Equal(match, method.Invoke(null, new object[] { control, peripheral, instruction, write, size }));
+    }
+
+    [Fact]
+    public void UbcDefinedWordAndLongwordAccessesIgnoreProhibitedByteWrites()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            foreach (uint address in new uint[] { 0xffffff40, 0xffffff44, 0xffffff60, 0xffffff64, 0xffffff70, 0xffffff74 })
+            {
+                chip.Write32(address, 0x12345678); Assert.Equal(0x12345678u, chip.Read32(address));
+                Assert.Equal(0x1234, chip.Read16(address)); Assert.Equal(0x5678, chip.Read16(address + 2));
+                chip.Write8(address, 0xff); Assert.Equal(0x12345678u, chip.Read32(address));
+            }
+            foreach (uint address in new uint[] { 0xffffff48, 0xffffff68, 0xffffff78 })
+            {
+                chip.Write16(address, 0x0056); Assert.Equal(0x56, chip.Read16(address));
+                chip.Write8(address + 1, 0xff); Assert.Equal(0x56, chip.Read16(address));
+            }
+            chip.Reset(true); Assert.Equal(0x12345678u, chip.Read32(0xffffff40));
+            chip.Reset(); Assert.Equal(0u, chip.Read32(0xffffff40)); Assert.Equal(0, chip.Read16(0xffffff48));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Theory]
+    [InlineData(0xe2, 0xff)] [InlineData(0x60, 0xff)] [InlineData(0xe3, 0xf0)]
+    [InlineData(0x61, 0)] [InlineData(0x69, 0)]
+    [InlineData(0x62, 0x7f)] [InlineData(0x63, 0x7f)] [InlineData(0x64, 0x7f)]
+    [InlineData(0x65, 0x7f)] [InlineData(0x66, 0x7f)] [InlineData(0x67, 0x7f)]
+    [InlineData(0x68, 0x7f)] [InlineData(0xe4, 0x7f)] [InlineData(0xe5, 0x7f)]
+    public void InterruptRegistersMaskReservedBitsAndKeepRepeatedEffectiveWritesStable(int offset, int expected)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            uint address = 0xfffffe00u + (uint)offset;
+            chip.Write8(address, 0xff); Assert.Equal(expected, chip.Read8(address));
+            byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+            chip.Write8(address, 0xff);
+            byte[] after = new byte[before.Length]; chip.SaveContext(after); Assert.Equal(before, after);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Theory]
+    [InlineData(-1)] [InlineData(1)]
+    public void InvalidSaveBufferDoesNotMaterializeOrMutateTheChip(int difference)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xfffffff8, 0xa55a00ff); chip.Write32(0xfffffff0, 0xa55a0008);
+            chip.AdvanceCycles(3);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var io = (byte[])typeof(Sh7095).GetField("_io", flags)!.GetValue(chip)!;
+            byte[] before = (byte[])io.Clone();
+            ulong peripheralTicks = (ulong)typeof(Sh7095).GetField("_peripheralTicks", flags)!.GetValue(chip)!;
+            int remainder = (int)typeof(Sh7095).GetField("_refreshRemainder", flags)!.GetValue(chip)!;
+            byte[] invalid = Enumerable.Repeat((byte)0xa5, Sh7095.ContextSize + difference).ToArray();
+            Assert.Throws<ArgumentException>(() => chip.SaveContext(invalid));
+            Assert.Equal(before, io);
+            Assert.Equal(peripheralTicks, (ulong)typeof(Sh7095).GetField("_peripheralTicks", flags)!.GetValue(chip)!);
+            Assert.Equal(remainder, (int)typeof(Sh7095).GetField("_refreshRemainder", flags)!.GetValue(chip)!);
+            Assert.All(invalid, value => Assert.Equal(0xa5, value));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
     private sealed class ResetVectorBus : ISh2Bus
     {
         public byte Read8(uint address) => 0;
@@ -913,4 +1017,95 @@ public sealed partial class Sh7095Tests
         public byte Read8(uint address) => 0; public ushort Read16(uint address) => 0; public uint Read32(uint address) => 0;
         public void Write8(uint address, byte value) { } public void Write16(uint address, ushort value) { } public void Write32(uint address, uint value) { }
     }
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void NmiEdgesStatusContextAndCpuAcknowledgement(bool native)
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            chip.Cpu.UseCompiledBlocks = native; chip.Cpu.UseFullX64Blocks = native;
+            chip.Cpu.UseMultiInstructionX64Blocks = native;
+            chip.Write32(0xffffffb0, 1);
+            chip.Write16(0xfffffee0, 0xffff);
+            Assert.Equal(0x8101, chip.Read16(0xfffffee0));
+            chip.SetNmiInput(false); Assert.False(chip.Cpu.InterruptReady); // Rising selected.
+            chip.Write16(0xfffffee0, 0); // Selection change creates no physical edge.
+            Assert.False(chip.Cpu.InterruptReady);
+            chip.SetNmiInput(true); Assert.False(chip.Cpu.InterruptReady);
+            chip.SetNmiInput(false); Assert.True(chip.Cpu.InterruptReady);
+            Assert.Equal(0, chip.Read16(0xfffffee0));
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            chip.Reset(); chip.LoadContext(saved);
+            Assert.True(chip.Cpu.InterruptReady); Assert.Equal(0, chip.Read16(0xfffffee0));
+            chip.Cpu.StatusRegister = 0xf0;
+            chip.Execute(8);
+            Assert.False(chip.Cpu.InterruptReady);
+            Assert.Equal(0xf0u, chip.Cpu.StatusRegister & 0xf0u);
+            Assert.Equal(3u, chip.Read32(0xffffffb0)); // CPU acknowledgement does not clear NMIF.
+            chip.SetNmiInput(false); Assert.False(chip.Cpu.InterruptReady);
+            chip.Write16(0xfffffee0, 0x0100); chip.SetNmiInput(true);
+            Assert.True(chip.Cpu.InterruptReady);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(6216, 2)] [InlineData(6217, 2)] [InlineData(6218, 1)] [InlineData(6218, 8)]
+    public void InvalidNmiContextIsRejectedWithoutMutation(int offset, byte value)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+            byte[] invalid = (byte[])before.Clone(); invalid[offset] = value;
+            Assert.False(Sh7095.CanLoadContext(invalid));
+            Assert.Throws<ArgumentException>(() => chip.LoadContext(invalid));
+            byte[] after = new byte[before.Length]; chip.SaveContext(after); Assert.Equal(before, after);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0u, false)] [InlineData(8u, true)] [InlineData(12u, true)]
+    public void RefreshCoalescesOnlyWithoutPhysicalRequestsAndRearmsOnFlagClear(uint refreshMode, bool periodic)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xffffffec, 0xa55a0000 | refreshMode);
+            chip.Write32(0xfffffff8, 0xa55a0003); chip.Write32(0xfffffff0, 0xa55a0008);
+            chip.AdvanceCycles(12);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var next = typeof(Sh7095).GetMethod("NextRefreshEvent", flags)!.CreateDelegate<Func<ulong, ulong>>(chip);
+            Assert.Equal(chip.Ticks + (periodic ? 12UL : int.MaxValue), next(ulong.MaxValue));
+            chip.AdvanceCycles(101);
+            Assert.Equal(1u, chip.Read32(0xfffffff4)); // 113 / 4 modulo 3.
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.Equal(1, System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(state.AsSpan(global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants.RefreshRemainderOffset)));
+            chip.Read32(0xfffffff0); chip.Write32(0xfffffff0, 0xa55a0008);
+            Assert.Equal(chip.Ticks + 7, next(ulong.MaxValue));
+            chip.AdvanceCycles(7); Assert.Equal(0x88u, chip.Read32(0xfffffff0));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void CoalescedRefreshKeepsItsCounterAndPhaseAcrossLargeIntervals()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write8(0xfffffe16, 3); // External FRT clock removes its periodic checkpoints.
+            chip.Write32(0xfffffff8, 0xa55a0003); chip.Write32(0xfffffff0, 0xa55a0008);
+            chip.AdvanceCycles(12);
+            chip.AdvanceCycles(int.MaxValue); chip.AdvanceCycles(int.MaxValue);
+            ulong elapsed = 12UL + 2UL * int.MaxValue;
+            Assert.Equal((uint)(elapsed / 4 % 3), chip.Read32(0xfffffff4));
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.Equal((ushort)(elapsed % 4), System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(state.AsSpan(global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants.RefreshRemainderOffset)));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
 }

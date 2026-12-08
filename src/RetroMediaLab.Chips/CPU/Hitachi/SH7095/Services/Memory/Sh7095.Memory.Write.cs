@@ -7,6 +7,7 @@ public sealed partial class Sh7095
 {
     public void Write8(uint address, byte value)
     {
+        if (address >= C.InternalRegisterStart && IsUbcRegister(address)) return;
         if (address >= C.InternalRegisterStart) { SynchronizePeripherals(); WriteInternalByte((int)(address & 511), value); SchedulePeripheralEvent(); return; }
         uint area = DecodeCompatibleRegion(address);
         if (area == 6)
@@ -42,6 +43,7 @@ public sealed partial class Sh7095
     }
     public void Write16(uint a, ushort v)
     {
+        if (a >= C.InternalRegisterStart && IsUbcRegister16(a)) { SetUbc16((int)(a & 511), v); return; }
         if (a >= 0xffffffe0) return;
         if (a == 0xfffffe82)
         {
@@ -66,6 +68,9 @@ public sealed partial class Sh7095
     }
     public void Write32(uint a, uint v)
     {
+        if (a == 0xffffffb0) { SynchronizePeripherals(); WriteDmaOperation(v); SchedulePeripheralEvent(); return; }
+        // Preserve the existing big-endian longword storage; exception/control semantics are a separate UBC stage.
+        if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) { SetIo32((int)(a & 511), v); return; }
         // WDT protected registers accept word transfers only (manual 12.2.4).
         if (a is 0xfffffe80 or 0xfffffe82) return;
         if (IsBscRegister(a))

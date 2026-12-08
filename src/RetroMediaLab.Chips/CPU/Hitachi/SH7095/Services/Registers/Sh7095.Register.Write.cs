@@ -4,6 +4,7 @@ public sealed partial class Sh7095
 {
     private void WriteInternalByte(int offset, byte value)
     {
+        if (offset is >= 0x1b0 and <= 0x1b3) return;
         if (offset is 0x71 or 0x72) { _io[offset] = (byte)(value & 3); return; }
         if (offset <= 5) { WriteSerialRegister(offset, value); return; }
         // BSC accepts only protected 32-bit writes, handled before byte decomposition.
@@ -19,6 +20,7 @@ public sealed partial class Sh7095
             WriteCompareRegister(offset, value);
             return;
         }
+        if (TryWriteInterruptRegister(offset, value)) return;
         _io[offset] = value;
         if (offset == 0x107) Divide(false);
         if (offset == 0x117) Divide(true);

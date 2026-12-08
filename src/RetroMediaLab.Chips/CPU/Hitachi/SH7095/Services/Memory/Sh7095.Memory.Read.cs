@@ -11,6 +11,7 @@ public sealed partial class Sh7095
         if (address >= C.InternalRegisterStart)
         {
             int offset = (int)(address & 511);
+            if (IsUbcRegister(address)) return ReadUnsupportedUbcByte(offset);
             SynchronizeInternalRead(offset, 1);
             return ReadInternalByte(offset);
         }
@@ -31,6 +32,7 @@ public sealed partial class Sh7095
 
     public ushort Read16(uint a)
     {
+        if (a >= C.InternalRegisterStart && IsUbcRegister16(a)) return ReadUbc16((int)(a & 511));
         if (a is >= 0xffffffe2 and <= 0xfffffffa && (a & 3) == 2)
         { SynchronizePeripherals(); return (ushort)ReadBscRegister(a - 2); }
         uint region = DecodeCompatibleRegion(a);
@@ -52,6 +54,8 @@ public sealed partial class Sh7095
 
     public uint Read32(uint a)
     {
+        if (a == 0xffffffb0) { SynchronizePeripherals(); return ReadDmaOperation(); }
+        if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) return Io32((int)(a & 511));
         if (IsBscRegister(a)) { SynchronizePeripherals(); return ReadBscRegister(a); }
         uint region = DecodeCompatibleRegion(a);
         if (a is >= 0xfffffe00 and <= 0xfffffffc)

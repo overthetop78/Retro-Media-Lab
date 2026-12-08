@@ -28,6 +28,7 @@ public sealed partial class Sh7095
         ResetCodeTracking();
         _fetchMapVersion++;
         ResetRegisters(type);
+        _nmiPending = false; _dmaStatusRead = 0;
         if (watchdog) { _io[0x83] = resetControl; _watchdogResetRead = resetRead; }
         Array.Clear(_valid); Array.Clear(_cache); Array.Clear(_lru); Array.Clear(_tags);
         if (!watchdog) Array.Clear(_dreq);
@@ -43,8 +44,8 @@ public sealed partial class Sh7095
         _watchdogResetGeneration = watchdog ? generation : 0;
         _inDma = false;
         if (watchdog) Cpu.YieldExecution();
-        else Cpu.Reset(type == Sh7095ResetType.Manual, Ticks);
-        SchedulePeripheralEvent(); Cpu.SynchronizeBusClock();
+        else RequestCpuReset(type);
+        SchedulePeripheralEvent(); if (!_executingCpu) Cpu.SynchronizeBusClock();
         if (oldA) TimerOutputAChanged?.Invoke(false);
         if (generation != _signalGeneration) return;
         if (oldB) TimerOutputBChanged?.Invoke(false);

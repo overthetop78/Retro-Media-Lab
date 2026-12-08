@@ -13,7 +13,7 @@ public sealed partial class Sh7095
         while (_nextPeripheralEvent <= Ticks + remaining)
         {
             int step = _nextPeripheralEvent <= Ticks ? 0 : checked((int)(_nextPeripheralEvent - Ticks));
-            Ticks += (uint)step; remaining -= (uint)step;
+            Ticks += (uint)step; _elapsedClocks += (uint)step; remaining -= (uint)step;
             SynchronizePeripherals();
             if (generation != _signalGeneration)
             {
@@ -29,7 +29,7 @@ public sealed partial class Sh7095
                 generation = _signalGeneration;
             }
         }
-        Ticks += remaining;
+        Ticks += remaining; _elapsedClocks += remaining;
         if (remaining != 0 || cycles == 0) _external.AdvanceCycles((int)remaining);
     }
 }

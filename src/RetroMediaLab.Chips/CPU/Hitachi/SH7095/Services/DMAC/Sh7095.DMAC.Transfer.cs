@@ -19,7 +19,7 @@ public sealed partial class Sh7095
             int sm = (int)(control >> 12 & 3), dm = (int)(control >> 14 & 3);
             uint sourceStep = unchecked((uint)(sm == 1 ? size : sm == 2 ? -size : 0));
             uint destinationStep = unchecked((uint)(dm == 1 ? size : dm == 2 ? -size : 0));
-            if (((source | destination) & (uint)(size - 1)) != 0) { _io[0x1b3] |= 4; return false; }
+            if (((source | destination) & (uint)(size - 1)) != 0) { _io[0x1b3] |= 4; _dmaStatusRead &= unchecked((byte)~4); return false; }
             uint generation = _signalGeneration;
             uint physicalSource = source & C.PhysicalAddressMask;
             uint physicalDestination = destination & C.PhysicalAddressMask;

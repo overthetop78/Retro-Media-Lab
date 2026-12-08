@@ -13,4 +13,9 @@ public sealed partial class Sh7095
         if (_dreq[channel] == asserted) return;
         SynchronizePeripherals(); _dreq[channel] = asserted; SchedulePeripheralEvent();
     }
+    private bool RequestedDma(int channel) => (_io[0x71 + channel] & 3) switch
+    {
+        0 => _dreq[channel], 1 => SerialReceiveDmaRequest, 2 => SerialTransmitDmaRequest, _ => false
+    };
+
 }

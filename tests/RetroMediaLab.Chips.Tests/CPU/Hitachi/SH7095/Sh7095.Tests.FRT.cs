@@ -379,19 +379,108 @@ public sealed partial class Sh7095Tests
         finally { chip.WatchdogOverflowChanged = null; chip.Cpu.ClearCodeCache(); }
     }
 
+
+    [Fact]
+    public void ManualWatchdogResetStopsRefreshCountingAndRestoresItsPreservedPhase()
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            chip.Write32(0xffffffec, 0xa55a0008);
+            chip.Write32(0xfffffff8, 0xa55a0003); chip.Write32(0xfffffff4, 0xa55a0001);
+            chip.Write32(0xfffffff0, 0xa55a0010); chip.AdvanceCycles(3);
+            chip.Write16(0xfffffe82, 0x5a60); chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            chip.AdvanceCycles(2); Assert.True(chip.WatchdogInternalResetActive);
+            chip.Execute(256);
+            Assert.Equal(1u, chip.Read32(0xfffffff4));
+            Assert.Equal(0u, chip.Read32(0xfffffff0) & 0x80); Assert.False(chip.RefreshPending);
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.Equal(5, state[6204]);
+            chip.Execute(256); Assert.False(chip.WatchdogInternalResetActive);
+            Assert.Equal(1u, chip.Read32(0xfffffff4));
+            chip.Execute(10); Assert.Equal(1u, chip.Read32(0xfffffff4));
+            chip.Execute(1); Assert.Equal(2u, chip.Read32(0xfffffff4));
+            byte[] expected = new byte[state.Length]; chip.SaveContext(expected);
+            chip.LoadContext(state); chip.Execute(267);
+            byte[] actual = new byte[state.Length]; chip.SaveContext(actual); Assert.Equal(expected, actual);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Theory]
+    [InlineData(0, false, false)] [InlineData(1, false, false)] [InlineData(2, false, false)]
+    [InlineData(0, true, false)] [InlineData(1, true, false)] [InlineData(2, true, false)]
+    [InlineData(0, false, true)] [InlineData(1, false, true)] [InlineData(2, false, true)]
+    [InlineData(0, true, true)] [InlineData(1, true, true)] [InlineData(2, true, true)]
+    public void ExecuteStopsOnExternalResetOrRestoreWithoutChangingTheNewState(int change, bool native, bool idle)
+    {
+        var bus = new WatchdogExecutionBus();
+        var chip = new Sh7095(bus); var reference = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            reference.AdvanceCycles(7); reference.Cpu.Reset(false, reference.Ticks); reference.Cpu.R[3] = 0x1234;
+            byte[] expected = new byte[Sh7095.ContextSize]; reference.SaveContext(expected);
+            chip.Cpu.UseCompiledBlocks = native; chip.Cpu.UseFullX64Blocks = native; chip.Cpu.UseMultiInstructionX64Blocks = native;
+            chip.AdvanceCycles(17); chip.Cpu.Reset(false, chip.Ticks); chip.Cpu.R[1] = 0xabcd;
+            if (idle)
+            {
+                chip.Write16(0xfffffe82, 0x5a60); chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+                chip.AdvanceCycles(2);
+            }
+            bool changed = false;
+            bus.ClockAction = () =>
+            {
+                bus.ClockAction = null; changed = true;
+                if (change == 2) { chip.LoadContext(expected); return; }
+                byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+                reference.LoadContext(before); reference.Reset(change == 1); reference.SaveContext(expected);
+                chip.Reset(change == 1);
+            };
+            int executed = chip.Execute(idle ? 512 : 20);
+            Assert.True(changed); Assert.Equal(idle ? 128 : 20, executed);
+            byte[] actual = new byte[expected.Length]; chip.SaveContext(actual); Assert.Equal(expected, actual);
+        }
+        finally { bus.ClockAction = null; try { chip.Cpu.ClearCodeCache(); } finally { reference.Cpu.ClearCodeCache(); } }
+    }
+
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void RestoreDuringCpuReadDoesNotCommitTheOldReadModifyWrite(bool native)
+    {
+        var bus = new WatchdogExecutionBus { Opcode = 0x411b }; // TAS.B @R1.
+        var chip = new Sh7095(bus); var reference = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            byte[] expected = new byte[Sh7095.ContextSize]; reference.SaveContext(expected);
+            chip.Cpu.UseCompiledBlocks = native; chip.Cpu.UseFullX64Blocks = native; chip.Cpu.UseMultiInstructionX64Blocks = native;
+            chip.Cpu.R[1] = 0x400;
+            bool restored = false;
+            bus.DataReadAction = () => { bus.DataReadAction = null; restored = true; chip.LoadContext(expected); };
+            Assert.InRange(chip.Execute(20), 1, 20);
+            Assert.True(restored); Assert.Equal(0, bus.DataWrites);
+            byte[] actual = new byte[expected.Length]; chip.SaveContext(actual); Assert.Equal(expected, actual);
+        }
+        finally { bus.DataReadAction = null; try { chip.Cpu.ClearCodeCache(); } finally { reference.Cpu.ClearCodeCache(); } }
+    }
+
     private sealed class WatchdogExecutionBus : ISh2Bus
     {
-        public int Fetches, AdvanceCalls;
-        public void AdvanceCycles(int cycles) => AdvanceCalls++;
+        public int Fetches, AdvanceCalls, DataWrites;
+        public Action? DataReadAction;
+        public ushort Opcode = 0x7001;
+        public Action? ClockAction;
+        public void AdvanceCycles(int cycles) { AdvanceCalls++; ClockAction?.Invoke(); }
         public List<uint> VectorReads = [];
-        public byte Read8(uint address) => 0;
-        public ushort Read16(uint address) { Fetches++; return 0x7001; } // ADD #1,R0: visible only when the CPU runs.
+        public byte Read8(uint address) { if (address == 0x400) { DataReadAction?.Invoke(); return 0x12; } return 0; }
+        public ushort Read16(uint address) { Fetches++; return Opcode; } // ADD #1,R0: visible only when the CPU runs.
         public uint Read32(uint address)
         {
             if (address < 16) VectorReads.Add(address);
             return address switch { 0 => 0x100, 4 => 0x2000, 8 => 0x300, 12 => 0x4000, _ => 0 };
         }
-        public void Write8(uint address, byte value) { }
+        public void Write8(uint address, byte value) => DataWrites++;
         public void Write16(uint address, ushort value) { }
         public void Write32(uint address, uint value) { }
     }

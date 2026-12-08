@@ -6,7 +6,7 @@ public sealed partial class Sh7095
 {
     private void UpdateInterrupt()
     {
-        int level = _externalLevel, vector = _externalVector;
+        int level = _nmiPending ? 16 : _externalLevel, vector = _nmiPending ? 11 : _externalVector;
         void Consider(int candidate, int irqVector) { if (candidate > level) { level = candidate; vector = irqVector & C.InterruptVectorMask; } }
         // VCRC high = capture, VCRC low = compare A/B, VCRD high = overflow.
         // 0x65 is the SCI transmit-end vector, not an FRT vector.
