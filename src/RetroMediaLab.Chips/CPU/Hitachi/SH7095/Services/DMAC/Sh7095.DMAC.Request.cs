@@ -22,7 +22,7 @@ public sealed partial class Sh7095
     }
     private bool RequestedDma(int channel) => (_io[0x71 + channel] & 3) switch
     {
-        0 => (Io32(0x18c + channel * 16) & 0x40) == 0 ? _dreq[channel]
+        0 => (_io[0x18f + (channel << 4)] & 0x40) == 0 ? _dreq[channel]
             : ((_dreqEdgePending | _dreqEdgeBurst) & (1 << channel)) != 0,
         1 => SerialReceiveDmaRequest, 2 => SerialTransmitDmaRequest, _ => false
     };

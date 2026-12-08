@@ -75,6 +75,7 @@ public sealed partial class Sh7095
         uint region = DecodeCompatibleRegion(a);
         if (a is >= 0xfffffe00 and <= 0xfffffffc)
         {
+            if (IsDivisionRegister(a)) return ReadDivisionRegister(a);
             int offset = (int)(a & 511); SynchronizeInternalRead(offset, 4);
             return (uint)(ReadInternalByte(offset) << 24 | ReadInternalByte(offset + 1) << 16 | ReadInternalByte(offset + 2) << 8 | ReadInternalByte(offset + 3));
         }

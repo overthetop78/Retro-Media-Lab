@@ -185,19 +185,24 @@ public sealed class Mega32XChipTests
     {
         var memory = new Sh2Tests.MemoryBus(); memory.Program(9);
         var soc = new Sh7095(memory);
-        soc.Write32(0xffffff00, 3); soc.Write32(0xffffff04, unchecked((uint)-10));
-        Assert.Equal(unchecked((uint)-3), soc.Read32(0xffffff04)); Assert.Equal(uint.MaxValue, soc.Read32(0xffffff10));
-        soc.Write16(0xfffffe14, 3); soc.Write8(0xfffffe10, 8); soc.AdvanceCycles(24);
-        Assert.Equal(8, soc.Read8(0xfffffe11) & 8);
-        memory.Write32(0x300, 0x12345678); soc.Write8(0xfffffe92, 1);
-        Assert.Equal(0x12345678u, soc.Read32(0x300)); memory.Write32(0x300, 0xaabbccdd);
-        Assert.Equal(0x12345678u, soc.Read32(0x300)); Assert.Equal(0xaabbccddu, soc.Read32(0x20000300));
-        soc.Write8(0xfffffe92, 0x11); Assert.Equal(0xaabbccddu, soc.Read32(0x300));
-        soc.Write32(0xffffff80, 0x300); soc.Write32(0xffffff84, 0x400); soc.Write32(0xffffff88, 2);
-        soc.Write32(0xffffff8c, 0x5605); soc.Write32(0xffffffb0, 1); soc.AdvanceCycles(4);
-        Assert.Equal(0xaabbccddu, memory.Read32(0x400)); Assert.Equal(0u, soc.Read32(0xffffff88)); Assert.Equal(2u, soc.Read32(0xffffff8c) & 2);
-        byte[] saved = new byte[Sh7095.ContextSize]; soc.SaveContext(saved); soc.Write8(0xfffffe92, 0); soc.LoadContext(saved);
-        byte[] replay = new byte[saved.Length]; soc.SaveContext(replay); Assert.Equal(saved, replay);
+        try
+        {
+            soc.Write32(0xffffff00, 3); soc.Write32(0xffffff04, unchecked((uint)-10));
+            Assert.Equal(unchecked((uint)-3), soc.Read32(0xffffff04)); Assert.Equal(uint.MaxValue, soc.Read32(0xffffff10));
+            soc.Write16(0xfffffe12, 0); // Start this independent timer scenario after the newly modeled DIVU wait.
+            soc.Write16(0xfffffe14, 3); soc.Write8(0xfffffe10, 8); soc.AdvanceCycles(24);
+            Assert.Equal(8, soc.Read8(0xfffffe11) & 8);
+            memory.Write32(0x300, 0x12345678); soc.Write8(0xfffffe92, 1);
+            Assert.Equal(0x12345678u, soc.Read32(0x300)); memory.Write32(0x300, 0xaabbccdd);
+            Assert.Equal(0x12345678u, soc.Read32(0x300)); Assert.Equal(0xaabbccddu, soc.Read32(0x20000300));
+            soc.Write8(0xfffffe92, 0x11); Assert.Equal(0xaabbccddu, soc.Read32(0x300));
+            soc.Write32(0xffffff80, 0x300); soc.Write32(0xffffff84, 0x400); soc.Write32(0xffffff88, 2);
+            soc.Write32(0xffffff8c, 0x5605); soc.Write32(0xffffffb0, 1); soc.AdvanceCycles(4);
+            Assert.Equal(0xaabbccddu, memory.Read32(0x400)); Assert.Equal(0u, soc.Read32(0xffffff88)); Assert.Equal(2u, soc.Read32(0xffffff8c) & 2);
+            byte[] saved = new byte[Sh7095.ContextSize]; soc.SaveContext(saved); soc.Write8(0xfffffe92, 0); soc.LoadContext(saved);
+            byte[] replay = new byte[saved.Length]; soc.SaveContext(replay); Assert.Equal(saved, replay);
+        }
+        finally { soc.Cpu.ClearCodeCache(); }
     }
 
     [Fact]
@@ -440,12 +445,12 @@ public sealed class Mega32XChipTests
 
 
     [Theory]
-    [InlineData(false, -1, 0xffffffffu, 0x80000000u, 0x7fffffffu)]
-    [InlineData(true, -1, 0xffffffffu, 0x80000000u, 0x7fffffffu)]
-    [InlineData(true, -1, 0u, 0x80000001u, 0x80000000u)]
-    [InlineData(true, 0, 0xffffffffu, 0u, 0x80000000u)]
-    [InlineData(true, 0, 0u, 1u, 0x7fffffffu)]
-    public void SoCDivisionOverflowSaturatesAccordingToTheQuotientSign(bool wide, int divisor, uint high, uint low, uint expected)
+    [InlineData(false, -1, 0xffffffffu, 0x80000000u, 0x80000000u, 0u)]
+    [InlineData(true, -1, 0xffffffffu, 0x80000000u, 0x80000000u, 0u)]
+    [InlineData(true, -1, 0u, 0x80000001u, 0x80000000u, 1u)]
+    [InlineData(true, 0, 0xffffffffu, 0u, 0x80000000u, 1u)]
+    [InlineData(true, 0, 0u, 1u, 0x7fffffffu, 1u)]
+    public void SoCDivisionMatchesHardwareAndReferenceExceptionalResults(bool wide, int divisor, uint high, uint low, uint expected, uint overflow)
     {
         var chip = new Sh7095(new Sh2Tests.MemoryBus());
         try
@@ -454,7 +459,7 @@ public sealed class Mega32XChipTests
             if (wide) { chip.Write32(0xffffff10, high); chip.Write32(0xffffff14, low); }
             else chip.Write32(0xffffff04, low);
             Assert.Equal(expected, chip.Read32(0xffffff14));
-            Assert.Equal(1u, chip.Read32(0xffffff08) & 1);
+            Assert.Equal(overflow, chip.Read32(0xffffff08) & 1);
         }
         finally { chip.Cpu.ClearCodeCache(); }
     }

@@ -19,24 +19,24 @@ public sealed partial class Sh7095
         public byte Read8(uint address)
         {
             byte value = owner.Read8(address);
-            owner.ObserveUbcCycle(address, value, 1, false);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            if (owner.UbcEnabled) owner.ObserveUbcCycle(address, value, 1, false);
             return value;
         }
 
         public ushort Read16(uint address)
         {
             ushort value = owner.Read16(address);
-            owner.ObserveUbcCycle(address, value, 2, false);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            if (owner.UbcEnabled) owner.ObserveUbcCycle(address, value, 2, false);
             return value;
         }
 
         public uint Read32(uint address)
         {
             uint value = owner.Read32(address);
-            owner.ObserveUbcCycle(address, value, 4, false);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            if (owner.UbcEnabled) owner.ObserveUbcCycle(address, value, 4, false);
             return value;
         }
 
@@ -57,22 +57,22 @@ public sealed partial class Sh7095
         public void Write8(uint address, byte value)
         {
             owner.Write8(address, value);
-            owner.ObserveUbcCycle(address, value, 1, true);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            if (owner.UbcEnabled) owner.ObserveUbcCycle(address, value, 1, true);
         }
 
         public void Write16(uint address, ushort value)
         {
             owner.Write16(address, value);
-            owner.ObserveUbcCycle(address, value, 2, true);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            if (owner.UbcEnabled) owner.ObserveUbcCycle(address, value, 2, true);
         }
 
         public void Write32(uint address, uint value)
         {
             owner.Write32(address, value);
-            owner.ObserveUbcCycle(address, value, 4, true);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            if (owner.UbcEnabled) owner.ObserveUbcCycle(address, value, 4, true);
         }
 
     }

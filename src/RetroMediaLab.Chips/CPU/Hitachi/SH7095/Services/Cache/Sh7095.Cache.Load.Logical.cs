@@ -9,41 +9,52 @@ public sealed partial class Sh7095
         uint generation = _signalGeneration;
         Cpu.SynchronizeBusClock();
         if (generation != _signalGeneration) AbortCacheFill();
-        Span<uint> delays = stackalloc uint[4];
-        Span<uint> words = stackalloc uint[4];
-        ulong clocks = 0;
-        bool coalesce = true;
-        for (int i = 0; i < 4; i++)
-        {
-            uint address = start + (uint)((first + i * 4) & 15);
-            int waits = _external.WaitStates(address, false);
-            if (waits < 0) throw new InvalidOperationException("A cache-fill wait duration cannot be negative.");
-            delays[i] = 1u + (uint)waits; clocks += delays[i];
-            coalesce &= !_external.IsTimedAccess(address);
-        }
-        coalesce &= clocks <= int.MaxValue && _nextPeripheralEvent > Ticks + clocks
+        uint a0 = start + (uint)first, a1 = start + (uint)((first + 4) & 15);
+        uint a2 = start + (uint)((first + 8) & 15), a3 = start + (uint)((first + 12) & 15);
+        int w0 = _external.WaitStates(a0, false), w1 = _external.WaitStates(a1, false);
+        int w2 = _external.WaitStates(a2, false), w3 = _external.WaitStates(a3, false);
+        if (generation != _signalGeneration) AbortCacheFill();
+        if ((w0 | w1 | w2 | w3) < 0) throw new InvalidOperationException("Negative cache-fill wait duration.");
+        ulong clocks = 4UL + (uint)w0 + (uint)w1 + (uint)w2 + (uint)w3;
+        bool coalesce = !_external.IsTimedAccess(a0) && !_external.IsTimedAccess(a1)
+            && !_external.IsTimedAccess(a2) && !_external.IsTimedAccess(a3)
+            && clocks <= int.MaxValue && _nextPeripheralEvent > Ticks + clocks
             && _external.NextEventCycle > Ticks + clocks && _external.CyclesUntilEvent > (long)clocks;
-        for (int i = 0; i < 4; i++)
-        {
-            if (!coalesce)
-            {
-                uint delay = delays[i];
-                while (delay != 0)
-                {
-                    int part = (int)Math.Min(delay, int.MaxValue); Cpu.Idle(part); delay -= (uint)part;
-                    if (generation != _signalGeneration) AbortCacheFill();
-                }
-            }
-            words[i] = _external.Fetch32(start + (uint)((first + i * 4) & 15));
-            if (generation != _signalGeneration) AbortCacheFill();
-        }
+        if (generation != _signalGeneration) AbortCacheFill();
+        uint d0, d1, d2, d3;
         if (coalesce)
         {
-            Cpu.Idle((int)clocks);
+            d0 = _external.Fetch32(a0); if (generation != _signalGeneration) AbortCacheFill();
+            d1 = _external.Fetch32(a1); if (generation != _signalGeneration) AbortCacheFill();
+            d2 = _external.Fetch32(a2); if (generation != _signalGeneration) AbortCacheFill();
+            d3 = _external.Fetch32(a3); if (generation != _signalGeneration) AbortCacheFill();
+            Cpu.Idle((int)clocks); if (generation != _signalGeneration) AbortCacheFill();
+        }
+        else
+        {
+            d0 = ReadLogicalCacheWord(a0, w0, generation);
+            d1 = ReadLogicalCacheWord(a1, w1, generation);
+            d2 = ReadLogicalCacheWord(a2, w2, generation);
+            d3 = ReadLogicalCacheWord(a3, w3, generation);
+        }
+        int offset = line << 4;
+        BinaryPrimitives.WriteUInt32BigEndian(_cache.AsSpan(offset + first, 4), d0);
+        BinaryPrimitives.WriteUInt32BigEndian(_cache.AsSpan(offset + ((first + 4) & 15), 4), d1);
+        BinaryPrimitives.WriteUInt32BigEndian(_cache.AsSpan(offset + ((first + 8) & 15), 4), d2);
+        BinaryPrimitives.WriteUInt32BigEndian(_cache.AsSpan(offset + ((first + 12) & 15), 4), d3);
+    }
+
+    private uint ReadLogicalCacheWord(uint address, int waits, uint generation)
+    {
+        uint delay = 1u + (uint)waits;
+        while (delay != 0)
+        {
+            int part = (int)Math.Min(delay, int.MaxValue); Cpu.Idle(part); delay -= (uint)part;
             if (generation != _signalGeneration) AbortCacheFill();
         }
-        for (int i = 0; i < 4; i++)
-            BinaryPrimitives.WriteUInt32BigEndian(_cache.AsSpan(line * 16 + ((first + i * 4) & 15), 4), words[i]);
+        uint value = _external.Fetch32(address);
+        if (generation != _signalGeneration) AbortCacheFill();
+        return value;
     }
 
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]

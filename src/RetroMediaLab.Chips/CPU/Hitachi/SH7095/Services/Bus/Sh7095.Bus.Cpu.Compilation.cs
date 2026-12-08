@@ -32,11 +32,18 @@ public sealed partial class Sh7095
             uint region = DecodeCompatibleRegion(address);
             if ((region) == 6) return owner.CacheCodeEpoch;
             if (region >= 2) return 0;
-            if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return owner._external.CodeEpoch(address & C.PhysicalAddressMask);
+            if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return ExternalCodeEpoch(address & C.PhysicalAddressMask);
             if (address < 0x20000000 && (owner._io[0x92] & 1) != 0)
                 // ID may mix resident cache code and uncached mapped instructions in one block.
                 return (owner._io[0x92] & 2) != 0 ? 0 : owner.CacheCodeEpoch;
-            return owner._external.CodeEpoch(address & C.PhysicalAddressMask);
+            return ExternalCodeEpoch(address & C.PhysicalAddressMask);
+        }
+
+        private ulong ExternalCodeEpoch(uint physical)
+        {
+            ulong epoch = owner._external.CodeEpoch(physical);
+            if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            return epoch;
         }
 
         public void MarkCode(uint start, int length)

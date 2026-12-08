@@ -36,6 +36,7 @@ public sealed partial class Sh7095
                 _io[0x1b3] |= 4; _dmaStatusRead &= unchecked((byte)~4);
                 return false;
             }
+            if (!single && ForbiddenDmaChannel(channel)) continue;
             transaction = new()
             {
                 Phase = Sh7095DmaPhase.AwaitingBus, Channel = (byte)channel,

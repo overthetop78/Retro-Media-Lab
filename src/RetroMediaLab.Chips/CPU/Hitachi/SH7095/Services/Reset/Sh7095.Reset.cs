@@ -45,7 +45,9 @@ public sealed partial class Sh7095
         ResetCodeTracking();
         _fetchMapVersion++;
         _powerState = Sh7095PowerState.Running; _standbyWakeDeadline = _standbyNmiEligibleAt = 0;
+        _divisionCompletesAt = 0; _divisionQuotient = _divisionRemainder = 0; _divisionOverflow = false;
         ResetRegisters(type);
+        RefreshUbcEnabled();
         if (type == Sh7095ResetType.PowerOn) { _ubcSequenceMatched = _ubcPending = false; _ubcAfterInstruction = 0; }
         _externalIrlInputs = _resolvedExternalInterrupt = false;
         _nmiPending = false; _dmaStatusRead = _dmaTransferEndRead = _dreqEdgePending = _dreqEdgeBurst = 0; _dmaTransaction = default; _dmaAccess = Sh7095DmaAccess.Internal; _dmaBurstOwned = _dmaCycleStealPriority = false;

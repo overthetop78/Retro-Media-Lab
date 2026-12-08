@@ -49,7 +49,10 @@ public sealed partial class Sh7095
     {
         byte control = _io[C.RefreshControlRegister];
         if ((control & C.RefreshClockMask) == 0) return next;
-        if ((control & C.RefreshCompareFlag) != 0 && (_io[0x1ef] & 8) == 0 && !_refreshPending)
+        bool compareLatched = (control & C.RefreshCompareFlag) != 0;
+        bool noPhysicalEffect = _physicalBus is null
+            ? _refreshPending || !AutomaticRefreshEnabled : !_refreshPending && !AutomaticRefreshEnabled;
+        if (compareLatched && noPhysicalEffect)
         {
             // No new flag or physical refresh can be produced. Keep elapsed arithmetic bounded;
             // RTCNT and the divider phase are materialized by the next synchronization.

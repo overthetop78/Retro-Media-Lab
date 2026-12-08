@@ -34,6 +34,7 @@ public sealed partial class Sh7095
         }
         if (offset is C.UbBbrA or C.UbBbrB) value &= 0xff;
         SetUbc16Raw(offset, value);
+        if (offset is C.UbBbrA or C.UbBbrB or C.UbBrcr) RefreshUbcEnabled();
         if (old != value)
         {
             _ubcSequenceMatched = false;

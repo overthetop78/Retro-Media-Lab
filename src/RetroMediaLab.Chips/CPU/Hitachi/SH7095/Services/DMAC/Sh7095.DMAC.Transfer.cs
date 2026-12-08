@@ -24,7 +24,7 @@ public sealed partial class Sh7095
         if (_dmaAccess != Sh7095DmaAccess.Physical)
         {
             uint generation = _signalGeneration;
-            ulong deadline = _dmaAccess == Sh7095DmaAccess.Internal ? Ticks + 1 : LogicalDmaDeadline(false);
+            ulong deadline = _dmaAccess == Sh7095DmaAccess.Internal ? InternalDmaDeadline(false) : LogicalDmaDeadline(false);
             if (generation != _signalGeneration) return;
             t.NextEvent = deadline; if (!_batchingDma) SchedulePeripheralEvent(); return;
         }
@@ -62,7 +62,7 @@ public sealed partial class Sh7095
         if (_dmaAccess != Sh7095DmaAccess.Physical)
         {
             uint generation = _signalGeneration;
-            ulong deadline = _dmaAccess == Sh7095DmaAccess.Internal ? Ticks + 1 : LogicalDmaDeadline(true);
+            ulong deadline = _dmaAccess == Sh7095DmaAccess.Internal ? InternalDmaDeadline(true) : LogicalDmaDeadline(true);
             if (generation != _signalGeneration) return;
             t.NextEvent = deadline; if (!_batchingDma) SchedulePeripheralEvent(); return;
         }

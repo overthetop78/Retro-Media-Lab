@@ -21,6 +21,7 @@ public sealed partial class Sh7095
         next = NextWatchdogEvent(next);
         next = NextRefreshEvent(next);
         next = NextSerialEvent(next);
+        next = NextDivisionEvent(next);
         next = NextPhysicalBusEvent(next);
         _nextNonDmaEvent = next;
         next = NextDmaEvent(next);

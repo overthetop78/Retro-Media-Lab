@@ -6,12 +6,16 @@ public sealed partial class Sh7095
 {
     private bool _ubcSequenceMatched, _ubcPending;
     private byte _ubcAfterInstruction;
-    private bool UbcEnabled => (ReadUbc16(C.UbBbrA) & 0xc0) != 0 || (ReadUbc16(C.UbBbrB) & 0xc0) != 0;
+    private bool _ubcEnabled;
+    private bool UbcEnabled => _ubcEnabled;
+    private void RefreshUbcEnabled() => _ubcEnabled = (ReadUbc16(C.UbBbrA) & 0xc0) != 0
+        || (ReadUbc16(C.UbBrcr) & C.UbcUmd) != 0 && (ReadUbc16(C.UbBbrB) & 0xc0) != 0;
 
     private void ObserveUbcCycle(uint address, uint data, int size, bool write,
         bool peripheral = false, bool instruction = false, bool external = false)
     {
         if (!UbcEnabled) return;
+        bool wasPending = _ubcPending;
         ushort control = ReadUbc16(C.UbBrcr);
         bool nativeMode = (control & C.UbcUmd) != 0;
         if (external && (!nativeMode || (control & C.UbcEbbe) == 0)) return;
@@ -44,7 +48,7 @@ public sealed partial class Sh7095
                 _ubcAfterInstruction |= (byte)(1 << channel);
             else _ubcPending = true;
         }
-        UpdateInterrupt();
+        if (_ubcPending != wasPending) UpdateInterrupt();
     }
 
     /// <summary>Report an actual external-master cycle, never a speculative CPU fetch.</summary>

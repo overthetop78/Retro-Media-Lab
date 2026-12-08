@@ -45,7 +45,19 @@ public sealed partial class Sh7095
     public void Write16(uint a, ushort v)
     {
         if (_physicalBus is not null && a is >= 0xffff8000 and < 0xffffc000 && (a & 1) == 0) { WriteSdramMode(a); return; }
-        if (a >= C.InternalRegisterStart && IsUbcRegister16(a)) { SetUbc16((int)(a & 511), v); return; }
+        if (a >= C.InternalRegisterStart)
+        {
+            if (a is 0xffffff08 or 0xffffff0a or 0xffffff0c or 0xffffff0e)
+            {
+                if (!WaitForDivision()) return;
+                uint aligned = a & ~3u;
+                uint old = Io32((int)(aligned & 511));
+                WriteDivisionRegister(aligned, (a & 2) == 0 ? (uint)v << 16 | (old & 0xffff) : old & 0xffff0000 | v);
+                return;
+            }
+            if (a is >= 0xffffff00 and < 0xffffff20) return;
+            if (IsUbcRegister16(a)) { SetUbc16((int)(a & 511), v); return; }
+        }
         if (a >= 0xffffffe0) return;
         if (a == 0xfffffe82)
         {
@@ -66,14 +78,25 @@ public sealed partial class Sh7095
             else { UpdateCached(p, (byte)(v >> 8)); UpdateCached(p + 1, (byte)v); }
             if (_physicalBus is not null && IsPhysicalAddress(a)) WritePhysicalBus(a, 2, v); else _external.Write16(p, v); return;
         }
+        if ((a >> 29) == 6 && (a & 1) == 0) { WriteDataArray16(a, v); return; }
         Write8(a, (byte)(v >> 8)); Write8(a + 1, (byte)v);
     }
     public void Write32(uint a, uint v)
     {
         if (a >= 0xffffff80 && IsDmaChannelRegister(a)) { SynchronizePeripherals(); WriteDmaChannelRegister(a, v); SchedulePeripheralEvent(); return; }
+        if (a is 0xffffffa0 or 0xffffffa8)
+        {
+            int offset = (int)(a & 511); uint next = v & 0x7f;
+            if (Io32(offset) != next) { SetIo32(offset, next); UpdateInterrupt(); }
+            return;
+        }
         if (a == 0xffffffb0) { SynchronizePeripherals(); WriteDmaOperation(v); SchedulePeripheralEvent(); return; }
         // Preserve the existing big-endian longword storage; exception/control semantics are a separate UBC stage.
-        if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) { WriteUbc32((int)(a & 511), v); return; }
+        if (a >= C.InternalRegisterStart)
+        {
+            if (IsDivisionRegister(a)) { WriteDivisionRegister(a, v); return; }
+            if (IsUbcRegister32(a)) { WriteUbc32((int)(a & 511), v); return; }
+        }
         // WDT protected registers accept word transfers only (manual 12.2.4).
         if (a is 0xfffffe80 or 0xfffffe82) return;
         if (IsBscRegister(a))
@@ -81,6 +104,7 @@ public sealed partial class Sh7095
             SynchronizePeripherals(); WriteBscRegister(a, v); SchedulePeripheralEvent(); return;
         }
         uint region = DecodeCompatibleRegion(a);
+        if (region == 6 && (a & 3) == 0) { WriteDataArray32(a, v); return; }
         if ((region) == 3) { WriteAddressArray(a, v); return; }
         if (region < 2)
         {

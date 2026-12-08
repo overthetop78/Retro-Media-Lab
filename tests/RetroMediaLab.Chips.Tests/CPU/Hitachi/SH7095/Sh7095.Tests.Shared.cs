@@ -8,6 +8,120 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 public sealed partial class Sh7095Tests
 {
     [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void DmaAccessToBusyDivisionWaitsWithoutRecursiveCpuAdvance(bool write)
+    {
+        var bus = new InterruptVectorBus(); var chip = new Sh7095(bus);
+        try
+        {
+            chip.Write32(0xffffff00, 3); chip.Write32(0xffffff04, 100);
+            chip.Write32(0xffffff80, write ? 0x300u : 0xffffff04u);
+            chip.Write32(0xffffff84, write ? 0xffffff00u : 0x300u);
+            chip.Write32(0xffffff88, 1); chip.Write32(0xffffff8c, 0xa01); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(38); Assert.Equal(1u, chip.Read32(0xffffff88));
+            chip.AdvanceCycles(2); Assert.Equal(0u, chip.Read32(0xffffff88));
+            Assert.Equal(33u, chip.Read32(0xffffff04));
+            if (write) Assert.Equal(0x300u, chip.Read32(0xffffff00));
+            else Assert.Equal(33u, bus.Writes[0x300]);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void DivisionDeadlineWaitAndPendingContextAreExact(bool wide)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xffffff00, 3);
+            if (wide) chip.Write32(0xffffff10, 0);
+            chip.Write32(wide ? 0xffffff14u : 0xffffff04u, 100);
+            ulong start = chip.Ticks;
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.True(Sh7095.CanLoadContext(state));
+            chip.AdvanceCycles(38); chip.SaveContext(state);
+            Assert.Equal(100u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(state.AsSpan(140 + (wide ? 0x114 : 0x104))));
+            Assert.Equal(33u, chip.Read32(0xffffff04)); Assert.Equal(start + 39, chip.Ticks);
+            Assert.Equal(1u, chip.Read32(0xffffff10));
+            chip.LoadContext(state); Assert.Equal(33u, chip.Read32(0xffffff14)); Assert.Equal(start + 39, chip.Ticks);
+            chip.Reset(); Assert.Equal(0u, chip.Read32(0xffffff04));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, 0x7fffffffu, 0x00000000u)]
+    [InlineData(true, 7u, 0u)]
+    public void DivisionByZeroPublishesAfterSixCyclesWithDocumentedPartialResult(bool enabled, uint expected, uint high)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xffffff08, enabled ? 2u : 0u);
+            chip.Write32(0xffffff10, 0); chip.Write32(0xffffff14, 0);
+            ulong start = chip.Ticks;
+            chip.AdvanceCycles(5);
+            byte[] data = new byte[Sh7095.ContextSize]; chip.SaveContext(data);
+            Assert.Equal(enabled ? 2 : 0, data[140 + 0x10b]);
+            Assert.Equal(expected, chip.Read32(0xffffff14)); Assert.Equal(start + 6, chip.Ticks);
+            Assert.Equal(high, chip.Read32(0xffffff10)); Assert.Equal(1u, chip.Read32(0xffffff08) & 1);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0xffffff40u)] [InlineData(0xffffff80u)] [InlineData(0xffffffe0u)]
+    public void ForbiddenInternalDmaNeverBecomesAnExternalAccess(uint address)
+    {
+        var bus = new DmaBus(); var chip = new Sh7095(bus);
+        try
+        {
+            chip.Write32(0xffffff80, address); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, 1); chip.Write32(0xffffff8c, 0x5a01); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(1000);
+            Assert.Equal(0, bus.DmaReads); Assert.Equal(0, bus.Writes);
+            Assert.Equal(1u, chip.Read32(0xffffff88)); Assert.Equal(0u, chip.Read32(0xffffffb0) & 4);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void DmaNarrowWritesCannotBypassProtectionAndVectorsRemainWritableAsLongwords()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            foreach (uint address in new uint[] { 0xffffff80, 0xffffff84, 0xffffff88, 0xffffff8c, 0xffffffa0, 0xffffffa8, 0xffffffb0 })
+            {
+                chip.Write8(address + 3, 0xff); chip.Write16(address + 2, 0xffff);
+                Assert.Equal(0u, chip.Read32(address));
+            }
+            chip.Write32(0xffffffa0, 0xff); chip.Write32(0xffffffa8, 0xffffff65);
+            Assert.Equal(0x7fu, chip.Read32(0xffffffa0)); Assert.Equal(0x65u, chip.Read32(0xffffffa8));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void UbcEnableIsDerivedFromModeAndRestoredRegisters()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            var bus = new Sh7095.CpuBus(chip);
+            var observer = (global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.ISh2InstructionObserver)bus;
+            chip.Write16(0xffffff68, 0x56); Assert.False(observer.InstructionObservationEnabled);
+            chip.Write16(0xffffff78, 0x1000); Assert.True(observer.InstructionObservationEnabled);
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            chip.Reset(); Assert.False(observer.InstructionObservationEnabled);
+            chip.LoadContext(state); Assert.True(observer.InstructionObservationEnabled);
+            chip.Write16(0xffffff78, 0); Assert.False(observer.InstructionObservationEnabled);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
     [InlineData(false, false)] [InlineData(true, false)]
     [InlineData(false, true)] [InlineData(true, true)]
     public void UbcInstructionBreakUsesExecutedPcAndNativeBackend(bool native, bool after)
@@ -931,14 +1045,14 @@ public sealed partial class Sh7095Tests
             chip.AdvanceCycles(100);
             Assert.Equal(16ul + (ulong)phase, chip.Ticks);
             Assert.Equal(7u, chip.Read32(0xfffffff4));
-            Assert.Equal(deadline, next(ulong.MaxValue));
+            Assert.Equal(deadline + (ulong)phase, next(ulong.MaxValue)); // Logical coalescing sentinel follows Ticks; hardware state below remains exact.
             Assert.True(chip.RefreshPending);
             Assert.Equal(0x80u, chip.Read32(0xfffffff0) & 0x80);
             byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
             Assert.Equal(phase, System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(state.AsSpan(6204)));
             chip.AdvanceCycles(16 - phase);
             Assert.Equal(8u, chip.Read32(0xfffffff4));
-            Assert.Equal(deadline, next(ulong.MaxValue));
+            Assert.Equal(deadline + 16, next(ulong.MaxValue));
         }
         finally { chip.WatchdogOverflowChanged = null; chip.TimerOutputAChanged = null; chip.Cpu.ClearCodeCache(); }
     }
@@ -1223,8 +1337,8 @@ public sealed partial class Sh7095Tests
     }
 
     [Theory]
-    [InlineData(0u, false)] [InlineData(8u, true)] [InlineData(12u, true)]
-    public void RefreshCoalescesOnlyWithoutPhysicalRequestsAndRearmsOnFlagClear(uint refreshMode, bool periodic)
+    [InlineData(0u)] [InlineData(8u)] [InlineData(12u)]
+    public void RefreshCoalescesOnLogicalBusAndRearmsOnFlagClear(uint refreshMode)
     {
         var chip = new Sh7095(new Bus());
         try
@@ -1234,7 +1348,7 @@ public sealed partial class Sh7095Tests
             chip.AdvanceCycles(12);
             var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             var next = typeof(Sh7095).GetMethod("NextRefreshEvent", flags)!.CreateDelegate<Func<ulong, ulong>>(chip);
-            Assert.Equal(chip.Ticks + (periodic ? 12UL : int.MaxValue), next(ulong.MaxValue));
+            Assert.Equal(chip.Ticks + int.MaxValue, next(ulong.MaxValue));
             chip.AdvanceCycles(101);
             Assert.Equal(1u, chip.Read32(0xfffffff4)); // 113 / 4 modulo 3.
             byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);

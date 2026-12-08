@@ -401,8 +401,8 @@ public sealed partial class Sh7095Tests
         {
             byte[] data = new byte[Sh7095.ContextSize];
             chip.SaveContext(data);
-            Assert.Equal(6503, data.Length);
-            Assert.Equal(0x7095000eu, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
+            Assert.Equal(6520, data.Length);
+            Assert.Equal(0x7095000fu, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
             data[6144] = phase;
             Assert.True(Sh7095.CanLoadContext(data));
             chip.LoadContext(data);
@@ -422,7 +422,7 @@ public sealed partial class Sh7095Tests
     [InlineData(0x70950006u, 0)] [InlineData(0x70950006u, 1)]
     [InlineData(0x70950007u, 0)] [InlineData(0x70950007u, 1)]
     [InlineData(0x70950008u, 0)] [InlineData(0x70950008u, 1)]
-    [InlineData(0x7095000eu, 2)] [InlineData(0x7095000eu, 255)]
+    [InlineData(0x7095000fu, 2)] [InlineData(0x7095000fu, 255)]
     public void OldContextsAndInvalidRoundRobinPhasesAreRejectedWithoutMutation(uint signature, byte phase)
     {
         var chip = new Sh7095(new DmaBus());

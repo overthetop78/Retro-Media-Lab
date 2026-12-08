@@ -11,6 +11,7 @@ public sealed partial class Sh7095
         && data[C.DmaNextChannelOffset] <= 1 && data[C.RefreshCompareReadOffset] <= 3 && data[C.WatchdogOverflowReadOffset] <= 3
         && data[C.NmiInputOffset] <= 1 && data[C.NmiPendingOffset] <= 1 && (data[C.DmaStatusReadOffset] & ~6) == 0
         && data[C.ExternalIrlModeOffset] <= 1 && data[C.UbcStateOffset] <= 3 && data[C.UbcAfterOffset] <= 3
+        && CanLoadDivisionState(data)
         && CanLoadDmaState(data)
         && CanLoadPhysicalBusState(data)
         && CanLoadPowerState(data)
@@ -18,6 +19,16 @@ public sealed partial class Sh7095
         && CanLoadRefreshState(data)
         && CanLoadSerialState(data)
         && global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.CanLoadContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
+    private static bool CanLoadDivisionState(ReadOnlySpan<byte> data)
+    {
+        ulong deadline = BinaryPrimitives.ReadUInt64LittleEndian(data[C.DivisionStateOffset..]);
+        ulong ticks = BinaryPrimitives.ReadUInt64LittleEndian(data[6128..]);
+        bool overflow = data[C.DivisionStateOffset + 16] != 0;
+        return data[C.DivisionStateOffset + 16] <= 1 && (deadline == 0
+            || deadline > ticks && deadline - ticks <= (overflow ? 6UL : 39UL)
+            || data[C.PowerStateOffset] >= 2 && deadline <= ticks);
+    }
+
     private static bool IsValidDeadline(ulong deadline, ulong ticks) => deadline == 0 || deadline > ticks;
 
     private static bool CanLoadTimerState(ReadOnlySpan<byte> data)

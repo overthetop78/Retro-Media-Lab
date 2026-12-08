@@ -16,6 +16,7 @@ public sealed partial class Sh7095
         _fetchMapVersion++;
         RequestCpuRestore(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize)); int offset = 140;
         data.Slice(offset, _io.Length).CopyTo(_io); offset += _io.Length;
+        RefreshUbcEnabled();
         data.Slice(offset, _cache.Length).CopyTo(_cache); offset += _cache.Length;
         data.Slice(offset, _valid.Length).CopyTo(_valid); offset += _valid.Length;
         data.Slice(offset, _lru.Length).CopyTo(_lru); offset += _lru.Length;
@@ -26,6 +27,10 @@ public sealed partial class Sh7095
         Ticks = BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]); _serialReady = BinaryPrimitives.ReadUInt64LittleEndian(data[(offset + 8)..]); _peripheralTicks = Ticks;
         LoadPhysicalBusState(data);
         LoadDmaState(data);
+        _divisionCompletesAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.DivisionStateOffset..]);
+        _divisionQuotient = BinaryPrimitives.ReadUInt32LittleEndian(data[(C.DivisionStateOffset + 8)..]);
+        _divisionRemainder = BinaryPrimitives.ReadUInt32LittleEndian(data[(C.DivisionStateOffset + 12)..]);
+        _divisionOverflow = data[C.DivisionStateOffset + 16] != 0;
         _ubcSequenceMatched = (data[C.UbcStateOffset] & 1) != 0; _ubcPending = (data[C.UbcStateOffset] & 2) != 0;
         _ubcAfterInstruction = data[C.UbcAfterOffset];
         _externalIrlInputs = data[C.ExternalIrlModeOffset] != 0; _resolvedExternalInterrupt = false;

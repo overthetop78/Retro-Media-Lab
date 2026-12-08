@@ -24,6 +24,7 @@ public sealed partial class Sh7095
         byte timerFlags = _io[0x11], watchdogFlags = _io[0x80], serialFlags = _io[4];
         int dma0 = _io[0x18f] & 6, dma1 = _io[0x19f] & 6;
         uint generation = _signalGeneration;
+        AdvanceDivision();
         AdvanceRefreshTimer(cycles);
         AdvanceFreeRunningTimer(cycles);
         if (generation != _signalGeneration) return;

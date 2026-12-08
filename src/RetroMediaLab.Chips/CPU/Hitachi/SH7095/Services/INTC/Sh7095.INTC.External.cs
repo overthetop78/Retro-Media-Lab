@@ -10,14 +10,15 @@ public sealed partial class Sh7095
     public void SetIrlInputs(byte pins)
     {
         int level = 15 - (pins & 15);
-        _externalLevel = level; _externalVector = level == 0 ? 0 : 64 + (level >> 1);
-        _externalIrlInputs = true; UpdateInterrupt();
+        int vector = level == 0 ? 0 : 64 + (level >> 1);
+        if (_externalIrlInputs && _externalLevel == level && _externalVector == vector) return;
+        _externalIrlInputs = true; _externalLevel = level; _externalVector = vector; UpdateInterrupt();
     }
 
     public void SetExternalInterrupt(int level, int vector)
     {
+        if (!_externalIrlInputs && _externalLevel == level && _externalVector == vector) return;
         _externalIrlInputs = false;
-        if (_externalLevel == level && _externalVector == vector) return;
         _externalLevel = level; _externalVector = vector; UpdateInterrupt();
     }
 }

@@ -28,6 +28,10 @@ public sealed partial class Sh7095
         foreach (int word in words) { BinaryPrimitives.WriteInt32LittleEndian(data[offset..], word); offset += 4; }
         SavePhysicalBusState(data);
         SaveDmaState(data);
+        BinaryPrimitives.WriteUInt64LittleEndian(data[C.DivisionStateOffset..], _divisionCompletesAt);
+        BinaryPrimitives.WriteUInt32LittleEndian(data[(C.DivisionStateOffset + 8)..], _divisionQuotient);
+        BinaryPrimitives.WriteUInt32LittleEndian(data[(C.DivisionStateOffset + 12)..], _divisionRemainder);
+        data[C.DivisionStateOffset + 16] = _divisionOverflow ? (byte)1 : (byte)0;
         data[C.UbcStateOffset] = (byte)((_ubcSequenceMatched ? 1 : 0) | (_ubcPending ? 2 : 0));
         data[C.UbcAfterOffset] = _ubcAfterInstruction;
         data[C.ExternalIrlModeOffset] = _externalIrlInputs ? (byte)1 : (byte)0;
