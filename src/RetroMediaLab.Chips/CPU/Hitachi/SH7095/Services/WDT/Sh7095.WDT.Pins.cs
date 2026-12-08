@@ -7,10 +7,11 @@ public sealed partial class Sh7095
     public bool WatchdogOverflowActive => _watchdogReleaseAt != 0;
     public Action<bool>? WatchdogOverflowChanged { get; set; }
 
-    private void AssertWatchdogOverflow()
+    private bool AssertWatchdogOverflow(bool publish = true)
     {
         bool wasActive = _watchdogReleaseAt != 0;
-        _watchdogReleaseAt = Ticks + 128;
-        if (!wasActive) WatchdogOverflowChanged?.Invoke(true);
+        _watchdogReleaseAt = Ticks + Constants.Sh7095Constants.WatchdogOutputPulseCycles;
+        if (publish && !wasActive) WatchdogOverflowChanged?.Invoke(true);
+        return !wasActive;
     }
 }

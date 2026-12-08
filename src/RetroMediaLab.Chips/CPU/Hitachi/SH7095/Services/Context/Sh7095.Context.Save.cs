@@ -8,6 +8,8 @@ public sealed partial class Sh7095
     public void SaveContext(Span<byte> data)
     {
         SynchronizePeripherals();
+        CompleteWatchdogCpuReset();
+        if (_watchdogCpuResetDue) throw new InvalidOperationException("Save the reset state after the current CPU transaction completes.");
         if (data.Length != ContextSize) throw new ArgumentException(nameof(data)); data.Clear();
         BinaryPrimitives.WriteUInt32LittleEndian(data, C.ContextSignature);
         Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
@@ -26,6 +28,7 @@ public sealed partial class Sh7095
         SaveSerialState(data);
         BinaryPrimitives.WriteUInt16LittleEndian(data[C.RefreshRemainderOffset..], (ushort)_refreshRemainder);
         BinaryPrimitives.WriteUInt64LittleEndian(data[C.WatchdogReleaseOffset..], _watchdogReleaseAt);
+        BinaryPrimitives.WriteUInt64LittleEndian(data[C.WatchdogInternalResetOffset..], _watchdogInternalResetUntil);
         BinaryPrimitives.WriteUInt64LittleEndian(data[offset..], Ticks); BinaryPrimitives.WriteUInt64LittleEndian(data[(offset + 8)..], _serialReady);
     }
 }

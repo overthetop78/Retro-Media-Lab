@@ -1,0 +1,37 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+using C = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+
+public sealed partial class Sh7095
+{
+    private ulong _watchdogInternalResetUntil;
+    private uint _watchdogResetGeneration;
+    private bool _executingCpu, _watchdogCpuResetDue;
+    private Sh7095ResetType _watchdogCpuResetType;
+
+    public bool WatchdogInternalResetActive => _watchdogInternalResetUntil != 0;
+
+    private void AdvanceWatchdogInternalReset()
+    {
+        uint generation = _signalGeneration;
+        AdvanceWatchdog(0); // WDTOVF releases after 128 clocks, independently of the 512-clock reset.
+        if (generation != _signalGeneration) return;
+        if (Ticks < _watchdogInternalResetUntil) return;
+        _watchdogInternalResetUntil = 0;
+        _watchdogCpuResetType = (_io[C.WatchdogResetControlRegister] & C.WatchdogResetSelect) != 0
+            ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn;
+        _watchdogCpuResetDue = true;
+        CompleteWatchdogCpuReset();
+    }
+
+    private void CompleteWatchdogCpuReset()
+    {
+        // Never overwrite an interpreter/native frame while its current bus transaction is unwinding.
+        if (!_watchdogCpuResetDue || _executingCpu) return;
+        _watchdogCpuResetDue = false;
+        Cpu.Reset(_watchdogCpuResetType == Sh7095ResetType.Manual, Ticks);
+        UpdateInterrupt();
+        Cpu.SynchronizeBusClock();
+    }
+}

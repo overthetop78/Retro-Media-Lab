@@ -100,13 +100,13 @@ public sealed partial class Sh7095Tests
     }
 
     [Theory, InlineData(6145), InlineData(6146)]
-    public void ContextRejectsInvalidRegisterReadLatches(int offset)
+    public void ContextRejectsReservedRegisterFlagBits(int offset)
     {
         var chip = new global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095(new Bus());
         try
         {
             byte[] state = new byte[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.ContextSize];
-            chip.SaveContext(state); state[offset] = 2;
+            chip.SaveContext(state); state[offset] = 4;
             Assert.False(global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services.Sh7095.CanLoadContext(state));
         }
         finally { chip.Cpu.ClearCodeCache(); }
@@ -788,6 +788,98 @@ public sealed partial class Sh7095Tests
             Assert.Equal(deadline, next(ulong.MaxValue));
         }
         finally { chip.WatchdogOverflowChanged = null; chip.TimerOutputAChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Fact]
+    public void NegativeCyclesAreRejectedBeforeAnyStateOrExternalClockChanges()
+    {
+        var bus = new WatchdogExecutionBus(); var chip = new Sh7095(bus);
+        try
+        {
+            chip.AdvanceCycles(12);
+            byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+            int calls = bus.AdvanceCalls;
+            Assert.Throws<ArgumentOutOfRangeException>(() => chip.AdvanceCycles(-1));
+            Assert.Equal(calls, bus.AdvanceCalls);
+            byte[] after = new byte[before.Length]; chip.SaveContext(after); Assert.Equal(before, after);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void ACurrentWatchdogOutputDeadlineIsConsumedWithoutLooping()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff); chip.AdvanceCycles(2);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(Sh7095).GetField("_watchdogReleaseAt", flags)!.SetValue(chip, chip.Ticks);
+            typeof(Sh7095).GetField("_nextPeripheralEvent", flags)!.SetValue(chip, chip.Ticks);
+            chip.AdvanceCycles(0);
+            Assert.False(chip.WatchdogOverflowActive);
+            Assert.True(new Sh7095.CpuBus(chip).NextEventCycle > chip.Ticks);
+            chip.AdvanceCycles(0);
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state); Assert.True(Sh7095.CanLoadContext(state));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(6136)] [InlineData(6170)] [InlineData(6186)] [InlineData(6194)] [InlineData(6208)]
+    public void ExpiredActiveDeadlinesAreRejectedBeforeMutation(int offset)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            if (offset == 6136)
+            {
+                chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0x20);
+                chip.Read8(0xfffffe04); chip.Write8(0xfffffe03, 0x55); chip.Write8(0xfffffe04, 0x04);
+            }
+            else if (offset == 6170)
+            {
+                chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0x10); chip.SetSerialReceiveInput(false);
+            }
+            else if (offset == 6186)
+            {
+                chip.SerialClockChanged = _ => { }; chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 1);
+            }
+            else
+            {
+                if (offset == 6208) chip.Write16(0xfffffe82, 0x5a40);
+                chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff); chip.AdvanceCycles(2);
+            }
+            chip.AdvanceCycles(2);
+            byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+            Assert.True(Sh7095.CanLoadContext(before));
+            Assert.True(System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(before.AsSpan(offset)) > chip.Ticks);
+            foreach (ulong invalidTime in new[] { chip.Ticks - 1, chip.Ticks })
+            {
+                byte[] invalid = (byte[])before.Clone();
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalid.AsSpan(offset), invalidTime);
+                Assert.False(Sh7095.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => chip.LoadContext(invalid));
+                byte[] after = new byte[before.Length]; chip.SaveContext(after); Assert.Equal(before, after);
+            }
+        }
+        finally { chip.SerialClockChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(6100, -1)] [InlineData(6100, 8)] [InlineData(6104, -1)] [InlineData(6104, 2)]
+    public void InvalidTimerRemaindersAreRejectedWithoutMutation(int offset, int value)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+            byte[] invalid = (byte[])before.Clone();
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset), value);
+            Assert.False(Sh7095.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => chip.LoadContext(invalid));
+            byte[] actual = new byte[before.Length]; chip.SaveContext(actual); Assert.Equal(before, actual);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
     }
 
     private sealed class ResetVectorBus : ISh2Bus

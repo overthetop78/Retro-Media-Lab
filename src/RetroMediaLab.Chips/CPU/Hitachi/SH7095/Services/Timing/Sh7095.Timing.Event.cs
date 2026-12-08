@@ -4,6 +4,12 @@ public sealed partial class Sh7095
 {
     private void SchedulePeripheralEvent()
     {
+        if (WatchdogInternalResetActive)
+        {
+            _nextPeripheralEvent = _watchdogReleaseAt == 0 ? _watchdogInternalResetUntil
+                : Math.Min(_watchdogInternalResetUntil, _watchdogReleaseAt);
+            return;
+        }
         ulong next = ulong.MaxValue;
         next = NextFreeRunningTimerEvent(next);
         next = NextWatchdogEvent(next);

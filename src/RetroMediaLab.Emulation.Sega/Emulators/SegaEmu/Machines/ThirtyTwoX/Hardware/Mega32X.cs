@@ -64,6 +64,7 @@ internal sealed partial class Mega32X : IDisposable
             Master.UseCoalescedLatchedTimerEvents = Slave.UseCoalescedLatchedTimerEvents = true;
             Master.SerialTransmitted = Slave.ReceiveSerial; Slave.SerialTransmitted = Master.ReceiveSerial;
             Pwm.InterruptChanged = UpdateInterrupts;
+            UpdateInterrupts();
             initialized = true;
         }
         finally { if (!initialized) Dispose(); }
@@ -75,6 +76,7 @@ internal sealed partial class Mega32X : IDisposable
         _epoch = _lastMaster = 0; _booted = _syncing = false; Array.Clear(_running); Array.Clear(_mask); Array.Clear(_pending);
         ResetPolling(); _sdramEpoch++; Array.Clear(_sdramVersions); Array.Clear(_sdram); Array.Clear(_communication); Array.Clear(_fifo); Video.Reset(); Pwm.Reset(); Master.Reset(); Slave.Reset();
         Array.Clear(_sdramCodeWords);
+        UpdateInterrupts();
         CodeMappingChanged?.Invoke();
     }
     private uint Rom32(uint address) => (uint)_rom(address) << 24 | (uint)_rom(address + 1) << 16 | (uint)_rom(address + 2) << 8 | _rom(address + 3);

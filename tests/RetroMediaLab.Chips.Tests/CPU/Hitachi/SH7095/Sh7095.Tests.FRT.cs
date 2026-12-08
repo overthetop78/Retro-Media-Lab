@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
+
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
@@ -218,6 +221,179 @@ public sealed partial class Sh7095Tests
             Assert.False(chip.WatchdogOverflowActive);
         }
         finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, false)] [InlineData(true, false)]
+    [InlineData(false, true)] [InlineData(true, true)]
+    public void InternalWatchdogResetHoldsCpuFor512ClocksAndRestoresMidPulse(bool manual, bool native)
+    {
+        var bus = new WatchdogExecutionBus();
+        var chip = new Sh7095(bus);
+        try
+        {
+            chip.Cpu.UseCompiledBlocks = native; chip.Cpu.UseFullX64Blocks = native; chip.Cpu.UseMultiInstructionX64Blocks = native;
+            chip.Write32(0xffffffe8, 0xa55a1234);
+            chip.Write32(0xffffffec, 0xa55a0008);
+            chip.Write32(0xfffffff8, 0xa55a00ff); chip.Write32(0xfffffff0, 0xa55a0010);
+            chip.Write16(0xfffffe82, manual ? (ushort)0x5a60 : (ushort)0x5a40);
+            chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            bus.VectorReads.Clear(); bus.Fetches = 0;
+            chip.AdvanceCycles(2);
+            Assert.True(chip.WatchdogInternalResetActive); Assert.True(chip.WatchdogOverflowActive);
+            Assert.Empty(bus.VectorReads);
+            Assert.Equal(127, chip.Execute(127));
+            Assert.Equal(129ul, chip.Ticks); Assert.Equal(0, bus.Fetches);
+            Assert.True(chip.WatchdogOverflowActive);
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.True(Sh7095.CanLoadContext(state));
+            Assert.Equal(514ul, System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(state.AsSpan(6208)));
+            chip.Execute(1); Assert.False(chip.WatchdogOverflowActive); Assert.True(chip.WatchdogInternalResetActive);
+            chip.Execute(383); Assert.True(chip.WatchdogInternalResetActive); Assert.Empty(bus.VectorReads);
+            chip.Execute(1);
+            Assert.Equal(514ul, chip.Ticks); Assert.False(chip.WatchdogInternalResetActive);
+            Assert.Equal(manual ? new uint[] { 8, 12 } : new uint[] { 0, 4 }, bus.VectorReads);
+            Assert.Equal(manual ? 0x300u : 0x100u, chip.Cpu.ProgramCounter);
+            Assert.Equal(manual ? 0x4000u : 0x2000u, chip.Cpu.R[15]);
+            Assert.Equal(manual ? 0xff : 0xdf, chip.Read8(0xfffffe83));
+            Assert.Equal(manual ? 0x1234u : 0xaaffu, chip.Read32(0xffffffe8));
+            byte[] expected = new byte[state.Length]; chip.SaveContext(expected);
+            chip.LoadContext(state); bus.VectorReads.Clear(); chip.Execute(385);
+            chip.Read8(0xfffffe83); chip.Read32(0xffffffe8);
+            byte[] actual = new byte[state.Length]; chip.SaveContext(actual); Assert.Equal(expected, actual);
+            chip.Execute(4); Assert.True(bus.Fetches > 0); Assert.True(chip.Cpu.R[0] > 0);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void WatchdogResetFromRunningCpuStopsInstructionsDuringTheHold(bool native)
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            chip.Cpu.UseCompiledBlocks = native; chip.Cpu.UseFullX64Blocks = native; chip.Cpu.UseMultiInstructionX64Blocks = native;
+            chip.Write16(0xfffffe82, 0x5a40); chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            Assert.Equal(20, chip.Execute(20));
+            Assert.Equal(20ul, chip.Ticks); Assert.Equal(20ul, chip.Cpu.Cycles);
+            Assert.True(chip.WatchdogInternalResetActive);
+            Assert.InRange(chip.Cpu.R[0], 0u, 2u);
+            chip.Execute(494);
+            Assert.False(chip.WatchdogInternalResetActive); Assert.Equal(0x100u, chip.Cpu.ProgramCounter);
+            Assert.Equal(0u, chip.Cpu.R[0]); Assert.Equal(514ul, chip.Cpu.Cycles);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void ExternalResetCancelsAnInternalWatchdogReset(bool manual)
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            chip.Write16(0xfffffe82, 0x5a40); chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            chip.AdvanceCycles(20); Assert.True(chip.WatchdogInternalResetActive);
+            chip.Reset(manual ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn);
+            Assert.False(chip.WatchdogInternalResetActive); Assert.False(chip.WatchdogOverflowActive);
+            Assert.Equal(0x1f, chip.Read8(0xfffffe83));
+            Assert.Equal(manual ? 20ul : 0ul, chip.Ticks);
+            Assert.Equal(manual ? 0x300u : 0x100u, chip.Cpu.ProgramCounter);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    public static IEnumerable<object[]> WatchdogClockPairs()
+    {
+        int[] divisors = [2, 64, 128, 256, 512, 1024, 4096, 8192];
+        for (int previous = 0; previous < 8; previous++)
+            for (int next = 0; next < 8; next++)
+                yield return new object[] { previous, next, divisors[previous], divisors[next] };
+    }
+
+    [Theory]
+    [MemberData(nameof(WatchdogClockPairs))]
+    public void WatchdogClockChangesWhileStoppedResetOnlyAChangedDivider(int previous, int next, int oldDivisor, int newDivisor)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write16(0xfffffe80, (ushort)(0xa520 | previous)); chip.Write16(0xfffffe80, 0x5a05);
+            chip.AdvanceCycles(oldDivisor - 1);
+            Assert.Equal(5, chip.Read8(0xfffffe81));
+            chip.Write16(0xfffffe80, (ushort)(0xa500 | previous)); // Manual 12.4.2: stop TME before selecting a different clock.
+            chip.Write16(0xfffffe80, (ushort)(0xa500 | next));
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.Equal(previous == next ? oldDivisor - 1 : 0,
+                System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(6104)));
+            Assert.Equal(5, chip.Read8(0xfffffe81)); Assert.True(Sh7095.CanLoadContext(state));
+            chip.Write16(0xfffffe80, (ushort)(0xa520 | next));
+            if (previous != next) { chip.AdvanceCycles(newDivisor - 1); Assert.Equal(5, chip.Read8(0xfffffe81)); }
+            chip.AdvanceCycles(1); Assert.Equal(6, chip.Read8(0xfffffe81));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void InternalWatchdogResetPreservesExternallyDrivenIrqAndDreq(bool manual)
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            chip.SetExternalInterrupt(4, 0x55); chip.SetDreq(1, true);
+            chip.Write16(0xfffffe82, manual ? (ushort)0x5a60 : (ushort)0x5a40);
+            chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            chip.AdvanceCycles(2); Assert.True(chip.Dreq[1]);
+            chip.Execute(512); Assert.True(chip.Dreq[1]);
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.Equal(4u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(state.AsSpan(116)));
+            Assert.Equal(0x55u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(state.AsSpan(120)));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+
+    [Fact]
+    public void WatchdogCallbackObservesBothResetSignalsAlreadyCommitted()
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus());
+        try
+        {
+            int assertions = 0;
+            chip.WatchdogOverflowChanged = active =>
+            {
+                if (!active) return;
+                assertions++;
+                Assert.True(chip.WatchdogInternalResetActive);
+                chip.Write16(0xfffffe82, 0x5a00); // CPU-owned register writes do not execute while reset is asserted.
+                Assert.Equal(0xdf, chip.Read8(0xfffffe83));
+            };
+            chip.Write16(0xfffffe82, 0x5a40); chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            chip.AdvanceCycles(2); Assert.Equal(1, assertions);
+            chip.Execute(512); Assert.Equal(0x100u, chip.Cpu.ProgramCounter);
+        }
+        finally { chip.WatchdogOverflowChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    private sealed class WatchdogExecutionBus : ISh2Bus
+    {
+        public int Fetches, AdvanceCalls;
+        public void AdvanceCycles(int cycles) => AdvanceCalls++;
+        public List<uint> VectorReads = [];
+        public byte Read8(uint address) => 0;
+        public ushort Read16(uint address) { Fetches++; return 0x7001; } // ADD #1,R0: visible only when the CPU runs.
+        public uint Read32(uint address)
+        {
+            if (address < 16) VectorReads.Add(address);
+            return address switch { 0 => 0x100, 4 => 0x2000, 8 => 0x300, 12 => 0x4000, _ => 0 };
+        }
+        public void Write8(uint address, byte value) { }
+        public void Write16(uint address, ushort value) { }
+        public void Write32(uint address, uint value) { }
     }
 
 }

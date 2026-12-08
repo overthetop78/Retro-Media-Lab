@@ -15,8 +15,10 @@ public sealed partial class Sh7095
         }
         if ((_io[C.WatchdogControlRegister] & 0x20) != 0)
         {
-            int divisor = WatchdogDivisor; _wdtRemainder += cycles;
-            int count = _io[0x81] + _wdtRemainder / divisor; _wdtRemainder %= divisor;
+            int shift = GetWatchdogShift(_io[C.WatchdogControlRegister]);
+            long elapsed = (long)_wdtRemainder + cycles;
+            int count = _io[0x81] + (int)(elapsed >> shift);
+            _wdtRemainder = (int)(elapsed & ((1 << shift) - 1));
             _io[0x81] = (byte)count;
             if (count > 255)
             {
@@ -29,13 +31,14 @@ public sealed partial class Sh7095
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private ulong NextWatchdogEvent(ulong next)
     {
-        if ((_io[C.WatchdogControlRegister] & 0x20) != 0) next = Math.Min(next, Ticks + (ulong)((256 - _io[0x81]) * (WatchdogDivisor) - _wdtRemainder));
+        if ((_io[C.WatchdogControlRegister] & 0x20) != 0) next = Math.Min(next, Ticks + (ulong)(((256 - _io[0x81]) << GetWatchdogShift(_io[C.WatchdogControlRegister])) - _wdtRemainder));
         if (_watchdogReleaseAt != 0) next = Math.Min(next, _watchdogReleaseAt);
         return next;
     }
 
-    private int WatchdogDivisor => (_io[C.WatchdogControlRegister] & 7) switch
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static int GetWatchdogShift(byte control) => (control & 7) switch
     {
-        0 => 2, 1 => 64, 2 => 128, 3 => 256, 4 => 512, 5 => 1024, 6 => 4096, _ => 8192
+        0 => 1, 1 => 6, 2 => 7, 3 => 8, 4 => 9, 5 => 10, 6 => 12, _ => 13
     };
 }

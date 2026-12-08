@@ -71,8 +71,9 @@ public sealed partial class Sh7095
         {
             int offset = i switch { 0 => 6136, 1 => 6170, 2 => 6186, _ => 6194 };
             ulong deadline = BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]);
-            if (deadline != 0 && deadline <= ticks) return false;
+            if (!IsValidDeadline(deadline, ticks)) return false;
         }
+        if (data[6149] == 0 && BinaryPrimitives.ReadUInt64LittleEndian(data[6136..]) != 0) return false;
         if (data[6154] == 0 && BinaryPrimitives.ReadUInt64LittleEndian(data[6170..]) != 0) return false;
         if (BinaryPrimitives.ReadUInt64LittleEndian(data[6162..]) > ticks || BinaryPrimitives.ReadUInt64LittleEndian(data[6178..]) > ticks) return false;
         return true;

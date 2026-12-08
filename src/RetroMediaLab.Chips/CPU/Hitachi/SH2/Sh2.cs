@@ -30,10 +30,12 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
     public void YieldExecution() => _yield = true;
     public void Idle(int clocks) { if (clocks > 0) step(clocks); SynchronizeBusClock(); }
     public Sh2(TBus bus) { ArgumentNullException.ThrowIfNull(bus); _bus = bus; _deferClockUpdates = bus.DeferClockUpdates; _busDeadline = bus.NextEventCycle; }
-    public void Reset(bool warm = false)
+    public void Reset(bool warm = false) => Reset(warm, 0);
+    /// <summary>Reset architectural state while preserving the SoC's clock domain when requested by its owner.</summary>
+    public void Reset(bool warm, ulong clock)
     {
         ClearCodeCache(); _pendingBusClocks = 0; _busDeadline = _bus.NextEventCycle; Array.Clear(R); SR = 0xf0; VBR = GBR = PR = ID = ET = PPC = 0; MAC = 0;
-        _branch = _irqLevel = _irqVector = 0; Sleeping = _yield = false; Cycles = 0; PollingEpoch = 0;
+        _branch = _irqLevel = _irqVector = 0; Sleeping = _yield = false; Cycles = clock; PollingEpoch = 0;
         PC = unchecked(_bus.Read32(warm ? 8u : 0u) + 4); R[15] = _bus.Read32(warm ? 12u : 4u);
     }
     public void SetInterrupt(int level, int vector)

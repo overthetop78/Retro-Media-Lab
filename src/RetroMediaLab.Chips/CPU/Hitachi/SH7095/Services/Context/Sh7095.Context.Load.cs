@@ -9,6 +9,7 @@ public sealed partial class Sh7095
     {
         if (!CanLoadContext(data)) throw new ArgumentException(nameof(data));
         _signalGeneration++;
+        _watchdogResetGeneration = 0; _watchdogCpuResetDue = false;
         ResetCodeTracking();
         Array.Clear(_codeVersions);
         _fetchMapVersion++;
@@ -31,6 +32,7 @@ public sealed partial class Sh7095
         _timerClockInput = (pins & 1) != 0; _timerCaptureInput = (pins & 2) != 0;
         _timerOutputA = (pins & 4) != 0; _timerOutputB = (pins & 8) != 0;
         _watchdogReleaseAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogReleaseOffset..]);
+        _watchdogInternalResetUntil = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogInternalResetOffset..]);
         LoadSerialState(data);
         _refreshRemainder = BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
         _inDma = false; UpdateInterrupt(); SchedulePeripheralEvent(); Cpu.SynchronizeBusClock();

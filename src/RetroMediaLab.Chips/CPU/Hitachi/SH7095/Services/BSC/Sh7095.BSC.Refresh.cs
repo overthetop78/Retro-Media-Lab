@@ -8,9 +8,9 @@ public sealed partial class Sh7095
     private int _refreshRemainder;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int GetRefreshDivisor(byte control) => ((control >> 3) & 7) switch
+    private static int GetRefreshShift(byte control) => ((control >> 3) & 7) switch
     {
-        0 => 0, 1 => 4, 2 => 16, 3 => 64, 4 => 256, 5 => 1024, 6 => 2048, _ => 4096
+        0 => 0, 1 => 2, 2 => 4, 3 => 6, 4 => 8, 5 => 10, 6 => 11, _ => 12
     };
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -24,10 +24,11 @@ public sealed partial class Sh7095
     {
         byte control = _io[C.RefreshControlRegister];
         if ((control & C.RefreshClockMask) == 0) return;
-        int divisor = GetRefreshDivisor(control);
+        int shift = GetRefreshShift(control);
+        int divisor = 1 << shift;
         long elapsed = (long)_refreshRemainder + cycles;
-        int steps = (int)(elapsed / divisor);
-        _refreshRemainder = (int)(elapsed % divisor);
+        int steps = (int)(elapsed >> shift);
+        _refreshRemainder = (int)(elapsed & (divisor - 1));
         if (steps == 0) return;
         int distance = RefreshStepsUntilMatch();
         if (steps < distance)
@@ -48,15 +49,15 @@ public sealed partial class Sh7095
     {
         byte control = _io[C.RefreshControlRegister];
         if ((control & C.RefreshClockMask) == 0) return next;
-        int divisor = GetRefreshDivisor(control);
-        ulong deadline = Ticks + (ulong)(RefreshStepsUntilMatch() * divisor - _refreshRemainder);
+        int shift = GetRefreshShift(control);
+        ulong deadline = Ticks + (ulong)((RefreshStepsUntilMatch() << shift) - _refreshRemainder);
         return Math.Min(next, deadline);
     }
     private static bool CanLoadRefreshState(ReadOnlySpan<byte> data)
     {
         int remainder = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
-        int divisor = GetRefreshDivisor(data[140 + C.RefreshControlRegister]);
-        return divisor == 0 ? remainder == 0 : remainder < divisor;
+        byte control = data[140 + C.RefreshControlRegister];
+        return (control & C.RefreshClockMask) == 0 ? remainder == 0 : remainder < (1 << GetRefreshShift(control));
     }
 
 }

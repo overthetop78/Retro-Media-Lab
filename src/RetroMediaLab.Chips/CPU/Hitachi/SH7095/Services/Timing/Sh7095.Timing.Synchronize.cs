@@ -4,8 +4,14 @@ public sealed partial class Sh7095
 {
     private void SynchronizePeripherals()
     {
-        if (Ticks == _peripheralTicks) return;
+        if (Ticks == _peripheralTicks && _nextPeripheralEvent > Ticks) return;
         int cycles = checked((int)(Ticks - _peripheralTicks)); _peripheralTicks = Ticks;
+        if (WatchdogInternalResetActive)
+        {
+            AdvanceWatchdogInternalReset();
+            SchedulePeripheralEvent();
+            return;
+        }
         byte refreshFlags = (byte)(_io[0x1f3] & 0x80);
         byte timerFlags = _io[0x11], watchdogFlags = _io[0x80], serialFlags = _io[4];
         int dma0 = _io[0x18f] & 6, dma1 = _io[0x19f] & 6;
