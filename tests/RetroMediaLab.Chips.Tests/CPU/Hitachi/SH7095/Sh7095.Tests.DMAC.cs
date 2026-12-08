@@ -215,4 +215,46 @@ public sealed partial class Sh7095Tests
         }
         finally { chip.Cpu.ClearCodeCache(); }
     }
+    public static IEnumerable<object[]> DmaReentrantAccesses()
+    {
+        foreach (bool restore in new[] { false, true })
+            foreach (int size in new[] { 1, 2, 3 })
+                foreach (bool write in new[] { false, true })
+                    for (int access = 1; access <= (size == 3 ? 4 : 1); access++)
+                        yield return new object[] { restore, size, write, access };
+    }
+
+    [Theory]
+    [MemberData(nameof(DmaReentrantAccesses))]
+    public void DmaDoesNotContinueAfterReentrantResetOrRestore(bool restore, int size, bool write, int access)
+    {
+        var bus = new DmaBus();
+        var chip = new Sh7095(bus);
+        try
+        {
+            byte[] replacement = new byte[Sh7095.ContextSize];
+            chip.SaveContext(replacement);
+            chip.Write32(0xffffff80, 0x06000300);
+            chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, 4);
+            chip.Write32(0xffffff8c, (uint)(0x5201 | size << 10));
+            chip.Write32(0xffffffb0, 1);
+            Action interrupt = () =>
+            {
+                if ((write ? bus.Writes : bus.DmaReads) != access) return;
+                if (restore) chip.LoadContext(replacement);
+                else chip.Reset();
+            };
+            if (write) bus.AfterDmaWrite = interrupt;
+            else bus.AfterDmaRead = interrupt;
+            chip.AdvanceCycles(2);
+            Assert.Equal(write && size == 3 ? 4 : access, bus.DmaReads);
+            Assert.Equal(write ? access : 0, bus.Writes);
+            byte[] actual = new byte[Sh7095.ContextSize];
+            chip.SaveContext(actual);
+            Assert.Equal(replacement, actual);
+        }
+        finally { bus.AfterDmaRead = bus.AfterDmaWrite = null; chip.Cpu.ClearCodeCache(); }
+    }
+
 }

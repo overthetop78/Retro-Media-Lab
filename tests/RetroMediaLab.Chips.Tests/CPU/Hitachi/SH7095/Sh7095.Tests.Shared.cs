@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 
 namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
@@ -475,20 +478,100 @@ public sealed partial class Sh7095Tests
         finally { chip.SerialTransmitChanged = null; chip.SerialClockChanged = null; chip.Cpu.ClearCodeCache(); }
     }
 
+
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void TypedResetPreservesOnlyManualBscState(bool manual, bool slave)
+    {
+        var chip = new Sh7095(new Bus(), slave);
+        try
+        {
+            chip.Write32(0xffffffe0, 0xa55a0123);
+            chip.Write32(0xffffffe4, 0xa55a0054);
+            chip.Write32(0xffffffe8, 0xa55a1234);
+            chip.Write32(0xffffffec, 0xa55a0100);
+            chip.Write32(0xfffffff0, 0xa55a0048);
+            chip.Write32(0xfffffff4, 0xa55a0012);
+            chip.Write32(0xfffffff8, 0xa55a0034);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var io = (byte[])typeof(Sh7095).GetField("_io", flags)!.GetValue(chip)!;
+            io[0x1f3] |= 0x80;
+            chip.Read32(0xfffffff0); // Preserve the read-before-clear latch as well.
+            uint[] before = Enumerable.Range(0, 7).Select(n => chip.Read32(0xffffffe0u + (uint)n * 4)).ToArray();
+            chip.Write8(0xfffffe02, 0x30);
+            chip.Write16(0xfffffe12, 0x1234);
+            chip.Write32(0xffffff80, 0x06000300);
+            chip.AdvanceCycles(37);
+            chip.Reset(manual ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn);
+            uint[] expected = manual ? before : new uint[] { slave ? 0x83f0u : 0x03f0u, 0xfc, 0xaaff, 0, 0, 0, 0 };
+            Assert.Equal(expected, Enumerable.Range(0, 7).Select(n => chip.Read32(0xffffffe0u + (uint)n * 4)).ToArray());
+            Assert.Equal(manual ? 37ul : 0ul, chip.Ticks);
+            Assert.Equal(0, chip.Read8(0xfffffe02));
+            Assert.Equal(0x84, chip.Read8(0xfffffe04));
+            Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            Assert.Equal(0, chip.Read16(0xfffffe12));
+            Assert.Equal(0u, chip.Read32(0xffffff80));
+            Assert.True(chip.SerialTransmitOutput);
+            Assert.Equal(manual, (bool)typeof(Sh7095).GetField("_refreshCompareRead", flags)!.GetValue(chip)!);
+            if (manual)
+            {
+                chip.Write32(0xfffffff0, 0xa55a0048);
+                Assert.Equal(0u, chip.Read32(0xfffffff0) & 0x80);
+            }
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(2)] [InlineData(255)]
+    public void InvalidResetTypeIsRejectedWithoutMutation(byte type)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.AdvanceCycles(37);
+            byte[] before = new byte[Sh7095.ContextSize], after = new byte[Sh7095.ContextSize];
+            chip.SaveContext(before);
+            Assert.Throws<ArgumentOutOfRangeException>(() => chip.Reset((Sh7095ResetType)type));
+            chip.SaveContext(after);
+            Assert.Equal(before, after);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void ManualResetFromWatchdogCallbackStopsTheOldSlice()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xffffffe8, 0xa55a1234);
+            chip.WatchdogOverflowChanged = active => { if (active) chip.Reset(Sh7095ResetType.Manual); };
+            chip.Write16(0xfffffe80, 0xa560); chip.Write16(0xfffffe80, 0x5aff);
+            chip.AdvanceCycles(1000);
+            Assert.Equal(2ul, chip.Ticks);
+            Assert.Equal(0x1234u, chip.Read32(0xffffffe8));
+            Assert.Equal(0x18, chip.Read8(0xfffffe80));
+            Assert.False(chip.WatchdogOverflowActive);
+        }
+        finally { chip.WatchdogOverflowChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
     private sealed class DmaBus : ISh2Bus
     {
         public int CpuReads, DmaReads, Writes, Width;
-        public Action? AfterDmaRead;
+        public Action? AfterDmaRead, AfterDmaWrite;
         public List<uint> ReadAddresses = [], WriteAddresses = [];
         public byte Read8(uint address) { CpuReads++; return 0; }
         public ushort Read16(uint address) { CpuReads++; return 0; }
         public uint Read32(uint address) { CpuReads++; return 0; }
         public byte ReadDma8(uint address) { DmaReads++; Width = 1; AfterDmaRead?.Invoke(); return 0x12; }
-        public ushort ReadDma16(uint address) { DmaReads++; Width = 2; return 0x1234; }
-        public uint ReadDma32(uint address) { DmaReads++; Width = 4; ReadAddresses.Add(address); return 0x12345678; }
-        public void Write8(uint address, byte value) { Assert.Equal((byte)0x12, value); Writes++; }
-        public void Write16(uint address, ushort value) { Assert.Equal((ushort)0x1234, value); Writes++; }
-        public void Write32(uint address, uint value) { Assert.Equal(0x12345678u, value); WriteAddresses.Add(address); Writes++; }
+        public ushort ReadDma16(uint address) { DmaReads++; Width = 2; AfterDmaRead?.Invoke(); return 0x1234; }
+        public uint ReadDma32(uint address) { DmaReads++; Width = 4; ReadAddresses.Add(address); AfterDmaRead?.Invoke(); return 0x12345678; }
+        public void Write8(uint address, byte value) { Assert.Equal((byte)0x12, value); Writes++; AfterDmaWrite?.Invoke(); }
+        public void Write16(uint address, ushort value) { Assert.Equal((ushort)0x1234, value); Writes++; AfterDmaWrite?.Invoke(); }
+        public void Write32(uint address, uint value) { Assert.Equal(0x12345678u, value); WriteAddresses.Add(address); Writes++; AfterDmaWrite?.Invoke(); }
     }
 
     private sealed class Bus : ISh2Bus

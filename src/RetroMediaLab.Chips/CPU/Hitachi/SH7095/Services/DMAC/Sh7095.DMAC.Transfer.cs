@@ -32,19 +32,27 @@ public sealed partial class Sh7095
                     else _external.Write8(physicalDestination, data);
                     break;
                 case 1:
-                    _external.Write16(physicalDestination, _external.ReadDma16(physicalSource));
+                    ushort word16 = _external.ReadDma16(physicalSource);
+                    if (generation != _signalGeneration) return false;
+                    _external.Write16(physicalDestination, word16);
                     break;
                 case 2:
-                    _external.Write32(physicalDestination, _external.ReadDma32(physicalSource));
+                    uint word32 = _external.ReadDma32(physicalSource);
+                    if (generation != _signalGeneration) return false;
+                    _external.Write32(physicalDestination, word32);
                     break;
                 case 3:
                     Span<uint> block = stackalloc uint[4];
                     for (int i = 0; i < 4; i++)
+                    {
                         block[i] = _external.ReadDma32(unchecked(source + (uint)(i * 4)) & C.PhysicalAddressMask);
+                        if (generation != _signalGeneration) return false;
+                    }
                     int words = (int)Math.Min(4u, count);
                     for (int i = 0; i < words; i++)
                     {
                         _external.Write32(destination & C.PhysicalAddressMask, block[i]);
+                        if (generation != _signalGeneration) return false;
                         destination = unchecked(destination + destinationStep);
                     }
                     source = unchecked(source + 16);
