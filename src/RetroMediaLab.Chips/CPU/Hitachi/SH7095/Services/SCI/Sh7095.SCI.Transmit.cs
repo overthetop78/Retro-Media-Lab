@@ -9,7 +9,7 @@ public sealed partial class Sh7095
 
     private void StartSerialTransmission()
     {
-        if (_serialTxLength != 0 || (_io[2] & 0x20) == 0
+        if (SerialModuleStopped || _serialTxLength != 0 || (_io[2] & 0x20) == 0
             || (_io[0] & 0x80) != 0 && (_io[4] & 0x38) != 0) return;
         if (_serialTxNextValid) { BeginSerialTransmitFrame(_serialTxNextByte, Ticks); return; }
         if ((_io[4] & 0x80) != 0) return;
@@ -32,7 +32,7 @@ public sealed partial class Sh7095
             int position = bits + 1;
             if ((_serialTxMode & 0x24) != 0)
             {
-                int extra = (_serialTxMode & 4) != 0 ? _io[4] & 1
+                int extra = (_serialTxMode & SciMp) != 0 ? (SerialMultiprocessorTransmitBit ? 1 : 0)
                     : (BitOperations.PopCount((uint)(data & ((1 << bits) - 1))) & 1) ^ ((_serialTxMode >> 4) & 1);
                 frame |= (uint)extra << position++;
             }

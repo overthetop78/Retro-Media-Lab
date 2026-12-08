@@ -39,8 +39,10 @@ public sealed class Mega32XChipTests
         if (change == 0) soc.Write8(0x40000300, 0);
         else if (change == 1) soc.Write8(0x60000300, 0);
         else soc.Write8(0xfffffe92, 9);
-        Assert.Equal(3, soc.WaitStates(0x300, false));
+        Assert.Equal(0, soc.WaitStates(0x300, false)); // The four fill accesses pay the delay themselves.
+        ulong beforeFill = soc.Ticks;
         Assert.Equal(0xabcd, soc.Read16(0x300));
+        Assert.Equal(16ul, soc.Ticks - beforeFill); // Four logical accesses, each 1 + 3 waits.
         soc.LoadContext(saved);
         Assert.Equal(0x1234, soc.Read16(0x300));
     }
@@ -120,10 +122,14 @@ public sealed class Mega32XChipTests
         Assert.Equal(0x0f10, soc.Read16(0x30f));
         memory.Write16(0x300, 0xabcd);
         Assert.Equal(0x0001, soc.Fetch16(0x300));
-        soc.Write8(0xfffffe92, 3); // code cache disabled, data cache retained
-        Assert.Equal(0xabcd, soc.Fetch16(0x300)); Assert.Equal(0x0001, soc.Read16(0x300));
-        soc.Write8(0xfffffe92, 5); // data cache disabled, code cache retained
-        Assert.Equal(0x0001, soc.Fetch16(0x300)); Assert.Equal(0xabcd, soc.Read16(0x300));
+        soc.Write8(0xfffffe92, 3); // ID inhibits replacement, not resident instruction hits (8.4.5).
+        Assert.Equal(0x0001, soc.Fetch16(0x300)); Assert.Equal(0x0001, soc.Read16(0x300));
+        memory.Write16(0x320, 0xabcd); Assert.Equal(0xabcd, soc.Fetch16(0x320));
+        memory.Write16(0x320, 0xabce); Assert.Equal(0xabce, soc.Fetch16(0x320)); // Miss was not installed.
+        soc.Write8(0xfffffe92, 5); // OD likewise retains existing data hits.
+        Assert.Equal(0x0001, soc.Fetch16(0x300)); Assert.Equal(0x0001, soc.Read16(0x300));
+        memory.Write16(0x330, 0x1212); Assert.Equal(0x1212, soc.Read16(0x330));
+        memory.Write16(0x330, 0x3434); Assert.Equal(0x3434, soc.Read16(0x330));
         soc.Write8(0xfffffe92, 0x11);
         Assert.Equal(0xabcd, soc.Fetch16(0x300));
         soc.Write16(0xfffffe14, 0x1234); soc.Write8(0xfffffe17, 0x10);

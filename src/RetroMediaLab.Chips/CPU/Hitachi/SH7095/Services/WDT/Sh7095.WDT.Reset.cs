@@ -22,13 +22,14 @@ public sealed partial class Sh7095
         _watchdogCpuResetType = (_io[C.WatchdogResetControlRegister] & C.WatchdogResetSelect) != 0
             ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn;
         _watchdogCpuResetDue = true;
+        SchedulePeripheralEvent(); // Reset-vector reads can themselves advance a physical bus.
         CompleteWatchdogCpuReset();
     }
 
     private void CompleteWatchdogCpuReset()
     {
         // Never overwrite an interpreter/native frame while its current bus transaction is unwinding.
-        if (!_watchdogCpuResetDue || _executingCpu) return;
+        if (!_watchdogCpuResetDue || _executingCpu || _pendingBusReset != 0) return;
         _watchdogCpuResetDue = false;
         Cpu.Reset(_watchdogCpuResetType == Sh7095ResetType.Manual, Ticks);
         UpdateInterrupt();

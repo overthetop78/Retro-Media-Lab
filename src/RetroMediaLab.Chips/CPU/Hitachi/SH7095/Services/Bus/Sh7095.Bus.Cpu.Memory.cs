@@ -13,11 +13,13 @@ public sealed partial class Sh7095
             return value;
         }
 
-        public Sh2NativeReadCache GetNativeReadCache() => new(owner._cache, owner._tags, owner._valid, owner._io, owner._nativeReadPolicy, owner._lru);
+        public Sh2NativeReadCache GetNativeReadCache() => owner.UbcEnabled ? default : owner._physicalBus is not null && (owner.Io32(0x1e0) & 0x1000) != 0
+            ? default : new(owner._cache, owner._tags, owner._valid, owner._io, owner._nativeReadPolicy, owner._lru);
 
         public byte Read8(uint address)
         {
             byte value = owner.Read8(address);
+            owner.ObserveUbcCycle(address, value, 1, false);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             return value;
         }
@@ -25,6 +27,7 @@ public sealed partial class Sh7095
         public ushort Read16(uint address)
         {
             ushort value = owner.Read16(address);
+            owner.ObserveUbcCycle(address, value, 2, false);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             return value;
         }
@@ -32,6 +35,7 @@ public sealed partial class Sh7095
         public uint Read32(uint address)
         {
             uint value = owner.Read32(address);
+            owner.ObserveUbcCycle(address, value, 4, false);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             return value;
         }
@@ -53,18 +57,21 @@ public sealed partial class Sh7095
         public void Write8(uint address, byte value)
         {
             owner.Write8(address, value);
+            owner.ObserveUbcCycle(address, value, 1, true);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
         }
 
         public void Write16(uint address, ushort value)
         {
             owner.Write16(address, value);
+            owner.ObserveUbcCycle(address, value, 2, true);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
         }
 
         public void Write32(uint address, uint value)
         {
             owner.Write32(address, value);
+            owner.ObserveUbcCycle(address, value, 4, true);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
         }
 

@@ -34,7 +34,7 @@ internal sealed partial class Sh2X64Block
         private bool ControlInstruction(ushort opcode)
         {
             if (opcode == 0x001b)
-            { Constant(0, 1); StoreS(Sh2X64Context.Sleeping); return true; }
+            { Constant(0, 0); Constant(8, 0); Access(0x252); return true; }
             int top = opcode >> 12;
             if (top is 10 or 11)
             {

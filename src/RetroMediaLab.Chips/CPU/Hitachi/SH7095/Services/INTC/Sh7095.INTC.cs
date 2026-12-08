@@ -7,7 +7,9 @@ public sealed partial class Sh7095
     private void UpdateInterrupt()
     {
         int level = _nmiPending ? 16 : _externalLevel, vector = _nmiPending ? 11 : _externalVector;
-        void Consider(int candidate, int irqVector) { if (candidate > level) { level = candidate; vector = irqVector & C.InterruptVectorMask; } }
+        bool external = !_nmiPending && _externalLevel != 0;
+        void Consider(int candidate, int irqVector) { if (candidate > level) { level = candidate; vector = irqVector & C.InterruptVectorMask; external = false; } }
+        if (_ubcPending && level < 16) { level = 15; vector = 12; external = false; }
         // VCRC high = capture, VCRC low = compare A/B, VCRD high = overflow.
         // 0x65 is the SCI transmit-end vector, not an FRT vector.
         // Equal-priority sources retain this hardware ordering (manual table 5.4).
@@ -37,6 +39,8 @@ public sealed partial class Sh7095
                 : (frtPending & 0x0c) != 0 ? _io[0x67] : _io[0x68];
             Consider(_io[0x60] & 15, frtVector);
         }
+        _selectedExternalInterrupt = external;
         Cpu.SetInterrupt(level, vector);
+        if (_powerState == Enums.Sh7095PowerState.Sleep && !Cpu.Sleeping) _powerState = Enums.Sh7095PowerState.Running;
     }
 }

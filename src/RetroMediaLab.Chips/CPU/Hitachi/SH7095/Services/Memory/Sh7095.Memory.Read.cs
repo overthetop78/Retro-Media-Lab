@@ -19,15 +19,21 @@ public sealed partial class Sh7095
         if (area == 6) return _cache[address & 4095];
         if (area == 3) return (byte)(ReadAddressArray(address) >> ((3 - (int)(address & 3)) * 8));
         uint physical = address & C.PhysicalAddressMask;
-        if (_memoryMode == Sh7095MemoryMode.DirectMapped && area < 2) return _external.Read8(physical);
-        if (area == 0 && (_io[0x92] & 5) == 1)
+        if (_memoryMode == Sh7095MemoryMode.DirectMapped && area < 2)
+            return _physicalBus is not null && IsPhysicalAddress(address) ? (byte)ReadPhysicalBus(address, 1, Sh7095BusCycleType.DataRead) : _external.Read8(physical);
+        if (area == 0 && (_io[0x92] & 1) != 0)
         {
             int line = FindLine(physical);
-            if (line < 0) line = LoadCacheLine(physical);
-            else TouchCacheLine(line);
-            return _cache[line * 16 + (physical & 15)];
+            if (line < 0 && (_io[0x92] & 4) == 0) line = LoadCacheLine(physical);
+            else if (line >= 0) TouchCacheLine(line);
+            if (line >= 0)
+            {
+                int offset = (int)(physical & 15);
+                if (_physicalBus is not null && IsLittleEndianCacheAddress(physical)) offset ^= 3;
+                return _cache[line * 16 + offset];
+            }
         }
-        return _external.Read8(physical);
+        return _physicalBus is not null && IsPhysicalAddress(address) ? (byte)ReadPhysicalBus(address, 1, Sh7095BusCycleType.DataRead) : _external.Read8(physical);
     }
 
     public ushort Read16(uint a)
@@ -42,18 +48,27 @@ public sealed partial class Sh7095
             return (ushort)(ReadInternalByte(offset) << 8 | ReadInternalByte(offset + 1));
         }
         if ((region) == 6) return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan((int)(a & 4094), 2));
-        if (region < 2 && (_memoryMode == Sh7095MemoryMode.DirectMapped || a >= 0x20000000 || (_io[0x92] & 5) != 1)) return _external.Read16(a & 0x1fffffff);
+        if (region < 2 && (_memoryMode == Sh7095MemoryMode.DirectMapped || a >= 0x20000000 || (_io[0x92] & 1) == 0)) return _physicalBus is not null && IsPhysicalAddress(a) ? (ushort)ReadPhysicalBus(a, 2, Sh7095BusCycleType.DataRead) : _external.Read16(a & 0x1fffffff);
         if (a < 0x20000000 && (a & 15) <= 14)
         {
-            int line = FindLine(a); if (line < 0) line = LoadCacheLine(a);
+            int line = FindLine(a);
+            if (line < 0)
+            {
+                if ((_io[0x92] & 4) != 0) return _physicalBus is not null && IsPhysicalAddress(a)
+                    ? (ushort)ReadPhysicalBus(a, 2, Sh7095BusCycleType.DataRead) : _external.Read16(a & C.PhysicalAddressMask);
+                line = LoadCacheLine(a);
+            }
             else TouchCacheLine(line);
-            return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan(line * 16 + (int)(a & 15), 2));
+            int offset = (int)(a & 15);
+            if (_physicalBus is not null && IsLittleEndianCacheAddress(a)) offset ^= 2;
+            return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan(line * 16 + offset, 2));
         }
         return (ushort)((Read8(a) << 8) | Read8(a + 1));
     }
 
     public uint Read32(uint a)
     {
+        if (a >= 0xffffff80 && IsDmaChannelRegister(a)) { SynchronizePeripherals(); return ReadDmaChannelRegister(a); }
         if (a == 0xffffffb0) { SynchronizePeripherals(); return ReadDmaOperation(); }
         if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) return Io32((int)(a & 511));
         if (IsBscRegister(a)) { SynchronizePeripherals(); return ReadBscRegister(a); }
@@ -64,10 +79,16 @@ public sealed partial class Sh7095
             return (uint)(ReadInternalByte(offset) << 24 | ReadInternalByte(offset + 1) << 16 | ReadInternalByte(offset + 2) << 8 | ReadInternalByte(offset + 3));
         }
         if ((region) == 6) return BinaryPrimitives.ReadUInt32BigEndian(_cache.AsSpan((int)(a & 4092), 4));
-        if (region < 2 && (_memoryMode == Sh7095MemoryMode.DirectMapped || a >= 0x20000000 || (_io[0x92] & 5) != 1)) return _external.Read32(a & 0x1fffffff);
+        if (region < 2 && (_memoryMode == Sh7095MemoryMode.DirectMapped || a >= 0x20000000 || (_io[0x92] & 1) == 0)) return _physicalBus is not null && IsPhysicalAddress(a) ? ReadPhysicalBus(a, 4, Sh7095BusCycleType.DataRead) : _external.Read32(a & 0x1fffffff);
         if (a < 0x20000000 && (a & 15) <= 12)
         {
-            int line = FindLine(a); if (line < 0) line = LoadCacheLine(a);
+            int line = FindLine(a);
+            if (line < 0)
+            {
+                if ((_io[0x92] & 4) != 0) return _physicalBus is not null && IsPhysicalAddress(a)
+                    ? ReadPhysicalBus(a, 4, Sh7095BusCycleType.DataRead) : _external.Read32(a & C.PhysicalAddressMask);
+                line = LoadCacheLine(a);
+            }
             else TouchCacheLine(line);
             return BinaryPrimitives.ReadUInt32BigEndian(_cache.AsSpan(line * 16 + (int)(a & 15), 4));
         }

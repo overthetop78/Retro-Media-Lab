@@ -8,11 +8,13 @@ public sealed partial class Sh7095
     public void SaveContext(Span<byte> data)
     {
         if (data.Length != ContextSize) throw new ArgumentException(nameof(data));
+        if (_processingPhysicalBus || _inDma || _inDackSignal || _fallingClockEdge || _executingCpu && (_physicalReplyPending || _cpuPhysicalBusPending))
+            throw new InvalidOperationException("Capture the CPU state at a completed instruction boundary; physical peripheral phases can be saved outside the active CPU frame.");
         SynchronizePeripherals();
         CompleteWatchdogCpuReset();
         if (_cpuTransition != CpuTransition.None)
             throw new InvalidOperationException("Save the state after the current CPU transition completes.");
-        if (_watchdogCpuResetDue) throw new InvalidOperationException("Save the reset state after the current CPU transaction completes.");
+        if (_watchdogCpuResetDue && _pendingBusReset == 0) throw new InvalidOperationException("Save the reset state after the current CPU transaction completes.");
         data.Clear();
         BinaryPrimitives.WriteUInt32LittleEndian(data, C.ContextSignature);
         Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
@@ -22,8 +24,16 @@ public sealed partial class Sh7095
         _valid.CopyTo(data[offset..]); offset += _valid.Length;
         _lru.CopyTo(data[offset..]); offset += _lru.Length;
         foreach (uint tag in _tags) { BinaryPrimitives.WriteUInt32LittleEndian(data[offset..], tag); offset += 4; }
-        Span<int> words = stackalloc int[9] {_ocra, _ocrb, _frtRemainder, _wdtRemainder, _dmaBudget, _externalLevel, _externalVector, Dreq[0] ? 1 : 0, Dreq[1] ? 1 : 0 };
+        Span<int> words = stackalloc int[9] {_ocra, _ocrb, _frtRemainder, _wdtRemainder, 0, _externalLevel, _externalVector, Dreq[0] ? 1 : 0, Dreq[1] ? 1 : 0 };
         foreach (int word in words) { BinaryPrimitives.WriteInt32LittleEndian(data[offset..], word); offset += 4; }
+        SavePhysicalBusState(data);
+        SaveDmaState(data);
+        data[C.UbcStateOffset] = (byte)((_ubcSequenceMatched ? 1 : 0) | (_ubcPending ? 2 : 0));
+        data[C.UbcAfterOffset] = _ubcAfterInstruction;
+        data[C.ExternalIrlModeOffset] = _externalIrlInputs ? (byte)1 : (byte)0;
+        data[C.PowerStateOffset] = (byte)_powerState;
+        BinaryPrimitives.WriteUInt64LittleEndian(data[C.StandbyWakeOffset..], _standbyWakeDeadline);
+        BinaryPrimitives.WriteUInt64LittleEndian(data[C.StandbyNmiOffset..], _standbyNmiEligibleAt);
         data[C.NmiInputOffset] = (byte)(_nmiInput ? 1 : 0);
         data[C.NmiPendingOffset] = (byte)(_nmiPending ? 1 : 0);
         data[C.DmaStatusReadOffset] = _dmaStatusRead;

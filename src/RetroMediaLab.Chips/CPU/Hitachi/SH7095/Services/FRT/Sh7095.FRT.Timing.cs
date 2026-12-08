@@ -22,6 +22,7 @@ public sealed partial class Sh7095
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private void AdvanceFreeRunningTimer(int cycles)
     {
+        if (TimerModuleStopped) return;
         int select = _io[C.FrtControlRegister] & 3;
         if (select != 3)
         {
@@ -53,6 +54,7 @@ public sealed partial class Sh7095
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private ulong NextFreeRunningTimerEvent(ulong next)
     {
+        if (TimerModuleStopped) return next;
         int select = _io[C.FrtControlRegister] & 3;
         if (select != 3)
         {

@@ -10,6 +10,7 @@ public sealed partial class Sh7095
 
     public Sh2NativeReadMap GetNativeReadMap()
     {
+        if (UbcEnabled || _physicalBus is not null) return default; // External reads must complete their physical transaction.
         Sh2NativeReadMap map = _external is ISh2NativeMappedBus provider ? provider.GetNativeReadMap() : default;
         return map.Pages.IsEmpty ? default : new(map.Pages, _io, _nativeReadPolicy);
     }
@@ -20,6 +21,9 @@ public sealed partial class Sh7095
         if (area == 6) { memory = _cache; start = address & ~4095u; return true; }
         if (area < 2)
         {
+            if (_physicalBus is not null && (_memoryMode == Sh7095MemoryMode.DirectMapped
+                || area != 0 || (_io[0x92] & 1) == 0 || FindLine(physical) < 0))
+            { memory = default; start = 0; return false; }
             if (_memoryMode == Sh7095MemoryMode.DirectMapped)
             {
                 if (_external.TryMapFetch(physical, out memory, out start, out waitStates))
@@ -30,10 +34,18 @@ public sealed partial class Sh7095
                 }
                 memory = default; start = 0; return false;
             }
-            if (area == 0 && (_io[0x92] & 3) == 1)
+            if (area == 0 && (_io[0x92] & 1) != 0)
             {
                 int line = FindLine(physical);
-                if (line >= 0) { memory = _cache.AsMemory(line * 16, 16); start = address & ~15u; return true; }
+                if (line >= 0)
+                {
+                    if (_physicalBus is not null && IsLittleEndianCacheAddress(physical))
+                    { memory = _cache.AsMemory(line * 16 + ((int)(physical & 14) ^ 2), 2); start = address & ~1u; }
+                    else { memory = _cache.AsMemory(line * 16, 16); start = address & ~15u; }
+                    return true;
+                }
+                if ((_io[0x92] & 2) != 0 && _external.TryMapFetch(physical, out memory, out start, out waitStates))
+                { start |= address & 0xe0000000; return true; }
             }
             else if (_external.TryMapFetch(physical, out memory, out start, out waitStates))
             { start |= address & 0xe0000000; return true; }

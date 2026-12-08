@@ -18,7 +18,7 @@ public sealed partial class Sh7095
             if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return external;
             if (external < 0) return -1;
             long mode = (long)owner._io[0x92] << 48;
-            if (address < 0x20000000 && (owner._io[0x92] & 3) == 1)
+            if (address < 0x20000000 && (owner._io[0x92] & 1) != 0)
             {
                 int line = owner.FindLine(physical);
                 return line < 0 ? mode | (1L << 47) | (external & 0xffffffffL)
@@ -33,8 +33,9 @@ public sealed partial class Sh7095
             if ((region) == 6) return owner.CacheCodeEpoch;
             if (region >= 2) return 0;
             if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return owner._external.CodeEpoch(address & C.PhysicalAddressMask);
-            if (address < 0x20000000 && (owner._io[0x92] & 3) == 1)
-                return owner.CacheCodeEpoch;
+            if (address < 0x20000000 && (owner._io[0x92] & 1) != 0)
+                // ID may mix resident cache code and uncached mapped instructions in one block.
+                return (owner._io[0x92] & 2) != 0 ? 0 : owner.CacheCodeEpoch;
             return owner._external.CodeEpoch(address & C.PhysicalAddressMask);
         }
 

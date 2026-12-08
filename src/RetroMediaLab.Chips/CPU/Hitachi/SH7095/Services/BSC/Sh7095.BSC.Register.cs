@@ -46,7 +46,13 @@ public sealed partial class Sh7095
             }
             default: data &= 0xff; break;
         }
+        bool endianChanged = address == 0xffffffe0 && ((Io32(offset) ^ data) & 0x1000) != 0;
         SetIo32(offset, data);
+        if (endianChanged)
+        {
+            _fetchMapVersion++;
+            if (_executingCpu) Cpu.YieldExecution(); // Reacquire the native cache view after its endian policy changes.
+        }
         UpdateInterrupt();
     }
 }

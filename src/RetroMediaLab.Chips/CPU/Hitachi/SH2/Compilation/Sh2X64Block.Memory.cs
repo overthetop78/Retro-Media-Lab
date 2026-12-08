@@ -58,7 +58,7 @@ internal sealed partial class Sh2X64Block
             Group(7, 0, 0x20000000); Jump(physical, 3);
             Load(11, 3, 64, true); Reg(0x85, 11, 11, true); Jump(physical, 4);
             Load(9, 3, 72, true); NarrowLoad(9, 9, 0); Reg(0x85, 9, 9); Jump(physical, 4);
-            NarrowLoad(9, 11, 0x92); Group(4, 9, 5); Group(7, 9, 1); Jump(fallback, 4);
+            NarrowLoad(9, 11, 0x92); Group(4, 9, 1); Group(7, 9, 1); Jump(fallback, 4);
 
             Mark(physical);
             Move(9, 0); Group(4, 9, 0x1fffffff); Shift(5, 9, 12);

@@ -150,6 +150,12 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             { AccessX64Memory(pointer, 0, 0, 0x230); if (state[Sh2X64Context.CallbackError] != 0) return; }
             if (state[Sh2X64Context.Sleeping] != 0)
             { ulong current = Native64(state, Sh2X64Context.CyclesLow); if (end > current) AdvanceNativeFrame(pointer, (int)(end - current)); return; }
+            if (ObserveInstructions)
+            {
+                uint taken = AccessX64Memory(pointer, 0, 0, 0x253);
+                if (state[Sh2X64Context.CallbackError] != 0) return;
+                if (taken != 0) continue;
+            }
             state[Sh2X64Context.IrqDelay] = 0;
             if ((state[Sh2X64Context.Pc] & 1) != 0)
             { AccessX64Memory(pointer, 0, 0, 0x231); if (state[Sh2X64Context.CallbackError] != 0) return; continue; }
@@ -167,7 +173,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             }
             level = state[Sh2X64Context.IrqLevel];
             interrupt = level == 16 || level > (state[Sh2X64Context.Status] >> 4 & 15);
-            if (_useMultiInstructionX64Blocks && state[Sh2X64Context.Pc] == unchecked(address + 4)
+            if (!ObserveInstructions && _useMultiInstructionX64Blocks && state[Sh2X64Context.Pc] == unchecked(address + 4)
                 && _bus.CodeVersion(address) >= 0)
             {
                 _entryFetchWait = wait;
@@ -195,7 +201,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                     continue;
                 }
             }
-            if (_deferClockUpdates && state[Sh2X64Context.Branch] == 0 && state[Sh2X64Context.Yield] == 0
+            if (!ObserveInstructions && _deferClockUpdates && state[Sh2X64Context.Branch] == 0 && state[Sh2X64Context.Yield] == 0
                 && !interrupt && IsCompiledPureInstruction(opcode) && _bus.CodeVersion(address) >= 0)
             {
                 _entryFetchWait = wait;
@@ -226,6 +232,11 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                 case 0: state[Sh2X64Context.Pc] = unchecked(state[Sh2X64Context.Pc] + 2); break;
                 case 1: state[Sh2X64Context.Pc] = unchecked(state[Sh2X64Context.Pc] + 2); state[Sh2X64Context.Branch] = 2; break;
                 case 2: state[Sh2X64Context.Pc] = state[Sh2X64Context.PreviousPc]; state[Sh2X64Context.Branch] = 0; break;
+            }
+            if (ObserveInstructions)
+            {
+                AccessX64Memory(pointer, address, 0, 0x254);
+                if (state[Sh2X64Context.CallbackError] != 0) return;
             }
             if (state[Sh2X64Context.Yield] == 0) continue;
             state[Sh2X64Context.Yield] = 0;
@@ -364,6 +375,9 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             case 0x230: interrupt((uint)_irqLevel, (uint)_irqVector); Sleeping = false; step(5); break;
             case 0x231: addressErrorCPU(); step(5); break;
             case 0x250: if (Cycles < _executionEnd) step((int)(_executionEnd - Cycles)); break;
+            case 0x252: SLEEP(); break;
+            case 0x253: result = ObserveBeforeInstruction() ? 1u : 0u; break;
+            case 0x254: _instructionObserver!.AfterInstruction(address, unchecked(PC - 4)); break;
             case >= 0x300 and <= 0x30f: NativeIdleDt(kind & 15); break;
             case 0x400ffe: case 0x400ffd: NativeIdleBra(kind & 0xfff); break;
             default: throw new InvalidOperationException("Unsupported native SH-2 bus access.");

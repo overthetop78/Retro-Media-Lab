@@ -29,6 +29,10 @@ public sealed class Sh2MappedMemoryTests
         => Compare(4, address, cacheEnabled: true, dueEvent: false, forceGc: false);
 
     [Fact]
+    public void DataReplacementInhibitStillRoutesP0ThroughTheCacheController()
+        => Compare(4, 0x00200020, cacheEnabled: true, dueEvent: false, forceGc: false, control: 5);
+
+    [Fact]
     public void AnEventCanChangeTheBackingBeforeTheRead()
         => Compare(4, 0x00200020, cacheEnabled: false, dueEvent: true, forceGc: false);
 
@@ -36,13 +40,13 @@ public sealed class Sh2MappedMemoryTests
     public void BackingPinsSurviveCollectionDuringNativeExecution()
         => Compare(4, 0x00200020, cacheEnabled: false, dueEvent: false, forceGc: true);
 
-    private static void Compare(int size, uint address, bool cacheEnabled, bool dueEvent, bool forceGc)
+    private static void Compare(int size, uint address, bool cacheEnabled, bool dueEvent, bool forceGc, byte? control = null)
     {
         Bus? referenceBus = null, nativeBus = null; Sh2<Bus>? reference = null, native = null;
         try
         {
-            referenceBus = new(size, address, cacheEnabled, dueEvent, forceGc);
-            nativeBus = new(size, address, cacheEnabled, dueEvent, forceGc);
+            referenceBus = new(size, address, cacheEnabled, dueEvent, forceGc, control);
+            nativeBus = new(size, address, cacheEnabled, dueEvent, forceGc, control);
             reference = new(referenceBus); native = new(nativeBus);
             reference.Reset(); native.Reset(); reference.R[1] = native.R[1] = address;
             native.UseCompiledBlocks = native.UseFullX64Blocks = native.UseMultiInstructionX64Blocks = true;
@@ -94,9 +98,9 @@ public sealed class Sh2MappedMemoryTests
         public bool EventDelivered;
         public bool DeferClockUpdates => true;
         public ulong NextEventCycle => _dueEvent && !EventDelivered ? 1ul : ulong.MaxValue;
-        public Bus(int size, uint address, bool cacheEnabled, bool dueEvent, bool forceGc)
+        public Bus(int size, uint address, bool cacheEnabled, bool dueEvent, bool forceGc, byte? control = null)
         {
-            _dueEvent = dueEvent; _forceGc = forceGc; _control[0x92] = cacheEnabled ? (byte)1 : (byte)0;
+            _dueEvent = dueEvent; _forceGc = forceGc; _control[0x92] = control ?? (cacheEnabled ? (byte)1 : (byte)0);
             bool initialized = false;
             try
             {

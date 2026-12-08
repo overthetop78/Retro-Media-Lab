@@ -2,12 +2,18 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
+    private ulong _nextNonDmaEvent;
+
     private void SchedulePeripheralEvent()
     {
+        if (InStandby) { _nextPeripheralEvent = _nextNonDmaEvent = _standbyWakeDeadline == 0 ? ulong.MaxValue : _standbyWakeDeadline; return; }
         if (WatchdogInternalResetActive)
         {
             _nextPeripheralEvent = _watchdogReleaseAt == 0 ? _watchdogInternalResetUntil
                 : Math.Min(_watchdogInternalResetUntil, _watchdogReleaseAt);
+            if (_busTransaction.Phase != Enums.Sh7095BscPhase.Idle)
+                _nextPeripheralEvent = NextPhysicalBusEvent(_nextPeripheralEvent);
+            _nextNonDmaEvent = _nextPeripheralEvent;
             return;
         }
         ulong next = ulong.MaxValue;
@@ -15,7 +21,9 @@ public sealed partial class Sh7095
         next = NextWatchdogEvent(next);
         next = NextRefreshEvent(next);
         next = NextSerialEvent(next);
-        if (!_inDma && DmaReady()) next = Math.Min(next, Ticks + (ulong)Math.Max(1, 2 - _dmaBudget));
+        next = NextPhysicalBusEvent(next);
+        _nextNonDmaEvent = next;
+        next = NextDmaEvent(next);
         _nextPeripheralEvent = next;
     }
 }

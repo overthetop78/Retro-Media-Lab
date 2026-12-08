@@ -4,18 +4,25 @@ public sealed partial class Sh7095
 {
     private void SynchronizePeripherals()
     {
-        if (Ticks == _peripheralTicks && (_nextPeripheralEvent > Ticks || _inDma)) return;
+        if (Ticks == _peripheralTicks && (_nextPeripheralEvent > Ticks || _inDma || _processingPhysicalBus)) return;
         int cycles = checked((int)(Ticks - _peripheralTicks)); _peripheralTicks = Ticks;
+        if (InStandby)
+        {
+            HoldPhysicalBusClocks(cycles);
+            AdvanceStandbyClocks(cycles); SchedulePeripheralEvent(); return;
+        }
         if (WatchdogInternalResetActive)
         {
+            uint resetGeneration = _signalGeneration;
             AdvanceWatchdogInternalReset();
+            if (resetGeneration != _signalGeneration) return;
+            if (_busTransaction.Phase != Enums.Sh7095BscPhase.Idle) AdvancePhysicalBus();
             SchedulePeripheralEvent();
             return;
         }
         byte refreshFlags = (byte)(_io[0x1f3] & 0x80);
         byte timerFlags = _io[0x11], watchdogFlags = _io[0x80], serialFlags = _io[4];
         int dma0 = _io[0x18f] & 6, dma1 = _io[0x19f] & 6;
-        bool dmaWasReady = !_inDma && DmaReady();
         uint generation = _signalGeneration;
         AdvanceRefreshTimer(cycles);
         AdvanceFreeRunningTimer(cycles);
@@ -24,13 +31,9 @@ public sealed partial class Sh7095
         if (generation != _signalGeneration) return;
         CompleteSerialTransmission();
         if (generation != _signalGeneration) return;
-        if (!_inDma && DmaReady())
-        {
-            // A request created at this endpoint cannot spend clocks preceding it.
-            if (dmaWasReady) RunDma(cycles);
-            else _dmaBudget = 0;
-        }
-        else _dmaBudget = 0;
+        AdvancePhysicalBus();
+        if (generation != _signalGeneration) return;
+        AdvanceDma();
         if (generation != _signalGeneration) return;
         if (refreshFlags != (_io[0x1f3] & 0x80) || timerFlags != _io[0x11] || watchdogFlags != _io[0x80] || serialFlags != _io[4] || dma0 != (_io[0x18f] & 6) || dma1 != (_io[0x19f] & 6)) UpdateInterrupt();
         SchedulePeripheralEvent();

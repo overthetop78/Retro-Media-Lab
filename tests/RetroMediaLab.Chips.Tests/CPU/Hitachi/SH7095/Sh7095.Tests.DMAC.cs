@@ -5,6 +5,148 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 public sealed partial class Sh7095Tests
 {
     [Theory]
+    [InlineData(0)] [InlineData(1)]
+    public void DmaLongwordRegisterWritesMaskReservedBitsAndCannotSetTransferEnd(int channel)
+    {
+        var chip = new Sh7095(new DmaBus());
+        try
+        {
+            uint start = 0xffffff80u + (uint)channel * 16;
+            chip.Write32(start + 8, 0xff123456); Assert.Equal(0x123456u, chip.Read32(start + 8));
+            chip.Write32(start + 12, 0xffff0002); Assert.Equal(0u, chip.Read32(start + 12));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)]
+    public void DmaTransferEndRequiresReadThenWriteAndRestoresThatAcknowledge(int channel)
+    {
+        var chip = new Sh7095(new DmaBus());
+        try
+        {
+            uint start = 0xffffff80u + (uint)channel * 16;
+            chip.Write32(start, 0x06000300); chip.Write32(start + 4, 0x06000400);
+            chip.Write32(start + 8, 1); chip.Write32(start + 12, 0x0201); chip.Write32(0xffffffb0, 1); chip.AdvanceCycles(2);
+            chip.Write32(start + 12, 0); // No status read: TE remains set.
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.Equal(2, state[140 + 0x18f + channel * 16] & 2);
+            Assert.Equal(2u, chip.Read32(start + 12) & 2); chip.SaveContext(state);
+            chip.Write32(start + 12, 0); Assert.Equal(0u, chip.Read32(start + 12) & 2);
+            chip.LoadContext(state); chip.Write32(start + 12, 0); Assert.Equal(0u, chip.Read32(start + 12) & 2);
+            chip.LoadContext(state); chip.Reset(); chip.SaveContext(state);
+            Assert.Equal(0, state[global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants.DmaTransactionOffset + 5]);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(2, 2)] [InlineData(3, 5)]
+    public void LogicalDmaHasDistinctReadAndWriteEventsRatherThanAnAtomicUnit(int sizeCode, int count)
+    {
+        var bus = new DmaBus(); var chip = new Sh7095(bus);
+        try
+        {
+            var events = new List<(char Access, ulong At)>(); ulong start = chip.Ticks;
+            bus.AfterDmaRead = () => events.Add(('R', chip.Ticks - start));
+            bus.AfterDmaWrite = () => events.Add(('W', chip.Ticks - start));
+            chip.Write32(0xffffff80, 0x06000300); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, (uint)count); chip.Write32(0xffffff8c, (uint)(0x5201 | sizeCode << 10)); chip.Write32(0xffffffb0, 1);
+            var expected = new List<(char Access, ulong At)>(); ulong at = 0;
+            for (int remaining = count; remaining > 0;)
+            {
+                int reads = sizeCode == 3 ? 4 : 1, writes = Math.Min(reads, remaining);
+                for (int i = 0; i < reads; i++) expected.Add(('R', ++at));
+                for (int i = 0; i < writes; i++) expected.Add(('W', ++at));
+                remaining -= writes;
+            }
+            chip.AdvanceCycles((int)at); Assert.Equal(expected, events); Assert.Equal(0u, chip.Read32(0xffffff88));
+        }
+        finally { bus.AfterDmaRead = bus.AfterDmaWrite = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(2, 2, 1)] [InlineData(2, 2, 3)]
+    [InlineData(3, 5, 2)] [InlineData(3, 5, 6)] [InlineData(3, 5, 10)]
+    public void LogicalDmaRestoresPartiallyReadAndWrittenUnitsWithoutRepeatingAccesses(int sizeCode, int count, int captureAt)
+    {
+        var bus = new DmaBus(); var chip = new Sh7095(bus);
+        try
+        {
+            var events = new List<(char Access, ulong At)>();
+            bus.AfterDmaRead = () => events.Add(('R', chip.Ticks)); bus.AfterDmaWrite = () => events.Add(('W', chip.Ticks));
+            chip.Write32(0xffffff80, 0x06000300); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, (uint)count); chip.Write32(0xffffff8c, (uint)(0x5201 | sizeCode << 10)); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(captureAt); byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state); Assert.True(Sh7095.CanLoadContext(state));
+            events.Clear(); bus.ReadAddresses.Clear(); bus.WriteAddresses.Clear(); chip.AdvanceCycles(30);
+            var expectedEvents = events.ToArray(); var reads = bus.ReadAddresses.ToArray(); var writes = bus.WriteAddresses.ToArray();
+            byte[] expected = new byte[Sh7095.ContextSize]; chip.SaveContext(expected);
+            chip.LoadContext(state); events.Clear(); bus.ReadAddresses.Clear(); bus.WriteAddresses.Clear(); chip.AdvanceCycles(30);
+            Assert.Equal(expectedEvents, events.ToArray()); Assert.Equal(reads, bus.ReadAddresses); Assert.Equal(writes, bus.WriteAddresses);
+            byte[] actual = new byte[Sh7095.ContextSize]; chip.SaveContext(actual); Assert.Equal(expected, actual);
+        }
+        finally { bus.AfterDmaRead = bus.AfterDmaWrite = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void LogicalDmaWaitStatesAndPendingDeadlineSurviveRestore()
+    {
+        var bus = new DmaBus { ReadWait = 2, WriteWait = 3 }; var chip = new Sh7095(bus);
+        try
+        {
+            var events = new List<(char Access, ulong At)>();
+            bus.AfterDmaRead = () => events.Add(('R', chip.Ticks)); bus.AfterDmaWrite = () => events.Add(('W', chip.Ticks));
+            chip.Write32(0xffffff80, 0x06000300); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, 2); chip.Write32(0xffffff8c, 0x5a01); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(5); Assert.Equal(new[] { ('R', 3UL) }, events.ToArray());
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state); Assert.True(Sh7095.CanLoadContext(state));
+            chip.AdvanceCycles(9); Assert.Equal(new[] { ('R', 3UL), ('W', 7UL), ('R', 10UL), ('W', 14UL) }, events.ToArray());
+            byte[] expected = new byte[Sh7095.ContextSize]; chip.SaveContext(expected);
+            chip.LoadContext(state); events.Clear(); chip.AdvanceCycles(9);
+            Assert.Equal(new[] { ('W', 7UL), ('R', 10UL), ('W', 14UL) }, events.ToArray());
+            byte[] actual = new byte[Sh7095.ContextSize]; chip.SaveContext(actual); Assert.Equal(expected, actual);
+        }
+        finally { bus.AfterDmaRead = bus.AfterDmaWrite = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)] [InlineData(true, false)] [InlineData(true, true)]
+    public void DmaZeroCountStartsAtSixteenMillionWordsRatherThanEnding(bool physical, bool block)
+    {
+        var pins = physical ? new PhysicalTestBus(4) : null;
+        global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.ISh2Bus bus = pins is null ? new DmaBus() : pins;
+        var chip = new Sh7095(bus, physical ? false : null); if (pins is not null) pins.Clock = () => chip.Ticks;
+        try
+        {
+            chip.Write32(0xffffffe8, 0xa55a0000);
+            chip.Write32(0xffffff80, 0x20000100); chip.Write32(0xffffff84, 0x20000300);
+            chip.Write32(0xffffff88, 0); chip.Write32(0xffffff8c, block ? 0x5e01u : 0x5a01u); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(0); byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state); Assert.True(Sh7095.CanLoadContext(state));
+            const int count = global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants.DmaTransactionOffset + 16;
+            Assert.Equal(0x1000000u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(state.AsSpan(count)));
+            chip.AdvanceCycles(physical ? block ? 11 : 5 : block ? 5 : 2);
+            Assert.Equal(0xffffffu, chip.Read32(0xffffff88)); Assert.Equal(0u, chip.Read32(0xffffff8c) & 2);
+        }
+        finally { if (pins is not null) pins.Clock = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void LogicalDmaRejectsSnapshotInsideAnUnfinishedDeviceCallbackWithoutWritingIt()
+    {
+        var bus = new DmaBus(); var chip = new Sh7095(bus);
+        try
+        {
+            byte[] state = new byte[Sh7095.ContextSize]; Array.Fill(state, (byte)0xcc); bool observed = false;
+            bus.AfterDmaRead = () => { Assert.Throws<InvalidOperationException>(() => chip.SaveContext(state)); observed = true; };
+            chip.Write32(0xffffff80, 0x06000300); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, 1); chip.Write32(0xffffff8c, 0x5a01); chip.Write32(0xffffffb0, 1); chip.AdvanceCycles(2);
+            Assert.True(observed); Assert.All(state, value => Assert.Equal(0xcc, value));
+            Assert.Equal(1, bus.DmaReads); Assert.Equal(1, bus.Writes); Assert.Equal(0u, chip.Read32(0xffffff88));
+        }
+        finally { bus.AfterDmaRead = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -32,7 +174,7 @@ public sealed partial class Sh7095Tests
     }
 
     [Fact]
-    public void DmaStopsBeforeTheNextTransactionWhenDmaorIsDisabledDuringARead()
+    public void DmaStopsAtTheReadBusCycleWhenDmaorIsDisabled()
     {
         var bus = new DmaBus();
         var chip = new Sh7095(bus);
@@ -46,8 +188,8 @@ public sealed partial class Sh7095Tests
             chip.Write32(0xffffffb0, 1);
             chip.AdvanceCycles(16);
             Assert.Equal(1, bus.DmaReads);
-            Assert.Equal(1, bus.Writes);
-            Assert.Equal(7u, chip.Read32(0xffffff88));
+            Assert.Equal(0, bus.Writes); // Manual 9.3.8: DME aborts at the end of the read cycle.
+            Assert.Equal(8u, chip.Read32(0xffffff88));
             Assert.Equal(0u, chip.Read32(0xffffffb0));
         }
         finally { chip.Cpu.ClearCodeCache(); }
@@ -66,8 +208,8 @@ public sealed partial class Sh7095Tests
             chip.Write32(0xffffff88, (uint)count);
             chip.Write32(0xffffff8c, 0x4e01); // Fixed SM is ignored for 16-byte source; destination increments.
             chip.Write32(0xffffffb0, 1);
-            chip.AdvanceCycles(4);
             int reads = ((count + 3) / 4) * 4;
+            chip.AdvanceCycles(reads + count); // One logical bus cycle per read/write, no additional waits.
             Assert.Equal(Enumerable.Range(0, reads).Select(i => 0x06000300u + (uint)i * 4), bus.ReadAddresses);
             Assert.Equal(Enumerable.Range(0, count).Select(i => 0x06000400u + (uint)i * 4), bus.WriteAddresses);
             Assert.Equal(0x06000300u + (uint)reads * 4, chip.Read32(0xffffff80));
@@ -105,7 +247,147 @@ public sealed partial class Sh7095Tests
             bus.ReadAddresses.Clear();
             chip.AdvanceCycles(2);
             Assert.Equal(next, bus.ReadAddresses.Single());
-            Assert.Equal(0x06000300u, next);
+            Assert.Equal(roundRobin ? 0x06000300u : 0x06000310u, next);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void DmaPriorityRespectsCycleStealAndBurstAcrossRestoration(bool burst0, bool burst1, bool roundRobin)
+    {
+        var bus = new DmaBus();
+        var chip = new Sh7095(bus);
+        try
+        {
+            for (int channel = 0; channel < 2; channel++)
+            {
+                uint b = 0xffffff80u + (uint)channel * 16;
+                chip.Write32(b, 0x06000300u + (uint)channel * 16);
+                chip.Write32(b + 4, 0x06000400);
+                chip.Write32(b + 8, 3);
+                bool burst = channel == 0 ? burst0 : burst1;
+                chip.Write32(b + 12, 0x0a01u | (burst ? 0x10u : 0u));
+            }
+            chip.Write32(0xffffffb0, roundRobin ? 9u : 1u);
+            chip.AdvanceCycles(2);
+            byte[] saved = new byte[Sh7095.ContextSize];
+            chip.SaveContext(saved);
+            Assert.True(Sh7095.CanLoadContext(saved));
+            chip.AdvanceCycles(10);
+            int[] expected = roundRobin ? [1, 0, 1, 0, 1, 0]
+                : burst0 ? [0, 0, 0, 1, 1, 1] : [0, 1, 0, 1, 0, 1];
+            Assert.Equal(expected.Select(c => 0x06000300u + (uint)c * 16), bus.ReadAddresses);
+            uint[] continuation = bus.ReadAddresses.Skip(1).ToArray();
+            chip.LoadContext(saved);
+            bus.ReadAddresses.Clear();
+            chip.AdvanceCycles(10);
+            Assert.Equal(continuation, bus.ReadAddresses);
+            saved[6436 + 48] = 2;
+            Assert.False(Sh7095.CanLoadContext(saved));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void GroupedDmaStopsAtTheTimerDeadlineAndKeepsTheEngagedWriteAndCallbackOrder()
+    {
+        var host = new DmaBus(); var chip = new Sh7095(host);
+        var order = new List<string>();
+        Action<bool> onTimer = high =>
+        {
+            if (!high) return;
+            order.Add($"timer:{chip.Ticks}"); chip.Write32(0xffffffb0, 0);
+        };
+        chip.TimerOutputAChanged += onTimer;
+        try
+        {
+            chip.Write8(0xfffffe17, 2); chip.Write16(0xfffffe14, 1);
+            host.AfterDmaWrite = () => order.Add($"write:{chip.Ticks}");
+            chip.Write32(0xffffff80, 0x06000300); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, 16); chip.Write32(0xffffff8c, 0x0a01); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(32);
+            Assert.Equal(new[] { "write:2", "write:4", "write:6", "timer:8", "write:8" }, order);
+            // The register-write synchronization has already engaged the next read, as before batching.
+            Assert.Equal(5, host.DmaReads);
+            Assert.Equal(4, host.Writes); Assert.Equal(12u, chip.Read32(0xffffff88));
+            Assert.Equal(4, chip.Read16(0xfffffe12));
+        }
+        finally { host.AfterDmaWrite = null; chip.TimerOutputAChanged -= onTimer; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void LogicalDreqEdgeTransfersOneCycleStealUnitOrTheCompleteBurst(bool burst)
+    {
+        var host = new DmaBus(); var chip = new Sh7095(host); host.CpuReads = 0;
+        try
+        {
+            chip.Write32(0xffffff80, 0x06000300); chip.Write32(0xffffff84, 0x06000400);
+            chip.Write32(0xffffff88, 3); chip.Write32(0xffffff8c, burst ? 0x0851u : 0x0841u);
+            chip.Write32(0xffffffb0, 1); chip.SetDreq(0, true); chip.AdvanceCycles(20);
+            Assert.Equal(burst ? 3 : 1, host.Writes); Assert.Equal(burst ? 0u : 2u, chip.Read32(0xffffff88));
+            chip.AdvanceCycles(20); Assert.Equal(burst ? 3 : 1, host.Writes);
+            if (!burst)
+            {
+                chip.SetDreq(0, false); chip.SetDreq(0, true); chip.AdvanceCycles(4);
+                Assert.Equal(2, host.Writes); Assert.Equal(1u, chip.Read32(0xffffff88));
+                chip.SetDreq(0, false); chip.SetDreq(0, true); chip.AdvanceCycles(4);
+                Assert.Equal(3, host.Writes); Assert.Equal(0u, chip.Read32(0xffffff88));
+            }
+            Assert.Equal(2u, chip.Read32(0xffffff8c) & 2); Assert.Equal(0, host.CpuReads);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void PendingLogicalDreqEdgeSurvivesContextWhileTheOtherChannelOwnsTheUnit()
+    {
+        var host = new DmaBus(); var chip = new Sh7095(host); host.CpuReads = 0;
+        try
+        {
+            for (int channel = 0; channel < 2; channel++)
+            {
+                uint b = 0xffffff80u + (uint)channel * 16;
+                chip.Write32(b, 0x06000300u + (uint)channel * 16); chip.Write32(b + 4, 0x06000400);
+                chip.Write32(b + 8, 1); chip.Write32(b + 12, 0x0841);
+            }
+            host.AfterDmaRead = () => chip.SetDreq(1, true);
+            chip.Write32(0xffffffb0, 1); chip.SetDreq(0, true); chip.AdvanceCycles(1);
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved); Assert.True(Sh7095.CanLoadContext(saved));
+            Assert.Equal(2, saved[6436 + 61]);
+            chip.AdvanceCycles(8); byte[] expected = new byte[Sh7095.ContextSize]; chip.SaveContext(expected);
+            Assert.Equal(2, host.Writes); Assert.Equal(new[] { 0x06000300u, 0x06000310u }, host.ReadAddresses);
+            chip.LoadContext(saved); host.ReadAddresses.Clear(); chip.AdvanceCycles(8);
+            byte[] actual = new byte[Sh7095.ContextSize]; chip.SaveContext(actual);
+            Assert.Equal(new[] { 0x06000310u }, host.ReadAddresses); Assert.Equal(expected, actual);
+        }
+        finally { host.AfterDmaRead = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void DmaReadsAndWritesTheInternalFrtRegisterWithoutUsingTheExternalCpuBus(bool write)
+    {
+        var host = new DmaBus(); var chip = new Sh7095(host); host.CpuReads = 0;
+        try
+        {
+            chip.Write8(0xfffffe16, 3); // External FRT clock keeps the sampled counter stable.
+            if (!write) chip.Write16(0xfffffe12, 0x1234);
+            chip.Write32(0xffffff80, write ? 0x06000300u : 0xfffffe12u);
+            chip.Write32(0xffffff84, write ? 0xfffffe12u : 0x06000400u);
+            chip.Write32(0xffffff88, 1); chip.Write32(0xffffff8c, 0x0601); chip.Write32(0xffffffb0, 1);
+            chip.AdvanceCycles(1);
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved); Assert.True(Sh7095.CanLoadContext(saved));
+            chip.AdvanceCycles(1); byte[] expected = new byte[Sh7095.ContextSize]; chip.SaveContext(expected);
+            Assert.Equal(0x1234, chip.Read16(0xfffffe12)); Assert.Equal(0u, chip.Read32(0xffffff88));
+            Assert.Equal(write ? 1 : 0, host.DmaReads); Assert.Equal(write ? 0 : 1, host.Writes); Assert.Equal(0, host.CpuReads);
+            chip.LoadContext(saved); chip.AdvanceCycles(1);
+            byte[] actual = new byte[Sh7095.ContextSize]; chip.SaveContext(actual); Assert.Equal(expected, actual);
         }
         finally { chip.Cpu.ClearCodeCache(); }
     }
@@ -119,8 +401,8 @@ public sealed partial class Sh7095Tests
         {
             byte[] data = new byte[Sh7095.ContextSize];
             chip.SaveContext(data);
-            Assert.Equal(6219, data.Length);
-            Assert.Equal(0x70950005u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
+            Assert.Equal(6503, data.Length);
+            Assert.Equal(0x7095000eu, System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data));
             data[6144] = phase;
             Assert.True(Sh7095.CanLoadContext(data));
             chip.LoadContext(data);
@@ -136,7 +418,11 @@ public sealed partial class Sh7095Tests
     [InlineData(0x70950002u, 0)] [InlineData(0x70950002u, 1)]
     [InlineData(0x70950003u, 0)] [InlineData(0x70950003u, 1)]
     [InlineData(0x70950004u, 0)] [InlineData(0x70950004u, 1)]
-    [InlineData(0x70950005u, 2)] [InlineData(0x70950005u, 255)]
+    [InlineData(0x70950005u, 0)] [InlineData(0x70950005u, 1)]
+    [InlineData(0x70950006u, 0)] [InlineData(0x70950006u, 1)]
+    [InlineData(0x70950007u, 0)] [InlineData(0x70950007u, 1)]
+    [InlineData(0x70950008u, 0)] [InlineData(0x70950008u, 1)]
+    [InlineData(0x7095000eu, 2)] [InlineData(0x7095000eu, 255)]
     public void OldContextsAndInvalidRoundRobinPhasesAreRejectedWithoutMutation(uint signature, byte phase)
     {
         var chip = new Sh7095(new DmaBus());
@@ -199,6 +485,7 @@ public sealed partial class Sh7095Tests
             // Hardware status flags cannot be manufactured by software writes.
             var io = (byte[])typeof(Sh7095).GetField("_io", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(chip)!;
             io[0x1b3] = (byte)(dmaor & 6);
+            io[0x18f + channel * 16] |= (byte)(flags & 2); // TE is a hardware outcome, like AE/NMIF above.
             chip.Write32(0xffffffb0, dmaor);
             chip.AdvanceCycles(2);
             Assert.Equal(expected, bus.DmaReads);
@@ -252,7 +539,7 @@ public sealed partial class Sh7095Tests
             };
             if (write) bus.AfterDmaWrite = interrupt;
             else bus.AfterDmaRead = interrupt;
-            chip.AdvanceCycles(2);
+            chip.AdvanceCycles(size == 3 ? 8 : 2); // Reach every distinct access of the unit before testing its interruption.
             Assert.Equal(write && size == 3 ? 4 : access, bus.DmaReads);
             Assert.Equal(write ? access : 0, bus.Writes);
             byte[] actual = new byte[Sh7095.ContextSize];

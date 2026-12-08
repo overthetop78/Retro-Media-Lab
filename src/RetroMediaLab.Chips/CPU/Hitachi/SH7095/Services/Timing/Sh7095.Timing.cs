@@ -9,25 +9,50 @@ public sealed partial class Sh7095
     public void AdvanceCycles(int cycles)
     {
         if (cycles < 0) throw new ArgumentOutOfRangeException(nameof(cycles));
+        if (_inDackSignal || _fallingClockEdge) throw new InvalidOperationException("A DACK signal callback cannot recursively advance the clock.");
         uint remaining = (uint)cycles, generation = _signalGeneration;
-        while (_nextPeripheralEvent <= Ticks + remaining)
+        while (_nextPeripheralEvent <= Ticks + remaining || DackChanged is not null && _dackReleaseAt != 0 && _dackReleaseAt <= Ticks + remaining)
         {
-            int step = _nextPeripheralEvent <= Ticks ? 0 : checked((int)(_nextPeripheralEvent - Ticks));
+            bool batched = _physicalBus is null && AdvanceLogicalDmaBatch(ref remaining);
+            if (generation != _signalGeneration)
+            {
+                if (_watchdogResetGeneration != _signalGeneration) return;
+                generation = _signalGeneration;
+            }
+            if (batched) continue;
+            if (_nextPeripheralEvent > Ticks + remaining && (DackChanged is null || _dackReleaseAt == 0 || _dackReleaseAt > Ticks + remaining)) break;
+            bool falling = DackChanged is not null && _dackReleaseAt != 0 && _dackReleaseAt <= _nextPeripheralEvent;
+            ulong deadline = falling ? _dackReleaseAt - 1 : _nextPeripheralEvent;
+            int step = deadline <= Ticks ? 0 : checked((int)(deadline - Ticks));
             Ticks += (uint)step; _elapsedClocks += (uint)step; remaining -= (uint)step;
-            SynchronizePeripherals();
-            if (generation != _signalGeneration)
+            try
             {
-                if (_watchdogResetGeneration != _signalGeneration) return;
-                generation = _signalGeneration;
+                _fallingClockEdge = falling;
+                if (falling)
+                {
+                    EndDackBeat();
+                    if (!_executingCpu && !_inDma && !_processingPhysicalBus && _cpuTransition != CpuTransition.None)
+                    {
+                        _fallingClockEdge = false; // The reset/restore supersedes this half-clock.
+                        CompleteCpuTransition();
+                    }
+                }
+                else SynchronizePeripherals();
+                if (generation != _signalGeneration)
+                {
+                    if (_watchdogResetGeneration != _signalGeneration) return;
+                    generation = _signalGeneration;
+                }
+                if (!falling && step == 0 && _nextPeripheralEvent <= Ticks)
+                    throw new InvalidOperationException("The peripheral event did not advance its deadline.");
+                if (!falling || step != 0) _external.AdvanceCycles(step);
+                if (generation != _signalGeneration)
+                {
+                    if (_watchdogResetGeneration != _signalGeneration) return;
+                    generation = _signalGeneration;
+                }
             }
-            if (step == 0 && _nextPeripheralEvent <= Ticks)
-                throw new InvalidOperationException("The peripheral event did not advance its deadline.");
-            _external.AdvanceCycles(step);
-            if (generation != _signalGeneration)
-            {
-                if (_watchdogResetGeneration != _signalGeneration) return;
-                generation = _signalGeneration;
-            }
+            finally { _fallingClockEdge = false; }
         }
         Ticks += remaining; _elapsedClocks += remaining;
         if (remaining != 0 || cycles == 0) _external.AdvanceCycles((int)remaining);

@@ -17,11 +17,11 @@ public sealed partial class Sh7095
 
     private void RequestCpuReset(Sh7095ResetType type)
     {
-        if (_executingCpu)
+        if (_executingCpu || _processingPhysicalBus || _inDma || _inDackSignal)
         {
             _pendingCpuContext = null;
             _cpuTransition = type == Sh7095ResetType.Manual ? CpuTransition.Manual : CpuTransition.PowerOn;
-            Cpu.YieldExecution();
+            if (_executingCpu) Cpu.YieldExecution();
         }
         else Cpu.Reset(type == Sh7095ResetType.Manual, Ticks);
     }

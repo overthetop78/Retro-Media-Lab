@@ -31,7 +31,7 @@ public sealed class Sh2NativeCachedReadTests
                     block = Sh2X64Block.TryCompile([opcode], true, true)!;
                     foreach (uint start in new uint[] { 0x1000, 0x02001000, 0x06001000, 0x4000, 0xc0000200 })
                     foreach (int way in new[] { 0, 1, 2, 3 })
-                    foreach (byte control in new byte[] { 0, 1, 9 })
+                    foreach (byte control in new byte[] { 0, 1, 3, 5, 9 })
                     foreach (bool direct in new[] { false, true })
                     for (int offset = 0; offset < 16; offset++)
                     {

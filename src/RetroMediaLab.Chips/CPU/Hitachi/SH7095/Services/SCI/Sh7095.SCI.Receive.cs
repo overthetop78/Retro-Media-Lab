@@ -9,7 +9,7 @@ public sealed partial class Sh7095
     public void ReceiveSerial(byte data, bool multiprocessorBit)
     {
         Cpu.SynchronizeBusClock(); SynchronizePeripherals();
-        if ((_io[2] & 0x10) == 0 || (_io[4] & 0x38) != 0) return;
+        if (SerialModuleStopped || (_io[2] & 0x10) == 0 || (_io[4] & 0x38) != 0) return;
         CommitSerialReceive(data, 0, multiprocessorBit, _io[0]);
         bool clockMayChange = (_io[0] & 0x80) != 0 && SerialClockIsOutput;
         if (clockMayChange) UpdateSerialClockSchedule();
@@ -20,12 +20,8 @@ public sealed partial class Sh7095
 
     private void CommitSerialReceive(byte data, byte errors, bool extra, byte mode)
     {
-        if ((mode & 0x80) == 0 && (mode & 4) != 0)
-        {
-            _io[4] = (byte)((_io[4] & ~2) | (extra ? 2 : 0));
-            if ((_io[2] & 8) != 0 && !extra) return;
-            if (extra) _io[2] &= 0xf7;
-        }
+        // The frame's latched SMR selects the format, not a later register write.
+        if ((mode & 0x84) == SciMp && !AcceptMultiprocessorFrame(extra)) return;
         if ((_io[4] & 0x40) != 0) errors |= 0x20;
         else
         {
@@ -37,7 +33,7 @@ public sealed partial class Sh7095
 
     private void BeginSerialReceive()
     {
-        if ((_io[2] & 0x10) == 0 || (_io[4] & 0x38) != 0 || _serialRxStage != 0) return;
+        if (SerialModuleStopped || (_io[2] & 0x10) == 0 || (_io[4] & 0x38) != 0 || _serialRxStage != 0) return;
         _serialRxMode = _io[0]; _serialRxBrr = _io[1];
         _serialRxShift = _serialRxExtra = _serialRxErrors = _serialRxPulses = 0;
         _serialRxStage = (_io[0] & 0x80) == 0 ? (byte)1 : (byte)2;
@@ -51,7 +47,7 @@ public sealed partial class Sh7095
 
     private void SampleSerialReceive()
     {
-        if ((_io[2] & 0x10) == 0 || (_io[4] & 0x38) != 0) { _serialRxStage = 0; _serialRxSample = 0; return; }
+        if (SerialModuleStopped || (_io[2] & 0x10) == 0 || (_io[4] & 0x38) != 0) { _serialRxStage = 0; _serialRxSample = 0; return; }
         if (_serialRxStage == 0) return;
         int bits = (_serialRxMode & 0x80) != 0 || (_serialRxMode & 0x40) == 0 ? 8 : 7;
         bool sync = (_serialRxMode & 0x80) != 0;

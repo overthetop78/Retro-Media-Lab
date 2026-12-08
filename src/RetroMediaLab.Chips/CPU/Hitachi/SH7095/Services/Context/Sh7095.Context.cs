@@ -10,6 +10,10 @@ public sealed partial class Sh7095
     public static bool CanLoadContext(ReadOnlySpan<byte> data) => data.Length == ContextSize && BinaryPrimitives.ReadUInt32LittleEndian(data) == C.ContextSignature
         && data[C.DmaNextChannelOffset] <= 1 && data[C.RefreshCompareReadOffset] <= 3 && data[C.WatchdogOverflowReadOffset] <= 3
         && data[C.NmiInputOffset] <= 1 && data[C.NmiPendingOffset] <= 1 && (data[C.DmaStatusReadOffset] & ~6) == 0
+        && data[C.ExternalIrlModeOffset] <= 1 && data[C.UbcStateOffset] <= 3 && data[C.UbcAfterOffset] <= 3
+        && CanLoadDmaState(data)
+        && CanLoadPhysicalBusState(data)
+        && CanLoadPowerState(data)
         && CanLoadTimerState(data)
         && CanLoadRefreshState(data)
         && CanLoadSerialState(data)

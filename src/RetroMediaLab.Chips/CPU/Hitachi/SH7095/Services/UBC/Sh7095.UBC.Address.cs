@@ -11,4 +11,10 @@ public sealed partial class Sh7095
         };
         return ((address ^ expected) & ~mask & alignmentMask) == 0;
     }
+    private static bool MatchExternalBreakAddress(uint address, uint expected, uint mask)
+    {
+        const uint PhysicalMask = 0x07ffffff;
+        return (((address & PhysicalMask) ^ expected) & ~mask) == 0;
+    }
+
 }

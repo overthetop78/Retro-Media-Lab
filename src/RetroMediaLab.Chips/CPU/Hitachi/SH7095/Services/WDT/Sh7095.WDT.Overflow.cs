@@ -20,6 +20,12 @@ public sealed partial class Sh7095
             bool publish = AssertWatchdogOverflow(false);
             ResetCore((resetControl & C.WatchdogResetSelect) != 0 ? Sh7095ResetType.Manual : Sh7095ResetType.PowerOn,
                 Sh7095ResetOrigin.Watchdog);
+            if (_signalGeneration == generation && _pendingBusReset == 2)
+            {
+                // The reset pulse starts now; only completion of the engaged bus access is deferred.
+                if (publish) WatchdogOverflowChanged?.Invoke(true);
+                return;
+            }
             if (_signalGeneration != unchecked(generation + 1)) return;
             if (publish) WatchdogOverflowChanged?.Invoke(true);
         }

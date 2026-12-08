@@ -2,12 +2,14 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
+    private bool IsLittleEndianCacheAddress(uint address) => (address & 0x06000000) == 0x04000000 && (Io32(0x1e0) & 0x1000) != 0;
     private void UpdateCached(uint address, byte value)
     {
         int line = FindLine(address);
         if (line < 0) return;
         TouchCacheLine(line);
         int offset = (line << 4) + (int)(address & 15);
+        if (_physicalBus is not null && IsLittleEndianCacheAddress(address)) offset ^= 3;
         if (_cache[offset] == value) return;
         _cache[offset] = value;
         _codeVersions[line]++;
@@ -22,6 +24,7 @@ public sealed partial class Sh7095
         if (line < 0) return;
         TouchCacheLine(line);
         int offset = (line << 4) + (int)(address & 15);
+        if (_physicalBus is not null && IsLittleEndianCacheAddress(address)) offset ^= 2;
         var bytes = _cache.AsSpan(offset, 2);
         ushort previous = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(bytes);
         if (previous == value) return;

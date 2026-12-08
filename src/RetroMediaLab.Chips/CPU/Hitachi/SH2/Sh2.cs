@@ -29,7 +29,7 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
     /// <summary>Finish the current instruction, then return the remaining slice to the bus owner.</summary>
     public void YieldExecution() => _yield = true;
     public void Idle(int clocks) { if (clocks > 0) step(clocks); SynchronizeBusClock(); }
-    public Sh2(TBus bus) { ArgumentNullException.ThrowIfNull(bus); _bus = bus; _deferClockUpdates = bus.DeferClockUpdates; _busDeadline = bus.NextEventCycle; }
+    public Sh2(TBus bus) { ArgumentNullException.ThrowIfNull(bus); _bus = bus; _instructionObserver = bus as ISh2InstructionObserver; _deferClockUpdates = bus.DeferClockUpdates; _busDeadline = bus.NextEventCycle; }
     public void Reset(bool warm = false) => Reset(warm, 0);
     /// <summary>Reset architectural state while preserving the SoC's clock domain when requested by its owner.</summary>
     public void Reset(bool warm, ulong clock)
@@ -42,7 +42,7 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
     {
         if ((uint)level > 16 || (uint)vector > 255) throw new ArgumentOutOfRangeException(nameof(level));
         _irqLevel = level; _irqVector = vector;
-        if (level > SR.I) Sleeping = false;
+        if (level > SR.I && (_bus is not ISh2PowerControlBus power || power.CanResumeExecution)) Sleeping = false;
     }
     public virtual int Execute(int budget)
     {
@@ -69,9 +69,10 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
             if (_irqLevel != 0 && (_irqLevel == 16 || _irqLevel > SR.I) && _branch == 0 && ID == 0)
             { interrupt((uint)_irqLevel, (uint)_irqVector); Sleeping = false; step(5); }
             if (Sleeping) { step((int)(end > Cycles ? end - Cycles : 0)); break; }
+            if (ObserveInstructions && ObserveBeforeInstruction()) continue;
             ID = 0;
             if ((PC & 1) != 0) { addressErrorCPU(); step(5); continue; }
-            if (UseCompiledBlocks && Cycles < end && System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported && TryExecuteCompiledBlock()) continue;
+            if (!ObserveInstructions && UseCompiledBlocks && Cycles < end && System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported && TryExecuteCompiledBlock()) continue;
             uint instructionAddress = unchecked(PC - 4);
             ushort opcode;
             int fetchWait;
@@ -89,13 +90,15 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
             }
             else opcode = _bus.Fetch16(instructionAddress, out fetchWait);
             step(fetchWait + 1); ExecuteOpcode(opcode);
-            if (!CompleteInstruction()) break;
+            bool completed = CompleteInstruction();
+            if (ObserveInstructions) _instructionObserver!.AfterInstruction(instructionAddress, unchecked(PC - 4));
+            if (!completed) break;
         }
     }
     private uint SP { get => R[15]; set => R[15] = value; }
     private uint IdleIterations(uint maximum, int loopClocks)
     {
-        if (!AccelerateIdleLoops || Cycles >= _executionEnd || InterruptReady) return 0;
+        if (!AccelerateIdleLoops || ObserveInstructions || Cycles >= _executionEnd || InterruptReady) return 0;
         ulong untilEvent = _deferClockUpdates ? (_busDeadline > Cycles ? _busDeadline - Cycles : 0) : (ulong)Math.Max(0, _bus.CyclesUntilEvent);
         ulong clocks = Math.Min(_executionEnd - Cycles, untilEvent);
         return (uint)Math.Min(maximum, clocks / (uint)loopClocks);
@@ -127,6 +130,7 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
     private void push(uint data) { SP = unchecked(SP - 4); writeLong(SP, data); }
     private void interrupt(uint level, uint vector)
     {
+        vector = unchecked((uint)_bus.ResolveInterruptVector((int)level, (int)vector));
         push(SR); push(unchecked(PC - 4)); jump(unchecked(readLong(VBR + vector * 4) + 4));
         SR.I = Math.Min(level, 15);
         _bus.AcknowledgeInterrupt((int)level, (int)vector);

@@ -6,6 +6,7 @@ public sealed partial class Sh7095
 {
     private void Divide(bool wide)
     {
+        if ((_io[0x91] & 4) != 0) return;
         long divisor = (int)Io32(C.DivisorRegister);
         long dividend = wide ? unchecked((long)((ulong)Io32(0x110) << 32 | Io32(0x114))) : (int)Io32(0x104);
         bool overflow = divisor == 0 || (dividend == long.MinValue && divisor == -1);

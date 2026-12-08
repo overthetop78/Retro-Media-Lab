@@ -16,6 +16,7 @@ public sealed partial class Sh7095
             _nmiPending = true;
             _io[0x1b3] |= 2;
             _dmaStatusRead &= unchecked((byte)~2);
+            BeginStandbyWakeup();
             UpdateInterrupt();
             SchedulePeripheralEvent();
         }

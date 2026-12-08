@@ -7,8 +7,9 @@ public sealed partial class Sh7095
 {
     public void LoadContext(ReadOnlySpan<byte> data)
     {
-        if (!CanLoadContext(data)) throw new ArgumentException(nameof(data));
+        if (!CanLoadContext(data) || (data[C.PhysicalBusOffset + 77] != 0) != (_physicalBus is not null)) throw new ArgumentException(nameof(data));
         _signalGeneration++;
+        _fallingClockEdge = false;
         _watchdogResetGeneration = 0; _watchdogCpuResetDue = false;
         ResetCodeTracking();
         Array.Clear(_codeVersions);
@@ -20,9 +21,17 @@ public sealed partial class Sh7095
         data.Slice(offset, _lru.Length).CopyTo(_lru); offset += _lru.Length;
         for (int i = 0; i < _tags.Length; i++) { _tags[i] = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]); offset += 4; }
         Span<int> words = stackalloc int[9]; for (int i = 0; i < words.Length; i++) { words[i] = BinaryPrimitives.ReadInt32LittleEndian(data[offset..]); offset += 4; }
-        _ocra = (ushort)words[0]; _ocrb = (ushort)words[1]; _frtRemainder = words[2]; _wdtRemainder = words[3]; _dmaBudget = words[4];
+        _ocra = (ushort)words[0]; _ocrb = (ushort)words[1]; _frtRemainder = words[2]; _wdtRemainder = words[3];
         _externalLevel = words[5]; _externalVector = words[6]; _dreq[0] = words[7] != 0; _dreq[1] = words[8] != 0;
         Ticks = BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]); _serialReady = BinaryPrimitives.ReadUInt64LittleEndian(data[(offset + 8)..]); _peripheralTicks = Ticks;
+        LoadPhysicalBusState(data);
+        LoadDmaState(data);
+        _ubcSequenceMatched = (data[C.UbcStateOffset] & 1) != 0; _ubcPending = (data[C.UbcStateOffset] & 2) != 0;
+        _ubcAfterInstruction = data[C.UbcAfterOffset];
+        _externalIrlInputs = data[C.ExternalIrlModeOffset] != 0; _resolvedExternalInterrupt = false;
+        _powerState = (Enums.Sh7095PowerState)data[C.PowerStateOffset];
+        _standbyWakeDeadline = BinaryPrimitives.ReadUInt64LittleEndian(data[C.StandbyWakeOffset..]);
+        _standbyNmiEligibleAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.StandbyNmiOffset..]);
         _nextDmaChannel = data[C.DmaNextChannelOffset];
         _nmiInput = data[C.NmiInputOffset] != 0;
         _nmiPending = data[C.NmiPendingOffset] != 0;
@@ -38,6 +47,6 @@ public sealed partial class Sh7095
         _watchdogInternalResetUntil = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogInternalResetOffset..]);
         LoadSerialState(data);
         _refreshRemainder = BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
-        _inDma = false; UpdateInterrupt(); SchedulePeripheralEvent(); if (!_executingCpu) Cpu.SynchronizeBusClock();
+        UpdateInterrupt(); SchedulePeripheralEvent(); if (!_executingCpu) Cpu.SynchronizeBusClock();
     }
 }

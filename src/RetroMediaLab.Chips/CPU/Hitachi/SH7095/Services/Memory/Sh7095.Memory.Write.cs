@@ -26,12 +26,13 @@ public sealed partial class Sh7095
             WriteAddressArray(address); return;
         }
         uint physical = address & C.PhysicalAddressMask;
-        if (_memoryMode == Sh7095MemoryMode.DirectMapped && area < 2) { _external.Write8(physical, value); return; }
+        if (_memoryMode == Sh7095MemoryMode.DirectMapped && area < 2) { if (_physicalBus is not null && IsPhysicalAddress(address)) WritePhysicalBus(address, 1, value); else _external.Write8(physical, value); return; }
         int cached = FindLine(physical);
         if (cached >= 0)
         {
             TouchCacheLine(cached);
             int offset = cached * 16 + (int)(physical & 15);
+            if (_physicalBus is not null && IsLittleEndianCacheAddress(physical)) offset ^= 3;
             if (_cache[offset] != value)
             {
                 _codeVersions[cached]++;
@@ -39,10 +40,11 @@ public sealed partial class Sh7095
             }
             _cache[offset] = value;
         }
-        _external.Write8(physical, value);
+        if (_physicalBus is not null && IsPhysicalAddress(address)) WritePhysicalBus(address, 1, value); else _external.Write8(physical, value);
     }
     public void Write16(uint a, ushort v)
     {
+        if (_physicalBus is not null && a is >= 0xffff8000 and < 0xffffc000 && (a & 1) == 0) { WriteSdramMode(a); return; }
         if (a >= C.InternalRegisterStart && IsUbcRegister16(a)) { SetUbc16((int)(a & 511), v); return; }
         if (a >= 0xffffffe0) return;
         if (a == 0xfffffe82)
@@ -58,19 +60,20 @@ public sealed partial class Sh7095
         }
         if (DecodeCompatibleRegion(a) < 2 && a < 0xfffffe00)
         {
-            if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write16(a & 0x1fffffff, v); return; }
+            if (_memoryMode == Sh7095MemoryMode.DirectMapped) { if (_physicalBus is not null && IsPhysicalAddress(a)) WritePhysicalBus(a, 2, v); else _external.Write16(a & 0x1fffffff, v); return; }
             uint p = a & 0x1fffffff;
             if ((p & 1) == 0) UpdateCached16(p, v);
             else { UpdateCached(p, (byte)(v >> 8)); UpdateCached(p + 1, (byte)v); }
-            _external.Write16(p, v); return;
+            if (_physicalBus is not null && IsPhysicalAddress(a)) WritePhysicalBus(a, 2, v); else _external.Write16(p, v); return;
         }
         Write8(a, (byte)(v >> 8)); Write8(a + 1, (byte)v);
     }
     public void Write32(uint a, uint v)
     {
+        if (a >= 0xffffff80 && IsDmaChannelRegister(a)) { SynchronizePeripherals(); WriteDmaChannelRegister(a, v); SchedulePeripheralEvent(); return; }
         if (a == 0xffffffb0) { SynchronizePeripherals(); WriteDmaOperation(v); SchedulePeripheralEvent(); return; }
         // Preserve the existing big-endian longword storage; exception/control semantics are a separate UBC stage.
-        if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) { SetIo32((int)(a & 511), v); return; }
+        if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) { WriteUbc32((int)(a & 511), v); return; }
         // WDT protected registers accept word transfers only (manual 12.2.4).
         if (a is 0xfffffe80 or 0xfffffe82) return;
         if (IsBscRegister(a))
@@ -81,11 +84,11 @@ public sealed partial class Sh7095
         if ((region) == 3) { WriteAddressArray(a, v); return; }
         if (region < 2)
         {
-            if (_memoryMode == Sh7095MemoryMode.DirectMapped) { _external.Write32(a & 0x1fffffff, v); return; }
+            if (_memoryMode == Sh7095MemoryMode.DirectMapped) { if (_physicalBus is not null && IsPhysicalAddress(a)) WritePhysicalBus(a, 4, v); else _external.Write32(a & 0x1fffffff, v); return; }
             uint p = a & 0x1fffffff;
             if ((p & 3) == 0) UpdateCached32(p, v);
             else for (int i = 0; i < 4; i++) UpdateCached(p + (uint)i, (byte)(v >> ((3 - i) * 8)));
-            _external.Write32(p, v); return;
+            if (_physicalBus is not null && IsPhysicalAddress(a)) WritePhysicalBus(a, 4, v); else _external.Write32(p, v); return;
         }
         Write16(a, (ushort)(v >> 16)); Write16(a + 2, (ushort)v);
     }

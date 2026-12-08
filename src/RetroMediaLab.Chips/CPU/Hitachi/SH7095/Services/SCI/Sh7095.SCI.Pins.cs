@@ -51,7 +51,7 @@ public sealed partial class Sh7095
     {
         if (_serialClockInput == level) return;
         SynchronizeSerialPins(); _serialClockInput = level;
-        if ((_io[2] & 2) == 0) return;
+        if (SerialModuleStopped || (_io[2] & 2) == 0) return;
         uint generation = _signalGeneration;
         if ((_io[0] & 0x80) != 0)
         {
@@ -121,6 +121,7 @@ public sealed partial class Sh7095
 
     private void UpdateSerialClockSchedule()
     {
+        if (SerialModuleStopped) { _serialNextClock = 0; return; }
         bool sync = (_io[0] & 0x80) != 0;
         bool receiving = (_io[2] & 0x10) != 0 && (_io[4] & 0x38) == 0;
         if (!SerialClockIsOutput || (sync ? _serialTxLength == 0 && !receiving : _serialClockChanged is null))

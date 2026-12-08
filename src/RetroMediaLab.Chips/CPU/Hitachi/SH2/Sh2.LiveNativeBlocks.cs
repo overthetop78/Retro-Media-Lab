@@ -34,6 +34,12 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             { AccessX64Memory(pointer, 0, 0, 0x230); if (_liveError != 0) return; }
             if (Sleeping)
             { ulong current = Cycles; if (end > current) AdvanceLiveNativeFrame(pointer, (int)(end - current)); return; }
+            if (ObserveInstructions)
+            {
+                uint taken = AccessX64Memory(pointer, 0, 0, 0x253);
+                if (_liveError != 0) return;
+                if (taken != 0) continue;
+            }
             ID = 0;
             if ((PC & 1) != 0)
             { AccessX64Memory(pointer, 0, 0, 0x231); if (_liveError != 0) return; continue; }
@@ -51,7 +57,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             }
             level = (uint)_irqLevel;
             interrupt = level == 16 || level > ((uint)SR >> 4 & 15);
-            if (_useMultiInstructionX64Blocks && PC == unchecked(address + 4)
+            if (!ObserveInstructions && _useMultiInstructionX64Blocks && PC == unchecked(address + 4)
                 && _bus.CodeVersion(address) >= 0)
             {
                 _entryFetchWait = wait;
@@ -79,7 +85,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                     continue;
                 }
             }
-            if (_deferClockUpdates && _branch == 0 && !_yield
+            if (!ObserveInstructions && _deferClockUpdates && _branch == 0 && !_yield
                 && !interrupt && IsCompiledPureInstruction(opcode) && _bus.CodeVersion(address) >= 0)
             {
                 _entryFetchWait = wait;
@@ -111,6 +117,11 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                 case 1: PC = unchecked(PC + 2); _branch = 2; break;
                 case 2: PC = PPC; _branch = 0; break;
             }
+            if (ObserveInstructions)
+            {
+                AccessX64Memory(pointer, address, 0, 0x254);
+                if (_liveError != 0) return;
+            }
             if (!_yield) continue;
             _yield = false;
             ulong elapsed = Cycles; if (elapsed < end) AdvanceLiveNativeFrame(pointer, (int)(end - elapsed)); return;
@@ -141,6 +152,9 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             case 0x230: interrupt((uint)_irqLevel, (uint)_irqVector); Sleeping = false; step(5); break;
             case 0x231: addressErrorCPU(); step(5); break;
             case 0x250: if (Cycles < _executionEnd) step((int)(_executionEnd - Cycles)); break;
+            case 0x252: SLEEP(); break;
+            case 0x253: result = ObserveBeforeInstruction() ? 1u : 0u; break;
+            case 0x254: _instructionObserver!.AfterInstruction(address, unchecked(PC - 4)); break;
             case >= 0x300 and <= 0x30f: NativeIdleDt(kind & 15); break;
             case 0x400ffe: case 0x400ffd: NativeIdleBra(kind & 0xfff); break;
             default: throw new InvalidOperationException("Unsupported native SH-2 bus access.");

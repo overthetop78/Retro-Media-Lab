@@ -6,16 +6,25 @@ public sealed partial class Sh7095
 {
     private readonly bool[] _dreq = new bool[C.DreqChannelCount];
 
+    private byte _dreqEdgePending, _dreqEdgeBurst;
+
     public ReadOnlySpan<bool> Dreq => _dreq;
 
     public void SetDreq(int channel, bool asserted)
     {
         if (_dreq[channel] == asserted) return;
-        SynchronizePeripherals(); _dreq[channel] = asserted; SchedulePeripheralEvent();
+        SynchronizePeripherals(); _dreq[channel] = asserted;
+        // This API supplies an already-qualified logical assertion, not an electrical pin level.
+        uint control = Io32(0x18c + channel * 16);
+        if (asserted && (control & 0x243) == 0x41 && (_io[0x1b3] & 7) == 1 && (_io[0x71 + channel] & 3) == 0)
+            _dreqEdgePending |= (byte)(1 << channel);
+        SchedulePeripheralEvent();
     }
     private bool RequestedDma(int channel) => (_io[0x71 + channel] & 3) switch
     {
-        0 => _dreq[channel], 1 => SerialReceiveDmaRequest, 2 => SerialTransmitDmaRequest, _ => false
+        0 => (Io32(0x18c + channel * 16) & 0x40) == 0 ? _dreq[channel]
+            : ((_dreqEdgePending | _dreqEdgeBurst) & (1 << channel)) != 0,
+        1 => SerialReceiveDmaRequest, 2 => SerialTransmitDmaRequest, _ => false
     };
 
 }

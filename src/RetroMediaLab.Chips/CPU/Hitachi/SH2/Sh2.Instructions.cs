@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 // Instruction semantics adapted from ares SH-2, revision 0b928930af4cc59ed99e942996f0d3c815379388.
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
@@ -805,6 +806,13 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
     private void SLEEP()
     { unchecked {
   Sleeping = true;
+  if (_bus is ISh2PowerControlBus power)
+  {
+      step(2);
+      SynchronizeBusClock();
+      power.EnterSleepInstruction();
+      YieldExecution();
+  }
     } }
 
     private void STCSR(uint n)
