@@ -1,0 +1,27 @@
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Interfaces;
+using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants.Upd765Constants;
+
+namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+
+/// <summary>NEC 765 command processor and serial channels. No medium, rotation or physical head position is owned here.</summary>
+public sealed partial class Upd765 : IUpd765
+{
+
+    private void SetRequest(bool request)
+    {
+        var previous = Drq;
+        _request = request;
+        if (request) _dmaSuppressed = _dmaAcknowledged;
+        if (previous != Drq) DataRequestChanged?.Invoke(Drq);
+        UpdateInterrupt();
+    }
+
+    private void AcknowledgeDma()
+    {
+        var previous = Drq;
+        _dmaSuppressed = true;
+        _stickyDrq = false;
+        if (previous != Drq) DataRequestChanged?.Invoke(Drq);
+    }
+}

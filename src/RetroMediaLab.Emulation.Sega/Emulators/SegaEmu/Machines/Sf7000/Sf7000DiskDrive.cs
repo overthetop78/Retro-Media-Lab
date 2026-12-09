@@ -1,8 +1,8 @@
 using System.IO;
-using RetroMediaLab.Chips.Controllers.NEC.UPD765.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.UPD765.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 using TrackEncodingAttributeKeys = RetroMediaLab.Emulation.Constants.EmulationDiskEncoding;
-using C = RetroMediaLab.Chips.Controllers.NEC.UPD765.UPD765.Constants.Upd765Constants;
+using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
 

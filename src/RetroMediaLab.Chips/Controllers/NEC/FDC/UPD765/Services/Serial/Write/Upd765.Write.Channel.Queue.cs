@@ -1,0 +1,26 @@
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
+using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants.Upd765Constants;
+
+namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+
+/// <summary>Registre série du 765 : WCLK est fourni par la carte, WDATA reste non
+/// précompensé. Les demandes de présélection PS et leur décalage externe sont distincts.</summary>
+internal sealed partial class Upd765WriteChannel
+{
+
+    internal bool TryQueue(byte value, Upd765WriteWordKind kind = Upd765WriteWordKind.Data)
+    {
+        if (_queued) return false;
+        _queuedValue = value;
+        _queuedKind = kind;
+        _queued = true;
+        return true;
+    }
+
+    private void LoadWord()
+    {
+        _queued = false;
+        _cells = C.EncodedCellsPerByte;
+        _word = EncodeWord(_queuedValue, _queuedKind, ref _previousData);
+    }
+}
