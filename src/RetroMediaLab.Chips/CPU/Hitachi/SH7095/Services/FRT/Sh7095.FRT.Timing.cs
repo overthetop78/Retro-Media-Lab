@@ -26,9 +26,9 @@ public sealed partial class Sh7095
         int select = _io[C.FrtControlRegister] & 3;
         if (select == 3) return;
         int shift = 3 + (select << 1);
-        long elapsed = (long)_frtRemainder + cycles;
+        uint elapsed = (uint)_frtRemainder + (uint)cycles;
         int steps = (int)(elapsed >> shift);
-        _frtRemainder = (int)(elapsed & ((1 << shift) - 1));
+        _frtRemainder = (int)(elapsed & ((1u << shift) - 1));
         if (steps != 0) AdvanceFreeRunningTimerSteps(steps);
     }
 
@@ -37,6 +37,12 @@ public sealed partial class Sh7095
         int counter = (_io[0x12] << 8) | _io[0x13];
         int Distance(int target) { int distance = (target - counter) & 65535; return distance == 0 ? 65536 : distance; }
         int a = Distance(_ocra), b = Distance(_ocrb), overflow = 65536 - counter;
+        if (steps < a && steps < b && steps < overflow)
+        {
+            counter += steps;
+            _io[0x12] = (byte)(counter >> 8); _io[0x13] = (byte)counter;
+            return;
+        }
         bool clear = (_io[0x11] & 1) != 0 && _ocra != 0;
         int beforeClear = clear ? Math.Min(steps, a) : steps;
         if (beforeClear >= overflow) _io[0x11] |= 2;

@@ -12,9 +12,12 @@ public sealed partial class Sh7095
         SetIo32(0x104, _divisionQuotient); SetIo32(0x114, _divisionQuotient);
         SetIo32(0x110, _divisionRemainder); SetIo32(0x118, _divisionRemainder);
         SetIo32(0x11c, _divisionQuotient);
-        if (_divisionOverflow) _io[0x10b] |= 1;
         _divisionCompletesAt = 0;
-        UpdateInterrupt();
+        if (_divisionOverflow && (_io[0x10b] & 1) == 0)
+        {
+            _io[0x10b] |= 1;
+            if ((_io[0x10b] & 2) != 0) UpdateInterrupt();
+        }
     }
 
     private ulong NextDivisionEvent(ulong next) => _divisionCompletesAt == 0
@@ -25,7 +28,9 @@ public sealed partial class Sh7095
         uint generation = _signalGeneration;
         Cpu.SynchronizeBusClock();
         if (generation != _signalGeneration) return false;
+        if (_divisionCompletesAt == 0) return true;
         SynchronizePeripherals();
+        if (generation != _signalGeneration) return false;
         while (_divisionCompletesAt > Ticks)
         {
             Cpu.Idle((int)Math.Min(int.MaxValue, _divisionCompletesAt - Ticks));

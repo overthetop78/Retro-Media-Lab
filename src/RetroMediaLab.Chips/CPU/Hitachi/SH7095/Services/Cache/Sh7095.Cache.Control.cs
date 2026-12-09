@@ -10,7 +10,7 @@ public sealed partial class Sh7095
         byte previous = _io[0x92];
         byte next = (byte)(value & 0xcf);
         bool purge = (value & 0x10) != 0;
-        if (previous != next || purge) _fetchMapVersion++;
+        if (((previous ^ next) & 0x0f) != 0 || purge) _fetchMapVersion++;
         if (_memoryMode == Sh7095MemoryMode.DirectMapped && ((previous ^ next) & 3) != 0)
             Cpu.ClearCodeCache();
         if (purge)

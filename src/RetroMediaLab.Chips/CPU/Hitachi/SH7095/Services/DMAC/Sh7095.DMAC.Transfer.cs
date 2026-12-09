@@ -19,13 +19,13 @@ public sealed partial class Sh7095
     {
         ref var t = ref _dmaTransaction;
         uint address = InternalDmaSourceAddress;
-        if (IsForbiddenInternalDmaAddress(address))
+        if (address >= 0xfffffe00u)
         {
-            AbandonDma(); SchedulePeripheralEvent(); return;
+            if (address >= 0xffffff40u) { AbandonDma(); SchedulePeripheralEvent(); return; }
+            _dmaAccess = Sh7095DmaAccess.Internal;
         }
+        else _dmaAccess = _physicalBus is null ? Sh7095DmaAccess.Logical : Sh7095DmaAccess.Physical;
         t.Phase = Sh7095DmaPhase.Reading;
-        _dmaAccess = IsInternalDmaAddress(address) ? Sh7095DmaAccess.Internal
-            : _physicalBus is not null ? Sh7095DmaAccess.Physical : Sh7095DmaAccess.Logical;
         if (_dmaAccess != Sh7095DmaAccess.Physical)
         {
             uint generation = _signalGeneration;
@@ -60,14 +60,14 @@ public sealed partial class Sh7095
     private void StartDmaWrite()
     {
         ref var t = ref _dmaTransaction;
-        if (IsForbiddenInternalDmaAddress(t.Destination))
+        if (t.Destination >= 0xfffffe00u)
         {
-            AbandonDma(); SchedulePeripheralEvent(); return;
+            if (t.Destination >= 0xffffff40u) { AbandonDma(); SchedulePeripheralEvent(); return; }
+            _dmaAccess = Sh7095DmaAccess.Internal;
         }
+        else _dmaAccess = _physicalBus is null ? Sh7095DmaAccess.Logical : Sh7095DmaAccess.Physical;
         t.Phase = Sh7095DmaPhase.Writing;
         int bytes = t.Size == 16 ? 4 : t.Size;
-        _dmaAccess = t.Destination >= 0xfffffe00 && IsInternalDmaAddress(t.Destination) ? Sh7095DmaAccess.Internal
-            : _physicalBus is not null ? Sh7095DmaAccess.Physical : Sh7095DmaAccess.Logical;
         if (_dmaAccess != Sh7095DmaAccess.Physical)
         {
             uint generation = _signalGeneration;
@@ -91,9 +91,9 @@ public sealed partial class Sh7095
         int sourceMode = single && toMemory ? 0 : (int)(t.Control >> 12 & 3);
         uint nextSource = unchecked(t.Source + (uint)(t.Size == 16 ? 16 : sourceMode == 1 ? bytes : sourceMode == 2 ? -bytes : 0));
         SetIo32(offset, nextSource); SetIo32(offset + 4, t.Destination); SetIo32(offset + 8, t.Remaining & 0x00ffffff);
-        if (t.Remaining == 0 && (Io32(offset + 12) & 1) != 0)
+        if (t.Remaining == 0 && (_io[offset + 15] & 1) != 0)
         {
-            SetIo32(offset + 12, Io32(offset + 12) | 2);
+            _io[offset + 15] |= 2;
             _dreqEdgePending &= (byte)~(1 << t.Channel); _dreqEdgeBurst &= (byte)~(1 << t.Channel);
             if (_batchingDma) UpdateInterrupt();
         }

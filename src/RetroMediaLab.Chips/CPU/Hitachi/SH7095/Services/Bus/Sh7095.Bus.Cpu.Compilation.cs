@@ -17,7 +17,7 @@ public sealed partial class Sh7095
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return external;
             if (external < 0) return -1;
-            long mode = (long)owner._io[0x92] << 48;
+            long mode = (long)(owner._io[0x92] & 0x0f) << 48;
             if (address < 0x20000000 && (owner._io[0x92] & 1) != 0)
             {
                 int line = owner.FindLine(physical);
