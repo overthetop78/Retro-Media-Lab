@@ -8,6 +8,37 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 public sealed class BusTests
 {
     [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void SetRequestResetCallbackCannotPublishAnInterruptFromTheNextGeneration(bool request)
+    {
+        var chip = Device();
+        Set(chip, "_request", !request);
+        bool callbackReturned = false, reset = false;
+        int lateInterrupts = 0;
+        chip.InterruptChanged = _ => { if (callbackReturned) lateInterrupts++; };
+        chip.DataRequestChanged = _ =>
+        {
+            if (reset) return;
+            reset = true;
+            chip.SetReset(true);
+            chip.SetReset(false);
+            // Stage a pending cause owned by the new generation, before its publication.
+            Set(chip, "_resultInterrupt", true);
+            callbackReturned = true;
+        };
+        try
+        {
+            typeof(Upd765).GetMethod("SetRequest", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(chip, new object[] { request });
+            Assert.True(reset); Assert.Equal(0, lateInterrupts); Assert.False(chip.Irq);
+            Assert.True(Get<bool>(chip, "_resultInterrupt"));
+            // The new generation can still publish its own pending cause normally.
+            typeof(Upd765).GetMethod("UpdateInterrupt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(chip, null);
+            Assert.True(chip.Irq); Assert.Equal(1, lateInterrupts);
+        }
+        finally { chip.DataRequestChanged = null; chip.InterruptChanged = null; chip.Reset(); }
+    }
+
+    [Theory]
     [InlineData(false, false)] [InlineData(true, false)]
     [InlineData(false, true)] [InlineData(true, true)]
     public void DmaResetCallbackCannotConsumeAByteFromTheNewGeneration(bool writing, bool restart)

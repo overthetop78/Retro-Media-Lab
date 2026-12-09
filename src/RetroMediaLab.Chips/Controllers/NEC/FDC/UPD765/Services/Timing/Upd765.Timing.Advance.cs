@@ -45,11 +45,23 @@ public sealed partial class Upd765 : IUpd765
             if (_generation != generation || _resetAsserted) return;
             _drives.Advance((int)elapsed);
             if (_generation != generation || _resetAsserted) return;
-            for (var unit = 0; unit < C.DriveCount; unit++)
+            bool active = Active;
+            int activeUnit = _unit;
+            for (int unit = 0; unit < C.DriveCount; unit++)
             {
-                if (_unload[unit] <= 0 || Active && unit == _unit) continue;
-                _unload[unit] = Math.Max(0, _unload[unit] - elapsed);
-                if (_unload[unit] == 0) _loaded[unit] = false;
+                long unload = _unload[unit];
+                if (unload <= 0 || (active && unit == activeUnit))
+                    continue;
+
+                if (unload <= elapsed)
+                {
+                    _unload[unit] = 0;
+                    _loaded[unit] = false;
+                }
+                else
+                {
+                    _unload[unit] = unload - elapsed;
+                }
             }
             remaining -= elapsed;
             if (indexSkip > 0 && _indexSkipClocks == indexSkip)

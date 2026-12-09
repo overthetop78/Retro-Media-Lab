@@ -64,21 +64,19 @@ internal sealed partial class Upd765WriteChannel
             return (ushort)(data | (clocks << 1));
         }
 
-        int fmClocks = kind switch
+        uint fmClocks = kind switch
         {
             Upd765WriteWordKind.FmAddress =>
-                C.FmAddressClock,
+                C.FmAddressClockLane,
 
             Upd765WriteWordKind.FmIndex =>
-                C.FmIndexClock,
+                C.FmIndexClockLane,
 
-            _ => C.FmOrdinaryClock
+            _ => C.ClockLaneMask
         };
 
         previous = (value & 1) != 0;
 
-        return (ushort)(
-            InterleaveTable[value] |
-            (InterleaveTable[fmClocks] << 1));
+        return (ushort)(InterleaveTable[value] | fmClocks);
     }
 }
