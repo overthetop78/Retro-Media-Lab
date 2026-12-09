@@ -5,11 +5,35 @@ namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 public sealed partial class Intel8271
 {
 
-    private static ushort EncodeFmWord(byte value, byte clocks)
+    private static readonly ushort[] FmInterleaveTable =
+        CreateFmInterleaveTable();
+
+    private static ushort[] CreateFmInterleaveTable()
     {
-        ushort word = 0;
-        for (var bit = C.BitsPerByte - 1; bit >= 0; bit--)
-            word = (ushort)((word << 2) | (((clocks >> bit) & 1) << 1) | ((value >> bit) & 1));
-        return word;
+        var table = new ushort[256];
+
+        for (int i = 0; i < table.Length; i++)
+        {
+            uint value = (uint)i;
+
+            value = (value | (value << 4)) & 0x0F0F;
+            value = (value | (value << 2)) & 0x3333;
+            value = (value | (value << 1)) & 0x5555;
+
+            table[i] = (ushort)value;
+        }
+
+        return table;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions
+            .AggressiveInlining)]
+    private static ushort EncodeFmWord(
+        byte value, byte clocks)
+    {
+        return (ushort)(
+            FmInterleaveTable[value] |
+            (FmInterleaveTable[clocks] << 1));
     }
 }

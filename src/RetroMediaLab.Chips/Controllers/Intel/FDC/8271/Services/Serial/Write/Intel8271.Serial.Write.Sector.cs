@@ -31,7 +31,7 @@ public sealed partial class Intel8271
         _writtenBytes[_drive]++;
     }
 
-    private void RequestSerialWrite() => SerialRequest(0);
+    private bool RequestSerialWrite() => SerialRequest(0);
 
     private bool ConsumeSerialWrite(out byte value)
     {

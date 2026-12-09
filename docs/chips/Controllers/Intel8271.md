@@ -381,3 +381,21 @@ Répartition de 17 fichiers en 63, sans fichier vide ni extraction de nouvelles 
 Validation ciblée Debug **et** Release : 168 tests de puce et 153 tests de raccordement réussis dans chaque build ; Acorn compile sans erreur ni avertissement. Mesures intrinsèques A/B/B/A, états et signaux identiques ; aucun gain d'optimisation revendiqué ni régression reproductible mise en évidence. Le premier écart de l'écriture Debug (+5,42 %) ne se reproduit pas dans la vérification ciblée (+0,08 %).
 
 [Plan, mesures avant/après, limites et résultats conservés](../../architecture/intel8271-reorganisation.md). Aucun comportement matériel corrigé ni optimisé dans ce lot.
+
+## Lots appliqués pendant l'audit du 9 décembre 2026
+
+Les trois premiers lots utilisateur sont appliqués et validés, sans clôturer l'audit matériel : validation atomique des valeurs restaurées, calculs temporels en 64 bits, CRC et encodage FM par tables partagées, arrêt propagé après Late DMA, notifications de fin et RESET cohérents, sélection avant STEP, SCAN sans tampon sectoriel.
+
+Deux contrôles de callbacks ont imposé des ajustements ciblés : fronts FM immédiats hors transition même pendant un flush, et arrêt du mot d'écriture après un RESET déclenché sur WriteData. Les traces restent intégralement comparées ; aucune impulsion n'est écartée pour faire passer les tests.
+
+À ce stade : 181 tests de puce et 153 tests intégrés réussis dans chacun des builds Debug et Release. CRC : 16 777 216 couples ; FM : 65 536 couples, identiques aux anciens algorithmes. Les deux lots suivants sont suivis dans le plan, dans leur ordre d'envoi ; les points matériels encore réservés ne sont pas déclarés terminés.
+
+[Documents utilisateur intégraux et machines concernées](../../architecture/intel8271-audit-utilisateur.md) · [Plan, résultats et mesures avant/après](../../architecture/intel8271-corrections.md).
+
+Quatrième lot : sens des transferts et DACK qualifiés, IRQ non-DMA préservée lors d’une lecture du résultat, octet lu capturé avant callback, RX ignoré pendant TX sans perdre le niveau physique, compteur de synchronisation saturant. 196 tests de puce et 153 intégrés réussis par build. Le candidat d’échéance 23 a été retiré : gain Release, mais régression Debug. Les limites de formatage restent inchangées.
+
+
+### Bilan des cinq lots
+Les cinq lots sont appliqués : qualification CPU/DACK, normalisation des fractions par PGCD avec unités historiques de sauvegarde conservées, corrections des rotations et du reset bus incluses. 213 tests de puce et 153 intégrés réussis par build ; compilation Acorn Debug/Release sans erreur (158 avertissements de dépendances).
+
+Complément SystemFloppyBoard : 55/63 réussis par build ; huit assertions utilisant des données au repos ou DACK non qualifié restent en échec. Aucun résultat attendu modifié pour les faire réussir. Les transferts sectoriels complets passent. La couverture exhaustive des sept machines reste à réaliser ; seule la BBC A 16 Kio a été mesurée en machine complète dans ce lot. Voir le plan pour les mesures, limites et journaux conservés. L'audit matériel intégral n'est pas déclaré terminé.

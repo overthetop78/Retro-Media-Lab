@@ -7,11 +7,18 @@ namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
 public sealed partial class Intel8271
 {
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions
+            .AggressiveInlining)]
     private static byte SizeCode(int length)
     {
-        byte size = 0;
-        while ((C.MinimumSectorSize << size) < length && size < 7) size++;
-        return size;
+        if (length <= C.MinimumSectorSize)
+            return 0;
+
+        int size = System.Numerics.BitOperations.Log2(
+            (uint)(length - 1)) - 6;
+
+        return (byte)Math.Min(size, 7);
     }
 
     private void StartSerialFormat()

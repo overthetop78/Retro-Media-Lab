@@ -8,13 +8,44 @@ public sealed partial class Intel8271
     private byte _result;
     private byte _deletedResult;
 
-    private void Complete(byte result, bool interrupt = true)
+    private void Complete(
+        byte result, bool interrupt = true)
     {
-        StopSerialRead();
-        PublishDriveControl((byte)(_driveOutput & ~(C.OutputWriteEnable | C.OutputStep)));
-        _result = result; SetStatus((byte)(C.ResultFull | (interrupt ? C.Interrupt : 0)));
-        SetPhase(Phase.Idle); _awaitingData = _dataRequest = false; _buffer = []; _delay = 0;
-        _unloadCount = _special[C.LoadUnload] >> 4;
-        if (_unloadCount == 0 && Motor) UnloadHead();
+        BeginTransition();
+
+        try
+        {
+            StopSerialRead();
+
+            PublishDriveControl((byte)(
+                _driveOutput &
+                ~(C.OutputWriteEnable | C.OutputStep)));
+
+            _result = result;
+
+            _awaitingData = false;
+            _dataRequest = false;
+
+            _buffer = [];
+            _delay = 0;
+
+            SetPhase(Phase.Idle);
+
+            _unloadCount =
+                _special[C.LoadUnload] >> 4;
+
+            if (_unloadCount == 0 && Motor)
+                UnloadHead();
+
+            SetStatus((byte)(
+                C.ResultFull |
+                (interrupt ? C.Interrupt : 0)));
+        }
+        finally
+        {
+            EndTransition();
+        }
+
+        PublishClockEvent();
     }
 }

@@ -6,6 +6,40 @@ public sealed class DriveSignalTests
 {
 
     [Fact]
+    public void IndexThatEndsASearchIsNotAlsoAnUnloadRotation()
+    {
+        var chip = new Intel8271();
+        var state = chip.CaptureState();
+        state.Special[0x0f] = 0x20;
+        chip.RestoreState(state with
+        {
+            Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Read,
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.SearchId,
+            SerialIndexCount = 1, DriveOutput = 0x48, ReadyInputs = [true, null]
+        });
+        chip.SetIndex(0, true); chip.SetIndex(0, false);
+        Assert.False(chip.Active); Assert.True(chip.Motor); Assert.Equal(2, chip.CaptureState().UnloadCount);
+        chip.SetIndex(0, true); chip.SetIndex(0, false);
+        Assert.True(chip.Motor); Assert.Equal(1, chip.CaptureState().UnloadCount);
+        chip.SetIndex(0, true); chip.SetIndex(0, false);
+        Assert.False(chip.Motor); Assert.Equal(0, chip.CaptureState().UnloadCount);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(50)] [InlineData(100)] [InlineData(200)] [InlineData(int.MaxValue)]
+    public void MechanicalDelayFastPathKeepsTheOriginalArithmetic(int speed)
+    {
+        var chip = new Intel8271 { MechanicalSpeedPercent = speed };
+        var delay = typeof(Intel8271).GetMethod("MechanicalDelay", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Func<int, int>>(chip);
+        foreach (int ticks in new[] { int.MinValue, -1, 0, 1, 20, 16000, int.MaxValue })
+        {
+            int expected;
+            try { expected = speed == 0 ? 1 : Math.Max(1, checked((int)((long)ticks * 100 / speed))); }
+            catch (OverflowException) { Assert.Throws<OverflowException>(() => delay(ticks)); continue; }
+            Assert.Equal(expected, delay(ticks));
+        }
+    }
+    [Fact]
     public void FaultDropsWriteStepDirectionAndLowCurrentAndInterrupts()
     {
         var chip = Controller();

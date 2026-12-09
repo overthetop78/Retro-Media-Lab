@@ -12,6 +12,21 @@ public sealed partial class Intel8271
         set { ArgumentOutOfRangeException.ThrowIfNegative(value); _mechanicalSpeedPercent = value; }
     }
 
-    private int MechanicalDelay(int ticks) => MechanicalSpeedPercent == 0 ? 1 :
-        Math.Max(1, checked((int)((long)ticks * C.PercentageScale / MechanicalSpeedPercent)));
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions
+            .AggressiveInlining)]
+    private int MechanicalDelay(int ticks)
+    {
+        int speed = _mechanicalSpeedPercent;
+
+        if (speed == C.PercentageScale)
+            return Math.Max(1, ticks);
+
+        if (speed == 0)
+            return 1;
+
+        return Math.Max(1, checked((int)(
+            (long)ticks * C.PercentageScale / speed)));
+    }
+
 }

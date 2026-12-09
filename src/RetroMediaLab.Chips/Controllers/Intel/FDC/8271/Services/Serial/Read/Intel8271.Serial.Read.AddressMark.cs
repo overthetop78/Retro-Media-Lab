@@ -33,7 +33,7 @@ public sealed partial class Intel8271
                 C.ScanData or C.ScanIncludingDeleted => Phase.Scan,
                 _ => Phase.Read
             });
-            if (_phase == Phase.Scan) { _buffer = new byte[_sectorSize]; ResetScanSector(); }
+            if (_phase == Phase.Scan) { _offset = 0; ResetScanSector(); }
             return;
         }
         SearchSerial(_serialPhase);

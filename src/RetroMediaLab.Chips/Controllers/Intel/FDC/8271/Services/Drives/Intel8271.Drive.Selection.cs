@@ -8,9 +8,11 @@ public sealed partial class Intel8271
 
     private void SetActiveDrive(int value)
     {
-        if (_drive == value) return;
+        if (_drive == value)
+            return;
+
         _drive = value;
-        DriveSignalsChanged?.Invoke();
+        NotifyDriveChanged();
     }
     public int ActiveDrive => _drive;
 

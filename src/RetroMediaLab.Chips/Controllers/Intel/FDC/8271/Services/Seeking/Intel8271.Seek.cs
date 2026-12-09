@@ -46,7 +46,7 @@ public sealed partial class Intel8271
         if ((_mode & C.SingleActuator) != 0) _tracks[0] = _tracks[1] = (byte)_seekTarget;
         if (SeekFinished()) { FinishSeek(); return; }
         SetPhase(Phase.SeekSetup);
-        _delay = MechanicalDelay(checked(_clock * C.DirectionSetupMicroseconds / C.MicrosecondsPerSecond));
+        _delay = MechanicalDelay(_directionSetupTicks);
     }
 
     private bool SeekFinished() => _seekRemaining == 0 || _recalibrating && TrackZero();

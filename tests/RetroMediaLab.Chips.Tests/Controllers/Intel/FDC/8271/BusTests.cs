@@ -18,13 +18,27 @@ public sealed class BusTests
         }
     }
 
+    [Fact]
+    public void ResetFromABufferedCommandCallbackStopsTheCurrentTick()
+    {
+        var chip = new Intel8271();
+        chip.NmiChanged = high => { if (high) chip.SetReset(true); };
+        chip.WriteBus(true, false, 0, 0x7f);
+        chip.Tick();
+        Assert.True(chip.ResetAsserted); Assert.False(chip.Active); Assert.False(chip.Drq);
+        Assert.Null(chip.NextClockEvent); Assert.Null(chip.BusData);
+        Assert.Equal(0, chip.CaptureState().SerialFraction);
+        chip.Tick();
+        Assert.True(chip.ResetAsserted); Assert.False(chip.Active);
+    }
     [Theory]
     [MemberData(nameof(SelectionLevels))]
     public void DataBusDrivesOnlyASelectedReadCycle(bool selected, bool dack, bool read, bool write)
     {
         var chip = new Intel8271();
         chip.SetBus(selected, read, write, dack, 0);
-        Assert.Equal((selected || dack) && read && !write ? (byte?)0 : null, chip.BusData);
+        // An unqualified DACK has priority over CS and must leave the data bus undriven.
+        Assert.Equal(selected && !dack && read && !write ? (byte?)0 : null, chip.BusData);
         Assert.Equal(0, chip.Read(0)); // A held WR has not yet committed its data.
         chip.SetBus(false, false, false, false, 0);
         Assert.Null(chip.BusData);

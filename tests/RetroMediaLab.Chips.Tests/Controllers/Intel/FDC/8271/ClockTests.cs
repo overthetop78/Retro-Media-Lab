@@ -5,9 +5,32 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Intel.FDC.Chip8271;
 public sealed class ClockTests
 {
     [Theory]
+    [InlineData(500_000_000, 2_000_000)]
+    [InlineData(500_000_000, 500_000_000)]
+    public void HighOwnerFrequencyKeepsDirectionAndStepDeadlinesWithoutIntermediateOverflow(int ownerClock, int chipClock)
+    {
+        var chip = new Intel8271(ownerClock, chipClock);
+        chip.SetReady(0, true);
+        chip.SetTrackZero(0, false);
+        chip.Write(0, 0x35);
+        foreach (byte value in new byte[] { 0x0d, 1, 0, 0x10 }) chip.Write(1, value);
+        chip.Write(0, 0x69);
+        chip.Write(1, 1);
+        Assert.Equal(5000, chip.NextClockEvent);
+        chip.AdvanceTo(5000);
+        Assert.Equal(1, chip.SeekSteps(0));
+        Assert.Equal(10000, chip.NextClockEvent);
+        chip.AdvanceTo(10000);
+        Assert.Equal(0, chip.DriveControl & 2);
+    }
+    [Theory]
     [InlineData(2_000_000, 2_000_000)]
     [InlineData(2_000_000, 3_000_000)]
+    [InlineData(2_000_000, 1_048_576)]
+    [InlineData(2_000_000, 2_097_152)]
     [InlineData(3_000_000, 2_000_000)]
+    [InlineData(3_500_000, 2_000_000)]
+    [InlineData(8_000_000, 2_000_000)]
     [InlineData(4_000_000, 2_000_000)]
     public void SerialQuietIntervalsPreserveAllStateAcrossInputChanges(int inputClock, int controllerClock)
     {

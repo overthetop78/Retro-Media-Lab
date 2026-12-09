@@ -6,6 +6,71 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Intel.FDC.Chip8271;
 public sealed class DriveSignalNotificationsTests
 {
     [Fact]
+    public void CompletionCallbackSeesFinalStateAndCanStartTheNextSeek()
+    {
+        var chip = new Intel8271();
+        chip.SetReady(0, true); chip.SetTrackZero(0, false);
+        int completed = 0;
+        chip.NmiChanged = high =>
+        {
+            if (!high) return;
+            completed++;
+            Assert.False(chip.Active); Assert.False(chip.Drq);
+            Assert.Equal(RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Inactive, chip.CaptureState().SerialPhase);
+            chip.Write(0, 0x69); chip.Write(1, 1);
+        };
+        chip.Write(0, 0x7f);
+        Assert.Equal(1, completed);
+        Assert.True(chip.Active);
+        Assert.Equal((byte)C.Seek, chip.CaptureState().Command);
+        Assert.True(chip.CaptureState().Delay > 0);
+    }
+
+    [Fact]
+    public void SelectionAndStepArePublishedForTheNewDriveOnly()
+    {
+        var chip = new Intel8271();
+        int notifications = 0;
+        chip.DriveSignalsChanged += () =>
+        {
+            notifications++;
+            Assert.Equal(1, chip.ActiveDrive);
+            Assert.Equal(0, chip.SeekSteps(0)); Assert.Equal(1, chip.SeekSteps(1));
+        };
+        chip.Write(0, C.WriteSpecial); chip.Write(1, C.DriveOutput);
+        chip.Write(1, (byte)(C.Drive1Select | C.OutputDirection | C.OutputStep));
+        Assert.Equal(1, notifications);
+        Assert.Equal(new[] { 0, 1 }, chip.CaptureState().PhysicalTracks);
+    }
+
+    [Fact]
+    public void ANewFormatStartedInsideAnInterruptCallbackDoesNotLoseFmEdges()
+    {
+        var expected = new List<(long, bool)>(); var actual = new List<(long, bool)>();
+        var reference = Ready(); var reentrant = Ready();
+        reference.WriteDataChanged += high => expected.Add((reference.InputClockCount, high));
+        reentrant.WriteDataChanged += high => actual.Add((reentrant.InputClockCount, high));
+        Format(reference);
+        bool started = false;
+        reentrant.NmiChanged = high => { if (!high || started) return; started = true; Format(reentrant); };
+        reentrant.Write(0, 0x7f);
+        Assert.True(expected.Count > 10);
+        Assert.Equal(expected, actual);
+        reference.SetReset(true); reentrant.SetReset(true);
+
+        static Intel8271 Ready()
+        {
+            var chip = new Intel8271(); chip.SetReady(0, true); chip.SetTrackZero(0, true); chip.SetIndex(0, false); return chip;
+        }
+        static void Format(Intel8271 chip)
+        {
+            chip.Write(0, C.Specify); foreach (byte value in new byte[] { 0x0d, 1, 0, 0x10 }) chip.Write(1, value);
+            chip.Write(0, 0x63); foreach (byte value in new byte[] { 0, 1, 1, 0, 1 }) chip.Write(1, value);
+            chip.Tick(); chip.SetIndex(0, true); chip.SetIndex(0, false);
+            for (int tick = 0; tick < 128; tick++) chip.Tick();
+        }
+    }
+    [Fact]
     public void StableIdleDoesNotNotifyAndAllObservedStateChangesDo()
     {
         var chip = new Intel8271 { MechanicalSpeedPercent = 0 };

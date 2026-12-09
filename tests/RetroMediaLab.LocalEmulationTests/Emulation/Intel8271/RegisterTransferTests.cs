@@ -16,7 +16,15 @@ public sealed class RegisterTransferTests
         Assert.Equal(!nonDma, chip.Drq);
         Assert.Equal(nonDma, chip.Nmi);
         Assert.Equal(nonDma ? 0x8c : 0x80, chip.Read(0));
-        Assert.Equal<byte?>(0xa5, chip.Chip.ReadBus(false, true, 0));
+        if (nonDma)
+        {
+            Assert.Null(chip.Chip.ReadBus(false, true, 0));
+            Assert.True(chip.Nmi);
+            _ = chip.Read(1);
+            Assert.True(chip.Nmi); // A result read cannot acknowledge the pending non-DMA data request.
+            Assert.Equal(0xa5, chip.Read(4));
+        }
+        else Assert.Equal<byte?>(0xa5, chip.Chip.ReadBus(false, true, 0));
         Assert.False(chip.Drq);
         Assert.False(chip.Nmi);
         for (var i = 1; i < 128; i++) { AwaitData(chip); chip.Read(4); }

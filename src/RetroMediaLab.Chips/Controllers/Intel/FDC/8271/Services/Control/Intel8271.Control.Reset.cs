@@ -6,39 +6,103 @@ namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 public sealed partial class Intel8271
 {
     private bool _resetAsserted;
+
     public bool ResetAsserted => _resetAsserted;
 
-    /// <summary>Réinitialise le contrôleur sans modifier les niveaux externes fournis par la carte.</summary>
     public void Reset()
     {
-        _resetAsserted = false;
-        ResetSerialRead();
-        _result = _data = _command = 0;
-        SetStatus(0);
-        PublishDriveControl(0);
-        ResetBus();
-        _mode = C.ModeFixed;
-        _dataRequest = false;
-        Array.Clear(_special);
-        _special[C.Mode] = _mode;
-        _special[C.StepRate] = C.DefaultStepRate;
-        _special[C.SettleTime] = C.DefaultSettleTime;
-        _special[C.LoadUnload] = C.DefaultLoadUnload;
-        _special[C.BadTrack00] = _special[C.BadTrack01] = _special[C.BadTrack10] = _special[C.BadTrack11] = byte.MaxValue;
-        _parameterCount = _requiredParameters = _sector = _remaining = _offset = _delay = 0;
-        SetActiveDrive(0);
-        _seekRemaining = 0;
-        _externalCount = false;
-        Array.Clear(_notReadyLatched);
-        UpdateTiming();
-        Array.Clear(_tracks); Array.Clear(_parameters); _buffer = []; _awaitingData = false; SetPhase(Phase.Idle);
-        PublishClockEvent();
+        ResetCore(false);
     }
-    /// <summary>RESET reste actif jusqu’à sa libération. Reset() est la commodité de réinitialisation du propriétaire.</summary>
+
     public void SetReset(bool asserted)
     {
-        if (asserted && !_resetAsserted) Reset();
-        _resetAsserted = asserted;
+        if (_resetAsserted == asserted)
+            return;
+
+        if (asserted)
+        {
+            ResetCore(true);
+        }
+        else
+        {
+            _resetAsserted = false;
+            PublishClockEvent();
+        }
+    }
+
+    private void ResetCore(bool asserted)
+    {
+        BeginTransition();
+
+        try
+        {
+            _resetAsserted = asserted;
+
+            ResetSerialRead();
+
+            _result = 0;
+            _data = 0;
+            _command = 0;
+
+            _awaitingData = false;
+            _dataRequest = false;
+
+            ResetBus();
+
+            _mode = C.ModeFixed;
+
+            Array.Clear(_special);
+
+            _special[C.Mode] = _mode;
+            _special[C.StepRate] = C.DefaultStepRate;
+            _special[C.SettleTime] = C.DefaultSettleTime;
+            _special[C.LoadUnload] = C.DefaultLoadUnload;
+
+            _special[C.BadTrack00] = byte.MaxValue;
+            _special[C.BadTrack01] = byte.MaxValue;
+            _special[C.BadTrack10] = byte.MaxValue;
+            _special[C.BadTrack11] = byte.MaxValue;
+
+            _parameterCount = 0;
+            _requiredParameters = 0;
+            _sector = 0;
+            _remaining = 0;
+            _sectorSize = 0;
+            _offset = 0;
+            _delay = 0;
+            _unloadCount = 0;
+
+            _seekRemaining = 0;
+            _seekTarget = 0;
+            _seekDirection = 0;
+            _seekRetryCount = 0;
+            _recalibrating = false;
+            _didStep = false;
+
+            _deletedResult = 0;
+            _scanResult = 0;
+            _scanFieldOffset = 0;
+            _scanMatches = false;
+            _scanEqual = false;
+
+            Array.Clear(_notReadyLatched);
+            Array.Clear(_tracks);
+            Array.Clear(_parameters);
+
+            _buffer = [];
+
+            UpdateTiming();
+
+            SetActiveDrive(0);
+            SetPhase(Phase.Idle);
+            PublishDriveControl(0);
+            SetStatus(0);
+        }
+        finally
+        {
+            EndTransition();
+        }
+
         PublishClockEvent();
     }
 }

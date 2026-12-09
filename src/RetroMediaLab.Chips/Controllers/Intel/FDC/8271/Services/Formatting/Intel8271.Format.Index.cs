@@ -11,10 +11,22 @@ public sealed partial class Intel8271
 
     private void OnIndexPulse()
     {
+        bool wasIdle = _phase == Phase.Idle;
+
         SerialIndexPulse();
-        if (_unloadCount == 0 || _unloadCount == C.UnloadForever || _phase != Phase.Idle) return;
-        if (--_unloadCount == 0) UnloadHead();
+
+        if (!wasIdle ||
+            _phase != Phase.Idle ||
+            _unloadCount == 0 ||
+            _unloadCount == C.UnloadForever)
+        {
+            return;
+        }
+
+        if (--_unloadCount == 0)
+            UnloadHead();
     }
+
 
     private void BeginFormatAtIndex()
     {

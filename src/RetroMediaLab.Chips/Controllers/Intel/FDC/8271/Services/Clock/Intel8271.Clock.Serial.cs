@@ -4,33 +4,69 @@ namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
 public sealed partial class Intel8271
 {
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions
+            .AggressiveInlining)]
+    private long DivideChipClockCeiling(long value)
+    {
+        if (value <= 0)
+            return 0;
+
+        if (_chipClockRatio == 1)
+            return value;
+
+        if (_chipClockRatio == 2)
+            return (value >> 1) + (value & 1);
+
+        return (value - 1) / _chipClockRatio + 1;
+    }
 
     private long? SerialReadClocksToEvent()
     {
-        // Writes can publish a pulse on each controller cycle. Keep their exact
-        // scalar path, as well as the reference path used by differential checks.
-        if (!GroupSerialReadClocks || _serialPhase == SerialPhase.Writing) return 1;
-        long? next = _awaitingData ? Math.Max(1, _serialRequestTicks) : null;
-        if (_serialClockStarted)
+        if (!GroupSerialReadClocks ||
+            _serialPhase == SerialPhase.Writing)
         {
-            var remaining = (long)_clock * Constants.Intel8271Constants.ChipCyclesPerBit - _serialFraction;
-            var bitCycles = Math.Max(1, (remaining + _chipClock - 1) / _chipClock);
-            next = next.HasValue ? Math.Min(next.Value, bitCycles) : bitCycles;
+            return 1;
         }
-        return next;
+
+        long? next = _awaitingData
+            ? Math.Max(1, _serialRequestTicks)
+            : null;
+
+        if (!_serialClockStarted)
+            return next;
+
+        long remaining =
+            _serialBitPeriod - _serialFraction;
+
+        long bitCycles = Math.Max(
+            1, DivideChipClockCeiling(remaining));
+
+        return next.HasValue
+            ? Math.Min(next.Value, bitCycles)
+            : bitCycles;
     }
 
     private void AdvanceQuietSerialReadClocks(long cycles)
     {
-        // Only arithmetic updates before the next bit/timeout are represented.
-        // Input changes are still applied after AdvanceTo by the physical wiring.
-        var bitPeriod = (long)_clock * Constants.Intel8271Constants.ChipCyclesPerBit;
-        if (_readPulseSeen && _readPulseGap < bitPeriod)
+        if (_readPulseSeen &&
+            _readPulseGap < _serialBitPeriod)
         {
-            var toSaturation = (bitPeriod - _readPulseGap + _chipClock - 1) / _chipClock;
-            _readPulseGap += Math.Min(cycles, toSaturation) * _chipClock;
+            long remaining =
+                _serialBitPeriod - _readPulseGap;
+
+            long toSaturation =
+                DivideChipClockCeiling(remaining);
+
+            _readPulseGap +=
+                Math.Min(cycles, toSaturation) *
+                _chipClockRatio;
         }
-        if (_awaitingData) _serialRequestTicks -= (int)cycles;
-        if (_serialClockStarted) _serialFraction += cycles * _chipClock;
+
+        if (_awaitingData)
+            _serialRequestTicks -= (int)cycles;
+
+        if (_serialClockStarted)
+            _serialFraction += cycles * _chipClockRatio;
     }
 }

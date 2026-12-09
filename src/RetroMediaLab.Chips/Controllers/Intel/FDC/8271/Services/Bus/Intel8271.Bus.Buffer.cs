@@ -36,12 +36,30 @@ public sealed partial class Intel8271
 
     private void TickBusBuffers()
     {
-        // Frontière nominale d'un cycle de contrôleur. Intel ne publie pas la latence interne du microprogramme.
-        // Read/Write restent les accès atomiques pour les cartes qui ne modélisent pas ces cycles de bus.
-        _registerClockFraction += _chipClock;
-        while (_registerClockFraction >= _clock && (_commandPending || _parameterPending))
+        if (_ownerClockRatio == 1 &&
+            _chipClockRatio == 1)
         {
-            _registerClockFraction -= _clock;
+            if (_commandPending)
+            {
+                _commandPending = false;
+                AcceptCommand(_bufferedCommand);
+            }
+            else if (_parameterPending)
+            {
+                _parameterPending = false;
+                Write(1, _bufferedParameter);
+            }
+
+            return;
+        }
+
+        _registerClockFraction += _chipClockRatio;
+
+        while (_registerClockFraction >= _ownerClockRatio &&
+               (_commandPending || _parameterPending))
+        {
+            _registerClockFraction -= _ownerClockRatio;
+
             if (_commandPending)
             {
                 _commandPending = false;

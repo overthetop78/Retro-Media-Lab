@@ -9,52 +9,108 @@ public sealed partial class Intel8271
     /// <summary>Impulsion active provenant de la tête ; seul son front d’assertion est consommé.</summary>
     public void SetUnseparatedData(bool asserted)
     {
-        var rising = asserted && !_readDataLevel;
+        bool rising = asserted && !_readDataLevel;
+
         _readDataLevel = asserted;
-        if (!rising || !SerialReading || _resetAsserted) return;
-        var fullCell = _readPulseSeen && _readPulseGap >= (long)_clock * C.ChipCyclesPerBit;
-        var synchronizationReached = fullCell && _readFullCellRun == C.SynchronizationZeroBits - 1;
-        _readFullCellRun = fullCell ? Math.Min(C.SynchronizationZeroBits, _readFullCellRun + 1) : 1;
+
+        if (!rising ||
+            _resetAsserted ||
+            _serialPhase == SerialPhase.Inactive ||
+            _serialPhase == SerialPhase.Writing)
+        {
+            return;
+        }
+
+        bool fullCell =
+            _readPulseSeen &&
+            _readPulseGap >= _serialBitPeriod;
+
+        bool synchronizationReached =
+            fullCell &&
+            _readFullCellRun ==
+                C.SynchronizationZeroBits - 1;
+
+        if (!fullCell)
+        {
+            _readFullCellRun = 1;
+        }
+        else if (_readFullCellRun <
+                 C.SynchronizationZeroBits)
+        {
+            _readFullCellRun++;
+        }
+
         if (!_inSync && synchronizationReached)
         {
-            // La synchronisation est une suite de clocks sans données ; elle lève aussi
-            // l'ambiguïté d'un premier front reçu au milieu d'un champ ou d'un gap.
-            // Une nouvelle plage qualifiée recale aussi une recherche déjà synchronisée,
-            // notamment après la jonction d'un champ réécrit ; une seule fois par plage.
             _ploClockLevel = _clockWindow;
             _separatorSynchronized = true;
+
             _serialFraction = 0;
-            _clockPulse = _dataPulse = false;
+            _clockPulse = false;
+            _dataPulse = false;
+
             _serialDataShift = 0;
             _serialClockShift = C.NormalClocks;
-            _serialZeroBits = C.SynchronizationZeroBits - 1;
+
+            _serialZeroBits =
+                C.SynchronizationZeroBits - 1;
+
             _serialSyncArmed = true;
             _previousPulseWasClock = true;
         }
-        var clock = _phaseLockedSeparator
-            ? _separatorSynchronized ? _clockWindow == _ploClockLevel
-                : !_readPulseSeen || (fullCell ? _previousPulseWasClock : !_previousPulseWasClock)
-            : !_readPulseSeen || (_clockWindow ? _previousPulseWasClock : !_previousPulseWasClock);
+
+        bool clock;
+
+        if (!_readPulseSeen)
+        {
+            clock = true;
+        }
+        else if (_phaseLockedSeparator &&
+                 _separatorSynchronized)
+        {
+            clock = _clockWindow == _ploClockLevel;
+        }
+        else
+        {
+            bool samePhase = _phaseLockedSeparator
+                ? fullCell
+                : _clockWindow;
+
+            clock = samePhase
+                ? _previousPulseWasClock
+                : !_previousPulseWasClock;
+        }
+
         _previousPulseWasClock = clock;
         _readPulseSeen = true;
         _readPulseGap = 0;
+
         if (clock)
         {
-            if (!_serialClockStarted) { _serialFraction = 0; _serialClockStarted = true; }
+            if (!_serialClockStarted)
+            {
+                _serialFraction = 0;
+                _serialClockStarted = true;
+            }
+
             _clockPulse = true;
         }
-        else _dataPulse = true;
+        else
+        {
+            _dataPulse = true;
+        }
+
         PublishClockEvent();
     }
 
     private void TickSerialRead()
     {
-        if (_readPulseSeen && _readPulseGap < (long)_clock * C.ChipCyclesPerBit) _readPulseGap += _chipClock;
+        if (_readPulseSeen && _readPulseGap < _serialBitPeriod) _readPulseGap += _chipClockRatio;
         if (_awaitingData && --_serialRequestTicks <= 0) { Complete(C.LateDma); return; }
         if (_serialPhase == SerialPhase.Writing) { TickSerialWrite(); return; }
         if (!_serialClockStarted) return;
-        _serialFraction += _chipClock;
-        var bitPeriod = (long)_clock * C.ChipCyclesPerBit;
+        _serialFraction += _chipClockRatio;
+        var bitPeriod = _serialBitPeriod;
         while (_serialFraction >= bitPeriod && SerialReading)
         {
             _serialFraction -= bitPeriod;
@@ -76,7 +132,11 @@ public sealed partial class Intel8271
         {
             if (clock && !data)
             {
-                if (++_serialZeroBits >= C.SynchronizationZeroBits) _serialSyncArmed = true;
+                if (_serialZeroBits < C.SynchronizationZeroBits)
+                {
+                    if (++_serialZeroBits == C.SynchronizationZeroBits)
+                        _serialSyncArmed = true;
+                }
             }
             else _serialZeroBits = 0;
             if (_serialSyncArmed && (_serialClockShift == C.AddressMarkClocks && _serialDataShift != C.IndexAddressMark && IsAddressMark(_serialDataShift) || _serialClockShift == C.IndexMarkClocks && _serialDataShift == C.IndexAddressMark))

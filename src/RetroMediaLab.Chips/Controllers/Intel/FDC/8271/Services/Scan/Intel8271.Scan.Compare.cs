@@ -6,24 +6,50 @@ namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 public sealed partial class Intel8271
 {
 
-    private void CompareScanByte(byte key)
+    private void CompareScanByte(
+        byte diskValue, byte key)
     {
-        var value = _buffer[_offset++];
+        _offset++;
+
         if (key != C.ScanWildcard)
         {
-            var type = _parameters[3] >> C.ScanTypeShift;
-            _scanMatches &= type switch { 0 => value == key, 1 => value >= key, 2 => value <= key, _ => false };
-            _scanEqual &= value == key;
+            int type =
+                _parameters[3] >> C.ScanTypeShift;
+
+            _scanMatches &= type switch
+            {
+                0 => diskValue == key,
+                1 => diskValue >= key,
+                2 => diskValue <= key,
+                _ => false
+            };
+
+            _scanEqual &= diskValue == key;
         }
+
         UpdateScanCount();
-        if (++_scanFieldOffset != (_parameters[4] == 0 ? 256 : _parameters[4])) return;
-        if (_scanMatches)
+
+        int fieldLength = _parameters[4] == 0
+            ? 256
+            : _parameters[4];
+
+        if (++_scanFieldOffset != fieldLength)
+            return;
+
+        bool matches = _scanMatches;
+        bool equal = _scanEqual;
+
+        _scanFieldOffset = 0;
+        _scanMatches = true;
+        _scanEqual = true;
+
+        if (matches)
         {
-            _scanResult = _scanEqual ? C.ScanEqual : C.ScanNotEqual;
-            // Le verdict est rendu après le reste du secteur et son CRC, sans nouveau DMA pour les octets restants.
+            _scanResult = equal
+                ? C.ScanEqual
+                : C.ScanNotEqual;
+
             SetPhase(Phase.ScanTail);
         }
-        _scanFieldOffset = 0;
-        _scanMatches = _scanEqual = true;
     }
 }

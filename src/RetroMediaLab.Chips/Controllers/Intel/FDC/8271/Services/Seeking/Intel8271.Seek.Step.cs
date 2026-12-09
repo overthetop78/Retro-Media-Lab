@@ -25,6 +25,6 @@ public sealed partial class Intel8271
         PublishDriveControl((byte)(_driveOutput | C.OutputStep));
         StepDrive();
         SetPhase(Phase.StepHigh);
-        _delay = MechanicalDelay(checked(_clock * C.StepPulseMicroseconds / C.MicrosecondsPerSecond));
+        _delay = MechanicalDelay(_stepPulseTicks);
     }
 }

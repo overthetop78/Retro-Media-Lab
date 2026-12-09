@@ -10,8 +10,12 @@ public sealed partial class Intel8271
 
     private void SetStatus(byte value)
     {
-        var changed = ((_status ^ value) & C.Interrupt) != 0;
+        bool changed =
+            ((_status ^ value) & C.Interrupt) != 0;
+
         _status = value;
-        if (changed) NmiChanged?.Invoke((value & C.Interrupt) != 0);
+
+        if (changed)
+            NotifyInterruptChanged();
     }
 }

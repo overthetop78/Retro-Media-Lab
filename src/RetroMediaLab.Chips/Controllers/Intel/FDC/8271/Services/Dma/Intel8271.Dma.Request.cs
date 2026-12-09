@@ -1,9 +1,23 @@
+using Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase;
+using SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase;
 using C = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;
 
 namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
 public sealed partial class Intel8271
 {
+
+    private bool CanReadTransfer =>
+        _awaitingData &&
+        _serialPhase != SerialPhase.Writing &&
+        _phase != Phase.Scan &&
+        _phase != Phase.ScanTail &&
+        Reading;
+
+    private bool CanWriteTransfer =>
+        _awaitingData &&
+        (_serialPhase == SerialPhase.Writing ||
+         _phase == Phase.Scan);
 
     private void AcknowledgeData()
     {
@@ -13,12 +27,25 @@ public sealed partial class Intel8271
         PublishClockEvent();
     }
 
-    private void SerialRequest(byte value)
+    private bool SerialRequest(byte value)
     {
-        if (_awaitingData) { Complete(C.LateDma); return; }
+        if (_awaitingData)
+        {
+            Complete(C.LateDma);
+            return false;
+        }
+
         _data = value;
-        _awaitingData = _dataRequest = true;
+        _awaitingData = true;
+        _dataRequest = true;
         _serialRequestTicks = _transferDeadlineTicks;
-        SetStatus((byte)(C.Busy | ((_mode & C.NonDmaMode) != 0 ? C.Interrupt | C.NonDma : 0)));
+
+        SetStatus((byte)(
+            C.Busy |
+            ((_mode & C.NonDmaMode) != 0
+                ? C.Interrupt | C.NonDma
+                : 0)));
+
+        return _serialPhase != SerialPhase.Inactive;
     }
 }

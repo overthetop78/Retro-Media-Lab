@@ -8,9 +8,11 @@ public sealed partial class Intel8271
 
     private void SetPhase(Phase value)
     {
-        if (_phase == value) return;
+        if (_phase == value)
+            return;
+
         _phase = value;
-        DriveSignalsChanged?.Invoke();
+        NotifyDriveChanged();
     }
     public bool Active => _phase != Phase.Idle;
 }

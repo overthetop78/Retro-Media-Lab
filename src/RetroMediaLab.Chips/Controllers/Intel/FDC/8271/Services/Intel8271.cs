@@ -18,8 +18,14 @@ public sealed partial class Intel8271 : IIntel8271
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(chipClock);
         _clock = ticksPerSecond;
         _chipClock = chipClock;
+        _clockGcd = GreatestCommonDivisor(_clock, _chipClock);
+        _ownerClockRatio = _clock / _clockGcd;
+        _chipClockRatio = _chipClock / _clockGcd;
         _writeGateDelayCycles = Math.Max(1, checked((int)((long)chipClock * C.WriteGateDelayMicroseconds / C.MicrosecondsPerSecond)));
         _transferDeadlineTicks = Math.Max(1, checked((int)((long)_clock * C.DmaDeadlineChipCycles / chipClock)));
+        _directionSetupTicks = MicrosecondsToTicks(_clock, C.DirectionSetupMicroseconds);
+        _stepPulseTicks = MicrosecondsToTicks(_clock, C.StepPulseMicroseconds);
+        _serialBitPeriod = (long)_ownerClockRatio * C.ChipCyclesPerBit;
         Reset();
     }
 }

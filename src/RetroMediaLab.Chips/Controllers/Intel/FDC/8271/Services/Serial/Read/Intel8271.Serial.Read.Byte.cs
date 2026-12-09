@@ -16,7 +16,7 @@ public sealed partial class Intel8271
                 if (_serialFieldOffset < C.FormatIdSize)
                 {
                     _serialHeader[_serialFieldOffset] = value;
-                    if (_command == C.ReadId) SerialRequest(value);
+                    if (_command == C.ReadId && !SerialRequest(value)) return;
                 }
                 if (!SerialReading || ++_serialFieldOffset != C.FormatIdSize + C.CrcByteCount) return;
                 if (_serialCrc != 0) { Complete(C.IdCrc); return; }
@@ -44,25 +44,31 @@ public sealed partial class Intel8271
                 else SearchSerial(SerialPhase.SearchData);
                 return;
             case SerialPhase.Data:
+            {
                 if (!_serialSkipData && _phase != Phase.Verify)
                 {
-                    if (_phase == Phase.Scan || _phase == Phase.ScanTail)
+                    if (_phase == Phase.Scan)
                     {
-                        if (_phase == Phase.Scan)
-                        {
-                            _offset = _serialPayloadOffset;
-                            _buffer[_offset] = value;
-                            SerialRequest(value);
-                        }
+                        _offset = _serialPayloadOffset;
+
+                        if (!SerialRequest(value))
+                            return;
                     }
-                    else SerialRequest(value);
+                    else if (_phase != Phase.ScanTail)
+                    {
+                        if (!SerialRequest(value))
+                            return;
+                    }
                 }
+
                 if (++_serialPayloadOffset == _sectorSize)
                 {
                     _serialPhase = SerialPhase.DataCrc;
                     _serialFieldOffset = 0;
                 }
+
                 return;
+            }
             case SerialPhase.DataCrc:
                 if (++_serialFieldOffset != C.CrcByteCount) return;
                 if (_serialCrc != 0 && !_serialSkipData) { Complete((byte)(C.DataCrc | _deletedResult)); return; }

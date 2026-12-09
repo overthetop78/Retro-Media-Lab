@@ -7,6 +7,210 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Intel.FDC.Chip8271;
 public sealed class StateTests
 {
     [Theory]
+    [InlineData(2_000_000, 2_000_000)] [InlineData(2_000_000, 4_000_000)]
+    [InlineData(4_000_000, 2_000_000)] [InlineData(8_000_000, 2_000_000)]
+    [InlineData(3_500_000, 2_000_000)] [InlineData(2_000_000, 3_000_000)]
+    public void ClockFractionsKeepTheLegacySerializedUnitsAndRemainders(int owner, int controller)
+    {
+        var chip = new Intel8271(owner, controller);
+        int a = owner, b = controller;
+        while (b != 0) { int remainder = a % b; a = b; b = remainder; }
+        var state = chip.CaptureState() with
+        {
+            SerialFraction = 3L * a, WriteFraction = owner == a ? 0 : a,
+            RegisterClockFraction = owner == controller ? 0 : a, ReadPulseGap = 5L * a
+        };
+        chip.RestoreState(state);
+        Assert.Equal(JsonSerializer.Serialize(state), JsonSerializer.Serialize(chip.CaptureState()));
+        Assert.Equal(owner, chip.InputClockFrequency); Assert.Equal(controller, chip.ControllerClockFrequency);
+    }
+
+    [Fact]
+    public void NonDivisibleLegacyFractionsAndNonzeroEqualClockBusRemainderAreRejectedAtomically()
+    {
+        var chip = new Intel8271();
+        var state = chip.CaptureState();
+        var invalid = new[]
+        {
+            state with { SerialFraction = 1 }, state with { WriteFraction = 1 },
+            state with { ReadPulseGap = 1 }, state with { RegisterClockFraction = 1 },
+            state with { RegisterClockFraction = 2_000_000 }
+        };
+        foreach (var candidate in invalid)
+        {
+            Assert.Throws<ArgumentException>(() => chip.RestoreState(candidate));
+            Assert.Equal(JsonSerializer.Serialize(state), JsonSerializer.Serialize(chip.CaptureState()));
+        }
+    }
+    [Fact]
+    public void IncomingReadPulsesDuringWritingOnlyUpdateThePhysicalLevel()
+    {
+        var chip = new Intel8271();
+        chip.RestoreState(chip.CaptureState() with
+        {
+            Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Write,
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Writing
+        });
+        chip.SetDataWindow(true);
+        for (int i = 0; i < 100; i++) { chip.SetUnseparatedData(true); chip.SetUnseparatedData(false); }
+        chip.SetUnseparatedData(true);
+        var state = chip.CaptureState();
+        Assert.True(state.ReadDataLevel); Assert.False(state.ReadPulseSeen);
+        Assert.False(state.SerialClockStarted); Assert.False(state.ClockPulse); Assert.False(state.DataPulse);
+        Assert.Equal(0, state.SerialFraction); Assert.Equal(0, state.SerialZeroBits);
+    }
+
+    [Fact]
+    public void FmSynchronizationZeroCounterSaturatesAfterTheThreshold()
+    {
+        var chip = new Intel8271();
+        chip.RestoreState(chip.CaptureState() with
+        {
+            Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Read,
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.SearchId,
+            SerialZeroBits = 15
+        });
+        var receive = typeof(Intel8271).GetMethod("ReceiveFmBit", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Action<bool, bool>>(chip);
+        for (int bit = 0; bit < 10000; bit++) receive(true, false);
+        Assert.Equal(16, chip.CaptureState().SerialZeroBits);
+        Assert.True(chip.CaptureState().SerialSyncArmed);
+    }
+    [Fact]
+    public void ResetNotificationsSeeAssertedResetAndPreservePhysicalInputsAndTime()
+    {
+        var chip = new Intel8271();
+        var active = chip.CaptureState() with
+        {
+            Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Read,
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Data,
+            AwaitingData = true, DataRequest = true, Status = 0x8c, UnloadCount = 3,
+            PhysicalTracks = [7, 9], ExternalCount = true, InputClockCount = 42,
+            ReadyInputs = [true, false], SectorSize = 128
+        };
+        chip.RestoreState(active);
+        int notices = 0;
+        void Check()
+        {
+            notices++;
+            Assert.True(chip.ResetAsserted); Assert.False(chip.Active); Assert.False(chip.Drq); Assert.False(chip.Nmi);
+            var state = chip.CaptureState();
+            Assert.Equal(0, state.UnloadCount); Assert.Equal(new[] { 7, 9 }, state.PhysicalTracks);
+            Assert.True(state.ExternalCount); Assert.Equal(42, state.InputClockCount);
+            Assert.Equal(active.ReadyInputs, state.ReadyInputs);
+        }
+        chip.DriveSignalsChanged += Check; chip.NmiChanged = _ => Check();
+        chip.SetReset(true);
+        Assert.True(notices > 0);
+        Assert.Equal(0, chip.Read(0));
+    }
+
+    [Fact]
+    public void ResetFromAWriteDataEdgeCannotResumeTheOldWord()
+    {
+        var chip = new Intel8271();
+        chip.RestoreState(chip.CaptureState() with
+        {
+            Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Write,
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Writing,
+            WritePhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271WritePhase.Payload,
+            WriteHalfBit = 0, WriteHalfDelay = 0, WriteWord = 0x8000, WritePulseAge = -1
+        });
+        chip.WriteDataChanged += high => { if (high) chip.SetReset(true); };
+        chip.Tick();
+        Assert.True(chip.ResetAsserted); Assert.False(chip.Active); Assert.False(chip.WriteData);
+        Assert.Equal(16, chip.CaptureState().WriteHalfBit);
+        chip.RestoreState(chip.CaptureState());
+    }
+
+    [Fact]
+    public void LegacyScanStateWithBufferedPendingByteResumesUsingTheDataRegister()
+    {
+        var chip = new Intel8271();
+        byte[] buffer = new byte[128]; buffer[5] = 0x5a;
+        var state = chip.CaptureState() with
+        {
+            Phase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Scan,
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Data,
+            Buffer = buffer, Data = 0x5a, Offset = 5, SerialPayloadOffset = 5, SectorSize = 128,
+            AwaitingData = true, DataRequest = true, Status = 0x80,
+            Parameters = [0, 1, 1, 0, 1], ScanMatches = true, ScanEqual = true
+        };
+        chip.RestoreState(state);
+        chip.Write(4, 0x5a);
+        var after = chip.CaptureState();
+        Assert.False(chip.Drq); Assert.Equal(6, after.Offset);
+        Assert.Equal(RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.ScanTail, after.Phase);
+        Assert.Equal(2, after.ScanResult);
+        Assert.Equal(buffer, after.Buffer);
+    }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LateDmaCannotRearmTheSerialPhaseOnTheFinalByte(bool header)
+    {
+        var chip = new Intel8271();
+        var before = chip.CaptureState() with
+        {
+            Phase = header ? RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Id : RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271Phase.Read,
+            SerialPhase = header ? RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Header : RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Data,
+            Command = header ? (byte)0x1b : (byte)0x12,
+            SerialFieldOffset = header ? 3 : 0,
+            SerialPayloadOffset = 127,
+            SectorSize = 128,
+            AwaitingData = true,
+            DataRequest = true,
+            Status = 0x80
+        };
+        chip.RestoreState(before);
+        var receive = typeof(Intel8271).GetMethod("SerialByte", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Action<byte>>(chip);
+        receive(0x5a);
+        Assert.False(chip.Active);
+        Assert.False(chip.Drq);
+        Assert.True(chip.Nmi);
+        var ended = chip.CaptureState();
+        Assert.Equal(RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Inactive, ended.SerialPhase);
+        Assert.Equal(before.SerialPayloadOffset, ended.SerialPayloadOffset);
+        Assert.Equal(before.SerialFieldOffset, ended.SerialFieldOffset);
+        chip.Tick();
+        Assert.False(chip.Active);
+        Assert.Equal(0x0a, chip.Read(1));
+    }
+    [Fact]
+    public void InvalidNumericStateIsRejectedBeforeAnyMutationOrNotification()
+    {
+        var chip = new Intel8271();
+        var state = chip.CaptureState();
+        string before = JsonSerializer.Serialize(state);
+        int notifications = 0;
+        chip.DriveSignalsChanged += () => notifications++;
+        chip.NmiChanged = _ => notifications++;
+        chip.WriteDataChanged += _ => notifications++;
+        Intel8271State[] invalid =
+        [
+            state with { Drive = -1 }, state with { Drive = 2 },
+            state with { ParameterCount = -1 }, state with { ParameterCount = 6 },
+            state with { RequiredParameters = -2 }, state with { RequiredParameters = 6 },
+            state with { InputClockCount = -1 }, state with { MechanicalSpeedPercent = -1 },
+            state with { Offset = -1 }, state with { SerialPayloadOffset = -1 },
+            state with { SerialFieldOffset = -1 }, state with { WriteFieldOffset = -1 },
+            state with { WriteHalfBit = -1 }, state with { WriteHalfBit = 17 },
+            state with { WriteHalfDelay = -1 }, state with { WriteFraction = -1 },
+            state with { SerialFraction = -1 }, state with { ReadPulseGap = -1 },
+            state with { RegisterClockFraction = -1 }, state with { StepTicks = -1 },
+            state with { SettleTicks = -1 }, state with { LoadTicks = -1 },
+            state with { WritePulseAge = -2 }, state with { DataRequest = true },
+            state with { PhysicalTracks = [-1, 0] }, state with { PhysicalTracks = [0, 256] }
+        ];
+        foreach (var candidate in invalid)
+        {
+            Assert.Throws<ArgumentException>(() => chip.RestoreState(candidate));
+            Assert.Equal(before, JsonSerializer.Serialize(chip.CaptureState()));
+            Assert.Equal(0, notifications);
+        }
+        chip.RestoreState(state);
+        Assert.Equal(before, JsonSerializer.Serialize(chip.CaptureState()));
+    }
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void FmTransfersResumeWithTheSameRequestsBitsAndDeadlines(bool writing)

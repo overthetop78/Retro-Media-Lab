@@ -60,12 +60,12 @@ public sealed partial class Intel8271
                     _writeCrc = CrcByte(C.CrcInitial, C.IdAddressMark);
                     _writeFieldOffset = 0;
                     _writePhase = WritePhase.Header;
-                    RequestSerialWrite();
+                    if (!RequestSerialWrite()) return false;
                     return QueueWriteWord(C.IdAddressMark, C.AddressMarkClocks);
                 case WritePhase.Header:
                     if (!ConsumeSerialWrite(out var header)) return false;
                     if (++_writeFieldOffset == C.FormatIdSize) _writePhase = WritePhase.HeaderCrcHigh;
-                    else RequestSerialWrite();
+                    else if (!RequestSerialWrite()) return false;
                     return QueueCrcData(header);
                 case WritePhase.HeaderCrcHigh:
                     _writePhase = WritePhase.HeaderCrcLow;
@@ -86,13 +86,13 @@ public sealed partial class Intel8271
                     _writeCrc = CrcByte(C.CrcInitial, mark);
                     _writeFieldOffset = 0;
                     _writePhase = WritePhase.Payload;
-                    if (_command != C.Format) RequestSerialWrite();
+                    if (_command != C.Format && !RequestSerialWrite()) return false;
                     return QueueWriteWord(mark, C.AddressMarkClocks);
                 case WritePhase.Payload:
                     var data = C.FormatFill;
                     if (_command != C.Format && !ConsumeSerialWrite(out data)) return false;
                     if (++_writeFieldOffset == _sectorSize) _writePhase = WritePhase.DataCrcHigh;
-                    else if (_command != C.Format) RequestSerialWrite();
+                    else if (_command != C.Format && !RequestSerialWrite()) return false;
                     return QueueCrcData(data);
                 case WritePhase.DataCrcHigh:
                     _writePhase = WritePhase.DataCrcLow;

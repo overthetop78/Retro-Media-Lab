@@ -30,6 +30,7 @@ public sealed partial class Intel8271
             || state.PhysicalTracks?.Length != _physicalTracks.Length
             || state.SerialHeader?.Length != _serialHeader.Length
             ) throw new ArgumentException(nameof(state));
+        ValidateStateValues(state);
         BusData = state.BusData;
         _buffer = (byte[])state.Buffer.Clone();
         state.Special.CopyTo(_special, 0);
@@ -50,7 +51,7 @@ public sealed partial class Intel8271
         _parameterPending = state.ParameterPending;
         _bufferedCommand = state.BufferedCommand;
         _bufferedParameter = state.BufferedParameter;
-        _registerClockFraction = state.RegisterClockFraction;
+        _registerClockFraction = state.RegisterClockFraction / _clockGcd;
         _busReading = state.BusReading;
         _busWriting = state.BusWriting;
         _busSelected = state.BusSelected;
@@ -101,12 +102,12 @@ public sealed partial class Intel8271
         _readPulseSeen = state.ReadPulseSeen;
         _separatorSynchronized = state.SeparatorSynchronized;
         _ploClockLevel = state.PloClockLevel;
-        _readPulseGap = state.ReadPulseGap;
+        _readPulseGap = state.ReadPulseGap / _clockGcd;
         _readFullCellRun = state.ReadFullCellRun;
         _clockPulse = state.ClockPulse;
         _dataPulse = state.DataPulse;
         _serialClockStarted = state.SerialClockStarted;
-        _serialFraction = state.SerialFraction;
+        _serialFraction = state.SerialFraction / _clockGcd;
         _serialDataShift = state.SerialDataShift;
         _serialClockShift = state.SerialClockShift;
         _serialBits = state.SerialBits;
@@ -126,7 +127,7 @@ public sealed partial class Intel8271
         _writeWord = state.WriteWord;
         _writeHalfBit = state.WriteHalfBit;
         _writeHalfDelay = state.WriteHalfDelay;
-        _writeFraction = state.WriteFraction;
+        _writeFraction = state.WriteFraction / _clockGcd;
         _writeCrc = state.WriteCrc;
         _writeFieldOffset = state.WriteFieldOffset;
         _writeLatch = state.WriteLatch;

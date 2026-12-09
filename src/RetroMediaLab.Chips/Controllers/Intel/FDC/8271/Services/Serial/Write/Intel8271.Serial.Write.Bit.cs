@@ -13,10 +13,10 @@ public sealed partial class Intel8271
 
     private void TickSerialWrite()
     {
-        _writeFraction += _chipClock;
-        while (_writeFraction >= _clock && _serialPhase == SerialPhase.Writing)
+        _writeFraction += _chipClockRatio;
+        while (_writeFraction >= _ownerClockRatio && _serialPhase == SerialPhase.Writing)
         {
-            _writeFraction -= _clock;
+            _writeFraction -= _ownerClockRatio;
             if (_writePulseAge >= 0) _writePulseAge++;
             SetWriteData(false);
             if (_writeStopping)
@@ -32,6 +32,7 @@ public sealed partial class Intel8271
             }
             var bit = (_writeWord & (1 << (C.FmBitsPerWord - 1 - _writeHalfBit))) != 0;
             SetWriteData(bit);
+            if (_serialPhase != SerialPhase.Writing) return;
             if (bit)
             {
                 _writePulseAge = 0;

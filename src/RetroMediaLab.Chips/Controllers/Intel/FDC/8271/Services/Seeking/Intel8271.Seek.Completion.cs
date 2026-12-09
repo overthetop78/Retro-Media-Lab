@@ -31,7 +31,7 @@ public sealed partial class Intel8271
             case Phase.StepHigh:
                 PublishDriveControl((byte)(_driveOutput & ~C.OutputStep));
                 SetPhase(Phase.StepWait);
-                _delay = Math.Max(1, MechanicalDelay(_stepTicks) - MechanicalDelay(checked(_clock * C.StepPulseMicroseconds / C.MicrosecondsPerSecond)));
+                _delay = Math.Max(1, MechanicalDelay(_stepTicks) - MechanicalDelay(_stepPulseTicks));
                 return true;
             case Phase.StepWait:
                 if (SeekFinished()) FinishSeek(); else RaiseStep();

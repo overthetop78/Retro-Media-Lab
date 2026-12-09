@@ -56,11 +56,29 @@ public sealed partial class Intel8271
 
     private void TickCore()
     {
-        if (_resetAsserted) return;
-        if (_commandPending || _parameterPending) TickBusBuffers();
-        if (_phase == Phase.Idle) return;
-        if (_serialPhase != SerialPhase.Inactive) { TickSerialRead(); return; }
-        if (_delay > 0 && --_delay > 0) return;
-        if (AdvancePositioning()) return;
+        if (_resetAsserted)
+            return;
+
+        if (_commandPending || _parameterPending)
+        {
+            TickBusBuffers();
+
+            if (_resetAsserted)
+                return;
+        }
+
+        if (_phase == Phase.Idle)
+            return;
+
+        if (_serialPhase != SerialPhase.Inactive)
+        {
+            TickSerialRead();
+            return;
+        }
+
+        if (_delay > 0 && --_delay > 0)
+            return;
+
+        AdvancePositioning();
     }
 }

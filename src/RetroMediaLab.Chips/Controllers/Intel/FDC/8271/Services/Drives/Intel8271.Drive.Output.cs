@@ -11,9 +11,11 @@ public sealed partial class Intel8271
 
     private void PublishDriveControl(byte value)
     {
-        if (_driveOutput == value) return;
+        if (_driveOutput == value)
+            return;
+
         _driveOutput = value;
-        DriveSignalsChanged?.Invoke();
+        NotifyDriveChanged();
     }
     public byte DriveControl => _driveOutput;
     public bool Motor => (_driveOutput & C.OutputLoadHead) != 0;
@@ -22,13 +24,38 @@ public sealed partial class Intel8271
 
     private void SetDriveOutput(byte value)
     {
-        var old = _driveOutput;
-        PublishDriveControl(value);
-        if ((value & C.Drive1Select) != 0) SetActiveDrive(1);
-        else if ((value & C.Drive0Select) != 0) SetActiveDrive(0);
-        // Les pas manuels par Write Special sont de vraies sorties du composant, même hors commande Seek.
-        if ((old & C.OutputStep) == 0 && (value & C.OutputStep) != 0 && (value & C.DriveSelectMask) != 0)
-            MovePhysicalTrack((value & C.OutputDirection) != 0 ? 1 : -1);
+        byte old = _driveOutput;
+
+        BeginTransition();
+
+        try
+        {
+            if ((value & C.Drive1Select) != 0)
+                SetActiveDrive(1);
+            else if ((value & C.Drive0Select) != 0)
+                SetActiveDrive(0);
+
+            bool stepRising =
+                (old & C.OutputStep) == 0 &&
+                (value & C.OutputStep) != 0;
+
+            bool selected =
+                (value & C.DriveSelectMask) != 0;
+
+            if (stepRising && selected)
+            {
+                MovePhysicalTrack(
+                    (value & C.OutputDirection) != 0
+                        ? 1
+                        : -1);
+            }
+
+            PublishDriveControl(value);
+        }
+        finally
+        {
+            EndTransition();
+        }
     }
 
     private void UnloadHead() =>

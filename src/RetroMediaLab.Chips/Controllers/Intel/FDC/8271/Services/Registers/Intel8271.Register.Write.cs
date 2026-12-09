@@ -14,22 +14,58 @@ public sealed partial class Intel8271
 
     private void WriteRegister(int register, byte value)
     {
-        if (_resetAsserted && (register & C.RegisterMask) != 2) return;
-        switch ((register & 4) != 0 ? 4 : register & C.RegisterMask)
+        register = (register & 4) != 0
+            ? 4
+            : register & C.RegisterMask;
+
+        if (_resetAsserted && register != 2)
+            return;
+
+        switch (register)
         {
-            case 0: Command(value); break;
+            case 0:
+                Command(value);
+                break;
+
             case 1:
-                if ((_status & C.Busy) == 0 || _parameterCount >= _requiredParameters) return;
+                if ((_status & C.Busy) == 0 ||
+                    _parameterCount >= _requiredParameters)
+                    return;
+
                 _parameters[_parameterCount++] = value;
-                if (_parameterCount == _requiredParameters) BeginCommand();
+
+                if (_parameterCount == _requiredParameters)
+                    BeginCommand();
+
                 break;
-            case 2: SetReset((value & 1) != 0); break;
+
+            case 2:
+                SetReset((value & 1) != 0);
+                break;
+
             case 4:
-                _data = value;
-                if (_awaitingData) CaptureSerialWrite(value);
-                if (_awaitingData && _phase == Phase.Scan) CompareScanByte(value);
+            {
+                if (!CanWriteTransfer)
+                    break;
+
+                if (_phase == Phase.Scan)
+                {
+                    byte diskValue = _data;
+
+                    _data = value;
+
+                    CompareScanByte(diskValue, value);
+                }
+                else
+                {
+                    _data = value;
+                    CaptureSerialWrite(value);
+                }
+
                 AcknowledgeData();
+
                 break;
+            }
         }
     }
 }

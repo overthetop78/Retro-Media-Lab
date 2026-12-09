@@ -19,9 +19,11 @@ public sealed partial class Intel8271
 
     private void SetWriteData(bool value)
     {
-        if (_writeData == value) return;
+        if (_writeData == value)
+            return;
+
         _writeData = value;
-        WriteDataChanged?.Invoke(value);
+        NotifyWriteDataChanged();
     }
 
     private void ResetSerialWrite()
