@@ -7,6 +7,150 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class BusTests
 {
+    [Theory]
+    [InlineData("_delay")] [InlineData("_powerDelay")] [InlineData("_indexSkipClocks")]
+    [InlineData("_syncGapCells")] [InlineData("_writeGapCells")] [InlineData("_hostOffset")]
+    [InlineData("_offset")] [InlineData("_crcOffset")] [InlineData("_writeCount")]
+    public void NegativeContextCountersAreRejectedWithoutMutation(string name)
+    {
+        var chip = Device();
+        try
+        {
+            var field = typeof(Upd765).GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            object original = field.GetValue(chip)!;
+            field.SetValue(chip, field.FieldType == typeof(long) ? (object)(-1L) : -1);
+            var corrupt = chip.SaveContext();
+            field.SetValue(chip, original);
+            var expected = chip.SaveContext();
+            Assert.False(chip.CanLoadContext(corrupt));
+            Assert.Throws<System.IO.InvalidDataException>(() => chip.LoadContext(corrupt));
+            Assert.Equal(expected, chip.SaveContext());
+        }
+        finally { chip.Reset(); }
+    }
+
+    [Fact]
+    public void SpanContextUsesTheProvidedBufferAndPreservesTheFormat()
+    {
+        var chip = Device();
+        try
+        {
+            var expected = chip.SaveContext();
+            var destination = new byte[chip.ContextSize + 1];
+            destination[^1] = 0xa5;
+            chip.SaveContext(destination);
+            Assert.Equal(expected, destination[..^1]);
+            Assert.Equal(0xa5, destination[^1]);
+            var small = new byte[chip.ContextSize - 1];
+            Assert.Throws<ArgumentException>(() => chip.SaveContext(small));
+            Assert.All(small, value => Assert.Equal(0, value));
+
+        }
+        finally { chip.Reset(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void ResetAndReleaseInsideBusCallbackCannotEraseANewRead(bool acknowledge)
+    {
+        var chip = Device();
+        bool reset = false;
+        try
+        {
+            Set(chip, "_request", true);
+            Set(chip, "_dmaSuppressed", !acknowledge);
+            chip.DataRequestChanged = _ =>
+            {
+                if (reset) return;
+                reset = true;
+                chip.SetReset(true);
+                chip.SetReset(false);
+                chip.SetBus(true, true, false, false);
+            };
+            chip.SetBus(true, false, false, true, dmaAcknowledge: acknowledge);
+            Assert.True(reset);
+            Assert.NotNull(chip.BusData);
+            Assert.True(Get<bool>(chip, "_busReading"));
+            Assert.False(Get<bool>(chip, "_dmaAcknowledged"));
+        }
+        finally { chip.DataRequestChanged = null; chip.Reset(); }
+    }
+
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void BusTransferCompletionCannotClearANewReadAfterReset(bool writing, bool dma)
+    {
+        var chip = Device(); bool reset = false;
+        try
+        {
+            Specify(chip, !dma);
+            Set(chip, "_phase", writing ? Upd765Phase.Writing : Upd765Phase.Reading);
+            Set(chip, "_request", true);
+            chip.SetBus(true, !writing, writing, true, dmaAcknowledge: dma, value: 0xa5);
+            // A pending PIO transfer has already published its IRQ.
+            if (!dma) Set(chip, "_irq", true);
+            // Publish the completion through the appropriate IRQ/DRQ callback.
+            Set(chip, "_dmaSuppressed", false);
+            chip.DataRequestChanged = _ => Restart();
+            chip.InterruptChanged = _ => Restart();
+            chip.SetBus(true, false, false, true, dmaAcknowledge: dma);
+            Assert.True(reset);
+            Assert.True(Get<bool>(chip, "_busReading"));
+            Assert.Equal(Upd765BusAccess.Status, Get<Upd765BusAccess>(chip, "_busReadAccess"));
+            void Restart()
+            {
+                if (reset) return;
+                reset = true;
+                chip.SetReset(true); chip.SetReset(false);
+                chip.SetBus(true, true, false, false);
+            }
+        }
+        finally { chip.DataRequestChanged = null; chip.InterruptChanged = null; chip.Reset(); }
+    }
+
+    [Theory]
+    [InlineData((int)Upd765SerialPhase.Id, "_idOffset", 6)]
+    [InlineData((int)Upd765SerialPhase.Crc, "_crcOffset", 2)]
+    [InlineData((int)Upd765SerialPhase.Format, "_offset", 5)]
+    public void InvalidPhaseOffsetsAreRejectedWithoutMutation(int phase, string field, int value)
+    {
+        var chip = Device();
+        try
+        {
+            var expected = chip.SaveContext();
+            Set(chip, "_serialPhase", (Upd765SerialPhase)phase); Set(chip, field, value);
+            var corrupt = chip.SaveContext(); chip.LoadContext(expected);
+            Assert.False(chip.CanLoadContext(corrupt));
+            Assert.Throws<System.IO.InvalidDataException>(() => chip.LoadContext(corrupt));
+            Assert.Equal(expected, chip.SaveContext());
+        }
+        finally { chip.Reset(); }
+    }
+
+    [Fact]
+    public void AuxiliarySoftwareResetKeepsTheNewBusOpenedByItsCallback()
+    {
+        var chip = Device(Upd765Model.Upd72065B);
+        bool restarted = false;
+        try
+        {
+            Get<Upd765DriveControl>(chip, "_drives").SenseDriveStatus(0);
+            chip.SetBus(true, false, true, false, value: (byte)Upd765AuxiliaryCommand.SoftwareReset);
+            chip.DriveSignalsChanged = () =>
+            {
+                if (restarted) return;
+                restarted = true;
+                chip.SetBus(true, true, false, false);
+            };
+            chip.SetBus(true, false, false, false);
+            Assert.True(restarted);
+            Assert.True(Get<bool>(chip, "_busReading"));
+            Assert.Equal(Upd765BusAccess.Status, Get<Upd765BusAccess>(chip, "_busReadAccess"));
+        }
+        finally { chip.DriveSignalsChanged = null; chip.Reset(); }
+    }
+
     private delegate void ResultCall(Upd765 chip, ReadOnlySpan<byte> result, bool interrupt);
 
     [Fact]

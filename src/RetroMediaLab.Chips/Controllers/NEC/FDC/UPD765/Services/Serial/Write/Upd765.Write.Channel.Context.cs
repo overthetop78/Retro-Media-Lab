@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 
 internal sealed partial class Upd765WriteChannel
 {
-    internal sealed class ContextState
+    internal ref struct ContextState
     {
         internal int _cells;
         internal bool _clock;
@@ -33,7 +33,7 @@ internal sealed partial class Upd765WriteChannel
         internal bool WriteEnable;
     }
 
-    internal void WriteContext(BinaryWriter writer)
+    internal void WriteContext(ref Upd765ContextWriter writer)
     {
         writer.Write(_cells);
         writer.Write(_clock);
@@ -60,7 +60,7 @@ internal sealed partial class Upd765WriteChannel
         writer.Write(WriteEnable);
     }
 
-    internal ContextState ReadContext(BinaryReader reader)
+    internal ContextState ReadContext(scoped ref Upd765ContextReader reader)
     {
         var state = new ContextState();
         state._cells = reader.ReadInt32();

@@ -34,18 +34,21 @@ public sealed partial class Upd765DriveControl
     {
         get
         {
-            var next = Polling ? _pollClockUnits : long.MaxValue;
+            long next = Polling ? _pollClockUnits : long.MaxValue;
             if (SignalsBusy)
             {
                 next = Math.Min(next, _signalDelay);
-                if (ReadyScanBusy)
-                    for (var unit = 0; unit < C.DriveCount; unit++)
-                        if (_seeking[unit]) next = Math.Min(next, Math.Max(0, _delay[unit] - PreparationUnits));
-                return next;
+                if (!ReadyScanBusy) return next;
             }
-            if (_seekingMask != 0)
-            for (var unit = 0; unit < C.DriveCount; unit++)
-                if (_seeking[unit]) next = Math.Min(next, Math.Max(0, _delay[unit] - PreparationUnits));
+            if (_seekingMask == 0) return next;
+            long preparation = PreparationUnits;
+            for (int unit = 0; unit < C.DriveCount; unit++)
+            {
+                if (!_seeking[unit]) continue;
+                long delay = _delay[unit] - preparation;
+                if (delay <= 0) return 0;
+                if (delay < next) next = delay;
+            }
             return next;
         }
     }
@@ -137,26 +140,35 @@ public sealed partial class Upd765DriveControl
                 OutputsChanged?.Invoke();
                 break;
             case Upd765DrivePhase.SenseRead:
-                _senseStatus |= (byte)(_statusPins(_signalUnit) & (C.FaultPin | C.WriteProtectedPin | C.ReadyPin));
+            {
+                byte pins = _statusPins(_signalUnit);
                 if (generation != _resetGeneration) return;
+                _senseStatus |= (byte)(pins & (C.FaultPin | C.WriteProtectedPin | C.ReadyPin));
                 _seekMode = true;
                 ScheduleSignal(Upd765DrivePhase.SenseTrackZero, SenseSampleClocks);
                 OutputsChanged?.Invoke();
                 break;
+            }
             case Upd765DrivePhase.SenseTrackZero:
-                _senseStatus |= (byte)(_statusPins(_signalUnit) & C.TrackZeroPin);
+            {
+                byte pins = _statusPins(_signalUnit);
                 if (generation != _resetGeneration) return;
+                _senseStatus |= (byte)(pins & C.TrackZeroPin);
                 ScheduleSignal(Upd765DrivePhase.SenseTwoSided, SenseSampleClocks);
                 break;
+            }
             case Upd765DrivePhase.SenseTwoSided:
-                _senseStatus |= (byte)(_statusPins(_signalUnit) & C.TwoSidedPin);
+            {
+                byte pins = _statusPins(_signalUnit);
                 if (generation != _resetGeneration) return;
+                _senseStatus |= (byte)(pins & C.TwoSidedPin);
                 _seekMode = false;
                 _signalPhase = Upd765DrivePhase.Idle;
                 _signalDelay = 0;
                 OutputsChanged?.Invoke();
                 if (generation == _resetGeneration) DriveStatusCompleted?.Invoke(_senseStatus);
                 break;
+            }
             case Upd765DrivePhase.Release:
                 _signalPhase = Upd765DrivePhase.Idle;
                 _signalDelay = 0;

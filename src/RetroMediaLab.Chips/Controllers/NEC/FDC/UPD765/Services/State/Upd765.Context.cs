@@ -1,20 +1,26 @@
 using System.IO;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
 using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants.Upd765Constants;
 
 namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 
 public sealed partial class Upd765
 {
-    /// <summary>Serializes the controller, all serial phases and drive-control state without clocking a pin.</summary>
+    public int ContextSize => checked(C.ContextFixedSize + _drives.ContextInterruptBytes);
+
     public byte[] SaveContext()
     {
-        using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream);
+        var context = new byte[ContextSize];
+        SaveContext(context);
+        return context;
+    }
+
+    public void SaveContext(Span<byte> destination)
+    {
+        if (destination.Length < ContextSize)
+            throw new ArgumentException("The destination is too small for the UPD765 context.", nameof(destination));
+        var writer = new Upd765ContextWriter(destination);
         writer.Write(C.ContextSignature);
-        WriteContext(writer);
-        writer.Flush();
-        return stream.ToArray();
+        WriteContext(ref writer);
     }
 
     public bool CanLoadContext(ReadOnlySpan<byte> context)
@@ -26,7 +32,6 @@ public sealed partial class Upd765
         catch (OverflowException) { return false; }
     }
 
-    /// <summary>Restores atomically after validation; callbacks and borrowed drive wires are untouched.</summary>
     public void LoadContext(ReadOnlySpan<byte> context)
     {
         var state = ParseContext(context);
@@ -36,12 +41,11 @@ public sealed partial class Upd765
 
     private ContextState ParseContext(ReadOnlySpan<byte> context)
     {
-        using var stream = new MemoryStream(context.ToArray(), writable: false);
-        using var reader = new BinaryReader(stream);
+        var reader = new Upd765ContextReader(context);
         if (reader.ReadUInt32() != C.ContextSignature)
             throw new InvalidDataException("Unsupported UPD765 context format.");
-        var state = ReadContext(reader);
-        if (stream.Position != stream.Length)
+        var state = ReadContext(ref reader);
+        if (reader.Remaining != 0)
             throw new InvalidDataException("Trailing UPD765 context data.");
         return state;
     }

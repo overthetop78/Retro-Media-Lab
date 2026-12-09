@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 
 public sealed partial class Upd765
 {
-    internal void WriteContext(BinaryWriter writer)
+    internal void WriteContext(ref Upd765ContextWriter writer)
     {
         writer.Write(_busDataRegister);
         writer.Write(_busDma);
@@ -88,8 +88,8 @@ public sealed partial class Upd765
         foreach (var item in _writtenBytes) writer.Write(item);
         writer.Write(_writtenDataWord);
         writer.Write(_wrongCylinder);
-        _reader.WriteContext(writer);
-        _writer.WriteContext(writer);
-        _drives.WriteContext(writer);
+        _reader.WriteContext(ref writer);
+        _writer.WriteContext(ref writer);
+        _drives.WriteContext(ref writer);
     }
 }

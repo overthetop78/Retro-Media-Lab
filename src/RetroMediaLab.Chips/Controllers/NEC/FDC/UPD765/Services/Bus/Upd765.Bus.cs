@@ -27,11 +27,14 @@ public sealed partial class Upd765
         bool dmaAcknowledge = false, byte value = C.OpenBus)
     {
         if (_resetAsserted) { ResetBus(); return; }
+        uint generation = _generation;
         if (dmaAcknowledge && !_dmaAcknowledged) AcknowledgeDma();
+        if (generation != _generation) return;
         var previousDrq = Drq;
         _dmaAcknowledged = dmaAcknowledge;
         if (!dmaAcknowledge) _dmaSuppressed = false;
         if (previousDrq != Drq) DataRequestChanged?.Invoke(Drq);
+        if (generation != _generation) return;
         if (_resetAsserted) { ResetBus(); return; }
         var addressed = selected || dmaAcknowledge;
         var reading = addressed && read && !write;
@@ -41,6 +44,7 @@ public sealed partial class Upd765
         {
             _busReading = false;
             if (!read && !write && addressed) CompleteBusRead();
+            if (generation != _generation) return;
             _busReadAccess = Upd765BusAccess.None;
         }
         if (_busWriting && !writing)
@@ -51,6 +55,7 @@ public sealed partial class Upd765
                 if (_busDma) WriteDma(_busWriteValue);
                 else if (_busDataRegister) WriteFifo(_busWriteValue);
                 else WriteAuxiliaryCommand(_busWriteValue);
+                if (generation != _generation) return;
             }
         }
         // Une notification d'acquittement peut avoir activé RESET.

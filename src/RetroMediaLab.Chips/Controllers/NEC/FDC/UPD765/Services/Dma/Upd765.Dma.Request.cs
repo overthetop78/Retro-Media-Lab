@@ -34,9 +34,17 @@ public sealed partial class Upd765 : IUpd765
 
     private void AcknowledgeDma()
     {
-        var previous = Drq;
+        var callback = DataRequestChanged;
+        if (callback == null)
+        {
+            _dmaSuppressed = true;
+            _stickyDrq = false;
+            return;
+        }
+        bool previous = Drq;
         _dmaSuppressed = true;
         _stickyDrq = false;
-        if (previous != Drq) DataRequestChanged?.Invoke(Drq);
+        bool current = Drq;
+        if (previous != current) callback(current);
     }
 }

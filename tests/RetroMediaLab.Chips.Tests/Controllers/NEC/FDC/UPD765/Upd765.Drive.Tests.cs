@@ -3,6 +3,60 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class Upd765DriveTests
 {
+    [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)]
+    public void ResetDuringSensePinsDoesNotMutateTheNewSenseState(int phase)
+    {
+        Upd765DriveControl? control = null;
+        int reads = 0; bool armed = false, reset = false;
+        control = new Upd765DriveControl(_ =>
+        {
+            if (armed && reads++ == phase)
+            {
+                reset = true;
+                control!.Reset();
+                return 0xff;
+            }
+            return 0x38;
+        }, (_, _) => { });
+        try
+        {
+            control.SenseDriveStatus(0);
+            armed = true;
+            for (int i = 0; i < 20 && !reset; i++) control.Advance((int)control.NextEventTicks);
+            Assert.True(reset);
+            var status = typeof(Upd765DriveControl).GetField("_senseStatus", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            Assert.Equal((byte)0, status.GetValue(control));
+            Assert.False(control.SignalsBusy);
+        }
+        finally { control.Reset(); }
+    }
+
+    [Theory]
+    [InlineData("_signalDelay")] [InlineData("_pollClockUnits")] [InlineData("_stepUnits")]
+    [InlineData("_timeUnits")] [InlineData("_delay")]
+    public void InvalidDriveTimingContextIsRejectedAtomically(string name)
+    {
+        var chip = new Upd765(_ => 0x38, (_, _) => { });
+        try
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var drive = typeof(Upd765).GetField("_drives", flags)!.GetValue(chip)!;
+            var field = drive.GetType().GetField(name, flags)!;
+            object original = field.GetValue(drive)!;
+            if (original is long[] delays) { delays[0] = -1; }
+            else field.SetValue(drive, -1L);
+            var corrupt = chip.SaveContext();
+            if (original is long[] restored) restored[0] = 0;
+            else field.SetValue(drive, original);
+            var expected = chip.SaveContext();
+            Assert.False(chip.CanLoadContext(corrupt));
+            Assert.Throws<System.IO.InvalidDataException>(() => chip.LoadContext(corrupt));
+            Assert.Equal(expected, chip.SaveContext());
+        }
+        finally { chip.Reset(); }
+    }
+
     [Fact]
     public void ContextPreservesSeekDeadlinesAndQueuedInterruptsWithoutCallingDriveWires()
     {

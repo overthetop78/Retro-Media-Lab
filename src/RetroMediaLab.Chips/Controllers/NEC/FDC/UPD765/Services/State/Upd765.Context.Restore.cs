@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 
 public sealed partial class Upd765
 {
-    internal ContextState ReadContext(BinaryReader reader)
+    internal ContextState ReadContext(scoped ref Upd765ContextReader reader)
     {
         var state = new ContextState();
         state._busDataRegister = reader.ReadBoolean();
@@ -32,36 +32,31 @@ public sealed partial class Upd765
         state._expected = reader.ReadInt32();
         state._faultReset = reader.ReadBoolean();
         state._fieldClocksValid = reader.ReadBoolean();
-        state._formatId = new byte[_formatId.Length];
-        for (int i = 0; i < state._formatId.Length; i++) state._formatId[i] = reader.ReadByte();
+        state._formatId = reader.ReadValues<byte>(_formatId.Length);
         state._head = reader.ReadInt32();
         state._hostData = reader.ReadByte();
         state._hostDataReady = reader.ReadBoolean();
         state._hostLength = reader.ReadInt32();
         state._hostOffset = reader.ReadInt32();
-        state._id = new byte[_id.Length];
-        for (int i = 0; i < state._id.Length; i++) state._id[i] = reader.ReadByte();
+        state._id = reader.ReadValues<byte>(_id.Length);
         state._idOffset = reader.ReadInt32();
         state._indexCount = reader.ReadInt32();
         state._indexPin = reader.ReadBoolean();
         state._indexSkipClocks = reader.ReadInt64();
         state._irq = reader.ReadBoolean();
         state._length = reader.ReadInt32();
-        state._loaded = new bool[_loaded.Length];
-        for (int i = 0; i < state._loaded.Length; i++) state._loaded[i] = reader.ReadBoolean();
+        state._loaded = reader.ReadValues<bool>(_loaded.Length);
         state._logicalHead = reader.ReadByte();
         state._mfmOutput = reader.ReadBoolean();
         state._model = (Upd765Model)reader.ReadInt32();
         state._offset = reader.ReadInt32();
         state._parameterCount = reader.ReadInt32();
-        state._parameters = new byte[_parameters.Length];
-        for (int i = 0; i < state._parameters.Length; i++) state._parameters[i] = reader.ReadByte();
+        state._parameters = reader.ReadValues<byte>(_parameters.Length);
         state._phase = (Upd765Phase)reader.ReadInt32();
         state._powerDelay = reader.ReadInt64();
         state._powerState = (Upd765PowerState)reader.ReadInt32();
         state._rate = (Upd765DataRate)reader.ReadInt32();
-        state._readBytes = new long[_readBytes.Length];
-        for (int i = 0; i < state._readBytes.Length; i++) state._readBytes[i] = reader.ReadInt64();
+        state._readBytes = reader.ReadValues<long>(_readBytes.Length);
         state._readCrc = reader.ReadUInt16();
         state._record = reader.ReadByte();
         state._registerTicks = reader.ReadInt64();
@@ -70,8 +65,7 @@ public sealed partial class Upd765
         state._resultCount = reader.ReadInt32();
         state._resultInterrupt = reader.ReadBoolean();
         state._resultOffset = reader.ReadInt32();
-        state._results = new byte[_results.Length];
-        for (int i = 0; i < state._results.Length; i++) state._results[i] = reader.ReadByte();
+        state._results = reader.ReadValues<byte>(_results.Length);
         state._sawId = reader.ReadBoolean();
         state._scanEqual = reader.ReadBoolean();
         state._scanSatisfied = reader.ReadBoolean();
@@ -86,15 +80,13 @@ public sealed partial class Upd765
         state._trackStatus1 = reader.ReadByte();
         state._trackStatus2 = reader.ReadByte();
         state._unit = reader.ReadInt32();
-        state._unload = new long[_unload.Length];
-        for (int i = 0; i < state._unload.Length; i++) state._unload[i] = reader.ReadInt64();
+        state._unload = reader.ReadValues<long>(_unload.Length);
         state._writeClockPin = reader.ReadBoolean();
         state._writeCount = reader.ReadInt32();
         state._writeCrc = reader.ReadUInt16();
         state._writeGapCells = reader.ReadInt32();
         state._writePhase = (Upd765WritePhase)reader.ReadInt32();
-        state._writtenBytes = new long[_writtenBytes.Length];
-        for (int i = 0; i < state._writtenBytes.Length; i++) state._writtenBytes[i] = reader.ReadInt64();
+        state._writtenBytes = reader.ReadValues<long>(_writtenBytes.Length);
         state._writtenDataWord = reader.ReadBoolean();
         state._wrongCylinder = reader.ReadByte();
         if (!Enum.IsDefined(state._busReadAccess)
@@ -114,12 +106,26 @@ public sealed partial class Upd765
             || (uint)state._resultCount > _results.Length
             || (uint)state._resultOffset > state._resultCount
             || (uint)state._idOffset > _id.Length
+            || state._delay < 0 || state._powerDelay < 0 || state._indexSkipClocks < 0
+            || state._syncGapCells < 0 || state._writeGapCells < 0
+            || state._length < 0 || state._hostLength < 0 || state._offset < 0 || state._hostOffset < 0
+            || (uint)state._crcOffset > C.CrcBytes || state._indexCount < 0 || state._writeCount < 0 || state._trackFields < 0
+            || state._serialPhase == Upd765SerialPhase.Id && state._idOffset >= C.IdFieldBytes
+            || state._serialPhase == Upd765SerialPhase.Data && (state._length == 0 || state._offset >= state._length)
+            || state._serialPhase == Upd765SerialPhase.Crc && (state._crcOffset >= C.CrcBytes || state._offset != state._length)
+            || state._serialPhase is Upd765SerialPhase.Data or Upd765SerialPhase.Crc or Upd765SerialPhase.Write
+                && (state._hostLength > state._length || state._hostOffset > state._hostLength)
+            || state._serialPhase == Upd765SerialPhase.Write && state._offset > state._length
+            || state._serialPhase == Upd765SerialPhase.Format && (state._offset > C.IdentifierBytes
+                || state._writePhase == Upd765WritePhase.FormatId && state._offset >= C.IdentifierBytes)
             || state._busReading && state._busWriting
             || state._busReadAccess == Upd765BusAccess.Result && (uint)state._busReadOffset >= _results.Length)
             throw new InvalidDataException("Invalid Upd765 context.");
-        state.Reader = _reader.ReadContext(reader);
-        state.Writer = _writer.ReadContext(reader);
-        state.Drives = _drives.ReadContext(reader);
+        for (int unit = 0; unit < state._unload.Length; unit++)
+            if (state._unload[unit] < 0) throw new InvalidDataException("Invalid head-unload delay.");
+        state.Reader = _reader.ReadContext(ref reader);
+        state.Writer = _writer.ReadContext(ref reader);
+        state.Drives = _drives.ReadContext(ref reader);
         return state;
     }
 
@@ -148,30 +154,30 @@ public sealed partial class Upd765
         _expected = state._expected;
         _faultReset = state._faultReset;
         _fieldClocksValid = state._fieldClocksValid;
-        state._formatId.CopyTo(_formatId, 0);
+        state._formatId.CopyTo(_formatId);
         _head = state._head;
         _hostData = state._hostData;
         _hostDataReady = state._hostDataReady;
         _hostLength = state._hostLength;
         _hostOffset = state._hostOffset;
-        state._id.CopyTo(_id, 0);
+        state._id.CopyTo(_id);
         _idOffset = state._idOffset;
         _indexCount = state._indexCount;
         _indexPin = state._indexPin;
         _indexSkipClocks = state._indexSkipClocks;
         _irq = state._irq;
         _length = state._length;
-        state._loaded.CopyTo(_loaded, 0);
+        state._loaded.CopyTo(_loaded);
         _logicalHead = state._logicalHead;
         _mfmOutput = state._mfmOutput;
         _offset = state._offset;
         _parameterCount = state._parameterCount;
-        state._parameters.CopyTo(_parameters, 0);
+        state._parameters.CopyTo(_parameters);
         _phase = state._phase;
         _powerDelay = state._powerDelay;
         _powerState = state._powerState;
         _rate = state._rate;
-        state._readBytes.CopyTo(_readBytes, 0);
+        state._readBytes.CopyTo(_readBytes);
         _readCrc = state._readCrc;
         _record = state._record;
         _request = state._request;
@@ -179,7 +185,7 @@ public sealed partial class Upd765
         _resultCount = state._resultCount;
         _resultInterrupt = state._resultInterrupt;
         _resultOffset = state._resultOffset;
-        state._results.CopyTo(_results, 0);
+        state._results.CopyTo(_results);
         _sawId = state._sawId;
         _scanEqual = state._scanEqual;
         _scanSatisfied = state._scanSatisfied;
@@ -194,13 +200,13 @@ public sealed partial class Upd765
         _trackStatus1 = state._trackStatus1;
         _trackStatus2 = state._trackStatus2;
         _unit = state._unit;
-        state._unload.CopyTo(_unload, 0);
+        state._unload.CopyTo(_unload);
         _writeClockPin = state._writeClockPin;
         _writeCount = state._writeCount;
         _writeCrc = state._writeCrc;
         _writeGapCells = state._writeGapCells;
         _writePhase = state._writePhase;
-        state._writtenBytes.CopyTo(_writtenBytes, 0);
+        state._writtenBytes.CopyTo(_writtenBytes);
         _writtenDataWord = state._writtenDataWord;
         _wrongCylinder = state._wrongCylinder;
         _reader.RestoreContext(state.Reader);

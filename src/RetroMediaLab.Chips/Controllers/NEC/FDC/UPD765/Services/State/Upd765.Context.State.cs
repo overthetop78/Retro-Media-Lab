@@ -5,7 +5,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 
 public sealed partial class Upd765
 {
-    internal sealed class ContextState
+    internal ref struct ContextState
     {
         internal bool _busDataRegister;
         internal bool _busDma;
@@ -30,31 +30,31 @@ public sealed partial class Upd765
         internal int _expected;
         internal bool _faultReset;
         internal bool _fieldClocksValid;
-        internal byte[] _formatId = [];
+        internal Upd765ContextValues<byte> _formatId;
         internal int _head;
         internal byte _hostData;
         internal bool _hostDataReady;
         internal int _hostLength;
         internal int _hostOffset;
-        internal byte[] _id = [];
+        internal Upd765ContextValues<byte> _id;
         internal int _idOffset;
         internal int _indexCount;
         internal bool _indexPin;
         internal long _indexSkipClocks;
         internal bool _irq;
         internal int _length;
-        internal bool[] _loaded = [];
+        internal Upd765ContextValues<bool> _loaded;
         internal byte _logicalHead;
         internal bool _mfmOutput;
         internal Upd765Model _model;
         internal int _offset;
         internal int _parameterCount;
-        internal byte[] _parameters = [];
+        internal Upd765ContextValues<byte> _parameters;
         internal Upd765Phase _phase;
         internal long _powerDelay;
         internal Upd765PowerState _powerState;
         internal Upd765DataRate _rate;
-        internal long[] _readBytes = [];
+        internal Upd765ContextValues<long> _readBytes;
         internal ushort _readCrc;
         internal byte _record;
         internal long _registerTicks;
@@ -63,7 +63,7 @@ public sealed partial class Upd765
         internal int _resultCount;
         internal bool _resultInterrupt;
         internal int _resultOffset;
-        internal byte[] _results = [];
+        internal Upd765ContextValues<byte> _results;
         internal bool _sawId;
         internal bool _scanEqual;
         internal bool _scanSatisfied;
@@ -78,17 +78,17 @@ public sealed partial class Upd765
         internal byte _trackStatus1;
         internal byte _trackStatus2;
         internal int _unit;
-        internal long[] _unload = [];
+        internal Upd765ContextValues<long> _unload;
         internal bool _writeClockPin;
         internal int _writeCount;
         internal ushort _writeCrc;
         internal int _writeGapCells;
         internal Upd765WritePhase _writePhase;
-        internal long[] _writtenBytes = [];
+        internal Upd765ContextValues<long> _writtenBytes;
         internal bool _writtenDataWord;
         internal byte _wrongCylinder;
-        internal Upd765ReadChannel.ContextState Reader = null!;
-        internal Upd765WriteChannel.ContextState Writer = null!;
-        internal Upd765DriveControl.ContextState Drives = null!;
+        internal Upd765ReadChannel.ContextState Reader;
+        internal Upd765WriteChannel.ContextState Writer;
+        internal Upd765DriveControl.ContextState Drives;
     }
 }
