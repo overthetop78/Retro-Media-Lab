@@ -106,7 +106,13 @@ public sealed partial class Sh7095
             uint address = BinaryPrimitives.ReadUInt32LittleEndian(data[(reading ? 8 : 12)..]);
             if (reading && data[2] == 16) address = unchecked(address + (uint)data[3] * 4);
             if (!IsInternalDmaAddress(address)) return false;
-            return next > ticks && next - ticks <= 1;
+            if (next <= ticks) return false;
+            if (address is >= 0xffffff00 and < 0xffffff20)
+            {
+                ulong divisionDeadline = BinaryPrimitives.ReadUInt64LittleEndian(context[C.DivisionStateOffset..]);
+                return next - ticks <= 1 || (divisionDeadline != 0 && next == divisionDeadline);
+            }
+            return next - ticks <= 1;
         }
         if (data[6] == (byte)Sh7095DmaAccess.Logical)
             return context[C.PhysicalBusOffset + 77] == 0 && next > ticks && next - ticks <= (ulong)int.MaxValue + 1;

@@ -10,7 +10,7 @@ public sealed partial class Sh7095
         if (address >= C.InternalRegisterStart)
         {
             if (IsUbcRegister(address)) return;
-            if (!SynchronizeBeforeRegisterWrite()) return;
+            if (!SynchronizeRegisterAccess()) return;
             uint generation = _signalGeneration;
             WriteInternalByte((int)(address & 511), value);
             if (generation == _signalGeneration) SchedulePeripheralEvent();
@@ -68,7 +68,7 @@ public sealed partial class Sh7095
         if (a >= 0xffffffe0) return;
         if (a == 0xfffffe82)
         {
-            if (!SynchronizeBeforeRegisterWrite()) return;
+            if (!SynchronizeRegisterAccess()) return;
             uint writeGeneration = _signalGeneration;
             WriteWatchdogReset(v);
             if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();
@@ -76,7 +76,7 @@ public sealed partial class Sh7095
         }
         if (a == 0xfffffe80)
         {
-            if (!SynchronizeBeforeRegisterWrite()) return;
+            if (!SynchronizeRegisterAccess()) return;
             uint writeGeneration = _signalGeneration;
             WriteWatchdog(v);
             if (writeGeneration == _signalGeneration) { UpdateInterrupt(); SchedulePeripheralEvent(); }
@@ -100,7 +100,7 @@ public sealed partial class Sh7095
     {
         if (a >= 0xffffff80 && IsDmaChannelRegister(a))
         {
-            if (!SynchronizeBeforeRegisterWrite()) return;
+            if (!SynchronizeRegisterAccess()) return;
             uint writeGeneration = _signalGeneration;
             WriteDmaChannelRegister(a, v);
             if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();
@@ -114,7 +114,7 @@ public sealed partial class Sh7095
         }
         if (a == 0xffffffb0)
         {
-            if (!SynchronizeBeforeRegisterWrite()) return;
+            if (!SynchronizeRegisterAccess()) return;
             uint writeGeneration = _signalGeneration;
             WriteDmaOperation(v);
             if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();
@@ -130,7 +130,7 @@ public sealed partial class Sh7095
         if (a is 0xfffffe80 or 0xfffffe82) return;
         if (IsBscRegister(a))
         {
-            if (!SynchronizeBeforeRegisterWrite()) return;
+            if (!SynchronizeRegisterAccess()) return;
             uint writeGeneration = _signalGeneration;
             WriteBscRegister(a, v);
             if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();

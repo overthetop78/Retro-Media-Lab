@@ -9,7 +9,12 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
 
     public Sh7095(ISh2Bus external) : this(external, null) { }
 
-    public Sh7095(ISh2Bus external, bool? busSlave) { _external = external; _busSlave = busSlave;
+    public Sh7095(ISh2Bus external, bool? busSlave) : this(external, busSlave, Enums.Sh7095ClockMode.ExternalDirect) { }
+
+    public Sh7095(ISh2Bus external, bool? busSlave, Enums.Sh7095ClockMode clockMode)
+    {
+        _clockMode = ValidateClockMode(clockMode);
+        _external = external; _busSlave = busSlave;
         _physicalBus = external as Interfaces.ISh7095ExternalBus;
         if (_physicalBus is not null && (_physicalBus.Area0Width is not (1 or 2 or 4) || busSlave is null))
             throw new ArgumentException("A physical bus requires valid CS0 mode pins and an explicit master/slave mode.", nameof(external));

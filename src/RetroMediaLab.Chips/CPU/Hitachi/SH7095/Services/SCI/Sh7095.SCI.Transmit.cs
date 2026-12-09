@@ -42,8 +42,15 @@ public sealed partial class Sh7095
             _serialTxPosition = (_io[2] & 2) != 0 ? (byte)255 : (byte)0;
         }
         UpdateInterrupt();
-        if (_serialTxPosition == 0) DriveSerialTransmit((_serialTxFrame & 1) != 0);
-        UpdateSerialClockSchedule(); UpdateSerialTransmitDeadline();
+        uint generation = _signalGeneration;
+        if (_serialTxPosition == 0)
+        {
+            DriveSerialTransmit((_serialTxFrame & 1) != 0);
+            if (generation != _signalGeneration) return;
+        }
+        UpdateSerialClockSchedule();
+        if (generation != _signalGeneration) return;
+        UpdateSerialTransmitDeadline();
     }
 
     private void SerialTransmitTend()
@@ -92,6 +99,7 @@ public sealed partial class Sh7095
             }
             _serialTxPosition = (byte)position;
             DriveSerialTransmit((_serialTxFrame & (1 << position)) != 0);
+            if (generation != _signalGeneration) return;
             break;
         }
         UpdateSerialTransmitDeadline();

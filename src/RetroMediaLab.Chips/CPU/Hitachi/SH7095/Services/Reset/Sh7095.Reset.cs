@@ -36,6 +36,7 @@ public sealed partial class Sh7095
         if (type == Sh7095ResetType.Manual && !WatchdogInternalResetActive && !InStandby)
             AdvanceRefreshTimer(checked((int)(Ticks - _peripheralTicks)));
         bool oldA = _timerOutputA, oldB = _timerOutputB, oldWatchdog = _watchdogReleaseAt != 0, oldTx = _serialTxOutput;
+        bool oldClockAcknowledge = ClockPauseAcknowledge;
         uint generation = ++_signalGeneration;
         ResetDackPins();
         if (generation != _signalGeneration) return;
@@ -45,6 +46,7 @@ public sealed partial class Sh7095
         ResetCodeTracking();
         _fetchMapVersion++;
         _powerState = Sh7095PowerState.Running; _standbyWakeDeadline = _standbyNmiEligibleAt = 0;
+        ResetClockGenerator();
         _divisionCompletesAt = 0; _divisionQuotient = _divisionRemainder = 0; _divisionOverflow = false;
         ResetRegisters(type);
         RefreshUbcEnabled();
@@ -83,5 +85,7 @@ public sealed partial class Sh7095
         if (oldWatchdog && !watchdog) WatchdogOverflowChanged?.Invoke(false);
         if (generation != _signalGeneration) return;
         if (!oldTx) _serialTransmitChanged?.Invoke(true);
+        if (generation != _signalGeneration) return;
+        if (!oldClockAcknowledge) ClockPauseAcknowledgeChanged?.Invoke(true);
     }
 }

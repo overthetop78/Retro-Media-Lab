@@ -7,7 +7,8 @@ public sealed partial class Sh7095
 {
     public void LoadContext(ReadOnlySpan<byte> data)
     {
-        if (!CanLoadContext(data) || (data[C.PhysicalBusOffset + 77] != 0) != (_physicalBus is not null)) throw new ArgumentException(nameof(data));
+        if (!CanLoadContext(data) || data[C.ClockStateOffset] != (byte)_clockMode
+            || (data[C.PhysicalBusOffset + 77] != 0) != (_physicalBus is not null)) throw new ArgumentException(nameof(data));
         _signalGeneration++;
         _fallingClockEdge = false;
         _watchdogResetGeneration = 0; _watchdogCpuResetDue = false;
@@ -51,6 +52,7 @@ public sealed partial class Sh7095
         _watchdogReleaseAt = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogReleaseOffset..]);
         _watchdogInternalResetUntil = BinaryPrimitives.ReadUInt64LittleEndian(data[C.WatchdogInternalResetOffset..]);
         LoadSerialState(data);
+        LoadClockState(data);
         _refreshRemainder = BinaryPrimitives.ReadUInt16LittleEndian(data[C.RefreshRemainderOffset..]);
         UpdateInterrupt(); SchedulePeripheralEvent(); if (!_executingCpu) Cpu.SynchronizeBusClock();
     }

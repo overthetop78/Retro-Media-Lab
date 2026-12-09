@@ -15,6 +15,7 @@ public sealed partial class Sh7095
         && CanLoadDmaState(data)
         && CanLoadPhysicalBusState(data)
         && CanLoadPowerState(data)
+        && CanLoadClockState(data)
         && CanLoadTimerState(data)
         && CanLoadRefreshState(data)
         && CanLoadSerialState(data)

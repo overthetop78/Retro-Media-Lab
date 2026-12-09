@@ -11,7 +11,7 @@ public sealed partial class Sh7095
     {
         get
         {
-            SynchronizeSerialPins();
+            if (!SynchronizeSerialPins()) return _serialClockOutput;
             if ((_io[0] & 0x80) == 0 && SerialClockIsOutput && _serialClockChanged is null)
                 _serialClockOutput = ((Ticks - _serialClockOrigin) / (SerialBitClocks(_io[0], _io[1]) / 2) & 1) == 0;
             return _serialClockOutput;
@@ -21,28 +21,36 @@ public sealed partial class Sh7095
     public Action<bool>? SerialTransmitChanged
     {
         get => _serialTransmitChanged;
-        set { SynchronizeSerialPins(); _serialTransmitChanged = value; UpdateSerialTransmitDeadline(); SchedulePeripheralEvent(); }
+        set { if (!SynchronizeSerialPins()) return; _serialTransmitChanged = value; UpdateSerialTransmitDeadline(); SchedulePeripheralEvent(); }
     }
     public Action<bool>? SerialClockChanged
     {
         get => _serialClockChanged;
         set
         {
+            uint generation = _signalGeneration;
             bool level = SerialClockOutput;
+            if (generation != _signalGeneration) return;
             _serialClockChanged = value; _serialClockOutput = level;
-            UpdateSerialClockSchedule(); SchedulePeripheralEvent();
+            UpdateSerialClockSchedule();
+            if (generation == _signalGeneration) SchedulePeripheralEvent();
         }
     }
 
-    private void SynchronizeSerialPins()
+    private bool SynchronizeSerialPins()
     {
-        Cpu.SynchronizeBusClock(); SynchronizePeripherals();
+        uint generation = _signalGeneration;
+        Cpu.SynchronizeBusClock();
+        if (generation != _signalGeneration) return false;
+        SynchronizePeripherals();
+        return generation == _signalGeneration;
     }
 
     public void SetSerialReceiveInput(bool level)
     {
         if (_serialRxInput == level) return;
-        SynchronizeSerialPins(); _serialRxInput = level;
+        if (!SynchronizeSerialPins() || _serialRxInput == level) return;
+        _serialRxInput = level;
         if (!level && (_io[0] & 0x80) == 0) BeginSerialReceive();
         SchedulePeripheralEvent();
     }
@@ -50,7 +58,8 @@ public sealed partial class Sh7095
     public void SetSerialClockInput(bool level)
     {
         if (_serialClockInput == level) return;
-        SynchronizeSerialPins(); _serialClockInput = level;
+        if (!SynchronizeSerialPins() || _serialClockInput == level) return;
+        _serialClockInput = level;
         if (SerialModuleStopped || (_io[2] & 2) == 0) return;
         uint generation = _signalGeneration;
         if ((_io[0] & 0x80) != 0)

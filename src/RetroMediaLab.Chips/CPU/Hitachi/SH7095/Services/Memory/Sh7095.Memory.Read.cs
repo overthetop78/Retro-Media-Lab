@@ -44,7 +44,7 @@ public sealed partial class Sh7095
     {
         if (a >= C.InternalRegisterStart && IsUbcRegister16(a)) return ReadUbc16((int)(a & 511));
         if (a is >= 0xffffffe2 and <= 0xfffffffa && (a & 3) == 2)
-        { SynchronizePeripherals(); return (ushort)ReadBscRegister(a - 2); }
+        { if (!SynchronizeRegisterAccess()) return 0; return (ushort)ReadBscRegister(a - 2); }
         uint region = DecodeCompatibleRegion(a);
         if (a is >= 0xfffffe00 and <= 0xfffffffe)
         {
@@ -76,10 +76,10 @@ public sealed partial class Sh7095
 
     public uint Read32(uint a)
     {
-        if (a >= 0xffffff80 && IsDmaChannelRegister(a)) { SynchronizePeripherals(); return ReadDmaChannelRegister(a); }
-        if (a == 0xffffffb0) { SynchronizePeripherals(); return ReadDmaOperation(); }
+        if (a >= 0xffffff80 && IsDmaChannelRegister(a)) { if (!SynchronizeRegisterAccess()) return 0; return ReadDmaChannelRegister(a); }
+        if (a == 0xffffffb0) { if (!SynchronizeRegisterAccess()) return 0; return ReadDmaOperation(); }
         if (a >= C.InternalRegisterStart && IsUbcRegister32(a)) return Io32((int)(a & 511));
-        if (IsBscRegister(a)) { SynchronizePeripherals(); return ReadBscRegister(a); }
+        if (IsBscRegister(a)) { if (!SynchronizeRegisterAccess()) return 0; return ReadBscRegister(a); }
         uint region = DecodeCompatibleRegion(a);
         if (a is >= 0xfffffe00 and <= 0xfffffffc)
         {

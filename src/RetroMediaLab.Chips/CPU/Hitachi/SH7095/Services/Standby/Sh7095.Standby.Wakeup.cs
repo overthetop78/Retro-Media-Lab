@@ -7,6 +7,7 @@ public sealed partial class Sh7095
     private void BeginStandbyWakeup()
     {
         if (!InStandby || _standbyWakeDeadline != 0) return;
+        BeginClockPauseWakeup();
         _powerState = Sh7095PowerState.Stabilizing;
         ulong start = Math.Max(Ticks, _standbyNmiEligibleAt);
         _standbyWakeDeadline = start + (ulong)(((256 - _io[0x81]) << GetWatchdogShift(_io[0x80])) - _wdtRemainder);
@@ -28,5 +29,6 @@ public sealed partial class Sh7095
         _standbyWakeDeadline = _standbyNmiEligibleAt = 0;
         _powerState = Sh7095PowerState.Running;
         UpdateInterrupt();
+        CompleteClockPauseWakeup();
     }
 }

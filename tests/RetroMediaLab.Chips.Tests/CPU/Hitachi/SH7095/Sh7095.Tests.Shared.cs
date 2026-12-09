@@ -7,6 +7,211 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 
 public sealed partial class Sh7095Tests
 {
+    [Theory]
+    [InlineData(Sh7095ClockMode.ExternalSynchronized, true, 0)]
+    [InlineData(Sh7095ClockMode.ExternalPhaseShifted, true, 90)]
+    [InlineData(Sh7095ClockMode.ExternalDirect, false, 0)]
+    public void ClockModeIsFixedByTheInitialModePins(Sh7095ClockMode mode, bool pll, int phase)
+    {
+        var chip = new Sh7095(new Bus(), null, mode);
+        try
+        {
+            Assert.Equal(mode, chip.ClockMode); Assert.Equal(pll, chip.PllEnabled); Assert.Equal(phase, chip.ClockPhaseDegrees);
+            chip.Reset(true); Assert.Equal(mode, chip.ClockMode); Assert.Equal(Sh7095ClockState.Running, chip.ClockState);
+            Assert.Throws<ArgumentOutOfRangeException>(() => new Sh7095(new Bus(), null, (Sh7095ClockMode)0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => chip.AdvanceClockInput(-1));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)] [InlineData(true, false)] [InlineData(true, true)]
+    public void ClockPauseUsesStandbyAndNmiWithoutSyntheticRestoreEdges(bool native, bool rising)
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus { Opcode = 0x001b }, null, Sh7095ClockMode.ExternalSynchronized);
+        try
+        {
+            chip.Cpu.UseCompiledBlocks = native; chip.Cpu.UseFullX64Blocks = native; chip.Cpu.UseMultiInstructionX64Blocks = native;
+            chip.Write16(0xfffffe80, 0xa500); // WDT off, CKS=0: 512 stabilization clocks.
+            if (rising) { chip.Write16(0xfffffee0, 0x100); chip.SetNmiInput(false); }
+            chip.Write32(0xfffffff8, 0xa55a0007); chip.Write32(0xfffffff0, 0xa55a0008);
+            chip.Write8(0xfffffe91, 0x80); Assert.Equal(3, chip.AdvanceClockInput(3));
+            chip.AdvanceCycles(2); // Past the documented five entry clocks.
+            var edges = new List<bool>(); chip.ClockPauseAcknowledgeChanged = edges.Add;
+            chip.SetClockPauseRequest(false); Assert.False(chip.ClockPauseAcknowledge); Assert.Equal(Sh7095ClockState.Paused, chip.ClockState);
+            Assert.Equal(new[] { false }, edges);
+            uint pc = chip.Cpu.ProgramCounter, refresh = chip.Read32(0xfffffff4); ulong at = chip.Ticks;
+            Assert.Equal(0, chip.AdvanceClockInput(0)); Assert.Equal(at, chip.Ticks);
+            chip.AdvanceClockInput(100); Assert.Equal(pc, chip.Cpu.ProgramCounter); Assert.Equal(refresh, chip.Read32(0xfffffff4));
+            byte[] paused = new byte[Sh7095.ContextSize]; chip.SaveContext(paused); Assert.True(Sh7095.CanLoadContext(paused));
+            chip.SetClockPauseRequest(true); Assert.False(chip.ClockPauseAcknowledge); // CKPREQ alone does not wake the clock.
+            chip.LoadContext(paused); Assert.Single(edges);
+            chip.SetNmiInput(rising); Assert.Equal(Sh7095ClockState.Stabilizing, chip.ClockState); Assert.False(chip.ClockPauseAcknowledge);
+            chip.AdvanceCycles(100); byte[] mid = new byte[Sh7095.ContextSize]; chip.SaveContext(mid); Assert.True(Sh7095.CanLoadContext(mid));
+            chip.AdvanceCycles(411); Assert.False(chip.ClockPauseAcknowledge); chip.AdvanceCycles(1);
+            Assert.True(chip.ClockPauseAcknowledge); Assert.Equal(Sh7095ClockState.Running, chip.ClockState); Assert.Equal(refresh, chip.Read32(0xfffffff4));
+            byte[] expected = new byte[Sh7095.ContextSize]; chip.SaveContext(expected);
+            chip.LoadContext(mid); Assert.Equal(2, edges.Count); chip.AdvanceCycles(412);
+            byte[] actual = new byte[Sh7095.ContextSize]; chip.SaveContext(actual); Assert.Equal(expected, actual);
+            Assert.Equal(new[] { false, true, true }, edges);
+            chip.LoadContext(paused); chip.Reset(); Assert.True(chip.ClockPauseAcknowledge); Assert.Equal(Sh7095ClockState.Running, chip.ClockState);
+        }
+        finally { chip.ClockPauseAcknowledgeChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void ClockPauseRequiresStandbyAndDisabledWatchdog(bool standby)
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus { Opcode = 0x001b });
+        try
+        {
+            if (standby) { chip.Write8(0xfffffe91, 0x80); chip.Execute(3); chip.Write16(0xfffffe80, 0xa520); }
+            chip.SetClockPauseRequest(false); Assert.True(chip.ClockPauseAcknowledge); Assert.Equal(Sh7095ClockState.Running, chip.ClockState);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(6520, 0)] [InlineData(6521, 2)] [InlineData(6522, 3)] [InlineData(6522, 1)] [InlineData(6523, 1)]
+    public void InvalidClockContextIsRejectedWithoutMutation(int offset, byte value)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            byte[] before = new byte[Sh7095.ContextSize]; chip.SaveContext(before);
+            byte[] invalid = (byte[])before.Clone(); invalid[offset] = value;
+            Assert.False(Sh7095.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => chip.LoadContext(invalid));
+            var after = new byte[before.Length]; chip.SaveContext(after); Assert.Equal(before, after);
+            invalid = (byte[])before.Clone(); invalid[6520] = 4;
+            Assert.True(Sh7095.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => chip.LoadContext(invalid));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, false)] [InlineData(true, false)] [InlineData(false, true)] [InlineData(true, true)]
+    public void ClockAcknowledgeCallbackCanReplaceTheContext(bool restore, bool onWakeup)
+    {
+        var chip = new Sh7095(new WatchdogExecutionBus { Opcode = 0x001b });
+        try
+        {
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            chip.Write8(0xfffffe91, 0x80); chip.Execute(3); chip.AdvanceCycles(2);
+            if (onWakeup) chip.SetClockPauseRequest(false);
+            bool replaced = false;
+            chip.ClockPauseAcknowledgeChanged = _ => { chip.ClockPauseAcknowledgeChanged = null; replaced = true; if (restore) chip.LoadContext(saved); else chip.Reset(); };
+            if (onWakeup) { chip.SetNmiInput(false); chip.AdvanceCycles(512); } else chip.SetClockPauseRequest(false);
+            Assert.True(replaced); Assert.Equal(Sh7095ClockState.Running, chip.ClockState);
+            Assert.True(chip.ClockPauseAcknowledge); var actual = new byte[Sh7095.ContextSize]; chip.SaveContext(actual);
+            Assert.True(Sh7095.CanLoadContext(actual));
+        }
+        finally { chip.ClockPauseAcknowledgeChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    public static IEnumerable<object[]> ReentrantSignalCases()
+    {
+        foreach (bool restore in new[] { false, true })
+            for (int kind = 0; kind < 7; kind++)
+                foreach (bool peripheral in new[] { false, true })
+                    if (peripheral || kind >= 2) yield return new object[] { restore, kind, peripheral };
+    }
+
+    [Theory]
+    [MemberData(nameof(ReentrantSignalCases))]
+    public void SignalOperationsAbandonReplacedContexts(bool restore, int kind, bool peripheral)
+    {
+        var host = new WatchdogExecutionBus(); var chip = new Sh7095(host);
+        var binding = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var io = (byte[])typeof(Sh7095).GetField("_io", binding)!.GetValue(chip)!;
+        byte[] resetIo = (byte[])io.Clone();
+        try
+        {
+            chip.Write8(0xfffffe02, 0x10);
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            byte[] expected = restore ? (byte[])io.Clone() : resetIo;
+            bool replaced = false;
+            void Replace() { replaced = true; host.ClockAction = null; if (restore) chip.LoadContext(saved); else chip.Reset(); }
+            if (peripheral) DeferFrtCompareAtItsMaterializationBoundary(chip, Replace);
+            else
+            {
+                var core = chip.Cpu.GetType().BaseType!;
+                core.GetField("_deferClockUpdates", binding)!.SetValue(chip.Cpu, true);
+                core.GetField("_busDeadline", binding)!.SetValue(chip.Cpu, new Sh7095.CpuBus(chip).NextEventCycle);
+                core.GetMethod("step", binding)!.Invoke(chip.Cpu, new object[] { 1 });
+                host.ClockAction = Replace;
+            }
+            switch (kind)
+            {
+                case 0: chip.SetNmiInput(false); break;
+                case 1: chip.SetDreq(0, true); break;
+                case 2: chip.SetSerialReceiveInput(false); break;
+                case 3: chip.SetSerialClockInput(false); break;
+                case 4: chip.ReceiveSerial(0x5a); break;
+                case 5: chip.SerialTransmitChanged = _ => { }; break;
+                case 6: chip.SerialClockChanged = _ => { }; break;
+            }
+            Assert.True(replaced); Assert.Equal(expected, io);
+            Assert.True(chip.SerialReceiveInput); Assert.True(chip.SerialClockInput);
+            Assert.False(chip.Dreq[0]); Assert.False((bool)typeof(Sh7095).GetField("_nmiPending", binding)!.GetValue(chip)!);
+            Assert.Null(chip.SerialTransmitChanged); Assert.Null(chip.SerialClockChanged);
+        }
+        finally { host.ClockAction = null; chip.TimerOutputAChanged = null; chip.SerialTransmitChanged = null; chip.SerialClockChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, 0)] [InlineData(true, 0)] [InlineData(false, 1)] [InlineData(true, 1)]
+    [InlineData(false, 2)] [InlineData(true, 2)] [InlineData(false, 3)] [InlineData(true, 3)]
+    public void SpecializedRegisterReadsDoNotObserveTheReplacementContext(bool restore, int kind)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xffffff80, 0x1234); chip.Write32(0xfffffff0, 0xa55a0080);
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            bool replaced = false;
+            DeferFrtCompareAtItsMaterializationBoundary(chip, () => { replaced = true; if (restore) chip.LoadContext(saved); else chip.Reset(); });
+            uint result = kind switch { 0 => chip.Read32(0xffffff80), 1 => chip.Read32(0xffffffb0), 2 => chip.Read32(0xfffffff0), _ => chip.Read16(0xfffffff2) };
+            Assert.True(replaced); Assert.Equal(0u, result);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Assert.Equal((byte)0, typeof(Sh7095).GetField("_dmaStatusRead", flags)!.GetValue(chip));
+            Assert.Equal(false, typeof(Sh7095).GetField("_refreshCompareRead", flags)!.GetValue(chip));
+        }
+        finally { chip.TimerOutputAChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void DmaModuleStandbyClearsOnlyDmeAndDoesNotReenableItOnExit()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write32(0xffffff80, 0x300); chip.Write32(0xffffff88, 7); chip.Write32(0xffffff8c, 0x400);
+            chip.Write32(0xffffffb0, 9); chip.Write8(0xfffffe91, 0x10);
+            Assert.Equal(8u, chip.Read32(0xffffffb0)); Assert.Equal(0x300u, chip.Read32(0xffffff80));
+            Assert.Equal(7u, chip.Read32(0xffffff88)); Assert.Equal(0x400u, chip.Read32(0xffffff8c));
+            chip.Write8(0xfffffe91, 0); Assert.Equal(8u, chip.Read32(0xffffffb0));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Fact]
+    public void PhysicalBusTimingCannotBeDisabledByTheLogicalRamHint()
+    {
+        var host = new PhysicalTestBus(4) { RamHint = true }; var chip = new Sh7095(host, false); host.Clock = () => chip.Ticks;
+        try
+        {
+            host.Beats.Clear(); // Constructor reset-vector reads precede the mapping query.
+            var bus = new Sh7095.CpuBus(chip);
+            Assert.True(bus.IsTimedAccess(0x300)); Assert.False(bus.IsTimedAccess(0xc0000300));
+            Assert.False(bus.TryMapFetch(0x300, out _, out _, out _)); Assert.Empty(host.Beats);
+            chip.Write8(0xfffffe92, 1); chip.Read32(0x300); int beats = host.Beats.Count;
+            Assert.True(bus.TryMapFetch(0x300, out var map, out uint start, out _)); Assert.Equal(0x300u, start); Assert.Equal(16, map.Length);
+            Assert.False(bus.TryMapFetch(0x400, out _, out _, out _)); Assert.Equal(beats, host.Beats.Count);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
     private static void DeferFrtCompareAtItsMaterializationBoundary(Sh7095 chip, Action replace)
     {
         chip.Write8(0xfffffe16, 0); chip.Write8(0xfffffe17, 0xe2);
@@ -283,7 +488,10 @@ public sealed partial class Sh7095Tests
             chip.Write32(0xffffff80, write ? 0x300u : 0xffffff04u);
             chip.Write32(0xffffff84, write ? 0xffffff00u : 0x300u);
             chip.Write32(0xffffff88, 1); chip.Write32(0xffffff8c, 0xa01); chip.Write32(0xffffffb0, 1);
-            chip.AdvanceCycles(38); Assert.Equal(1u, chip.Read32(0xffffff88));
+            chip.AdvanceCycles(1);
+            byte[] pending = new byte[Sh7095.ContextSize]; chip.SaveContext(pending);
+            Assert.True(Sh7095.CanLoadContext(pending)); chip.LoadContext(pending);
+            chip.AdvanceCycles(37); Assert.Equal(1u, chip.Read32(0xffffff88));
             chip.AdvanceCycles(2); Assert.Equal(0u, chip.Read32(0xffffff88));
             Assert.Equal(33u, chip.Read32(0xffffff04));
             if (write) Assert.Equal(0x300u, chip.Read32(0xffffff00));
@@ -3244,6 +3452,8 @@ public sealed partial class Sh7095Tests
     private sealed class PhysicalTestBus(int width) : ISh2Bus,
         global::RetroMediaLab.Chips.CPU.Hitachi.SH7095.Interfaces.ISh7095ExternalBus
     {
+        public bool RamHint;
+        public bool IsTimedAccess(uint address) => !RamHint;
         public byte[] Memory = Enumerable.Range(0, 4096).Select(i => (byte)i).ToArray();
         public Func<ulong>? Clock;
         public Action? Transferred, ClockAdvanced;

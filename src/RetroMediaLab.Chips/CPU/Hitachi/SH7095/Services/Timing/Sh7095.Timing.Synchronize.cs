@@ -2,7 +2,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    private bool SynchronizeBeforeRegisterWrite()
+    private bool SynchronizeRegisterAccess()
     {
         uint generation = _signalGeneration;
         SynchronizePeripherals();
@@ -17,9 +17,12 @@ public sealed partial class Sh7095
         int cycles = checked((int)(Ticks - _peripheralTicks)); _peripheralTicks = Ticks;
         if (InStandby)
         {
+            uint standbyGeneration = _signalGeneration;
             HoldPhysicalBusClocks(cycles);
             if (_divisionCompletesAt != 0) _divisionCompletesAt += (uint)cycles;
-            AdvanceStandbyClocks(cycles); SchedulePeripheralEvent(); return;
+            AdvanceStandbyClocks(cycles);
+            if (standbyGeneration == _signalGeneration) SchedulePeripheralEvent();
+            return;
         }
         if (WatchdogInternalResetActive)
         {

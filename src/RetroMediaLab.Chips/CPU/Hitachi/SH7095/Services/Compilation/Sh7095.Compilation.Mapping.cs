@@ -22,7 +22,7 @@ public sealed partial class Sh7095
         if (area < 2)
         {
             if (_physicalBus is not null && (_memoryMode == Sh7095MemoryMode.DirectMapped
-                || area != 0 || (_io[0x92] & 1) == 0 || FindLine(physical) < 0))
+                || area != 0 || (_io[0x92] & 1) == 0))
             { memory = default; start = 0; return false; }
             if (_memoryMode == Sh7095MemoryMode.DirectMapped)
             {
@@ -37,6 +37,8 @@ public sealed partial class Sh7095
             if (area == 0 && (_io[0x92] & 1) != 0)
             {
                 int line = FindLine(physical);
+                if (line < 0 && _physicalBus is not null)
+                { memory = default; start = 0; return false; }
                 if (line >= 0)
                 {
                     if (_physicalBus is not null && IsLittleEndianCacheAddress(physical))

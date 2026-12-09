@@ -2,10 +2,10 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants;
 
 internal static partial class Sh7095Constants
 {
-    public const int ContextBytes = 6520;
+    public const int ClockStateOffset = 6520, ContextBytes = 6524;
     public const int DivisionStateOffset = 6503;
     public const int UbcStateOffset = 6501, UbcAfterOffset = 6502, ExternalIrlModeOffset = 6500;
-    public const uint ContextSignature = 0x7095000f;
+    public const uint ContextSignature = 0x70950010;
     public const int DmaTransactionOffset = 6436, DmaTransactionBytes = 64;
     public const int PhysicalBusOffset = 6236, PhysicalBusStateBytes = 200;
     public const int PowerStateOffset = 6219, StandbyWakeOffset = 6220, StandbyNmiOffset = 6228;

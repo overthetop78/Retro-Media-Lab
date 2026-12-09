@@ -15,6 +15,7 @@ public sealed partial class Sh7095
 
     private void WriteSerialRegister(int offset, byte value)
     {
+        uint generation = _signalGeneration;
         switch (offset)
         {
             case 0:
@@ -27,6 +28,7 @@ public sealed partial class Sh7095
                 {
                     _serialTxLength = _serialTxPosition = 0; _serialReady = 0; _serialTxNextValid = false;
                     SetSerialFlags(0x84); DriveSerialTransmit(true);
+                    if (generation != _signalGeneration) return;
                 }
                 if ((value & 0x10) == 0) { _serialRxStage = 0; _serialRxSample = 0; }
                 break;
@@ -41,7 +43,10 @@ public sealed partial class Sh7095
             case 5: return; // RDR is read-only.
         }
         StartSerialTransmission();
+        if (generation != _signalGeneration) return;
         if ((_io[0] & 0x80) == 0 && !_serialRxInput && _serialRxStage == 0) BeginSerialReceive();
-        UpdateSerialClockSchedule(); UpdateSerialTransmitDeadline(); UpdateInterrupt();
+        UpdateSerialClockSchedule();
+        if (generation != _signalGeneration) return;
+        UpdateSerialTransmitDeadline(); UpdateInterrupt();
     }
 }

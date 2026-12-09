@@ -23,6 +23,14 @@ public sealed partial class Sh7095
             return;
         }
         if (TryWriteInterruptRegister(offset, value)) return;
+        if (offset == 0x16)
+        {
+            byte previous = _io[0x16];
+            _io[0x16] = value;
+            // Explicit emulation phase policy; silicon behavior is not established.
+            if (((previous ^ value) & 3) != 0) _frtRemainder = 0;
+            return;
+        }
         _io[offset] = value;
         UpdateInterrupt();
     }

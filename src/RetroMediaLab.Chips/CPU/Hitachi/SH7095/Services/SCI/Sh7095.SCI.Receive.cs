@@ -8,7 +8,7 @@ public sealed partial class Sh7095
     public void ReceiveSerial(byte data) => ReceiveSerial(data, false);
     public void ReceiveSerial(byte data, bool multiprocessorBit)
     {
-        Cpu.SynchronizeBusClock(); SynchronizePeripherals();
+        if (!SynchronizeSerialPins()) return;
         if (SerialModuleStopped || (_io[2] & 0x10) == 0 || (_io[4] & 0x38) != 0) return;
         CommitSerialReceive(data, 0, multiprocessorBit, _io[0]);
         bool clockMayChange = (_io[0] & 0x80) != 0 && SerialClockIsOutput;

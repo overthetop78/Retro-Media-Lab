@@ -16,6 +16,7 @@ public sealed partial class Sh7095
             throw new InvalidOperationException("Save the state after the current CPU transition completes.");
         if (_watchdogCpuResetDue && _pendingBusReset == 0) throw new InvalidOperationException("Save the reset state after the current CPU transaction completes.");
         data.Clear();
+        SaveClockState(data);
         BinaryPrimitives.WriteUInt32LittleEndian(data, C.ContextSignature);
         Cpu.SaveContext(data.Slice(4, global::RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2<CpuBus>.ContextSize));
         int offset = 140;

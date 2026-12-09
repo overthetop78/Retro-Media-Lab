@@ -13,7 +13,10 @@ public sealed partial class Sh7095
     public void SetDreq(int channel, bool asserted)
     {
         if (_dreq[channel] == asserted) return;
-        SynchronizePeripherals(); _dreq[channel] = asserted;
+        uint generation = _signalGeneration;
+        SynchronizePeripherals();
+        if (generation != _signalGeneration || _dreq[channel] == asserted) return;
+        _dreq[channel] = asserted;
         // This API supplies an already-qualified logical assertion, not an electrical pin level.
         uint control = Io32(0x18c + channel * 16);
         if (asserted && (control & 0x243) == 0x41 && (_io[0x1b3] & 7) == 1 && (_io[0x71 + channel] & 3) == 0)

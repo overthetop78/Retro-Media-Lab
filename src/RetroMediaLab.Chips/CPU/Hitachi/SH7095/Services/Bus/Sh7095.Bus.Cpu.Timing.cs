@@ -43,9 +43,12 @@ public sealed partial class Sh7095
         public bool IsTimedAccess(uint address)
         {
             uint region = DecodeCompatibleRegion(address);
-            if ((region) == 6) return false;
+            if (region == 6) return false;
             if (region >= 2) return true;
-            return owner._external.IsTimedAccess(address & C.PhysicalAddressMask);
+            if (owner._physicalBus is not null && IsPhysicalAddress(address)) return true;
+            bool timed = owner._external.IsTimedAccess(address & C.PhysicalAddressMask);
+            if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
+            return timed;
         }
 
         public void AdvanceCycles(int clocks)

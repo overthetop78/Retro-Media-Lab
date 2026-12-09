@@ -8,7 +8,9 @@ public sealed partial class Sh7095
     public void SetNmiInput(bool high)
     {
         if (_nmiInput == high) return;
+        uint generation = _signalGeneration;
         SynchronizePeripherals();
+        if (generation != _signalGeneration || _nmiInput == high) return;
         bool rising = !_nmiInput && high;
         _nmiInput = high;
         if (rising == ((_io[0xe0] & 1) != 0))

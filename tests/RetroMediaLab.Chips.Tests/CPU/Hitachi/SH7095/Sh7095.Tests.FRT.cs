@@ -8,6 +8,23 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 public sealed partial class Sh7095Tests
 {
     [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
+    public void TimerPrescalerChangeClearsOnlyTheClockSelectionPhase(int select)
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write8(0xfffffe16, 2); chip.AdvanceCycles(100);
+            chip.Write8(0xfffffe16, (byte)(0x80 | select));
+            byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state);
+            Assert.True(Sh7095.CanLoadContext(state));
+            Assert.Equal(select == 2 ? 100 : 0, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(6100)));
+            chip.LoadContext(state);
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
     [InlineData(0, 7, 11, 9, 65536)]
     [InlineData(6, 7, 5, 11, 6)]
     [InlineData(65534, 7, 11, 13, 2)]
