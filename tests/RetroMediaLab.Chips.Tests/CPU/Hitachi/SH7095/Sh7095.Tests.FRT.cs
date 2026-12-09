@@ -8,6 +8,46 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 public sealed partial class Sh7095Tests
 {
     [Theory]
+    [InlineData(0x02, false)] [InlineData(0x04, false)] [InlineData(0x08, false)] [InlineData(0x0e, false)]
+    [InlineData(0x02, true)] [InlineData(0x04, true)] [InlineData(0x08, true)] [InlineData(0x0e, true)]
+    public void IndependentlyLatchedFrtEventsPreserveOutputEdgesAndContext(byte latched, bool clear)
+    {
+        var plain = new Sh7095(new Bus()) { UseCoalescedLatchedTimerEvents = false };
+        var grouped = new Sh7095(new Bus()) { UseCoalescedLatchedTimerEvents = false };
+        var plainEdges = new List<(char, bool, ulong)>(); var groupedEdges = new List<(char, bool, ulong)>();
+        try
+        {
+            foreach (var chip in new[] { plain, grouped })
+            {
+                chip.Write8(0xfffffe17, 0xe0); chip.Write16(0xfffffe14, 7);
+                chip.Write8(0xfffffe17, 0xf0); chip.Write16(0xfffffe14, 11);
+                chip.Write8(0xfffffe17, 0xe0); chip.AdvanceCycles(65536 * 8);
+                Assert.Equal(0x0e, chip.Read8(0xfffffe11) & 0x0e);
+                chip.Write8(0xfffffe11, (byte)(latched | (clear ? 1 : 0)));
+                chip.Write8(0xfffffe17, 0xe3); chip.Write16(0xfffffe12, 0xfffe);
+            }
+            grouped.UseCoalescedLatchedTimerEvents = true;
+            plain.TimerOutputAChanged = level => plainEdges.Add(('A', level, plain.Ticks));
+            plain.TimerOutputBChanged = level => plainEdges.Add(('B', level, plain.Ticks));
+            grouped.TimerOutputAChanged = level => groupedEdges.Add(('A', level, grouped.Ticks));
+            grouped.TimerOutputBChanged = level => groupedEdges.Add(('B', level, grouped.Ticks));
+            byte[] expected = new byte[Sh7095.ContextSize], actual = new byte[Sh7095.ContextSize];
+            foreach (int clocks in new[] { 7, 1, 8, 39, 1, 32, 4000, 524289 })
+            {
+                plain.AdvanceCycles(clocks); grouped.AdvanceCycles(clocks);
+                plain.SaveContext(expected); grouped.SaveContext(actual);
+                Assert.Equal(expected, actual); Assert.Equal(plainEdges, groupedEdges);
+            }
+        }
+        finally
+        {
+            plain.TimerOutputAChanged = plain.TimerOutputBChanged = null;
+            grouped.TimerOutputAChanged = grouped.TimerOutputBChanged = null;
+            try { grouped.Cpu.ClearCodeCache(); } finally { plain.Cpu.ClearCodeCache(); }
+        }
+    }
+
+    [Theory]
     [InlineData(0, 1, 1, true, 0)]
     [InlineData(0, 1, 65535, true, 65534)]
     [InlineData(0, 0, 0, true, 65535)]
@@ -20,6 +60,7 @@ public sealed partial class Sh7095Tests
         try
         {
             a = new Sh7095(new Bus()); b = new Sh7095(new Bus());
+            a.UseCoalescedLatchedTimerEvents = false; b.UseCoalescedLatchedTimerEvents = false;
             foreach (var c in new[] { a, b })
             {
                 c.Write8(0xfffffe16, (byte)select); c.Write8(0xfffffe60, 3); c.Write8(0xfffffe66, 0x56); c.Write8(0xfffffe10, 0x0e);
@@ -62,6 +103,9 @@ public sealed partial class Sh7095Tests
             c.Write8(0xfffffe17, 0xf0); c.Write16(0xfffffe14, 1); c.Write8(0xfffffe17, 0xe0);
             c.Write16(0xfffffe12, 0xffff); c.Write8(0xfffffe11, 1); c.AdvanceCycles(8); c.AdvanceCycles(8);
             Assert.Equal(0x0f, c.Read8(0xfffffe11));
+            Assert.True(c.UseCoalescedLatchedTimerEvents);
+            Assert.Equal(c.Ticks + 65536 * 8UL, new Sh7095.CpuBus(c).NextEventCycle);
+            c.UseCoalescedLatchedTimerEvents = false;
             Assert.Equal(c.Ticks + 8, new Sh7095.CpuBus(c).NextEventCycle);
             c.UseCoalescedLatchedTimerEvents = true;
             Assert.Equal(c.Ticks + 65536 * 8UL, new Sh7095.CpuBus(c).NextEventCycle);

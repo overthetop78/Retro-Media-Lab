@@ -4,7 +4,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    private bool _useCoalescedLatchedTimerEvents;
+    private bool _useCoalescedLatchedTimerEvents = true;
 
     /// <summary>Skip FRT wakeups that cannot change a latched flag. Select on the owner outside Execute.</summary>
     public bool UseCoalescedLatchedTimerEvents
@@ -35,6 +35,17 @@ public sealed partial class Sh7095
     private void AdvanceFreeRunningTimerSteps(int steps)
     {
         int counter = (_io[0x12] << 8) | _io[0x13];
+        byte flags = _io[0x11];
+        if ((flags & 0x0f) == 0x0e)
+        {
+            byte outputs = _io[0x17];
+            if (_timerOutputA == ((outputs & 2) != 0) && _timerOutputB == ((outputs & 1) != 0))
+            {
+                counter += steps;
+                _io[0x12] = (byte)(counter >> 8); _io[0x13] = (byte)counter;
+                return;
+            }
+        }
         int Distance(int target) { int distance = (target - counter) & 65535; return distance == 0 ? 65536 : distance; }
         int a = Distance(_ocra), b = Distance(_ocrb), overflow = 65536 - counter;
         if (steps < a && steps < b && steps < overflow)
@@ -62,20 +73,33 @@ public sealed partial class Sh7095
     {
         if (TimerModuleStopped) return next;
         int select = _io[C.FrtControlRegister] & 3;
-        if (select != 3)
+        if (select == 3) return next;
+        int shift = 3 + (select << 1);
+        int counter = _io[0x12] << 8 | _io[0x13];
+        int a = (_ocra - counter) & 65535, b = (_ocrb - counter) & 65535;
+        if (a == 0) a = 65536;
+        if (b == 0) b = 65536;
+        int overflow = 65536 - counter;
+        if (_useCoalescedLatchedTimerEvents)
         {
-            int shift = 3 + (select << 1);
-            int counter = _io[0x12] << 8 | _io[0x13];
-            int a = (_ocra - counter) & 65535, b = (_ocrb - counter) & 65535;
-            int steps = Math.Min(65536 - counter, Math.Min(a == 0 ? 65536 : a, b == 0 ? 65536 : b));
-            // No flag transition or interrupt update can result while all three
-            // periodic flags remain latched. Register reads/writes and state
-            // capture materialize the counter. Keep one full-period checkpoint
-            // so deferred elapsed-clock arithmetic stays bounded.
-            if (_useCoalescedLatchedTimerEvents && (_io[0x11] & 0x0e) == 0x0e
-                && _timerOutputA == ((_io[0x17] & 2) != 0) && _timerOutputB == ((_io[0x17] & 1) != 0)) steps = 65536;
-            next = Math.Min(next, Ticks + (ulong)((steps << shift) - _frtRemainder));
+            byte flags = _io[0x11], outputs = _io[0x17];
+            bool clearOnA = (flags & 1) != 0 && _ocra != 0;
+            bool needA = (flags & 8) == 0 || _timerOutputA != ((outputs & 2) != 0);
+            bool needB = (flags & 4) == 0 || _timerOutputB != ((outputs & 1) != 0);
+            bool needOverflow = (flags & 2) == 0;
+            if (clearOnA)
+            {
+                if (!needA && !needB && !needOverflow)
+                    return Math.Min(next, Ticks + (ulong)((65536 << shift) - _frtRemainder));
+            }
+            else
+            {
+                if (!needA) a = 65536;
+                if (!needB) b = 65536;
+                if (!needOverflow) overflow = 65536;
+            }
         }
-        return next;
+        int steps = Math.Min(overflow, Math.Min(a, b));
+        return Math.Min(next, Ticks + (ulong)((steps << shift) - _frtRemainder));
     }
 }

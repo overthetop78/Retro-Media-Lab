@@ -21,9 +21,20 @@ public sealed partial class Sh7095
         return Math.Min(next, Ticks);
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private void AdvanceDma()
     {
         if (_inDma) return;
+        if (_dmaTransaction.Phase == Sh7095DmaPhase.Idle && !DmaReady())
+        {
+            _dmaBurstOwned = false;
+            return;
+        }
+        AdvanceDmaCore();
+    }
+
+    private void AdvanceDmaCore()
+    {
         uint generationAtEntry = _signalGeneration;
         _inDma = true;
         try

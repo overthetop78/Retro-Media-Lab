@@ -18,13 +18,12 @@ public sealed partial class Sh7095
         }
         ulong next = ulong.MaxValue;
         next = NextFreeRunningTimerEvent(next);
-        next = NextWatchdogEvent(next);
-        next = NextRefreshEvent(next);
-        next = NextSerialEvent(next);
-        next = NextDivisionEvent(next);
-        next = NextPhysicalBusEvent(next);
+        if ((_io[0x80] & 0x20) != 0 || _watchdogReleaseAt != 0) next = NextWatchdogEvent(next);
+        if ((_io[0x1f3] & 0x38) != 0) next = NextRefreshEvent(next);
+        if ((_serialReady | _serialRxSample | _serialNextClock) != 0) next = NextSerialEvent(next);
+        if (_divisionCompletesAt != 0) next = Math.Min(next, _divisionCompletesAt);
+        if (_physicalBus is not null) next = NextPhysicalBusEvent(next);
         _nextNonDmaEvent = next;
-        next = NextDmaEvent(next);
-        _nextPeripheralEvent = next;
+        _nextPeripheralEvent = NextDmaEvent(next);
     }
 }
