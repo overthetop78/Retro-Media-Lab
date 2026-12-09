@@ -371,3 +371,13 @@ Mesure isolée Debug, source1MHz/contrôleur2MHz, un million de périodes par fe
 Les performances de carte complète et la réception effective des échéances restent à réaliser avant de retenir le raccordement Atom. Les références constructeur et les limites explicitement acceptées plus haut restent inchangées ; les comparaisons ne sont pas une nouvelle caractérisation du silicium.
 
 Qualification complémentaire du raccordement : la première mesure de carte montre encore2–5% de surcoût avec flux, malgré la boucle canonique dans AdvanceTo. Le lecteur annonce maintenant `CanGroupClocks`/`ClockGroupingChanged` aux mutations effectives du moteur, du contenu de piste et de la porte d'écriture ; les autres sorties restent inchangées. La source peut donc conserver Tick et suspendre son écoute des échéances pendant le trajet dense, puis recevoir le retour aux intervalles utiles, sans sonder le lecteur à chaque période. Le Tick publie aussi l'échéance finale si un écouteur a été rétabli pendant son traitement. Ce contrat n'altère aucune fréquence ni activité ;24 contrôles lecteur Debug passent en4s, dont le nouveau contrôle des changements de qualification (`20261111-drive-qualification-contract-debug.trx`). La qualification est vérifiée et committée avant sa réception par la carte ; les mesures de la carte finale restent dans la validation Atom.
+
+## Réorganisation du 9 décembre 2026
+
+Le contrôleur conserve ses types, interfaces, namespaces, comportements et contrat de sauvegarde. Les fichiers suivent désormais `Intel8271.<Fonction>.<SousFonction>.cs` : constantes par fonction ; services Bus, Clock, Commands, Control, Dma, Drives, Formatting, Interrupts, Registers, Scan, Seeking, Serial/Read, Serial/Write, State et Timing ; fonctions CRC et encodage FM sous Functions.
+
+Répartition de 17 fichiers en 63, sans fichier vide ni extraction de nouvelles méthodes. Contrôle de 360 membres inchangés hors présentation ; IL des 132 méthodes hors constructeur identique. Les initialisations de champs indépendants du constructeur suivent l'ordre des nouveaux partials, sans allocation supplémentaire.
+
+Validation ciblée Debug **et** Release : 168 tests de puce et 153 tests de raccordement réussis dans chaque build ; Acorn compile sans erreur ni avertissement. Mesures intrinsèques A/B/B/A, états et signaux identiques ; aucun gain d'optimisation revendiqué ni régression reproductible mise en évidence. Le premier écart de l'écriture Debug (+5,42 %) ne se reproduit pas dans la vérification ciblée (+0,08 %).
+
+[Plan, mesures avant/après, limites et résultats conservés](../../architecture/intel8271-reorganisation.md). Aucun comportement matériel corrigé ni optimisé dans ce lot.
