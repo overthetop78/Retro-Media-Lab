@@ -14,33 +14,79 @@ internal sealed partial class Upd765ReadChannel
         var word = (ushort)_history;
         if (_doubleDensity)
         {
-            var wordBoundary = !_aligned || (_cells & C.LowBit) != 0;
-            var zeroPrefix = (_history >> C.EncodedCellsPerByte) == C.MfmZeroWord;
-            if ((wordBoundary || zeroPrefix) && word == C.MfmA1Word)
+            if (word == C.MfmA1Word)
             {
-                Synchronize(C.SyncA1, Upd765ReadWordKind.SyncA1);
-                return;
+                bool wordBoundary =
+                    !_aligned || (_cells & C.LowBit) != 0;
+
+                bool zeroPrefix =
+                    (_history >> C.EncodedCellsPerByte)
+                    == C.MfmZeroWord;
+
+                if (wordBoundary || zeroPrefix)
+                {
+                    Synchronize(
+                        C.SyncA1,
+                        Upd765ReadWordKind.SyncA1);
+
+                    return;
+                }
             }
-            var nextC2 = _c2Run != 0 && _cells == C.EncodedCellsPerByte - 1;
-            if (wordBoundary && (zeroPrefix || nextC2) && word == C.MfmC2Word)
+            else if (word == C.MfmC2Word)
             {
-                Synchronize(C.SyncC2, Upd765ReadWordKind.SyncC2);
-                return;
+                bool wordBoundary =
+                    !_aligned || (_cells & C.LowBit) != 0;
+
+                if (wordBoundary)
+                {
+                    bool zeroPrefix =
+                        (_history >> C.EncodedCellsPerByte)
+                        == C.MfmZeroWord;
+
+                    bool nextC2 =
+                        _c2Run != 0 &&
+                        _cells == C.EncodedCellsPerByte - 1;
+
+                    if (zeroPrefix || nextC2)
+                    {
+                        Synchronize(
+                            C.SyncC2,
+                            Upd765ReadWordKind.SyncC2);
+
+                        return;
+                    }
+                }
             }
         }
         else
         {
             var clocks = word & C.ClockLaneMask;
-            var data = DecodeData(word);
-            if (clocks == C.FmAddressClockLane && IsAddressMark(data))
+
+            if (clocks == C.FmAddressClockLane)
             {
-                Synchronize(data, Upd765ReadWordKind.AddressMark);
-                return;
+                byte data = DecodeData(word);
+
+                if (IsAddressMark(data))
+                {
+                    Synchronize(
+                        data,
+                        Upd765ReadWordKind.AddressMark);
+
+                    return;
+                }
             }
-            if (clocks == C.FmIndexClockLane && data == C.IndexAddressMark)
+            else if (clocks == C.FmIndexClockLane)
             {
-                Synchronize(data, Upd765ReadWordKind.IndexMark);
-                return;
+                byte data = DecodeData(word);
+
+                if (data == C.IndexAddressMark)
+                {
+                    Synchronize(
+                        data,
+                        Upd765ReadWordKind.IndexMark);
+
+                    return;
+                }
             }
         }
 

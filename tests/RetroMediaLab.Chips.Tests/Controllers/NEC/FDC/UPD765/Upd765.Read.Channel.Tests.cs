@@ -6,6 +6,23 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 public sealed class ReadChannelTests
 {
     [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void ResetFromByteReceivedDoesNotRelatchTheCancelledInputWindow(bool mfm)
+    {
+        var input = new Input(mfm); bool reset = false;
+        input.Pins.ByteReceived += (_, _, _) => { reset = true; input.Pins.Reset(); };
+        try
+        {
+            input.Word(mfm ? (ushort)0x4489 : (ushort)0xf57e);
+            Assert.True(reset);
+            foreach(string field in new[]{"_windowKnown","_window","_readData","_pulse","_aligned"})
+                Assert.False((bool)typeof(Upd765ReadChannel).GetField(field,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(input.Pins)!);
+            Assert.Equal(0u,(uint)typeof(Upd765ReadChannel).GetField("_history",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(input.Pins)!);
+        }
+        finally { input.Pins.Reset(); }
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]

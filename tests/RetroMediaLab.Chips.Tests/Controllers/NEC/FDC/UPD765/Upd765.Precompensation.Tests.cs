@@ -5,6 +5,25 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class PrecompensationTests
 {
+    [Fact]
+    public void PreviewCallbackResetCannotResumeTheOldWord()
+    {
+        var w = new Upd765WriteChannel{DoubleDensity=true};bool reset=false;
+        w.WordRequested += ()=>w.TryQueue(0x11);
+        w.PreviewNextWord = ()=>
+        {
+            reset=true;w.Reset();w.TryQueue(0x55);w.SetGate(true);return((byte)0x11,Upd765WriteWordKind.Data);
+        };
+        try
+        {
+            w.SetGate(true);
+            for(int i=0;i<32&&!reset;i++){w.SetClock(true);if(reset)break;w.Advance(1);w.SetClock(false);w.Advance(7);}
+            Assert.True(reset);Assert.True(w.Gate);Assert.False(w.WriteData);Assert.False(w.WriteEnable);
+            Assert.Equal(long.MaxValue,w.NextEventClocks);Assert.Equal(0xffff,w.Crc);
+        }
+        finally { w.PreviewNextWord=null;w.Reset(); }
+    }
+
     [Theory]
     [InlineData(false)] [InlineData(true)]
     public void AllBytesAndCrossBytePatternsPreserveDataCrcAndWordRequestBoundaries(bool mfm)

@@ -10,10 +10,11 @@ internal sealed partial class Upd765WriteChannel
 
     internal void Reset()
     {
-        SetGate(false);
+        unchecked { _generation++; }
         _clock = false;
         _previousData = false;
         CrcEnabled = true;
         ResetCrc();
+        SetGate(false);
     }
 }

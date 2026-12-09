@@ -30,6 +30,7 @@ internal sealed partial class Upd765WriteChannel
         var target = _halfClocks + (ulong)halfClocks;
         while (_outputPending || _fallPending)
         {
+            uint generation = _generation;
             var next = _outputPending ? _outputAt : _fallAt;
             if (_fallPending) next = Math.Min(next, _fallAt);
             if (next > target) break;
@@ -38,16 +39,20 @@ internal sealed partial class Upd765WriteChannel
             {
                 _outputPending = false;
                 SetWriteEnable(true);
+                if (generation != _generation) return;
                 if (_gate) SetWriteData(_outputBit);
+                if (generation != _generation) return;
             }
             if (_fallPending && _fallAt == next)
             {
                 _fallPending = false;
                 SetWriteData(false);
+                if (generation != _generation) return;
                 if (_wordComplete && _gate)
                 {
                     _wordComplete = false;
                     WordCompleted?.Invoke();
+                    if (generation != _generation) return;
                 }
             }
         }

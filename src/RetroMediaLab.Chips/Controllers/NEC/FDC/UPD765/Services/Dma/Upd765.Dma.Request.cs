@@ -10,24 +10,25 @@ public sealed partial class Upd765 : IUpd765
 
     private void SetRequest(bool request)
     {
+        var callback = DataRequestChanged;
+        if (callback == null)
+        {
+            _request = request;
+            if (request) _dmaSuppressed = _dmaAcknowledged;
+            UpdateInterrupt();
+            return;
+        }
+
         bool previous = Drq;
         _request = request;
-        if (request)
-            _dmaSuppressed = _dmaAcknowledged;
-
+        if (request) _dmaSuppressed = _dmaAcknowledged;
         bool current = Drq;
         if (previous != current)
         {
-            var callback = DataRequestChanged;
-            if (callback != null)
-            {
-                uint generation = _generation;
-                callback(current);
-                if (generation != _generation)
-                    return;
-            }
+            uint generation = _generation;
+            callback(current);
+            if (generation != _generation) return;
         }
-
         UpdateInterrupt();
     }
 

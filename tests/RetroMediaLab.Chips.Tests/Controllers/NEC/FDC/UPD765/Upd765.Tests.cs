@@ -9,6 +9,86 @@ public sealed class Upd765Tests
     private static byte[] Payload(int length = 128) => Enumerable.Range(0, length).Select(value => (byte)value).ToArray();
 
     [Theory]
+    [InlineData(false,false,false)] [InlineData(false,false,true)]
+    [InlineData(false,true,false)] [InlineData(false,true,true)]
+    [InlineData(true,false,false)] [InlineData(true,false,true)]
+    [InlineData(true,true,false)] [InlineData(true,true,true)]
+    public void RepeatedContextRestoresBetweenPhysicalEdgesPreserveTheEntireTransfer(bool mfm,bool pio,bool writing)
+    {
+        var expected=Run(false);var actual=Run(true);
+        Assert.Equal(expected,actual);
+        string Run(bool roundtrip)
+        {
+            var rig=new PinFixture(mfm,pio){TerminalAfter=128};var data=Payload();rig.Sector(1,data);
+            if(writing)foreach(byte value in data)rig.HostInput.Enqueue(value);
+            var trace=new List<string>();var words=new List<ushort>();var output=0;var bits=0;bool window=false;int cell=0,snapshots=0;
+            rig.Chip.WriteDataChanged=(time,high)=>trace.Add($"D:{time}:{high}");
+            rig.Chip.WriteEnableChanged=(time,high)=>trace.Add($"E:{time}:{high}");
+            rig.Chip.PrecompensationChanged=(time,value)=>trace.Add($"P:{time}:{value}");
+            rig.Chip.InterruptChanged=high=>trace.Add($"I:{rig.HostTransfers}:{high}");
+            rig.Chip.DataRequestChanged=high=>trace.Add($"R:{rig.HostTransfers}:{high}");
+            try
+            {
+                rig.Command(writing?(byte)5:(byte)6);rig.ReadyForTrack();
+                var track=(List<ushort>)typeof(PinFixture).GetField("_track",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(rig)!;
+                foreach(ushort word in track)for(int bit=15;bit>=0;bit--)Cell((word&(1<<bit))!=0);
+                for(int more=0;rig.Chip.Active&&more<50000;more++)Cell(false);
+                Assert.False(rig.Chip.Active);Assert.Equal(128,rig.HostTransfers);
+                if(!writing)Assert.Equal(data,rig.Received);
+                var result=rig.Result();Assert.Equal(0,result[1]);
+                if(roundtrip)Assert.True(snapshots>20);
+                return string.Join(";",trace)+"|"+Convert.ToHexString(rig.Received.ToArray())+"|"+string.Join(",",words)+"|"+Convert.ToHexString(result)+"|"+Convert.ToHexString(rig.Chip.SaveContext());
+            }
+            finally {rig.Chip.Reset();}
+
+            void Save(int stage)
+            {
+                if(!roundtrip||(cell*11+stage)%127!=0)return;
+                int events=trace.Count;var context=rig.Chip.SaveContext();Assert.True(rig.Chip.CanLoadContext(context));
+                rig.Chip.LoadContext(context);Assert.Equal(context,rig.Chip.SaveContext());Assert.Equal(events,trace.Count);snapshots++;
+            }
+            void Cell(bool pulse)
+            {
+                rig.Chip.SetWriteClock(true);Save(0);rig.Chip.Advance(1);Save(1);
+                if(rig.Chip.WriteEnable){output=(output<<1)|(rig.Chip.WriteData?1:0);if(++bits==16){words.Add((ushort)output);bits=output=0;}}
+                rig.Chip.Advance(1);rig.Chip.SetWriteClock(false);Save(2);rig.Chip.Advance(1);
+                rig.Chip.SetReadSignals(window,pulse);Save(3);rig.Chip.SetReadSignals(window,false);
+                window=!window;rig.Chip.SetReadSignals(window,false);Save(4);rig.Service();rig.Chip.Advance((mfm?8:16)-3);cell++;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(Upd765Model.Upd765A)] [InlineData(Upd765Model.Upd765B)] [InlineData(Upd765Model.Upd72065B)]
+    public void ContextPreservesStandbyResetAndInvalidCommandResults(Upd765Model model)
+    {
+        var chip=new Upd765(_=>0x38,(_,_)=>{},model:model);
+        try
+        {
+            Send(chip,0xff);Roundtrip();Assert.Equal(0x80,Result(chip,1)[0]);
+            chip.SetReset(true);Roundtrip();Assert.Equal(0,chip.ReadMainStatus());chip.SetReset(false);
+            if(model==Upd765Model.Upd72065B){chip.WriteAuxiliaryCommand((byte)Upd765AuxiliaryCommand.SetStandby);chip.Advance(7);Roundtrip();chip.Advance(25);Assert.Equal(Upd765PowerState.Standby,chip.PowerState);Roundtrip();chip.WriteAuxiliaryCommand((byte)Upd765AuxiliaryCommand.ResetStandby);chip.Advance(3);Roundtrip();}
+        }
+        finally {chip.Reset();}
+        void Roundtrip(){var state=chip.SaveContext();Assert.True(chip.CanLoadContext(state));chip.LoadContext(state);Assert.Equal(state,chip.SaveContext());}
+    }
+
+    [Fact]
+    public void MarkCrcKeepsTheOriginalThreeA1RecurrenceForEveryMark()
+    {
+        var chip=new Upd765(_=>0x38,(_,_)=>{});var field=typeof(Upd765).GetField("_mfmOutput",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+        var mark=typeof(Upd765).GetMethod("MarkCrc",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Func<Upd765,byte,ushort>>();
+        try
+        {
+            foreach(bool mfm in new[]{false,true})for(int value=0;value<256;value++)
+            {
+                field.SetValue(chip,mfm);ushort crc=0xffff;if(mfm)for(int i=0;i<3;i++)crc=PinFixture.Crc(crc,0xa1);Assert.Equal(PinFixture.Crc(crc,(byte)value),mark(chip,(byte)value));
+            }
+        }
+        finally {chip.Reset();}
+    }
+
+    [Theory]
     [InlineData(false, false)] [InlineData(false, true)]
     [InlineData(true, false)] [InlineData(true, true)]
     public void ReadUsesExternalFmOrMfmAndDmaOrPio(bool mfm, bool pio)

@@ -3,6 +3,32 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class Upd765DriveTests
 {
+    [Fact]
+    public void ContextPreservesSeekDeadlinesAndQueuedInterruptsWithoutCallingDriveWires()
+    {
+        var expected=Run(false);var actual=Run(true);Assert.Equal(expected,actual);
+        static string Run(bool restore)
+        {
+            var positions=new int[4];int pinReads=0;var chip=new Upd765(unit=>{pinReads++;return 0x38;},(unit,direction)=>positions[unit]+=direction);
+            var drives=(Upd765DriveControl)typeof(Upd765).GetField("_drives",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(chip)!;
+            var edges=new List<string>();chip.DriveSignalsChanged=()=>edges.Add($"{drives.ControllerClocks}:{chip.Unit}:{chip.Step}:{chip.Direction}");
+            try
+            {
+                drives.Specify(0xf1,2);drives.Seek(0,2);drives.Seek(1,3);
+                for(int i=0;i<2000&&(positions[0]<2||positions[1]<3||drives.SignalsBusy);i++)
+                {
+                    if(restore){int count=edges.Count,reads=pinReads;var state=chip.SaveContext();chip.LoadContext(state);Assert.Equal(state,chip.SaveContext());Assert.Equal(count,edges.Count);Assert.Equal(reads,pinReads);}
+                    chip.Advance((int)Math.Min(10000,chip.NextEventTicks));
+                }
+                Assert.Equal(2,positions[0]);Assert.Equal(3,positions[1]);
+                if(restore){var state=chip.SaveContext();chip.LoadContext(state);Assert.Equal(state,chip.SaveContext());}
+                var causes=new List<string>();while(drives.TrySenseInterrupt(out byte status,out byte cylinder))causes.Add($"{status}:{cylinder}");Assert.True(causes.Count>=2);Assert.Equal(0,drives.BusyMask);
+                return string.Join(";",edges)+"|"+string.Join(";",causes)+"|"+string.Join(",",positions)+"|"+Convert.ToHexString(chip.SaveContext());
+            }
+            finally {chip.Reset();}
+        }
+    }
+
     [Theory]
     [InlineData(8000000, 0xb3, 0x0a, 5, 48, 10)]
     [InlineData(4000000, 0xb3, 0x0a, 10, 96, 20)]

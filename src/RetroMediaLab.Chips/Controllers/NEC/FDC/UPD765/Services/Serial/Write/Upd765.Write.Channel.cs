@@ -7,6 +7,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 /// précompensé. Les demandes de présélection PS et leur décalage externe sont distincts.</summary>
 internal sealed partial class Upd765WriteChannel
 {
+    private uint _generation;
     private bool _doubleDensity;
     private bool _clock;
     private bool _gate;
@@ -40,8 +41,8 @@ internal sealed partial class Upd765WriteChannel
         set
         {
             if (_doubleDensity == value) return;
-            Reset();
             _doubleDensity = value;
+            Reset();
         }
     }
 

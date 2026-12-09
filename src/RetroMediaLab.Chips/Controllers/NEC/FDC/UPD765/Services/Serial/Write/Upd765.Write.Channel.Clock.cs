@@ -14,6 +14,7 @@ internal sealed partial class Upd765WriteChannel
         if (_clock == high) return;
         _clock = high;
         if (!_gate) return;
+        uint generation = _generation;
         if (!high)
         {
             _fallPending = true;
@@ -22,7 +23,11 @@ internal sealed partial class Upd765WriteChannel
         }
         if (_cells == 0)
         {
-            if (!_queued) WordRequested?.Invoke();
+            if (!_queued)
+            {
+                WordRequested?.Invoke();
+                if (generation != _generation) return;
+            }
             if (!_gate || !_queued) return;
             LoadWord();
         }
@@ -33,9 +38,10 @@ internal sealed partial class Upd765WriteChannel
         _wordComplete = _cells == 0;
         _pulseDistance = Math.Min(_pulseDistance + 1, C.PrecompensationLookaheadCells + 1);
         var preshift = SelectPrecompensation(data);
+        if (generation != _generation) return;
         if (data) { _havePulse = true; _pulseDistance = 0; }
         SetPrecompensation(preshift);
-        if (!_gate) return;
+        if (generation != _generation || !_gate) return;
         // Délai numérique nominal de 1/2 CLK : 62,5 ns à 8 MHz, dans
         // l'intervalle NEC tCD/tCWE 20..100 ns (valeurs doublées à 4 MHz).
         _outputBit = data;

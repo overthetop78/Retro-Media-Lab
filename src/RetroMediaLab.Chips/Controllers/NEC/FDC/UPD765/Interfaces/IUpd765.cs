@@ -61,6 +61,9 @@ public interface IUpd765
     void SetBus(bool selected, bool read, bool write, bool dataRegister,
         bool dmaAcknowledge = false, byte value = C.OpenBus);
     void SetReset(bool asserted);
+    byte[] SaveContext();
+    bool CanLoadContext(ReadOnlySpan<byte> context);
+    void LoadContext(ReadOnlySpan<byte> context);
     void Reset();
     byte ReadMainStatus();
     byte ReadFifo();

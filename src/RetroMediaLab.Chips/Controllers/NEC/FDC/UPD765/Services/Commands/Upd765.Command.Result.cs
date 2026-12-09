@@ -18,6 +18,5 @@ public sealed partial class Upd765 : IUpd765
         _delay = 0;
         _resultInterrupt = interrupt;
         SetRequest(false);
-        UpdateInterrupt();
     }
 }

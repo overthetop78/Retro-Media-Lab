@@ -32,10 +32,7 @@ public sealed partial class Upd765
 
     private ushort MarkCrc(byte mark)
     {
-        var crc = C.CrcInitial;
-        if (Mfm)
-            for (var sync = 0; sync < C.MfmSyncWords; sync++) crc = Upd765Crc.Add(crc, C.SyncA1);
-        return Upd765Crc.Add(crc, mark);
+        return Upd765Crc.Add(Mfm ? C.MfmSyncCrc : C.CrcInitial, mark);
     }
 
     private void ReceiveSerialByte(byte value, Upd765ReadWordKind kind, bool validClocks)
@@ -87,8 +84,9 @@ public sealed partial class Upd765
             case Upd765SerialPhase.Crc:
                 if (_request)
                 {
+                    var generation = _generation;
                     Overrun(finalByte: true);
-                    if (!Active) return;
+                    if (generation != _generation || !Active) return;
                 }
                 _readCrc = Upd765Crc.Add(_readCrc, value);
                 _fieldClocksValid &= validClocks;

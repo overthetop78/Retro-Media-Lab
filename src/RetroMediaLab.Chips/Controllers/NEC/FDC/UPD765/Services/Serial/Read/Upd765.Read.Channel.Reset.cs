@@ -10,6 +10,7 @@ internal sealed partial class Upd765ReadChannel
 
     internal void Reset()
     {
+        unchecked { _resetGeneration++; }
         _windowKnown = _window = _readData = _pulse = _aligned = _previousData = false;
         _cells = _a1Run = _c2Run = 0;
         _history = 0;

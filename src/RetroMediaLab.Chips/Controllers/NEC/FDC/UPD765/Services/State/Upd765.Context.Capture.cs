@@ -1,0 +1,95 @@
+using System.IO;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
+using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants.Upd765Constants;
+
+namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+
+public sealed partial class Upd765
+{
+    internal void WriteContext(BinaryWriter writer)
+    {
+        writer.Write(_busDataRegister);
+        writer.Write(_busDma);
+        writer.Write((int)_busReadAccess);
+        writer.Write(_busReading);
+        writer.Write(_busReadOffset);
+        writer.Write(_busReadValue);
+        writer.Write(_busWriteValue);
+        writer.Write(_busWriting);
+        writer.Write(_clock);
+        writer.Write(_closeAfterWord);
+        writer.Write((int)_command);
+        writer.Write(_controlMark);
+        writer.Write(_crcOffset);
+        writer.Write(_cylinder);
+        writer.Write(_dataError);
+        writer.Write(_dataLatch);
+        writer.Write(_delay);
+        writer.Write(_dmaAcknowledged);
+        writer.Write(_dmaSuppressed);
+        writer.Write(_drivePreparationWaiting);
+        writer.Write(_expected);
+        writer.Write(_faultReset);
+        writer.Write(_fieldClocksValid);
+        foreach (var item in _formatId) writer.Write(item);
+        writer.Write(_head);
+        writer.Write(_hostData);
+        writer.Write(_hostDataReady);
+        writer.Write(_hostLength);
+        writer.Write(_hostOffset);
+        foreach (var item in _id) writer.Write(item);
+        writer.Write(_idOffset);
+        writer.Write(_indexCount);
+        writer.Write(_indexPin);
+        writer.Write(_indexSkipClocks);
+        writer.Write(_irq);
+        writer.Write(_length);
+        foreach (var item in _loaded) writer.Write(item);
+        writer.Write(_logicalHead);
+        writer.Write(_mfmOutput);
+        writer.Write((int)_model);
+        writer.Write(_offset);
+        writer.Write(_parameterCount);
+        foreach (var item in _parameters) writer.Write(item);
+        writer.Write((int)_phase);
+        writer.Write(_powerDelay);
+        writer.Write((int)_powerState);
+        writer.Write((int)_rate);
+        foreach (var item in _readBytes) writer.Write(item);
+        writer.Write(_readCrc);
+        writer.Write(_record);
+        writer.Write(_registerTicks);
+        writer.Write(_request);
+        writer.Write(_resetAsserted);
+        writer.Write(_resultCount);
+        writer.Write(_resultInterrupt);
+        writer.Write(_resultOffset);
+        foreach (var item in _results) writer.Write(item);
+        writer.Write(_sawId);
+        writer.Write(_scanEqual);
+        writer.Write(_scanSatisfied);
+        writer.Write((int)_serialPhase);
+        writer.Write(_size);
+        writer.Write(_skipField);
+        writer.Write(_stickyDrq);
+        writer.Write(_syncGapCells);
+        writer.Write(_tcPin);
+        writer.Write(_terminalCount);
+        writer.Write(_trackFields);
+        writer.Write(_trackStatus1);
+        writer.Write(_trackStatus2);
+        writer.Write(_unit);
+        foreach (var item in _unload) writer.Write(item);
+        writer.Write(_writeClockPin);
+        writer.Write(_writeCount);
+        writer.Write(_writeCrc);
+        writer.Write(_writeGapCells);
+        writer.Write((int)_writePhase);
+        foreach (var item in _writtenBytes) writer.Write(item);
+        writer.Write(_writtenDataWord);
+        writer.Write(_wrongCylinder);
+        _reader.WriteContext(writer);
+        _writer.WriteContext(writer);
+        _drives.WriteContext(writer);
+    }
+}

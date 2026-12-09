@@ -6,6 +6,60 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class WriteChannelTests
 {
+    [Fact]
+    public void ResetAndRestartFromWordRequestedLeavesTheNewWordUnconsumed()
+    {
+        var w = new Upd765WriteChannel(); bool restarted = false;
+        w.WordRequested += () =>
+        {
+            if(restarted)return;
+            restarted = true; w.Reset(); Assert.True(w.TryQueue(0xa5)); w.SetGate(true);
+        };
+        try
+        {
+            w.SetGate(true); w.SetClock(true);
+            Assert.True(restarted); Assert.True(w.Gate); Assert.Equal(long.MaxValue,w.NextEventClocks);
+            w.AdvanceHalfClocks(1); Assert.False(w.WriteEnable);
+            w.SetClock(true); w.AdvanceHalfClocks(1); Assert.True(w.WriteEnable); Assert.True(w.WriteData);
+        }
+        finally { w.Reset(); }
+    }
+
+    [Fact]
+    public void ResetAndRestartDuringOutputDoesNotPublishOldDataOrAdvanceTheNewClock()
+    {
+        var w = new Upd765WriteChannel(); bool restarted = false; ulong resetTime = 0;
+        w.WriteEnableChanged += (_,high) =>
+        {
+            if(!high || restarted)return;
+            restarted=true; resetTime=w.HalfClocks; w.Reset(); w.TryQueue(0x55); w.SetGate(true);
+        };
+        try
+        {
+            w.TryQueue(0xff);w.SetGate(true);w.SetClock(true);w.AdvanceHalfClocks(16);
+            Assert.True(restarted);Assert.True(w.Gate);Assert.False(w.WriteEnable);Assert.False(w.WriteData);
+            Assert.Equal(resetTime,w.HalfClocks);Assert.Equal(long.MaxValue,w.NextEventClocks);
+        }
+        finally { w.Reset(); }
+    }
+
+    [Fact]
+    public void ResetPublishesFinalRegistersAndDoesNotEraseACommandStartedByItsNotification()
+    {
+        var w = new Upd765WriteChannel{DoubleDensity=true};w.CrcEnabled=false;w.ResetCrc(0x1234);
+        typeof(Upd765WriteChannel).GetProperty("Precompensation",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic)!.SetValue(w,Upd765Precompensation.Early);
+        bool restarted=false;
+        w.PrecompensationChanged += (_,_) =>
+        {
+            if(restarted)return;
+            restarted=true;Assert.False(w.Gate);Assert.False(w.WriteEnable);Assert.False(w.WriteData);
+            Assert.True(w.CrcEnabled);Assert.Equal(0xffff,w.Crc);
+            w.TryQueue(0xa5);w.SetGate(true);w.ResetCrc(0x5678);
+        };
+        try { w.Reset();Assert.True(restarted);Assert.True(w.Gate);Assert.Equal(0x5678,w.Crc); }
+        finally { w.Reset(); }
+    }
+
     private delegate ushort EncodeWordDelegate(Upd765WriteChannel writer, byte value, Upd765WriteWordKind kind, ref bool previous);
 
     [Fact]

@@ -12,12 +12,22 @@ internal sealed partial class Upd765ReadChannel
     {
         if (_windowKnown && window != _window)
         {
+            uint generation = _resetGeneration;
+
             ShiftCell(_pulse);
+
+            if (generation != _resetGeneration)
+                return;
+
             _pulse = false;
         }
+
         _windowKnown = true;
         _window = window;
-        if (readData && !_readData) _pulse = true;
+
+        if (readData && !_readData)
+            _pulse = true;
+
         _readData = readData;
     }
 }

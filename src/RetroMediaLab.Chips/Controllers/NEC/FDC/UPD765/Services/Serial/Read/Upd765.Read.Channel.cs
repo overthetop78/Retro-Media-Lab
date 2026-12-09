@@ -7,6 +7,7 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
 /// ni récupération d'horloge hôte n'est inventée ici. NEC accepte les deux polarités de WINDOW.</summary>
 internal sealed partial class Upd765ReadChannel
 {
+    private uint _resetGeneration;
     private bool _doubleDensity;
     private bool _windowKnown;
     private bool _window;

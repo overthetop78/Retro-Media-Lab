@@ -7,6 +7,71 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class BusTests
 {
+    private delegate void ResultCall(Upd765 chip, ReadOnlySpan<byte> result, bool interrupt);
+
+    [Fact]
+    public void ResultDoesNotBypassTheSetRequestGenerationGuard()
+    {
+        var chip=Device();Set(chip,"_request",true);bool reset=false;int late=0;
+        chip.DataRequestChanged=_=>{if(reset)return;reset=true;chip.SetReset(true);chip.SetReset(false);Set(chip,"_resultInterrupt",true);};
+        chip.InterruptChanged=_=>{if(reset)late++;};
+        try
+        {
+            var call=typeof(Upd765).GetMethod("Result",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<ResultCall>();
+            call(chip,new byte[]{0x80},true);Assert.True(reset);Assert.Equal(0,late);Assert.False(chip.Irq);Assert.True(Get<bool>(chip,"_resultInterrupt"));
+        }
+        finally {chip.DataRequestChanged=null;chip.InterruptChanged=null;chip.Reset();}
+    }
+
+    [Fact]
+    public void ContextPreservesAHeldReadStrobeAndAcknowledgesOnlyItsRelease()
+    {
+        var chip=Device();Specify(chip,true);Set(chip,"_phase",Upd765Phase.Reading);Set(chip,"_request",true);Set(chip,"_dataLatch",(byte)0xa5);
+        try
+        {
+            chip.SetBus(true,true,false,true);Assert.Equal((byte?)0xa5,chip.BusData);var saved=chip.SaveContext();
+            chip.SetBus(true,false,false,true);Assert.Equal(1,Get<int>(chip,"_hostOffset"));
+            chip.LoadContext(saved);Assert.Equal((byte?)0xa5,chip.BusData);Assert.Equal(0,Get<int>(chip,"_hostOffset"));
+            chip.SetBus(true,false,false,true);Assert.Equal(1,Get<int>(chip,"_hostOffset"));Assert.Equal(1,chip.ReadBytes(0));
+        }
+        finally {chip.Reset();}
+    }
+
+    [Fact]
+    public void InvalidContextNeverMutatesTheControllerOrNotifiesItsOwner()
+    {
+        var chip=Device();Send(chip,0xff);var saved=chip.SaveContext();int callbacks=0;chip.InterruptChanged=_=>callbacks++;chip.DataRequestChanged=_=>callbacks++;chip.DriveSignalsChanged=()=>callbacks++;
+        try
+        {
+            for(int length=0;length<saved.Length;length++)
+            {
+                Assert.False(chip.CanLoadContext(saved.AsSpan(0,length)));
+                Assert.ThrowsAny<System.IO.IOException>(()=>chip.LoadContext(saved.AsSpan(0,length)));
+                Assert.Equal(saved,chip.SaveContext());
+            }
+            var corrupted=(byte[])saved.Clone();corrupted[0]^=0xff;Assert.False(chip.CanLoadContext(corrupted));
+            Assert.Throws<System.IO.InvalidDataException>(()=>chip.LoadContext(corrupted));
+            Assert.False(chip.CanLoadContext(saved.Concat(new byte[]{0}).ToArray()));
+            var incompatible=new Upd765(_=>0x38,(_,_)=>{},clockFrequency:2_000_000);
+            try{Assert.False(incompatible.CanLoadContext(saved));}finally{incompatible.Reset();}
+            Assert.Equal(0,callbacks);Assert.Equal(saved,chip.SaveContext());
+        }
+        finally {chip.InterruptChanged=null;chip.DataRequestChanged=null;chip.DriveSignalsChanged=null;chip.Reset();}
+    }
+
+    [Fact]
+    public void LoadingDuringAnOutputCallbackCancelsTheOldChannelContinuation()
+    {
+        var chip=Device();var saved=chip.SaveContext();var w=Get<Upd765WriteChannel>(chip,"_writer");bool restored=false;
+        chip.WriteEnableChanged=(_,high)=>{if(!high||restored)return;restored=true;chip.LoadContext(saved);};
+        try
+        {
+            w.TryQueue(0xff);w.SetGate(true);w.SetClock(true);chip.Advance(16);
+            Assert.True(restored);Assert.Equal(saved,chip.SaveContext());Assert.False(chip.WriteData);Assert.False(chip.WriteEnable);
+        }
+        finally {chip.WriteEnableChanged=null;chip.Reset();}
+    }
+
     [Theory]
     [InlineData(false)] [InlineData(true)]
     public void SetRequestResetCallbackCannotPublishAnInterruptFromTheNextGeneration(bool request)

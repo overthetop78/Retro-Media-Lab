@@ -4,6 +4,8 @@ namespace RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants;
 
 public static partial class Upd765Constants
 {
+    public const ushort MfmSyncCrc = 0xcdb4;
+
     public const byte MissingDataMark = 0x01;
     public const byte MissingAddressMark = 0x01;
     public const byte WriteProtected = 0x02;
