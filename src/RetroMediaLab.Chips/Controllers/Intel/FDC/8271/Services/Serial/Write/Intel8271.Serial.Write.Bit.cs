@@ -13,34 +13,76 @@ public sealed partial class Intel8271
 
     private void TickSerialWrite()
     {
+        uint generation = _sequencerGeneration;
+
         _writeFraction += _chipClockRatio;
-        while (_writeFraction >= _ownerClockRatio && _serialPhase == SerialPhase.Writing)
+
+        while (_writeFraction >= _ownerClockRatio &&
+               _serialPhase == SerialPhase.Writing)
         {
             _writeFraction -= _ownerClockRatio;
-            if (_writePulseAge >= 0) _writePulseAge++;
+
+            if (_writePulseAge >= 0)
+                _writePulseAge++;
+
             SetWriteData(false);
+
+            if (generation != _sequencerGeneration ||
+                _serialPhase != SerialPhase.Writing)
+                return;
+
             if (_writeStopping)
             {
-                if (_writePulseAge >= _writeGateDelayCycles) FinishSerialWrite();
+                if (_writePulseAge >= _writeGateDelayCycles)
+                {
+                    FinishSerialWrite();
+
+                    if (generation != _sequencerGeneration)
+                        return;
+                }
+
                 continue;
             }
-            if (_writeHalfDelay > 0 && --_writeHalfDelay > 0) continue;
+
+            if (_writeHalfDelay > 0 &&
+                --_writeHalfDelay > 0)
+                continue;
+
             if (_writeHalfBit == C.FmBitsPerWord)
             {
-                if (!LoadSerialWriteWord()) return;
+                if (!LoadSerialWriteWord() ||
+                    generation != _sequencerGeneration ||
+                    _serialPhase != SerialPhase.Writing)
+                    return;
+
                 _writeHalfBit = 0;
             }
-            var bit = (_writeWord & (1 << (C.FmBitsPerWord - 1 - _writeHalfBit))) != 0;
+
+            bool bit = (_writeWord &
+                (1 << (C.FmBitsPerWord - 1 - _writeHalfBit))) != 0;
+
             SetWriteData(bit);
-            if (_serialPhase != SerialPhase.Writing) return;
+
+            if (generation != _sequencerGeneration ||
+                _serialPhase != SerialPhase.Writing)
+                return;
+
             if (bit)
             {
                 _writePulseAge = 0;
-                if (_writeFinishRequested) _writeStopping = true;
+
+                if (_writeFinishRequested)
+                    _writeStopping = true;
             }
+
             _writeHalfBit++;
             _writeHalfDelay = C.ChipCyclesPerHalfBit;
-            if (_writeHalfBit == C.FmBitsPerWord && _writePhase == WritePhase.FinishSector) _writeStopping = true;
+
+            if (_writeHalfBit == C.FmBitsPerWord &&
+                _writePhase == WritePhase.FinishSector)
+            {
+                _writeStopping = true;
+            }
         }
     }
 }

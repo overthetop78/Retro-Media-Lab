@@ -399,3 +399,9 @@ Quatrième lot : sens des transferts et DACK qualifiés, IRQ non-DMA préservée
 Les cinq lots sont appliqués : qualification CPU/DACK, normalisation des fractions par PGCD avec unités historiques de sauvegarde conservées, corrections des rotations et du reset bus incluses. 213 tests de puce et 153 intégrés réussis par build ; compilation Acorn Debug/Release sans erreur (158 avertissements de dépendances).
 
 Complément SystemFloppyBoard : 55/63 réussis par build ; huit assertions utilisant des données au repos ou DACK non qualifié restent en échec. Aucun résultat attendu modifié pour les faire réussir. Les transferts sectoriels complets passent. La couverture exhaustive des sept machines reste à réaliser ; seule la BBC A 16 Kio a été mesurée en machine complète dans ce lot. Voir le plan pour les mesures, limites et journaux conservés. L'audit matériel intégral n'est pas déclaré terminé.
+
+### Rectification apres revue de 6b163ed
+
+Les huit echecs SystemFloppyBoard provenaient du registre au repos et de CS+DACK : corrections dans le controleur, sans modifier le cablage Acorn ni ces tests. Generation interne du sequenceur ajoutee pour interrompre les anciens traitements apres callbacks RESET/commande/restauration.
+
+Debug et Release : **218/218 tests de puce**, **216/216 integres**, dont **63/63 SystemFloppyBoard**. Aucun gain de performances revendique. [Revue complete et resultats](../../architecture/intel8271-suivi-6b163ed.md).

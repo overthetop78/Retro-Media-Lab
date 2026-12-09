@@ -11,6 +11,8 @@ public sealed partial class Intel8271
     private void Complete(
         byte result, bool interrupt = true)
     {
+        unchecked { _sequencerGeneration++; }
+
         BeginTransition();
 
         try

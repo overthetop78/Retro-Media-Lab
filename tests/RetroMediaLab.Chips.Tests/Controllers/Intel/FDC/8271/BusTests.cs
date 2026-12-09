@@ -37,8 +37,8 @@ public sealed class BusTests
     {
         var chip = new Intel8271();
         chip.SetBus(selected, read, write, dack, 0);
-        // An unqualified DACK has priority over CS and must leave the data bus undriven.
-        Assert.Equal(selected && !dack && read && !write ? (byte?)0 : null, chip.BusData);
+        // CS+DACK selects the CPU data register; DACK alone requires a DMA request.
+        Assert.Equal(selected && read && !write ? (byte?)0 : null, chip.BusData);
         Assert.Equal(0, chip.Read(0)); // A held WR has not yet committed its data.
         chip.SetBus(false, false, false, false, 0);
         Assert.Null(chip.BusData);

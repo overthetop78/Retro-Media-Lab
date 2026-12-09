@@ -4,6 +4,7 @@ namespace RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
 
 public sealed partial class Intel8271
 {
+    private uint _sequencerGeneration;
     private Phase _phase;
 
     private void SetPhase(Phase value)

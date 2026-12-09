@@ -5,6 +5,70 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Intel.FDC.Chip8271;
 
 public sealed class DriveSignalNotificationsTests
 {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void WriteEdgeCallbackCannotResumeTheOldSequencer(bool rising, bool restoreWriting)
+    {
+        var chip = new Intel8271();
+        var writing = chip.CaptureState() with
+        {
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Writing,
+            WriteData = !rising, WriteWord = 0x8000, WriteHalfBit = 0,
+            WriteHalfDelay = 0, WritePulseAge = 0
+        };
+        chip.RestoreState(writing);
+        bool called = false;
+        int expectedHalfBit = -1;
+        Action<bool> onWrite = high =>
+        {
+            if (called || high != rising) return;
+            called = true;
+            chip.SetReset(true);
+            if (restoreWriting) chip.RestoreState(writing);
+            expectedHalfBit = chip.CaptureState().WriteHalfBit;
+        };
+        try
+        {
+            chip.WriteDataChanged += onWrite;
+            typeof(Intel8271).GetMethod("TickSerialWrite", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(chip, null);
+            Assert.True(called);
+            Assert.Equal(expectedHalfBit, chip.CaptureState().WriteHalfBit);
+            Assert.Equal(restoreWriting, chip.CaptureState().SerialPhase == writing.SerialPhase);
+        }
+        finally { chip.WriteDataChanged -= onWrite; chip.SetReset(true); }
+    }
+
+    [Fact]
+    public void SerialRequestRejectsTheOldGenerationAfterNmiRestoresAnActiveSequencer()
+    {
+        var chip = new Intel8271();
+        var active = chip.CaptureState() with
+        {
+            SerialPhase = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Enums.Intel8271SerialPhase.Writing,
+            Mode = C.NonDmaMode
+        };
+        chip.RestoreState(active);
+        bool called = false;
+        chip.NmiChanged = high =>
+        {
+            if (!high || called) return;
+            called = true;
+            chip.SetReset(true);
+            chip.RestoreState(active);
+        };
+        try
+        {
+            var accepted = (bool)typeof(Intel8271).GetMethod("SerialRequest", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(chip, new object[] { (byte)0x5a })!;
+            Assert.True(called);
+            Assert.False(accepted);
+            Assert.False(chip.CaptureState().AwaitingData);
+        }
+        finally { chip.NmiChanged = null; chip.SetReset(true); }
+    }
+
     [Fact]
     public void CompletionCallbackSeesFinalStateAndCanStartTheNextSeek()
     {

@@ -32,6 +32,8 @@ public sealed partial class Intel8271
 
     private void ResetCore(bool asserted)
     {
+        unchecked { _sequencerGeneration++; }
+
         BeginTransition();
 
         try

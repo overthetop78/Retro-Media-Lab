@@ -31,6 +31,7 @@ public sealed partial class Intel8271
             || state.SerialHeader?.Length != _serialHeader.Length
             ) throw new ArgumentException(nameof(state));
         ValidateStateValues(state);
+        unchecked { _sequencerGeneration++; }
         BusData = state.BusData;
         _buffer = (byte[])state.Buffer.Clone();
         state.Special.CopyTo(_special, 0);

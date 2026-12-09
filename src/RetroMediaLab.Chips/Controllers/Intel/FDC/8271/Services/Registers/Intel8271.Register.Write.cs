@@ -45,25 +45,26 @@ public sealed partial class Intel8271
 
             case 4:
             {
+                if (!_awaitingData)
+                {
+                    _data = value;
+                    break;
+                }
+
+                // Ne pas détruire un octet de lecture
+                // attendant son acquittement.
                 if (!CanWriteTransfer)
                     break;
 
+                byte diskValue = _data;
+                _data = value;
+
                 if (_phase == Phase.Scan)
-                {
-                    byte diskValue = _data;
-
-                    _data = value;
-
                     CompareScanByte(diskValue, value);
-                }
                 else
-                {
-                    _data = value;
                     CaptureSerialWrite(value);
-                }
 
                 AcknowledgeData();
-
                 break;
             }
         }

@@ -11,7 +11,16 @@ public sealed partial class Intel8271
     {
         if (dmaAcknowledge)
         {
-            if (!_resetAsserted && Drq && CanWriteTransfer)
+            if (_resetAsserted)
+                return;
+
+            if (selected)
+            {
+                Write(4, value);
+                return;
+            }
+
+            if (Drq && CanWriteTransfer)
                 Write(4, value);
 
             return;

@@ -10,9 +10,7 @@ public sealed partial class Intel8271
     private bool CanReadTransfer =>
         _awaitingData &&
         _serialPhase != SerialPhase.Writing &&
-        _phase != Phase.Scan &&
-        _phase != Phase.ScanTail &&
-        Reading;
+        _phase is Phase.Read or Phase.Id or Phase.Verify;
 
     private bool CanWriteTransfer =>
         _awaitingData &&
@@ -35,6 +33,8 @@ public sealed partial class Intel8271
             return false;
         }
 
+        uint generation = _sequencerGeneration;
+
         _data = value;
         _awaitingData = true;
         _dataRequest = true;
@@ -46,6 +46,7 @@ public sealed partial class Intel8271
                 ? C.Interrupt | C.NonDma
                 : 0)));
 
-        return _serialPhase != SerialPhase.Inactive;
+        return generation == _sequencerGeneration &&
+               _serialPhase != SerialPhase.Inactive;
     }
 }

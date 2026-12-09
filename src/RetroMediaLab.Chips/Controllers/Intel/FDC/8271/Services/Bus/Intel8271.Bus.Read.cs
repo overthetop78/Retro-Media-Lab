@@ -11,7 +11,15 @@ public sealed partial class Intel8271
     {
         if (dmaAcknowledge)
         {
-            if (_resetAsserted || !Drq || !CanReadTransfer)
+            if (_resetAsserted)
+                return null;
+
+            // CS + DACK : accès CPU au registre de données.
+            if (selected)
+                return Read(4);
+
+            // DACK seul : acquittement DMA.
+            if (!Drq || !CanReadTransfer)
                 return null;
 
             return Read(4);
