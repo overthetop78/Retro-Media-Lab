@@ -7,6 +7,105 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 
 public sealed partial class Sh7095Tests
 {
+    private static void DeferFrtCompareAtItsMaterializationBoundary(Sh7095 chip, Action replace)
+    {
+        chip.Write8(0xfffffe16, 0); chip.Write8(0xfffffe17, 0xe2);
+        chip.Write16(0xfffffe14, 1); chip.Write16(0xfffffe12, 0);
+        chip.TimerOutputAChanged = high => { if (high) { chip.TimerOutputAChanged = null; replace(); } };
+        // The valid boundary inside AdvanceCyclesCore, before SynchronizePeripherals.
+        typeof(Sh7095).GetProperty(nameof(Sh7095.Ticks))!.SetValue(chip, 8UL);
+    }
+
+    [Theory]
+    [InlineData(false, 0)] [InlineData(true, 0)] [InlineData(false, 1)] [InlineData(true, 1)]
+    [InlineData(false, 2)] [InlineData(true, 2)] [InlineData(false, 3)] [InlineData(true, 3)]
+    [InlineData(false, 4)] [InlineData(true, 4)] [InlineData(false, 5)] [InlineData(true, 5)]
+    [InlineData(false, 6)] [InlineData(true, 6)] [InlineData(false, 7)] [InlineData(true, 7)]
+    public void InternalWritesStopWhenTheirSynchronizationReplacesTheContext(bool restore, int kind)
+    {
+        var chip = new Sh7095(new Bus());
+        var io = (byte[])typeof(Sh7095).GetField("_io", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(chip)!;
+        byte[] resetIo = (byte[])io.Clone();
+        try
+        {
+            chip.Write8(0xfffffe01, 0x27); chip.Write16(0xfffffe80, 0x5a07);
+            chip.Write32(0xffffff80, 0x1234); chip.Write32(0xffffffe8, 0xa55a00cd);
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            byte[] expected = restore ? (byte[])io.Clone() : resetIo;
+            bool replaced = false;
+            DeferFrtCompareAtItsMaterializationBoundary(chip, () => { replaced = true; if (restore) chip.LoadContext(saved); else chip.Reset(); });
+            switch (kind)
+            {
+                case 0: chip.Write8(0xfffffe01, 0x34); break;
+                case 1: chip.Write16(0xfffffe80, 0x5a22); break;
+                case 2: chip.Write16(0xfffffe82, 0x5a60); break;
+                case 3: chip.Write32(0xffffff80, 0xaabbccdd); break;
+                case 4: chip.Write32(0xffffffb0, 1); break;
+                case 5: chip.Write32(0xffffffe8, 0xa55a1234); break;
+                case 6: chip.Write16(0xfffffe01, 0x3412); break;
+                case 7: chip.Write32(0xfffffe00, 0x12345678); break;
+            }
+            Assert.True(replaced); Assert.Equal(expected, io);
+        }
+        finally { chip.TimerOutputAChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, 2)] [InlineData(true, 2)] [InlineData(false, 4)] [InlineData(true, 4)]
+    public void SplitWritesStopAfterARegisterCallbackReplacesTheContext(bool restore, int size)
+    {
+        var chip = new Sh7095(new Bus());
+        var io = (byte[])typeof(Sh7095).GetField("_io", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(chip)!;
+        byte[] resetIo = (byte[])io.Clone();
+        try
+        {
+            chip.Write8(0xfffffe03, 0xa5);
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            byte[] expected = restore ? (byte[])io.Clone() : resetIo;
+            chip.Write8(0xfffffe01, 0); chip.Write8(0xfffffe02, 0x20);
+            chip.Read8(0xfffffe04); chip.Write8(0xfffffe03, 0); chip.Write8(0xfffffe04, 0);
+            Assert.False(chip.SerialTransmitOutput);
+            bool replaced = false;
+            chip.SerialTransmitChanged = high => { if (high) { chip.SerialTransmitChanged = null; replaced = true; if (restore) chip.LoadContext(saved); else chip.Reset(); } };
+            if (size == 2) chip.Write16(0xfffffe02, 0x0034); else chip.Write32(0xfffffe02, 0x00340000);
+            Assert.True(replaced); Assert.Equal(expected, io);
+        }
+        finally { chip.SerialTransmitChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
+    [InlineData(false, 0, false)] [InlineData(true, 0, false)] [InlineData(false, 1, false)] [InlineData(true, 1, false)] [InlineData(false, 2, false)] [InlineData(true, 2, false)]
+    [InlineData(false, 0, true)] [InlineData(true, 0, true)] [InlineData(false, 1, true)] [InlineData(true, 1, true)] [InlineData(false, 2, true)] [InlineData(true, 2, true)]
+    public void TimerInputsStopAfterCpuOrPeripheralSynchronizationReplacesTheContext(bool restore, int input, bool duringPeripherals)
+    {
+        var host = new WatchdogExecutionBus(); var chip = new Sh7095(host);
+        var binding = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var io = (byte[])typeof(Sh7095).GetField("_io", binding)!.GetValue(chip)!;
+        byte[] resetIo = (byte[])io.Clone();
+        try
+        {
+            chip.Write8(0xfffffe16, 0x83);
+            byte[] saved = new byte[Sh7095.ContextSize]; chip.SaveContext(saved);
+            byte[] expected = restore ? (byte[])io.Clone() : resetIo;
+            bool replaced = false;
+            void Replace() { replaced = true; host.ClockAction = null; if (restore) chip.LoadContext(saved); else chip.Reset(); }
+            if (duringPeripherals) DeferFrtCompareAtItsMaterializationBoundary(chip, Replace);
+            else
+            {
+                var core = chip.Cpu.GetType().BaseType!;
+                core.GetField("_deferClockUpdates", binding)!.SetValue(chip.Cpu, true);
+                core.GetField("_busDeadline", binding)!.SetValue(chip.Cpu, new Sh7095.CpuBus(chip).NextEventCycle);
+                core.GetMethod("step", binding)!.Invoke(chip.Cpu, new object[] { 1 });
+                host.ClockAction = Replace;
+            }
+            if (input == 0) chip.SetTimerClockInput(true); else if (input == 1) chip.SetTimerCaptureInput(true); else chip.CaptureTimerInput();
+            Assert.True(replaced); Assert.Equal(expected, io);
+            Assert.False((bool)typeof(Sh7095).GetField("_timerClockInput", binding)!.GetValue(chip)!);
+            Assert.False((bool)typeof(Sh7095).GetField("_timerCaptureInput", binding)!.GetValue(chip)!);
+        }
+        finally { host.ClockAction = null; chip.TimerOutputAChanged = null; chip.Cpu.ClearCodeCache(); }
+    }
+
     [Theory]
     [InlineData(false, 1)] [InlineData(false, 2)] [InlineData(false, 4)]
     [InlineData(true, 1)] [InlineData(true, 2)] [InlineData(true, 4)]

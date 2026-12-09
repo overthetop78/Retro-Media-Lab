@@ -7,8 +7,15 @@ public sealed partial class Sh7095
 {
     public void Write8(uint address, byte value)
     {
-        if (address >= C.InternalRegisterStart && IsUbcRegister(address)) return;
-        if (address >= C.InternalRegisterStart) { SynchronizePeripherals(); WriteInternalByte((int)(address & 511), value); SchedulePeripheralEvent(); return; }
+        if (address >= C.InternalRegisterStart)
+        {
+            if (IsUbcRegister(address)) return;
+            if (!SynchronizeBeforeRegisterWrite()) return;
+            uint generation = _signalGeneration;
+            WriteInternalByte((int)(address & 511), value);
+            if (generation == _signalGeneration) SchedulePeripheralEvent();
+            return;
+        }
         uint area = DecodeCompatibleRegion(address);
         if (area == 6)
         {
@@ -61,13 +68,18 @@ public sealed partial class Sh7095
         if (a >= 0xffffffe0) return;
         if (a == 0xfffffe82)
         {
-            SynchronizePeripherals(); WriteWatchdogReset(v); SchedulePeripheralEvent(); return;
+            if (!SynchronizeBeforeRegisterWrite()) return;
+            uint writeGeneration = _signalGeneration;
+            WriteWatchdogReset(v);
+            if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();
+            return;
         }
         if (a == 0xfffffe80)
         {
-            SynchronizePeripherals();
+            if (!SynchronizeBeforeRegisterWrite()) return;
+            uint writeGeneration = _signalGeneration;
             WriteWatchdog(v);
-            UpdateInterrupt(); SchedulePeripheralEvent();
+            if (writeGeneration == _signalGeneration) { UpdateInterrupt(); SchedulePeripheralEvent(); }
             return;
         }
         if (DecodeCompatibleRegion(a) < 2 && a < 0xfffffe00)
@@ -79,18 +91,35 @@ public sealed partial class Sh7095
             if (_physicalBus is not null && IsPhysicalAddress(a)) WritePhysicalBus(a, 2, v); else _external.Write16(p, v); return;
         }
         if ((a >> 29) == 6 && (a & 1) == 0) { WriteDataArray16(a, v); return; }
-        Write8(a, (byte)(v >> 8)); Write8(a + 1, (byte)v);
+        uint generation = _signalGeneration;
+        Write8(a, (byte)(v >> 8));
+        if (generation != _signalGeneration) return;
+        Write8(a + 1, (byte)v);
     }
     public void Write32(uint a, uint v)
     {
-        if (a >= 0xffffff80 && IsDmaChannelRegister(a)) { SynchronizePeripherals(); WriteDmaChannelRegister(a, v); SchedulePeripheralEvent(); return; }
+        if (a >= 0xffffff80 && IsDmaChannelRegister(a))
+        {
+            if (!SynchronizeBeforeRegisterWrite()) return;
+            uint writeGeneration = _signalGeneration;
+            WriteDmaChannelRegister(a, v);
+            if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();
+            return;
+        }
         if (a is 0xffffffa0 or 0xffffffa8)
         {
             int offset = (int)(a & 511); uint next = v & 0x7f;
             if (Io32(offset) != next) { SetIo32(offset, next); UpdateInterrupt(); }
             return;
         }
-        if (a == 0xffffffb0) { SynchronizePeripherals(); WriteDmaOperation(v); SchedulePeripheralEvent(); return; }
+        if (a == 0xffffffb0)
+        {
+            if (!SynchronizeBeforeRegisterWrite()) return;
+            uint writeGeneration = _signalGeneration;
+            WriteDmaOperation(v);
+            if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();
+            return;
+        }
         // Preserve the existing big-endian longword storage; exception/control semantics are a separate UBC stage.
         if (a >= C.InternalRegisterStart)
         {
@@ -101,7 +130,11 @@ public sealed partial class Sh7095
         if (a is 0xfffffe80 or 0xfffffe82) return;
         if (IsBscRegister(a))
         {
-            SynchronizePeripherals(); WriteBscRegister(a, v); SchedulePeripheralEvent(); return;
+            if (!SynchronizeBeforeRegisterWrite()) return;
+            uint writeGeneration = _signalGeneration;
+            WriteBscRegister(a, v);
+            if (writeGeneration == _signalGeneration) SchedulePeripheralEvent();
+            return;
         }
         uint region = DecodeCompatibleRegion(a);
         if (region == 6 && (a & 3) == 0) { WriteDataArray32(a, v); return; }
@@ -114,6 +147,9 @@ public sealed partial class Sh7095
             else for (int i = 0; i < 4; i++) UpdateCached(p + (uint)i, (byte)(v >> ((3 - i) * 8)));
             if (_physicalBus is not null && IsPhysicalAddress(a)) WritePhysicalBus(a, 4, v); else _external.Write32(p, v); return;
         }
-        Write16(a, (ushort)(v >> 16)); Write16(a + 2, (ushort)v);
+        uint generation = _signalGeneration;
+        Write16(a, (ushort)(v >> 16));
+        if (generation != _signalGeneration) return;
+        Write16(a + 2, (ushort)v);
     }
 }

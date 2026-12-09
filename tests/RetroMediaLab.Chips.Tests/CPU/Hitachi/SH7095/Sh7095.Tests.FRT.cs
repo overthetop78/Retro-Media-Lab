@@ -8,6 +8,50 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 public sealed partial class Sh7095Tests
 {
     [Theory]
+    [InlineData(0, 7, 11, 9, 65536)]
+    [InlineData(6, 7, 5, 11, 6)]
+    [InlineData(65534, 7, 11, 13, 2)]
+    [InlineData(0, 0, 11, 9, 11)]
+    [InlineData(7, 7, 0, 9, 65529)]
+    public void ClearOnCompareSchedulesOnlyReachableObservableEvents(int counter, int compareA, int compareB, byte flags, int steps)
+    {
+        var plain = new Sh7095(new Bus()) { UseCoalescedLatchedTimerEvents = false };
+        var grouped = new Sh7095(new Bus());
+        try
+        {
+            foreach (var chip in new[] { plain, grouped })
+            {
+                chip.Write8(0xfffffe17, 0xe0); chip.Write16(0xfffffe14, (ushort)compareA);
+                chip.Write8(0xfffffe17, 0xf0); chip.Write16(0xfffffe14, (ushort)compareB);
+                chip.Write8(0xfffffe17, 0xe0); chip.AdvanceCycles(65536 * 8);
+                Assert.Equal(0x0e, chip.Read8(0xfffffe11) & 0x0e);
+                chip.Write8(0xfffffe11, flags); chip.Write16(0xfffffe12, (ushort)counter);
+            }
+            Assert.Equal(grouped.Ticks + (ulong)(steps * 8), new Sh7095.CpuBus(grouped).NextEventCycle);
+            byte[] expected = new byte[Sh7095.ContextSize], actual = new byte[Sh7095.ContextSize];
+            foreach (int clocks in new[] { steps * 8 - 1, 1, 13, 524289 })
+            {
+                plain.AdvanceCycles(clocks); grouped.AdvanceCycles(clocks);
+                plain.SaveContext(expected); grouped.SaveContext(actual); Assert.Equal(expected, actual);
+            }
+        }
+        finally { try { grouped.Cpu.ClearCodeCache(); } finally { plain.Cpu.ClearCodeCache(); } }
+    }
+
+    [Fact]
+    public void DirectTimerCaptureDoesNotLatchWhileTheTimerModuleIsStopped()
+    {
+        var chip = new Sh7095(new Bus());
+        try
+        {
+            chip.Write16(0xfffffe12, 0x1234); chip.Write8(0xfffffe91, 0x02);
+            chip.CaptureTimerInput();
+            Assert.Equal(0, chip.Read8(0xfffffe11) & 0x80); Assert.Equal(0, chip.Read16(0xfffffe18));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
     [InlineData(0x02, false)] [InlineData(0x04, false)] [InlineData(0x08, false)] [InlineData(0x0e, false)]
     [InlineData(0x02, true)] [InlineData(0x04, true)] [InlineData(0x08, true)] [InlineData(0x0e, true)]
     public void IndependentlyLatchedFrtEventsPreserveOutputEdgesAndContext(byte latched, bool clear)

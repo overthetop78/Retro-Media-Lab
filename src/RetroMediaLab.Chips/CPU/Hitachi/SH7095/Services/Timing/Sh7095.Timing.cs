@@ -27,7 +27,8 @@ public sealed partial class Sh7095
         uint remaining = (uint)cycles, generation = _signalGeneration;
         while (_nextPeripheralEvent <= Ticks + remaining || DackChanged is not null && _dackReleaseAt != 0 && _dackReleaseAt <= Ticks + remaining)
         {
-            bool batched = _physicalBus is null && AdvanceLogicalDmaBatch(ref remaining);
+            bool batched = _physicalBus is null && _nextPeripheralEvent < _nextNonDmaEvent
+                && AdvanceLogicalDmaBatch(ref remaining);
             if (generation != _signalGeneration)
             {
                 if (_watchdogResetGeneration != _signalGeneration) return;

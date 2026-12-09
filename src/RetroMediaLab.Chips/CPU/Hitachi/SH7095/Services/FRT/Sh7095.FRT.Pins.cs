@@ -12,10 +12,13 @@ public sealed partial class Sh7095
     public void SetTimerClockInput(bool level)
     {
         if (level == _timerClockInput) return;
-        Cpu.SynchronizeBusClock(); SynchronizePeripherals();
+        uint generation = _signalGeneration;
+        Cpu.SynchronizeBusClock();
+        if (generation != _signalGeneration) return;
+        SynchronizePeripherals();
+        if (generation != _signalGeneration) return;
         bool rising = !_timerClockInput && level; _timerClockInput = level;
         if (TimerModuleStopped || !rising || (_io[0x16] & 3) != 3) return;
-        uint generation = _signalGeneration;
         AdvanceFreeRunningTimerSteps(1);
         if (generation != _signalGeneration) return;
         UpdateInterrupt(); SchedulePeripheralEvent();
@@ -24,9 +27,13 @@ public sealed partial class Sh7095
     public void SetTimerCaptureInput(bool level)
     {
         if (level == _timerCaptureInput) return;
-        Cpu.SynchronizeBusClock(); SynchronizePeripherals();
+        uint generation = _signalGeneration;
+        Cpu.SynchronizeBusClock();
+        if (generation != _signalGeneration) return;
+        SynchronizePeripherals();
+        if (generation != _signalGeneration) return;
         _timerCaptureInput = level;
-        if (!TimerModuleStopped && level == ((_io[0x16] & 0x80) != 0)) CaptureTimerInput();
+        if (!TimerModuleStopped && level == ((_io[0x16] & 0x80) != 0)) LatchTimerCapture();
     }
 
     private void PublishTimerOutput(bool a, bool level)
