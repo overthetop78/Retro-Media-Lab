@@ -10,8 +10,25 @@ public sealed partial class Upd765 : IUpd765
 
     public byte ReadDma()
     {
-        if (_resetAsserted || PowerClockStopped || _drives.NonDma) return C.OpenBus;
+        if (_resetAsserted ||
+            PowerClockStopped ||
+            _drives.NonDma)
+        {
+            return C.OpenBus;
+        }
+
+        uint generation = _generation;
+
         AcknowledgeDma();
-        return _phase == Upd765Phase.Result ? ReadFifo() : ConsumeRead();
+
+        if (generation != _generation ||
+            _resetAsserted)
+        {
+            return C.OpenBus;
+        }
+
+        return _phase == Upd765Phase.Result
+            ? ReadFifo()
+            : ConsumeRead();
     }
 }

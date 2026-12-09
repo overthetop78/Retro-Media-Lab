@@ -6,6 +6,41 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class OutputSignalsTests
 {
+    [Fact]
+    public void SuspendedUnloadDoesNotSplitTheActiveTransferAndKeepsScalarGroupedTraces()
+    {
+        var grouped = Run(true); var scalar = Run(false);
+        Assert.Equal(scalar.Bytes, grouped.Bytes);
+        Assert.Equal(scalar.Edges, grouped.Edges);
+        Assert.Equal(scalar.Result, grouped.Result);
+
+        static (byte[] Bytes, List<(ulong, bool)> Edges, byte[] Result) Run(bool grouped)
+        {
+            var rig = new PinFixture { TerminalAfter = 128 };
+            var edges = new List<(ulong, bool)>();
+            rig.Chip.WriteDataChanged = (time, high) => edges.Add((time, high));
+            rig.Chip.WriteEnableChanged = (time, high) => edges.Add((time, high));
+            var writer = (Upd765WriteChannel)typeof(Upd765).GetField("_writer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(rig.Chip)!;
+            rig.Chip.InterruptChanged = high => edges.Add((writer.HalfClocks,high));
+            rig.Chip.DataRequestChanged = high => edges.Add((writer.HalfClocks,high));
+            try
+            {
+                rig.Sector(1, Enumerable.Range(0,128).Select(x=>(byte)x).ToArray());
+                rig.Command(6); rig.ReadyForTrack();
+                var unload = (long[])typeof(Upd765).GetField("_unload", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(rig.Chip)!;
+                long expected = rig.Chip.NextEventTicks;
+                unload[0] = 1;
+                Assert.Equal(expected, rig.Chip.NextEventTicks);
+                unload[1] = 2; Assert.Equal(2,rig.Chip.NextEventTicks); unload[1] = 0;
+                if (grouped) rig.Chip.Advance(1000); else for(int i=0;i<1000;i++) rig.Chip.Advance(1);
+                Assert.Equal(1, unload[0]); Assert.True(rig.Chip.HeadLoaded);
+                rig.FeedTrack(); Assert.Equal(128,rig.Received.Count); Assert.NotEmpty(edges);
+                return (rig.Received.ToArray(), edges, rig.Result());
+            }
+            finally { rig.Chip.Reset(); }
+        }
+    }
+
     [Theory]
     [InlineData(false)] [InlineData(true)]
     public void ResetClearsDensitySideUnitAndHeadLoadOutputs(bool mfm)

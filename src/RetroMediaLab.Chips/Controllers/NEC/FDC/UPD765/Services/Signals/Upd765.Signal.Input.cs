@@ -50,17 +50,41 @@ public sealed partial class Upd765
     }
     public void SetWriteClock(bool high)
     {
-        if (_resetAsserted || PowerClockStopped) return;
-        if (high && !_writeClockPin && _syncGapCells > 0) _syncGapCells--;
-        if (high && !_writeClockPin && _writeGapCells > 0)
+        if (_resetAsserted || PowerClockStopped)
+            return;
+
+        bool rising = high && !_writeClockPin;
+
+        _writeClockPin = high;
+
+        if (!rising)
         {
-            _writeGapCells--;
-            _writeClockPin = high;
             _writer.SetClock(high);
-            if (_writeGapCells == 0) _writer.SetGate(true);
             return;
         }
-        _writeClockPin = high;
+
+        if (_syncGapCells > 0)
+            _syncGapCells--;
+
+        if (_writeGapCells <= 0)
+        {
+            _writer.SetClock(high);
+            return;
+        }
+
+        _writeGapCells--;
+
+        uint generation = _generation;
+
         _writer.SetClock(high);
+
+        if (generation != _generation ||
+            _resetAsserted)
+        {
+            return;
+        }
+
+        if (_writeGapCells == 0)
+            _writer.SetGate(true);
     }
 }

@@ -11,13 +11,40 @@ public sealed partial class Upd765 : IUpd765
     {
         get
         {
-            if (PowerClockStopped) return _powerState == Upd765PowerState.Standby ? long.MaxValue : _powerDelay;
-            var next = Math.Min(_delay > 0 ? _delay : long.MaxValue, _drives.NextEventTicks);
-            for (var unit = 0; unit < C.DriveCount; unit++)
-                if (_unload[unit] > 0) next = Math.Min(next, _unload[unit]);
+            if (PowerClockStopped)
+            {
+                return _powerState == Upd765PowerState.Standby
+                    ? long.MaxValue
+                    : _powerDelay;
+            }
+
+            long next = Math.Min(
+                _delay > 0 ? _delay : long.MaxValue,
+                _drives.NextEventTicks);
+
+            bool active = Active;
+
+            for (int unit = 0; unit < C.DriveCount; unit++)
+            {
+                long unload = _unload[unit];
+
+                if (unload > 0 &&
+                    !(active && unit == _unit) &&
+                    unload < next)
+                {
+                    next = unload;
+                }
+            }
+
             next = Math.Min(next, _writer.NextEventClocks);
-            if (_indexSkipClocks > 0) next = Math.Min(next, _indexSkipClocks);
-            return _powerState == Upd765PowerState.EnteringStandby ? Math.Min(next, _powerDelay) : next;
+
+            if (_indexSkipClocks > 0)
+                next = Math.Min(next, _indexSkipClocks);
+
+            if (_powerState == Upd765PowerState.EnteringStandby)
+                next = Math.Min(next, _powerDelay);
+
+            return next;
         }
     }
 }

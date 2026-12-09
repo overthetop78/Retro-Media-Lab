@@ -10,8 +10,23 @@ public sealed partial class Upd765 : IUpd765
 
     public void WriteDma(byte value)
     {
-        if (_resetAsserted || PowerClockStopped || _drives.NonDma) return;
+        if (_resetAsserted ||
+            PowerClockStopped ||
+            _drives.NonDma)
+        {
+            return;
+        }
+
+        uint generation = _generation;
+
         AcknowledgeDma();
+
+        if (generation != _generation ||
+            _resetAsserted)
+        {
+            return;
+        }
+
         ConsumeWrite(value);
     }
 }

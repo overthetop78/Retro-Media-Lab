@@ -6,6 +6,48 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class WriteChannelTests
 {
+    private delegate ushort EncodeWordDelegate(Upd765WriteChannel writer, byte value, Upd765WriteWordKind kind, ref bool previous);
+
+    [Fact]
+    public void EveryWordKindMatchesTheOriginalBitLoopIncludingPreviousData()
+    {
+        var encode = typeof(Upd765WriteChannel).GetMethod("EncodeWord", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<EncodeWordDelegate>();
+        foreach(bool mfm in new[]{false,true})
+        {
+            var writer = new Upd765WriteChannel { DoubleDensity = mfm };
+            try
+            {
+                foreach(var kind in Enum.GetValues<Upd765WriteWordKind>())
+                foreach(bool previous in new[]{false,true})
+                for(int value=0;value<256;value++)
+                {
+                    bool expectedPrevious = previous, actualPrevious = previous;
+                    ushort expected;
+                    if(mfm && kind is Upd765WriteWordKind.SyncA1 or Upd765WriteWordKind.SyncC2)
+                    {
+                        expected = kind==Upd765WriteWordKind.SyncA1 ? (ushort)0x4489 : (ushort)0x5224;
+                        expectedPrevious = (expected & 1)!=0;
+                    }
+                    else
+                    {
+                        int clocks = kind==Upd765WriteWordKind.FmAddress ? 0xc7 : kind==Upd765WriteWordKind.FmIndex ? 0xd7 : 0xff;
+                        expected=0;
+                        for(int bit=7;bit>=0;bit--)
+                        {
+                            bool data=(value & (1<<bit))!=0;
+                            bool clock=mfm ? !expectedPrevious && !data : (clocks & (1<<bit))!=0;
+                            expected=(ushort)((expected<<2)|(clock?2:0)|(data?1:0));
+                            expectedPrevious=data;
+                        }
+                    }
+                    Assert.Equal(expected, encode(writer,(byte)value,kind,ref actualPrevious));
+                    Assert.Equal(expectedPrevious,actualPrevious);
+                }
+            }
+            finally { writer.Reset(); }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

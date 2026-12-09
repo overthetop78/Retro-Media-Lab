@@ -7,36 +7,58 @@ public sealed partial class Upd765
 {
     private byte ConsumeRead()
     {
-        if (_phase != Upd765Phase.Reading || !_request) return C.OpenBus;
-        var value = _dataLatch;
+        if (_phase != Upd765Phase.Reading || !_request)
+            return C.OpenBus;
+
+        byte value = _dataLatch;
+
         _readBytes[_unit]++;
         _hostOffset++;
-        SetRequest(false);
         _terminalCount |= _tcPin;
+
+        SetRequest(false);
+
         return value;
     }
 
     private void ConsumeWrite(byte value)
     {
-        if (_phase != Upd765Phase.Writing || !_request) return;
+        if (_phase != Upd765Phase.Writing || !_request)
+            return;
+
         if (Scanning)
         {
             _readBytes[_unit]++;
-            if (_dataLatch != C.ScanMask && value != C.ScanMask)
+
+            if (_dataLatch != C.ScanMask &&
+                value != C.ScanMask)
             {
                 _scanEqual &= _dataLatch == value;
+
                 _scanSatisfied &= _command switch
                 {
-                    Upd765Command.ScanLowEqual => _dataLatch <= value,
-                    Upd765Command.ScanHighEqual => _dataLatch >= value,
+                    Upd765Command.ScanLowEqual =>
+                        _dataLatch <= value,
+
+                    Upd765Command.ScanHighEqual =>
+                        _dataLatch >= value,
+
                     _ => _dataLatch == value
                 };
             }
         }
-        else { _hostData = value; _hostDataReady = true; }
+        else
+        {
+            _hostData = value;
+            _hostDataReady = true;
+        }
+
         _hostOffset++;
+
+        if (!Formatting)
+            _terminalCount |= _tcPin;
+
         SetRequest(false);
-        if (!Formatting) _terminalCount |= _tcPin;
     }
 
     private void Overrun(bool finalByte = false)

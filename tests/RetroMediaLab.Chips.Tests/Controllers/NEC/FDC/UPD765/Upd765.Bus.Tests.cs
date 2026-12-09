@@ -8,6 +8,91 @@ namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 public sealed class BusTests
 {
     [Theory]
+    [InlineData(false, false)] [InlineData(true, false)]
+    [InlineData(false, true)] [InlineData(true, true)]
+    public void DmaResetCallbackCannotConsumeAByteFromTheNewGeneration(bool writing, bool restart)
+    {
+        var chip = Device();
+        Set(chip, "_phase", writing ? Upd765Phase.Writing : Upd765Phase.Reading);
+        Set(chip, "_request", true); Set(chip, "_dataLatch", (byte)0xa5);
+        bool reset = false;
+        chip.DataRequestChanged = high =>
+        {
+            if (high || reset) return;
+            reset = true; chip.SetReset(true);
+            if (restart)
+            {
+                chip.SetReset(false);
+                Set(chip, "_phase", writing ? Upd765Phase.Writing : Upd765Phase.Reading);
+                Set(chip, "_request", true); Set(chip, "_dataLatch", (byte)0x5a);
+            }
+        };
+        try
+        {
+            if (writing) chip.WriteDma(0x33); else Assert.Equal(0xff, chip.ReadDma());
+            Assert.True(reset); Assert.Equal(0, Get<int>(chip, "_hostOffset"));
+            Assert.Equal(restart, Get<bool>(chip, "_request"));
+            Assert.False(Get<bool>(chip, "_hostDataReady"));
+        }
+        finally { chip.DataRequestChanged = null; chip.Reset(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void TransferNotificationSeesTerminalCountBeforeReset(bool writing)
+    {
+        var chip = Device(); Specify(chip, true);
+        Set(chip, "_phase", writing ? Upd765Phase.Writing : Upd765Phase.Reading);
+        Set(chip, "_request", true); Set(chip, "_dataLatch", (byte)0xa5);
+        chip.SetTerminalCount(true);
+        bool observed = false;
+        chip.InterruptChanged = high =>
+        {
+            if (high || observed) return;
+            observed = true;
+            Assert.True(Get<bool>(chip, "_terminalCount"));
+            Assert.Equal(1, Get<int>(chip, "_hostOffset"));
+            chip.SetReset(true);
+        };
+        Set(chip, "_irq", true);
+        try
+        {
+            if (writing) chip.WriteFifo(0x33); else Assert.Equal(0xa5, chip.ReadFifo());
+            Assert.True(observed); Assert.False(Get<bool>(chip, "_terminalCount"));
+            Assert.Equal(0, Get<int>(chip, "_hostOffset"));
+        }
+        finally { chip.InterruptChanged = null; chip.Reset(); }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void ResetDuringWriteClockCannotReopenTheOldGate(bool restart)
+    {
+        var chip = Device();
+        var writer = Get<Upd765WriteChannel>(chip, "_writer");
+        Set(chip, "_writeGapCells", 1); writer.SetGate(true);
+        bool reset = false;
+        Action callback = () =>
+        {
+            reset = true; chip.SetReset(true);
+            if (restart) { chip.SetReset(false); chip.WriteFifo(0x10); }
+        };
+        writer.WordRequested += callback;
+        try
+        {
+            chip.SetWriteClock(true);
+            Assert.True(reset); Assert.False(writer.Gate); Assert.False(chip.WriteEnable);
+            chip.SetWriteClock(false); Assert.False(writer.Gate);
+        }
+        finally { writer.WordRequested -= callback; chip.Reset(); }
+    }
+
+    private static void Set<T>(object instance, string name, T value) => instance.GetType()
+        .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(instance, value);
+    private static T Get<T>(object instance, string name) => (T)instance.GetType()
+        .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(instance)!;
+
+    [Theory]
     [InlineData(Upd765Model.Upd765A, 0x80)]
     [InlineData(Upd765Model.Upd765B, 0x90)]
     [InlineData(Upd765Model.Upd72065B, 0x90)]
