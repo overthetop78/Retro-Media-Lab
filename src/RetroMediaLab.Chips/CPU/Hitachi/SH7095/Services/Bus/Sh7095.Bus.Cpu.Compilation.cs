@@ -7,38 +7,42 @@ public sealed partial class Sh7095
 {
     public readonly partial struct CpuBus
     {
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public long CodeVersion(uint address)
         {
-            uint region = DecodeCompatibleRegion(address);
-            if ((region) == 6) return owner._codeVersions[address >> 4 & 255];
-            if (region >= 2) return -1;
+            if (address >= 0x40000000u)
+                return (address >> 29) == 6 ? owner._codeVersions[address >> 4 & 255] : -1;
             uint physical = address & C.PhysicalAddressMask;
             long external = owner._external.CodeVersion(physical);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return external;
             if (external < 0) return -1;
-            long mode = (long)(owner._io[0x92] & 0x0f) << 48;
-            if (address < 0x20000000 && (owner._io[0x92] & 1) != 0)
+            byte ccr = owner._io[0x92];
+            long mode = (long)(ccr & 0x0f) << 48;
+            if (address < 0x20000000u && (ccr & 1) != 0)
             {
                 int line = owner.FindLine(physical);
                 return line < 0 ? mode | (1L << 47) | (external & 0xffffffffL)
-                    : mode | (long)line << 32 | owner._codeVersions[line];
+                    : mode | ((long)line << 32) | owner._codeVersions[line];
             }
             return mode | (external & 0xffffffffL);
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public ulong CodeEpoch(uint address)
         {
-            uint region = DecodeCompatibleRegion(address);
-            if ((region) == 6) return owner.CacheCodeEpoch;
-            if (region >= 2) return 0;
-            if (owner._memoryMode == Sh7095MemoryMode.DirectMapped) return ExternalCodeEpoch(address & C.PhysicalAddressMask);
-            if (address < 0x20000000 && (owner._io[0x92] & 1) != 0)
+            if (address >= 0x40000000u)
+                return (address >> 29) == 6 ? owner.CacheCodeEpoch : 0;
+            if (address < 0x20000000u && owner._memoryMode != Sh7095MemoryMode.DirectMapped)
+            {
+                byte ccr = owner._io[0x92];
                 // ID may mix resident cache code and uncached mapped instructions in one block.
-                return (owner._io[0x92] & 2) != 0 ? 0 : owner.CacheCodeEpoch;
+                if ((ccr & 1) != 0) return (ccr & 2) != 0 ? 0 : owner.CacheCodeEpoch;
+            }
             return ExternalCodeEpoch(address & C.PhysicalAddressMask);
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private ulong ExternalCodeEpoch(uint physical)
         {
             ulong epoch = owner._external.CodeEpoch(physical);

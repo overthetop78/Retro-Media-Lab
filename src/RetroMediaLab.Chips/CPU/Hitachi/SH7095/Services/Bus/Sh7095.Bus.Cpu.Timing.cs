@@ -11,7 +11,7 @@ public sealed partial class Sh7095
         public bool TryGetNativeIdleClocks(uint firstAddress, int words, out int clocks)
         {
             clocks = 0;
-            if (owner.UbcEnabled) return false;
+            if (owner._ubcEnabled) return false;
             if (words is < 2 or > 3 || owner._memoryMode != Sh7095MemoryMode.Cached
                 // Instruction-inhibited cached aliases may still get zero
                 // data waits from an existing line. Keep that case in the helper.

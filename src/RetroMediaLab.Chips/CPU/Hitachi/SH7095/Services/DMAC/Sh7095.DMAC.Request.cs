@@ -10,9 +10,14 @@ public sealed partial class Sh7095
 
     public ReadOnlySpan<bool> Dreq => _dreq;
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void SetDreq(int channel, bool asserted)
     {
-        if (_dreq[channel] == asserted) return;
+        if (_dreq[channel] != asserted) ChangeDreq(channel, asserted);
+    }
+
+    private void ChangeDreq(int channel, bool asserted)
+    {
         uint generation = _signalGeneration;
         SynchronizePeripherals();
         if (generation != _signalGeneration || _dreq[channel] == asserted) return;

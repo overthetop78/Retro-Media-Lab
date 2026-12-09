@@ -7,7 +7,7 @@ public sealed partial class Sh7095
     private bool _ubcSequenceMatched, _ubcPending;
     private byte _ubcAfterInstruction;
     private bool _ubcEnabled;
-    private bool UbcEnabled => _ubcEnabled;
+    private bool UbcEnabled { [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] get => _ubcEnabled; }
     private void RefreshUbcEnabled() => _ubcEnabled = (ReadUbc16(C.UbBbrA) & 0xc0) != 0
         || (ReadUbc16(C.UbBrcr) & C.UbcUmd) != 0 && (ReadUbc16(C.UbBbrB) & 0xc0) != 0;
 

@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private int FindLine(uint address)
     {
         int set = (int)(address >> 4 & 63); uint tag = address >> 10;

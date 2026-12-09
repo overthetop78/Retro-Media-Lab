@@ -6,7 +6,7 @@ public sealed partial class Sh7095
 {
     public readonly partial struct CpuBus : ISh2InstructionObserver
     {
-        public bool InstructionObservationEnabled => owner.UbcEnabled;
+        public bool InstructionObservationEnabled { [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] get => owner._ubcEnabled; }
         public void BeforeInstruction(uint pc) => owner.ObserveUbcCycle(pc, 0, 2, false, instruction: true);
         public void AfterInstruction(uint instructionPc, uint nextPc)
         {
