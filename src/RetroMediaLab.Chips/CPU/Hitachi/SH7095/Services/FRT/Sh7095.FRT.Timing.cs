@@ -24,12 +24,12 @@ public sealed partial class Sh7095
     {
         if (TimerModuleStopped) return;
         int select = _io[C.FrtControlRegister] & 3;
-        if (select != 3)
-        {
-            int divisor = select == 0 ? 8 : select == 1 ? 32 : 128;
-            _frtRemainder += cycles; int steps = _frtRemainder / divisor; _frtRemainder %= divisor;
-            if (steps != 0) AdvanceFreeRunningTimerSteps(steps);
-        }
+        if (select == 3) return;
+        int shift = 3 + (select << 1);
+        long elapsed = (long)_frtRemainder + cycles;
+        int steps = (int)(elapsed >> shift);
+        _frtRemainder = (int)(elapsed & ((1 << shift) - 1));
+        if (steps != 0) AdvanceFreeRunningTimerSteps(steps);
     }
 
     private void AdvanceFreeRunningTimerSteps(int steps)
@@ -58,7 +58,7 @@ public sealed partial class Sh7095
         int select = _io[C.FrtControlRegister] & 3;
         if (select != 3)
         {
-            int divisor = select == 0 ? 8 : select == 1 ? 32 : 128;
+            int shift = 3 + (select << 1);
             int counter = _io[0x12] << 8 | _io[0x13];
             int a = (_ocra - counter) & 65535, b = (_ocrb - counter) & 65535;
             int steps = Math.Min(65536 - counter, Math.Min(a == 0 ? 65536 : a, b == 0 ? 65536 : b));
@@ -68,7 +68,7 @@ public sealed partial class Sh7095
             // so deferred elapsed-clock arithmetic stays bounded.
             if (_useCoalescedLatchedTimerEvents && (_io[0x11] & 0x0e) == 0x0e
                 && _timerOutputA == ((_io[0x17] & 2) != 0) && _timerOutputB == ((_io[0x17] & 1) != 0)) steps = 65536;
-            next = Ticks + (ulong)(steps * divisor - _frtRemainder);
+            next = Math.Min(next, Ticks + (ulong)((steps << shift) - _frtRemainder));
         }
         return next;
     }

@@ -2,15 +2,17 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    private void SynchronizeInternalRead(int offset, int size)
+    private bool SynchronizeInternalRead(int offset, int size)
     {
         // Gens sh2_io.asm dispatches register reads directly. Only live timer,
         // serial and DMA state needs materializing in this deadline-based model.
         int end = offset + size - 1;
-        if (offset is >= 0x100 and <= 0x11f) { WaitForDivision(); return; }
+        uint generation = _signalGeneration;
+        if (offset <= 0x11f && end >= 0x100) return WaitForDivision();
         if ((offset <= 5 && end >= 0) || (offset <= 0x19 && end >= 0x10)
             || (offset <= 0x83 && end >= 0x80) || (offset <= 0x19f && end >= 0x180))
             SynchronizePeripherals();
+        return generation == _signalGeneration;
     }
     private byte ReadInternalByte(int offset)
     {

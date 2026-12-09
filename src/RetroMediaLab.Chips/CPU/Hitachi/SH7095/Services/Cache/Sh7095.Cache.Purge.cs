@@ -4,5 +4,16 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    private void Purge(uint address) { _fetchMapVersion++; int set = (int)(address >> 4 & 63); for (int way = 0; way < 4; way++) if (_tags[way * 64 + set] == (address & C.PhysicalAddressMask) >> 10) _valid[way * 64 + set] = 0; }
+    private void Purge(uint address)
+    {
+        int set = (int)((address >> 4) & 63);
+        uint tag = (address & C.PhysicalAddressMask) >> 10;
+        bool changed = false;
+        for (int line = set; line < 256; line += 64)
+        {
+            if (_valid[line] == 0 || _tags[line] != tag) continue;
+            _valid[line] = 0; changed = true;
+        }
+        if (changed) _fetchMapVersion++;
+    }
 }

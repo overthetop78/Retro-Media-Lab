@@ -18,8 +18,13 @@ public sealed partial class Sh7095
     private void StartDmaRead()
     {
         ref var t = ref _dmaTransaction;
+        uint address = InternalDmaSourceAddress;
+        if (IsForbiddenInternalDmaAddress(address))
+        {
+            AbandonDma(); SchedulePeripheralEvent(); return;
+        }
         t.Phase = Sh7095DmaPhase.Reading;
-        _dmaAccess = t.Source >= 0xfffffe00 && IsInternalDmaAddress(InternalDmaSourceAddress) ? Sh7095DmaAccess.Internal
+        _dmaAccess = IsInternalDmaAddress(address) ? Sh7095DmaAccess.Internal
             : _physicalBus is not null ? Sh7095DmaAccess.Physical : Sh7095DmaAccess.Logical;
         if (_dmaAccess != Sh7095DmaAccess.Physical)
         {
@@ -55,6 +60,10 @@ public sealed partial class Sh7095
     private void StartDmaWrite()
     {
         ref var t = ref _dmaTransaction;
+        if (IsForbiddenInternalDmaAddress(t.Destination))
+        {
+            AbandonDma(); SchedulePeripheralEvent(); return;
+        }
         t.Phase = Sh7095DmaPhase.Writing;
         int bytes = t.Size == 16 ? 4 : t.Size;
         _dmaAccess = t.Destination >= 0xfffffe00 && IsInternalDmaAddress(t.Destination) ? Sh7095DmaAccess.Internal

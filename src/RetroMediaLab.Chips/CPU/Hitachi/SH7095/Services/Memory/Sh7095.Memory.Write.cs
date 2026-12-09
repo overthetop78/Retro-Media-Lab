@@ -52,7 +52,7 @@ public sealed partial class Sh7095
                 if (!WaitForDivision()) return;
                 uint aligned = a & ~3u;
                 uint old = Io32((int)(aligned & 511));
-                WriteDivisionRegister(aligned, (a & 2) == 0 ? (uint)v << 16 | (old & 0xffff) : old & 0xffff0000 | v);
+                ApplyDivisionRegister(aligned, (a & 2) == 0 ? (uint)v << 16 | (old & 0xffff) : old & 0xffff0000 | v);
                 return;
             }
             if (a is >= 0xffffff00 and < 0xffffff20) return;

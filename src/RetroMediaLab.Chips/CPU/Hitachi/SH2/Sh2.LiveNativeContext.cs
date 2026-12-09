@@ -65,7 +65,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
 
     private unsafe void ExecuteWithLiveX64Context()
     {
-        _liveReserved0 = AccelerateIdleLoops ? 1u : 0;
+        _liveReserved0 = AccelerateIdleLoops && !ObserveInstructions ? 1u : 0;
         nint previous = _activeLiveState;
         // The CLR pins the whole object containing PC, including every field
         // addressed through the offsets. Its R array has its separate pin.

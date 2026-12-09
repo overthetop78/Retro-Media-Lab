@@ -11,6 +11,7 @@ public sealed partial class Sh7095
         public bool TryGetNativeIdleClocks(uint firstAddress, int words, out int clocks)
         {
             clocks = 0;
+            if (owner.UbcEnabled) return false;
             if (words is < 2 or > 3 || owner._memoryMode != Sh7095MemoryMode.Cached
                 // Instruction-inhibited cached aliases may still get zero
                 // data waits from an existing line. Keep that case in the helper.
@@ -26,7 +27,14 @@ public sealed partial class Sh7095
 
 
 
-        public int CyclesUntilEvent => (int)Math.Min(int.MaxValue, owner._nextPeripheralEvent > owner.Ticks ? owner._nextPeripheralEvent - owner.Ticks : 0);
+        public int CyclesUntilEvent
+        {
+            get
+            {
+                ulong remaining = owner._nextPeripheralEvent > owner.Ticks ? owner._nextPeripheralEvent - owner.Ticks : 0;
+                return Math.Min((int)Math.Min(int.MaxValue, remaining), owner._external.CyclesUntilEvent);
+            }
+        }
 
         public bool DeferClockUpdates => true;
 

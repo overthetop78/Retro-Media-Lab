@@ -12,7 +12,11 @@ public sealed partial class Sh7095
         {
             int offset = (int)(address & 511);
             if (IsUbcRegister(address)) return ReadUnsupportedUbcByte(offset);
-            SynchronizeInternalRead(offset, 1);
+            if (!SynchronizeInternalRead(offset, 1))
+            {
+                if (_cpuTransition != CpuTransition.None) AbortCpuTransition();
+                return 0;
+            }
             return ReadInternalByte(offset);
         }
         uint area = DecodeCompatibleRegion(address);
@@ -44,7 +48,11 @@ public sealed partial class Sh7095
         uint region = DecodeCompatibleRegion(a);
         if (a is >= 0xfffffe00 and <= 0xfffffffe)
         {
-            int offset = (int)(a & 511); SynchronizeInternalRead(offset, 2);
+            int offset = (int)(a & 511); if (!SynchronizeInternalRead(offset, 2))
+            {
+                if (_cpuTransition != CpuTransition.None) AbortCpuTransition();
+                return 0;
+            }
             return (ushort)(ReadInternalByte(offset) << 8 | ReadInternalByte(offset + 1));
         }
         if ((region) == 6) return BinaryPrimitives.ReadUInt16BigEndian(_cache.AsSpan((int)(a & 4094), 2));
@@ -76,7 +84,11 @@ public sealed partial class Sh7095
         if (a is >= 0xfffffe00 and <= 0xfffffffc)
         {
             if (IsDivisionRegister(a)) return ReadDivisionRegister(a);
-            int offset = (int)(a & 511); SynchronizeInternalRead(offset, 4);
+            int offset = (int)(a & 511); if (!SynchronizeInternalRead(offset, 4))
+            {
+                if (_cpuTransition != CpuTransition.None) AbortCpuTransition();
+                return 0;
+            }
             return (uint)(ReadInternalByte(offset) << 24 | ReadInternalByte(offset + 1) << 16 | ReadInternalByte(offset + 2) << 8 | ReadInternalByte(offset + 3));
         }
         if ((region) == 6) return BinaryPrimitives.ReadUInt32BigEndian(_cache.AsSpan((int)(a & 4092), 4));

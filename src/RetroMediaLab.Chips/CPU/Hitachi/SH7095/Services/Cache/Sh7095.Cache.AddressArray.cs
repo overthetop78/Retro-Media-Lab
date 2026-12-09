@@ -12,8 +12,13 @@ public sealed partial class Sh7095
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private void WriteAddressArray(uint address, uint value = 0)
     {
-        int line = ((int)(_io[0x92] >> 6) * 64) + (int)(address >> 4 & 63);
-        _lru[line & 63] = (byte)((value >> 4) & 63);
-        _fetchMapVersion++; _tags[line] = address >> 10 & 0x7ffff; _valid[line] = (byte)((address >> 2) & 1);
+        int set = (int)((address >> 4) & 63);
+        int line = ((_io[0x92] >> 6) << 6) + set;
+        _lru[set] = (byte)((value >> 4) & 63);
+        uint tag = (address >> 10) & 0x7ffff;
+        byte valid = (byte)((address >> 2) & 1);
+        if (_tags[line] == tag && _valid[line] == valid) return;
+        _tags[line] = tag; _valid[line] = valid;
+        _fetchMapVersion++;
     }
 }

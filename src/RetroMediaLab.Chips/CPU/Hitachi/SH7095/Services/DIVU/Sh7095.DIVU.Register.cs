@@ -6,13 +6,22 @@ public sealed partial class Sh7095
 
     private uint ReadDivisionRegister(uint address)
     {
-        WaitForDivision();
+        if (!WaitForDivision())
+        {
+            if (_executingCpu) AbortCpuTransition();
+            return 0;
+        }
         return Io32((int)(address & 511));
     }
 
     private void WriteDivisionRegister(uint address, uint value)
     {
         if (!WaitForDivision()) return;
+        ApplyDivisionRegister(address, value);
+    }
+
+    private void ApplyDivisionRegister(uint address, uint value)
+    {
         int offset = (int)(address & 511);
         if (offset == 0x108) value &= 3;
         if (offset == 0x10c) value &= 0x7f;

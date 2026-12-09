@@ -407,7 +407,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
 
     private void NativeIdleDt(uint register)
     {
-        if (!AccelerateIdleLoops || R[register] <= 1 || _bus.Fetch16(PC - 2) != 0x8bfd) return;
+        if (!AccelerateIdleLoops || ObserveInstructions || R[register] <= 1 || _bus.Fetch16(PC - 2) != 0x8bfd) return;
         int clocks = 3 + _bus.WaitStates(PC - 4, false) + _bus.WaitStates(PC - 2, false);
         uint loops = IdleIterations(R[register] - 1, clocks);
         if (loops == 0) return;
@@ -416,7 +416,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
 
     private void NativeIdleBra(uint displacement)
     {
-        if (!AccelerateIdleLoops || _bus.Fetch16(PC - 2) != 0x0009
+        if (!AccelerateIdleLoops || ObserveInstructions || _bus.Fetch16(PC - 2) != 0x0009
             || displacement == 0xffd && _bus.Fetch16(PC - 6) != 0x0009) return;
         int clocks = 3 + _bus.WaitStates(PC - 4, false) + _bus.WaitStates(PC - 2, false);
         if (displacement == 0xffd) clocks += 1 + _bus.WaitStates(PC - 6, false);
@@ -441,7 +441,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         state[Sh2X64Context.Sleeping] = Sleeping ? 1u : 0; state[Sh2X64Context.Yield] = _yield ? 1u : 0;
         state[Sh2X64Context.IrqLevel] = (uint)_irqLevel; state[Sh2X64Context.IrqVector] = (uint)_irqVector;
         state[Sh2X64Context.ExceptionType] = ET;
-        state[Sh2X64Context.IdleEnabled] = AccelerateIdleLoops ? 1u : 0;
+        state[Sh2X64Context.IdleEnabled] = AccelerateIdleLoops && !ObserveInstructions ? 1u : 0;
     }
 
     internal void RestoreX64State(ReadOnlySpan<uint> state)

@@ -25,8 +25,7 @@ public sealed partial class Sh7095
         ulong ticks = BinaryPrimitives.ReadUInt64LittleEndian(data[6128..]);
         bool overflow = data[C.DivisionStateOffset + 16] != 0;
         return data[C.DivisionStateOffset + 16] <= 1 && (deadline == 0
-            || deadline > ticks && deadline - ticks <= (overflow ? 6UL : 39UL)
-            || data[C.PowerStateOffset] >= 2 && deadline <= ticks);
+            || deadline > ticks && deadline - ticks <= (overflow ? 6UL : 39UL));
     }
 
     private static bool IsValidDeadline(ulong deadline, ulong ticks) => deadline == 0 || deadline > ticks;

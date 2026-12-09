@@ -9,6 +9,7 @@ public sealed partial class Sh7095
         if (InStandby)
         {
             HoldPhysicalBusClocks(cycles);
+            if (_divisionCompletesAt != 0) _divisionCompletesAt += (uint)cycles;
             AdvanceStandbyClocks(cycles); SchedulePeripheralEvent(); return;
         }
         if (WatchdogInternalResetActive)

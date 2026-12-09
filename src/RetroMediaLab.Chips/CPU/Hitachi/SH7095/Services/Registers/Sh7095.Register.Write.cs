@@ -24,8 +24,6 @@ public sealed partial class Sh7095
         }
         if (TryWriteInterruptRegister(offset, value)) return;
         _io[offset] = value;
-        if (offset == 0x107) Divide(false);
-        if (offset == 0x117) Divide(true);
         UpdateInterrupt();
     }
 }

@@ -31,7 +31,16 @@ public sealed partial class Sh7095
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private ulong NextWatchdogEvent(ulong next)
     {
-        if ((_io[C.WatchdogControlRegister] & 0x20) != 0) next = Math.Min(next, Ticks + (ulong)(((256 - _io[0x81]) << GetWatchdogShift(_io[C.WatchdogControlRegister])) - _wdtRemainder));
+        byte control = _io[C.WatchdogControlRegister];
+        if ((control & 0x20) != 0)
+        {
+            if ((control & 0xc0) == 0x80) next = Math.Min(next, Ticks + int.MaxValue);
+            else
+            {
+                int remaining = ((256 - _io[0x81]) << GetWatchdogShift(control)) - _wdtRemainder;
+                next = Math.Min(next, Ticks + (ulong)remaining);
+            }
+        }
         if (_watchdogReleaseAt != 0) next = Math.Min(next, _watchdogReleaseAt);
         return next;
     }

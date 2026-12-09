@@ -73,7 +73,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
   delaySlot(PC + 4 + (((int)d << 20) >> 20) * 2);
   // Gens SH2I_BRAfast1/2 and PicoDrive BUSY_LOOP_HACKS: the
   // BRA $ / NOP and NOP / BRA -3 / NOP loops have no data side effects.
-  if (AccelerateIdleLoops && (d == 0xffe || d == 0xffd) && _bus.Fetch16(PC - 2) == 0x0009
+  if (AccelerateIdleLoops && !ObserveInstructions && (d == 0xffe || d == 0xffd) && _bus.Fetch16(PC - 2) == 0x0009
       && (d == 0xffe || _bus.Fetch16(PC - 6) == 0x0009)) {
     int clocks = 3 + _bus.WaitStates(PC - 4, false) + _bus.WaitStates(PC - 2, false);
     if (d == 0xffd) clocks += 1 + _bus.WaitStates(PC - 6, false);
@@ -238,7 +238,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
   PollingEpoch++;
   SR.T = B(--R[n] == 0);
   // PicoDrive BUSY_LOOP_HACKS: coalesce DT Rn / BF $-2 while retaining count, T and clocks.
-  if (AccelerateIdleLoops && R[n] > 1 && _bus.Fetch16(PC - 2) == 0x8bfd) {
+  if (AccelerateIdleLoops && !ObserveInstructions && R[n] > 1 && _bus.Fetch16(PC - 2) == 0x8bfd) {
     int clocks = 3 + _bus.WaitStates(PC - 4, false) + _bus.WaitStates(PC - 2, false);
     uint loops = IdleIterations(R[n] - 1, clocks);
     if (loops != 0) { R[n] -= loops; PollingEpoch += loops; PPC = PC; step((int)(loops * clocks)); }

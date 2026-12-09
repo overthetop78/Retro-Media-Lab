@@ -14,7 +14,7 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
 
     private int[]? NativeIdlePlan(uint address, IReadOnlyList<ushort> words)
     {
-        if (!_useNativeInlineIdle || !_deferClockUpdates || _bus is not ISh2NativeIdleBus provider) return null;
+        if (!_useNativeInlineIdle || !_deferClockUpdates || ObserveInstructions || _bus is not ISh2NativeIdleBus provider) return null;
         var result = new int[words.Count];
         for (int i = 0; i + 1 < words.Count; i++)
         {

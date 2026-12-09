@@ -160,7 +160,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             default: throw new InvalidOperationException("Unsupported native SH-2 bus access.");
         }
         if (guarding && !NativeExecutingCodeMatches((int)fetchWait)) changed = 1;
-        _liveReserved0 = AccelerateIdleLoops ? 1u : 0;
+        _liveReserved0 = AccelerateIdleLoops && !ObserveInstructions ? 1u : 0;
         _liveEntry = entry;
         _liveExecuted = executed; _liveChanged = changed;
         _liveHops = hops;
