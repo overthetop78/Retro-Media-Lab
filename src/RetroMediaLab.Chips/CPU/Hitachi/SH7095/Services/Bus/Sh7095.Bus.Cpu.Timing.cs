@@ -40,12 +40,11 @@ public sealed partial class Sh7095
 
         public ulong NextEventCycle => Math.Min(owner._nextPeripheralEvent, owner._external.NextEventCycle);
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public bool IsTimedAccess(uint address)
         {
-            uint region = DecodeCompatibleRegion(address);
-            if (region == 6) return false;
-            if (region >= 2) return true;
-            if (owner._physicalBus is not null && IsPhysicalAddress(address)) return true;
+            if (address >= 0x40000000u) return (address >> 29) != 6;
+            if (owner._physicalBus is not null && (address & 0x1fffffffu) < 0x08000000u) return true;
             bool timed = owner._external.IsTimedAccess(address & C.PhysicalAddressMask);
             if (owner._cpuTransition != CpuTransition.None) AbortCpuTransition();
             return timed;

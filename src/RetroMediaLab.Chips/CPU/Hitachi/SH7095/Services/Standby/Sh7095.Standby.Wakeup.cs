@@ -29,6 +29,7 @@ public sealed partial class Sh7095
         _standbyWakeDeadline = _standbyNmiEligibleAt = 0;
         _powerState = Sh7095PowerState.Running;
         UpdateInterrupt();
+        SchedulePeripheralEvent();
         CompleteClockPauseWakeup();
     }
 }

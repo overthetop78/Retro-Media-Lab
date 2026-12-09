@@ -13,8 +13,13 @@ public sealed partial class Sh7095
 
     private void WriteSerialDmaData(byte data)
     {
+        uint generation = _signalGeneration;
         _io[3] = data; _io[4] &= 0x7b; _serialStatusRead &= 0x7f;
         if ((_io[2] & 0x20) == 0) SetSerialFlags(0x84);
-        StartSerialTransmission(); UpdateSerialTransmitDeadline(); UpdateSerialClockSchedule(); UpdateInterrupt();
+        StartSerialTransmission();
+        if (generation != _signalGeneration) return;
+        UpdateSerialTransmitDeadline(); UpdateSerialClockSchedule();
+        if (generation != _signalGeneration) return;
+        UpdateInterrupt();
     }
 }

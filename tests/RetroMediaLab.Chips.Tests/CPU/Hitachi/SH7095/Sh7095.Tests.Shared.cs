@@ -8,6 +8,26 @@ namespace RetroMediaLab.Chips.Tests.CPU.Hitachi.SH7095;
 public sealed partial class Sh7095Tests
 {
     [Theory]
+    [InlineData(false, false)] [InlineData(false, true)] [InlineData(true, false)] [InlineData(true, true)]
+    public void TimedAccessKeepsInternalCacheAndExternalAreaBoundaries(bool physical, bool untimedRam)
+    {
+        var host = new PhysicalTestBus(4) { RamHint = untimedRam };
+        var chip = physical ? new Sh7095(host, false) : new Sh7095(new CacheTimingBus { Ram = untimedRam });
+        try
+        {
+            var bus = new Sh7095.CpuBus(chip);
+            foreach (uint address in new uint[] { 0xc0000000, 0xdfffffff }) Assert.False(bus.IsTimedAccess(address));
+            foreach (uint address in new uint[] { 0x40000000, 0x5fffffff, 0x60000000, 0x7fffffff, 0x80000000, 0x9fffffff, 0xa0000000, 0xbfffffff, 0xe0000000, 0xffffffff })
+                Assert.True(bus.IsTimedAccess(address));
+            foreach (uint address in new uint[] { 0, 0x07ffffff, 0x20000000, 0x27ffffff })
+                Assert.Equal(physical || !untimedRam, bus.IsTimedAccess(address));
+            foreach (uint address in new uint[] { 0x08000000, 0x1fffffff, 0x28000000, 0x3fffffff })
+                Assert.Equal(!untimedRam, bus.IsTimedAccess(address));
+        }
+        finally { chip.Cpu.ClearCodeCache(); }
+    }
+
+    [Theory]
     [InlineData(Sh7095ClockMode.ExternalSynchronized, true, 0)]
     [InlineData(Sh7095ClockMode.ExternalPhaseShifted, true, 90)]
     [InlineData(Sh7095ClockMode.ExternalDirect, false, 0)]
@@ -37,7 +57,15 @@ public sealed partial class Sh7095Tests
             chip.Write32(0xfffffff8, 0xa55a0007); chip.Write32(0xfffffff0, 0xa55a0008);
             chip.Write8(0xfffffe91, 0x80); Assert.Equal(3, chip.AdvanceClockInput(3));
             chip.AdvanceCycles(2); // Past the documented five entry clocks.
-            var edges = new List<bool>(); chip.ClockPauseAcknowledgeChanged = edges.Add;
+            var edges = new List<bool>(); chip.ClockPauseAcknowledgeChanged = high =>
+            {
+                edges.Add(high);
+                if (high)
+                {
+                    Assert.Equal(Sh7095PowerState.Running, chip.PowerState);
+                    Assert.True(new Sh7095.CpuBus(chip).NextEventCycle > chip.Ticks);
+                }
+            };
             chip.SetClockPauseRequest(false); Assert.False(chip.ClockPauseAcknowledge); Assert.Equal(Sh7095ClockState.Paused, chip.ClockState);
             Assert.Equal(new[] { false }, edges);
             uint pc = chip.Cpu.ProgramCounter, refresh = chip.Read32(0xfffffff4); ulong at = chip.Ticks;
@@ -2862,25 +2890,29 @@ public sealed partial class Sh7095Tests
         finally { bus.Clock = null; chip.Cpu.ClearCodeCache(); }
     }
 
-    [Fact]
-    public void PhysicalDmaSciResetCallbackFetchesVectorsAfterLeavingTheDmaFrame()
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void PhysicalDmaSciReplacementCallbackLeavesNoOldTransferWork(bool restore)
     {
         var bus = new PhysicalTestBus(4); var chip = new Sh7095(bus, false); bus.Clock = () => chip.Ticks;
         try
         {
             System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bus.Memory, 0x180);
             System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bus.Memory.AsSpan(4), 0x300);
+            byte[] saved = new byte[Sh7095.ContextSize];
+            if (restore) { chip.Reset(); chip.SaveContext(saved); }
             chip.Write32(0xffffffe8, 0xa55a0000); chip.Write8(0xfffffe02, 0xa0); chip.Write8(0xfffffe71, 2);
             chip.Write32(0xffffff80, 0x200001ab); chip.Write32(0xffffff84, 0xfffffe03);
             chip.Write32(0xffffff88, 1); chip.Write32(0xffffff8c, 0x0045); chip.Write32(0xffffffb0, 1);
             bool reset = false;
-            chip.SerialTransmitChanged = high => { if (!high && !reset) { reset = true; chip.Reset(); } };
+            chip.SerialTransmitChanged = high => { if (!high && !reset) { reset = true; if (restore) chip.LoadContext(saved); else chip.Reset(); } };
             bus.Beats.Clear(); chip.AdvanceCycles(3);
             Assert.True(reset); Assert.Equal(0x180u, chip.Cpu.ProgramCounter); Assert.Equal(0x300u, chip.Cpu.R[15]);
             Assert.Single(bus.Beats.Where(b => b.Cycle.Type == Sh7095BusCycleType.DmaRead));
             Assert.DoesNotContain(bus.Beats, b => b.Cycle.Type == Sh7095BusCycleType.DmaWrite);
             Assert.Equal(0u, chip.Read32(0xffffffb0)); Assert.Equal(0u, chip.Read32(0xffffff8c));
             byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state); Assert.True(Sh7095.CanLoadContext(state));
+            if (restore) Assert.Equal(saved, state);
         }
         finally { chip.SerialTransmitChanged = null; bus.Clock = null; chip.Cpu.ClearCodeCache(); }
     }

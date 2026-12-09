@@ -2,7 +2,8 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
 {
-    // SH7095 manual 13.2.8, tables 13.3Ã¢â‚¬â€œ13.6: BRR=0, CKS=0 gives phi/128 or phi/16.
+    // SH7095 manual 13.2.8, tables 13.3-13.6:
+    // BRR=0, CKS=0 gives phi/128 or phi/16.
     private static ulong SerialBitClocks(byte mode, byte brr) =>
         (ulong)(((mode & 0x80) == 0 ? 128u : 16u) * (brr + 1u) * (1u << ((mode & 3) * 2)));
 

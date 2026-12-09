@@ -88,7 +88,9 @@ public sealed partial class Sh7095
             _serialRxPulses++;
             if (_serialRxPulses == (_serialRxStage == 1 ? 8 : 16)) SampleSerialReceive();
         }
-        if (generation == _signalGeneration) { UpdateSerialClockSchedule(); SchedulePeripheralEvent(); }
+        if (generation != _signalGeneration) return;
+        UpdateSerialClockSchedule();
+        if (generation == _signalGeneration) SchedulePeripheralEvent();
     }
 
     private void DriveSerialTransmit(bool level)
