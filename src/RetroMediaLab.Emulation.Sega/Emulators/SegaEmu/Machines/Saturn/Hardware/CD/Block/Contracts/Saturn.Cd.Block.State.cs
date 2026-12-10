@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 // Copyright 2003 Guillaume Duhamel
 // Copyright 2004-2006 Theo Berkau
 // Translated from Yabause cs2.h.
@@ -5,7 +6,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.CD;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 
 internal sealed class SaturnCdBlockState
 {

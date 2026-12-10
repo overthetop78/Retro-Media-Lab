@@ -1,8 +1,7 @@
 using System.IO;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
 using RetroMediaLab.Emulation.Interfaces;
 
-namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 
 /// <summary>Connects the Saturn drive callbacks to the SDK's decoded optical media.</summary>
 internal sealed class SaturnDiscDrive

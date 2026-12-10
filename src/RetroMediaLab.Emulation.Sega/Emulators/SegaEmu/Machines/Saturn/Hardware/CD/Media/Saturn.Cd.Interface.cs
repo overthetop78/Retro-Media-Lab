@@ -4,7 +4,7 @@
 // Translated from Yabause cdbase.h.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-namespace RetroMediaLab.Chips.Controllers.Sega.CD;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 
 public sealed record SaturnCdInterface(
     int Id,

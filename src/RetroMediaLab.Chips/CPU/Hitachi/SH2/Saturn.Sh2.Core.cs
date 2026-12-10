@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 using RetroMediaLab.Chips.Controllers.Sega;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
@@ -73,10 +73,10 @@ public sealed class SaturnSh2Core(bool cacheEmulationEnabled, bool dmaTimingEnab
         State.Cycles = State.Cycles < cycles ? 0 : State.Cycles - cycles;
     }
 
-    public void ExecuteSh1(SaturnMemory.Sh2MemoryMap memory, uint cycles, SaturnCdDrive drive)
+    public void ExecuteSh1(SaturnMemory.Sh2MemoryMap memory, uint cycles, ISerialDevice device)
     {
         SaturnSh2Interpreter.ExecuteSh1(State, memory, cycles);
-        memory.Sh1!.RunOnchipCycles((int)cycles, drive);
+        memory.Sh1!.RunOnchipCycles((int)cycles, device);
         WdtExec(cycles);
         State.Cycles = State.Cycles < cycles ? 0 : State.Cycles - cycles;
     }

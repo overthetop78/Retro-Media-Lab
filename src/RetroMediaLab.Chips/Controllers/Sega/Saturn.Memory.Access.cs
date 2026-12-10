@@ -35,10 +35,10 @@ public static class SaturnMemoryAccess
     internal static void T2WriteByte(Span<byte> memory, uint address, byte value) =>
         memory[(int)(BitConverter.IsLittleEndian ? address ^ 1 : address)] = value;
 
-    internal static void T2WriteWord(Span<byte> memory, uint address, ushort value) =>
+    public static void T2WriteWord(Span<byte> memory, uint address, ushort value) =>
         BitConverter.TryWriteBytes(memory.Slice((int)address, sizeof(ushort)), value);
 
-    internal static void T2WriteLong(Span<byte> memory, uint address, uint value)
+    public static void T2WriteLong(Span<byte> memory, uint address, uint value)
     {
         if (BitConverter.IsLittleEndian)
             value = (value << 16) | (value >> 16);

@@ -1,3 +1,7 @@
+using RetroMediaLab.Chips.Controllers.Sega.CD;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Drive;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 // Translated from the Saturn timing and frame execution routines in Yabause yabause.c.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -5,7 +9,6 @@ using System.Buffers.Binary;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Chips.Controllers.Sega;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 

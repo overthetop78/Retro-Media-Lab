@@ -6,7 +6,7 @@
 
 using System.Diagnostics;
 using RetroMediaLab.Chips.Controllers.Sega;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
 using static RetroMediaLab.Chips.CPU.Hitachi.SH1.SaturnSh7034State;
@@ -36,6 +36,18 @@ public sealed class SaturnSh7034(SaturnMemory memory, SaturnYgr ygr, Action<int,
     internal ushort Iprd => _intc.Iprd;
     internal ref DmaChannel DmaChannel0 => ref _dmac[0];
     internal void SendDmaChannel0Interrupt() => sendInterrupt(72, (Iprc >> 12) & 0xF);
+
+    public bool DmaChannel0TransferActive => (_dmac[0].Chcr & 3) == 1;
+    public uint DmaChannel0Destination => _dmac[0].Dar;
+    public ushort DmaChannel0WordCount => _dmac[0].Tcr;
+    public void CompleteDmaChannel0Transfer()
+    {
+        ref DmaChannel channel = ref _dmac[0];
+        channel.Chcr |= 2;
+        if ((channel.Chcr & 4) != 0)
+            SendDmaChannel0Interrupt();
+    }
+
 
     public void Initialize()
     {
@@ -917,7 +929,7 @@ public sealed class SaturnSh7034(SaturnMemory memory, SaturnYgr ygr, Action<int,
         return bit;
     }
 
-    private void TickSerial(int channel, SaturnCdDrive drive)
+    private void TickSerial(int channel, ISerialDevice device)
     {
         ref SerialChannel serial = ref _sci[channel];
         int cyclesPerBit = (serial.Brr + 1) * 4;
@@ -933,19 +945,19 @@ public sealed class SaturnSh7034(SaturnMemory memory, SaturnYgr ygr, Action<int,
         {
             if ((serial.Scr & SciTe) != 0 && (serial.Scr & SciRe) != 0)
             {
-                ReceiveSerialBit(drive.GetSerialBit(), 0);
-                drive.SetSerialBit(TransmitSerialBit(0));
+                ReceiveSerialBit(device.GetSerialBit(), 0);
+                device.SetSerialBit(TransmitSerialBit(0));
             }
             serial.SerialClockCounter = 0;
         }
     }
 
-    internal void RunOnchipCycles(int cycles, SaturnCdDrive drive)
+    internal void RunOnchipCycles(int cycles, ISerialDevice device)
     {
         TickTimerFast(3, cycles);
         TickTimerFast(4, cycles);
         for (int cycle = 0; cycle < cycles; cycle++)
-            TickSerial(0, drive);
+            TickSerial(0, device);
     }
 
     internal void InitializeIntc()
@@ -1455,7 +1467,7 @@ public sealed class SaturnSh7034(SaturnMemory memory, SaturnYgr ygr, Action<int,
         timer.Tcnt = newTcnt;
     }
 
-    internal void SetOutputEnableFallingEdge()
+    public void SetOutputEnableFallingEdge()
     {
         ref TimerChannel timer = ref _itu.Channels[3];
         if ((timer.Tsr & 2) != 0)
@@ -1473,7 +1485,7 @@ public sealed class SaturnSh7034(SaturnMemory memory, SaturnYgr ygr, Action<int,
         sendInterrupt(93, (Iprd >> 8) & 0xF);
     }
 
-    internal void SetStart(bool state)
+    public void SetStart(bool state)
     {
         if (state)
             _pbdr &= 0xFFFB;

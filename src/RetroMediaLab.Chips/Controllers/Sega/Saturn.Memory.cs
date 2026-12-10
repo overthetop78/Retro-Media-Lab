@@ -3,7 +3,7 @@
 
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
+using RetroMediaLab.Chips.Controllers.Sega.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
@@ -24,7 +24,7 @@ public sealed class SaturnMemory
     private readonly byte[] _sh1MpegRom = new byte[0x80000];
 
     internal ReadOnlySpan<byte> Sh1Rom => _sh1Rom;
-    internal Span<byte> Sh1Dram => _sh1Dram;
+    public Span<byte> Sh1Dram => _sh1Dram;
     internal ReadOnlySpan<byte> Sh1MpegRom => _sh1MpegRom;
 
     public bool BackupRamWritten { get; set; }
@@ -86,7 +86,7 @@ public sealed class SaturnMemory
 
     public sealed record Peripherals(
         SaturnSmpc Smpc,
-        SaturnCdBlock Cs2,
+        ISaturnABusDevice Cs2,
         SaturnYgr? Ygr,
         MemoryHandlers SoundRam,
         MemoryHandlers Scsp,
@@ -159,7 +159,7 @@ public sealed class SaturnMemory
             space.FillMemoryArea(0x400, 0x4FF, cs1);
             space.DmaCartridgeCs1 = cs1;
 
-            SaturnCdBlock cs2 = peripherals.Cs2;
+            ISaturnABusDevice cs2 = peripherals.Cs2;
             Func<uint, byte> readCs2Byte = address => cartridge.ReadCs2Byte(sh, address);
             Action<uint, byte> writeCs2Byte = (address, value) => cartridge.WriteCs2Byte(sh, address, value);
             space.DmaReadCs2Byte = readCs2Byte;
@@ -173,8 +173,7 @@ public sealed class SaturnMemory
             else
             {
                 space.FillMemoryArea(0x580, 0x58F, new MemoryHandlers(
-                    address => cs2.ReadByte(cartridge, sh, address),
-                    (address, value) => cs2.WriteByte(cartridge, sh, address, value),
+                    readCs2Byte, writeCs2Byte,
                     cs2.ReadWord, cs2.WriteWord, cs2.ReadLong, cs2.WriteLong));
             }
 
