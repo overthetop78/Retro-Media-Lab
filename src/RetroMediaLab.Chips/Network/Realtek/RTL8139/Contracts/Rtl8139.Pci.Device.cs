@@ -1,28 +1,6 @@
 using System.Buffers.Binary;
-using System.IO;
-using System.Runtime.InteropServices;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.Bba;
-
-internal readonly record struct Rtl8139NicConfig(byte[] MacAddress);
-
-internal sealed class Rtl8139NetClientState
-{
-    internal int LinkDown;
-}
-
-internal struct Rtl8139MemoryRegion
-{
-    internal uint Size;
-}
-
-[StructLayout(LayoutKind.Sequential, Size = 24)]
-internal struct Rtl8139PciRegion
-{
-    internal ulong Address;
-    internal ulong Size;
-    internal byte Type;
-}
+namespace RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 internal sealed class Rtl8139PciDevice
 {
@@ -53,18 +31,4 @@ internal sealed class Rtl8139PciDevice
 
     internal static void SetLong(Span<byte> config, uint value) =>
         BinaryPrimitives.WriteUInt32LittleEndian(config, value);
-}
-
-internal static partial class Rtl8139Controller
-{
-    internal static partial void Realize(Rtl8139State state);
-    internal static partial ulong ReadPort(Rtl8139State state, ulong address, uint size);
-    internal static partial void WritePort(Rtl8139State state, ulong address, ulong value, uint size);
-    internal static partial void Reset(Rtl8139State state);
-    internal static partial bool CanReceive(Rtl8139State state);
-    internal static partial nint Receive(Rtl8139State state, ReadOnlySpan<byte> buffer);
-    internal static partial Rtl8139State Init(Rtl8139NicConfig config);
-    internal static partial void Destroy(Rtl8139State state);
-    internal static partial void Serialize(Rtl8139State state, BinaryWriter writer);
-    internal static partial bool Deserialize(Rtl8139State? state, BinaryReader reader, int version);
 }

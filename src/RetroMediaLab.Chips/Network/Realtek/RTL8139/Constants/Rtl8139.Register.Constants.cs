@@ -1,0 +1,50 @@
+namespace RetroMediaLab.Chips.Network.Realtek.RTL8139;
+
+public sealed partial class Rtl8139
+{
+    private const int MAC0 = 0;
+    private const int MAR0 = 8;
+    private const int TxStatus0 = 0x10;
+    private const int TxAddr0 = 0x20;
+    private const int RxBuf = 0x30;
+    private const int ChipCmd = 0x37;
+    private const int RxBufPtr = 0x38;
+    private const int RxBufAddr = 0x3A;
+    private const int IntrMask = 0x3C;
+    private const int IntrStatus = 0x3E;
+    private const int TxConfig = 0x40;
+    private const int RxConfig = 0x44;
+    private const int Timer = 0x48;
+    private const int RxMissed = 0x4C;
+    private const int Cfg9346 = 0x50;
+    private const int Config0 = 0x51;
+    private const int Config1 = 0x52;
+    private const int FlashReg = 0x54;
+    private const int MediaStatus = 0x58;
+    private const int Config3 = 0x59;
+    private const int Config4 = 0x5A;
+    private const int HltClk = 0x5B;
+    private const int MultiIntr = 0x5C;
+    private const int PCIRevisionID = 0x5E;
+    private const int TxSummary = 0x60;
+    private const int BasicModeCtrl = 0x62;
+    private const int BasicModeStatus = 0x64;
+    private const int NWayAdvert = 0x66;
+    private const int NWayLPAR = 0x68;
+    private const int NWayExpansion = 0x6A;
+    private const int FIFOTMS = 0x70;
+    private const int CSCR = 0x74;
+    private const int PARA78 = 0x78;
+    private const int PARA7c = 0x7c;
+    private const int Config5 = 0xD8;
+    private const int TxPoll = 0xD9;
+    private const int RxMaxSize = 0xDA;
+    private const int CpCmd = 0xE0;
+    private const int IntrMitigate = 0xE2;
+    private const int RxRingAddrLO = 0xE4;
+    private const int RxRingAddrHI = 0xE8;
+    private const int TxThresh = 0xEC;
+    private const int MultiIntrClear = 0xF000;
+    private const int ChipCmdClear = 0xE2;
+    private const int Config1Clear = (1<<7)|(1<<6)|(1<<3)|(1<<2)|(1<<1);
+}

@@ -191,7 +191,7 @@ internal sealed partial class HollySystemBus
         }
         SB_ISTNRM = 0;
         SB_ISTNRM1 = 0;
-        BroadbandAdapter.Reset(hard);
+        ModemBbaPort.ResetBroadbandAdapter(hard);
         DreamcastModem.Reset();
         HollyInterruptController.Reset(hard);
         if (Sh4DreamcastRuntime.Platform.IsConsole)
@@ -212,7 +212,7 @@ internal sealed partial class HollySystemBus
     {
         try
         {
-            BroadbandAdapter.Term();
+            ModemBbaPort.TerminateBroadbandAdapter();
             DreamcastModem.Term();
             HollyG2Dma.Term();
             MapleInterface.Term();

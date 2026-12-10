@@ -1,0 +1,17 @@
+using System.IO;
+
+namespace RetroMediaLab.Chips.Controllers.Sega.Modem;
+
+public interface IBbaHost
+{
+    bool Enabled { get; }
+    bool IsSupported { get; }
+    IModemBbaNetworkService? Transport { get; }
+    int Register(int tag, Func<int, int, int, nint, int> callback);
+    void Request(int id, int cycles);
+    void Unregister(int id);
+    void Serialize(BinaryWriter writer, int id);
+    void Deserialize(BinaryReader reader, int id);
+    void SetPciInterrupt(bool asserted);
+    void ValidatePciBar(int region, ulong size);
+}

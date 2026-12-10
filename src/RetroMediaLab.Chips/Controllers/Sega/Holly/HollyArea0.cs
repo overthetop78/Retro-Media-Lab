@@ -103,7 +103,7 @@ internal sealed unsafe partial class HollySystemBus
                 if (system == Sh4PlatformSystem.SystemSp)
                     return T.CreateTruncating(HollyArcadeDevices.Require(system).ReadExternalMemory(address, size));
                 if (Sh4Configuration.EmulateBba)
-                    return T.CreateTruncating(BroadbandAdapter.ReadMem(address, size));
+                    return T.CreateTruncating(ModemBbaPort.ReadBroadbandMemory(address, size));
                 return T.Zero;
         }
         Trace.TraceInformation($"Read from area0<{size}> not implemented [Unassigned], addr={address:x}");
@@ -208,7 +208,7 @@ internal sealed unsafe partial class HollySystemBus
                 else if (system == Sh4PlatformSystem.SystemSp)
                     HollyArcadeDevices.Require(system).WriteExternalMemory(address, value, size);
                 else if (Sh4Configuration.EmulateBba)
-                    BroadbandAdapter.WriteMem(address, value, size);
+                    ModemBbaPort.WriteBroadbandMemory(address, value, size);
                 return;
         }
         Trace.TraceInformation($"Write to area0_32 not implemented [Unassigned], addr={address:x},data={value:x},size={size}");

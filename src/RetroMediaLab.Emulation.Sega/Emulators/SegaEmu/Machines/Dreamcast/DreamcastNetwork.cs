@@ -13,6 +13,10 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal static class DreamcastNetwork
 {
+    private static readonly Hardware.Bba.Bba Broadband = new(ModemBbaPort.BroadbandHost);
+
+    static DreamcastNetwork() => ModemBbaPort.BindBroadbandAdapter(Broadband);
+
     private static DreamcastSwitchTransport? _switchTransport;
     private static string? _switchName;
     private static EmulationNetworks.ServicesConnection? _switchServices;
