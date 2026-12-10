@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Enums;
-using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
+using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services.Configuration;
 namespace RetroMediaLab.Chips.Tests.IO.ChipsAndTechnologies.SuperIO.Chip82C711;
 
 public sealed class Upc82C711Tests

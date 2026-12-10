@@ -158,6 +158,48 @@ public sealed class Pcf8583Tests
         Assert.Equal(new byte[] { 0, 0, 0x10 }, Read(rtc, 1, 3));
     }
 
+    [Fact]
+    public void ContextPreservesPartialReadAndQuartzFraction()
+    {
+        var rtc = Create(); Write(rtc, 0x80, 0xa5);
+        rtc.Advance(9);
+        Start(rtc); Assert.True(Send(rtc, 0xa0)); Assert.True(Send(rtc, 0x80));
+        Start(rtc); Assert.True(Send(rtc, 0xa1));
+        int prefix = 0;
+        for (int bit = 0; bit < 3; bit++)
+        {
+            rtc.WriteLines(true, true); prefix = (prefix << 1) | (rtc.Sda ? 1 : 0); rtc.WriteLines(false, true);
+        }
+        byte[] snapshot = rtc.SaveContext();
+        byte Resume()
+        {
+            rtc.Advance(1); int value = prefix;
+            for (int bit = 3; bit < 8; bit++)
+            {
+                rtc.WriteLines(true, true); value = (value << 1) | (rtc.Sda ? 1 : 0); rtc.WriteLines(false, true);
+            }
+            rtc.WriteLines(false, true); rtc.WriteLines(true, true); rtc.WriteLines(false, true); Stop(rtc);
+            rtc.Advance(13); return (byte)value;
+        }
+        Assert.Equal(0xa5, Resume()); byte[] expected = rtc.SaveContext();
+        Assert.Equal(2, rtc.ReadNonvolatileMemory()[1]);
+        for (int repeat = 0; repeat < 3; repeat++)
+        {
+            Assert.True(rtc.CanLoadContext(snapshot)); rtc.LoadContext(snapshot);
+            Assert.Equal(0xa5, Resume()); Assert.Equal(expected, rtc.SaveContext());
+        }
+        Assert.False(new Pcf8583(1001).CanLoadContext(snapshot));
+        Assert.False(new Pcf8583(1000, addressPin: true).CanLoadContext(snapshot));
+        byte[] badFlag = (byte[])snapshot.Clone(); badFlag[291] = 2;
+        byte[] beforeBadFlag = rtc.SaveContext();
+        Assert.False(rtc.CanLoadContext(badFlag));
+        Assert.Throws<ArgumentException>(() => rtc.LoadContext(badFlag));
+        Assert.Equal(beforeBadFlag, rtc.SaveContext());
+        byte[] invalid = (byte[])snapshot.Clone(); invalid[0] ^= 1;
+        Assert.False(rtc.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => rtc.LoadContext(invalid));
+        Assert.Equal(expected, rtc.SaveContext());
+    }
+
     private static Pcf8583 Create() => new(1000, new DateTime(2024, 1, 1));
     private static void Start(Pcf8583 rtc)
     {

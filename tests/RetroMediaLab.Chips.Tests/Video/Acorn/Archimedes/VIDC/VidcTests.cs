@@ -166,4 +166,61 @@ public sealed class VidcTests
         vidc.AdvanceMasterClocks(72);
         Assert.Equal(((short)-96, (short)0), vidc.TakeAudioSample());
     }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(3, false)]
+    [InlineData(0, true)]
+    [InlineData(3, true)]
+    public void ContextResumesRasterFifosAndIntegratedAudioExactly(int depth, bool interlace)
+    {
+        var memory = CreateMemory(); var video = CreateVideo(memory, depth);
+        video.Write(0xe0000002u | (uint)(depth << 2) | (interlace ? 0x40u : 0));
+        video.Write(0x0400000f); video.Write(0x440000f0);
+        Timing(video, VidcRegister.VerticalCursorStart, 0); Timing(video, VidcRegister.VerticalCursorEnd, 2);
+        Dma(memory, 3, 512);
+        for (uint address = 0; address < 1024; address += 4) memory.WritePhysicalWord(address, 0x01010101);
+        for (uint register = 0x60; register <= 0x7c; register += 4) video.Write((register << 24) | 1);
+        video.Write(0xc0000001);
+        var events = new List<string>(); int step = 0;
+        video.VideoFrameStarted = () => { memory.BeginVideoFrame(); events.Add("video:" + step); };
+        video.CursorFrameStarted = () => { memory.BeginCursorFrame(); events.Add("cursor:" + step); };
+        video.FlybackChanged = high => events.Add("flyback:" + step + ":" + high);
+        try
+        {
+            void Clock()
+            {
+                if (video.SoundDmaRequest) video.SupplySoundBurst(new uint[] { 0x21202120, 0x21202120, 0x21202120, 0x21202120 });
+                ClockVideo(video, memory);
+            }
+            for (step = 0; step < 179; step++) Clock();
+            byte[] snapshot = video.SaveContext(), ramSnapshot = memory.SaveContext();
+            (short Left, short Right)[] Resume()
+            {
+                var pcm = new List<(short Left, short Right)>();
+                for (step = 0; step < 1200; step++) { Clock(); if (step % 17 == 0) pcm.Add(video.TakeAudioSample()); }
+                return pcm.ToArray();
+            }
+            events.Clear(); var expectedPcm = Resume(); var expectedEvents = events.ToArray();
+            byte[] expectedFrame = (byte[])video.CompletedFrame.Clone(), expected = video.SaveContext();
+            Assert.Contains(expectedPcm, sample => sample.Left != 0 || sample.Right != 0);
+            Assert.Contains(expectedFrame.Where((_, index) => index % 4 != 3), value => value != 0);
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                events.Clear(); memory.LoadContext(ramSnapshot);
+                Assert.True(video.CanLoadContext(snapshot)); video.LoadContext(snapshot); Assert.Empty(events);
+                Assert.Equal(expectedPcm, Resume()); Assert.Equal(expectedEvents, events);
+                Assert.Equal(expectedFrame, video.CompletedFrame); Assert.Equal(expected, video.SaveContext());
+            }
+            byte[] badFlag = (byte[])snapshot.Clone(); badFlag[1489] = 2;
+        byte[] beforeBadFlag = video.SaveContext();
+        Assert.False(video.CanLoadContext(badFlag));
+        Assert.Throws<ArgumentException>(() => video.LoadContext(badFlag));
+        Assert.Equal(beforeBadFlag, video.SaveContext());
+        byte[] invalid = (byte[])snapshot.Clone(); invalid[0] ^= 1;
+            Assert.False(video.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => video.LoadContext(invalid));
+            Assert.Equal(expected, video.SaveContext());
+        }
+        finally { video.VideoFrameStarted = null; video.CursorFrameStarted = null; video.FlybackChanged = null; }
+    }
 }

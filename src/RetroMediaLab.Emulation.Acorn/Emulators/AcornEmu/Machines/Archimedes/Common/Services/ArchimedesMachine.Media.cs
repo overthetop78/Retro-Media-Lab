@@ -2,7 +2,7 @@ using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.C
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services;
 
-internal sealed partial class ArchimedesMachine
+internal partial class ArchimedesMachine
 {
     private readonly IEmulationDiskImage?[] _disks = new IEmulationDiskImage?[C.FloppyDrives];
     private readonly IEmulationDiskImage?[] _hardDisks = new IEmulationDiskImage?[C.HardDiskDrives];
@@ -13,22 +13,28 @@ internal sealed partial class ArchimedesMachine
     public void AttachHardDisk(int unit, IEmulationDiskImage? image)
     {
         ValidateHardDisk(unit);
+        if(_arm250Board is {} modern)
+        {
+            if(unit>=modern.HardDiskDriveCount && image is not null)throw new NotSupportedException();
+            _hardDisks[unit]=image;modern.Ide?.MediaChanged(unit);return;
+        }
         if (_hardDisk is null && image is not null) throw new NotSupportedException();
         _hardDisks[unit] = image;
         _hardDisk?.MediaChanged(unit);
         RefreshHardDiskInterrupt();
     }
 
-    public bool HardDiskActive(int unit) => HasHardDiskUnit(unit) && _hardDisk?.Active(unit) == true;
-    public bool HardDiskMotor(int unit) => HasHardDiskUnit(unit) && _hardDisk is not null && _hardDisks[unit] is not null;
-    public bool HardDiskWriting(int unit) => HardDiskActive(unit) && _hardDisk!.Unit == unit && _hardDisk.Writing;
-    public long HardDiskSeekCount(int unit) => HasHardDiskUnit(unit) ? _hardDisk?.SeekCount(unit) ?? 0 : 0;
-    public long HardDiskReadBlocks(int unit) => HasHardDiskUnit(unit) ? _hardDisk?.ReadBlocks(unit) ?? 0 : 0;
-    public long HardDiskWrittenBlocks(int unit) => HasHardDiskUnit(unit) ? _hardDisk?.WrittenBlocks(unit) ?? 0 : 0;
+    public bool HardDiskActive(int unit) => _arm250Board is {} modern ? unit>=0&&unit<modern.HardDiskDriveCount&&modern.Ide!.Active(unit) : HasHardDiskUnit(unit) && _hardDisk?.Active(unit) == true;
+    public bool HardDiskMotor(int unit) => _arm250Board is {} modern ? unit>=0&&unit<modern.HardDiskDriveCount&&_hardDisks[unit] is not null : HasHardDiskUnit(unit) && _hardDisk is not null && _hardDisks[unit] is not null;
+    public bool HardDiskWriting(int unit) => _arm250Board is {} modern ? unit>=0&&unit<modern.HardDiskDriveCount&&modern.Ide!.Active(unit)&&modern.Ide.Writing : HardDiskActive(unit) && _hardDisk!.Unit == unit && _hardDisk.Writing;
+    public long HardDiskSeekCount(int unit) => _arm250Board is {} modern ? unit>=0&&unit<modern.HardDiskDriveCount?modern.Ide!.SeekCount(unit):0 : HasHardDiskUnit(unit) ? _hardDisk?.SeekCount(unit) ?? 0 : 0;
+    public long HardDiskReadBlocks(int unit) => _arm250Board is {} modern ? unit>=0&&unit<modern.HardDiskDriveCount?modern.Ide!.ReadBlocks(unit):0 : HasHardDiskUnit(unit) ? _hardDisk?.ReadBlocks(unit) ?? 0 : 0;
+    public long HardDiskWrittenBlocks(int unit) => _arm250Board is {} modern ? unit>=0&&unit<modern.HardDiskDriveCount?modern.Ide!.WrittenBlocks(unit):0 : HasHardDiskUnit(unit) ? _hardDisk?.WrittenBlocks(unit) ?? 0 : 0;
 
     public void ConfigureHardDisk(int unit, int latencyMilliseconds, int speedPercent, int? writeLatencyMilliseconds = null)
     {
         ValidateHardDisk(unit);
+        if(_arm250Board is {} modern){modern.Ide?.Configure(unit,latencyMilliseconds,writeLatencyMilliseconds??latencyMilliseconds,speedPercent);return;}
         _hardDisk?.Configure(unit, latencyMilliseconds, speedPercent, writeLatencyMilliseconds);
     }
 
@@ -43,24 +49,31 @@ internal sealed partial class ArchimedesMachine
     public void AttachFloppy(int index, IEmulationDiskImage? image)
     {
         ValidateDrive(index);
+        _arm250Board?.Floppy.BeforeMediaChange(index);
         _disks[index] = image;
+        if(_arm250Board is {} modern){modern.Floppy.MediaChanged(index);RefreshControlInputs();return;}
         _floppy.MediaChanged(index);
         RefreshControlInputs();
     }
 
-    public bool FloppyActive(int index) => _floppy.Selected && _floppy.Drive == index && _floppy.Active;
-    public bool FloppyMotor(int index) => _floppy.Selected && _floppy.Drive == index && (_floppyLatchA & C.FloppyMotor) == 0;
-    public bool FloppyReading(int index) => FloppyActive(index) && _floppy.Reading;
-    public bool FloppyWriting(int index) => FloppyActive(index) && _floppy.Writing;
-    public long FloppySeekSteps(int index) => _floppy.SeekSteps(index);
-    public long FloppyReadBytes(int index) => _floppy.ReadBytes(index);
-    public long FloppyWrittenBytes(int index) => _floppy.WrittenBytes(index);
+    public bool FloppyActive(int index) => _arm250Board is {} modern ? modern.Floppy.Active(index) : _floppy.Selected && _floppy.Drive == index && _floppy.Active;
+    public bool FloppyMotor(int index) => _arm250Board is {} modern ? modern.Floppy.Motor(index) : _floppy.Selected && _floppy.Drive == index && (_floppyLatchA & C.FloppyMotor) == 0;
+    public bool FloppyReading(int index) => _arm250Board is {} modern ? modern.Floppy.Reading(index) : FloppyActive(index) && _floppy.Reading;
+    public bool FloppyWriting(int index) => _arm250Board is {} modern ? modern.Floppy.Writing(index) : FloppyActive(index) && _floppy.Writing;
+    public long FloppySeekSteps(int index) => _arm250Board is {} modern ? modern.Floppy.SeekSteps(index) : _floppy.SeekSteps(index);
+    public long FloppyReadBytes(int index) => _arm250Board is {} modern ? modern.Floppy.ReadBytes(index) : _floppy.ReadBytes(index);
+    public long FloppyWrittenBytes(int index) => _arm250Board is {} modern ? modern.Floppy.WrittenBytes(index) : _floppy.WrittenBytes(index);
 
     public void ConfigureFloppySpeed(int index, int percent)
     {
         ValidateDrive(index);
         ArgumentOutOfRangeException.ThrowIfNegative(percent);
         _floppySpeed[index] = percent;
+        if(_arm250Board is {} modern)
+        {
+            modern.Floppy.MechanicalSpeedPercent = percent;
+            return;
+        }
         if (_floppy.Drive == index) _floppy.MechanicalSpeedPercent = percent;
     }
 

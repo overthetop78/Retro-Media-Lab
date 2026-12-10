@@ -4,7 +4,11 @@ using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Factories;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Disk;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Ports;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Printer;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Interfaces;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 using RetroMediaLab.Network;
 

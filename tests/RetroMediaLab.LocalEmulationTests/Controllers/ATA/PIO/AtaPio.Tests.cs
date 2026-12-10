@@ -523,6 +523,88 @@ public sealed class AtaTests
             => _source.OnCompleted(continuation, state, token, flags);
     }
 
+    [Fact]
+    public void ContextResumesBufferedReadWithoutReadingTheMediaAgain()
+    {
+        using var disk = new Disk(sectorSize: 512, recordSize: 512);
+        var device = Device(disk); byte[] original = disk.Record(0);
+        Address(device, 0, 1); Issue(device, 0x20);
+        Assert.Equal(original.AsSpan(0, 128).ToArray(), Read(device, 128));
+        byte[] snapshot = device.SaveContext();
+        disk.WriteSector(0, new byte[512]);
+        byte[] tail = Read(device, 384), expected = device.SaveContext();
+        Assert.Equal(original.AsSpan(128).ToArray(), tail);
+        int notifications = 0; device.InterruptChanged = _ => notifications++;
+        try
+        {
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                notifications = 0; Assert.True(device.CanLoadContext(snapshot)); device.LoadContext(snapshot);
+                Assert.Equal(0, notifications); Assert.Equal(1, device.ReadBlocks(0));
+                Assert.Equal(tail, Read(device, 384)); Assert.Equal(expected, device.SaveContext());
+            }
+            byte[] invalid = (byte[])snapshot.Clone(); invalid[43] = 2;
+            Assert.False(device.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => device.LoadContext(invalid));
+            Assert.Equal(expected, device.SaveContext());
+            Assert.False(new AtaPio(unit => unit == 0 ? disk : null, 2000).CanLoadContext(snapshot));
+        }
+        finally { device.InterruptChanged = null; }
+    }
+
+    [Fact]
+    public void ContextResumesPendingMultipleCommitWithoutReplayingTheCommittedSector()
+    {
+        using var disk = new Disk(sectorSize: 512, recordSize: 512);
+        var device = Device(disk); device.Configure(0, 1, 5, 100);
+        device.WriteCommand(2, 2); Issue(device, 0xc6);
+        Address(device, 0, 2); Issue(device, 0xc5);
+        byte[] payload = Enumerable.Range(0, 1024).Select(index => (byte)(index * 7 + 3)).ToArray();
+        Write(device, payload); device.Advance(5);
+        Assert.Equal(1, device.WrittenBlocks(0)); Assert.True(device.Busy);
+        byte[] snapshot = device.SaveContext();
+        byte[] marker = Enumerable.Repeat((byte)0x7e, 512).ToArray(); disk.WriteSector(0, marker);
+        device.Advance(4); Assert.Equal(1, device.WrittenBlocks(0));
+        device.Advance(1); Assert.Equal(2, device.WrittenBlocks(0)); Assert.False(device.Busy);
+        byte[] expected = device.SaveContext();
+        int notifications = 0; device.InterruptChanged = _ => notifications++;
+        try
+        {
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                notifications = 0; Assert.True(device.CanLoadContext(snapshot)); device.LoadContext(snapshot);
+                Assert.Equal(0, notifications); Assert.Equal(1, device.WrittenBlocks(0));
+                device.Advance(4); Assert.Equal(1, device.WrittenBlocks(0));
+                device.Advance(1); Assert.Equal(2, device.WrittenBlocks(0));
+                Assert.Equal(marker, disk.Record(0)); Assert.Equal(payload.AsSpan(512).ToArray(), disk.Record(1));
+                Assert.Equal(expected, device.SaveContext());
+            }
+        }
+        finally { device.InterruptChanged = null; }
+    }
+
+    [Fact]
+    public void MediaChangedPreservesSelectionWhenReplacingTheOtherDrive()
+    {
+        using var master = new Disk(sectorSize: 512, recordSize: 512);
+        using var slave = new Disk(sectorSize: 512, recordSize: 512);
+        IDiskSectors?[] media = [master, slave];
+        var device = new AtaPio(unit => media[unit], 1000, unit => (unit == 0 ? master : slave).Mechanics);
+        device.Advance(100);
+        device.WriteCommand(6, 0xf0);
+        ushort selection = device.ReadCommand(6);
+        media[0] = null;
+        device.MediaChanged(0);
+        Assert.Equal(selection, device.ReadCommand(6));
+        Assert.True(device.CanLoadContext(device.SaveContext()));
+        byte[] before = device.SaveContext();
+        Assert.Throws<ArgumentOutOfRangeException>(() => device.MediaChanged(2));
+        Assert.Equal(before, device.SaveContext());
+        media[0] = master;
+        device.MediaChanged(0);
+        Assert.Equal(selection, device.ReadCommand(6));
+        Assert.True(device.CanLoadContext(device.SaveContext()));
+    }
+
     private static AtaPio Device(Disk master, Disk? slave = null)
     {
         var device = new AtaPio(unit => unit == 0 ? master : slave, ticksPerSecond: 1000, driveSignals: unit => (unit == 0 ? master : slave)?.Mechanics);

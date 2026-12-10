@@ -2,7 +2,7 @@ using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.C
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services;
 
-internal sealed partial class ArchimedesMachine
+internal partial class ArchimedesMachine
 {
     private readonly List<short> _audio = [];
     private readonly double _speakerFilter = 1 - Math.Exp(-2 * Math.PI * C.SpeakerFilterHz / C.AudioSampleRate);

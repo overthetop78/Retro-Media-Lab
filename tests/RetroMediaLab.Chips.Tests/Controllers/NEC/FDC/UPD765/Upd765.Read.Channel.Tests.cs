@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 

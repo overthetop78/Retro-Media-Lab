@@ -12,4 +12,8 @@ public sealed record EmulationDiskTrack
     }
 
     public IReadOnlyList<EmulationDiskRevolution> Revolutions { get; }
+    /// <summary>Codage connu du média ; null lorsque le flux ne le décrit pas.</summary>
+    public string? EncodingId { get; init; }
+    /// <summary>Durée nominale connue de cellule en nanosecondes ; zéro si inconnue.</summary>
+    public uint BitCellNanoseconds { get; init; }
 }

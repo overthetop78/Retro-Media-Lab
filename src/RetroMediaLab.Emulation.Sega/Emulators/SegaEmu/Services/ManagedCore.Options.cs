@@ -181,7 +181,7 @@ internal sealed partial class ManagedCore
     };
     public void SetOption(string key, string value)
     {
-        if (_system is Machines.Sf7000.Sf7000Machine sf7000 && key == Machines.Sf7000.Sf7000PrintFile.DirectoryOption)
+        if (_system is Machines.Sf7000.Services.Sf7000Machine sf7000 && key == Machines.Sf7000.Services.Printer.Sf7000PrintFile.DirectoryOption)
         {
             sf7000.ConnectPrinter(value);
             _configuration = _configuration! with
@@ -269,7 +269,7 @@ internal sealed partial class ManagedCore
         byte hardware = (byte)identifier, region = (byte)(identifier >> 8);
         string filename = identifier switch
         {
-            Machines.Sf7000.Sf7000Machine.IplFirmwareId => Constants.FirmwareConstants.Sf7000Ipl,
+            Machines.Sf7000.Constants.Sf7000Constants.IplFirmwareId => Constants.FirmwareConstants.Sf7000Ipl,
             0x3200 => "32X_G_BIOS.BIN", 0x3201 => "32X_M_BIOS.BIN", 0x3202 => "32X_S_BIOS.BIN",
             0 => "sk.bin", 1 => "sk2chip.bin", 2 => "ggenie.bin", 3 => "areplay.bin",
             _ => hardware switch

@@ -8,6 +8,8 @@ public interface IEmulationDiskImage : IDisposable, RetroMediaLab.Chips.Controll
     /// <summary>Mécanique du lecteur emprunté ; fermer cette image ne détruit pas un lecteur fourni.</summary>
     IEmulationDriveMechanics Mechanics { get; }
     string FormatId { get; }
+    /// <summary>Chemin canonique du média ouvert, ou null pour une image sans fichier.</summary>
+    string? SourcePath => null;
     bool HasChanges { get; }
     IReadOnlyDictionary<string, string> Metadata { get; }
     void UpdateMetadata(IReadOnlyDictionary<string, string> metadata);

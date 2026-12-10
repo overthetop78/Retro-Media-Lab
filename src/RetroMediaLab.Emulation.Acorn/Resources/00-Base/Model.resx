@@ -36,5 +36,11 @@
   <data name="Emulation.Acorn.Archimedes.St506"><value>ST506</value></data>
   <data name="Emulation.Acorn.Model.AcornA3000"><value>BBC A3000</value></data>
   <data name="Emulation.Acorn.Archimedes.Serial"><value>MOS 6551 / RS423</value></data>
+  <data name="Emulation.Acorn.Model.AcornA3010"><value>Acorn A3010</value></data>
+  <data name="Emulation.Acorn.Model.AcornA3020"><value>Acorn A3020</value></data>
+  <data name="Emulation.Acorn.Model.AcornA4000"><value>Acorn A4000</value></data>
+  <data name="Emulation.Acorn.Cpu.Arm250"><value>ARM250</value></data>
+  <data name="Emulation.Acorn.Archimedes.Arm250"><value>ARM250 · 12 MHz</value></data>
+  <data name="Emulation.Acorn.Archimedes.Arm250Serial"><value>NS16450 / RS232</value></data>
 </root>
 

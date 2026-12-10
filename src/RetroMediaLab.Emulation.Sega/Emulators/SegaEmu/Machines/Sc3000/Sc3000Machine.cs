@@ -96,4 +96,9 @@ internal class Sc3000Machine(MachineResources resources) : SegaBoard(SystemHardw
         }
         return value;
     }
+    protected int KeyboardContextSize => _ppi.ContextSize;
+    protected void SaveKeyboardContext(Span<byte> state) => _ppi.SaveContext(state);
+    protected bool CanLoadKeyboardContext(ReadOnlySpan<byte> state) => _ppi.CanLoadContext(state);
+    protected void LoadKeyboardContext(ReadOnlySpan<byte> state) => _ppi.LoadContext(state);
+
 }

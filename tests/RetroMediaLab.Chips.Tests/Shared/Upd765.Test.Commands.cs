@@ -1,10 +1,19 @@
-using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants.Upd765Constants;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using C = RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants.Upd765Constants;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 
 namespace RetroMediaLab.Chips.Tests.Shared;
 internal static class Upd765TestCommands
 {
+    internal static Upd765 Create(Func<int, byte> statusPins, Action<int, int> step,
+        int clockFrequency = C.ReferenceClockHz, Upd765Model model = Upd765Model.Upd765A) => model switch
+    {
+        Upd765Model.Upd765A => new RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.UPD765A.Services.Upd765A(statusPins, step, clockFrequency),
+        Upd765Model.Upd765B => new RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.UPD765B.Services.Upd765B(statusPins, step, clockFrequency),
+        Upd765Model.Upd72065B => new RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.UPD72065B.Services.Upd72065B(statusPins, step, clockFrequency),
+        _ => throw new ArgumentOutOfRangeException(nameof(model))
+    };
+
     internal static void Specify(Upd765 device, bool pio) => Send(device, 3, 0xf1, pio ? (byte)3 : (byte)2);
     internal static void Send(Upd765 device, params byte[] bytes)
     {

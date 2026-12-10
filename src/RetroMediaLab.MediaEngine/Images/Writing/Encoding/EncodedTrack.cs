@@ -22,6 +22,8 @@ public sealed record EncodedTrack
 
     /// <summary>Obtient l'identifiant technique de l'encodeur utilisé.</summary>
     public string EncoderId { get; }
+    /// <summary>Durée nominale de cellule, dans les unités de la requête d’encodage.</summary>
+    public uint BitCellTicks { get; init; }
     /// <summary>Obtient une copie non modifiable des cellules binaires produites.</summary>
     public IReadOnlyList<bool> Bits { get; }
     /// <summary>Obtient la révolution de flux construite à partir des cellules.</summary>

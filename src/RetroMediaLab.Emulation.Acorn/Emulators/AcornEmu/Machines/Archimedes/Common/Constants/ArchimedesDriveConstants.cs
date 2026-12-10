@@ -2,6 +2,11 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.C
 
 internal static class ArchimedesDriveConstants
 {
+    internal const string IntegratedModel="arm250-hd80";
+    internal const string Adfs1600="acorn.adfs.1600";
+    internal const string IdeInterface="IDE";
+    internal const long Adfs1600Bytes=1638400;
+    internal static IReadOnlyList<string> IdeExtensions {get;}=[".img",".hdf",".vhd",".vhdx",".vdi",".vmdk"];
     internal const string Model = "archimedes-dd80";
     internal const string Adfs800 = "acorn.adfs.800";
     internal const string Adfs640 = "acorn.adfs.640";

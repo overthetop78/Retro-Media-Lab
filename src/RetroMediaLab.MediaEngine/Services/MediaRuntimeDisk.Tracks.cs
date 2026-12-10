@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using RetroMediaLab.MediaEngine.Images.Models.Flux;
 using RetroMediaLab.MediaEngine.Images.Reading.Decoding;
 using RetroMediaLab.MediaEngine.Images.Reading.Decoding.Definitions;
@@ -57,7 +57,8 @@ internal sealed partial class MediaRuntimeDisk
             track = new SectorImageTrackEncoder().EncodeTrack(representation.Image, cylinder, head,
                 mfm ? IsoMfmFormat.CodecId : IsoFmFormat.CodecId, physical, cell, indexTimeNanoseconds);
         }
-        return new([new(indexTimeNanoseconds, track.Revolution.FluxIntervals)]);
+        return new([new(indexTimeNanoseconds, track.Revolution.FluxIntervals)])
+        { EncodingId = track.EncoderId, BitCellNanoseconds = track.BitCellTicks };
     }
 
     public void WriteTrackWindow(int cylinder, int head, string encodingId, uint bitCellNanoseconds,
@@ -115,7 +116,11 @@ internal sealed partial class MediaRuntimeDisk
                 _trackProjectionErrors[(cylinder, head)] = (bitCellNanoseconds, mfm, error);
             }
         }
-        finally { _writtenTracks[(cylinder, head)] = new([revolution]); }
+        finally
+        {
+            _writtenTracks[(cylinder, head)] = new([revolution])
+            { EncodingId = encodingId, BitCellNanoseconds = bitCellNanoseconds };
+        }
     }
 
     private void RetryTrackProjection()

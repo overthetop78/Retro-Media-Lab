@@ -7,7 +7,7 @@ namespace RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Services;
 /// <summary>MEMC : CAM, protections, DRAM et générateurs d'adresses DMA.</summary>
 /// <remarks>Les cycles et l'arbitrage du bus appartiennent à la carte. La ROM est empruntée.
 /// Les registres MEMC/CAM reçoivent l'adresse du transfert ARM, pas son mot de données.</remarks>
-public sealed class ArchimedesMemc
+public sealed partial class ArchimedesMemc
 :RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Interfaces.IArchimedesMemc{
     private readonly ReadOnlyMemory<byte> _rom;
     private readonly byte[] _ram;

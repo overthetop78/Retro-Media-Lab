@@ -1,3 +1,4 @@
+using System.IO;
 using RetroMediaLab.Chips.Controllers.Common.Interfaces;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Interfaces;
@@ -18,14 +19,15 @@ internal sealed partial class EmulationMediaProcessingService
     public async Task<IEmulationDiskImage> OpenDiskAsync(string path, bool writable = false, string? formatId = null, CancellationToken cancellationToken = default, IEmulationDriveMechanics? mechanics = null)
     {
         var source = mechanics is null ? null : mechanics is DriveMechanics bridge ? bridge.Source : throw new ArgumentException(nameof(mechanics));
-        return new DiskImage(await Preparation.OpenDiskAsync(path, writable, formatId, cancellationToken, source).ConfigureAwait(false), mechanics);
+        return new DiskImage(await Preparation.OpenDiskAsync(path, writable, formatId, cancellationToken, source).ConfigureAwait(false), mechanics, Path.GetFullPath(path));
     }
 
     /// <summary>Possède l'image reçue de MediaEngine et lui transfère exactement les mêmes opérations.</summary>
-    private sealed class DiskImage(IMediaRuntimeDisk image, IEmulationDriveMechanics? mechanics) : IEmulationDiskImage
+    private sealed class DiskImage(IMediaRuntimeDisk image, IEmulationDriveMechanics? mechanics, string sourcePath) : IEmulationDiskImage
     {
         public IEmulationDriveMechanics Mechanics { get; } = mechanics ?? new DriveMechanics(image.Mechanics);
         public string FormatId => image.FormatId;
+        public string SourcePath => sourcePath;
         public int SectorSize => image.SectorSize;
         public long SectorCount => image.SectorCount;
         public long Cylinders => image.Cylinders;
@@ -57,7 +59,8 @@ internal sealed partial class EmulationMediaProcessingService
         {
             var track = image.ReadTrack(cylinder, head, encodingId, bitCellNanoseconds, indexTimeNanoseconds, attributes);
             return new(track.Revolutions.Select(revolution => new EmulationDiskRevolution(
-                revolution.IndexTimeNanoseconds, revolution.FluxIntervalsNanoseconds)).ToArray());
+                revolution.IndexTimeNanoseconds, revolution.FluxIntervalsNanoseconds)).ToArray())
+            { EncodingId = track.EncodingId, BitCellNanoseconds = track.BitCellNanoseconds };
         }
         public void WriteTrackWindow(int cylinder, int head, string encodingId, uint bitCellNanoseconds,
             uint indexTimeNanoseconds, uint startNanoseconds, uint durationNanoseconds,

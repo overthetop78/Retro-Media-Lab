@@ -2,6 +2,11 @@ namespace RetroMediaLab.Emulation.Acorn.Common.Machines.Archimedes.Constants;
 
 internal static class ArchimedesModelConstants
 {
+    internal const string A3010ModelResource="Emulation.Acorn.Model.AcornA3010";
+    internal const string A3020ModelResource="Emulation.Acorn.Model.AcornA3020";
+    internal const string A4000ModelResource="Emulation.Acorn.Model.AcornA4000";
+    internal const string NativeSerialResource="Emulation.Acorn.Archimedes.Arm250Serial";
+    internal const int Arm250ClockHz=12_000_000;
     internal const int Kibibyte = 1024;
     internal const int Mebibyte = Kibibyte * Kibibyte;
     internal const int SmallSystemRomBytes = 512 * Kibibyte;

@@ -6,14 +6,23 @@ namespace RetroMediaLab.Emulation.Controllers.ATA.PIO.Services;
 
 public sealed partial class AtaPio
 {
-    private void ObserveImageChange()
+    public void MediaChanged(int unit)
     {
-        var drive = Current;
-        var image = _disk(_unit);
+        ArgumentOutOfRangeException.ThrowIfNegative(unit);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(unit, _drives.Length);
+        ObserveImageChange(unit);
+    }
+
+    private void ObserveImageChange() => ObserveImageChange(_unit);
+
+    private void ObserveImageChange(int unit)
+    {
+        var drive = _drives[unit];
+        var image = _disk(unit);
         if (ReferenceEquals(drive.Image, image)) return;
-        var interrupted = _phase is not (AtaPhase.Idle or AtaPhase.Reset);
+        var interrupted = unit == _unit && _phase is not (AtaPhase.Idle or AtaPhase.Reset);
         var head = drive.Head;
-        ReplaceImage(drive, image);
+        ReplaceImage(drive, image, unit);
         ResetRegisters(drive);
         drive.Head = head;
         DefaultGeometry(drive);
@@ -28,10 +37,10 @@ public sealed partial class AtaPio
         }
     }
 
-    private void ReplaceImage(Drive drive, IDiskSectors? image)
+    private void ReplaceImage(Drive drive, IDiskSectors? image, int unit)
     {
         drive.Signals?.SetActivity(false, false);
         drive.Image = image;
-        drive.Signals = image is null ? null : _driveSignals?.Invoke(_unit);
+        drive.Signals = image is null ? null : _driveSignals?.Invoke(unit);
     }
 }

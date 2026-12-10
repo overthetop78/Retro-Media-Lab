@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
 
 public sealed class Upd765DriveTests
@@ -37,7 +37,7 @@ public sealed class Upd765DriveTests
     [InlineData("_timeUnits")] [InlineData("_delay")]
     public void InvalidDriveTimingContextIsRejectedAtomically(string name)
     {
-        var chip = new Upd765(_ => 0x38, (_, _) => { });
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x38, (_, _) => { });
         try
         {
             var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -63,7 +63,7 @@ public sealed class Upd765DriveTests
         var expected=Run(false);var actual=Run(true);Assert.Equal(expected,actual);
         static string Run(bool restore)
         {
-            var positions=new int[4];int pinReads=0;var chip=new Upd765(unit=>{pinReads++;return 0x38;},(unit,direction)=>positions[unit]+=direction);
+            var positions=new int[4];int pinReads=0;var chip=RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(unit=>{pinReads++;return 0x38;},(unit,direction)=>positions[unit]+=direction);
             var drives=(Upd765DriveControl)typeof(Upd765).GetField("_drives",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(chip)!;
             var edges=new List<string>();chip.DriveSignalsChanged=()=>edges.Add($"{drives.ControllerClocks}:{chip.Unit}:{chip.Step}:{chip.Direction}");
             try
@@ -358,6 +358,28 @@ public sealed class Upd765DriveTests
         Assert.Equal(steppedSamples, batchedSamples);
         Assert.Equal(stepped.NextEventTicks, batched.NextEventTicks);
         Assert.InRange(batched.NextEventTicks, 1, long.MaxValue);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)]
+    public void SenseInterruptDuringResetPollingPreservesAllFourReadyReports(int variant)
+    {
+        var model=variant switch {0=>RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums.Upd765Model.Upd765A,1=>RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums.Upd765Model.Upd765B,_=>RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums.Upd765Model.Upd72065B};
+        var chip=RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_=>0x38,(_,_)=>{},model:model);
+        try
+        {
+            chip.SetReset(true);chip.SetReset(false);
+            RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Wait(chip,()=>chip.Irq);
+            for(int unit=0;unit<4;unit++)
+            {
+                RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Send(chip,8);
+                RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Wait(chip,()=>(chip.ReadMainStatus()&0xf0)==0xd0);
+                Assert.Equal((byte)(0xc0|unit),chip.ReadFifo());
+                RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Wait(chip,()=>(chip.ReadMainStatus()&0xf0)==0xd0);
+                Assert.Equal((byte)0,chip.ReadFifo());
+            }
+        }
+        finally {chip.Reset();}
     }
 
     [Fact]

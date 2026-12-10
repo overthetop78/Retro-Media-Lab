@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 using static RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
@@ -62,7 +62,7 @@ public sealed class Upd765Tests
     [InlineData(Upd765Model.Upd765A)] [InlineData(Upd765Model.Upd765B)] [InlineData(Upd765Model.Upd72065B)]
     public void ContextPreservesStandbyResetAndInvalidCommandResults(Upd765Model model)
     {
-        var chip=new Upd765(_=>0x38,(_,_)=>{},model:model);
+        var chip=RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_=>0x38,(_,_)=>{},model:model);
         try
         {
             Send(chip,0xff);Roundtrip();Assert.Equal(0x80,Result(chip,1)[0]);
@@ -76,7 +76,7 @@ public sealed class Upd765Tests
     [Fact]
     public void MarkCrcKeepsTheOriginalThreeA1RecurrenceForEveryMark()
     {
-        var chip=new Upd765(_=>0x38,(_,_)=>{});var field=typeof(Upd765).GetField("_mfmOutput",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+        var chip=RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_=>0x38,(_,_)=>{});var field=typeof(Upd765).GetField("_mfmOutput",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
         var mark=typeof(Upd765).GetMethod("MarkCrc",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Func<Upd765,byte,ushort>>();
         try
         {
@@ -400,7 +400,7 @@ public sealed class Upd765Tests
     {
         var position = 100;
         var steps = 0;
-        var chip = new Upd765(unit => unit == 0 ? (byte)(0x20 | (position == 0 ? 0x10 : 0)) : (byte)0,
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(unit => unit == 0 ? (byte)(0x20 | (position == 0 ? 0x10 : 0)) : (byte)0,
             (_, direction) => { position += direction; steps++; }, model: model);
         Specify(chip, false); Send(chip, 7, 0); Wait(chip, () => chip.Irq);
         Assert.Equal(expectedSteps, steps); Assert.Equal(100 - expectedSteps, position);
@@ -414,7 +414,7 @@ public sealed class Upd765Tests
     public void RecalibrationStopsAtTheVariantsPulseLimitWhenTrackZeroNeverAppears(Upd765Model model, int limit)
     {
         var steps = 0;
-        var chip = new Upd765(_ => 0x20, (_, _) => steps++, model: model);
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x20, (_, _) => steps++, model: model);
         Specify(chip, false); Send(chip, 7, 0); Wait(chip, () => chip.Irq);
         Assert.Equal(limit, steps);
         Send(chip, 8); Assert.Equal(new byte[] { 0x70, 0 }, Result(chip, 2));

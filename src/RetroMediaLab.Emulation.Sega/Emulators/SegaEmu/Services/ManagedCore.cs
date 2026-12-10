@@ -13,7 +13,11 @@ using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Disk;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Ports;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Printer;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Interfaces;
 using RetroMediaLab.Emulation.Contracts;
 using SegaEmuFirmware = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants.FirmwareConstants;
 
@@ -28,6 +32,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     private readonly object _inputGate = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<string> _disks = [];
+    private readonly Dictionary<string, bool> _sf7000WriteProtected = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, bool> _leds = new();
     private MachineConfiguration? _configuration;
     private SystemConfiguration _settings = new();
@@ -56,7 +61,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public bool SupportsPointerCapture => true;
     public bool SupportsSaveStates => _dreamcast is not null
         ? DreamcastStateFiles.CanSave()
-        : _system is not null and not Sf7000Machine
+        : _system is not null
             && _system is not Sc3000Machine { HasBasicCartridge: true } && _sc3000Tape is null;
     internal EmulationTapeState TapeState => (_system as Sc3000Machine)?.Cassette.State ?? EmulationTapeState.Empty;
     internal IReadOnlySet<EmulationTapeCommand> TapeCommands =>
@@ -128,6 +133,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
                     && (media.Category == MediaCategory.Floppy || IsSf7000Disk(path)))
                 {
                     _disks.Add(path);
+                    _sf7000WriteProtected[path] = media.IsReadOnly;
                 }
                 else if (Path.GetExtension(path).Equals(".m3u", StringComparison.OrdinalIgnoreCase))
                 {
@@ -186,7 +192,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
             if (next is Sf7000Machine sf7000)
             {
                 sf7000.LoadIpl(LoadFirmware);
-                sf7000.SetDisk(!_ejected && _diskIndex >= 0 ? _disks[_diskIndex] : null);
+                string? disk = !_ejected && _diskIndex >= 0 ? _disks[_diskIndex] : null;
+                sf7000.SetDisk(disk, disk is not null && Sf7000DiskWritable(disk));
                 if (!next.Load(string.Empty)) throw new InvalidDataException(ErrorMessages.ContentRefused());
                 sf7000.ConnectPrinter(_configuration.Options?.GetValueOrDefault(Sf7000PrintFile.DirectoryOption));
             }
@@ -610,7 +617,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     private void MountDisc(string path)
     {
         if (_dreamcast is not null) ChangeDreamcastDisc(path);
-        else if (_system is Sf7000Machine sf7000) sf7000.SetDisk(path);
+        else if (_system is Sf7000Machine sf7000) sf7000.SetDisk(path, Sf7000DiskWritable(path));
         else if (_saturn is { } saturn)
         {
             if (!IsSaturnDisc(path)) throw new InvalidDataException(ErrorMessages.ContentRefused());
@@ -618,6 +625,9 @@ internal sealed partial class ManagedCore : IEmulatorCore
         }
         else _system!.MountDisc(path);
     }
+    private bool Sf7000DiskWritable(string path) =>
+        _sf7000WriteProtected.TryGetValue(Path.GetFullPath(path), out bool protectedMedia) && !protectedMedia;
+
     private string? GetSelectedMasterSystemConverter() => _configuration is { } config
         ? ModelConstants.GetMasterSystemConverter(config.Model, config.Options) : null;
 
@@ -685,6 +695,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
         {
             int index = _disks.IndexOf(media.Path);
             if (index < 0) { index = _disks.Count; _disks.Add(media.Path); }
+            if (_system is Sf7000Machine) _sf7000WriteProtected[Path.GetFullPath(media.Path)] = media.IsReadOnly;
             MountDisc(media.Path);
             _diskIndex = index; _ejected = false;
         }
@@ -727,8 +738,14 @@ internal sealed partial class ManagedCore : IEmulatorCore
     }
 
 
-    public void SaveMediaChanges(EmulationMediaSlot slot) => SavePersistent();
-    public bool HasUnsavedMediaChanges(EmulationMediaSlot slot) => _saturn?.BackupRamWritten == true;
+    public void SaveMediaChanges(EmulationMediaSlot slot)
+    {
+        if (_system is Sf7000Machine machine && slot == EmulationMediaSlot.Floppy0) machine.SaveDiskChanges();
+        else SavePersistent();
+    }
+    public bool HasUnsavedMediaChanges(EmulationMediaSlot slot) =>
+        _system is Sf7000Machine machine && slot == EmulationMediaSlot.Floppy0
+            ? machine.DiskHasChanges : _saturn?.BackupRamWritten == true;
     public void Stop()
     {
         try { SavePersistent(); }

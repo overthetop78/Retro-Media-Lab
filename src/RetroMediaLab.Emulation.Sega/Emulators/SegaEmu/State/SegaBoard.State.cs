@@ -20,6 +20,8 @@ internal abstract partial class SegaBoard
     protected virtual void SaveMachineContext(Span<byte> state) { _mega32X?.SaveContext(state); }
     protected virtual bool CanLoadMachineContext(ReadOnlySpan<byte> state) => _mega32X is null ? state.IsEmpty : Machines.ThirtyTwoX.Hardware.Mega32X.CanLoadContext(state);
     protected virtual void LoadMachineContext(ReadOnlySpan<byte> state) { _mega32X?.LoadContext(state); }
+    protected virtual int ReadMachineContextLength(ReadOnlySpan<byte> state) => MachineContextSize;
+    protected virtual void RestoreMachineContextMapping() { }
     protected virtual void ResetMachineContext() { _mega32X?.Reset(); }
     private static int Z80ContextSize => IntPtr.Size == 8 ? 88 : 76;
     public int StateSize => LegacyStateSize + InputHardware.ContextSize + MachineContextSize;
@@ -64,12 +66,14 @@ internal abstract partial class SegaBoard
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (state.Length < 17 || state[16] != system_hw) return 0;
         if (!state[..16].SequenceEqual(StateSignature)) return 0;
-        bool withMachine = MachineContextSize != 0;
         const bool withInput = true;
         int legacyLength = LegacyStateSize;
         int machineOffset = legacyLength + (withInput ? InputHardware.ContextSize : 0);
-        if (state.Length < machineOffset + (withMachine ? MachineContextSize : 0)) return 0;
-        if (withMachine && !CanLoadMachineContext(state.Slice(machineOffset, MachineContextSize))) return 0;
+        if (state.Length < machineOffset) return 0;
+        int machineLength = ReadMachineContextLength(state[machineOffset..]);
+        if (machineLength < 0 || machineLength > state.Length - machineOffset) return 0;
+        bool withMachine = machineLength != 0;
+        if (withMachine && !CanLoadMachineContext(state.Slice(machineOffset, machineLength))) return 0;
         bool md = SystemHardware.IsSixteenBit(system_hw);
         int soundOffset = 17 + (md ? 0x12000 + 5 : 0x2000) + 16 + Vdp.ContextSize;
         if (!_sound.CanLoadContext(state[soundOffset..])) return 0;
@@ -88,7 +92,7 @@ internal abstract partial class SegaBoard
         {
             Reset();
             if (withInput) _input.LoadContext(state[legacyLength..]);
-            if (withMachine) LoadMachineContext(state.Slice(machineOffset, MachineContextSize));
+            if (withMachine) LoadMachineContext(state.Slice(machineOffset, machineLength));
             else ResetMachineContext();
             for (int i = 0xc0; md && i < 0xe0; i += 8)
             {
@@ -130,9 +134,10 @@ internal abstract partial class SegaBoard
                 _sms.Switch(unchecked((byte)~_input.IoRegisters.Span[14]));
             }
             // Nothing may clear or inject an amplitude after this owner restores its buffers.
+            RestoreMachineContextMapping();
             _sound.RestoreOutputContext(state[soundOffset..]);
             completed = true;
-            return offset + (withInput ? InputHardware.ContextSize : 0) + (withMachine ? MachineContextSize : 0);
+            return offset + (withInput ? InputHardware.ContextSize : 0) + (withMachine ? machineLength : 0);
         }
         finally { if (!completed) Dispose(); }
     }

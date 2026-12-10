@@ -50,7 +50,7 @@ public sealed record MachineConfiguration : IEmulationConfiguration
     public MachineFamily Family => SystemModelCatalog.IsSystem(Model) ? MachineFamily.AcornSystem
         : Model == MachineModel.AcornAtom ? MachineFamily.AcornAtom
         : Model == MachineModel.AcornElectron ? MachineFamily.AcornElectron
-        : Model is MachineModel.AcornArchimedes or MachineModel.AcornA3000 ? MachineFamily.Archimedes : MachineFamily.BbcMicro;
+        : Model is MachineModel.AcornArchimedes or MachineModel.AcornA3000 or MachineModel.AcornA3010 or MachineModel.AcornA3020 or MachineModel.AcornA4000 ? MachineFamily.Archimedes : MachineFamily.BbcMicro;
     public Emulator Core { get; init; }
     public IReadOnlyList<FirmwareConfiguration> Firmwares { get; init; }
     public IReadOnlyList<MediaConfiguration> Media { get; init; }

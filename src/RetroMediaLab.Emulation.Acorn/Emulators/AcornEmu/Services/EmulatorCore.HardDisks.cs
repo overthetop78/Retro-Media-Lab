@@ -42,13 +42,13 @@ internal sealed partial class EmulatorCore
     private void InsertHardDisk(MediaConfiguration media)
     {
         var unit = media.Slot.Index;
-        if (media.Category != MediaCategory.HardDisk || unit < 0 || unit >= _hardDisks.Length || !_hardDiskConnected[unit] || !C.HardDiskExtensions.Contains(Path.GetExtension(media.Path), StringComparer.OrdinalIgnoreCase)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(media));
+        if (media.Category != MediaCategory.HardDisk || unit < 0 || unit >= _hardDisks.Length || !_hardDiskConnected[unit] || !(ArchimedesFunctions.IsIntegrated(_definition.Model)?RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Constants.ArchimedesDriveConstants.IdeExtensions:C.HardDiskExtensions).Contains(Path.GetExtension(media.Path), StringComparer.OrdinalIgnoreCase)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(media));
         var settings = _hardDiskSettings[unit];
         var image = AcornDiskFunctions.Open(media.Path, !media.IsReadOnly && !settings.Protected, mechanics: _hardDiskMechanics[unit]);
         var transferred = false;
         try
         {
-            var supported = ArchimedesFunctions.IsModel(_definition.Model)
+            var supported = ArchimedesFunctions.IsIntegrated(_definition.Model)?ArchimedesDriveModels.SupportsIde(image):ArchimedesFunctions.IsModel(_definition.Model)
                 ? ArchimedesDriveModels.SupportsHardDisk(image)
                 : RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Dictionaries.HardDiskFormats.Supports(image);
             if (!supported) throw new InvalidDataException(ErrorMessages.IncompatibleMedia);

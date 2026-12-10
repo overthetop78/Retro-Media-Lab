@@ -1,6 +1,6 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Constants;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Constants;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 using static RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
@@ -196,7 +196,7 @@ public sealed class BusTests
             var corrupted=(byte[])saved.Clone();corrupted[0]^=0xff;Assert.False(chip.CanLoadContext(corrupted));
             Assert.Throws<System.IO.InvalidDataException>(()=>chip.LoadContext(corrupted));
             Assert.False(chip.CanLoadContext(saved.Concat(new byte[]{0}).ToArray()));
-            var incompatible=new Upd765(_=>0x38,(_,_)=>{},clockFrequency:2_000_000);
+            var incompatible=RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_=>0x38,(_,_)=>{},clockFrequency:2_000_000);
             try{Assert.False(incompatible.CanLoadContext(saved));}finally{incompatible.Reset();}
             Assert.Equal(0,callbacks);Assert.Equal(saved,chip.SaveContext());
         }
@@ -327,9 +327,9 @@ public sealed class BusTests
         finally { writer.WordRequested -= callback; chip.Reset(); }
     }
 
-    private static void Set<T>(object instance, string name, T value) => instance.GetType()
+    private static void Set<T>(object instance, string name, T value) => (instance is Upd765 ? typeof(Upd765) : instance.GetType())
         .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(instance, value);
-    private static T Get<T>(object instance, string name) => (T)instance.GetType()
+    private static T Get<T>(object instance, string name) => (T)(instance is Upd765 ? typeof(Upd765) : instance.GetType())
         .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(instance)!;
 
     [Theory]
@@ -409,7 +409,7 @@ public sealed class BusTests
     public void AStretchedResultReadConsumesOneByteOnlyAtTheTrailingEdge()
     {
         var position = 0;
-        var chip = new Upd765(
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(
             _ => (byte)(Upd765Constants.ReadyPin | (position == 0 ? Upd765Constants.TrackZeroPin : 0)),
             (_, direction) => position += direction, clockFrequency: 1_000_000);
         Specify(chip, false);
@@ -503,7 +503,7 @@ public sealed class BusTests
     [Fact]
     public void PhysicalResetReleaseRaisesReadyInterruptAndSenseInterruptReturnsTheCause()
     {
-        var chip = new Upd765(unit => unit == 2 ? (byte)0x20 : (byte)0,
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(unit => unit == 2 ? (byte)0x20 : (byte)0,
             (_, _) => { });
         chip.SetReset(true);
         chip.Advance(81920);
@@ -519,7 +519,7 @@ public sealed class BusTests
         Assert.False(chip.Irq);
     }
 
-    private static Upd765 Device(Upd765Model model = Upd765Model.Upd765A) => new(
+    private static Upd765 Device(Upd765Model model = Upd765Model.Upd765A) => RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(
         _ => Upd765Constants.ReadyPin | Upd765Constants.TrackZeroPin,
         (_, _) => { }, clockFrequency: 1_000_000, model: model);
 

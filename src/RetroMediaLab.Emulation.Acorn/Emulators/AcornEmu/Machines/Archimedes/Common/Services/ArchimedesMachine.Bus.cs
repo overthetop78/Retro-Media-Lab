@@ -2,7 +2,7 @@ using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.C
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services;
 
-internal sealed partial class ArchimedesMachine
+internal partial class ArchimedesMachine
 {
     public bool TryReadWord(uint address, bool sequential, bool userMode, bool instructionFetch, out uint value)
     {
@@ -57,6 +57,7 @@ internal sealed partial class ArchimedesMachine
 
     private uint ReadIo(uint address)
     {
+        if(_arm250Board is {} modern){RefreshControlInputs();return modern.ReadIo(address);}
         if ((address & C.IocSelect) == 0) return C.OpenBusWord;
         switch ((address >> C.IoBankShift) & C.IoBankMask)
         {
@@ -86,6 +87,7 @@ internal sealed partial class ArchimedesMachine
 
     private void WriteIo(uint address, uint value)
     {
+        if(_arm250Board is {} modern){modern.WriteIo(address,value);RefreshControlInputs();return;}
         if ((address & C.IocSelect) == 0) return;
         switch ((address >> C.IoBankShift) & C.IoBankMask)
         {
@@ -171,6 +173,8 @@ internal sealed partial class ArchimedesMachine
             : address >= C.HighRomBase || address < C.LogicalLimit && _memc.BootRomMapped
                 ? _memc.RomCycles(address, sequential) : C.InternalIoCycles;
         if (address < C.LogicalLimit && _memc.BootRomMapped) cycles = _memc.RomCycles(address, sequential);
+        if(_arm250Board is not null && RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250Board.IsSuperIoAccess(address))
+            cycles=RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Constants.Arm250BoardConstants.SuperIoAccessTicks/_memoryMasterTicks;
         _lastBusMasterTicks = cycles * _memoryMasterTicks;
         if (merge && _stretchInternalCycles)
         {
@@ -198,7 +202,7 @@ internal sealed partial class ArchimedesMachine
             ticks -= elapsed;
             _dmaTicks = Math.Max(0, _dmaTicks - elapsed);
             _refreshTicks -= elapsed;
-            _vidc.AdvanceMasterClocks(elapsed);
+            if(_integrated is null)_vidc.AdvanceMasterClocks(elapsed);else _integrated.AdvanceVideo(elapsed);
             if (_masterTicks % _iocMasterTicks == 0)
             {
                 _ioc.Advance(1);
@@ -208,7 +212,11 @@ internal sealed partial class ArchimedesMachine
                 _cmos.Advance(1);
                 if (!_ioc.KeyboardReceiveBusy && _keyboard.TryTakeTransmit(out var data)) _ioc.ReceiveKeyboardByte(data);
             }
-            if (floppyTicks != 0)
+            if(_arm250Board is {} modern)
+            {
+                modern.Advance(elapsed);RefreshControlInputs();
+            }
+            else if (floppyTicks != 0)
             {
                 _floppy.Advance(floppyTicks);
                 RefreshControlInputs();

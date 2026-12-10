@@ -42,5 +42,6 @@ public sealed class FluxEncoderRegistry
     /// <param name="request">Piste logique à encoder.</param>
     /// <returns>Piste encodée et sa révolution de flux.</returns>
     /// <exception cref="KeyNotFoundException">Aucun encodeur ne porte cet identifiant.</exception>
-    public EncodedTrack Encode(string id, TrackEncodeRequest request) => Get(id).Encode(request);
+    public EncodedTrack Encode(string id, TrackEncodeRequest request)
+        => Get(id).Encode(request) with { BitCellTicks = request.BitCellTicks };
 }

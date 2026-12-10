@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Enums;
 using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Enums;
 using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Interfaces;
 using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Services;
@@ -21,15 +24,17 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.C
 
 /// <summary>Carte ARM/MEMC/VIDC/IOC des premiers Archimedes. Les images restent empruntées au cœur.
 /// Aucun accès aux appels système de la ROM et aucune ressource native possédée.</summary>
-internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
+internal partial class ArchimedesMachine : IArmBus, IAcornMachine
 {
     private readonly ArchimedesMemc _memc;
-    private readonly ArchimedesIoc _ioc = new();
-    private readonly ArchimedesVidc _vidc = new();
+    private readonly ArchimedesIoc _ioc;
+    private readonly ArchimedesVidc _vidc;
     private readonly ArchimedesKeyboard _keyboard = new();
     private readonly Pcf8583 _cmos;
     private readonly CpuArm26 _cpu;
-    private readonly Wd1770Drive _floppy;
+    private readonly Wd1770Drive _floppy = null!;
+    private readonly Arm250? _integrated;
+    private readonly Arm250Board? _arm250Board;
     private readonly Mos6551? _serial;
     private readonly int _floppyDriveCount;
     private readonly Hd63463? _hardDisk;
@@ -53,7 +58,7 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
         Arm26Model processor = Arm26Model.Arm2, int cpuClockHz = C.DefaultCpuClockHz,
         int memoryClockHz = C.ReferenceClockHz, DateTime? initialTime = null, ReadOnlySpan<byte> initialCmosRam = default,
         bool st506 = false, ArchimedesMemcRevision memoryRevision = ArchimedesMemcRevision.Memc1A,
-        int floppyDrives = C.FloppyDrives, bool serialPort = true)
+        int floppyDrives = C.FloppyDrives, bool serialPort = true, Arm250BoardModel? integratedBoard = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cpuClockHz);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(memoryClockHz);
@@ -65,9 +70,17 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
         _cpuClockHz = cpuClockHz;
         _memoryMasterTicks = C.MasterClockHz / memoryClockHz;
         _stretchInternalCycles = memoryRevision == ArchimedesMemcRevision.Memc1 && processor == Arm26Model.Arm2;
-        _memc = new ArchimedesMemc(ramBytes, rom);
+        if(integratedBoard is not null)
+        {
+            _integrated=new Arm250(this,rom,ramBytes);
+            _memc=_integrated.Memory;_ioc=_integrated.Ioc;_vidc=_integrated.Video;
+        }
+        else
+        {
+            _memc = new ArchimedesMemc(ramBytes, rom);_ioc=new();_vidc=new();
+        }
         _cmos = new Pcf8583(C.IocClockHz, initialTime, initialRam: initialCmosRam);
-        _floppy = new Wd1770Drive(index => _disks[index], C.ReferenceClockHz, Wd1770Model.Wd1772, C.FloppyDrives);
+        if(integratedBoard is null) _floppy = new Wd1770Drive(index => _disks[index], C.ReferenceClockHz, Wd1770Model.Wd1772, C.FloppyDrives);
         _memc.SoundInterruptChanged = active => _ioc.SetIrqB(Ioc.SoundInterrupt, active);
         _vidc.FlybackChanged = _ioc.SetFlyback;
         _vidc.VideoFrameStarted = _memc.BeginVideoFrame;
@@ -86,7 +99,8 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
             _hardDisk.InterruptChanged = _ => RefreshHardDiskInterrupt();
             _hardDisk.DataRequestChanged = _ => RefreshHardDiskInterrupt();
         }
-        _cpu = new CpuArm26(this, processor);
+        if(integratedBoard is {} boardModel)_arm250Board=new Arm250Board(_integrated!,boardModel,index=>_disks[index],index=>_hardDisks[index]);
+        _cpu = _integrated?.Cpu ?? new CpuArm26(this, processor);
         Reset(true);
     }
 
@@ -112,6 +126,7 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
     public void SetInput(EmulationInputSnapshot snapshot)
     {
         _keyboard.SetInput(snapshot);
+        _arm250Board?.SetInput(snapshot.Controllers);
         if (_keyboard.Break && !_break) Reset(false);
         _break = _keyboard.Break;
     }
@@ -121,15 +136,15 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
 
     public void Reset(bool cold)
     {
-        _ioc.Reset(cold);
-        _memc.Reset(cold);
-        _floppy.Reset();
+        if(_integrated is null){_ioc.Reset(cold);_memc.Reset(cold);}else _integrated.ResetPeripherals(cold);
+        _floppy?.Reset();
+        _arm250Board?.Reset(cold);
         _serial?.Reset();
         _hardDisk?.Reset();
         _cmos.ResetBus();
         if (cold)
         {
-            _vidc.Reset();
+            if(_integrated is null)_vidc.Reset();
             _keyboard.Reset();
             _audio.Clear();
             _audioPhase = 0;
@@ -142,8 +157,7 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
         _busLocked = _cpuBusBusy = false;
         _lastBusMasterTicks = _memoryMasterTicks;
         _mergeInternalCyclePending = false;
-        WriteFloppyLatchA(C.InitialFloppyLatchA);
-        WriteFloppyLatchB(0);
+        if(_arm250Board is null){WriteFloppyLatchA(C.InitialFloppyLatchA);WriteFloppyLatchB(0);}
         RefreshControlInputs();
         _cpu.Reset();
     }
@@ -161,6 +175,12 @@ internal sealed partial class ArchimedesMachine : IArmBus, IAcornMachine
     {
         var pins = Ioc.ControlPins;
         if (!_cmos.Sda) pins &= unchecked((byte)~C.CmosDataPin);
+        if(_arm250Board is {} modern)
+        {
+            if(modern.Serial.Irq)pins&=0xef;
+            _ioc.SetControlInputs(pins);
+            return;
+        }
         if (!_floppy.Selected || _disks[_floppy.Drive] is null) pins &= unchecked((byte)~C.FloppyReadyPin);
         _ioc.SetControlInputs(pins);
         _ioc.SetFiq(C.FloppyDrqFiq, _floppy.Drq);

@@ -1,7 +1,7 @@
 namespace RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services;
 
 /// <summary>FIFO bornée du composant, sans file d'attente artificielle côté hôte.</summary>
-public sealed class ArchimedesVidcFifo(int capacity)
+public sealed partial class ArchimedesVidcFifo(int capacity)
 :RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Interfaces.IArchimedesVidcFifo{
     private readonly uint[] _words = new uint[capacity];
     private int _read;

@@ -1,11 +1,11 @@
-﻿using RetroMediaLab.Emulation;
+using RetroMediaLab.Emulation;
 using C = RetroMediaLab.Emulation.Acorn.Common.Constants.EmulationModuleConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Dictionaries;
 
 public static class MachineCatalog
 {
-    private static readonly IReadOnlyDictionary<MachineModel, string> ImagePaths = new Dictionary<MachineModel, string>
+    private static readonly IReadOnlyDictionary<MachineModel, string?> ImagePaths = new Dictionary<MachineModel, string?>
     {
         [MachineModel.BbcMicroModelA] = C.BbcMicroImagePath,
         [MachineModel.BbcMicroModelB] = C.BbcMicroImagePath,
@@ -22,7 +22,10 @@ public static class MachineCatalog
         [MachineModel.AcornAtom] = C.AtomImagePath,
         [MachineModel.AcornElectron] = C.ElectronImagePath,
         [MachineModel.AcornArchimedes] = C.ArchimedesImagePath,
-        [MachineModel.AcornA3000] = C.A3000ImagePath
+        [MachineModel.AcornA3000] = C.A3000ImagePath,
+        [MachineModel.AcornA3010] = null,
+        [MachineModel.AcornA3020] = null,
+        [MachineModel.AcornA4000] = null
     };
 
     public static IReadOnlyList<EmulationMachineDefinition> All { get; } = ModelCatalog.All

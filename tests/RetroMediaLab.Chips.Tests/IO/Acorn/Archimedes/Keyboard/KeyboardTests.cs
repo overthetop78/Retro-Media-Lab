@@ -64,4 +64,40 @@ public sealed class KeyboardTests
         Assert.Equal(0xff, KeyboardRead(keyboard));
         Assert.False(keyboard.ScanEnabled);
     }
+
+    [Fact]
+    public void ContextPreservesPendingPairCommandQueueAndMouseMovement()
+    {
+        var keyboard = CreateKeyboard();
+        keyboard.SetInput([0x21], false, false, false, false, 7, -9);
+        keyboard.Advance(20000); keyboard.Advance(1000);
+        keyboard.Write(0x20); keyboard.Write(0x45); keyboard.Write(5);
+        byte[] snapshot = keyboard.SaveContext();
+        byte[] Resume()
+        {
+            var bytes = new List<byte> { KeyboardRead(keyboard) };
+            keyboard.Write(0x3f); bytes.Add(KeyboardRead(keyboard));
+            keyboard.Write(0x33); bytes.Add(KeyboardRead(keyboard));
+            keyboard.Write(0x33); bytes.Add(KeyboardRead(keyboard));
+            keyboard.Write(0x33); keyboard.Advance(20000); bytes.Add(KeyboardRead(keyboard));
+            keyboard.Write(0x3f); bytes.Add(KeyboardRead(keyboard)); keyboard.Write(0x33);
+            return bytes.ToArray();
+        }
+        byte[] expectedBytes = Resume(), expected = keyboard.SaveContext();
+        Assert.Equal(new byte[] { 0xc2, 0xc1, 0x81, 0xe5, 7, 9 }, expectedBytes);
+        for (int repeat = 0; repeat < 3; repeat++)
+        {
+            Assert.True(keyboard.CanLoadContext(snapshot)); keyboard.LoadContext(snapshot);
+            Assert.Equal(5, keyboard.Leds);
+            Assert.Equal(expectedBytes, Resume()); Assert.Equal(expected, keyboard.SaveContext());
+        }
+        byte[] badFlag = (byte[])snapshot.Clone(); badFlag[4] = 2;
+        byte[] beforeBadFlag = keyboard.SaveContext();
+        Assert.False(keyboard.CanLoadContext(badFlag));
+        Assert.Throws<ArgumentException>(() => keyboard.LoadContext(badFlag));
+        Assert.Equal(beforeBadFlag, keyboard.SaveContext());
+        byte[] invalid = (byte[])snapshot.Clone(); invalid[0] ^= 1;
+        Assert.False(keyboard.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => keyboard.LoadContext(invalid));
+        Assert.Equal(expected, keyboard.SaveContext());
+    }
 }

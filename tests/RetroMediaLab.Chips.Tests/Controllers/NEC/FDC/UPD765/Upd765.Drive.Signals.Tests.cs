@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 using static RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
@@ -185,7 +185,7 @@ public sealed class DriveSignalsTests
     [Fact]
     public void CommandParametersSuspendPollingUntilTheCompleteCommandAndResultHaveBeenConsumed()
     {
-        var chip = new Upd765(_ => 0x20, (_, _) => { });
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x20, (_, _) => { });
         Specify(chip, false); chip.Advance(7828); Assert.Equal(0, chip.Unit);
         chip.WriteFifo(4); chip.Advance(20000);
         Assert.False(chip.Irq); Assert.Equal(0, chip.Unit);
@@ -206,7 +206,7 @@ public sealed class DriveSignalsTests
     [Fact]
     public void SenseInterruptDuringResetPollingPreservesTheRemainingReadyReportsWithoutDuplicates()
     {
-        var chip = new Upd765(_ => 0x20, (_, _) => { });
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x20, (_, _) => { });
         chip.SetReset(true); chip.SetReset(false);
         chip.Advance(7832); Assert.True(chip.Irq);
         Send(chip, 8); Assert.Equal(new byte[] { 0xc0, 0 }, Result(chip, 2));

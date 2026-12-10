@@ -24,6 +24,11 @@ public interface IPpi8255
     byte PortCDriveMask { get; }
     bool InterruptA { get; }
     bool InterruptB { get; }
+    int ContextSize { get; }
+    byte[] SaveContext();
+    void SaveContext(Span<byte> state);
+    bool CanLoadContext(ReadOnlySpan<byte> state);
+    void LoadContext(ReadOnlySpan<byte> state);
     void Reset();
     void SetReset(bool high);
     /// <summary>Sets physical PC levels, including STB/ACK edges, independently of CPU selection.

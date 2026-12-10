@@ -4,7 +4,7 @@ using C = RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Constants.ArchimedesK
 namespace RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Services;
 
 /// <summary>Protocole série du clavier et de la souris, sans modifier la mémoire RISC OS.</summary>
-public sealed class ArchimedesKeyboard
+public sealed partial class ArchimedesKeyboard
 :RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Interfaces.IArchimedesKeyboard{
     private readonly bool[] _wanted = new bool[C.MatrixKeys];
     private readonly bool[] _reported = new bool[C.MatrixKeys];

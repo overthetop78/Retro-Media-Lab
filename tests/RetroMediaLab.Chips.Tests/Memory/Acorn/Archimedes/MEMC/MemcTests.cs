@@ -10,6 +10,54 @@ namespace RetroMediaLab.Chips.Tests.Memory.Acorn.Archimedes.MEMC;
 public sealed class MemcTests
 {
     [Fact]
+    public void ContextPreservesRamCamAliasWinnerAndPendingDmaWithoutCallbacks()
+    {
+        var memc = CreateMemory();
+        Control(memc, 3, 0xc00);
+        memc.WriteCam(Cam(3, 0, 2));
+        memc.WriteCam(Cam(3, 0, 1));
+        memc.WritePhysicalWord(1u << 15, 0x11223344);
+        memc.WritePhysicalWord(2u << 15, 0xaabbccdd);
+        for (uint offset = 0; offset < 128; offset += 4) memc.WritePhysicalWord(offset, offset + 1);
+        Dma(memc, 0, 32); Dma(memc, 1, 0); Dma(memc, 2, 64);
+        memc.BeginVideoFrame();
+        Dma(memc, 4, 0); Dma(memc, 5, 0); Dma(memc, 6, 0);
+        Dma(memc, 4, 64); Dma(memc, 5, 80);
+        byte[] snapshot = memc.SaveContext();
+        Assert.Equal(memc.ContextSize, snapshot.Length);
+        uint[] expectedSound = new uint[4]; uint[] expectedVideo = new uint[4];
+        memc.ReadSoundBurst(expectedSound); memc.ReadVideoBurst(expectedVideo);
+        byte[] expected = memc.SaveContext();
+        int notifications = 0;
+        memc.SoundInterruptChanged = _ => notifications++;
+        for (int repeat = 0; repeat < 3; repeat++)
+        {
+            notifications = 0;
+            Assert.True(memc.CanLoadContext(snapshot));
+            memc.LoadContext(snapshot);
+            Assert.Equal(0, notifications);
+            Assert.True(memc.TryReadLogicalWord(0, false, out uint value));
+            Assert.Equal(0x11223344u, value);
+            uint[] sound = new uint[4]; uint[] video = new uint[4];
+            memc.ReadSoundBurst(sound); memc.ReadVideoBurst(video);
+            Assert.Equal(expectedSound, sound); Assert.Equal(expectedVideo, video);
+            Assert.Equal(expected, memc.SaveContext());
+            memc.WritePhysicalWord(1u << 15, 0);
+        }
+        byte[] before = memc.SaveContext();
+        byte[] badFlag = (byte[])snapshot.Clone(); badFlag[12 + memc.RamBytes + 8192 * 4 + 512 * 4] = 2;
+        byte[] beforeBadFlag = memc.SaveContext();
+        Assert.False(memc.CanLoadContext(badFlag));
+        Assert.Throws<ArgumentException>(() => memc.LoadContext(badFlag));
+        Assert.Equal(beforeBadFlag, memc.SaveContext());
+        byte[] invalid = (byte[])snapshot.Clone();
+        BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(12 + memc.RamBytes), int.MaxValue);
+        Assert.False(memc.CanLoadContext(invalid));
+        Assert.Throws<ArgumentException>(() => memc.LoadContext(invalid));
+        Assert.Equal(before, memc.SaveContext());
+    }
+
+    [Fact]
     public void ResetRomStaysMappedUntilLowThenHighAddressSequence()
     {
         var rom = new byte[256];

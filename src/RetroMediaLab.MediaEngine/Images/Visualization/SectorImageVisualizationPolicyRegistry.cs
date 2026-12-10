@@ -19,6 +19,7 @@ internal sealed class SectorImageVisualizationPolicyRegistry
         new RareEncodedVisualizationPolicy(),
         new AtariVisualizationPolicy(),
         new JfdVisualizationPolicy(),
+        new ExactVisualizationPolicy(FluxCodecIds.IsoMfm, DiskImageFormatIds.SegaSf7000),
         new PrefixVisualizationPolicy(FluxCodecIds.AmigaMfm, DiskImageFormatIds.AmigaPrefix),
         new PrefixVisualizationPolicy(FluxCodecIds.IsoFm, DiskImageFormatIds.AcornDfsPrefix),
         new PrefixVisualizationPolicy(FluxCodecIds.IsoMfm, DiskImageFormatIds.AcornAdfsPrefix),

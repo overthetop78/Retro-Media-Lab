@@ -84,6 +84,28 @@ public sealed partial class Arm26Tests
         Assert.Equal(2, DataReads(bus).Count(address => address == 256));
     }
 
+    [Fact]
+    public void ContextPreservesPendingCacheFillAndRemainingBusReads()
+    {
+        var (cpu, bus) = CachedLoad(0, 0xe5924004);
+        cpu.Step();
+        Assert.Equal(new uint[] { 256, 260 }, DataReads(bus));
+        byte[] snapshot = cpu.SaveContext();
+        bus.Accesses.Clear();
+        Run(cpu, 3);
+        byte[] expected = cpu.SaveContext();
+        var expectedReads = bus.Accesses.ToArray();
+        for (int repeat = 0; repeat < 3; repeat++)
+        {
+            bus.Accesses.Clear();
+            cpu.LoadContext(snapshot);
+            Assert.Empty(bus.Accesses);
+            Run(cpu, 3);
+            Assert.Equal(expectedReads, bus.Accesses);
+            Assert.Equal(expected, cpu.SaveContext());
+        }
+    }
+
     private static uint[] DataReads(ArmBus bus) => bus.Accesses
         .Where(access => !access.Instruction && access.Address >= 256 && access.Address < 272)
         .Select(access => access.Address).ToArray();

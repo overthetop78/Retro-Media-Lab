@@ -18,18 +18,21 @@ internal static partial class ArchimedesFunctions
             || bool.Parse(configuration.Options.GetValueOrDefault(S.Key(drive, S.ConnectedOption), bool.FalseString)));
 
     internal static bool HardDiskConnected(MachineConfiguration configuration, int unit) =>
-        HasSt506(configuration) && unit >= 0 && unit < ArchimedesBoardConstants.HardDiskDrives
+        unit >= 0 && unit < HardDiskDriveCount(configuration)
         && bool.Parse(configuration.Options.GetValueOrDefault(S.HardDiskKey(unit, S.ConnectedOption), bool.FalseString));
 
+    private static string DefaultDriveModel(MachineConfiguration configuration)=>IsIntegrated(configuration)?C.IntegratedModel:C.Model;
+    private static string HardDiskInterface(MachineConfiguration configuration)=>IsIntegrated(configuration)?C.IdeInterface:C.St506Interface;
+    private static IReadOnlyList<FloppyDriveModelChoice> DriveModels(MachineConfiguration configuration)=>IsIntegrated(configuration)?ArchimedesDriveModels.IntegratedFloppies:ArchimedesDriveModels.Floppies;
     internal static string DriveModel(MachineConfiguration configuration, int drive) =>
-        configuration.Options.GetValueOrDefault(S.Key(drive, S.ModelOption), C.Model) == C.Model
-            ? C.Model : throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(configuration));
+        configuration.Options.GetValueOrDefault(S.Key(drive, S.ModelOption), DefaultDriveModel(configuration)) == DefaultDriveModel(configuration)
+            ? DefaultDriveModel(configuration) : throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(configuration));
 
     internal static IReadOnlyList<EmulationMediaDevice> FloppyDevices(MachineConfiguration configuration) =>
         Enumerable.Range(0, FloppyDriveCount(configuration)).Select(drive => new EmulationMediaDevice(
             new(EmulationMediaCategory.FloppyDrive, drive), EmulationMediaType.Floppy,
-            ArchimedesDriveModels.Floppies[0].AcceptedExtensions,
-            FloppyOptions: new(ArchimedesDriveModels.Floppies, configuration.Folders.Floppies ?? string.Empty,
+            DriveModels(configuration)[0].AcceptedExtensions,
+            FloppyOptions: new(DriveModels(configuration), configuration.Folders.Floppies ?? string.Empty,
                 string.Empty, CommonHost.MediaProcessing.FileExtensions[C.AdfExtensionKey],
                 CanCreateBlankMedia: true, CanRedirectWrites: false)
                 { SpeedChoices = EmulationDriveSpeedChoices.Standard, CanConfigureWriteProtection = false },
@@ -37,11 +40,11 @@ internal static partial class ArchimedesFunctions
             ConfigurationKind: EmulationStorageConfigurationKind.FloppyDrive)).ToArray();
 
     internal static IReadOnlyList<EmulationMediaDevice> HardDiskDevices(MachineConfiguration configuration) =>
-        !HasSt506(configuration) ? [] : Enumerable.Range(0, ArchimedesBoardConstants.HardDiskDrives).Select(unit =>
+        Enumerable.Range(0, HardDiskDriveCount(configuration)).Select(unit =>
             new EmulationMediaDevice(new(EmulationMediaCategory.HardDisk, unit), EmulationMediaType.HardDisk,
-                S.HardDiskExtensions, IsRemovable: false,
-                InterfaceChoices: [new(C.St506Interface, string.Empty, C.St506Interface)],
-                HardDiskFormats: ArchimedesDriveModels.HardDisks,
+                IsIntegrated(configuration)?C.IdeExtensions:S.HardDiskExtensions, IsRemovable: false,
+                InterfaceChoices: [new(HardDiskInterface(configuration), string.Empty, HardDiskInterface(configuration))],
+                HardDiskFormats: IsIntegrated(configuration)?ArchimedesDriveModels.IdeDisks:ArchimedesDriveModels.HardDisks,
                 ConfigurationKind: EmulationStorageConfigurationKind.HardDiskDrive,
                 ConfigurationFields: StorageFunctions.HardDiskFields(configuration, unit))).ToArray();
 
@@ -52,8 +55,8 @@ internal static partial class ArchimedesFunctions
     internal static IReadOnlyList<EmulationStorageDeviceSettings> DeviceSettings(MachineConfiguration configuration) =>
         Enumerable.Range(0, FloppyDriveCount(configuration)).Where(drive => FloppyConnected(configuration, drive))
         .Select(drive => new EmulationStorageDeviceSettings(new(EmulationMediaCategory.FloppyDrive, drive), StorageFunctions.Settings(configuration, drive)))
-        .Concat(Enumerable.Range(0, ArchimedesBoardConstants.HardDiskDrives).Where(unit => HardDiskConnected(configuration, unit))
-            .Select(unit => new EmulationStorageDeviceSettings(new(EmulationMediaCategory.HardDisk, unit), InterfaceId: C.St506Interface,
+        .Concat(Enumerable.Range(0, HardDiskDriveCount(configuration)).Where(unit => HardDiskConnected(configuration, unit))
+            .Select(unit => new EmulationStorageDeviceSettings(new(EmulationMediaCategory.HardDisk, unit), InterfaceId: HardDiskInterface(configuration),
                 Options: StorageFunctions.HardDiskFields(configuration, unit).ToDictionary(field => field.Id, field => field.Value ?? string.Empty, StringComparer.Ordinal))))
         .ToArray();
 
@@ -90,7 +93,7 @@ internal static partial class ArchimedesFunctions
             if (!allowed.Contains(device.Slot)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(settings));
             if (device.Slot.Category == EmulationMediaCategory.FloppyDrive)
             {
-                if (device.Floppy is not { } floppy || floppy.Model != C.Model || !S.Speeds.Contains(floppy.Speed)
+                if (device.Floppy is not { } floppy || floppy.Model != DefaultDriveModel(configuration) || !S.Speeds.Contains(floppy.Speed)
                     || floppy.Options?.Keys.Any(key => key is not (S.MechanicalSoundOption or S.SoundVolumeOption)) == true)
                     throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(settings));
                 options[S.Key(device.Slot.Index, S.ModelOption)] = floppy.Model;
@@ -99,7 +102,7 @@ internal static partial class ArchimedesFunctions
             }
             else
             {
-                if (device.InterfaceId is not null && device.InterfaceId != C.St506Interface
+                if (device.InterfaceId is not null && device.InterfaceId != HardDiskInterface(configuration)
                     || device.Options?.Keys.Any(key => !S.HardDiskOptions.Contains(key, StringComparer.Ordinal)) == true)
                     throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(settings));
                 foreach (var pair in device.Options ?? new Dictionary<string, string>()) options[S.HardDiskKey(device.Slot.Index, pair.Key)] = pair.Value;

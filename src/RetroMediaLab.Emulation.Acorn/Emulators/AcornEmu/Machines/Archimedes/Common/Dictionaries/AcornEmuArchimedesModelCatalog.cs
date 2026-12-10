@@ -16,5 +16,8 @@ internal static class AcornEmuArchimedesModelCatalog
         new(MachineModel.AcornA3000, ArchimedesBoardConstants.InitialFrameRate,
             V.DefaultWidth, V.DefaultHeight, V.PixelBytes, EmulationPixelFormat.Xrgb8888,
             C.DisplayAspectRatio, EmulationVideoStandard.Pal, ArchimedesFunctions.Create)
+        ,new(MachineModel.AcornA3010,ArchimedesBoardConstants.InitialFrameRate,V.DefaultWidth,V.DefaultHeight,V.PixelBytes,EmulationPixelFormat.Xrgb8888,C.DisplayAspectRatio,EmulationVideoStandard.Pal,ArchimedesFunctions.Create)
+        ,new(MachineModel.AcornA3020,ArchimedesBoardConstants.InitialFrameRate,V.DefaultWidth,V.DefaultHeight,V.PixelBytes,EmulationPixelFormat.Xrgb8888,C.DisplayAspectRatio,EmulationVideoStandard.Pal,ArchimedesFunctions.Create)
+        ,new(MachineModel.AcornA4000,ArchimedesBoardConstants.InitialFrameRate,V.DefaultWidth,V.DefaultHeight,V.PixelBytes,EmulationPixelFormat.Xrgb8888,C.DisplayAspectRatio,EmulationVideoStandard.Pal,ArchimedesFunctions.Create)
     ];
 }

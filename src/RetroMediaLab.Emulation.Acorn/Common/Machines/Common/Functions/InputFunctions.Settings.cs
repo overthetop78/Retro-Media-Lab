@@ -20,8 +20,8 @@ internal static class InputSettingsFunctions
         var ports = Enumerable.Range(ControllerPortConstants.MinimumControllerPort, CommonControllerFunctions.PortCount(configuration)).Select(index =>
         {
             var current = configured.FirstOrDefault(binding => binding.Port == index);
-            var peripheral = current?.Peripheral ?? (configuration.Model == MachineModel.BbcMasterCompact ? PeripheralCategory.DigitalJoystick : PeripheralCategory.AnalogJoystick);
-            if (peripheral == PeripheralCategory.Automatic) peripheral = configuration.Model == MachineModel.BbcMasterCompact ? PeripheralCategory.DigitalJoystick : PeripheralCategory.AnalogJoystick;
+            var peripheral = current?.Peripheral ?? (configuration.Model is MachineModel.BbcMasterCompact or MachineModel.AcornA3010 ? PeripheralCategory.DigitalJoystick : PeripheralCategory.AnalogJoystick);
+            if (peripheral == PeripheralCategory.Automatic) peripheral = configuration.Model is MachineModel.BbcMasterCompact or MachineModel.AcornA3010 ? PeripheralCategory.DigitalJoystick : PeripheralCategory.AnalogJoystick;
             return new EmulationControllerPort(
                 index + BufferConstants.IndexIncrement,
                 choices,

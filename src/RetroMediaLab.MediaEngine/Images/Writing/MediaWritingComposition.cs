@@ -140,6 +140,13 @@ public sealed class MediaWritingComposition
         [
             new RetroMediaLab.MediaEngine.Images.Formats.Floppy.Jfd.JfdWriter(),
             new RetroMediaLab.MediaEngine.Images.Formats.Floppy.HxcStream.HxcStreamWriter(),
+            new SectorMediaImageWriterAdapter("sega-sf7000", [DiskImageFormatIds.SegaSf7000], [".sf", ".sf7"],
+                (image, _, format, _) => image.FormatId.Equals(format, StringComparison.OrdinalIgnoreCase) && DefinedRawImageWriter.CanWrite(image, format),
+                async (image, _, path, format, token) =>
+                {
+                    await definedRaw.WriteAsync(image, path, format, token).ConfigureAwait(false);
+                    return [path];
+                }),
             new SectorMediaImageWriterAdapter("defined-img", DiskDefsFormatReader.RawDefinitions.Keys, [".img"],
                 (image, _, format, _) => image.FormatId.Equals(format, StringComparison.OrdinalIgnoreCase) && DefinedRawImageWriter.CanWrite(image, format),
                 async (image, _, path, format, token) =>

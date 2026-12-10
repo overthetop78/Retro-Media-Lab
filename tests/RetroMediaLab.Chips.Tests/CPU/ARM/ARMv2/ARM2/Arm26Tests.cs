@@ -351,6 +351,109 @@ public sealed partial class Arm26Tests
         Assert.Equal(Arm26Mode.Supervisor, cpu.Mode);
     }
 
+    [Fact]
+    public void IntegratedArm250UsesTheExistingArm2asCore()
+    {
+        var bus=new ArmBus();
+        bus.Words[0]=0xe3a00c01;bus.Words[4]=0xe3a01037;bus.Words[8]=0xe1002091;bus.Words[256]=77;
+        var chip=new RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services.Arm250(bus,new byte[4],1024*1024);
+        chip.Reset(true);Run(chip.Cpu,3);
+        Assert.Equal(77u,chip.Cpu.GetRegister(2));Assert.Equal(55u,bus.Words[256]);
+        Assert.Equal(new[]{true,false},bus.LockStates);Assert.Equal(1024*1024,chip.Memory.RamBytes);
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services.Arm250(bus,new byte[4],8*1024*1024));
+    }
+
+    [Theory]
+    [InlineData(0,24000000)]
+    [InlineData(4,25175000)]
+    [InlineData(8,36000000)]
+    public void IntegratedArm250VideoClockKeepsFractionAcrossBatches(byte control,int frequency)
+    {
+        var a=new RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services.Arm250(new ArmBus(),new byte[4],1024*1024);
+        var b=new RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services.Arm250(new ArmBus(),new byte[4],1024*1024);
+        foreach(var chip in new[]{a,b})
+        {
+            chip.WriteVideoControl(control);
+            chip.Video.Write(0x80000000u | (31u<<14));chip.Video.Write(0xa0000000u | (3u<<14));chip.Video.Write(0xe000000cu);
+            Assert.Equal(frequency,chip.VideoClockHz);
+        }
+        a.AdvanceVideo(1601);for(int i=0;i<1601;i++)b.AdvanceVideo(1);
+        Assert.Equal(a.Video.Frame,b.Video.Frame);Assert.Equal(a.Video.Raster,b.Video.Raster);
+        Assert.Equal(a.Video.HorizontalPixel,b.Video.HorizontalPixel);
+        Assert.Equal(a.Video.TakeAudioSample(),b.Video.TakeAudioSample());
+        a.WriteVideoControl(12);Assert.True(a.ReservedVideoClock);Assert.Equal(frequency,a.VideoClockHz);
+    }
+
+    [Theory]
+    [InlineData((byte)0)]
+    [InlineData((byte)4)]
+    [InlineData((byte)12)]
+    public void IntegratedContextRestoresAllOwnersAndFractionalVideoPhase(byte control)
+    {
+        var bus = new ArmBus(); bus.Words[0] = 0xe2800001; bus.Words[4] = 0xeafffffd;
+        var chip = new RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services.Arm250(bus, new byte[4], 1024 * 1024);
+        chip.Reset(true); chip.WriteVideoControl(8); chip.WriteVideoControl(control);
+        chip.Video.Write(0x80000000u | (31u << 14)); chip.Video.Write(0xa0000000u | (3u << 14));
+        chip.Video.Write(0xe000000cu); chip.Memory.WritePhysicalWord(256, 0x12345678);
+        chip.AdvanceVideo(123); chip.Ioc.Advance(7); Run(chip.Cpu, 3);
+        byte[] snapshot = chip.SaveContext();
+        void Resume()
+        {
+            for (int i = 0; i < 17; i++) { chip.AdvanceVideo(37 + i % 3); chip.Ioc.Advance(3); chip.Cpu.Step(); }
+        }
+        Resume(); byte[] expected = chip.SaveContext();
+        for (int repeat = 0; repeat < 3; repeat++)
+        {
+            int accesses = bus.Accesses.Count;
+            Assert.True(chip.CanLoadContext(snapshot)); chip.LoadContext(snapshot);
+            Assert.Equal(accesses, bus.Accesses.Count);
+            Assert.Equal(control, chip.VideoControl); Assert.Equal(0x12345678u, chip.Memory.ReadPhysicalWord(256));
+            Resume(); Assert.Equal(expected, chip.SaveContext()); chip.Memory.WritePhysicalWord(256, 0);
+        }
+        byte[] before = chip.SaveContext();
+        Assert.False(chip.CanLoadContext(snapshot.AsSpan(0, snapshot.Length - 1)));
+        Assert.Throws<ArgumentException>(() => chip.LoadContext(snapshot.AsSpan(0, snapshot.Length - 1)));
+        Assert.Equal(before, chip.SaveContext());
+        var differentRom = new RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services.Arm250(new ArmBus(), new byte[] { 1, 0, 0, 0 }, 1024 * 1024);
+        Assert.False(differentRom.CanLoadContext(snapshot));
+    }
+
+    [Theory]
+    [InlineData(Arm26Model.Arm2)]
+    [InlineData(Arm26Model.Arm250)]
+    [InlineData(Arm26Model.Arm3)]
+    public void ContextRestoresPendingPipelineWithoutBusAccess(Arm26Model model)
+    {
+        var (cpu, bus) = Machine(model, 0xe2800001, 0xeafffffd);
+        Run(cpu, 5);
+        byte[] snapshot = cpu.SaveContext();
+        Run(cpu, 8);
+        byte[] expected = cpu.SaveContext();
+        for (int repeat = 0; repeat < 3; repeat++)
+        {
+            int accesses = bus.Accesses.Count;
+            Assert.True(cpu.CanLoadContext(snapshot));
+            cpu.LoadContext(snapshot);
+            Assert.Equal(accesses, bus.Accesses.Count);
+            Run(cpu, 8);
+            Assert.Equal(expected, cpu.SaveContext());
+        }
+        byte[] badFlag = (byte[])snapshot.Clone(); badFlag[80] = 2;
+        byte[] beforeBadFlag = cpu.SaveContext();
+        Assert.False(cpu.CanLoadContext(badFlag));
+        Assert.Throws<ArgumentException>(() => cpu.LoadContext(badFlag));
+        Assert.Equal(beforeBadFlag, cpu.SaveContext());
+        byte[] invalid = (byte[])snapshot.Clone();
+        invalid[0] ^= 1;
+        byte[] before = cpu.SaveContext();
+        Assert.False(cpu.CanLoadContext(invalid));
+        Assert.Throws<ArgumentException>(() => cpu.LoadContext(invalid));
+        Assert.Equal(before, cpu.SaveContext());
+        invalid = (byte[])snapshot.Clone();
+        invalid[4] = 0xff;
+        Assert.False(cpu.CanLoadContext(invalid));
+    }
+
     private static (CpuArm26 Cpu, ArmBus Bus) Machine(params uint[] instructions) => Machine(Arm26Model.Arm2, instructions);
 
     private static (CpuArm26 Cpu, ArmBus Bus) Machine(Arm26Model model, params uint[] instructions)

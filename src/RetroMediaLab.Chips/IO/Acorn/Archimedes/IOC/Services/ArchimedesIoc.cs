@@ -4,7 +4,7 @@ using C = RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Constants.ArchimedesIocCon
 namespace RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Services;
 
 /// <summary>IOC : interruptions, quatre compteurs 2 MHz, port ouvert et KART 8N2.</summary>
-public sealed class ArchimedesIoc
+public sealed partial class ArchimedesIoc
 :RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Interfaces.IArchimedesIoc{
     private readonly ushort[] _timerReload = new ushort[C.TimerCount];
     private readonly int[] _timerRemaining = new int[C.TimerCount];

@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 using static RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
@@ -10,7 +10,7 @@ public sealed class PowerTests
     [InlineData(4_000_000)] [InlineData(8_000_000)]
     public void StandbyAndWakeRespectThirtyTwoAndSixteenNativeClocks(int frequency)
     {
-        var chip = new Upd765(_ => 0x20, (_, _) => { }, frequency, Upd765Model.Upd72065B);
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x20, (_, _) => { }, frequency, Upd765Model.Upd72065B);
         Specify(chip, false);
         Auxiliary(chip, 0x35);
         Assert.Equal(Upd765PowerState.EnteringStandby, chip.PowerState); Assert.Equal(32, chip.NextEventTicks);
@@ -28,7 +28,7 @@ public sealed class PowerTests
     [InlineData(Upd765Model.Upd765A)] [InlineData(Upd765Model.Upd765B)]
     public void OriginalVariantsIgnoreTheCmosAuxiliaryRegister(Upd765Model model)
     {
-        var chip = new Upd765(_ => 0x20, (_, _) => { }, model: model);
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x20, (_, _) => { }, model: model);
         foreach (var command in new byte[] { 0x34, 0x35, 0x36 }) Auxiliary(chip, command);
         chip.Advance(32000); Assert.Equal(Upd765PowerState.Active, chip.PowerState);
         Assert.False(chip.Irq); Assert.Equal(0x80, chip.ReadMainStatus());
@@ -38,7 +38,7 @@ public sealed class PowerTests
     public void StandbyPreservesTheRemainingPollingDeadlineAndDoesNotSampleReady()
     {
         var ready = true; var samples = 0;
-        var chip = new Upd765(unit => { samples++; return unit == 0 && ready ? (byte)0x20 : (byte)0; }, (_, _) => { }, model: Upd765Model.Upd72065B);
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(unit => { samples++; return unit == 0 && ready ? (byte)0x20 : (byte)0; }, (_, _) => { }, model: Upd765Model.Upd72065B);
         Specify(chip, false); chip.WriteAuxiliaryCommand(0x35); chip.Advance(32);
         var before = samples; ready = false; chip.Advance(1_000_000);
         Assert.Equal(before, samples); Assert.False(chip.Irq);
@@ -68,7 +68,7 @@ public sealed class PowerTests
     [Fact]
     public void AuxiliaryCommandsAreSampledAtTheEndOfTheStatusRegisterWriteStrobe()
     {
-        var chip = new Upd765(_ => 0x20, (_, _) => { }, model: Upd765Model.Upd72065B);
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x20, (_, _) => { }, model: Upd765Model.Upd72065B);
         chip.SetBus(true, false, true, false, value: 0x36);
         Assert.Equal(Upd765PowerState.Active, chip.PowerState);
         chip.SetBus(true, false, true, false, value: 0x35);
@@ -82,7 +82,7 @@ public sealed class PowerTests
     [Fact]
     public void DataRegisterValuesCannotBeMistakenForAnAuxiliaryReset()
     {
-        var chip = new Upd765(_ => 0x20, (_, _) => { }, model: Upd765Model.Upd72065B);
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x20, (_, _) => { }, model: Upd765Model.Upd72065B);
         Send(chip, 0x36); Assert.Equal(0x80, chip.ReadFifo());
         Assert.False(chip.Irq); Assert.Equal(Upd765PowerState.Active, chip.PowerState);
     }

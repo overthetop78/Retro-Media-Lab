@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 using static RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
@@ -30,7 +30,7 @@ internal sealed class PinFixture
     {
         _mfm = mfm;
         Pio = pio;
-        Chip = new(unit => Status[unit], (unit, direction) => Position[unit] += direction, model: model);
+        Chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(unit => Status[unit], (unit, direction) => Position[unit] += direction, model: model);
         Specify(Chip, pio);
     }
 

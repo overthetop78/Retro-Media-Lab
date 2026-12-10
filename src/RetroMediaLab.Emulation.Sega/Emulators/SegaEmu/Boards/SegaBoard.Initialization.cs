@@ -84,6 +84,7 @@ internal abstract partial class SegaBoard
     protected byte ReadSg1000Port(uint port) => z80_sg_port_r(port);
     protected void WriteSg1000Port(uint port, byte value) => z80_sg_port_w(port, value);
     protected uint MachineZ80Cycles => z80.cycles;
+    protected Span<byte> MachineWorkRam => work_ram;
     private bool _flatZ80Memory;
     protected void MapFlatZ80Memory(byte[]? lowRom, int romWindow = 0x4000, int ramStart = 0)
     {

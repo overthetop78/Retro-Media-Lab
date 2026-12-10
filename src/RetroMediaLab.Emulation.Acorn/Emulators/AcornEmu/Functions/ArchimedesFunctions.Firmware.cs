@@ -22,7 +22,9 @@ internal static partial class ArchimedesFunctions
         AcornFirmware.BySha1.TryGetValue(hash, out var identity);
         return Slots(configuration).Select(slot => new EmulationFirmwareCandidate(
             hash + C.IdentitySeparator + slot.FieldId, path, identity?.Name ?? Path.GetFileName(path), identity?.Version,
-            AcornArchimedesModel.Get(hash, FirmwareCategory.OperatingSystem, supportsArthur), slot.FieldId)).ToArray();
+            IsIntegrated(configuration) && bytes.Length != C.LargeSystemRomBytes
+                ? EmulationFirmwareCompatibility.Incompatible
+                : AcornArchimedesModel.Get(hash, FirmwareCategory.OperatingSystem, supportsArthur), slot.FieldId)).ToArray();
     }
 
     internal static byte[] ReadSystemRom(MachineConfiguration configuration, bool supportsArthur)
@@ -33,7 +35,8 @@ internal static partial class ArchimedesFunctions
                 ExceptionText.Get(CoreErrorResourceKeys.NamedFirmwareMissing,
                     ExceptionText.Get(SettingsConstants.ResourceFirmware)), isLocalized: true);
         var bytes = File.ReadAllBytes(path);
-        if (bytes.Length is not (C.SmallSystemRomBytes or C.LargeSystemRomBytes)
+        if (IsIntegrated(configuration) && bytes.Length != C.LargeSystemRomBytes
+            || bytes.Length is not (C.SmallSystemRomBytes or C.LargeSystemRomBytes)
             || AcornArchimedesModel.Get(Convert.ToHexString(SHA1.HashData(bytes)), FirmwareCategory.OperatingSystem,
                 supportsArthur) == EmulationFirmwareCompatibility.Incompatible)
             throw new EmulationException(ErrorCategory.Firmware, ErrorCode.FirmwareInvalid,

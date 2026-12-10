@@ -85,4 +85,51 @@ public sealed class IocTests
             ioc.KeyboardTransmitted = null;
         }
     }
+
+    [Fact]
+    public void ContextResumesTimerAndKartAtTheSameDeadlinesWithoutLoadCallbacks()
+    {
+        var ioc = new ArchimedesIoc(); ioc.Reset(false);
+        ioc.Write(0x40, 3); ioc.Write(0x48, 0);
+        ioc.Write(0x70, 1); ioc.Write(0x78, 0);
+        ioc.Write(4, 0x55); Assert.True(ioc.ReceiveKeyboardByte(0xa5));
+        ioc.Advance(543);
+        byte[] snapshot = ioc.SaveContext();
+        var events = new List<string>();
+        ioc.ControlWritten = value => events.Add("control:" + value);
+        ioc.KeyboardTransmitted = value => events.Add("tx:" + value);
+        ioc.BaudTransitions = count => events.Add("baud:" + count);
+        try
+        {
+            void Resume()
+            {
+                ioc.Advance(1);
+                Assert.Equal(0xa5, ioc.Read(4));
+                Assert.Equal(0x20, ioc.Read(0x10) & 0x20);
+                ioc.Advance(159);
+                Assert.True(ioc.KeyboardReceiveBusy);
+                ioc.Advance(1);
+                Assert.False(ioc.KeyboardReceiveBusy);
+            }
+            Resume(); byte[] expected = ioc.SaveContext(); string[] expectedEvents = events.ToArray();
+            Assert.Contains("tx:85", expectedEvents);
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                events.Clear();
+                Assert.True(ioc.CanLoadContext(snapshot)); ioc.LoadContext(snapshot);
+                Assert.Empty(events);
+                Resume(); Assert.Equal(expectedEvents, events); Assert.Equal(expected, ioc.SaveContext());
+            }
+            byte[] badFlag = (byte[])snapshot.Clone(); badFlag[44] = 2;
+        byte[] beforeBadFlag = ioc.SaveContext();
+        Assert.False(ioc.CanLoadContext(badFlag));
+        Assert.Throws<ArgumentException>(() => ioc.LoadContext(badFlag));
+        Assert.Equal(beforeBadFlag, ioc.SaveContext());
+        byte[] invalid = (byte[])snapshot.Clone(); invalid[0] ^= 1;
+            Assert.False(ioc.CanLoadContext(invalid));
+            Assert.Throws<ArgumentException>(() => ioc.LoadContext(invalid));
+            Assert.Equal(expected, ioc.SaveContext());
+        }
+        finally { ioc.ControlWritten = null; ioc.KeyboardTransmitted = null; ioc.BaudTransitions = null; }
+    }
 }

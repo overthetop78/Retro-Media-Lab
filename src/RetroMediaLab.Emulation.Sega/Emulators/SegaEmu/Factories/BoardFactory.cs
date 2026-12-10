@@ -8,7 +8,11 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaDrive;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Pico;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Disk;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Ports;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Services.Printer;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sf7000.Interfaces;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sg1000;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;

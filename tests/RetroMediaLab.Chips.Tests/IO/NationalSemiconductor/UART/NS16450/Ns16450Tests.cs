@@ -384,6 +384,42 @@ public sealed partial class Ns16450Tests
         Assert.True(device.Txd);
     }
 
+    [Fact]
+    public void ContextResumesConnectedUartsMidFrameWithoutPublishingPins()
+    {
+        var sender = Device(0x1b); var receiver = Device(0x1b);
+        var events = new List<string>(); int step = 0;
+        sender.TransmitChanged = high => { receiver.SetRxd(high); events.Add("tx:" + step + ":" + high); };
+        sender.BaudOutChanged = high => events.Add("baud:" + step + ":" + high);
+        receiver.InterruptChanged = high => events.Add("irq:" + step + ":" + high);
+        try
+        {
+            sender.Write(1, 15); receiver.Write(1, 15); sender.Write(0, 0x55);
+            ClockPair(sender, receiver, 83); sender.Write(0, 0xa5);
+            byte[] tx = sender.SaveContext(), rx = receiver.SaveContext();
+            (byte Status, byte Data) Resume()
+            {
+                for (step = 0; step < 400; step++) ClockPair(sender, receiver, 1);
+                return (receiver.Read(5), receiver.Read(0));
+            }
+            events.Clear(); var expectedData = Resume(); string[] expectedEvents = events.ToArray();
+            byte[] expectedTx = sender.SaveContext(), expectedRx = receiver.SaveContext();
+            Assert.Equal(0xa5, expectedData.Data); Assert.Equal(3, expectedData.Status & 3);
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                events.Clear(); Assert.True(sender.CanLoadContext(tx)); Assert.True(receiver.CanLoadContext(rx));
+                sender.LoadContext(tx); receiver.LoadContext(rx); Assert.Empty(events);
+                Assert.Equal(expectedData, Resume()); Assert.Equal(expectedEvents, events);
+                Assert.Equal(expectedTx, sender.SaveContext()); Assert.Equal(expectedRx, receiver.SaveContext());
+            }
+            byte[] invalid = (byte[])tx.Clone(); invalid[17] = 2;
+            Assert.False(sender.CanLoadContext(invalid)); Assert.Throws<ArgumentException>(() => sender.LoadContext(invalid));
+            Assert.Equal(expectedTx, sender.SaveContext());
+            Assert.False(new Ns16450(24000000, 24000000, 13).CanLoadContext(tx));
+        }
+        finally { sender.TransmitChanged = null; sender.BaudOutChanged = null; receiver.InterruptChanged = null; }
+    }
+
     private static Ns16450 Device(byte control = 3)
     {
         var device = new Ns16450(1843200);

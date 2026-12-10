@@ -63,7 +63,7 @@ internal static class ControllerFunctions
 
     internal static IReadOnlySet<PeripheralCategory> Peripherals(MachineModel model)
     {
-        return new HashSet<PeripheralCategory>(HardwareModelCatalog.Get(model).Ports.Where(port => port.Capability != HardwarePortCapability.Keyboard).Select(port => FromCapability(port.Capability)).Append(PeripheralCategory.None)
+        return new HashSet<PeripheralCategory>(HardwareModelCatalog.Get(model).Ports.Where(port => port.Capability is HardwarePortCapability.AnalogJoystick or HardwarePortCapability.DigitalJoystick).Select(port => FromCapability(port.Capability)).Append(PeripheralCategory.None)
             .Append(PeripheralCategory.Automatic));
     }
 

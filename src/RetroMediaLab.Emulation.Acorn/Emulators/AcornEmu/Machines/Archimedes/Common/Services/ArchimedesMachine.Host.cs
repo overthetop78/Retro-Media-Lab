@@ -3,15 +3,17 @@ using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.C
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services;
 
 /// <summary>Adaptation de la carte aux sorties communes, sans ajouter de périphérique absent.</summary>
-internal sealed partial class ArchimedesMachine
+internal partial class ArchimedesMachine
 {
     public long? ProcessorClockHz => _cpuClockHz;
     public int? VideoWidth => Width;
     public int? VideoHeight => Height;
-    public double? VideoFramesPerSecond => _vidc.FramesPerSecond;
+    public double? VideoFramesPerSecond => _integrated is null
+        ? _vidc.FramesPerSecond
+        : _vidc.FramesPerSecond * _integrated.VideoClockHz / C.MasterClockHz;
     public double? VideoFrameDurationSeconds => _lastFrameSeconds > 0 ? _lastFrameSeconds : null;
     public int FloppyDriveCount => _floppyDriveCount;
-    public int HardDiskDriveCount => _hardDisk is null ? 0 : C.HardDiskDrives;
+    public int HardDiskDriveCount => _arm250Board?.HardDiskDriveCount ?? (_hardDisk is null ? 0 : C.HardDiskDrives);
     public EmulationAudioChannelLayout AudioChannelLayout => EmulationAudioChannelLayout.Stereo;
     public string? NonvolatileMemoryFile => C.CmosFile;
     public IEmulatorTapeTransport? TapeTransport => null;

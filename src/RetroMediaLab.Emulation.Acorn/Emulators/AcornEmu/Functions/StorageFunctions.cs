@@ -15,7 +15,7 @@ internal static partial class StorageFunctions
 {
     internal static bool Connected(MachineConfiguration configuration, int drive) => ArchimedesFunctions.IsModel(configuration) ? ArchimedesFunctions.FloppyConnected(configuration, drive) : !MasterFunctions.IsEt(configuration) && ((ModelBPlusFunctions.IsModel(configuration) || MasterFunctions.HasFixedDrive(configuration)) && drive == EmulationMediaSlot.Floppy0.Index || (configuration.Options.TryGetValue(C.Key(drive, C.ConnectedOption), out var value) ? bool.Parse(value) : configuration.Media.Any(media => media.Slot == new EmulationMediaSlot(EmulationMediaCategory.FloppyDrive, drive))));
     internal static bool HasInterface(MachineConfiguration configuration) => ArchimedesFunctions.IsModel(configuration) || !MasterFunctions.IsEt(configuration) && (MasterFunctions.IsModel(configuration) || FloppyExtensionFunctions.HasInterface(configuration) || Enumerable.Range(0, C.DriveCount).Any(drive => Connected(configuration, drive)));
-    internal static bool UsesWd1770(MachineConfiguration configuration) => ArchimedesFunctions.IsModel(configuration) || MasterFunctions.IsModel(configuration) || FloppyExtensionFunctions.UsesWd1770(configuration);
+    internal static bool UsesWd1770(MachineConfiguration configuration) => ArchimedesFunctions.IsModel(configuration) && !ArchimedesFunctions.IsIntegrated(configuration) || MasterFunctions.IsModel(configuration) || FloppyExtensionFunctions.UsesWd1770(configuration);
     internal static IReadOnlyList<string> Extensions(MachineConfiguration configuration) => CreationModels(configuration).SelectMany(model => model.AcceptedExtensions).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     private static IReadOnlyList<string> DriveExtensions(MachineConfiguration configuration, int drive) => CreationModels(configuration).Single(model => model.Value == Settings(configuration, drive).Model).AcceptedExtensions;
     internal static FloppyDriveSettings Settings(MachineConfiguration configuration, int drive) => new(Model(configuration, drive), configuration.Options.GetValueOrDefault(C.Key(drive, C.SpeedOption), C.DefaultSpeed), bool.Parse(configuration.Options.GetValueOrDefault(C.Key(drive, C.ProtectedOption), bool.FalseString)), false, new Dictionary<string, string> { [C.MechanicalSoundOption] = configuration.Options.GetValueOrDefault(C.Key(drive, C.MechanicalSoundOption), bool.TrueString), [C.SoundVolumeOption] = EmulationMechanicalSoundSettings.ReadVolume(configuration.Options, C.Key(drive, C.SoundVolumeOption)).ToString(System.Globalization.CultureInfo.InvariantCulture) });
@@ -43,7 +43,7 @@ internal static partial class StorageFunctions
         hardDisk = false; index = default; option = string.Empty; return false;
     }
     private static IReadOnlyList<FloppyDriveModelChoice> CreationModels(MachineConfiguration configuration) =>
-        ArchimedesFunctions.IsModel(configuration) ? ArchimedesDriveModels.Floppies : configuration.Model == MachineModel.AcornAtom ? AtomFloppyDriveModels.All : FloppyDriveModels.Available(UsesWd1770(configuration), MasterFunctions.IsCompact(configuration));
+        ArchimedesFunctions.IsModel(configuration) ? ArchimedesFunctions.IsIntegrated(configuration)?ArchimedesDriveModels.IntegratedFloppies:ArchimedesDriveModels.Floppies : configuration.Model == MachineModel.AcornAtom ? AtomFloppyDriveModels.All : FloppyDriveModels.Available(UsesWd1770(configuration), MasterFunctions.IsCompact(configuration));
     private static string Model(MachineConfiguration configuration, int drive)
     {
         if (ArchimedesFunctions.IsModel(configuration)) return ArchimedesFunctions.DriveModel(configuration, drive);
@@ -111,7 +111,7 @@ internal static partial class StorageFunctions
 
     internal static void ValidateMedia(IEmulationDiskImage image, FloppyDriveSettings settings)
     {
-        if (!(settings.Model == ArchDrive.Model ? ArchimedesDriveModels.SupportsFloppy(image) : FloppyDriveModels.Supports(settings.Model, image)))
+        if (!(settings.Model == ArchDrive.IntegratedModel?ArchimedesDriveModels.SupportsIntegratedFloppy(image):settings.Model == ArchDrive.Model ? ArchimedesDriveModels.SupportsFloppy(image) : FloppyDriveModels.Supports(settings.Model, image)))
             throw new InvalidDataException(ErrorMessages.IncompatibleMedia);
     }
 }

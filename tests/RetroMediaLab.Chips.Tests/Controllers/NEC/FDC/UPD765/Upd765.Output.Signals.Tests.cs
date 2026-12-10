@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Enums;
-using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Services;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Enums;
+using RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services;
 using static RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.NEC.FDC.UPD765;
@@ -127,7 +127,7 @@ public sealed class OutputSignalsTests
     public void FaultResetPulseLastsSixtyFourNativeClocksBeforeHeadLoad(int clock)
     {
         var transitions = new List<bool>();
-        var chip = new Upd765(
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(
             _ => 0x38, (_, _) => { }, clockFrequency: clock);
         Specify(chip, false); chip.FaultResetChanged = transitions.Add;
         Send(chip, 0x4a, 0);
@@ -160,6 +160,65 @@ public sealed class OutputSignalsTests
         Assert.False(rig.Chip.FaultReset); Assert.False(rig.Chip.HeadLoaded);
     }
     [Theory]
+    [InlineData(Upd765Model.Upd765A, 1)] [InlineData(Upd765Model.Upd765A, 2)] [InlineData(Upd765Model.Upd765A, 3)]
+    [InlineData(Upd765Model.Upd765B, 1)] [InlineData(Upd765Model.Upd765B, 2)] [InlineData(Upd765Model.Upd765B, 3)]
+    [InlineData(Upd765Model.Upd72065B, 1)] [InlineData(Upd765Model.Upd72065B, 2)] [InlineData(Upd765Model.Upd72065B, 3)]
+    public void ResetFromPreparationStatusReadCannotResumeTheOldCommand(Upd765Model model, int stage)
+    {
+        Upd765? chip = null;
+        bool armed = false, triggered = false;
+        int reads = 0;
+        chip = Create(_ =>
+        {
+            if (armed && !triggered && ++reads == (stage == 2 ? 2 : 1))
+            {
+                triggered = true;
+                chip!.SetReset(true);
+                return stage == 1 ? (byte)0x18 : stage == 2 ? (byte)0x78 : (byte)0xb8;
+            }
+            return 0x38;
+        }, (_, _) => { }, model: model);
+        try
+        {
+            Specify(chip, false);
+            if (stage == 3) chip.FaultResetChanged = high => { if (!high) armed = true; };
+            else chip.DriveSignalsChanged = () => armed = true;
+            if (stage == 2) Send(chip, 0x45, 0, 0, 0, 1, 0, 1, 0x1b, 0xff);
+            else Send(chip, 0x4a, 0);
+            if (stage == 3) chip.Advance(64);
+            Assert.True(triggered);
+            Assert.Equal(0, chip.ReadMainStatus());
+            Assert.False(chip.Active); Assert.False(chip.FaultReset); Assert.False(chip.HeadLoaded);
+            chip.Advance(256);
+            Assert.Equal(0, chip.ReadMainStatus()); Assert.False(chip.Active);
+        }
+        finally { chip.DriveSignalsChanged = null; chip.FaultResetChanged = null; }
+    }
+
+    [Theory]
+    [InlineData(Upd765Model.Upd765A)] [InlineData(Upd765Model.Upd765B)] [InlineData(Upd765Model.Upd72065B)]
+    public void ResetFromSenseInterruptAcknowledgeCannotPublishTheOldResult(Upd765Model model)
+    {
+        var chip = Create(unit => unit == 0 ? (byte)0x38 : (byte)0, (_, _) => { }, model: model);
+        chip.SetReset(true); chip.SetReset(false); chip.Advance(10000);
+        Assert.True(chip.Irq);
+        bool triggered = false;
+        chip.InterruptChanged = high =>
+        {
+            if (!high && !triggered) { triggered = true; chip.SetReset(true); }
+        };
+        try
+        {
+            Send(chip, 8);
+            Assert.True(triggered); Assert.Equal(0, chip.ReadMainStatus());
+            Assert.False(chip.Active); Assert.False(chip.Irq);
+            chip.Advance(256);
+            Assert.Equal(0, chip.ReadMainStatus()); Assert.False(chip.Active);
+        }
+        finally { chip.InterruptChanged = null; }
+    }
+
+    [Theory]
     [InlineData(Upd765Model.Upd765A, 4800)]
     [InlineData(Upd765Model.Upd765B, 4800)]
     [InlineData(Upd765Model.Upd72065B, 800)]
@@ -179,7 +238,7 @@ public sealed class OutputSignalsTests
     [InlineData(4_000_000)] [InlineData(8_000_000)]
     public void IndexBlankingUsesNativeClocksRatherThanFixedWallTime(int clock)
     {
-        var chip = new Upd765(_ => 0x38, (_, _) => { }, clockFrequency: clock);
+        var chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => 0x38, (_, _) => { }, clockFrequency: clock);
         Specify(chip, false); Send(chip, 0x4a, 0);
         while (chip.NextEventTicks != long.MaxValue) Event(chip);
         chip.SetIndex(true); Assert.Equal(4800, chip.NextEventTicks);
@@ -238,7 +297,7 @@ public sealed class OutputSignalsTests
     public void ResetFromTheStatusInputCallbackCancelsTheAdvance()
     {
         Upd765? chip = null; var armed = false;
-        chip = new(_ => { if (armed) chip!.SetReset(true); return 0x38; }, (_, _) => { });
+        chip = RetroMediaLab.Chips.Tests.Shared.Upd765TestCommands.Create(_ => { if (armed) chip!.SetReset(true); return 0x38; }, (_, _) => { });
         Specify(chip, false); Send(chip, 0x4a, 0); chip.Advance(64 + 16000);
         Assert.True(chip.Active); armed = true; chip.Advance(1000); armed = false;
         Assert.Equal(0, chip.ReadMainStatus()); Assert.False(chip.Active); Assert.False(chip.HeadLoaded);

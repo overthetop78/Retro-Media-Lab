@@ -19,7 +19,7 @@ public sealed partial class AtaPio
             var image = _disk(_unit);
             if (!ReferenceEquals(Current.Image, image))
             {
-                ReplaceImage(Current, image);
+                ReplaceImage(Current, image, _unit);
                 Finish(C.AbortError);
                 return;
             }
