@@ -4,46 +4,59 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hard
 
 internal sealed partial class Bba
 {
-    private int DeliverReceive(int tag, int cycles, int jitter, nint argument)
+    private int DeliverReceive(
+        int tag,
+        int cycles,
+        int jitter,
+        nint argument)
     {
-        if (Volatile.Read(ref _rxPending) && _device is { } device)
+        if (!Volatile.Read(ref _rxPending) ||
+            _device is not { } device)
         {
-            while (device.CanReceive())
+            return RxPollCycles;
+        }
+
+        Span<byte> packet =
+            stackalloc byte[MaxEthernetFrameSize];
+
+        while (device.CanReceive())
+        {
+            int length;
+            uint generation;
+
+            lock (RxLock)
             {
-                byte[] packet;
-                int slot;
-                int length;
-                uint generation;
-                lock (RxLock)
-                {
-                    if (_rxCount == 0)
-                        break;
-                    slot = _rxHead;
-                    packet = _rxBuffers[slot]!;
-                    length = _rxLengths[slot];
-                    generation = _rxGeneration;
-                    _rxBuffers[slot] = null;
-                    _rxHead = (_rxHead + 1) % RxQueueMax;
-                    _rxCount--;
-                    Volatile.Write(ref _rxPending, _rxCount != 0);
-                }
-                // Consume before callbacks: rejected or overflowing frames must not be replayed.
-                try
-                {
-                    device.Receive(packet.AsSpan(0, length));
-                }
-                finally
-                {
-                    lock (RxLock)
-                    {
-                        if (generation == _rxGeneration && _rxBuffers[slot] is null)
-                            _rxBuffers[slot] = packet;
-                    }
-                }
-                if (generation != _rxGeneration || !ReferenceEquals(device, _device))
+                if (_rxCount == 0)
                     break;
+
+                int slot = _rxHead;
+
+                length = _rxLengths[slot];
+                generation = _rxGeneration;
+
+                _rxBuffers[slot]!
+                    .AsSpan(0, length)
+                    .CopyTo(packet);
+
+                _rxHead =
+                    (_rxHead + 1) & (RxQueueMax - 1);
+
+                _rxCount--;
+
+                Volatile.Write(
+                    ref _rxPending,
+                    _rxCount != 0);
+            }
+
+            device.Receive(packet[..length]);
+
+            if (generation != _rxGeneration ||
+                !ReferenceEquals(device, _device))
+            {
+                break;
             }
         }
+
         return RxPollCycles;
     }
     public long NowNanoseconds => _host.NowNanoseconds;

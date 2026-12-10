@@ -163,8 +163,11 @@ public sealed partial class OpticalDiscSession : IDisposable
                 await _sectors.ReadStoredSectorAsync(track,sector,target,cancellationToken).ConfigureAwait(false);
                 if (sector >= 0 && subchannels[index] is { } sub)
                 {
-                    byte[]? data = await _sectors.ReadSubchannelAsync(track,sector,cancellationToken).ConfigureAwait(false);
-                    if (data is not null) data.CopyTo(sub,checked((int)(sector * track.SubchannelBytesPerSector)));
+                    int width = track.SubchannelBytesPerSector;
+                    int destinationOffset = checked((int)(sector * width));
+                    long sourceOffset = checked(track.SubchannelSourceOffset + sector * track.SubchannelStride);
+                    await track.SubchannelSource!.ReadExactlyAsync(sourceOffset,
+                        sub.AsMemory(destinationOffset, width), cancellationToken).ConfigureAwait(false);
                 }
             }
         }

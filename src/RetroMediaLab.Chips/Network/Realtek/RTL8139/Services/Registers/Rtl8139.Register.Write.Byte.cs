@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 public sealed partial class Rtl8139
@@ -42,7 +40,7 @@ public sealed partial class Rtl8139
                 Log($"not implemented write(b) to TxPoll val=0x{value:x2}");
                 break;
             default:
-                Debug.WriteLine($"not implemented write(b) addr=0x{address:x} val=0x{value:x2}");
+                Log($"not implemented write(b) addr=0x{address:x} val=0x{value:x2}");
                 break;
         }
     }

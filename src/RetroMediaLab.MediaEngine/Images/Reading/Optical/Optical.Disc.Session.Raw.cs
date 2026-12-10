@@ -19,14 +19,49 @@ public sealed partial class OpticalDiscSession
         bool stored = relativeSector >= -track.StoredPregapSectors && relativeSector < track.SectorCount;
         if (!stored)
         {
-            if (track.Mode is OpticalTrackMode.Mode1Data2048 or OpticalTrackMode.Mode1Raw2352)
-                OpticalSectorEncoder.EncodeMode1(frameAddress, destination.Span);
-            else if (track.Mode != OpticalTrackMode.Audio)
+            Span<byte> sector = destination.Span;
+
+            switch (track.Mode)
             {
-                destination.Span[18] = destination.Span[22] = 0x20;
-                OpticalSectorEncoder.EncodeMode2Form2(frameAddress, destination.Span);
+                case OpticalTrackMode.Audio:
+                    break;
+
+                case OpticalTrackMode.Mode1Data2048:
+                case OpticalTrackMode.Mode1Raw2352:
+                    OpticalSectorEncoder.EncodeMode1(
+                        frameAddress, sector);
+                    break;
+
+                case OpticalTrackMode.Mode2Form1Data2048:
+                    OpticalSectorEncoder.EncodeMode2Form1(
+                        frameAddress, sector);
+                    break;
+
+                case OpticalTrackMode.Mode2Form2Data2324:
+                case OpticalTrackMode.Mode2FormMixData2336:
+                case OpticalTrackMode.Mode2Raw2352:
+                    sector[18] = sector[22] = 0x20;
+
+                    OpticalSectorEncoder.EncodeMode2Form2(
+                        frameAddress, sector);
+                    break;
+
+                case OpticalTrackMode.Mode2Data2336:
+                    OpticalSectorEncoder.EncodeMode2(
+                        frameAddress, sector);
+                    break;
+
+                default:
+                    throw new NotSupportedException(
+                        "Unsupported optical track mode.");
             }
-            return FinishRawSubchannels(trackIndex, relativeSector, frameAddress, destination, cancellationToken);
+
+            return FinishRawSubchannels(
+                trackIndex,
+                relativeSector,
+                frameAddress,
+                destination,
+                cancellationToken);
         }
         (int targetOffset, int length) = track.Mode switch
         {

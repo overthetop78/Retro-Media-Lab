@@ -29,7 +29,7 @@ internal sealed partial class Bba
         {
             if (_rxCount >= RxQueueMax)
                 return 0;
-            int slot = (_rxHead + _rxCount) % RxQueueMax;
+            int slot = (_rxHead + _rxCount) & (RxQueueMax - 1);
             byte[] buffer = _rxBuffers[slot] ??= new byte[MaxEthernetFrameSize];
             packet.CopyTo(buffer);
             _rxLengths[slot] = packet.Length;

@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Images.Reading.Optical;
 using System.IO;
 
 namespace RetroMediaLab.MediaEngine.Images.Formats.Common.Chd;
@@ -100,42 +101,9 @@ internal sealed partial class ChdContainer
             }
         }
     }
-    private static void ComputeEcc(ReadOnlySpan<byte> sector, ReadOnlySpan<ushort> row, out byte first, out byte second)
-    {
-        first = second = 0;
-        foreach (int offset in row)
-        {
-            byte value = sector[15] == 2 && offset < 4 ? (byte)0 : sector[12 + offset];
-            first ^= value; second ^= value; first = ecclow[first];
-        }
-        first = ecchigh[ecclow[first] ^ second]; second ^= first;
-    }
     private static void GenerateEcc(Span<byte> sector)
     {
-        for (int i = 0; i < 86; i++)
-        {
-            ComputeEcc(sector, poffsets.AsSpan(i * 24, 24), out byte first, out byte second);
-            sector[0x81c + i] = first; sector[0x81c + 86 + i] = second;
-        }
-        for (int i = 0; i < 52; i++)
-        {
-            ComputeEcc(sector, qoffsets.AsSpan(i * 43, 43), out byte first, out byte second);
-            sector[0x8c8 + i] = first; sector[0x8c8 + 52 + i] = second;
-        }
-    }
-    internal static bool VerifyEcc(ReadOnlySpan<byte> sector)
-    {
-        for (int i = 0; i < 86; i++)
-        {
-            ComputeEcc(sector, poffsets.AsSpan(i * 24, 24), out byte first, out byte second);
-            if (sector[0x81c + i] != first || sector[0x81c + 86 + i] != second) return false;
-        }
-        for (int i = 0; i < 52; i++)
-        {
-            ComputeEcc(sector, qoffsets.AsSpan(i * 43, 43), out byte first, out byte second);
-            if (sector[0x8c8 + i] != first || sector[0x8c8 + 52 + i] != second) return false;
-        }
-        return true;
+        OpticalSectorEcc.Generate(sector);
     }
     private void DisposeCodecs()
     { _deflate = null; _lzma = null; _huffman = null; _flac = null; _zstd = null; _cdBuffer = []; }
