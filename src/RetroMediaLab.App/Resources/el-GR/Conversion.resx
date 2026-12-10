@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Αυτή η μετατροπή δεν μπορεί να διατηρήσει όλες τις πληροφορίες πηγής:&#xA;&#xA;{0}&#xA;&#xA;Θέλεις να συνεχίσεις;</value></data>
   <data name="Conversion.OutputCollision"><value>Αρκετές μετατροπές θα δημιουργήσουν το ίδιο αρχείο '{0}'. Αυτή η επιλογή δεν είναι δυνατή εκτός αν'{1}- Το έλεγξα.</value></data>
   <data name="Conversion.Failed"><value>Αποτυχία μετατροπής για {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Η εικόνα εξόδου δεν διατηρεί τους τομείς πριν και μετά από κάθε κομμάτι δίσκου.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Η εικόνα εξόδου δεν διατηρεί δεδομένα υποκανάλι.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Η εικόνα εξόδου δεν διατηρεί δείκτες ή μεταδεδομένα κομματιών δίσκων.</value></data>
 </root>

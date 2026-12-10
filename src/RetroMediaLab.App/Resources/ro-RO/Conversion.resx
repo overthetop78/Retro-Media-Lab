@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Această conversie nu poate păstra toate informațiile sursă:&#xA;&#xA;{0}&#xA;&#xA;Vrei să continui?</value></data>
   <data name="Conversion.OutputCollision"><value>Mai multe conversii ar crea același fișier "{0}"Această selecţie nu este posibilă decât dacă"{1}" este verificat.</value></data>
   <data name="Conversion.Failed"><value>Conversia a eșuat pentru {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Imaginea de ieșire nu păstrează sectoarele înainte și după fiecare pistă de disc.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Imaginea de ieșire nu păstrează datele subcanal.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Imaginea de ieșire nu păstrează indexuri de pistă disc sau metadate.</value></data>
 </root>

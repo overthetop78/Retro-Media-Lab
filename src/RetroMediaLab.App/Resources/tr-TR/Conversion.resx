@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Bu dönüşüm tüm kaynak bilgilerini koruyamaz:&#xA;&#xA;{0}&#xA;&#xA;Devam etmek ister misiniz?</value></data>
   <data name="Conversion.OutputCollision"><value>Birkaç dönüşüm aynı dosyayı yaratırdı ‘{0}“Bu seçim, ‘ olmadığı sürece mümkün değildir.{1}‘ kontrol edilir.</value></data>
   <data name="Conversion.Failed"><value>Dönüşüm için başarısız oldu {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Çıktı görüntüsü, her disk pistinden sonra ve sonrasında sektörleri korumaz.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Çıktı görüntüsü alt kanal verilerini korumaz.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Çıktı görüntüsü disk takip indeksleri veya metadata'yı korumaz.</value></data>
 </root>

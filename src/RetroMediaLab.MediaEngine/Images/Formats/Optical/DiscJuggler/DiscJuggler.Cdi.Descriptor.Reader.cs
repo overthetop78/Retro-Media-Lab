@@ -12,13 +12,22 @@ internal sealed record CdiTrack(
     long Pregap,
     long Length,
     long TotalLength,
-    long DataOffset);
+    long DataOffset,
+    ushort? MediumType,
+    IReadOnlyList<uint> IndexLengths,
+    uint Control,
+    string? Isrc,
+    uint CdTextCount,
+    byte[] CdText);
 
 internal sealed record CdiDescriptor(
     uint Version,
     int SessionCount,
     long DescriptorOffset,
-    IReadOnlyList<CdiTrack> Tracks);
+    IReadOnlyList<CdiTrack> Tracks,
+    ushort? MediumType,
+    string? CatalogNumber,
+    byte[] CdText);
 
 internal sealed class DiscJugglerCdiDescriptorReader
 {
@@ -121,8 +130,15 @@ internal sealed class DiscJugglerCdiDescriptorReader
         if (tracks.Count == 0)
             throw new InvalidDataException("CDI contains no tracks.");
 
+        var (discMediumType, catalogNumber, discText) = ReadDiscInfo(reader, footer);
+        var declaredTypes = tracks.Where(track => track.MediumType.HasValue)
+            .Select(track => track.MediumType!.Value).Distinct().ToArray();
+        if (declaredTypes.Length > 1 || discMediumType.HasValue &&
+            declaredTypes.Any(type => type != discMediumType.Value))
+            throw new InvalidDataException("The CDI medium type declarations are inconsistent.");
         return new CdiDescriptor(
-            version, sessions, descriptorOffset, tracks);
+            version, sessions, descriptorOffset, tracks,
+            discMediumType ?? (declaredTypes.Length == 1 ? declaredTypes[0] : null), catalogNumber, discText);
     }
 
     private static CdiTrack ReadTrack(
@@ -147,15 +163,35 @@ internal sealed class DiscJugglerCdiDescriptorReader
         Skip(reader, filenameLength, limit);
         Skip(reader, 19, limit);
 
+        ushort? mediumType = null;
         if (ReadUInt32(reader, limit) == 0x80000000)
-            Skip(reader, 8, limit);
+        {
+            Skip(reader, 6, limit); // Capacity and reserved word in the extended track header.
+            Ensure(reader, 2, limit);
+            mediumType = reader.ReadUInt16();
+        }
 
+        Ensure(reader, 2, limit);
+        int indexCount = reader.ReadUInt16();
+        if (indexCount is < 2 or > 100)
+            throw new InvalidDataException("Invalid CDI index count.");
+        var indexLengths = new uint[indexCount];
+        for (int i = 0; i < indexCount; i++)
+            indexLengths[i] = ReadUInt32(reader, limit);
+        long pregap = indexLengths[0];
+        long length = indexLengths.Skip(1).Sum(value => (long)value);
+        uint textBlocks = ReadUInt32(reader, limit);
+        long textStart = reader.BaseStream.Position;
+        for (uint block = 0; block < textBlocks; block++)
+            for (int field = 0; field < 18; field++)
+            {
+                Ensure(reader, 1, limit);
+                Skip(reader, reader.ReadByte(), limit);
+            }
+        int textLength = checked((int)(reader.BaseStream.Position - textStart));
+        reader.BaseStream.Position = textStart;
+        byte[] text = reader.ReadBytes(textLength);
         Skip(reader, 2, limit);
-
-        long pregap = ReadUInt32(reader, limit);
-        long length = ReadUInt32(reader, limit);
-
-        Skip(reader, 6, limit);
 
         uint mode = ReadUInt32(reader, limit);
 
@@ -171,6 +207,7 @@ internal sealed class DiscJugglerCdiDescriptorReader
             0 => 2048,
             1 => 2336,
             2 => 2352,
+            3 => 2368,
             4 => 2448,
             _ => throw new NotSupportedException(
                 "Unsupported CDI sector size.")
@@ -187,7 +224,11 @@ internal sealed class DiscJugglerCdiDescriptorReader
                 "Invalid CDI track dimensions.");
         }
 
-        Skip(reader, 29, limit);
+        uint control = ReadUInt32(reader, limit);
+        Skip(reader, 9, limit);
+        Ensure(reader, 12, limit);
+        string isrc = Encoding.ASCII.GetString(reader.ReadBytes(12)).TrimEnd('\0');
+        uint isrcValid = ReadUInt32(reader, limit);
 
         if (version != DiscJugglerCdiConstants.Version2)
         {
@@ -206,7 +247,51 @@ internal sealed class DiscJugglerCdiDescriptorReader
             pregap,
             length,
             totalLength,
-            dataOffset);
+            dataOffset, mediumType, indexLengths, control,
+            isrcValid != 0 && isrc.Length != 0 ? isrc : null, textBlocks, text);
+    }
+
+    private static (ushort? MediumType, string? CatalogNumber, byte[] CdText) ReadDiscInfo(BinaryReader reader, long limit)
+    {
+        long position = reader.BaseStream.Position;
+        if (limit - position < 17)
+            return (null, null, []);
+        ReadOnlySpan<byte> marker = [0xff, 0xff, 0, 0, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff];
+        Span<byte> actual = stackalloc byte[12];
+        reader.BaseStream.ReadExactly(actual);
+        if (!actual.SequenceEqual(marker))
+        {
+            reader.BaseStream.Position = position;
+            // The legacy track walker consumes the first byte of the final empty session.
+            ReadOnlySpan<byte> emptySessionTail = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0xff, 0xff];
+            if (limit - position < emptySessionTail.Length + 17)
+                return (null, null, []);
+            if (!reader.ReadBytes(emptySessionTail.Length).AsSpan().SequenceEqual(emptySessionTail))
+            {
+                reader.BaseStream.Position = position;
+                return (null, null, []);
+            }
+            reader.BaseStream.ReadExactly(actual);
+            if (!actual.SequenceEqual(marker))
+                return (null, null, []);
+        }
+        Skip(reader, 4, limit);
+        Ensure(reader, 1, limit);
+        int filenameLength = reader.ReadByte();
+        Skip(reader, filenameLength + 29L, limit);
+        Ensure(reader, 2, limit);
+        ushort mediumType = reader.ReadUInt16();
+        Skip(reader, 4, limit);
+        Ensure(reader, 1, limit);
+        Skip(reader, reader.ReadByte(), limit);
+        Skip(reader, 9, limit);
+        Ensure(reader, 13, limit);
+        string catalog = Encoding.ASCII.GetString(reader.ReadBytes(13)).TrimEnd('\0');
+        uint valid = ReadUInt32(reader, limit);
+        uint textLength = ReadUInt32(reader, limit);
+        Ensure(reader, textLength, limit);
+        byte[] text = reader.ReadBytes(checked((int)textLength));
+        return (mediumType, valid != 0 && catalog.Length > 0 ? catalog : null, text);
     }
 
     private static void ReadMarker(

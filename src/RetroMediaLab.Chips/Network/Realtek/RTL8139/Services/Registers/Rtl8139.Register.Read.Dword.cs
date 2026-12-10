@@ -15,11 +15,7 @@ public sealed partial class Rtl8139
             case >= TxAddr0 and <= TxAddr0 + 15: return ReadTxAddress(state, address - TxAddr0);
             case RxBuf: return ReadRxBuffer(state);
             case Timer:
-#if RTL8139_TIMER
-                uint timer = (uint)((Rtl8139VirtualTimer.NowNanoseconds - state.TctrBase) / PciPeriod);
-#else
-                uint timer = 0;
-#endif
+                uint timer = ReadTimerCount(state);
                 Log($"TCTR Timer read val=0x{timer:x8}");
                 return timer;
             case FlashReg:

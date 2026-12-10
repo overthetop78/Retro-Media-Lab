@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Esta conversión no puede preservar toda la información de origen:&#xA;&#xA;{0}&#xA;&#xA;¿Quieres continuar?</value></data>
   <data name="Conversion.OutputCollision"><value>Varias conversiones crearían el mismo archivo '{0}'. Esta selección no es posible a menos que '{1}' está comprobado.</value></data>
   <data name="Conversion.Failed"><value>La conversión falló {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>La imagen de salida no preserva los sectores antes y después de cada pista de disco.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>La imagen de salida no preserva datos de subcanal.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>La imagen de salida no conserva índices de pistas de discos o metadatos.</value></data>
 </root>

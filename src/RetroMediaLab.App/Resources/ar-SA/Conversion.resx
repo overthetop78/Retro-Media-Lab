@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>ولا يمكن لهذا التحويل أن يحفظ جميع المعلومات المصدرية:&#xA;&#xA;{0}&#xA;&#xA;هل تريد أن تستمر؟</value></data>
   <data name="Conversion.OutputCollision"><value>عدة تحويلات ستخلق نفس الملف{0}هذا الاختيار غير ممكن إلا إذا{1}تم فحصها</value></data>
   <data name="Conversion.Failed"><value>فشل التحويل {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>ولا تحافظ صورة النواتج على القطاعات قبل كل قرص وبعده.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>ولا تحافظ صورة النواتج على بيانات البرمجيات الفرعية.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>ولا تحافظ صورة النواتج على فهرس التتبع أو البيانات الوصفية.</value></data>
 </root>

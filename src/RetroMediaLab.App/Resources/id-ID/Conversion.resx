@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Konversi ini tidak dapat menyimpan semua informasi sumber:&#xA;&#xA;{0}&#xA;&#xA;Apakah Anda ingin melanjutkan?</value></data>
   <data name="Conversion.OutputCollision"><value>Beberapa konversi akan membuat berkas yang sama '{0}'. Pilihan ini tidak mungkin kecuali'{1}'Diperiksa.</value></data>
   <data name="Conversion.Failed"><value>Konversi gagal untuk {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Image keluaran tidak mempertahankan sektor sebelum dan sesudah setiap trek diska.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Image keluaran tidak mempertahankan data subchannel.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Image keluaran tidak mempertahankan indeks trek diska atau metadata.</value></data>
 </root>

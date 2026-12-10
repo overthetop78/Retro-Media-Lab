@@ -22,6 +22,14 @@ public sealed partial class Rtl8139
         else if (mode == 0x40)
         {
             value = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                ushort word = state.Eeprom.Contents[7 + i];
+                state.Config.MacAddress[i * 2] = (byte)word;
+                state.Config.MacAddress[i * 2 + 1] = (byte)(word >> 8);
+            }
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(state.Pci.Config, state.Eeprom.Contents[1]);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(state.Pci.Config.AsSpan(2), state.Eeprom.Contents[2]);
             Reset(state);
         }
         state.Cfg9346 = (byte)value;

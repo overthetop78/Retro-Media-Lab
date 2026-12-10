@@ -24,7 +24,7 @@ public sealed partial class Rtl8139
         ResetPhy(state);
         state.Tctr = 0;
         state.TimerInt = 0;
-        state.TctrBase = 0;
+        state.TctrBase = state.Bus.NowNanoseconds;
         SetNextTimer(state);
     }
 }

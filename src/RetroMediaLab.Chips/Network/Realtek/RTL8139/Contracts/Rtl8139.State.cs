@@ -38,9 +38,8 @@ internal sealed class Rtl8139State(Rtl8139NicConfig config, IRtl8139Bus bus)
     internal uint Tctr;
     internal uint TimerInt;
     internal long TctrBase;
-#if RTL8139_TIMER
-    internal Rtl8139VirtualTimer? Timer;
-#endif
+    internal int TimerSchedulerId = -1;
+    internal long TimerDeadline;
     internal Rtl8139MemoryRegion BarIo;
     internal Rtl8139MemoryRegion BarMemory;
     internal int SchedulerId;

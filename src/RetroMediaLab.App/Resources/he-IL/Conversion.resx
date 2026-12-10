@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>המרה זו אינה יכולה לשמור על כל מידע המקור:&#xA;&#xA;{0}&#xA;&#xA;רוצים להמשיך?</value></data>
   <data name="Conversion.OutputCollision"><value>מספר המרות ייווצרו את אותו קובץ "{0}"הבחירה הזו אינה אפשרית אלא אם כן"{1}"בדק.</value></data>
   <data name="Conversion.Failed"><value>ההסכמה נכשלה {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>תמונת הפלט אינה משמרת את המגזרים לפני ואחרי כל מסלול דיסק.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>תמונת הפלט אינה שומרת על נתונים תת-ערוציים.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>תמונת הפלט אינה משמרת את מדדי הדיסק או metadata.</value></data>
 </root>

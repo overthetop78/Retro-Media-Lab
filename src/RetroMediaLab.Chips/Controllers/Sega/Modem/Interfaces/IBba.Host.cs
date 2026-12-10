@@ -4,6 +4,8 @@ namespace RetroMediaLab.Chips.Controllers.Sega.Modem;
 
 public interface IBbaHost
 {
+    long NowNanoseconds { get; }
+    int NanosecondsToCycles(long delay);
     bool Enabled { get; }
     bool IsSupported { get; }
     IModemBbaNetworkService? Transport { get; }

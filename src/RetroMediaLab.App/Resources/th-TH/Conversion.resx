@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>การแปลงนี้ไม่สามารถคงข้อมูลแหล่งกําเนิดทั้งหมด:&#xA;&#xA;{0}&#xA;&#xA;คุณต้องการจะทําต่อไปหรือไม่?</value></data>
   <data name="Conversion.OutputCollision"><value>การแปลงหลายรูปแบบ จะสร้างแฟ้มเดียวกันขึ้น{0}'. เลือกตัวเลือกนี้เป็นไปไม่ได้จนกว่า'{1}'เช็คแล้ว'</value></data>
   <data name="Conversion.Failed"><value>การเปลี่ยนหน้าที่ล้มเหลว {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>อิมเมจผลลัพธ์ไม่ได้คงค่าในส่วนก่อนและหลังแผ่น</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>ภาพผลลัพธ์ไม่ได้คงข้อมูลการขอข้อมูลไว้</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>ภาพผลลัพธ์ไม่ได้คงดัชนีหรือข้อมูลกํากับภาพของแผ่นไว้</value></data>
 </root>

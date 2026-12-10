@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Deze conversie kan niet alle brongegevens behouden:&#xA;&#xA;{0}&#xA;&#xA;Wil je doorgaan?</value></data>
   <data name="Conversion.OutputCollision"><value>Verschillende conversies zouden hetzelfde bestand maken '{0}"Deze selectie is niet mogelijk tenzij "{1}' is gecontroleerd.</value></data>
   <data name="Conversion.Failed"><value>Conversie mislukt voor {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Het uitvoerimage behoudt de sectoren voor en na elke schijftrack niet.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Het uitvoerbestand bewaart geen subkanaalgegevens.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Het uitvoerbestand bewaart geen schijftrackindexen of metadata.</value></data>
 </root>

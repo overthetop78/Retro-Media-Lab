@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>This conversion cannot preserve all source information:&#xA;&#xA;{0}&#xA;&#xA;Do you want to continue?</value></data>
   <data name="Conversion.OutputCollision"><value>Several conversions would create the same file '{0}'. This selection is not possible unless '{1}' is checked.</value></data>
   <data name="Conversion.Failed"><value>Conversion failed for {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>The output image does not preserve the sectors before and after each disc track.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>The output image does not preserve subchannel data.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>The output image does not preserve disc track indexes or metadata.</value></data>
 </root>

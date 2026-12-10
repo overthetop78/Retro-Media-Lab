@@ -1,7 +1,7 @@
-using System.Buffers;
 using System.IO;
 using System.Text;
 using RetroMediaLab.MediaEngine.Contracts;
+using RetroMediaLab.MediaEngine.Constants;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.Gdi;
 using RetroMediaLab.MediaFileSystems.FileSystems.Iso9660;
 using FileSystemEntryKind = RetroMediaLab.MediaFileSystems.FileSystemEntryKind;
@@ -21,7 +21,19 @@ public sealed class GdRomDisc : IDisposable
 
     private readonly OpticalDiscSession _session;
 
-    private GdRomDisc(OpticalDiscSession session) => _session = session;
+    private GdRomDisc(OpticalDiscSession session, bool isGdRom)
+    {
+        _session = session;
+        IsGdRom = isGdRom;
+    }
+
+    public bool IsGdRom { get; }
+    public bool IsXa => Tracks.Any(track => track.Mode is
+        RetroMediaLab.MediaEngine.Enums.OpticalTrackMode.Mode2Data2336
+        or RetroMediaLab.MediaEngine.Enums.OpticalTrackMode.Mode2FormMixData2336
+        or RetroMediaLab.MediaEngine.Enums.OpticalTrackMode.Mode2Raw2352
+        or RetroMediaLab.MediaEngine.Enums.OpticalTrackMode.Mode2Form1Data2048
+        or RetroMediaLab.MediaEngine.Enums.OpticalTrackMode.Mode2Form2Data2324);
 
     public IReadOnlyList<OpticalDiscTrack> Tracks => _session.Tracks;
 
@@ -33,11 +45,17 @@ public sealed class GdRomDisc : IDisposable
         bool transferred = false;
         try
         {
-            if (!session.Tracks.Any(track => track.SessionNumber == 1) ||
-                !session.Tracks.Any(track => track is { TrackNumber: 3, SessionNumber: 2, FirstSector: GdiConstants.HighDensityStartLba, IsAudio: false }))
+            string? profile = session.Document.Metadata.GetValueOrDefault("mediaProfile");
+            // Physical declarations identify GD-ROM; a CD can also have track 3 at LBA 45000.
+            bool isGdRom = profile == GdiConstants.MediaProfile ||
+                profile is null && session.FormatId == OpticalImageFormatIds.Gdi;
+            if (profile == "DVD")
+                throw new NotSupportedException("The Dreamcast drive does not support DVD media.");
+            if (isGdRom && (!session.Tracks.Any(track => track.SessionNumber == 1) ||
+                !session.Tracks.Any(track => track is { TrackNumber: 3, SessionNumber: 2, FirstSector: GdiConstants.HighDensityStartLba, IsAudio: false })))
                 throw new InvalidDataException("The image does not contain both GD-ROM density areas.");
 
-            var disc = new GdRomDisc(session);
+            var disc = new GdRomDisc(session, isGdRom);
             transferred = true;
             return disc;
         }
@@ -77,13 +95,13 @@ public sealed class GdRomDisc : IDisposable
             OpticalDiscTrack track = Tracks[index];
             long relative = lba - track.FirstSector;
             if (track.IsAudio && relative >= 0 && relative < track.SectorCount)
-                return _session.ReadUserSectorAsync(index, relative, destination, cancellationToken);
+                return _session.ReadRawSectorAsync(index, relative, checked((uint)frameAddress), destination, cancellationToken);
         }
 
         throw new ArgumentOutOfRangeException(nameof(frameAddress), "The frame address is outside GD-ROM audio tracks.");
     }
 
-    /// <summary>Reads the stored sector, excluding any appended subchannel bytes.</summary>
+    /// <summary>Reads a raw CD sector, reconstructing only fields absent from the source.</summary>
     public ValueTask ReadRawSectorAsync(int frameAddress, Memory<byte> destination, CancellationToken cancellationToken = default)
     {
         if (destination.Length != AudioSectorSize)
@@ -97,23 +115,10 @@ public sealed class GdRomDisc : IDisposable
             if (relative < 0 || relative >= track.SectorCount)
                 continue;
 
-            if (track.StoredSectorSize == AudioSectorSize)
-                return _session.ReadStoredSectorAsync(index, relative, destination, cancellationToken);
-            if (track.StoredSectorSize == AudioSectorSize + 96)
-                return ReadRawWithSubchannelsAsync(index, relative, destination, cancellationToken);
-            throw new InvalidDataException("The image does not store this GD-ROM sector in raw form.");
+            return _session.ReadRawSectorAsync(index, relative, checked((uint)frameAddress), destination, cancellationToken);
         }
 
         throw new ArgumentOutOfRangeException(nameof(frameAddress), "The frame address is outside GD-ROM tracks.");
-    }
-
-    private async ValueTask ReadRawWithSubchannelsAsync(
-        int trackIndex, long relative, Memory<byte> destination, CancellationToken cancellationToken)
-    {
-        using var sector = MemoryPool<byte>.Shared.Rent(AudioSectorSize + 96);
-        await _session.ReadStoredSectorAsync(trackIndex, relative, sector.Memory[..(AudioSectorSize + 96)],
-            cancellationToken).ConfigureAwait(false);
-        sector.Memory[..AudioSectorSize].CopyTo(destination);
     }
 
     public ValueTask<byte[]?> ReadSubchannelAsync(int frameAddress, CancellationToken cancellationToken = default)
@@ -124,7 +129,7 @@ public sealed class GdRomDisc : IDisposable
             OpticalDiscTrack track = Tracks[index];
             long relative = lba - track.FirstSector;
             if (relative >= 0 && relative < track.SectorCount)
-                return _session.ReadSubchannelAsync(index, relative, cancellationToken);
+                return _session.ReadInterleavedSubchannelAsync(index, relative, cancellationToken);
         }
 
         throw new ArgumentOutOfRangeException(nameof(frameAddress), "The frame address is outside GD-ROM tracks.");

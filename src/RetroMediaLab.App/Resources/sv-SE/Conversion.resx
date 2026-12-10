@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Denna omvandling kan inte bevara all källinformation:&#xA;&#xA;{0}&#xA;&#xA;Vill du fortsätta?</value></data>
   <data name="Conversion.OutputCollision"><value>Flera konverteringar skulle skapa samma fil{0}Detta urval är inte möjligt om inte "{1}"Kontrolleras.</value></data>
   <data name="Conversion.Failed"><value>Konvertering misslyckades för {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Utgångsbilden bevarar inte sektorerna före och efter varje discspår.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Utgångsbilden bevarar inte subchanneldata.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Utgångsbilden bevarar inte disc track index eller metadata.</value></data>
 </root>

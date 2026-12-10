@@ -44,7 +44,7 @@ public sealed partial class Rtl8139
         writer.Write(state.CurrentTxDescriptor);
         foreach (ushort value in state.Eeprom.Contents)
             writer.Write(value);
-        writer.Write(state.Eeprom.Mode);
+        writer.Write(state.Eeprom.Mode | (state.Eeprom.WriteEnabled ? EepromWriteEnabledContextFlag : 0));
         writer.Write(state.Eeprom.Tick);
         writer.Write(state.Eeprom.Address);
         writer.Write(state.Eeprom.Input);

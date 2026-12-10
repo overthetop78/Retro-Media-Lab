@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>この変換は、すべてのソース情報を保存できません。&#xA;&#xA;{0}&#xA;&#xA;続行したいですか?</value></data>
   <data name="Conversion.OutputCollision"><value>複数の変換は同じファイルを作成する '{0}'. ' がなければ、この選択は不可能です{1}' チェック済みです。</value></data>
   <data name="Conversion.Failed"><value>変換が失敗しました {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>出力イメージは、各ディスクのトラックの前後にセクターを保存しません。</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>出力イメージはサブチャネルのデータを保持しません。</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>出力イメージはディスクトラックのインデックスやメタデータを保持しません。</value></data>
 </root>

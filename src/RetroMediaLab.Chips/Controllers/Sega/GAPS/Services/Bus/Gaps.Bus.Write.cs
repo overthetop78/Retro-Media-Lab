@@ -41,6 +41,7 @@ public sealed partial class Gaps
                 }
                 break;
             case GapsPciConfig:
+                _device?.WritePciConfiguration(address & (GapsPciConfigSize - 1), data, size);
                 Debug.WriteLine($"pcidev->config(w{size}) {address & (GapsPciConfigSize - 1):x2} {data:x}");
                 break;
             case GapsRtlRegisters:

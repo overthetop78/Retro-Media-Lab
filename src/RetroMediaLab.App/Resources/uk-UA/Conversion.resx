@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Ця конвертація не може зберігати всю інформацію про джерело:&#xA;&#xA;{0}&#xA;&#xA;Ви хочете продовжити?</value></data>
   <data name="Conversion.OutputCollision"><value>Кілька переходів створять той самий файл{0}'. Цей вибір неможливий, якщо '{1}- перевірте.</value></data>
   <data name="Conversion.Failed"><value>Перетворення не вдалося {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Вихідного зображення не зберігає сектори до і після кожного дискового треку.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Вихідного зображення не зберігає підканальні дані.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Вихідний образ не зберігає індекси треків диска або метадані.</value></data>
 </root>

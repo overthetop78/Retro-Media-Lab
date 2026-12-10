@@ -9,9 +9,12 @@ public sealed partial class Rtl8139
     private const int Chip9346_op_mask = 0xc0;
     private const int Chip9346_op_read = 0x80;
     private const int Chip9346_op_write = 0x40;
+    private const int Chip9346_op_erase = 0xc0;
     private const int Chip9346_op_ext_mask = 0xf0;
     private const int Chip9346_op_write_enable = 0x30;
     private const int Chip9346_op_write_all = 0x10;
+    private const int Chip9346_op_erase_all = 0x20;
+    private const int EepromWriteEnabledContextFlag = 0x100;
     private const int Chip9346_op_write_disable = 0x00;
     private const int Chip9346_none = 0;
     private const int Chip9346_enter_command_mode = Chip9346_none + 1;

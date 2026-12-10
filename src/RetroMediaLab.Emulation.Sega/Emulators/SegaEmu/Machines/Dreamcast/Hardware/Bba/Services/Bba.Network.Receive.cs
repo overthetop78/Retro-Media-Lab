@@ -3,14 +3,21 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hard
 internal sealed partial class Bba
 {
     private readonly object RxLock = new();
-    private readonly Queue<byte[]> RxQueue = new();
+    private readonly byte[]?[] _rxBuffers = new byte[RxQueueMax][];
+    private readonly int[] _rxLengths = new int[RxQueueMax];
+    private int _rxHead;
+    private int _rxCount;
+    private uint _rxGeneration;
     private bool _rxPending;
     private int _rxSchedulerId = -1;
-    private void ClearReceive()
+    private void ClearReceive(bool releaseBuffers = false)
     {
         lock (RxLock)
         {
-            RxQueue.Clear();
+            _rxGeneration++;
+            _rxHead = _rxCount = 0;
+            if (releaseBuffers)
+                Array.Clear(_rxBuffers);
             Volatile.Write(ref _rxPending, false);
         }
     }
@@ -20,9 +27,13 @@ internal sealed partial class Bba
             return 0;
         lock (RxLock)
         {
-            if (RxQueue.Count >= RxQueueMax)
+            if (_rxCount >= RxQueueMax)
                 return 0;
-            RxQueue.Enqueue(packet.ToArray());
+            int slot = (_rxHead + _rxCount) % RxQueueMax;
+            byte[] buffer = _rxBuffers[slot] ??= new byte[MaxEthernetFrameSize];
+            packet.CopyTo(buffer);
+            _rxLengths[slot] = packet.Length;
+            _rxCount++;
             Volatile.Write(ref _rxPending, true);
         }
         return 1;

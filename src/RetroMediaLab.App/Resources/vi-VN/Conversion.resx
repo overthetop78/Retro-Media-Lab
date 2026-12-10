@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Việc chuyển đổi này không thể bảo tồn mọi thông tin về nguồn:&#xA;&#xA;{0}&#xA;&#xA;Bạn có muốn tiếp tục không?</value></data>
   <data name="Conversion.OutputCollision"><value>Một số chuyển đổi sẽ tạo cùng tập tin '{0}'. Sự lựa chọn này không thể trừ khi '{1}'Đã kiểm tra.</value></data>
   <data name="Conversion.Failed"><value>Comment {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Hình ảnh xuất không bảo tồn các phân khu trước và sau mỗi lần theo dõi đĩa.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Ảnh xuất không bảo tồn dữ liệu phụ.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Ảnh xuất không bảo tồn chỉ mục theo dõi đĩa hay siêu dữ liệu.</value></data>
 </root>

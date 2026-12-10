@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Denne konverteringen kan ikke bevare all kildeinformasjon:&#xA;&#xA;{0}&#xA;&#xA;Vil du fortsette?</value></data>
   <data name="Conversion.OutputCollision"><value>Flere konverteringer vil opprette den samme filen{0}'. Dette valget er ikke mulig med mindre '{1}\"Det er sjekket.</value></data>
   <data name="Conversion.Failed"><value>Konvertering mislyktes for {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Utgangsbildet bevarer ikke sektorene før og etter hvert platespor.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Utgangsbildet bevarer ikke underkanaldata.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Utgangsbildet beholder ikke disksporindekser eller metadata.</value></data>
 </root>

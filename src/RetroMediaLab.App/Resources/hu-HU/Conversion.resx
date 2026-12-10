@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Ez az átalakítás nem őrizheti meg az összes forrásinformációt:&#xA;&#xA;{0}&#xA;&#xA;Folytatni akarod?</value></data>
   <data name="Conversion.OutputCollision"><value>Több átalakítás is létrehozná ugyanazt a fájlt "{0}'. Ez a választás nem lehetséges, kivéve, ha'{1}- ellenőrizve.</value></data>
   <data name="Conversion.Failed"><value>Átalakítás sikertelen: {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>A kimeneti kép nem őrzi meg az egyes lemezpályák előtti és utáni szektorokat.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>A kimeneti kép nem őrzi meg az alcsatorna adatait.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>A kimeneti kép nem őrzi meg a lemezsáv indexeit vagy metaadatait.</value></data>
 </root>

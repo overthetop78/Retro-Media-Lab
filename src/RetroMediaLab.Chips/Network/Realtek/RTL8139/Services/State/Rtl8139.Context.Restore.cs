@@ -50,7 +50,9 @@ public sealed partial class Rtl8139
         state.CurrentTxDescriptor = reader.ReadUInt32();
         for (int i = 0; i < state.Eeprom.Contents.Length; i++)
             state.Eeprom.Contents[i] = reader.ReadUInt16();
-        state.Eeprom.Mode = reader.ReadInt32();
+        int eepromMode = reader.ReadInt32();
+        state.Eeprom.Mode = eepromMode & 0xff;
+        state.Eeprom.WriteEnabled = (eepromMode & EepromWriteEnabledContextFlag) != 0;
         state.Eeprom.Tick = reader.ReadUInt32();
         state.Eeprom.Address = reader.ReadByte();
         state.Eeprom.Input = reader.ReadUInt16();
@@ -65,6 +67,8 @@ public sealed partial class Rtl8139
         if (version >= 833)
             state.Bus.RestoreEvent(reader, state.SchedulerId);
 
+        SetNextTimer(state);
+        UpdateIrq(state);
         return (state.ChipCommand & CmdRxEnb) != 0;
     }
 }

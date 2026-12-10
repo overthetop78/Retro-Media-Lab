@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Denne konvertering kan ikke bevare alle kildeoplysninger:&#xA;&#xA;{0}&#xA;&#xA;Vil du fortsætte?</value></data>
   <data name="Conversion.OutputCollision"><value>Flere konverteringer ville skabe den samme fil '{0}'. Denne udvælgelse er ikke mulig medmindre'{1}'er tjekket.</value></data>
   <data name="Conversion.Failed"><value>Konvertering mislykkedes for {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Output-billedet bevarer ikke sektorerne før og efter hvert diskettespor.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Output- billedet bevarer ikke underkanaldata.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Output-billedet bevarer ikke disctrack-indekser eller metadata.</value></data>
 </root>

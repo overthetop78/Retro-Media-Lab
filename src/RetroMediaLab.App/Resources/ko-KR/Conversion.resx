@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>이 변환은 모든 소스 정보를 보존할 수 없습니다:&#xA;&#xA;{0}&#xA;&#xA;계속하시겠습니까?</value></data>
   <data name="Conversion.OutputCollision"><value>여러 변환은 같은 파일들을 만들 것"{0}'. 이 선택은 '이 불가능하다'{1}'확인됩니다.</value></data>
   <data name="Conversion.Failed"><value>변환은 실패 {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>출력 이미지는 각 디스크 트랙을 전후에 섹터를 보존하지 않습니다.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>출력 이미지는 subchannel 데이터를 보존하지 않습니다.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>출력 이미지는 디스크 트랙 인덱스 또는 메타데이터를 보존하지 않습니다.</value></data>
 </root>

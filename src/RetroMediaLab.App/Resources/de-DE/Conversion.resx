@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Diese Konvertierung kann nicht alle Quellinformationen bewahren:&#xA;&#xA;{0}&#xA;&#xA;Möchten Sie weitermachen?</value></data>
   <data name="Conversion.OutputCollision"><value>Mehrere Konvertierungen würden die gleiche Datei erstellen.{0}'. Diese Auswahl ist nicht möglich, es sei denn '{1}' geprüft wird.</value></data>
   <data name="Conversion.Failed"><value>Conversion fehlgeschlagen für {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Das Zielabbild enthält nicht die Sektoren vor und nach jeder Spur.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Das Zielabbild enthält keine Subkanaldaten.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Das Zielabbild enthält keine Spurindizes oder Spurmetadaten.</value></data>
 </root>

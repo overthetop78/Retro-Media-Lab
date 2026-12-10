@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Tato přeměna nemůže uchovat všechny zdrojové informace:&#xA;&#xA;{0}&#xA;&#xA;Chceš pokračovat?</value></data>
   <data name="Conversion.OutputCollision"><value>Několik konverzí by vytvořilo stejný soubor.{0}". Tento výběr není možný, pokud{1}"je kontrolováno.</value></data>
   <data name="Conversion.Failed"><value>Převod selhal {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Výstupní obraz neuchová sektory před a po každé stopě disku.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Výstupní obraz neuchovává subkanálová data.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Výstupní obrázek nezachovává indexy nebo metadata diskové stopy.</value></data>
 </root>

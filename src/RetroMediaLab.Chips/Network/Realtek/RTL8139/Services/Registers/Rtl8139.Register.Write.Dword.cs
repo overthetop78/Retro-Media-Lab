@@ -27,9 +27,7 @@ public sealed partial class Rtl8139
                 break;
             case Timer:
                 Log("TCTR Timer reset on write");
-#if RTL8139_TIMER
-                state.TctrBase = Rtl8139VirtualTimer.NowNanoseconds;
-#endif
+                state.TctrBase = state.ClockEnabled != 0 ? state.Bus.NowNanoseconds : 0;
                 SetNextTimer(state);
                 break;
             case FlashReg:

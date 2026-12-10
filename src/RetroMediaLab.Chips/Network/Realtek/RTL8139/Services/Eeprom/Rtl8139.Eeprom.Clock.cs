@@ -28,10 +28,9 @@ public sealed partial class Rtl8139
                 eeprom.Output <<= 1;
                 if (eeprom.Tick == 16)
                 {
-                    eeprom.Mode = Chip9346_enter_command_mode;
-                    eeprom.Input = 0;
+                    eeprom.Address = (byte)((eeprom.Address + 1) & EepromAddressMask);
+                    eeprom.Output = eeprom.Contents[eeprom.Address];
                     eeprom.Tick = 0;
-                    Log("eeprom: +++ end of read, awaiting next command");
                 }
                 break;
             case Chip9346_data_write:
@@ -39,7 +38,8 @@ public sealed partial class Rtl8139
                 if (eeprom.Tick == 16)
                 {
                     Log($"eeprom write to address 0x{eeprom.Address:x2} data=0x{eeprom.Input:x4}");
-                    eeprom.Contents[eeprom.Address] = eeprom.Input;
+                    if (eeprom.WriteEnabled) eeprom.Contents[eeprom.Address] = eeprom.Input;
+                    eeprom.Do = 1;
                     eeprom.Mode = Chip9346_none;
                     eeprom.Tick = 0;
                     eeprom.Input = 0;
@@ -49,7 +49,8 @@ public sealed partial class Rtl8139
                 eeprom.Input = (ushort)((eeprom.Input << 1) | (bit & 1));
                 if (eeprom.Tick == 16)
                 {
-                    Array.Fill(eeprom.Contents, eeprom.Input);
+                    if (eeprom.WriteEnabled) Array.Fill(eeprom.Contents, eeprom.Input);
+                    eeprom.Do = 1;
                     Log($"eeprom filled with data=0x{eeprom.Input:x4}");
                     eeprom.Mode = Chip9346_enter_command_mode;
                     eeprom.Tick = 0;

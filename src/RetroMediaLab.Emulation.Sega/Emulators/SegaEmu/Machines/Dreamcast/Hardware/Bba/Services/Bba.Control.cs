@@ -49,7 +49,7 @@ internal sealed partial class Bba
             }
             finally
             {
-                ClearReceive();
+                ClearReceive(releaseBuffers: true);
             }
         }
     }

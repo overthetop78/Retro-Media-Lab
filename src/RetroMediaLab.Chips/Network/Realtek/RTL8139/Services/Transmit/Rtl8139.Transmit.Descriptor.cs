@@ -16,7 +16,7 @@ public sealed partial class Rtl8139
         }
         Log($"+++ transmitting from descriptor {descriptor}");
         int size = (int)(state.TxStatus[descriptor] & 0x1fff);
-        Span<byte> buffer = stackalloc byte[0x2000];
+        Span<byte> buffer = stackalloc byte[size];
         Log($"+++ transmit reading {size} bytes from host memory at 0x{state.TxAddr[descriptor]:x8}");
         state.Bus.ReadDma(state.TxAddr[descriptor], buffer[..size]);
         state.TxStatus[descriptor] |= TxHostOwns;

@@ -36,4 +36,7 @@
   <data name="Conversion.SequentialLossesConfirm"><value>Tämä muuntaminen ei voi säilyttää kaikkia lähdetietoja:&#xA;&#xA;{0}&#xA;&#xA;Haluatko jatkaa?</value></data>
   <data name="Conversion.OutputCollision"><value>Useat muunnokset loisivat saman tiedoston '{0}". Tämä valinta ei ole mahdollista, ellei "{1}' on tarkistettu.</value></data>
   <data name="Conversion.Failed"><value>Muunto epäonnistui {0}: {1}</value></data>
+  <data name="Conversion.OpticalLoss.Gaps"><value>Tuloskuva ei säilytä sektoreita ennen jokaista levyraitaa ja sen jälkeen.</value></data>
+  <data name="Conversion.OpticalLoss.Subchannels"><value>Tuloskuva ei säilytä alikanavaista tietoa.</value></data>
+  <data name="Conversion.OpticalLoss.Metadata"><value>Tuloskuva ei säilytä levyn kappaleindeksiä eikä metatietoa.</value></data>
 </root>

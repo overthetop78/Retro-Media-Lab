@@ -31,9 +31,9 @@ public sealed partial class Rtl8139
             case HltClk:
                 Log($"HltClk write val=0x{value:x8}");
                 if (value == 'R')
-                    state.ClockEnabled = 1;
+                    SetClockEnabled(state, true);
                 else if (value == 'H')
-                    state.ClockEnabled = 0;
+                    SetClockEnabled(state, false);
                 break;
             case TxThresh:
                 Log($"not implemented write(b) to TxThresh val=0x{value:x2}");

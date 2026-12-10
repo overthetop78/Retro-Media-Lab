@@ -716,3 +716,87 @@ Avant cette étape, la requête 2048 du raccordement GD-ROM ne pouvait pas lire 
 Les résultats sont conservés dans `artifacts/cdi-results/xa-Debug.json`, `xa-Release.json` et leurs journaux, ainsi que les deux journaux de compilation XA. Les 172 contrôles du parseur CDI précédent n'ont pas été relancés : son contenu reste identique après renommage. Le banc XA couvre les nouvelles branches partagées. Référence du sous-mode XA : https://github.com/libyal/libodraw/blob/main/documentation/Optical%20disc%20RAW%20format.asciidoc .
 
 Treize fichiers C# MediaEngine renommés ; leur contenu a été comparé octet par octet avant/après déplacement. Les sept fichiers de production et les deux tests BBA possèdent déjà la nomenclature par points. Aucun fichier hors du lot n'est renommé.
+
+## Integration complete — plan suivant le lot BBA
+
+Raccordements examines : `Media.Recognition.Composition.cs` enregistre ISO/BIN-CUE/GDI/MDS/CDI dans le meme registre. `MediaWritingComposition.cs` enregistre IsoWriter, BinCueWriter et GdiWriter ; MDS est actuellement un lecteur, pas un exemple de writer. `MediaConversionService` choisit les writers selon la representation et CanWrite ; `OpticalImageConversionService` l'utilise. `Image.Format.Catalog.cs` alimente les filtres et destinations de l'application. `OpticalMediaVisualizationProvider` fonctionne par representation, independamment du format. `ExplorerMediaChoicesPresenter` utilise directement sessions et pistes. Les fichiers sont explores par MediaEngine.Explorer puis MediaFileSystems.Exploration ; MediaFileSystems reference MediaAnalysis, qui n'a pas de dependance inverse. Chips reste sans reference vers ces bibliotheques.
+
+L'exploration Mode 2 necessite une projection logique XA Form 1 de 2048 octets : le descripteur physique conserve ses 2336/2352 octets. L'extraction est deja dans OpticalSectorReader, jamais dans SegaEmu. Creation signifie produire le conteneur depuis une representation optique via le writer commun ; aucun editeur de systeme de fichiers concurrent n'est ajoute.
+
+- [x] A. Cartographier les circuits existants
+  - [x] Modifier `docs/architecture/DiscJuggler.Cdi.md` : chemins reels, dependances et distinction creation de conteneur/edition de systeme de fichiers ci-dessus.
+- [x] B. Completer lecture et ecriture
+  - [x] Modifier `src/RetroMediaLab.MediaEngine/Images/Formats/Optical/DiscJuggler/DiscJuggler.Cdi.Descriptor.Reader.cs` et `DiscJuggler.Cdi.Reader.cs` : preserver indices, controle, ISRC, sous-canaux disponibles et dimensions ; ne pas tronquer les secteurs Mode 2.
+  - [x] Creer `src/RetroMediaLab.MediaEngine/Images/Formats/Optical/DiscJuggler/DiscJuggler.Cdi.Writer.cs` et `DiscJuggler.Cdi.Writer.Descriptor.cs` : writer atomique CDI 3.5 utilisant les contrats existants, sessions et pistes, pregaps et sous-canaux ; refuser les profils non representables sans perte silencieuse.
+- [x] C. Raccorder conversion et interface
+  - [x] Modifier `src/RetroMediaLab.MediaEngine/Images/Writing/MediaWritingComposition.cs` et `Images/Formats/Image.Format.Catalog.cs` : enregistrer le writer, destinations bidirectionnelles des formats optiques compatibles dans les circuits existants.
+  - [x] Modifier `docs/architecture/DiscJuggler.Cdi.md` : preciser les chemins concrets des projections logiques, controles d'integrite et consommateurs GUI avant leurs modifications necessaires.
+  - [x] Renommer `src/RetroMediaLab.MediaEngine/Contracts/Optical/OpticalTrackDescriptor.cs` en `Optical.Track.Descriptor.cs`, rendre la classe partial et creer `Optical.Track.Descriptor.FileSystem.cs` : projection explicite du contrat MediaFileSystems pour les blocs XA Form 1, reutilisant OpticalSectorReader ; conserver la lecture physique publique.
+  - [x] Modifier `src/RetroMediaLab.MediaEngine/Images/Formats/RuntimeImageFormatCatalog.cs` et `CapabilityAwareImageFormatCatalog.cs` uniquement si leur composition necessite une declaration CDI supplementaire ; sinon documenter les raccordements generiques effectivement verifies sans modification inutile.
+  - [x] Modifier `src/RetroMediaLab.MediaEngine/Images/Formats/Optical/BinCue/BinCueWriter.cs` et le renommer `Bin.Cue.Writer.cs` : refuser les exports dont les adresses ou metadonnees CDI (CD-Text, postgap stocke) ne sont pas preservables par ce writer, sans inventer un profil GD-ROM.
+  - [x] Modifier puis renommer `src/RetroMediaLab.MediaFileSystems/FileSystems/Iso9660/Iso9660FileSystemReader.cs` en `Iso9660.FileSystem.Reader.cs` : generaliser la resolution des extents absolus des sessions optiques, deja utilisee pour GD-ROM, sans deduire le type physique du disque ; verifier extraction synthetique multisession et CDI reel.
+  - [x] Modifier puis renommer `src/RetroMediaLab.MediaEngine/Images/Formats/Common/Chd/ChdContainer.Codecs.cs` en `Chd.Container.Codecs.cs` : exposer en interne la verification ECC utilisant les calculs existants ; creer `Images/Reading/Optical/Optical.Sector.Integrity.cs` pour les resultats EDC/ECC des secteurs physiques, sans correction des donnees.
+  - [x] Renommer `src/RetroMediaLab.App/Theme/Base/Views/Controls/Visualization/OpticalMediaView.xaml` et `.xaml.cs` en `Optical.Media.View.xaml` et `.xaml.cs`, et creer `Optical.Media.View.Sectors.cs` : consultation LBA bornee, contenu hexadecimal du secteur et sous-canaux disponibles, textes de la base commune existante.
+  - [x] Renommer `src/RetroMediaLab.App/Services/DiskImages/Visualization/MediaVisualizationController.cs` en `Media.Visualization.Controller.cs`, creer `Media.Visualization.Controller.Optical.cs` : brancher les demandes de secteurs sur OpticalSectorReader et l'analyse commune, annuler les lectures lors du changement de media/dechargement ; aucun parseur CDI dans App.
+  - [x] Renommer `src/RetroMediaLab.App/Presenters/Visualization/OpticalMediaInspectorPresenter.cs` en `Optical.Media.Inspector.Presenter.cs` : renseigner les types audio/donnees et indices a partir du descripteur commun.
+  - [x] Modifier `DiscJuggler.Cdi.Writer.cs` et `DiscJuggler.Cdi.Writer.Descriptor.cs` : materialiser le lead-in initial de 150 secteurs prevu par CDI, sans perdre les pregaps deja presents ; comparer le descripteur canonique a libmirage/Aaru, independamment du lecteur RML.
+  - [x] Modifier puis renommer `src/RetroMediaLab.MediaEngine/Images/Formats/Optical/Iso/IsoWriter.cs` en `Iso.Writer.cs` : ne pas qualifier silencieusement de lossless la suppression d'un pregap stocke.
+  - [x] Creer `Images/Conversion/Optical/Optical.Iso.Representation.Converter.cs` et l'enregistrer dans `MediaConversionComposition.cs` et `OpticalImageConversionService.cs` : export ISO d'une unique piste 2048 compatible avec declaration explicite des pertes de structure, sans choisir arbitrairement une piste parmi plusieurs.
+  - [x] Modifier puis renommer `Images/Conversion/MediaConversionService.cs` en `Media.Conversion.Service.cs` : exposer la preparation existante avant ecriture pour consulter ses pertes, reutiliser la meme preparation lors de la conversion.
+  - [x] Modifier puis renommer `src/RetroMediaLab.App/Controllers/MainWindow/ConversionTabController.cs` en `Conversion.Tab.Controller.cs` et `Services/Conversion/ConversionBatchExecutor.cs` en `Conversion.Batch.Executor.cs` : reutiliser la confirmation et les textes de pertes existants pour CDI, presenter les diagnostics du convertisseur dans le journal ; aucun circuit de conversion concurrent.
+  - [x] Modifier `src/RetroMediaLab.App/Resources/00-Base/Conversion.resx` et `Resources/<culture>/Conversion.resx` pour toutes les cultures existantes : trois messages Conversion.OpticalLoss.Gaps/Subchannels/Metadata via Argos local, tokens ISO et noms techniques preserves ; modifier Conversion.Batch.Executor.cs et Conversion.Tab.Controller.cs pour localiser ces identifiants avant affichage.
+  - [x] Modifier puis renommer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Media/CdDrive.cs` en `Cd.Drive.cs`, `Media/SegaBoard.Media.cs` en `Sega.Board.Media.cs`, `Services/ManagedCore.cs` en `Managed.Core.cs` et `Constants/CoreConstants.cs` en `Core.Constants.cs` : autoriser CDI sur le chemin Mega-CD qui utilise deja OpenOpticalDiscAsync du SDK ; conserver les autres moteurs natifs selon leurs capacites reelles, sans annoncer CDI lorsqu'ils ont leur propre lecteur incompatible.
+  - [x] Renommer `src/RetroMediaLab.MediaEngine/Images/Conversion/Optical/OpticalImageConversionService.cs` en `Optical.Image.Conversion.Service.cs`, `Images/Conversion/MediaConversionComposition.cs` en `Media.Conversion.Composition.cs` et `Images/Writing/MediaWritingComposition.cs` en `Media.Writing.Composition.cs` ; verifier tous les autres fichiers modifies du lot et actualiser les inclusions explicites eventuelles, sans modifier les types.
+  - [x] Modifier `src/RetroMediaLab.App/Presenters/Visualization/Optical.Media.Inspector.Presenter.cs` : fournir au modele graphique une etendue en secteurs LBA et non la longueur logique en octets ; verifier les consommateurs renderer/inspecteur sans changer les algorithmes de rendu.
+  - [x] Modifier `src/RetroMediaLab.App/Services/DiskImages/Visualization/Media.Visualization.Controller.Optical.cs` : absorber uniquement la fermeture d'une source deja annulee lors d'un changement de media.
+  - [x] Modifier `Optical.Media.View.xaml`, `Optical.Media.View.xaml.cs` et `Optical.Media.Inspector.Presenter.cs` dans leurs dossiers App : reutiliser les libelles Explorer.Session/Track/Layers/Faces existants, masquer les libelles dont le selecteur est masque et adapter le padding des boutons compacts pour garder leurs glyphes visibles dans le theme reel.
+- [x] D. Valider les usages demandes
+  - [x] Creer les seuls bancs temporaires sous `artifacts/cdi-integration` : versions 2/3/3.5, aller-retour donnees et structure, refus des pertes, exploration physique/logique et extraction, raccordements UI et montage ; reutiliser les tests optiques existants affectes.
+  - [x] Modifier `src/RetroMediaLab.MediaEngine/Images/Reading/Optical/Optical.Disc.Session.cs` : exposer les sous-canaux entrelaces pour les lecteurs emules en conservant la lecture physique Q16 et dimensionner le cache selon SubchannelBytesPerSector (16 ou 96) ; Q sur le bit 6 selon libmirage, aucun autre canal reconstruit.
+  - [x] Modifier `src/RetroMediaLab.MediaEngine/Images/Reading/Optical/GdRom.Disc.cs` : extraire 2352 octets des secteurs 2368 comme des 2448, et utiliser les sous-canaux runtime normalises.
+  - [x] Modifier puis renommer `src/RetroMediaLab.Emulation/Services/EmulationMediaProcessingService.Optical.cs` en `Emulation.Media.Processing.Service.Optical.cs` : relayer la normalisation commune, sans traitement CDI dans l'emulateur ; verifier les consommateurs GD-ROM et Mega-CD.
+  - [x] Modifier le banc temporaire `artifacts/cdi-integration/ui/Cdi.Ui.Validation.cs` : verifier la lecture brute et les bits Q pour Q16 en direct, apres precache et via SDK ; lancer seulement ce controle apres les validations generales acquises.
+  - [x] Modifier `docs/architecture/DiscJuggler.Cdi.md` avec les resultats et reserves verifies ; conserver les preuves utiles sous `artifacts/cdi-integration-results`.
+  - [x] Supprimer `artifacts/cdi-integration` et ses seuls artefacts temporaires apres validation.
+Reference du descripteur : https://psx-spx.consoledev.net/dev/ps1/cdr/cdromfileformats/diskimages/#cdrom-disk-images-cdi-discjuggler ; comparaison aux lecteurs Flycast et libmirage pour les variantes historiques. Aucun commit.
+
+Constat du CDI reel : piste de donnees a LBA 45000, racine ISO declaree a 45023. Le lecteur ISO la traitait comme une adresse relative et retournait un repertoire vide. Le profil physique reste CD/XA ; cette disposition n'en fait pas un GD-ROM. La resolution doit utiliser les adresses du volume optique, pas son nom de format.
+
+Raccordement des consommateurs : le SDK OpenOpticalDiscAsync accepte tout lecteur optique enregistre. Le Mega-CD de SegaEmu l'utilise deja mais filtrait CDI par extension. Le lecteur Saturn actuel est un parseur historique dans Chips ; aucun parseur CDI ne lui sera ajoute, aucune dependance MediaEngine vers Chips ou inverse n'est creee. Les moteurs natifs restent limites aux formats qu'ils prennent effectivement en charge.
+
+
+## Bilan actuel — intégration générique CDI
+
+Ce bilan remplace les limites des étapes historiques ci-dessus lorsqu'elles sont explicitement levées ici. Le CDI est un conteneur optique générique ; aucune détection particulière de dcload-ip n'est ajoutée.
+
+La lecture couvre les versions 2, 3 et 3.5. Le writer commun produit du CDI 3.5 atomiquement, avec sessions, pistes, indices, contrôles, ISRC, catalogue et sous-canaux disponibles. Le lead-in initial de 150 secteurs est matérialisé sans supprimer le pregap existant. Les profils CD compatibles et DVD Mode 1/2048 explicites sont acceptés ; un GD-ROM n'est jamais réétiqueté CD. Les métadonnées physiques déterminent CD/DVD, indépendamment du mode Audio/Mode 1/Mode 2-XA des pistes.
+
+L'écriture et les conversions utilisent `Media.Writing.Composition.cs`, `Media.Conversion.Composition.cs`, `Media.Conversion.Service.cs` et `Optical.Image.Conversion.Service.cs`. Le catalogue expose CDI aux circuits existants. Les conversions incompatibles sont refusées ; l'export ISO compatible déclare les pertes de gaps, sous-canaux et métadonnées avant confirmation utilisateur. Aucun choix arbitraire d'une piste parmi plusieurs n'est effectué. La création utilise une représentation optique existante : aucun éditeur de système de fichiers depuis des dossiers n'a été ajouté.
+
+La projection logique XA Form 1 réutilise l'extraction commune de MediaEngine. Le lecteur ISO de MediaFileSystems résout les extents absolus des sessions optiques, sans déduire un profil GD-ROM de leurs adresses. L'explorateur peut ainsi parcourir et extraire les fichiers du CDI réel. MediaFileSystems conserve son appel à MediaAnalysis ; Chips reste indépendant de ces bibliothèques.
+
+Le composant existant `Optical.Media.View` permet de consulter les pistes, un LBA, les octets et sous-canaux ainsi que l'intégrité EDC/ECC disponible, sans réparer les données. Le modèle graphique reçoit désormais une longueur en secteurs, au lieu d'une longueur en octets. La capture conservée utilise le composant réel et les ressources de RML dans un hôte WPF isolé, avec quatre octets synthétiques ; elle ne représente pas une capture de l'application complète ni du contenu du CDI. Les fenêtres et le dispatcher de cet hôte ont été fermés dans les blocs finally.
+
+Les trois nouveaux messages de pertes sont présents dans la base et les 29 cultures. Traduction via Argos, puis révision du français et de l'allemand. Les noms techniques invariants ne sont pas dupliqués comme traductions.
+
+### Résultats effectivement obtenus
+
+| Vérification | Debug | Release |
+| --- | --- | --- |
+| Banc CDI : aller-retour, versions historiques, conversions, exploration et image réelle | 15 scénarios réussis | 15 scénarios réussis |
+| Tests optiques existants affectés | 8/8 | 8/8 |
+| SDK optique, adaptateur Mega-CD, composant WPF et ressources | OK | OK |
+| Q16 : physique intact, Q entrelacé exact, SDK direct/précaché et lecture brute GD-ROM | OK | OK |
+| Sous-canaux 96 octets : lecture directe/précachée préservée | OK | OK |
+
+Un oracle de descripteur distinct du lecteur RML a également validé les 15 images CDI 3.5 produites, selon les structures libmirage/Aaru. Ce n'est pas une validation par l'application DiscJuggler originale. Les compilations ciblées Debug/Release nécessaires à ces contrôles ont réussi ; aucune campagne des 24 modules ni nouveau benchmark FPS n'a été exécuté. Les durées de banc (11 535,16 ms et 6 746,50 ms) ne constituent pas une mesure de gain.
+
+Le contrôle Q16 a révélé une dimension de cache fixée à 96 octets. Le cache utilise désormais la largeur réellement stockée (16/96). La lecture physique conserve les 16 octets ; les consommateurs runtime reçoivent 96 octets entrelacés avec Q sur le bit 6 à partir des 12 premiers octets. Aucun canal P/R–W inconnu n'est reconstitué. Référence : libmirage, `mirage/fragment.c`, conversion Q16. Cette normalisation est dans MediaEngine, relayée par `Emulation.Media.Processing.Service.Optical.cs`, sans parseur CDI dans l'émulateur.
+
+Preuves : `artifacts/cdi-integration-results/` (JSON, journaux Debug/Release, oracle, captures WPF, traductions et contrôles Q16). Le résultat réseau réel de dcload-ip est consigné séparément dans `Bba.Lot3.aa135946.md` ; la réserve historique de validation BBA est levée sur ce scénario.
+
+### Limites conservées
+
+Seule l'image dcload-ip 3.5 a servi d'image réelle ; versions 2/3, DVD et autres géométries utilisent des fixtures. La diversité des images DiscJuggler n'est donc pas couverte exhaustivement. La conservation du CD-Text est implémentée, mais aucun scénario de CD-Text non nul n'est revendiqué ici. Aucun gain de performances CDI n'est annoncé faute d'implémentation antérieure comparable.
+
+Le SDK et l'adaptateur Mega-CD sont raccordés. Le lot ultérieur décrit dans [Optical.Readers.Sega.Acorn.md](Optical.Readers.Sega.Acorn.md) raccorde également SegaEmu Saturn au SDK et retire ses anciens parseurs ; Mega-CD et Dreamcast partagent la reconstruction brute MediaEngine. Les moteurs tiers portés restent hors périmètre : aucune compatibilité CDI universelle des machines n'est annoncée. Aucun algorithme de rendu ou nouveau système de conversion parallèle n'est ajouté. Aucun commit.
