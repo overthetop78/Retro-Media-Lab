@@ -185,8 +185,9 @@ internal static class OpticalSectorEcc
     {
         Span<byte> temporary = stackalloc byte[32];
 
-        for (int column = 0; column < 64; column += 32)
+        for (int block = 0; block < 3; block++)
         {
+            int column = block == 2 ? 54 : block * 32;
             Vector256<byte> a = Vector256<byte>.Zero;
             Vector256<byte> b = Vector256<byte>.Zero;
 
@@ -216,7 +217,6 @@ internal static class OpticalSectorEcc
                 sector.Slice(2162 + column, 32));
         }
 
-        GeneratePScalar(sector, 64);
     }
 
     internal static bool Verify(ReadOnlySpan<byte> sector)

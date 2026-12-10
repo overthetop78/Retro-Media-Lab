@@ -153,26 +153,22 @@ public sealed partial class OpticalDiscSession
         long offset = track.SubchannelSourceOffset + relativeSector * track.SubchannelStride;
         if (width == 96) return track.SubchannelSource!.ReadExactlyAsync(offset, destination, cancellationToken);
         if (width != 16) throw new NotSupportedException("Unsupported subchannel width.");
-        byte[] q = ArrayPool<byte>.Shared.Rent(16);
-        bool continuationOwnsBuffer = false;
-        try
-        {
-            ValueTask pending = track.SubchannelSource!.ReadExactlyAsync(offset, q.AsMemory(0, 16), cancellationToken);
-            if (!pending.IsCompletedSuccessfully)
-            {
-                continuationOwnsBuffer = true;
-                return CompleteQReadAsync(pending, q, destination);
-            }
-            pending.GetAwaiter().GetResult();
-            InterleaveQ(q, destination.Span);
-            return ValueTask.CompletedTask;
-        }
-        finally { if (!continuationOwnsBuffer) ArrayPool<byte>.Shared.Return(q); }
+        ValueTask pending = track.SubchannelSource!.ReadExactlyAsync(offset, destination[..16], cancellationToken);
+        if (!pending.IsCompletedSuccessfully)
+            return CompleteQReadAsync(pending, destination);
+        pending.GetAwaiter().GetResult();
+        InterleaveQInPlace(destination.Span);
+        return ValueTask.CompletedTask;
     }
-    private static async ValueTask CompleteQReadAsync(ValueTask pending, byte[] q, Memory<byte> destination)
+    private static async ValueTask CompleteQReadAsync(ValueTask pending, Memory<byte> destination)
     {
-        try { await pending.ConfigureAwait(false); InterleaveQ(q, destination.Span); }
-        finally { ArrayPool<byte>.Shared.Return(q); }
+        await pending.ConfigureAwait(false);
+        InterleaveQInPlace(destination.Span);
+    }
+    private static void InterleaveQInPlace(Span<byte> destination)
+    {
+        for (int i = 95; i >= 0; i--)
+            destination[i] = (byte)(((destination[i >> 3] >> (7 - (i & 7))) & 1) << 6);
     }
     private static void InterleaveQ(ReadOnlySpan<byte> q, Span<byte> destination)
     {
