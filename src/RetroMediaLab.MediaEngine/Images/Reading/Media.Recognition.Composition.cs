@@ -40,6 +40,7 @@ using RetroMediaLab.MediaEngine.Images.Formats.Optical.CloneCd;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.Chd;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.Iso;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.Alcohol;
+using RetroMediaLab.MediaEngine.Images.Formats.Optical.DiscJuggler;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.Gdi;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.Xdvdfs;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.WiiU;
@@ -126,6 +127,7 @@ public sealed class MediaRecognitionComposition
                 new BinCueReader(),
                 new CloneCdReader(),
                 new AlcoholMdsReader(),
+                new DiscJugglerCdiReader(),
                 new ChdOpticalReader(),
                 new GdiReader(),
                 new XdvdfsReader(),

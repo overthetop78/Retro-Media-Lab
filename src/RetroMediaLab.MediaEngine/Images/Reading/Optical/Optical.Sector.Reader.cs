@@ -3,7 +3,7 @@ using RetroMediaLab.MediaEngine.Contracts;
 namespace RetroMediaLab.MediaEngine.Images.Reading.Optical;
 
 /// <summary>Reads stored or user-data sectors through a container-independent optical track descriptor.</summary>
-public sealed class OpticalSectorReader
+public sealed partial class OpticalSectorReader
 {
     /// <summary>Reads a complete stored sector into caller-owned memory, including an available stored INDEX 00 pregap.</summary>
     public ValueTask ReadStoredSectorAsync(OpticalTrackDescriptor track, long relativeSector, Memory<byte> destination, CancellationToken cancellationToken = default)
@@ -40,7 +40,11 @@ public sealed class OpticalSectorReader
         ArgumentNullException.ThrowIfNull(track);
         ValidateRelativeSector(track, relativeSector);
         if (destination.Length != track.UserDataLength)
+        {
+            if (IsXaDataRequest(track.Mode, destination.Length))
+                return ReadXaUserDataAsync(track, relativeSector, destination, cancellationToken);
             throw new ArgumentException("The destination must contain exactly one user-data sector.", nameof(destination));
+        }
         var offset = checked(track.SourceOffset + relativeSector * track.StoredSectorSize + track.UserDataOffset);
         return track.DataSource.ReadExactlyAsync(offset, destination, cancellationToken);
     }

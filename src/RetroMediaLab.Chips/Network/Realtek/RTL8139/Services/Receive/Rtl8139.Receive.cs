@@ -19,6 +19,9 @@ public sealed partial class Rtl8139
     private static nint DoReceive(Rtl8139State state, scoped ReadOnlySpan<byte> buffer, bool interrupt)
     {
         int originalSize = buffer.Length;
+        if (originalSize < 6)
+            return -1;
+
         int size = originalSize;
         uint header = 0;
         Span<byte> padded = stackalloc byte[MinimumPacketSize + VlanHeaderLength];

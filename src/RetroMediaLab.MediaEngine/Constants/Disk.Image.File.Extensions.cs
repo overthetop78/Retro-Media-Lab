@@ -171,6 +171,9 @@ public static class DiskImageFileExtensions
     /// <summary>Extension used by CloneCD subchannel data.</summary>
     public const string Sub = ".sub";
 
+    /// <summary>Extension of DiscJuggler optical images.</summary>
+    public const string Cdi = ".cdi";
+
     /// <summary>Extension used by Alcohol media descriptors.</summary>
     public const string Mds = ".mds";
 

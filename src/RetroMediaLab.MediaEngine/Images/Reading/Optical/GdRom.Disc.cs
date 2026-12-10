@@ -58,7 +58,8 @@ public sealed class GdRomDisc : IDisposable
         {
             OpticalDiscTrack track = Tracks[index];
             long relative = lba - track.FirstSector;
-            if (relative >= 0 && relative < track.SectorCount && !track.IsAudio && track.UserDataLength == DataSectorSize)
+            if (relative >= 0 && relative < track.SectorCount && !track.IsAudio &&
+                (track.UserDataLength == DataSectorSize || OpticalSectorReader.IsXaDataRequest(track.Mode, DataSectorSize)))
                 return _session.ReadUserSectorAsync(index, relative, destination, cancellationToken);
         }
 

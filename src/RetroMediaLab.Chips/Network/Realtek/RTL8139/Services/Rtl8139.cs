@@ -9,6 +9,10 @@ public sealed partial class Rtl8139 : IRtl8139
 
     public Rtl8139(ReadOnlySpan<byte> macAddress, IRtl8139Bus bus)
     {
+        ArgumentNullException.ThrowIfNull(bus);
+        if (macAddress.Length != 6)
+            throw new ArgumentException("An Ethernet MAC address must contain six bytes.", nameof(macAddress));
+
         _state = Init(new Rtl8139NicConfig(macAddress.ToArray()), bus);
         try { Realize(_state); }
         catch { Destroy(_state); throw; }

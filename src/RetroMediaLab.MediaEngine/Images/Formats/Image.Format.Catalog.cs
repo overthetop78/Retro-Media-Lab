@@ -298,6 +298,18 @@ public sealed class BuiltInImageFormatCatalog : IImageFormatCatalog
             Cartridge(DiskImageFormatIds.NintendoNes, "Nintendo", "Format.nintendo.nes", "Nintendo NES", [DiskImageFileExtensions.Nes], "NINTENDO-NES"),
             F(DiskImageFormatIds.NintendoFamicomDisk, "Nintendo", "Nintendo Famicom Disk System", [new(DiskImageFileExtensions.Fds, "FDS", true)], true, "NINTENDO-FDS", FloppyFormFactor.Unknown, false, false, DiskImageFileExtensions.Fds),
             new(
+                OpticalImageFormatIds.DiscJugglerCdi,
+                "Padus",
+                "DiscJuggler CDI",
+                [new(DiskImageFileExtensions.Cdi, "CDI", true)],
+                false,
+                Set(),
+                "DISCJUGGLER-CDI",
+                FloppyFormFactor.Unknown,
+                false,
+                false
+            ),
+            new(
                 OpticalImageFormatIds.Gdi,
                 "Sega",
                 T("Format.optical-gdi", "Dreamcast GDI"),

@@ -14,4 +14,6 @@ public static class OpticalSectorConstants
     public const int Mode2RawUserDataLength = 2336;
     public const int AudioSectorSize = 2352;
     public const int SubchannelSize = 96;
+    public const int XaSubheaderSize = 8;
+    public const byte XaForm2Mask = 0x20;
 }

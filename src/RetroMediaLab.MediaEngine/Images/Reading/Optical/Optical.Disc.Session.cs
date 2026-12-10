@@ -83,7 +83,14 @@ public sealed class OpticalDiscSession : IDisposable
         if (relativeSector < 0 || relativeSector >= track.SectorCount)
             throw new ArgumentOutOfRangeException(nameof(relativeSector));
         if (destination.Length != track.UserDataLength)
-            throw new ArgumentException("The destination must contain exactly one user-data sector.", nameof(destination));
+        {
+            if (!OpticalSectorReader.IsXaDataRequest(track.Mode, destination.Length))
+                throw new ArgumentException("The destination must contain exactly one user-data sector.", nameof(destination));
+            int storedOffset = checked((int)((relativeSector + track.StoredPregapSectors) * track.StoredSectorSize));
+            OpticalSectorReader.CopyXaUserData(track.Mode,
+                cached[trackIndex].AsSpan(storedOffset, track.StoredSectorSize), destination.Span);
+            return ValueTask.CompletedTask;
+        }
         long sector = relativeSector + track.StoredPregapSectors;
         int offset = checked((int)(sector * track.StoredSectorSize + track.UserDataOffset));
         cached[trackIndex].AsMemory(offset, track.UserDataLength).CopyTo(destination);
