@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 

@@ -4,7 +4,7 @@ using System.IO;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.SaturnCdBlockState;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Chips.Controllers.Sega;
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 using Block = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.SaturnCdBlockState.Block;
@@ -108,49 +108,32 @@ internal sealed partial class SaturnCdBlock
             return null;
 
         Partition partition = GetPartition(filter);
+        int blockIndex = partition.BlockCount;
+        if ((uint)blockIndex >= (uint)partition.Blocks.Length)
+            return null;
+
         Block work = Area.WorkBlock;
         if (Area.CdInterface!.ReadSectorFad(fad, work.Data) == 0)
             return null;
 
-        int blockIndex = partition.BlockCount;
-        Block? block = AllocateBlock(ref partition.BlockNumbers[blockIndex], (int)Area.GetSectorSize);
+        int size = (int)Area.GetSectorSize;
+        int offset = size switch
+        {
+            2048 => work.Data[15] == 2 ? 24 : 16,
+            2336 => 16,
+            2340 => 12,
+            2352 => 0,
+            _ => -1
+        };
+        if (offset < 0 || size > 2352 - offset)
+            return null;
+
+        Block? block = AllocateBlock(ref partition.BlockNumbers[blockIndex], size);
         if (block is null)
             return null;
 
-        switch (Area.GetSectorSize)
-        {
-            case 2048:
-                if (work.Data[0xF] == 0x02)
-                {
-                    if ((work.Data[0x12] & 0x20) == 0)
-                    {
-                        work.Data.AsSpan(24, 2048).CopyTo(block.Data);
-                        work.Size = 2048;
-                    }
-                    else
-                    {
-                        work.Data.AsSpan(24, 2324).CopyTo(block.Data);
-                        work.Size = 2324;
-                    }
-                }
-                else
-                {
-                    work.Data.AsSpan(16, 2048).CopyTo(block.Data);
-                    work.Size = 2048;
-                }
-                break;
-            case 2336:
-                work.Data.AsSpan(16, 2336).CopyTo(block.Data);
-                work.Size = 2336;
-                break;
-            case 2340:
-                work.Data.AsSpan(12, 2340).CopyTo(block.Data);
-                work.Size = 2340;
-                break;
-            case 2352:
-                work.Size = 2352;
-                break;
-        }
+        work.Data.AsSpan(offset, size).CopyTo(block.Data);
+        block.Size = size;
 
         block.Fad = fad;
         block.FileNumber = block.ChannelNumber = block.Submode = block.CodingInfo = 0;

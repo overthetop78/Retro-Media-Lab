@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Chips.Controllers.Sega;
@@ -87,17 +87,19 @@ internal sealed partial class SaturnCdDrive
 
     private int Toc10GetTrack(int fad)
     {
-        if (_drive.NumTocEntries == 0)
+        int count = _drive.NumTracks;
+        if (count <= 0)
             return 1;
 
-        for (int i = 0; i < _drive.NumTocEntries; i++)
+        if (fad < GetTrackStartFad(1))
+            return 1;
+
+        for (int i = 0; i < count; i++)
         {
-            int trackStart = (int)GetTrackStartFad(i + 1);
-            int trackEnd = (int)GetTrackStartFad(i + 2);
+            uint trackStart = GetTrackStartFad(i + 1);
+            uint trackEnd = i + 1 == count ? GetTrackStartFad(-1) : GetTrackStartFad(i + 2);
             if (fad >= trackStart && fad < trackEnd)
                 return i + 1;
-            if (i == 0 && fad < trackStart)
-                return 1;
         }
 
         return 0;

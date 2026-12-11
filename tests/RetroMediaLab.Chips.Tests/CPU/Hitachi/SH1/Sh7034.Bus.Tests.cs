@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Services;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 

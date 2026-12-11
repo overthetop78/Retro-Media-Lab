@@ -1,6 +1,7 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Services;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.Controllers.Sega.YGR;
 using RetroMediaLab.Chips.Controllers.Sega;
 using System.Diagnostics;

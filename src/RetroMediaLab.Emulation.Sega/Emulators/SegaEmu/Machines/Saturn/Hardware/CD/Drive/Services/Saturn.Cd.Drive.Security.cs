@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Chips.Controllers.Sega;

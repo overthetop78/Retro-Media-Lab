@@ -1,11 +1,9 @@
-namespace RetroMediaLab.Chips.CPU.Hitachi.SH1;
-
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Contracts;
 internal sealed class Sh7034State
 {
     internal byte Tstr, Tsnc, Tmdr, Tfcr, Tocr;
     internal readonly TimerChannel[] Channels = new TimerChannel[5];
     internal readonly byte[] Ram = new byte[0x2000];
-
     internal struct TimerChannel
     {
         internal byte Tcr, Tior, Tier, Tsr;
