@@ -211,7 +211,7 @@ public sealed class ClockPhaseTests
         public byte Data;
         public bool Sync;
         public bool BuffersEnabled = true;
-        public Action<bool>? OnPreparation;
+        public Action<bool>? OnPreparation { get; set; }
         public bool Irq => false;
         public bool Nmi => false;
         public Bus()

@@ -9,8 +9,8 @@ public sealed partial class Ym2413
         {
             unchecked
             {
-                ChannelState CH = default;
-                OperatorState SLOT = default;
+                ChannelState CH;
+                OperatorState SLOT;
                 r &= 255;
                 v &= 255;
                 switch ((r & 240))

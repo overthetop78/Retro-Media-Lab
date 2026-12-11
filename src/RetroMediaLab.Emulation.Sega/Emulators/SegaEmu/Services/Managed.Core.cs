@@ -14,7 +14,6 @@ using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
-using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;

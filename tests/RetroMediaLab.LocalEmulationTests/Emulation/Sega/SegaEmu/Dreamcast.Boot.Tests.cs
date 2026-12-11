@@ -1759,7 +1759,7 @@ public sealed partial class DreamcastBootTests
                 {
                     bus.WriteMemory32(0xA05F7414, 0);
                     Assert.False(Sh4Machine.IsPeripheralEventScheduled(
-                        RetroMediaLab.Chips.Dreamcast.Holly.HollyG1Port.SchedulerId));
+                        DreamcastEmulator.Instance.Holly.G1.SchedulerId));
                     core.RunFrame();
                     Assert.Equal(0u, bus.ReadMemory32(0xA05F7418));
                     Assert.Equal(0u, bus.ReadMemory32(0xA05F74F8));

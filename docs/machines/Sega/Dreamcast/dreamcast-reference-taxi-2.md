@@ -60,3 +60,29 @@ Le contrôle du cache a aussi été rejoué sans modifier la référence. Une no
 ## Revalidation du point 1.2 sur la machine complète
 
 Taxi 2 PAL à 50 Hz, Debug, Direct3D 11 WPF, dynarecs SH-4, ARM7 et DSP. Sur 37 appels, le banc compte uniquement deux fenêtres complètes de 12 après 12 appels de chauffe. Les deux passages totalisent 24 VBlank et 96 000 128 cycles SH-4. Le passage normal publie 24 images. Avec une lecture répétée et une publication sautée, il en compte 23. Le banc d’origine a été reconstruit après retrait de la sonde. Les journaux revalidation-1.2-* consignent aussi le rejet de vulkan et none.
+
+
+## Nouvelle référence permanente — audit Holly
+
+**Ne pas supprimer ce dossier ni cette sauvegarde lors des nettoyages.**
+Cette référence est explicitement conservée par l’utilisateur pour les futurs audits Dreamcast.
+
+État : sauvegarde créée et relue avec succès par la référence `aace0b6f8` et le worktree Holly.
+Fichier : `artifacts/Tests_Machines/Sega/Dreamcast/References/Taxi2.Pal.Reference.state`.
+SHA-256 : `AAE776AD054A3BE7EE3827A11D1A1197B2C385F29F746AFE583787649656F580`.
+Entrées : `References/Taxi2.Pal.Reference.Input.json` dans le même dossier machine ; contrôleur 0, masque hôte `1` (bouton A Dreamcast), maintenu pendant la chauffe et la mesure, axes et gâchettes à zéro.
+Scène : mission « La femme enceinte », vue intérieure, au début de la mission, avant expiration du délai. La capture native est de 640 × 480 pixels, pitch source 2 560 octets, sans redimensionnement. La scène 3D a été ouverte et vérifiée visuellement. Le jeu est démarré par son BIOS et ses menus, sans modification de registres vidéo ni emprunt de registres d’un autre jeu.
+
+- Média : Taxi 2 — Le Jeu PAL français, image GDI locale.
+- BIOS : fichiers d’origine de `C:\Users\overt\AppData\Roaming\Retro Media Lab\Emulation\Machines\sega\Firmware`.
+- Comparaisons : mêmes octets de sauvegarde et mêmes entrées avant/après.
+- Chauffe : 50 images ; mesure : 200 images.
+- SH-4 : interpréteur ou dynarec selon la configuration ; ARM7 et DSP : dynarec.
+- Rendu : D3D11 WPF, sans OIT, synchrone, sans limitation de vitesse.
+- Tiering .NET identique dans chaque paire.
+- Tiering par défaut du runtime ; cache applicatif initial vide dans chaque nouveau processus, même chemin de session temporaire. Ordre alterné A/B/B/A.
+- Builds : Debug et Release.
+- Capturer cycles, images et PCM ; vérifier les moteurs réellement exécutés.
+
+Les FPS de cette nouvelle scène ne seront pas directement comparables aux anciennes mesures utilisant `taxi2-early-race-pal.state`.
+L’édition PAL ne suffit pas à imposer une sortie 50 Hz : la nouvelle scène produit environ 59,95 images/s émulées (667 274 944 cycles SH-4 pour 200 images à 200 MHz). Aucune valeur vidéo n’est forcée pour reproduire artificiellement l’ancienne cadence.

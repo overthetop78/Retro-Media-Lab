@@ -14,7 +14,6 @@ public sealed class Aic250WriteEncoderTests
         for (var ring = 0; ring < 7; ring++)
         {
             var encoder = new Aic250WriteEncoder();
-            var previous = false;
             var normal = (ushort)0xaaaa;
             var expected = (ushort)(normal & ~(1 << (15 - (ring + 1) * 2)));
             Assert.Equal(expected, EncodeByte(encoder, 0, (byte)(1 << ring)));

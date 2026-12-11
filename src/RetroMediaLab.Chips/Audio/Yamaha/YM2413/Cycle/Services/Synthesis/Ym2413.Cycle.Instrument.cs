@@ -13,7 +13,7 @@ public sealed partial class Ym2413
                 uint mcsel = (((chip.cycles + 1u) / 3u) & 1u);
                 uint instr_index = 0u;
                 uint ch = ch_offset[(int)(chip.cycles)];
-                Patch patch = default;
+                Patch patch;
                 instr = chip.inst[(int)(ch)];
                 if ((unchecked((int)(instr)) > 0))
                 {
@@ -61,7 +61,7 @@ public sealed partial class Ym2413
                 byte instr = default;
                 uint mcsel = (((chip.cycles + 1u) / 3u) & 1u);
                 uint instr_index = 0u;
-                Patch patch = default;
+                Patch patch;
                 instr = chip.inst[(int)(ch_offset[(int)(chip.cycles)])];
                 if ((unchecked((int)(instr)) > 0))
                 {

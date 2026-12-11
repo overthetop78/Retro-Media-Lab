@@ -1,5 +1,4 @@
 using System.IO;
-using RetroMediaLab.Chips.Dreamcast.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.Modem;
@@ -16,6 +15,8 @@ public interface IModemBbaNetworkService : IDisposable
 
 public static class ModemBbaPort
 {
+    public static Action<bool>? PciInterruptChanged { get; set; }
+    public static Action<bool>? ExpansionInterruptChanged { get; set; }
     private static IBbaPeripheral? _broadband;
     public static IBbaHost BroadbandHost { get; } = new BroadbandHostBinding();
     public static void BindBroadbandAdapter(IBbaPeripheral peripheral) => _broadband = peripheral;
@@ -54,8 +55,7 @@ public static class ModemBbaPort
         public void Deserialize(BinaryReader reader, int id) => Sh4DreamcastRuntime.Scheduler.Deserialize(reader, id);
         public void SetPciInterrupt(bool asserted)
         {
-            if (asserted) HollyInterruptController.RaiseInterrupt(HollyInterruptId.ExpPci);
-            else HollyInterruptController.CancelInterrupt(HollyInterruptId.ExpPci);
+            PciInterruptChanged?.Invoke(asserted);
         }
         public void ValidatePciBar(int region, ulong size)
         {

@@ -2,7 +2,6 @@ using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Dreamcast;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;

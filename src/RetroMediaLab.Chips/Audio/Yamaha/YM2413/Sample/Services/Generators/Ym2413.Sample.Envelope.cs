@@ -34,8 +34,8 @@ public sealed partial class Ym2413
         {
             unchecked
             {
-                ChannelState CH = default;
-                OperatorState op = default;
+                ChannelState CH;
+                OperatorState op;
                 ym2413.eg_timer += ym2413.eg_timer_add;
                 while ((ym2413.eg_timer >= ym2413.eg_timer_overflow))
                 {

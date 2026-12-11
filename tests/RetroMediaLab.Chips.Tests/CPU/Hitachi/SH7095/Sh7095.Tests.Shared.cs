@@ -2798,7 +2798,7 @@ public sealed partial class Sh7095Tests
             };
             chip.AdvanceCycles(40);
             Assert.Equal(0u, chip.Read32(0xffffff88)); Assert.Equal(channelOnly ? 0u : 2u, chip.Read32(0xffffff8c) & 2);
-            Assert.Single(bus.Beats.Where(b => b.Cycle.Type == Sh7095BusCycleType.DmaWrite));
+            Assert.Single(bus.Beats, b => b.Cycle.Type == Sh7095BusCycleType.DmaWrite);
         }
         finally { bus.Clock = null; bus.Transferred = null; chip.Cpu.ClearCodeCache(); }
     }
@@ -2908,7 +2908,7 @@ public sealed partial class Sh7095Tests
             chip.SerialTransmitChanged = high => { if (!high && !reset) { reset = true; if (restore) chip.LoadContext(saved); else chip.Reset(); } };
             bus.Beats.Clear(); chip.AdvanceCycles(3);
             Assert.True(reset); Assert.Equal(0x180u, chip.Cpu.ProgramCounter); Assert.Equal(0x300u, chip.Cpu.R[15]);
-            Assert.Single(bus.Beats.Where(b => b.Cycle.Type == Sh7095BusCycleType.DmaRead));
+            Assert.Single(bus.Beats, b => b.Cycle.Type == Sh7095BusCycleType.DmaRead);
             Assert.DoesNotContain(bus.Beats, b => b.Cycle.Type == Sh7095BusCycleType.DmaWrite);
             Assert.Equal(0u, chip.Read32(0xffffffb0)); Assert.Equal(0u, chip.Read32(0xffffff8c));
             byte[] state = new byte[Sh7095.ContextSize]; chip.SaveContext(state); Assert.True(Sh7095.CanLoadContext(state));

@@ -28,18 +28,17 @@ public static partial class Sh4Machine
     public static void BindContent(Func<(string Path, string GameId, string FileName)>? readContent) =>
         Sh4DreamcastRuntime.ReadContent = readContent;
 
-    public static bool ReserveAddressSpace() => Memory.ReserveAddressSpace();
-    public static void ReleaseAddressSpace() => Memory.ReleaseAddressSpace();
-    public static void InitializeMappings() => Memory.InitializeMappings();
+    public static bool ReserveAddressSpace() => Memory.ExternalMemoryMap.ReserveAddressSpace();
+    public static void ReleaseAddressSpace() => Memory.ExternalMemoryMap.ReleaseAddressSpace();
+    public static void InitializeMappings() => Memory.ExternalMemoryMap.InitializeMappings();
     public static void InitializeMemory() => Memory.InitializeMemory();
     public static void ResetMemory(bool hard) => Memory.ResetMemory(hard);
     public static void TerminateMemory() => Memory.TerminateMemory();
     public static void MapDefaultMemory() => Memory.MapDefaultMemory();
     public static void SetMemoryHandlers() => Memory.SetMemoryHandlers();
-    public static void UnprotectVram(uint address, uint size) => Sh4AddressSpace.UnprotectVram(address, size);
-    public static void ProtectWatchedMemory() => Sh4MemoryWatch.Protect();
-    public static void UnprotectWatchedMemory() => Sh4MemoryWatch.Unprotect();
-    public static void ResetMemoryWatch() => Sh4MemoryWatch.Reset();
+    public static void ProtectWatchedMemory() => Memory.ExternalMemoryMap.ProtectWatchedMemory();
+    public static void UnprotectWatchedMemory() => Memory.ExternalMemoryMap.UnprotectWatchedMemory();
+    public static void ResetMemoryWatch() => Memory.ExternalMemoryMap.ResetMemoryWatch();
 
     public static void FlushMmuTable() => Memory.FlushMmuTable();
     public static void SetMmuState() => Memory.SetMmuState();

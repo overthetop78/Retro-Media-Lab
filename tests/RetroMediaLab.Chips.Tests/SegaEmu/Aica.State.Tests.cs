@@ -1,8 +1,10 @@
 using System.IO;
 using System.Reflection;
+using RetroMediaLab.Chips.Tests.Controllers.Sega.Holly;
+using HollyChip = RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Dreamcast.Holly;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
 
@@ -64,7 +66,7 @@ public sealed unsafe class AicaStateTests
         foreach (uint fraction in new[] { 0u, 1023u })
         {
             Write(0, (ushort)(format << 7));
-            ushort pitch = (ushort)(((octave & 15) << 11) | fraction);
+            ushort pitch = (ushort)(((uint)(octave & 15) << 11) | fraction);
             Write(0x18, pitch);
             uint expected = 1024u | fraction;
             expected = octave < 0 ? expected >> -octave : expected << (format >= 2 ? Math.Min(octave, 1) : octave);
@@ -291,9 +293,11 @@ public sealed unsafe class AicaStateTests
     [Fact]
     public void MainInterruptRemainsALevelAndResynchronizesAfterHostStateRestore()
     {
+        using var hollyFixture = new HollyTestContext();
+        var holly = hollyFixture.Chip;
         using var context = new AicaTestContext();
         const uint irqMask = 1u << ((int)HollyInterruptId.SpuIrq & 31);
-        bool previous = (HollySystemBus.SB_ISTEXT & irqMask) != 0;
+        bool previous = (holly.SB_ISTEXT & irqMask) != 0;
         var cpuContext = Sh4DreamcastRuntime.Context;
         nuint previousContextAddress = cpuContext.NativeAddress;
         Sh4ContextData interruptContext = default;
@@ -301,7 +305,7 @@ public sealed unsafe class AicaStateTests
         FieldInfo pending = interrupts.GetType().GetField("_pending", Fields)!;
         object previousPending = pending.GetValue(interrupts)!;
         cpuContext.BindNativeAddress((nuint)(&interruptContext));
-        var host = typeof(HollySystemBus).GetMethod("AicaMainInterruptChanged", Fields)!.CreateDelegate<Action<bool>>();
+        var host = typeof(HollyChip).GetMethod("AicaMainInterruptChanged", Fields)!.CreateDelegate<Action<bool>>(holly);
         var levels = new List<bool>();
         try
         {
@@ -313,22 +317,22 @@ public sealed unsafe class AicaStateTests
             Aica.MidiSend(0x11);
             Aica.MidiSend(0x22);
             Assert.Equal(new[] { true }, levels);
-            Assert.NotEqual(0u, HollySystemBus.SB_ISTEXT & irqMask);
-            typeof(HollyInterruptController).GetMethod("WriteSbIstext", Fields)!.Invoke(null, [0u, irqMask]);
-            Assert.NotEqual(0u, HollySystemBus.SB_ISTEXT & irqMask); // CPU cannot acknowledge this external level.
-            HollyInterruptController.CancelInterrupt(HollyInterruptId.SpuIrq); // Host restore/reset lost its view.
+            Assert.NotEqual(0u, holly.SB_ISTEXT & irqMask);
+            typeof(HollyInterruptController).GetMethod("WriteSbIstext", Fields)!.Invoke(holly.Interrupts, [0u, irqMask]);
+            Assert.NotEqual(0u, holly.SB_ISTEXT & irqMask); // CPU cannot acknowledge this external level.
+            holly.Interrupts.CancelInterrupt(HollyInterruptId.SpuIrq); // Host restore/reset lost its view.
             Aica.ResynchronizeMainInterrupt();
-            Assert.NotEqual(0u, HollySystemBus.SB_ISTEXT & irqMask);
+            Assert.NotEqual(0u, holly.SB_ISTEXT & irqMask);
             Aica.WriteTimerAndInterruptRegister(Aica.MCIRE_addr, AicaMemory.MCIPD->Full);
-            Assert.Equal(0u, HollySystemBus.SB_ISTEXT & irqMask);
+            Assert.Equal(0u, holly.SB_ISTEXT & irqMask);
             Assert.Equal(new[] { true, true, false }, levels);
         }
         finally
         {
             try
             {
-                if (previous) HollyInterruptController.RaiseInterrupt(HollyInterruptId.SpuIrq);
-                else HollyInterruptController.CancelInterrupt(HollyInterruptId.SpuIrq);
+                if (previous) holly.Interrupts.RaiseInterrupt(HollyInterruptId.SpuIrq);
+                else holly.Interrupts.CancelInterrupt(HollyInterruptId.SpuIrq);
             }
             finally
             {

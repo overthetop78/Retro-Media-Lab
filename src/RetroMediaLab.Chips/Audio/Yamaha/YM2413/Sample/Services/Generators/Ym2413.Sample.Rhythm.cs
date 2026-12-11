@@ -9,7 +9,7 @@ public sealed partial class Ym2413
         {
             unchecked
             {
-                OperatorState SLOT = default;
+                OperatorState SLOT;
                 int sampleOutput = default;
                 uint env = default;
                 int phase_modulation = default;

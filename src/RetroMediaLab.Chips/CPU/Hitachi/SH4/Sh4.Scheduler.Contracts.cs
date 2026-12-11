@@ -1,25 +1,19 @@
-using RetroMediaLab.Chips.Dreamcast.Holly;
-using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-internal delegate int Sh4SchedulerCallback(int tag, int scheduledCycles, int jitter, nint argument);
 
 internal sealed partial class Sh4Scheduler
 {
     internal const int MainClock = 200_000_000;
     internal const int TimeSlice = 448;
 
-    private static Sh4SchedulerSaveSlots SaveSlots => new(
-        Sh4DreamcastAudioClock.SampleSchedulerId, Sh4DreamcastAudioClock.RtcSchedulerId, HollyG1Port.SchedulerId,
-        MapleInterface.SchedulerId, HollyG2Dma.SchedulerId,
-        PvrScanGenerator.RenderEndScheduleId, PvrScanGenerator.VblankScheduleId);
+    private Func<Sh4SchedulerSaveSlots> _externalSaveSlots = null!;
+    private Sh4SchedulerSaveSlots SaveSlots => _externalSaveSlots();
+    internal void BindExternalSaveSlots(Func<Sh4SchedulerSaveSlots> provider) => _externalSaveSlots = provider;
 
     internal static uint CyclesForTransfer(uint size, uint unitsPerSecond)
         => (uint)((ulong)MainClock * size / unitsPerSecond);
 }
 
-internal readonly record struct Sh4SchedulerSaveSlots(
-    int Aica, int AicaRtc, int GdRom, int Maple, int AicaDma, int RenderEnd, int VBlank);
+public readonly record struct Sh4SchedulerSaveSlots(
+    int Audio, int AudioRtc, int Media, int Input, int PeripheralDma, int RenderEnd, int VideoSync);

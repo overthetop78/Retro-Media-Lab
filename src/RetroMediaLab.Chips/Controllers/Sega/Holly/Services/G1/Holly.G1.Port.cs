@@ -1,49 +1,52 @@
 using RetroMediaLab.Chips.Common.Diagnostics;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-namespace RetroMediaLab.Chips.Dreamcast.Holly;
+namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
 
-internal static partial class HollyG1Port
+public sealed unsafe partial class HollyG1Port
 {
-    private static int _schedulerId = -1;
-    internal static IHollyG1Device? Device { get; set; }
-    internal static int SchedulerId => _schedulerId;
-    internal static IHollyG1Device RequireDevice() => Device
+    private readonly Holly _holly;
+
+    internal HollyG1Port(Holly holly) => _holly = holly;
+
+    private int _schedulerId = -1;
+    internal IHollyG1Device? Device { get; set; }
+    internal int SchedulerId => _schedulerId;
+    public IHollyG1Device RequireDevice() => Device
         ?? throw new ChipException(ChipError.InvalidConfiguration, nameof(HollyG1Port), nameof(Device));
 
-    internal static void Initialize()
+    internal void Initialize()
     {
-        _schedulerId = Sh4DreamcastRuntime.Scheduler.Register(0, Service);
+        _schedulerId = _holly.Host.Register(0, Service);
         try { Device?.Initialize(); }
         catch
         {
-            Sh4DreamcastRuntime.Scheduler.Unregister(_schedulerId);
+            _holly.Host.Unregister(_schedulerId);
             _schedulerId = -1;
             throw;
         }
     }
 
-    private static int Service(int tag, int cycles, int jitter, nint argument) => ServiceDma();
-    internal static void Reset(bool hard)
+    private int Service(int tag, int cycles, int jitter, nint argument) => ServiceDma();
+    public void Reset(bool hard)
     {
         if (hard)
         {
-            HollySystemBus.Registers.SetWriteHandler<uint>(HollySystemBus.SB_GDST_addr, StartDma);
-            HollySystemBus.Registers.SetWriteHandler<uint>(HollySystemBus.SB_GDEN_addr, EnableDma);
+            _holly.Registers.SetWriteHandler<uint>(Holly.SB_GDST_addr, StartDma);
+            _holly.Registers.SetWriteHandler<uint>(Holly.SB_GDEN_addr, EnableDma);
         }
         if (_schedulerId >= 0)
-            Sh4DreamcastRuntime.Scheduler.Request(_schedulerId, -1);
-        HollySystemBus.SB_GDST = 0;
-        HollySystemBus.SB_GDEN = 0;
+            _holly.Host.Request(_schedulerId, -1);
+        _holly.SB_GDST = 0;
+        _holly.SB_GDEN = 0;
         Device?.Reset(hard);
     }
 
-    internal static void Terminate()
+    internal void Terminate()
     {
         try { Device?.Terminate(); }
         finally
         {
-            if (_schedulerId >= 0) Sh4DreamcastRuntime.Scheduler.Unregister(_schedulerId);
+            if (_schedulerId >= 0) _holly.Host.Unregister(_schedulerId);
             _schedulerId = -1;
             Device = null;
         }

@@ -3176,7 +3176,7 @@ public sealed partial class DreamcastBootTests
             cpu.Spc = returnAddress;
             cpu.Ssr = 0x40000000;
             cpu.WriteMemory32(0xA05F6930, 1u << 14);
-            RetroMediaLab.Chips.Dreamcast.Holly.HollyFirmware.RaiseGdRomDmaInterrupt();
+            RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.Holly.RaiseGdRomDmaInterrupt();
         });
     }
 

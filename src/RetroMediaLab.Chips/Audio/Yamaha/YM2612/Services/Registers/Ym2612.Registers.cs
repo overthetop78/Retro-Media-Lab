@@ -76,8 +76,8 @@ public sealed partial class Ym2612
     {
         unchecked
         {
-            Channel.State CH = default;
-            Operator.State SLOT = default;
+            Channel.State CH;
+            Operator.State SLOT;
             byte c = unchecked((byte)((r & 3)));
             if ((unchecked((int)(c)) == 3)) return;
             if ((r >= 256)) c += unchecked((byte)(3));

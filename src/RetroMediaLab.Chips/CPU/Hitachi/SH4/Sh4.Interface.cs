@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Memory;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -181,16 +182,11 @@ internal static class Sh4ContextLayout
     internal static nuint ControlBlockSize => (nuint)FpcbSize * (nuint)IntPtr.Size + (nuint)FpcbPadding;
 }
 
-[InlineArray(Sh4ContextLayout.StoreQueueSize)]
-internal struct Sh4StoreQueueBuffer
-{
-    private byte _byte;
-}
 
 [InlineArray(2)]
 internal struct Sh4StoreQueueBuffers
 {
-    private Sh4StoreQueueBuffer _buffer;
+    private MemoryBurst32 _buffer;
 }
 
 [InlineArray(16)]
@@ -297,7 +293,7 @@ internal sealed unsafe partial class Sh4Context(nuint nativeAddress, Sh4AddressS
     {
         get
         {
-            Span<Sh4StoreQueueBuffer> buffers = Data.StoreQueues;
+            Span<MemoryBurst32> buffers = Data.StoreQueues;
             return MemoryMarshal.AsBytes(buffers);
         }
     }

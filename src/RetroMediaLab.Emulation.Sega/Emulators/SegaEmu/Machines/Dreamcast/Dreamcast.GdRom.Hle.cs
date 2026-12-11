@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Dreamcast.Holly;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastGdRomHleContracts;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -96,7 +96,7 @@ internal static unsafe partial class DreamcastGdRomHle
             GdRomFirmware.DriveStatus = GdRomFirmware.DriveStandby;
             _state.Status = ReturnValue.GDC_COMPLETE;
             _state.DmaTransferEnded = true;
-            HollyFirmware.RaiseGdRomDmaInterrupt();
+            DreamcastEmulator.Instance.Holly.RaiseGdRomDmaInterrupt();
         }
         _state.Result[2] = (_state.MultiReadTotal - _state.MultiReadCount) * 2048;
         return GetGdRomTicks();
@@ -338,7 +338,7 @@ internal static unsafe partial class DreamcastGdRomHle
             _state.DmaTransferEnded = true;
             if (_state.MultiReadCount == 0)
                 _state.Status = ReturnValue.GDC_COMPLETE;
-            HollyFirmware.RaiseGdRomDmaInterrupt();
+            DreamcastEmulator.Instance.Holly.RaiseGdRomDmaInterrupt();
         }
     }
 
@@ -695,7 +695,7 @@ internal static unsafe partial class DreamcastGdRomHle
                         Context.ProgramCounter = _state.MultiCallback;
                         _state.DmaTransferEnded = false;
                     }
-                    HollyFirmware.ClearGdRomDmaInterrupt();
+                    DreamcastEmulator.Instance.Holly.ClearGdRomDmaInterrupt();
                     break;
                 case EntryPoint.GDROM_REQ_DMA_TRANS:
                     _state.Params[0] = Context.ReadMemory32(r[5]);

@@ -1,11 +1,10 @@
-using RetroMediaLab.Chips.Dreamcast;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
-using RetroMediaLab.Chips.Dreamcast.Holly;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.Memory.Flash;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
@@ -23,10 +22,10 @@ internal static partial class DreamcastStateSerializer
         DreamcastMapleVmu.SerializeTone(writer);
         GdRom.Media.SerializeAudioSamples(writer);
         AicaMachine.SerializeStateSuffix(writer);
-        HollyFirmware.Serialize(writer);
+        DreamcastEmulator.Instance.Holly.Serialize(writer);
         DreamcastFirmwareStorage.Serialize(writer);
         GdRomFirmware.Serialize(writer);
-        MapleMachine.SerializeDevices(writer);
+        MapleMachine.SerializeDevices(writer, DreamcastEmulator.Instance.Holly.CaptureMapleDma);
         PvrMachineLink.Serialize(writer, serializer.Rollback, serializer.DryRun);
         Sh4Machine.SerializeRegisters(writer, serializer.Rollback);
         writer.Write(DreamcastOptions.EmulateBba.Value);
@@ -35,7 +34,7 @@ internal static partial class DreamcastStateSerializer
         DreamcastNetwork.SerializeModem(writer);
         Sh4Machine.SerializeTimerAndMmu(writer);
         GdRom.Media.Serialize(writer);
-        HollyFirmware.SerializeBoardSerialIds(writer);
+        DreamcastEmulator.Instance.BoardSerialIds.Serialize(writer);
         bool console = Sh4Machine.Platform.IsConsole;
         if (console)
             DreamcastConsoleState.SerializeSystemPeripherals(writer);
@@ -66,10 +65,10 @@ internal static partial class DreamcastStateSerializer
         DreamcastMapleVmu.DeserializeTone(reader, version);
         GdRom.Media.DeserializeAudioSamples(reader);
         AicaMachine.DeserializeStateSuffix(reader, version);
-        HollyFirmware.Deserialize(reader, version);
+        DreamcastEmulator.Instance.Holly.Deserialize(reader, version);
         DreamcastFirmwareStorage.Deserialize(reader);
         GdRomFirmware.Deserialize(reader, version);
-        MapleMachine.DeserializeDevices(reader, version, deserializer.Rollback);
+        MapleMachine.DeserializeDevices(reader, version, deserializer.Rollback, DreamcastEmulator.Instance.Holly.RestoreMapleDma);
         PvrMachineLink.Deserialize(reader, version, deserializer.Rollback);
         Sh4Machine.DeserializeRegisters(reader, version, deserializer.Rollback);
         DreamcastOptions.EmulateBba.Value = reader.ReadBoolean();
@@ -81,7 +80,7 @@ internal static partial class DreamcastStateSerializer
         GdRom.Media.Deserialize(reader, version >= (int)DreamcastStateVersion.V46);
         deserializer.Skip(16 * sizeof(uint) + 2 * 69, DreamcastStateVersion.V40);
         if (version >= (int)DreamcastStateVersion.V40)
-            HollyFirmware.DeserializeBoardSerialIds(reader);
+            DreamcastEmulator.Instance.BoardSerialIds.Deserialize(reader);
         deserializer.Skip(5 * sizeof(uint), DreamcastStateVersion.V36);
         bool console = Sh4Machine.Platform.IsConsole;
         if (console)

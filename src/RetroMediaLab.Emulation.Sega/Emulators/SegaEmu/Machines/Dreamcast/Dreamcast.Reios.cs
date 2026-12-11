@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Dreamcast;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -7,7 +6,7 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Memory.Flash;
-using RetroMediaLab.Chips.Dreamcast.Holly;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
@@ -265,8 +264,8 @@ internal static unsafe partial class DreamcastReios
         switch (r[4])
         {
             case 0:
-                HollyFirmware.SetGdRomDmaStartAddress(0xc010000 + _bootSectors * 2048);
-                HollyFirmware.SetLevel2NormalInterruptMask(0);
+                DreamcastEmulator.Instance.Holly.SetGdRomDmaStartAddress(0xc010000 + _bootSectors * 2048);
+                DreamcastEmulator.Instance.Holly.SetLevel2NormalInterruptMask(0);
                 r[0] = 0xc0bebc;
                 PvrMachineLink.SetBorderColor(r[0]);
                 break;

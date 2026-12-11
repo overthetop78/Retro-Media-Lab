@@ -69,7 +69,7 @@ internal static partial class DreamcastStateSerializer
 
 internal abstract class DreamcastStateBase(DreamcastStateBuffer buffer, bool rollback)
 {
-    internal long Size => buffer.Position;
+    internal long Size => Buffer.Position;
     internal bool Rollback { get; } = rollback;
     private protected DreamcastStateBuffer Buffer { get; } = buffer;
 }
@@ -92,7 +92,7 @@ internal sealed partial class DreamcastStateDeserializer : DreamcastStateBase, I
     }
 
     internal void Deserialize<T>(Span<T> data) where T : unmanaged =>
-        Buffer.Read(MemoryMarshal.AsBytes(data));
+        Buffer.ReadExactly(MemoryMarshal.AsBytes(data));
 
     internal unsafe void Skip<T>(DreamcastStateVersion minVersion = DreamcastStateVersion.Next)
         where T : unmanaged => Skip(sizeof(T), minVersion);

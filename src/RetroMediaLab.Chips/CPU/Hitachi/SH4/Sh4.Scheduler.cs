@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Timing;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -10,7 +11,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
     internal const int SaveVersion58 = 853;
     internal const int Channel2SaveVersion = 856;
 
-    private record struct Entry(Sh4SchedulerCallback? Callback, nint Argument, int Tag, int Start, int End, ulong Generation);
+    private record struct Entry(ChipSchedulerCallback? Callback, nint Argument, int Tag, int Start, int End, ulong Generation);
 
     private readonly List<Entry> _entries = [];
     private ulong _futureBase;
@@ -45,7 +46,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         _futureBase = unchecked(_futureBase + (ulong)context.SchedulerNext);
     }
 
-    internal int Register(int tag, Sh4SchedulerCallback callback, nint argument = 0)
+    internal int Register(int tag, ChipSchedulerCallback callback, nint argument = 0)
     {
         var entry = new Entry(callback, argument, tag, -1, -1, ++_registrationGeneration);
         for (int id = 0; _tickDepth == 0 && id < _entries.Count; id++)
@@ -192,13 +193,13 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
     internal void Serialize(BinaryWriter writer)
     {
         writer.Write(_futureBase);
-        Serialize(writer, SaveSlots.Aica);
-        Serialize(writer, SaveSlots.AicaRtc);
-        Serialize(writer, SaveSlots.GdRom);
-        Serialize(writer, SaveSlots.Maple);
-        Serialize(writer, SaveSlots.AicaDma);
+        Serialize(writer, SaveSlots.Audio);
+        Serialize(writer, SaveSlots.AudioRtc);
+        Serialize(writer, SaveSlots.Media);
+        Serialize(writer, SaveSlots.Input);
+        Serialize(writer, SaveSlots.PeripheralDma);
         Serialize(writer, SaveSlots.RenderEnd);
-        Serialize(writer, SaveSlots.VBlank);
+        Serialize(writer, SaveSlots.VideoSync);
         var dma = context.AddressSpace.DmaRegisters;
         Serialize(writer, dma.Channel2ScheduleId);
         writer.Write(dma.Channel2StopRequested);
@@ -210,11 +211,11 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         if (version is >= SaveVersion19 and <= SaveVersion31)
             reader.ReadUInt32();
 
-        Deserialize(reader, SaveSlots.Aica);
-        Deserialize(reader, SaveSlots.AicaRtc);
-        Deserialize(reader, SaveSlots.GdRom);
-        Deserialize(reader, SaveSlots.Maple);
-        Deserialize(reader, SaveSlots.AicaDma);
+        Deserialize(reader, SaveSlots.Audio);
+        Deserialize(reader, SaveSlots.AudioRtc);
+        Deserialize(reader, SaveSlots.Media);
+        Deserialize(reader, SaveSlots.Input);
+        Deserialize(reader, SaveSlots.PeripheralDma);
         if (version < SaveVersion58)
         {
             foreach (int id in context.AddressSpace.TimerRegisters.SchedulerIds)
@@ -222,7 +223,7 @@ internal sealed partial class Sh4Scheduler(Sh4Context context)
         }
 
         Deserialize(reader, SaveSlots.RenderEnd);
-        Deserialize(reader, SaveSlots.VBlank);
+        Deserialize(reader, SaveSlots.VideoSync);
         var dma = context.AddressSpace.DmaRegisters;
         if (version >= Channel2SaveVersion)
         {

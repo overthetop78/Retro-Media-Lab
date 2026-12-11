@@ -12434,7 +12434,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -12524,7 +12524,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -12599,7 +12599,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -12676,7 +12676,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -12751,7 +12751,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -12828,7 +12828,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -12942,7 +12942,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13064,7 +13064,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13168,7 +13168,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13276,7 +13276,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13380,7 +13380,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13488,7 +13488,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13586,7 +13586,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13676,7 +13676,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13751,7 +13751,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13828,7 +13828,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13903,7 +13903,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -13980,7 +13980,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -14073,7 +14073,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -14167,7 +14167,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -14243,7 +14243,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -14323,7 +14323,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -14399,7 +14399,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);
@@ -14479,7 +14479,7 @@ internal static partial class Arm7Di
                             {
                                 shift = (registers[(int)RN_PSR_FLAGS].FLG.C ? 1 : 0);
                                 value = (uint)(((value >> 1) |
-                                (shift << 31)));
+                                ((uint)shift << 31)));
                             };
                         }
                         int dest = (int)((opcode >> 12) & 15);

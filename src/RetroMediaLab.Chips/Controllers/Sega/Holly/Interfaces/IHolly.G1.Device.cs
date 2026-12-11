@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Chips.Dreamcast.Holly;
+namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
 
 public interface IHollyG1Device
 {

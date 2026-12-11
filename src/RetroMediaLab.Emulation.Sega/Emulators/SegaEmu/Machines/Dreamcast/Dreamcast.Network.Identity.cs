@@ -110,7 +110,8 @@ internal static class DreamcastNetworkIdentity
 
         IPEndPoint ValidateEndpoint(string key)
         {
-            if (!IPEndPoint.TryParse(Read(key), out var endpoint) || endpoint.Port == 0)
+            string? value = Read(key);
+            if (value is null || !IPEndPoint.TryParse(value, out var endpoint) || endpoint.Port == 0)
                 throw new ArgumentException($"Expected an IP address and a nonzero port for {key}.", nameof(configuration));
             return endpoint;
         }

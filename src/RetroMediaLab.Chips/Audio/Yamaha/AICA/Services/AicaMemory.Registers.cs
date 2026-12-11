@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Registers;
 using System.Diagnostics;
 using System.Numerics;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -55,12 +56,12 @@ internal static unsafe partial class AicaMemory
             return T.CreateTruncating(value);
         }
 
-        return Sh4HardwareRegisterMemory.Read<T>(Registers, address);
+        return RegisterMemory.Read<T>(Registers, address);
     }
 
     private static void WriteCommonRegister8(uint register, byte data)
     {
-        Sh4HardwareRegisterMemory.Write(Registers, register, data);
+        RegisterMemory.Write(Registers, register, data);
         if (register == 0x2804 || register == 0x2805)
         {
             uint rbl = (8192u << (int)CommonData->RBL) - 1;
@@ -90,14 +91,14 @@ internal static unsafe partial class AicaMemory
         {
             uint channel = address >> 7;
             uint register = address & 0x7F;
-            Sh4HardwareRegisterMemory.Write(Registers, address, data);
+            RegisterMemory.Write(Registers, address, data);
             AicaSoundGenerator.WriteChannelReg(channel, register, size);
             return;
         }
 
         if (address < 0x2800)
         {
-            Sh4HardwareRegisterMemory.Write(Registers, address, data);
+            RegisterMemory.Write(Registers, address, data);
             return;
         }
 
@@ -174,8 +175,8 @@ internal static unsafe partial class AicaMemory
                 return;
             }
 
-            T previous = Sh4HardwareRegisterMemory.Read<T>(Registers, address);
-            Sh4HardwareRegisterMemory.Write(Registers, address, data);
+            T previous = RegisterMemory.Read<T>(Registers, address);
+            RegisterMemory.Write(Registers, address, data);
             // Every stored bit also participates in whole-program stopped/IsZero detection.
             if (previous != data)
             {

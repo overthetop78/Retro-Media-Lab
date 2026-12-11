@@ -1,3 +1,7 @@
+using HollyChip = RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi.Hardware.Serial;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Memory;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -5,8 +9,7 @@ using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Dreamcast;
-using RetroMediaLab.Chips.Dreamcast.Holly;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Chips.Memory.Flash;
 
@@ -14,6 +17,15 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed partial class DreamcastEmulator
 {
+    internal NaomiSerialIds BoardSerialIds { get; } = new();
+    internal HollyChip Holly { get; private set; } = null!;
+    private readonly DreamcastMemoryMap _memoryMap;
+
+    private DreamcastEmulator()
+    {
+        _memoryMap = new DreamcastMemoryMap(BoardSerialIds);
+    }
+
     private readonly GdRomMedia _gdRomMedia = new();
     private DreamcastVblankProducer? _vblankProducer;
     private const string Hks0100ProductId = "HDR-0094";
@@ -377,7 +389,7 @@ internal sealed partial class DreamcastEmulator
         const uint MiB = 1024 * KiB;
         var platform = Sh4Machine.Platform;
         if (platform.VramSize != 0)
-            Sh4Machine.UnprotectVram(0, platform.VramSize);
+            DreamcastMemoryMap.UnprotectVram(0, platform.VramSize);
         switch (system)
         {
             case Sh4PlatformSystem.Dreamcast:
@@ -436,49 +448,66 @@ internal sealed partial class DreamcastEmulator
         }
 
         DreamcastConsoleState.ResetDma();
-        Sh4Execution.BindMachine(
-            HollyFirmware.WriteBoardId, HollyFirmware.ReadBoardId, GetSh4Executor,
-            static () => DreamcastSettings.Aica.MuteAudio,
-            static () => DreamcastSettings.Input.FastForwardMode,
-            RequestReset, RestartCpu, DreamcastHost.Exit, DreamcastReios.Trap);
-        PvrMachineLink.Bind(VBlank, GetSh4Executor);
-        DreamcastFirmwareStorage.Bind(new(
-            static () => new(
-                DreamcastOptions.Region.Value, DreamcastOptions.Language.Value, DreamcastOptions.Broadcast.Value,
-                DreamcastOptions.IspUsername.Value, DreamcastSettings.Content.FileName, DreamcastSettings.Content.GameId,
-                DreamcastOptions.MultiboardSlaves.Value, DreamcastSettings.Naomi.Slave,
-                DreamcastSettings.Naomi.DrivingSimSlave != 0, DreamcastOptions.GGPOEnable.Value,
-                DreamcastSettings.Network.Md5.Bios, DreamcastSettings.Network.Md5.NvMemory,
-                DreamcastSettings.Network.Md5.NvMemory2),
-            DreamcastHostStorage.FindFlash, DreamcastHostStorage.GetFlashSavePath,
-            DreamcastHostStorage.GetArcadeFlashPath, DreamcastHostStorage.GetFileBasename, DreamcastResources.Load,
-            DreamcastReios.SetFlash, DreamcastReios.Reset));
-        MapleMachine.BindHost(static () => DreamcastOptions.UsePhysicalVmuMemory.Value, Run);
-        Sh4Machine.ReserveAddressSpace();
-        SetPlatform(Sh4PlatformSystem.Dreamcast);
-        Hardware.GDROM.GdRom.Media = _gdRomMedia;
-        HollyFirmware.AttachG1Device(Hardware.GDROM.GdRom.BusDevice);
-        DreamcastDiscDrive.Init();
-        PvrMachineLink.Init();
-        AicaMachine.Init();
-        DreamcastMapleVmu.ResetTone();
-        GdRom.Media.ResetAudioSamples();
-        AicaMachine.ReadExternalAudio = GdRom.Media.ReadAudioSample;
-        Sh4Machine.InitializeAudioClock();
-        Sh4Machine.InitializeMemory();
-        DreamcastReios.Init();
+        Sh4Machine.BindMemoryMap(_memoryMap);
+        Holly = new HollyChip(new DreamcastHollyHost(RequestReset), new DreamcastHollyGpu(), MapleMachine.Bus);
+        bool initialized = false;
+        try
+        {
+            _memoryMap.BindHolly(Holly);
+            Sh4Execution.BindMachine(
+                BoardSerialIds.WriteBoardId, BoardSerialIds.ReadBoardId, GetSh4Executor,
+                static () => DreamcastSettings.Aica.MuteAudio,
+                static () => DreamcastSettings.Input.FastForwardMode,
+                RequestReset, RestartCpu, DreamcastHost.Exit, DreamcastReios.Trap);
+            PvrMachineLink.Bind(VBlank, GetSh4Executor);
+            DreamcastFirmwareStorage.Bind(new(
+                static () => new(
+                    DreamcastOptions.Region.Value, DreamcastOptions.Language.Value, DreamcastOptions.Broadcast.Value,
+                    DreamcastOptions.IspUsername.Value, DreamcastSettings.Content.FileName, DreamcastSettings.Content.GameId,
+                    DreamcastOptions.MultiboardSlaves.Value, DreamcastSettings.Naomi.Slave,
+                    DreamcastSettings.Naomi.DrivingSimSlave != 0, DreamcastOptions.GGPOEnable.Value,
+                    DreamcastSettings.Network.Md5.Bios, DreamcastSettings.Network.Md5.NvMemory,
+                    DreamcastSettings.Network.Md5.NvMemory2),
+                DreamcastHostStorage.FindFlash, DreamcastHostStorage.GetFlashSavePath,
+                DreamcastHostStorage.GetArcadeFlashPath, DreamcastHostStorage.GetFileBasename, DreamcastResources.Load,
+                DreamcastReios.SetFlash, DreamcastReios.Reset));
+            MapleMachine.BindHost(static () => DreamcastOptions.UsePhysicalVmuMemory.Value, Run);
+            Sh4Machine.ReserveAddressSpace();
+            SetPlatform(Sh4PlatformSystem.Dreamcast);
+            Hardware.GDROM.GdRom.Media = _gdRomMedia;
+            DreamcastEmulator.Instance.Holly.AttachG1Device(Hardware.GDROM.GdRom.BusDevice);
+            DreamcastDiscDrive.Init();
+            PvrMachineLink.Init();
+            AicaMachine.Init();
+            DreamcastMapleVmu.ResetTone();
+            GdRom.Media.ResetAudioSamples();
+            AicaMachine.ReadExternalAudio = GdRom.Media.ReadAudioSample;
+            Sh4Machine.InitializeAudioClock();
+            Sh4Machine.InitializeMemory();
+            Sh4Machine.BindExternalClockSlots(() => new Sh4SchedulerSaveSlots(
+                Sh4Machine.AudioSampleEventId, Sh4Machine.AudioRtcEventId,
+                Holly.G1EventId, Holly.MapleEventId, Holly.G2EventId,
+                PvrMachineLink.RenderEndEventId, PvrMachineLink.VblankEventId));
+            DreamcastReios.Init();
 
 #if !SH4_DYNAREC_NONE
-        _recompiler = Sh4Execution.CreateRecompiler();
-        _recompiler.Initialize();
-        if (DreamcastOptions.DynarecEnabled.Value)
-            Trace.TraceInformation("Using Recompiler");
-        else
+            _recompiler = Sh4Execution.CreateRecompiler();
+            _recompiler.Initialize();
+            if (DreamcastOptions.DynarecEnabled.Value)
+                Trace.TraceInformation("Using Recompiler");
+            else
 #endif
-            Trace.TraceInformation("Using Interpreter");
-        _interpreter = Sh4Execution.CreateInterpreter();
-        _interpreter.Initialize();
-        _state = State.Init;
+                Trace.TraceInformation("Using Interpreter");
+            _interpreter = Sh4Execution.CreateInterpreter();
+            _interpreter.Initialize();
+            _state = State.Init;
+            initialized = true;
+        }
+        finally
+        {
+            if (!initialized)
+                Holly.Dispose();
+        }
     }
 
     internal partial Sh4Execution GetSh4Executor()
@@ -779,7 +808,8 @@ internal sealed partial class DreamcastEmulator
                 finally
                 {
                     AicaMachine.ReadExternalAudio = null;
-                    Sh4Machine.ReleaseAddressSpace();
+                    try { Holly?.Dispose(); }
+                    finally { Sh4Machine.ReleaseAddressSpace(); }
                 }
             }
         }

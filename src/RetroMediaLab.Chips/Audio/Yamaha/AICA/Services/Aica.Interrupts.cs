@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Registers;
 using System.Numerics;
 using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -96,27 +97,27 @@ internal static unsafe partial class Aica
                 break;
 
             case TIMER_A:
-                Sh4HardwareRegisterMemory.Write(Registers, register, data);
+                RegisterMemory.Write(Registers, register, data);
                 Timers[0].RegisterWrite();
                 break;
 
             case TIMER_B:
-                Sh4HardwareRegisterMemory.Write(Registers, register, data);
+                RegisterMemory.Write(Registers, register, data);
                 Timers[1].RegisterWrite();
                 break;
 
             case TIMER_C:
-                Sh4HardwareRegisterMemory.Write(Registers, register, data);
+                RegisterMemory.Write(Registers, register, data);
                 Timers[2].RegisterWrite();
                 break;
 
             case 0x288C:
-                Sh4HardwareRegisterMemory.Write(Registers, register, data);
+                RegisterMemory.Write(Registers, register, data);
                 AicaInternalDma();
                 break;
 
             default:
-                Sh4HardwareRegisterMemory.Write(Registers, register, data);
+                RegisterMemory.Write(Registers, register, data);
                 break;
         }
     }

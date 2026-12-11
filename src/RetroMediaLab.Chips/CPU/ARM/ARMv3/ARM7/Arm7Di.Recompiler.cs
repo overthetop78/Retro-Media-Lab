@@ -566,6 +566,7 @@ internal static unsafe partial class Arm7DiRecompiler
 #if SH4_NO_RWX_PAGES
         bool result = Sh4VirtualMemory.PrepareJitBlock(Arm7Tcb.Value, ICacheSize, out nuint address, out RxOffset);
 #else
+        RxOffset = 0;
         bool result = Sh4VirtualMemory.PrepareJitBlock(Arm7Tcb.Value, ICacheSize, out nuint address);
 #endif
         ICache = (byte*)address;

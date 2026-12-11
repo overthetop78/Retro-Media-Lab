@@ -113,7 +113,7 @@ internal sealed partial class Sh4AddressSpace
     {
         InitializeAddressMap();
 
-        SystemBus.InitializeArea0Map();
+        ExternalMemoryMap.InitializeMap();
         InitializeArea1Map();
         IPvrElan? elan = PvrElan.ForPlatform;
         elan?.InitializeMemoryMap(this);
@@ -124,7 +124,7 @@ internal sealed partial class Sh4AddressSpace
 
         for (uint i = 0; i < 8; i++)
         {
-            SystemBus.MapArea0(i << 5);
+            ExternalMemoryMap.Map(i << 5);
             MapArea1(i << 5);
             elan?.MapMemory(this, i << 5);
             MapArea3(i << 5);
@@ -139,7 +139,7 @@ internal sealed partial class Sh4AddressSpace
 
     internal void InitializeMemory()
     {
-        SystemBus.InitializeArea0();
+        ExternalMemoryMap.Initialize();
         InitializeMemoryMappedRegisters();
     }
 
@@ -148,7 +148,7 @@ internal sealed partial class Sh4AddressSpace
         if (hard)
             MainRam.Zero();
 
-        SystemBus.ResetArea0(hard);
+        ExternalMemoryMap.Reset(hard);
         ResetMemoryMappedRegisters(hard);
     }
 
@@ -162,7 +162,7 @@ internal sealed partial class Sh4AddressSpace
         {
             try
             {
-                SystemBus.TerminateArea0();
+                ExternalMemoryMap.Terminate();
             }
             finally
             {

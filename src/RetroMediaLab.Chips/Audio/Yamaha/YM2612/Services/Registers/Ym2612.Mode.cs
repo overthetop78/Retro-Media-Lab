@@ -8,7 +8,7 @@ public sealed partial class Ym2612
         unchecked
         {
             byte c = default;
-            Channel.State CH = default;
+            Channel.State CH;
             switch (r)
             {
                 case 33:
