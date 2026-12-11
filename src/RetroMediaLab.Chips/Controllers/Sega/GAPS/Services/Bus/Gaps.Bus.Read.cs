@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.GAPS;
 
@@ -8,28 +7,75 @@ public sealed partial class Gaps
 {
     public uint ReadMem(uint address, uint size)
     {
-        Span<byte> bytes = stackalloc byte[sizeof(uint)];
-        bytes.Clear();
+        if (size is not (1 or 2 or 4))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(size));
+        }
+
         if ((address & GapsRamBaseMask) == GapsRamBase)
             return ReadMemory(address, size);
 
-        Debug.WriteLine($"bba_ReadMem<{size}> {address:x6}");
-        switch (address & 0xffff00)
+        switch (address & 0xFFFF00)
         {
             case GapsBridge:
             case GapsBridge + 0x100:
-                address &= GapsBridgeSize - 1;
-                Registers.AsSpan((int)address, (int)size).CopyTo(bytes);
-                uint data = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
-                return address == GapsReset ? data & 0xff : data;
+            {
+                int offset = (int)(
+                    address & (GapsBridgeSize - 1));
+
+                if (offset > GapsBridgeSize - (int)size)
+                    return UnmappedRead(size);
+
+                uint data = ReadLittleEndian(
+                    Registers.AsSpan(offset), size);
+
+                return offset == GapsReset
+                    ? data & 0xFF
+                    : data;
+            }
+
             case GapsPciConfig:
                 return ReadPciConfiguration(address, size);
+
             case GapsRtlRegisters:
-                return (uint)_device!.ReadPort(address & (GapsRtlRegistersSize - 1), size);
+                return _device is { } device
+                    ? (uint)device.ReadPort(
+                        address & (GapsRtlRegistersSize - 1),
+                        size)
+                    : UnmappedRead(size);
+
             default:
-                Trace.TraceInformation($"bba_ReadMem<{size}> address {address:x} unknown");
                 return uint.MaxValue;
         }
     }
 
+    private static uint ReadLittleEndian(
+        ReadOnlySpan<byte> source,
+        uint size)
+    {
+        return size switch
+        {
+            1 => source[0],
+
+            2 => BinaryPrimitives
+                .ReadUInt16LittleEndian(source),
+
+            4 => BinaryPrimitives
+                .ReadUInt32LittleEndian(source),
+
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(size))
+        };
+    }
+
+    private static uint UnmappedRead(uint size)
+    {
+        return size switch
+        {
+            1 => 0xFFu,
+            2 => 0xFFFFu,
+            _ => uint.MaxValue
+        };
+    }
 }

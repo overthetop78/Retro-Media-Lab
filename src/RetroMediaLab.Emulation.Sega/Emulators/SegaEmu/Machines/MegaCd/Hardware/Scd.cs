@@ -4,7 +4,9 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Buses;
 using System.IO;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
+using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
+using RetroMediaLab.Chips.Controllers.Sega.MCE;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
 using Pcm = RetroMediaLab.Chips.Audio.Ricoh.RF5C164.Rf5c164;
 using BlipBuffer = RetroMediaLab.Chips.Audio.Common.Resampling.BandLimitedBuffer;
@@ -33,13 +35,13 @@ internal interface IScdHost
     void UpdateMegaSdCdda(uint samples);
 }
 
-internal sealed partial class Scd : ICdcBus, ICddBus, IGfxBus, IDisposable
+internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceGraphicsBus, IDisposable
 {
     public const uint MasterClock = 50_000_000;
     private readonly IScdHost _host;
     private readonly Cpu68000<MegaCdCpuBus> _cpu;
-    private readonly Cdc _cdc;
-    private readonly Gfx _gfx;
+    private readonly Lc8951 _cdc;
+    private readonly MceGraphics _gfx;
     private readonly Pcm _pcm;
     private readonly CdDrive _cdd;
     private readonly byte[] bootrom = new byte[0x20000], prg_ram = new byte[0x80000], word_ram_2M = new byte[0x40000], bram = new byte[0x2000];
@@ -66,9 +68,9 @@ internal sealed partial class Scd : ICdcBus, ICddBus, IGfxBus, IDisposable
     private uint gfx_cycles { get => _gfx.Cycles; set => _gfx.Cycles = value; }
 
     public Cpu68000<MegaCdCpuBus> Cpu => _cpu;
-    public Cdc DataController => _cdc;
+    public Lc8951 DataController => _cdc;
     public CdDrive Drive => _cdd;
-    public Gfx Graphics => _gfx;
+    public MceGraphics Graphics => _gfx;
     public Pcm PcmChip => _pcm;
     public Register16[] Registers => scd_regs;
     internal CartridgeMemoryBank[] SubMemoryMap => sub_memory_map;

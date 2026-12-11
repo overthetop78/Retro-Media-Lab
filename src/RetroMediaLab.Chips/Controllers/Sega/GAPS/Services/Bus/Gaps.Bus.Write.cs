@@ -10,6 +10,9 @@ public sealed partial class Gaps
         uint data,
         uint size)
     {
+        if (size is not (1 or 2 or 4))
+            throw new ArgumentOutOfRangeException(nameof(size));
+
         if ((address & GapsRamBaseMask) == GapsRamBase)
         {
             WriteMemory(address, data, size);
@@ -23,13 +26,22 @@ public sealed partial class Gaps
             {
                 address &= GapsBridgeSize - 1;
 
-                Span<byte> bytes = stackalloc byte[4];
-
-                BinaryPrimitives.WriteUInt32LittleEndian(
-                    bytes, data);
-
-                bytes[..(int)size].CopyTo(
-                    Registers.AsSpan((int)address));
+                int offset = (int)address;
+                if (offset > Registers.Length - (int)size)
+                    return;
+                Span<byte> registers = Registers.AsSpan(offset);
+                switch (size)
+                {
+                    case 1:
+                        registers[0] = unchecked((byte)data);
+                        break;
+                    case 2:
+                        BinaryPrimitives.WriteUInt16LittleEndian(registers, unchecked((ushort)data));
+                        break;
+                    case 4:
+                        BinaryPrimitives.WriteUInt32LittleEndian(registers, data);
+                        break;
+                }
 
                 switch (address)
                 {

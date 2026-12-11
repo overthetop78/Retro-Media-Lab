@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
+
 using System.Reflection;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 

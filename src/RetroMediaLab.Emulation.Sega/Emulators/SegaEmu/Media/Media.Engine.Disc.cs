@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.IO;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware.CD;
 using RetroMediaLab.Emulation.Interfaces;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;

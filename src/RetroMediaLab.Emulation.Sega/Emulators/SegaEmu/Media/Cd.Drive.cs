@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
-using RetroMediaLab.Chips.Controllers.Sega.CD;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware.CD;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
 
@@ -38,7 +38,11 @@ internal sealed class CdDrive : IDisposable
         {
             next = MediaEngineDisc.OpenAsync(path,_cancellation,PrecacheImages).GetAwaiter().GetResult();
             next.ReadHeader(header[..0x210]);
-            Unload(); _controller.Mount(next); _media = next; transferred = true; return 1;
+            _controller.Mount(next);
+            MediaEngineDisc? previous = _media;
+            _media = next; transferred = true;
+            if (!ReferenceEquals(previous, next)) previous?.Dispose();
+            return 1;
         }
         catch (Exception error) when (error is IOException or NotSupportedException or AggregateException)
         {
@@ -56,7 +60,10 @@ internal sealed class CdDrive : IDisposable
     public void Mount(MediaEngineDisc media)
     {
         ObjectDisposedException.ThrowIf(_disposed,this);
-        Unload(); _controller.Mount(media); _media = media;
+        _controller.Mount(media);
+        MediaEngineDisc? previous = _media;
+        _media = media;
+        if (!ReferenceEquals(previous, media)) previous?.Dispose();
     }
     public void Initialize(int sampleRate) => _controller.Initialize(sampleRate);
     public void Reset() => _controller.Reset();
