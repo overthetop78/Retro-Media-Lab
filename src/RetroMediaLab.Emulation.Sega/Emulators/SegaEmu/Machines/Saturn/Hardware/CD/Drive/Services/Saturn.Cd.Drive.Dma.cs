@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
@@ -42,9 +44,7 @@ internal sealed partial class SaturnCdDrive
             int words = sh1.DmaChannel0WordCount;
             if (valid && words <= (buffer.Length - 12) / 2 && (destination & 1) == 0)
             {
-                for (int i = 0; i < words * 2; i += 2)
-                    WriteWordWordSwapped(memory.Sh1Dram, (destination + (uint)i) & 0x7FFFF,
-                        (ushort)((buffer[12 + i] << 8) | buffer[13 + i]));
+                CopyDmaWords(buffer.Slice(12, words * 2), memory.Sh1Dram, (int)destination);
 
                 sh1.CompleteDmaChannel0Transfer();
             }
@@ -55,5 +55,24 @@ internal sealed partial class SaturnCdDrive
             CdInterface.ReadAheadFad(_drive.DiscFad);
 
         ygr.CdIrq(0x10);
+    }
+
+    private static void CopyDmaWords(ReadOnlySpan<byte> source, Span<byte> ram, int destination)
+    {
+        int firstLength = Math.Min(source.Length, ram.Length - destination);
+        CopyWords(source[..firstLength], ram.Slice(destination, firstLength));
+        if (firstLength < source.Length)
+            CopyWords(source[firstLength..], ram[..(source.Length - firstLength)]);
+    }
+
+    private static void CopyWords(ReadOnlySpan<byte> source, Span<byte> destination)
+    {
+        if (!BitConverter.IsLittleEndian)
+        {
+            source.CopyTo(destination);
+            return;
+        }
+        BinaryPrimitives.ReverseEndianness(MemoryMarshal.Cast<byte, ushort>(source),
+            MemoryMarshal.Cast<byte, ushort>(destination));
     }
 }

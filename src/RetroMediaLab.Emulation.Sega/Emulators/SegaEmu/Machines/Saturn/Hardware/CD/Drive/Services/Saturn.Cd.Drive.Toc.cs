@@ -46,9 +46,16 @@ internal sealed partial class SaturnCdDrive
 
     private void DoToc()
     {
+        _communication = CommunicationState.NoTransfer;
+        if (_drive.TocEntry >= _drive.NumTocEntries)
+        {
+            _drive.State.CurrentOperation = (byte)StatusOperation.Idle;
+            MakeStatusData(_drive.State, _drive.StateData);
+            return;
+        }
+
         _drive.State.CurrentOperation = (byte)StatusOperation.ReadToc;
         _drive.StateData[0] = _drive.State.CurrentOperation;
-        _communication = CommunicationState.NoTransfer;
 
         SaturnCdInterface.Toc10Entry entry = _drive.Toc[_drive.TocEntry++];
         _drive.StateData[1] = entry.ControlAddress;
@@ -63,11 +70,6 @@ internal sealed partial class SaturnCdDrive
         _drive.StateData[10] = entry.PointFrame;
         SetChecksum(_drive.StateData);
 
-        if (_drive.TocEntry >= _drive.NumTocEntries)
-        {
-            _drive.State.CurrentOperation = (byte)StatusOperation.Idle;
-            MakeStatusData(_drive.State, _drive.StateData);
-        }
     }
 
     private uint GetTrackStartFad(int trackNumber)

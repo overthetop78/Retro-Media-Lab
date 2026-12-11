@@ -21,7 +21,13 @@ internal sealed class SaturnDiscDrive
     }
     public static SaturnCdInterface Empty { get; } = new(SaturnCdInterface.Dummy, "Empty CD drive", _ => 0,
         () => { }, () => 2, _ => 0, _ => 0, EmptyRead, _ => { });
-    private static int EmptyRead(uint fad, Span<byte> destination) { destination[..2352].Clear(); return 1; }
+    private static int EmptyRead(uint fad, Span<byte> destination)
+    {
+        if (destination.Length is not (2352 or 2448))
+            return 0;
+        destination.Clear();
+        return 1;
+    }
     private int Initialize(string? path)
     {
         Deinitialize();
@@ -44,7 +50,16 @@ internal sealed class SaturnDiscDrive
         { Deinitialize(); return -1; }
         finally { next?.Dispose(); }
     }
-    private void Deinitialize() { var previous = _disc; _disc = null; _starts = []; previous?.Dispose(); }
+    private void Deinitialize()
+    {
+        var previous = _disc;
+        _disc = null;
+        _starts = [];
+        Array.Fill(_toc, uint.MaxValue);
+        Array.Clear(_toc10);
+        _toc10Count = 0;
+        previous?.Dispose();
+    }
     private void BuildToc()
     {
         var tracks = _disc!.Tracks;
@@ -71,8 +86,20 @@ internal sealed class SaturnDiscDrive
     }
     private static void SetMsf(uint fad, ref SaturnCdInterface.Toc10Entry entry)
     { entry.PointMinute = (byte)(fad / 4500); entry.PointSecond = (byte)(fad / 75 % 60); entry.PointFrame = (byte)(fad % 75); }
-    private int ReadToc(Span<uint> destination) { _toc.CopyTo(destination); return 408; }
-    private int ReadToc10(Span<SaturnCdInterface.Toc10Entry> destination) { _toc10.CopyTo(destination); return _toc10Count; }
+    private int ReadToc(Span<uint> destination)
+    {
+        if (_disc is null || destination.Length < _toc.Length)
+            return 0;
+        _toc.CopyTo(destination);
+        return 408;
+    }
+    private int ReadToc10(Span<SaturnCdInterface.Toc10Entry> destination)
+    {
+        if (_disc is null || destination.Length < _toc10Count)
+            return 0;
+        _toc10.AsSpan(0, _toc10Count).CopyTo(destination);
+        return _toc10Count;
+    }
     private int ReadSector(uint fad, Span<byte> destination)
     {
         if (_disc is null) return 0;

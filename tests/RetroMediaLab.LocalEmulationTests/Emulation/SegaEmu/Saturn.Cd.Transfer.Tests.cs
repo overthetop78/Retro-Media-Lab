@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
@@ -79,6 +80,7 @@ public sealed class SaturnCdTransferTests
         public readonly SaturnCdDriveState State;
         public bool Valid = true;
         public int Reads;
+        public List<byte[]> Audio = [];
         public Fixture()
         {
             SaturnCdInterface media = new(0, "synthetic", _ => 0, () =>
@@ -123,9 +125,7 @@ public sealed class SaturnCdTransferTests
             }, () => 0, (_, _) =>
             {
             });
-            Drive = new(Block, Chip, Memory, ygr, _ =>
-            {
-            });
+            Drive = new(Block, Chip, Memory, ygr, buffer => Audio.Add(buffer.ToArray()));
             State = Get<SaturnCdDriveState>(Drive, "_drive");
             State.NumTracks = 1;
             State.DiscFad = 150;
@@ -200,6 +200,7 @@ public sealed class SaturnCdTransferTests
     [Theory]
     [InlineData(0x7FFFEu, 2, true, true)]
     [InlineData(0u, 1218, true, true)]
+    [InlineData(0x7FFC0u, 1218, true, true)]
     [InlineData(0u, 1219, true, false)]
     [InlineData(1u, 2, true, false)]
     [InlineData(0u, 2, false, false)]
@@ -258,5 +259,122 @@ public sealed class SaturnCdTransferTests
         {
             f.Dispose();
         }
+    }
+
+    [Fact]
+    public void LastTocEntryIsTransmittedBeforeTheIdleStatus()
+    {
+        var f = new Fixture();
+        try
+        {
+            f.State.NumTocEntries = 2;
+            f.State.Toc[0] = new() { Point = 0xA0, PointMinute = 1 };
+            f.State.Toc[1] = new() { ControlAddress = 0x41, TrackNumber = 0x21, Point = 0xA2,
+                Minute = 1, Second = 2, Frame = 3, Zero = 4, PointMinute = 5, PointSecond = 6, PointFrame = 7 };
+            Call(f.Drive, "DoToc");
+            Assert.Equal(0x04, f.State.StateData[0]);
+            Assert.Equal(0xA0, f.State.StateData[3]);
+            Call(f.Drive, "DoToc");
+            Assert.Equal(new byte[] { 4, 0x41, 0x21, 0xA2, 1, 2, 3, 4, 5, 6, 7 }, f.State.StateData[..11]);
+            int sum = f.State.StateData.Take(11).Sum(value => value);
+            Assert.Equal((byte)~sum, f.State.StateData[11]);
+            Assert.Equal(2, f.State.TocEntry);
+            Call(f.Drive, "DoToc");
+            Assert.Equal(0x46, f.State.StateData[0]);
+            Assert.Equal(2, f.State.TocEntry);
+        }
+        finally { f.Dispose(); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FailedAudioReadDoesNotPublishGarbageAndStillAdvancesTheDrive(bool valid)
+    {
+        var f = new Fixture();
+        try
+        {
+            f.Valid = valid;
+            f.State.State.CurrentOperation = 0x34;
+            uint readAhead = 0;
+            f.Area.CdInterface = f.Area.CdInterface! with { ReadAheadFad = fad => readAhead = fad };
+            Call(f.Drive, "ContinueCommand");
+            Assert.Equal(151u, f.State.DiscFad);
+            Assert.Equal(151u, readAhead);
+            if (valid) Assert.Equal(f.Raw, Assert.Single(f.Audio));
+            else Assert.Empty(f.Audio);
+        }
+        finally { f.Dispose(); }
+    }
+
+    [Theory]
+    [InlineData(2352)]
+    [InlineData(2448)]
+    [InlineData(2351)]
+    [InlineData(2449)]
+    public void EmptyDriveClearsTheWholeAcceptedFrame(int size)
+    {
+        byte[] destination = Enumerable.Repeat((byte)0xCD, size).ToArray();
+        bool valid = size is 2352 or 2448;
+        Assert.Equal(valid ? 1 : 0, SaturnDiscDrive.Empty.ReadSectorFad(150, destination));
+        Assert.All(destination, value => Assert.Equal(valid ? (byte)0 : (byte)0xCD, value));
+    }
+
+    private sealed class Disc : IEmulationOpticalDisc
+    {
+        public int Disposed;
+        public Action? OnDispose;
+        public IReadOnlyList<IEmulationOpticalTrack> Tracks => [];
+        public string FormatId => "synthetic";
+        public bool IsBinCue => false;
+        public bool AudioBigEndian => true;
+        public Task PrecacheAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ValueTask ReadStoredSectorAsync(int index, long sector, Memory<byte> output, CancellationToken token = default) => ValueTask.CompletedTask;
+        public ValueTask<byte[]?> ReadSubchannelAsync(int index, long sector, CancellationToken token = default) => new((byte[]?)null);
+        public void Dispose() { Disposed++; OnDispose?.Invoke(); }
+    }
+
+    [Fact]
+    public void UnmountClearsTocBeforeDisposingAndDoesNotReturnStaleEntries()
+    {
+        var drive = new SaturnDiscDrive();
+        var disc = new Disc();
+        try
+        {
+            Put(drive, "_disc", disc);
+            Put(drive, "_starts", new long[] { 150 });
+            Array.Fill(Get<uint[]>(drive, "_toc"), 0x12345678u);
+            var toc10 = Get<SaturnCdInterface.Toc10Entry[]>(drive, "_toc10");
+            toc10[0].Point = 0xA0;
+            toc10[1].Point = 0xA2;
+            Put(drive, "_toc10Count", 2);
+            uint[] shortDestination = Enumerable.Repeat(0xDEADBEEFu, 101).ToArray();
+            Assert.Equal(0, drive.Media.ReadToc(shortDestination));
+            Assert.All(shortDestination, value => Assert.Equal(0xDEADBEEFu, value));
+            uint[] destination = new uint[102];
+            Assert.Equal(408, drive.Media.ReadToc(destination));
+            Assert.All(destination, value => Assert.Equal(0x12345678u, value));
+            Assert.Equal(0, drive.Media.ReadToc10(new SaturnCdInterface.Toc10Entry[1]));
+            var ten = new SaturnCdInterface.Toc10Entry[3];
+            ten[2].Point = 0xCC;
+            Assert.Equal(2, drive.Media.ReadToc10(ten));
+            Assert.Equal(0xA0, ten[0].Point);
+            Assert.Equal(0xA2, ten[1].Point);
+            Assert.Equal(0xCC, ten[2].Point);
+            disc.OnDispose = () =>
+            {
+                Assert.Empty(Get<long[]>(drive, "_starts"));
+                Assert.Equal(0, Get<int>(drive, "_toc10Count"));
+                Assert.All(Get<uint[]>(drive, "_toc"), value => Assert.Equal(uint.MaxValue, value));
+                Assert.All(toc10, value => Assert.Equal((byte)0, value.Point));
+            };
+            drive.Media.Deinitialize();
+            Assert.Equal(1, disc.Disposed);
+            Array.Fill(destination, 0xDEADBEEF);
+            Assert.Equal(0, drive.Media.ReadToc(destination));
+            Assert.All(destination, value => Assert.Equal(0xDEADBEEFu, value));
+            Assert.Equal(0, drive.Media.ReadToc10(ten));
+        }
+        finally { drive.Media.Deinitialize(); }
     }
 }

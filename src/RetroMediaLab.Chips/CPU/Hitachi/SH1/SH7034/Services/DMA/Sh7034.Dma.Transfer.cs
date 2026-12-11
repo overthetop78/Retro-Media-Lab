@@ -1,34 +1,59 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Contracts;
-using static RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Contracts.Sh7034State;
+using static RetroMediaLab.Chips.CPU.Hitachi.SH1
+    .SH7034.Contracts.Sh7034State;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Services;
+
 public sealed partial class Sh7034<TBus>
 {
-    private void ExecuteDmaChannel(int channelIndex, int cycles)
+    private void ExecuteDmaChannel(
+        int channelIndex,
+        int cycles)
     {
-        for (int i = 0; i < cycles; i++)
+        if (cycles <= 0)
+            return;
+
+        ref DmaChannel channel =
+            ref _dmac[channelIndex];
+
+        while (cycles-- > 0)
         {
-            ref DmaChannel channel = ref _dmac[channelIndex];
-            int mode = (channel.Chcr >> 8) & 0xF;
-            if ((_dmaor & 7) != 1 || (channel.Chcr & 3) != 1)
+            ushort control = channel.Chcr;
+
+            if ((_dmaor & 7) != 1 ||
+                (control & 3) != 1)
+            {
                 return;
+            }
+
+            int mode = (control >> 8) & 0xF;
+
             if (mode is not (2 or 3))
                 return;
+
             if (!dmaRequest())
                 continue;
-            int destinationMode = channel.Chcr >> 14;
-            int sourceMode = (channel.Chcr >> 12) & 3;
-            bool wordSize = (channel.Chcr & 8) != 0;
-            int sourceIncrement = 0;
-            int destinationIncrement = 0;
-            if (sourceMode == 1)
-                sourceIncrement = 2;
-            else if (sourceMode == 2)
-                sourceIncrement = -2;
-            if (destinationMode == 1)
-                destinationIncrement = 2;
-            else if (destinationMode == 2)
-                destinationIncrement = -2;
+
+            control = channel.Chcr;
+            bool wordSize = (control & 8) != 0;
+
+            int width = wordSize ? 2 : 1;
+
+            int sourceIncrement =
+                ((control >> 12) & 3) switch
+                {
+                    1 => width,
+                    2 => -width,
+                    _ => 0
+                };
+
+            int destinationIncrement =
+                (control >> 14) switch
+                {
+                    1 => width,
+                    2 => -width,
+                    _ => 0
+                };
+
             if (wordSize)
             {
                 ushort value = Read16(channel.Sar);
@@ -47,21 +72,38 @@ public sealed partial class Sh7034<TBus>
                 channel.Tcr--;
             }
 
-            if (channel.Tcr == 0)
+            if (channel.Tcr != 0)
+                continue;
+
+            channel.IsActive = false;
+            channel.Chcr |= 2;
+
+            if ((channel.Chcr & 4) != 0)
             {
-                channel.IsActive = false;
-                channel.Chcr |= 2;
-                if ((channel.Chcr & 4) != 0)
-                    sendInterrupt(74, (Iprc >> 12) & 0xF);
+                int vector = 72 + channelIndex * 2;
+
+                int priority = channelIndex switch
+                {
+                    0 or 1 => (Iprc >> 12) & 0xF,
+                    2 or 3 => (Iprc >> 8) & 0xF,
+                    _ => 0
+                };
+
+                sendInterrupt(vector, priority);
             }
         }
     }
 
-    public void ExecuteDma(int cycles) => ExecuteDmaChannel(1, cycles);
+    public void ExecuteDma(int cycles)
+    {
+        ExecuteDmaChannel(1, cycles);
+    }
+
     internal void AssertDreq(int channelIndex)
     {
         if (!_dmac[channelIndex].IsActive)
             InitializeDma(channelIndex);
+
         ExecuteDmaChannel(channelIndex, 1);
     }
 }

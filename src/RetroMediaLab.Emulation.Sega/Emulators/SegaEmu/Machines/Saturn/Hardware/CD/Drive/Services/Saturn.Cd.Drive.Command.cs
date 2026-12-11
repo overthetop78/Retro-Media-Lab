@@ -35,8 +35,9 @@ internal sealed partial class SaturnCdDrive
                 if (isAudio)
                 {
                     Span<byte> buffer = stackalloc byte[2448];
-                    CdInterface.ReadSectorFad(_drive.DiscFad, buffer);
-                    receiveCdda(buffer);
+                    buffer.Clear();
+                    if (CdInterface.ReadSectorFad(_drive.DiscFad, buffer) != 0)
+                        receiveCdda(buffer);
                     _drive.DiscFad++;
                     CdInterface.ReadAheadFad(_drive.DiscFad);
                 }

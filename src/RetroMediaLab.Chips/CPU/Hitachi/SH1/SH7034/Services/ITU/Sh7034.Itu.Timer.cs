@@ -39,36 +39,72 @@ public sealed partial class Sh7034<TBus>
     private static bool CheckGrRange(ushort gr, ushort oldTcnt, ushort newTcnt)
     {
         if (newTcnt < oldTcnt)
-            return gr >= oldTcnt || gr <= newTcnt;
-        return gr >= oldTcnt && gr <= newTcnt;
+            return gr >= oldTcnt || gr < newTcnt;
+        return gr >= oldTcnt && gr < newTcnt;
     }
 
     internal void TickTimerFast(int channel, int cycles)
     {
+        if (cycles <= 0 ||
+            (_itu.Tstr & (1 << channel)) == 0)
+        {
+            return;
+        }
+
         ref TimerChannel timer = ref _itu.Channels[channel];
+
         ushort oldTcnt = timer.Tcnt;
-        ushort newTcnt = 0;
-        bool counting = (_itu.Tstr & (1 << channel)) != 0;
-        if (counting)
-            newTcnt = UpdateTcntFast(ref timer, cycles);
-        bool graMatch = CheckGrRange(timer.Gra, oldTcnt, newTcnt);
-        bool grbMatch = CheckGrRange(timer.Grb, oldTcnt, newTcnt);
-        if (counting && (timer.Tier & 4) != 0 && newTcnt < oldTcnt && channel == 4)
-            sendInterrupt(98, (Iprd >> 4) & 0xF);
+
+        ushort newTcnt = UpdateTcntFast(ref timer, cycles);
+
+        if (oldTcnt == newTcnt)
+            return;
+
+        bool graMatch = CheckGrRange(
+            timer.Gra, oldTcnt, newTcnt);
+
+        bool grbMatch = CheckGrRange(
+            timer.Grb, oldTcnt, newTcnt);
+
+        int vector = 80 + channel * 4;
+
+        int priority = channel switch
+        {
+            0 => (Iprc >> 4) & 0xF,
+            1 => Iprc & 0xF,
+            2 => (Iprd >> 12) & 0xF,
+            3 => (Iprd >> 8) & 0xF,
+            4 => (Iprd >> 4) & 0xF,
+            _ => 0
+        };
+
+        if ((timer.Tier & 4) != 0 &&
+            newTcnt < oldTcnt)
+        {
+            timer.Tsr |= 4;
+
+            sendInterrupt(vector + 2, priority);
+        }
+
         if (graMatch)
         {
             switch (timer.Tior & 7)
             {
                 case 0:
                     timer.Tsr |= 1;
+
                     if (((timer.Tcr >> 5) & 3) == 1)
                         newTcnt = 0;
+
                     if ((timer.Tier & 1) != 0)
-                        sendInterrupt(96, (Iprd >> 4) & 0xF);
+                        sendInterrupt(vector, priority);
+
                     break;
+
                 case 1:
                     timer.Tsr &= 0xFD;
                     break;
+
                 case 2:
                     timer.Tsr |= 2;
                     break;
@@ -81,14 +117,19 @@ public sealed partial class Sh7034<TBus>
             {
                 case 0:
                     timer.Tsr |= 2;
+
                     if (((timer.Tcr >> 5) & 3) == 2)
                         newTcnt = 0;
+
                     if ((timer.Tier & 2) != 0)
-                        sendInterrupt(97, (Iprd >> 4) & 0xF);
+                        sendInterrupt(vector + 1, priority);
+
                     break;
+
                 case 1:
                     timer.Tsr &= 0xFD;
                     break;
+
                 case 2:
                     timer.Tsr |= 2;
                     break;
