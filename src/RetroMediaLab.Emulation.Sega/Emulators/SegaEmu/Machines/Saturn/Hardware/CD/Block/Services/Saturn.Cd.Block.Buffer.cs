@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Controllers.Sega.Interfaces;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using System.IO;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.SaturnCdBlockState;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
@@ -69,14 +69,14 @@ internal sealed partial class SaturnCdBlock
                     uint word1 = BinaryPrimitives.ReadUInt32BigEndian(source[(offset + 4)..]);
                     uint word2 = BinaryPrimitives.ReadUInt32BigEndian(source[(offset + 8)..]);
                     uint word3 = BinaryPrimitives.ReadUInt32BigEndian(source[(offset + 12)..]);
-                    T2WriteLong(destination, (uint)offset, word0);
-                    T2WriteLong(destination, (uint)(offset + 4), word1);
-                    T2WriteLong(destination, (uint)(offset + 8), word2);
-                    T2WriteLong(destination, (uint)(offset + 12), word3);
+                    WriteLongWordSwapped(destination, (uint)offset, word0);
+                    WriteLongWordSwapped(destination, (uint)(offset + 4), word1);
+                    WriteLongWordSwapped(destination, (uint)(offset + 8), word2);
+                    WriteLongWordSwapped(destination, (uint)(offset + 12), word3);
                 }
 
                 for (; offset < copy; offset += 4)
-                    T2WriteLong(destination, (uint)offset, BinaryPrimitives.ReadUInt32BigEndian(source[offset..]));
+                    WriteLongWordSwapped(destination, (uint)offset, BinaryPrimitives.ReadUInt32BigEndian(source[offset..]));
 
                 destination = destination[copy..];
                 count -= (uint)copy / 4;

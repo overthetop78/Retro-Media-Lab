@@ -1,9 +1,14 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
+using RetroMediaLab.Chips.Controllers.Sega.SCU;
+using RetroMediaLab.Chips.Controllers.Sega.SMPC;
+using RetroMediaLab.Chips.Controllers.Sega.YGR;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
 using RetroMediaLab.Chips.Controllers.Sega.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Drive;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
-// Translated from the Saturn timing and frame execution routines in Yabause yabause.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
 
 using System.Buffers.Binary;
 using System.IO;
@@ -18,10 +23,10 @@ internal sealed class SaturnMachine : IDisposable
 {
     internal sealed record MemoryConnections(
         SaturnMemory Memory,
-        SaturnCartridge<SaturnSh2Core> Cartridge);
+        SaturnCartridge<Sh2Core> Cartridge);
 
     internal sealed record CdInitialization(
-        SaturnCartridge<SaturnSh2Core>.CartridgeType CartridgeType,
+        SaturnCartridge<Sh2Core>.CartridgeType CartridgeType,
         int CoreId,
         string? ImagePath,
         string? MpegPath,
@@ -55,13 +60,13 @@ internal sealed class SaturnMachine : IDisposable
 
     private readonly Connections _connections;
     private readonly SaturnMemory _memory;
-    private readonly SaturnSh2Core _master;
-    private readonly SaturnSh2Core _slave;
-    private readonly SaturnMemory.Sh2MemoryMap _masterMemory;
-    private readonly SaturnMemory.Sh2MemoryMap _slaveMemory;
-    private readonly SaturnSh2Core? _sh1;
-    private readonly SaturnSh7034? _sh1Onchip;
-    private readonly SaturnMemory.Sh2MemoryMap? _sh1Memory;
+    private readonly Sh2Core _master;
+    private readonly Sh2Core _slave;
+    private readonly Sh2Bus _masterMemory;
+    private readonly Sh2Bus _slaveMemory;
+    private readonly Sh2Core? _sh1;
+    private readonly ISh7034? _sh1Onchip;
+    private readonly Sh2Bus? _sh1Memory;
     private readonly SaturnCdDrive? _cdDrive;
     private readonly SaturnCdAudio _cdAudio;
     private readonly SaturnScspHost _scspHost;
@@ -88,7 +93,7 @@ internal sealed class SaturnMachine : IDisposable
     public SaturnMachine(
         Connections connections,
         MemoryConnections memory,
-        SaturnSmpcState.Region region,
+        SmpcState.Region region,
         bool clockSync,
         uint baseTime,
         bool? pal,
@@ -116,15 +121,15 @@ internal sealed class SaturnMachine : IDisposable
         _useNewScsp = engine != ScspEngine.Legacy;
         _useScsp2 = useScsp2;
         _useQuickLoad = useQuickLoad;
-        _master = new SaturnSh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming);
-        _slave = new SaturnSh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming, isSlave: true);
-        _masterMemory = new SaturnMemory.Sh2MemoryMap(_master, connections.NotifySh2Write);
-        _slaveMemory = new SaturnMemory.Sh2MemoryMap(_slave, connections.NotifySh2Write);
+        _master = new Sh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming);
+        _slave = new Sh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming, isSlave: true);
+        _masterMemory = new Sh2Bus(_master, connections.NotifySh2Write);
+        _slaveMemory = new Sh2Bus(_slave, connections.NotifySh2Write);
         if (!_memory.LoadBackupRam(backupRam))
             _memory.FormatBackupRam();
         _memory.BackupRamWritten = false;
 
-        Scu = new SaturnScuInterpreter(
+        Scu = new ScuInterpreter(
             _masterMemory, connections.NotifySh2Write, _master.SendInterrupt,
             useCdBlockLle || useScuDmaTiming);
 
@@ -141,7 +146,7 @@ internal sealed class SaturnMachine : IDisposable
         bool initialized = false;
         try
         {
-            SaturnYgr? ygr = null;
+            Ygr? ygr = null;
             if (_useCdBlockLle)
             {
                 if (sh1Rom is null || !_memory.LoadSh1Rom(sh1Rom))
@@ -154,12 +159,12 @@ internal sealed class SaturnMachine : IDisposable
                         throw new InvalidDataException("Failed to load the Saturn MPEG ROM.");
                 }
 
-                _sh1 = new SaturnSh2Core(cacheEmulationEnabled: true, dmaTimingEnabled: false);
-                ygr = new SaturnYgr(connections.MpegCard.ReadWord, connections.MpegCard.WriteWord,
+                _sh1 = new Sh2Core(cacheEmulationEnabled: true, dmaTimingEnabled: false);
+                ygr = new Ygr(connections.MpegCard.ReadWord, connections.MpegCard.WriteWord,
                     () => _sh1Onchip!.Iprb, _sh1.SendInterrupt);
-                _sh1Onchip = new SaturnSh7034(_memory, ygr, _sh1.SendInterrupt);
+                _sh1Onchip = _memory.CreateSh7034(ygr, _sh1.SendInterrupt);
                 connections.MpegCard.ConnectSh1(_sh1Onchip);
-                _sh1Memory = new SaturnMemory.Sh2MemoryMap(_sh1, connections.NotifySh2Write, _sh1Onchip);
+                _sh1Memory = new Sh2Bus(_sh1, connections.NotifySh2Write, _sh1Onchip);
                 _cdDrive = new SaturnCdDrive(CdBlock, _sh1Onchip, _memory, ygr, ReceiveCdda);
             }
 
@@ -178,14 +183,14 @@ internal sealed class SaturnMachine : IDisposable
             if (useScsp2) _scspHost.SetFrameAccurate(true);
 
             Video = new SaturnVideoSoftware();
-            Vdp1 = new SaturnVdp1(Video, Scu.SendDrawEnd);
-            Vdp2 = new SaturnVdp2(new SaturnVdp2.Connections(
+            Vdp1 = new Vdp1(Video, Scu.SendDrawEnd);
+            Vdp2 = new Vdp2(new Vdp2.Connections(
                 () => LineCount, Video, Vdp1,
                 Scu.SendVBlankIn, Scu.SendHBlankIn, Scu.SendVBlankOut,
                 () => _slaveRunning, _slave.SendInterrupt));
 
-            Smpc = new SaturnSmpc(new SaturnSmpc.Connections(
-                () => (SaturnSmpcState.Region)CdBlock.GetRegionId(),
+            Smpc = new Smpc(new Smpc.Connections(
+                () => (SmpcState.Region)CdBlock.GetRegionId(),
                 () => CdBlock.GetInitialProgram(false), StartSlave,
                 StopSlave, _scspHost.StartSoundCpu, _scspHost.StopSoundCpu,
                 Vdp1.Reset, Vdp2.Reset, ResetScu, ResetScsp,
@@ -198,13 +203,13 @@ internal sealed class SaturnMachine : IDisposable
 
             _memory.MappedMemoryInit(
                 _masterMemory, _master, _slaveMemory, _slave,
-                memory.Cartridge, new SaturnMemory.Peripherals(
+                sh => CreateCartridgeHandlers(memory.Cartridge, sh), new SaturnMemory.Peripherals(
                     Smpc, CdBlock, ygr,
-                    new SaturnMemory.MemoryHandlers(
+                    new Sh2Bus.MemoryHandlers(
                         Scsp.SoundRamReadByte, Scsp.SoundRamWriteByte,
                         Scsp.SoundRamReadWord, Scsp.SoundRamWriteWord,
                         Scsp.SoundRamReadLong, Scsp.SoundRamWriteLong),
-                    new SaturnMemory.MemoryHandlers(
+                    new Sh2Bus.MemoryHandlers(
                         Scsp.ReadByte, _scspHost.WriteByte, Scsp.ReadWord, _scspHost.WriteWord, Scsp.ReadLong, _scspHost.WriteLong),
                     Vdp1, Vdp2, Scu, Scsp),
                 _sh1Memory);
@@ -272,12 +277,12 @@ internal sealed class SaturnMachine : IDisposable
     }
 
     public SaturnCdBlock CdBlock { get; }
-    public SaturnScuInterpreter Scu { get; }
+    public ScuInterpreter Scu { get; }
     public Scsp Scsp { get; }
     public SaturnVideoSoftware Video { get; }
-    public SaturnVdp1 Vdp1 { get; }
-    public SaturnVdp2 Vdp2 { get; }
-    public SaturnSmpc Smpc { get; }
+    public Vdp1 Vdp1 { get; }
+    public Vdp2 Vdp2 { get; }
+    public Smpc Smpc { get; }
     public int LineCount { get; private set; }
     public bool IsPal { get; private set; }
     public bool DecilineMode { get; set; } = true;
@@ -374,7 +379,7 @@ internal sealed class SaturnMachine : IDisposable
         }
 
         CdBlock.SetupQuickLoad();
-        SaturnSh2State registers = _master.State;
+        Sh2State registers = _master.State;
         for (int i = 0; i < 15; i++)
             registers.R[i] = 0;
         registers.R[15] = 0x06002000;
@@ -388,14 +393,14 @@ internal sealed class SaturnMachine : IDisposable
         Scu.SetupQuickLoad();
         Smpc.SetupQuickLoad();
 
-        ref SaturnVdp1Registers vdp1 = ref Vdp1.Registers;
+        ref Vdp1Registers vdp1 = ref Vdp1.Registers;
         vdp1.EDSR = 3;
         vdp1.LocalX = 160;
         vdp1.LocalY = 112;
         vdp1.SystemClipX2 = 319;
         vdp1.SystemClipY2 = 223;
 
-        ref SaturnVdp2Registers vdp2 = ref Vdp2.Registers;
+        ref Vdp2Registers vdp2 = ref Vdp2.Registers;
         vdp2 = default;
         vdp2.TVMD = 0x8000;
         vdp2.TVSTAT = 0x020A;
@@ -785,5 +790,31 @@ internal sealed class SaturnMachine : IDisposable
         Vdp2.Registers.TVSTAT = (ushort)(Vdp2.Registers.TVSTAT | (pal ? 1 : 0));
         _scspHost.ChangeVideoFormat(pal);
         ChangeTiming(_sh2FrequencyType);
+    }
+
+    private static (Sh2Bus.MemoryHandlers Cs0, Sh2Bus.MemoryHandlers Cs1, Sh2Bus.MemoryHandlers Cs2) CreateCartridgeHandlers(SaturnCartridge<Sh2Core> cartridge, Sh2Core sh)
+    {
+        return (
+            new Sh2Bus.MemoryHandlers(
+                address => cartridge.ReadCs0Byte(sh, address),
+                (address, value) => cartridge.WriteCs0Byte(sh, address, value),
+                address => cartridge.ReadCs0Word(sh, address),
+                (address, value) => cartridge.WriteCs0Word(sh, address, value),
+                address => cartridge.ReadCs0Long(sh, address),
+                (address, value) => cartridge.WriteCs0Long(sh, address, value)),
+            new Sh2Bus.MemoryHandlers(
+                address => cartridge.ReadCs1Byte(sh, address),
+                (address, value) => cartridge.WriteCs1Byte(sh, address, value),
+                address => cartridge.ReadCs1Word(sh, address),
+                (address, value) => cartridge.WriteCs1Word(sh, address, value),
+                address => cartridge.ReadCs1Long(sh, address),
+                (address, value) => cartridge.WriteCs1Long(sh, address, value)),
+            new Sh2Bus.MemoryHandlers(
+                address => cartridge.ReadCs2Byte(sh, address),
+                (address, value) => cartridge.WriteCs2Byte(sh, address, value),
+                address => cartridge.ReadCs2Word(sh, address),
+                (address, value) => cartridge.WriteCs2Word(sh, address, value),
+                address => cartridge.ReadCs2Long(sh, address),
+                (address, value) => cartridge.WriteCs2Long(sh, address, value)));
     }
 }

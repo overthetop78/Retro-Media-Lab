@@ -1,4 +1,3 @@
-// SH-2 instruction classes; dispatch follows the existing Cpu68000 table organization.
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
 public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus

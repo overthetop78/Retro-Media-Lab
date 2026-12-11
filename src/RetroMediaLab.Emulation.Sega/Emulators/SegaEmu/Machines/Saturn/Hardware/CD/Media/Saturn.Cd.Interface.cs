@@ -1,9 +1,3 @@
-// Copyright 2004-2005 Theo Berkau
-// Copyright 2005 Joost Peters
-// Copyright 2006 Guillaume Duhamel
-// Translated from Yabause cdbase.h.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 
 public sealed record SaturnCdInterface(

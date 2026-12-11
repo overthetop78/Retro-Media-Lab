@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using RetroMediaLab.Chips.Controllers.Sega.Interfaces;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using System.IO;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.SaturnCdBlockState;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;

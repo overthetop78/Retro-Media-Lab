@@ -68,7 +68,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\RetroMediaLab.Chips.Tests\Shared\Upd765TestCommands.cs" Link="Shared\Upd765TestCommands.cs" />
+    <Compile Include="..\RetroMediaLab.Chips.Tests\Shared\Upd765.Test.Commands.cs" Link="Shared\Upd765.Test.Commands.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\RetroMediaLab.Chips\RetroMediaLab.Chips.csproj" />

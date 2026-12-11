@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.Controllers.Sega.SMPC;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Drive;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
@@ -223,8 +226,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
         if (disc is not null && !IsSaturnDisc(disc))
             throw new InvalidDataException(ErrorMessages.ContentRefused());
 
-        var cartridge = new SaturnCartridge<SaturnSh2Core>();
-        const SaturnCartridge<SaturnSh2Core>.CartridgeType cartridgeType = SaturnCartridge<SaturnSh2Core>.CartridgeType.None;
+        var cartridge = new SaturnCartridge<Sh2Core>(static bytes => SaturnMemory.FormatBackupRam(bytes));
+        const SaturnCartridge<Sh2Core>.CartridgeType cartridgeType = SaturnCartridge<Sh2Core>.CartridgeType.None;
         cartridge.Initialize(cartridgeType, null);
         _saturnPeripheral.ResetPorts();
         for (int port = 0; port < _saturnDevices.Length; port++)
@@ -233,12 +236,12 @@ internal sealed partial class ManagedCore : IEmulatorCore
             SetSaturnController(port, controller);
         }
 
-        SaturnSmpcState.Region region = GetOption("region_detect") switch
+        SmpcState.Region region = GetOption("region_detect") switch
         {
-            "ntsc-u" => SaturnSmpcState.Region.NorthAmerica,
-            "pal" => SaturnSmpcState.Region.Europe,
-            "ntsc-j" => SaturnSmpcState.Region.Japan,
-            _ => SaturnSmpcState.Region.AutoDetect
+            "ntsc-u" => SmpcState.Region.NorthAmerica,
+            "pal" => SmpcState.Region.Europe,
+            "ntsc-j" => SmpcState.Region.Japan,
+            _ => SmpcState.Region.AutoDetect
         };
         bool? pal = GetOption("vdp_mode") switch
         {
@@ -330,7 +333,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
         if ((uint)port >= (uint)_saturnDevices.Length)
             return;
 
-        SaturnSmpcState.PortData data = port == 0 ? _saturnPeripheral.Port1 : _saturnPeripheral.Port2;
+        SmpcState.PortData data = port == 0 ? _saturnPeripheral.Port1 : _saturnPeripheral.Port2;
         data.Data[0] = 0xF0;
         data.Size = 1;
         _saturnDevices[port] = controller switch

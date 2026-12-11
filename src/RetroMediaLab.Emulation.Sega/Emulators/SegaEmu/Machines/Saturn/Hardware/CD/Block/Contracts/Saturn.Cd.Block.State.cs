@@ -1,8 +1,4 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
-// Copyright 2003 Guillaume Duhamel
-// Copyright 2004-2006 Theo Berkau
-// Translated from Yabause cs2.h.
-// SPDX-License-Identifier: GPL-2.0-or-later
 
 using System.Runtime.CompilerServices;
 

@@ -120,12 +120,12 @@ CD/
 │       ├── Saturn.Cd.Block.Command.Authentication.cs
 │       ├── Saturn.Cd.Block.Buffer.cs
 │       ├── Saturn.Cd.Block.Partition.cs
-│       ├── Saturn.Cd.Block.FileSystem.cs
+│       ├── Saturn.Cd.Block.File.System.cs
 │       ├── Saturn.Cd.Block.Subchannel.cs
 │       ├── Saturn.Cd.Block.Mpeg.cs
 │       ├── Saturn.Cd.Block.Timing.cs
 │       ├── Saturn.Cd.Block.Media.cs
-│       └── Saturn.Cd.Block.QuickLoad.cs
+│       └── Saturn.Cd.Block.Quick.Load.cs
 ├── Drive/
 │   ├── Constants/
 │   │   └── Saturn.Cd.Drive.Constants.cs
@@ -332,5 +332,3 @@ Il ne s'agit pas d'une optimisation. Les variations Release sont signalées ; au
 Les cinq fichiers visés sont répartis dans SegaEmu ; SH7034 et YGR restent dans Chips. Les raccordements mémoire, série, DMA, MPEG et QuickLoad compilent en Debug/Release. La recherche des anciens types SaturnCdBlock/SaturnCdDrive/SaturnCdInterface dans Chips ne retourne aucune référence. git diff --check ne signale aucun défaut. Aucun algorithme CPU n’a été modifié. Les tests ponctuels ne constituent pas une validation complète du démarrage LLE ni du CDDA sur disque réel ; ces comportements ne sont pas déclarés nouvellement validés.
 
 Les fichiers techniques fournis sont intégrés dans ce document, le schéma est en Mermaid, et le travail SIMD futur reste dans ../future/Optical.Simd.SSE2.NEON.md. Aucun commit créé.
-
-

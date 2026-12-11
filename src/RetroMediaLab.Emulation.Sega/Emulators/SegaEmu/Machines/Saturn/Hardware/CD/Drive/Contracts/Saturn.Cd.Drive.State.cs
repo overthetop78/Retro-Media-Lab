@@ -1,8 +1,4 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
-// Copyright 2014-2016 James Laird-Wah
-// Copyright 2004-2006, 2013 Theo Berkau
-// Translated from Yabause cd_drive.h.
-// SPDX-License-Identifier: GPL-2.0-or-later
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Drive;
 

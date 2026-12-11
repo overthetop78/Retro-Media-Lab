@@ -12,7 +12,7 @@ public sealed partial class Scsp : IDisposable
     public bool UseDspDynarec { get => _dsp.UseDynarec; set => _dsp.UseDynarec = value; }
     private readonly byte[] _soundRam = new byte[0x80000];
     private readonly Scsp.Dsp _dsp;
-    private readonly SaturnC68kInterface _soundCpu = new();
+    private readonly C68kInterface _soundCpu = new();
     private bool _soundCpuRunning;
     private int _savedSoundCpuCycles;
 

@@ -1,4 +1,4 @@
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -77,7 +77,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -142,7 +142,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -207,7 +207,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;
@@ -273,7 +273,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -338,7 +338,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -403,7 +403,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;
@@ -471,7 +471,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -539,7 +539,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -607,7 +607,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;
@@ -676,7 +676,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -744,7 +744,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -812,7 +812,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;
@@ -880,7 +880,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -948,7 +948,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -1016,7 +1016,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;
@@ -1085,7 +1085,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -1153,7 +1153,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -1221,7 +1221,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;
@@ -1291,7 +1291,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -1360,7 +1360,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -1429,7 +1429,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex;
-                    int sample = offset < chip._soundRam.Length ? (sbyte)T2ReadByte(chip._soundRam, offset) << 8 : 0;
+                    int sample = offset < chip._soundRam.Length ? (sbyte)ReadByteWordSwapped(chip._soundRam, offset) << 8 : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;
@@ -1499,7 +1499,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     right[i] += sample >> slot.RightShift;
                 }
@@ -1568,7 +1568,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                 }
@@ -1637,7 +1637,7 @@ public sealed partial class Scsp
                 {
                     uint sampleIndex = address >> Scsp2FractionBits;
                     uint offset = slot.SampleBase + sampleIndex * 2;
-                    int sample = offset + 1 < chip._soundRam.Length ? (short)T2ReadWord(chip._soundRam, offset) : 0;
+                    int sample = offset + 1 < chip._soundRam.Length ? (short)ReadWordWordSwapped(chip._soundRam, offset) : 0;
                     sample *= volume;
                     left[i] += sample >> slot.LeftShift;
                     right[i] += sample >> slot.RightShift;

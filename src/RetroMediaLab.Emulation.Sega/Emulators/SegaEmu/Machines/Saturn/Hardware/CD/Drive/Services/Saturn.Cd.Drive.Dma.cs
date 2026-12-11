@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Chips.Controllers.Sega;
-using RetroMediaLab.Chips.Controllers.Sega.Interfaces;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 
@@ -40,7 +40,7 @@ internal sealed partial class SaturnCdDrive
             uint destination = sh1.DmaChannel0Destination & 0x7FFFF;
             int words = sh1.DmaChannel0WordCount;
             for (int i = 0; i < words * 2; i += 2)
-                T2WriteWord(memory.Sh1Dram, destination + (uint)i, (ushort)((buffer[12 + i] << 8) | buffer[13 + i]));
+                WriteWordWordSwapped(memory.Sh1Dram, destination + (uint)i, (ushort)((buffer[12 + i] << 8) | buffer[13 + i]));
 
             sh1.CompleteDmaChannel0Transfer();
         }

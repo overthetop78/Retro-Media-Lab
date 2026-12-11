@@ -1,4 +1,4 @@
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -29,13 +29,13 @@ public sealed partial class Scsp
 
                     if (memoryAddress < _soundRam.Length)
                     {
-                        T2WriteWord(_soundRam, memoryAddress, value);
+                        WriteWordWordSwapped(_soundRam, memoryAddress, value);
                         _soundCpu.WriteNotify(memoryAddress, 2);
                     }
                 }
                 else
                 {
-                    ushort value = memoryAddress < _soundRam.Length ? T2ReadWord(_soundRam, memoryAddress) : (ushort)0;
+                    ushort value = memoryAddress < _soundRam.Length ? ReadWordWordSwapped(_soundRam, memoryAddress) : (ushort)0;
                     if (gate)
                         value = 0;
 
@@ -78,7 +78,7 @@ public sealed partial class Scsp
                 else
                 {
                     for (int i = 0; i < _dmaLength && memoryAddress + (uint)i < _soundRam.Length; i += 2)
-                        WriteWordDirect((uint)(_dmaRegisterAddress + i), T2ReadWord(_soundRam, memoryAddress + (uint)i));
+                        WriteWordDirect((uint)(_dmaRegisterAddress + i), ReadWordWordSwapped(_soundRam, memoryAddress + (uint)i));
                 }
             }
             else
@@ -89,7 +89,7 @@ public sealed partial class Scsp
                 else
                 {
                     for (int i = 0; i < length; i += 2)
-                        T2WriteWord(_soundRam, memoryAddress + (uint)i, ReadWord((uint)(_dmaRegisterAddress + i)));
+                        WriteWordWordSwapped(_soundRam, memoryAddress + (uint)i, ReadWord((uint)(_dmaRegisterAddress + i)));
                 }
                 _soundCpu.WriteNotify(memoryAddress, (uint)length);
             }

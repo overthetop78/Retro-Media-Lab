@@ -1,4 +1,4 @@
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -60,7 +60,7 @@ public sealed partial class Scsp
     {
         // Mednafen scsp.inc, RunSample: select the byte lane after forming the address.
         uint address = (slot.SampleByteBase + (slot.FrequencyCounter >> LegacyFrequencyFractionBits)) & 0xFFFFF;
-        return address < _soundRam.Length ? unchecked((sbyte)T2ReadByte(_soundRam, address)) : 0;
+        return address < _soundRam.Length ? unchecked((sbyte)ReadByteWordSwapped(_soundRam, address)) : 0;
     }
 
     private int GetLegacyOutput16(ref LegacySlot slot)

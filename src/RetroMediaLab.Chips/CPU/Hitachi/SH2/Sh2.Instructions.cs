@@ -1,5 +1,4 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
-// Instruction semantics adapted from ares SH-2, revision 0b928930af4cc59ed99e942996f0d3c815379388.
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
 public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus

@@ -1,7 +1,3 @@
-// Copyright (C) 1998-2002 Andreas Mueller <andreas@daneb.de>
-// Sector encoding translated from lec.cpp in Mednafen (originally cdrdao).
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.MediaEngine.Images.Reading.Optical;

@@ -1,14 +1,11 @@
-// Copyright 2014-2016 James Laird-Wah
-// Copyright 2004-2006, 2013 Theo Berkau
-// Translated from Yabause cd_drive.c.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
+using RetroMediaLab.Chips.Controllers.Sega.YGR;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using System.Diagnostics;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
-using static RetroMediaLab.Chips.Controllers.Sega.SaturnMemoryAccess;
+using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 using RetroMediaLab.Chips.Controllers.Sega;
-using RetroMediaLab.Chips.Controllers.Sega.Interfaces;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
 
@@ -16,9 +13,9 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardwar
 
 internal sealed partial class SaturnCdDrive(
     SaturnCdBlock cdBlock,
-    SaturnSh7034 sh1,
+    ISh7034 sh1,
     SaturnMemory memory,
-    SaturnYgr ygr,
+    Ygr ygr,
     SaturnCdBlock.CddaReceiver receiveCdda) : ISerialDevice
 {
 
