@@ -11,6 +11,40 @@ public sealed unsafe class HollyG2DmaTests
     private const uint Length = 256;
     private const uint Completion = 1u << (int)HollyInterruptId.SpuDma;
     private const uint Overrun = 1u << ((int)HollyInterruptId.AicaOverrun & 0xff);
+    private const uint ParameterStride = 0x20;
+    private const uint DebugStride = 0x10;
+    private const uint BurstBytes = 32;
+
+    [Theory]
+    [InlineData(HollyChip.SB_E1ST_addr)]
+    [InlineData(HollyChip.SB_E2ST_addr)]
+    [InlineData(HollyChip.SB_DDST_addr)]
+    public void ActiveSuspendedExternalChannelIgnoresAnotherStart(uint start)
+    {
+        using var machine = Create(Length);
+        uint offset = start - HollyChip.SB_ADST_addr;
+        uint debug = HollyChip.SB_ADSTAGD_addr + offset / ParameterStride * DebugStride;
+        machine.Chip.Write(HollyChip.SB_ADSTAR_addr + offset, Source);
+        machine.Chip.Write(HollyChip.SB_ADSTAG_addr + offset, Destination);
+        machine.Chip.Write(HollyChip.SB_ADLEN_addr + offset, Length);
+        machine.Chip.Write(HollyChip.SB_ADEN_addr + offset, 1);
+        machine.Chip.Write(HollyChip.SB_ADTSEL_addr + offset, 4);
+        machine.Chip.Write(start + sizeof(uint), 1);
+        machine.Chip.Write(start, 1);
+        Assert.Equal(1u, machine.Chip.Read(start));
+        // Sentinels make any second initialization of the debug counters observable.
+        machine.Chip.Register32(debug) = Destination + BurstBytes;
+        machine.Chip.Write(start, 1);
+        Assert.Equal(Destination + BurstBytes, machine.Chip.Register32(debug));
+        Assert.Equal(0u, machine.Host.Read32WithoutMmu(Destination));
+        new Span<byte>(machine.Host.GetMemoryPointer(Source, Length), (int)Length).Fill(0xab);
+        machine.Chip.Write(start + sizeof(uint), 0);
+        Assert.Equal(0u, machine.Chip.Read(start));
+        Assert.Equal(0xababababu, machine.Host.Read32WithoutMmu(Destination));
+        new Span<byte>(machine.Host.GetMemoryPointer(Source, Length), (int)Length).Fill(0xcd);
+        machine.Chip.Write(start + sizeof(uint), 0);
+        Assert.Equal(0xababababu, machine.Host.Read32WithoutMmu(Destination));
+    }
 
     [Theory]
     [InlineData(0u, 1u)]

@@ -63,7 +63,7 @@ public sealed unsafe partial class HollyMapleDma
                 case MaplePattern.Start:
                 {
 #if STRICT_MODE
-                    if (!CheckMdapro(header2) || !CheckMdapro(address + (2 + payloadLength) * sizeof(uint) - 1))
+                    if (!CheckMdapro(header2))
                     {
 #else
                     if (_holly.Host.GetMemoryPointer(header2, 1) == null)

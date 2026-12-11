@@ -98,7 +98,9 @@ public sealed unsafe partial class HollyG1Port
         _holly.SB_GDST = 1;
         _holly.SB_GDSTARD = _holly.SB_GDSTAR;
         _holly.SB_GDLEND = 0;
+#if HOLLY_DMA_TRACE
         Debug.WriteLine(string.Format(StartTransfer, _holly.SB_GDSTAR, _holly.SB_GDLEN, Device?.CurrentReadFad));
+#endif
         int ticks = DmaTicks();
         if (ticks < _holly.Host.ServiceQuantum) ticks = ServiceDma();
         if (ticks != 0) _holly.Host.Request(_schedulerId, ticks);
@@ -109,7 +111,9 @@ public sealed unsafe partial class HollyG1Port
         _holly.SB_GDEN = data & 1;
         if (_holly.SB_GDEN == 0 && _holly.SB_GDST == 1)
         {
+#if HOLLY_DMA_TRACE
             Debug.WriteLine(AbortedTransfer);
+#endif
             _holly.SB_GDST = 0;
             _holly.Host.Request(_schedulerId, -1);
         }

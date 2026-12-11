@@ -17,7 +17,7 @@ public sealed unsafe partial class HollyG2Dma
         ref uint lengthReg = ref _holly.Register32(length);
         uint directionReg = _holly.Register32(direction);
 
-        if ((data & 1) == 0 || enableReg == 0)
+        if ((data & 1) == 0 || (enableReg & 1) == 0 || (startReg & 1) != 0)
             return;
 
         uint src = sourceReg;

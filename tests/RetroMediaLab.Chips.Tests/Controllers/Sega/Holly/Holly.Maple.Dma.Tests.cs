@@ -13,6 +13,24 @@ public sealed unsafe class HollyMapleDmaTests
     private const uint Completed = 1u << (int)HollyInterruptId.MapleDma;
 
     [Fact]
+    public void ProtectionAppliesToTheReplyAndNotTheCommandTable()
+    {
+        using var machine = Create(Address);
+        const uint reply = 0x0d002000;
+        machine.Chip.Write(HollyChip.SB_MDAPRO_addr, 0x61555050);
+        BinaryPrimitives.WriteUInt32LittleEndian(new Span<byte>(machine.Host.Ram, 4), Last);
+        BinaryPrimitives.WriteUInt32LittleEndian(new Span<byte>(machine.Host.Ram + 4, 4), reply);
+        BinaryPrimitives.WriteUInt32LittleEndian(new Span<byte>(machine.Host.Ram + 8, 4), 0x01000000);
+        machine.Chip.Write(HollyChip.SB_MDST_addr, 1);
+        Assert.Single(machine.Chip.MapleDma.DmaOut);
+        machine.Host.Events[machine.Chip.MapleEventId](0, 0, 0, 0);
+        Assert.Equal(uint.MaxValue, machine.Host.Read32WithoutMmu(reply));
+        Assert.Equal(0u, machine.Chip.SB_ISTERR);
+        Assert.Equal(Completed, machine.Chip.SB_ISTNRM & Completed);
+        Assert.Equal(0u, machine.Chip.SB_MDST);
+    }
+
+    [Fact]
     public void LastNopReadsOnlyItsSingleControlWord()
     {
         using var machine = Create(Address);

@@ -1256,3 +1256,225 @@ Aucun changement CPU, vidéo ou machine pour masquer une erreur. Manuel : Dreamc
 - [x] Supprimer les fichiers temporaires créés dans `artifacts/Tests_Chips/Controllers/Sega/Holly/{Baseline,Current,Benchmarks,Profiling/JIT,Results,Temporary}` et les trois fichiers du banc Dreamcast avec leurs `bin/obj`, les JSON/PNG de travail `Dreamcast.Taxi2.Holly.*` et la session `Temporary/Holly.Session`, après consolidation. Conserver les dossiers normalisés, les références et les sauvegardes préexistantes.
 
 Nettoyage effectué après consolidation : bancs temporaires, références binaires, archives sources ciblées, désassemblages et résultats bruts supprimés. Dossiers normalisés conservés, manuels et sauvegarde permanente intacts (SHA-256 revérifié). Une capture native utile est conservée sous `artifacts/Tests_Machines/Sega/Dreamcast/Captures/Dreamcast.Taxi2.Holly.Current.Release.Dynarec.png`. Aucun fichier artifacts ajouté à Git et aucune modification du gitignore. Aucun commit créé.
+
+## Revue complémentaire de 1ef7ad32
+
+J'ai récupéré le dernier commit de `osd-support` : [`1ef7ad32`](https://github.com/overthetop78/Retro-Media-Lab/commit/1ef7ad32b93d88178f24c88a65a214a5e1794319?utm_source=chatgpt.com), « Fiabiliser les DMA et optimiser les chemins critiques de Holly ».
+
+Il contient 35 fichiers modifiés ou ajoutés.
+
+Les corrections précédentes sont bien présentes dans le code. **Je ne vois aucune raison de reprendre les optimisations déjà validées**, notamment les interruptions, les allocations et le Sort DMA.
+
+En revanche, j'ai encore relevé quelques points fonctionnels à examiner avant de clôturer Holly.
+
+## **1. G2 — redémarrage d'un DMA suspendu**
+
+**À corriger.**
+
+Fichier : `Services/G2/Holly.G2.Dma.Transfer.cs`
+
+La méthode `WriteDmaStart()` utilisée par EXT1, EXT2 et DDEV ne vérifie pas si un DMA est déjà actif, contrairement au canal AICA.
+
+**Code actuel :**
+
+```
+if ((data & 1) == 0 || enableReg == 0)
+    return;
+```
+
+**Code proposé :**
+
+```
+if ((data & 1) == 0 ||
+    (enableReg & 1) == 0 ||
+    (startReg & 1) != 0)
+{
+    return;
+}
+```
+
+Cela évite de réinitialiser les compteurs d'un transfert suspendu lors d'une nouvelle écriture dans son registre de démarrage.
+
+La reprise existante dans `WriteSuspend()` remet déjà le registre de démarrage à zéro avant de rappeler `WriteDmaStart()` : elle reste donc compatible.
+
+Ajouter les tests pour les trois canaux EXT1, EXT2 et DDEV.
+
+## **2. G1 — traces Debug encore présentes**
+
+**À optimiser si le gain est mesurable.**
+
+Fichier : `Services/G1/Holly.G1.Dma.Transfer.cs`
+
+Les traces courantes de G1 n'ont pas bénéficié du même traitement que G2, Maple et PVR.
+
+**Code actuel :**
+
+```
+Debug.WriteLine(string.Format(
+    StartTransfer,
+    _holly.SB_GDSTAR,
+    _holly.SB_GDLEN,
+    Device?.CurrentReadFad));
+```
+
+**Nouveau code :**
+
+```
+#if HOLLY_DMA_TRACE
+Debug.WriteLine(string.Format(
+    StartTransfer,
+    _holly.SB_GDSTAR,
+    _holly.SB_GDLEN,
+    Device?.CurrentReadFad));
+#endif
+```
+
+Même traitement pour :
+
+```
+#if HOLLY_DMA_TRACE
+Debug.WriteLine(AbortedTransfer);
+#endif
+```
+
+Mesurer les allocations et le coût intrinsèque d'un démarrage G1 avant/après. Conserver les diagnostics d'erreurs.
+
+## **3. Maple — incohérence avec le mode STRICT_MODE**
+
+**À corriger.**
+
+Fichier : `Services/Maple/Holly.Maple.Dma.Transfer.cs`
+
+La documentation indique que la protection MDAPRO concerne les réponses et non la table des commandes. Pourtant, il reste :
+
+```
+#if STRICT_MODE
+if (!CheckMdapro(header2) ||
+    !CheckMdapro(address + (2 + payloadLength)
+        * sizeof(uint) - 1))
+```
+
+La seconde condition contrôle encore la table des commandes.
+
+**Correction proposée :**
+
+```
+#if STRICT_MODE
+if (!CheckMdapro(header2))
+```
+
+Il faut également vérifier la cohérence du reste de ce chemin conditionnel avec les contrôles désormais effectués lors de l'écriture des réponses Maple.
+
+Tester avec `STRICT_MODE` activé et désactivé.
+
+## **4. Fonctionnalités encore incomplètes**
+
+Il reste des approximations, dont plusieurs sont déjà documentées.
+
+| Fonctionnalité                  | État                                 | Priorité  |
+| ------------------------------- | ------------------------------------ | --------- |
+| G1 DMA inverse                  | Non implémenté                       | Faible    |
+| G2 suspension pendant une copie | Copie atomique                       | Faible    |
+| G2 déclenchements matériels     | À compléter                          | À étudier |
+| G2 EXT1/EXT2/DDEV               | Fin immédiate                        | Faible    |
+| PVR DMA                         | Copie atomique                       | Faible    |
+| Sort DMA                        | Détection des cycles sans allocation | Correct   |
+| Interruptions réentrantes       | Corrigées                            | Terminé   |
+| Isolation des instances         | Validée                              | Terminé   |
+| Contextes                       | Compatibilité conservée              | Terminé   |
+
+Je ne recommande pas d'inventer une temporisation ou de complexifier les transferts pour traiter les approximations matérielles dont le comportement exact n'est pas établi.
+
+## **5. Bilan des performances**
+
+Réduction du coût intrinsèque
+
+G2 Debug
+
+−25,47 %
+
+IRQ Debug
+
+−19,01 %
+
+Sort Debug
+
+−10,12 %
+
+Sort Release
+
+−15,20 %
+
+Allocations G2 Debug
+
+# **368 → 0 octet**
+
+| Taxi 2               | Avant | Après | Gain    |
+| -------------------- | ----- | ----- | ------- |
+| Debug interpréteur   | 5,41  | 5,45  | +0,74 % |
+| Debug dynarec        | 27,09 | 26,94 | −0,55 % |
+| Release interpréteur | 39,57 | 39,75 | +0,45 % |
+| Release dynarec      | 67,38 | 69,08 | +2,52 % |
+
+## **Verdict**
+
+**Holly est suffisamment aboutie pour clôturer son chantier après les trois petites corrections ci-dessus.**
+
+Inutile de consacrer davantage de temps à chercher des gains hypothétiques. L'architecture est bonne, les performances sont satisfaisantes et les principales corrections fonctionnelles sont présentes.
+
+Faire les tests ciblés Debug/Release, mesurer uniquement les traces G1, puis passer à la puce suivante.
+
+Sources : [dernier commit](https://github.com/overthetop78/Retro-Media-Lab/commit/1ef7ad32b93d88178f24c88a65a214a5e1794319?utm_source=chatgpt.com) · [documentation de l'audit](https://github.com/overthetop78/Retro-Media-Lab/blob/1ef7ad32b93d88178f24c88a65a214a5e1794319/docs/chips/Controllers/Sega/Holly/Holly.Dma.Audit.md?utm_source=chatgpt.com).
+
+Les corrections proposées reposent sur la lecture du code et de sa documentation. Je ne les ai ni compilées ni mesurées. Aucun fichier modifié.
+
+### Plan du complément
+
+- [x] 1. Empêcher le redémarrage G2 actif.
+  - [x] Modifier `Services/G2/Holly.G2.Dma.Transfer.cs` : vérifier les bits enable et start avant toute remise à zéro des compteurs.
+  - [x] Modifier `tests/RetroMediaLab.Chips.Tests/Controllers/Sega/Holly/Holly.G2.Dma.Tests.cs` : contrôler EXT1, EXT2 et DDEV suspendus puis repris sans nouvelle copie.
+- [x] 2. Mesurer puis conditionner les traces G1.
+  - [x] Créer les fichiers temporaires `artifacts/Tests_Chips/Controllers/Sega/Holly/Benchmarks/Holly.G1.Benchmark.csproj`, `Holly.G1.Benchmark.cs` et `Holly.G1.Context.cs` : mesurer cinq passages après chauffe, temps et allocations par démarrage, avant/après Debug/Release, ressources libérées.
+  - [x] Modifier `Services/G1/Holly.G1.Dma.Transfer.cs` : placer les deux traces courantes sous HOLLY_DMA_TRACE et conserver les erreurs ; retenir uniquement si bénéfice mesuré.
+- [x] 3. Harmoniser Maple STRICT_MODE.
+  - [x] Modifier `Services/Maple/Holly.Maple.Dma.Transfer.cs` : retirer le contrôle MDAPRO de la table et confronter le contrôle conditionnel de réponse au contrôle commun existant.
+  - [x] Modifier `tests/RetroMediaLab.Chips.Tests/Controllers/Sega/Holly/Holly.Maple.Dma.Tests.cs` : vérifier une table hors plage MDAPRO avec une réponse protégée valide, dans les deux modes.
+- [x] 4. Validation finale et nettoyage.
+  - [x] Compléter ce document avec les tests ciblés Debug/Release, STRICT_MODE activé/désactivé, et les mesures G1 uniquement ; conserver les résultats précédents sans relancer Taxi 2.
+  - [x] Supprimer les trois sources temporaires du banc et leurs bin/obj après consolidation, en conservant les dossiers normalisés et les références.
+
+- [x] Valider STRICT_MODE sans écraser les binaires normaux.
+  - [x] Créer les binaires ciblés sous `artifacts/Tests_Chips/Controllers/Sega/Holly/Temporary/Strict/Debug` et `Strict/Release` avec STRICT_MODE et les symboles DEBUG/TRACE appropriés ; consigner les résultats dans ce document.
+  - [x] Supprimer `artifacts/Tests_Chips/Controllers/Sega/Holly/Temporary/Strict` après validation et consolidation.
+
+### Résultat du complément
+
+Les trois modifications ciblées sont appliquées. EXT1, EXT2 et DDEV ignorent un nouveau démarrage pendant leur suspension : le test marque les compteurs pour détecter une réinitialisation indue, reprend le transfert et vérifie que les données ne sont pas recopiées à la seconde reprise. Les traces courantes G1 sont conditionnées par HOLLY_DMA_TRACE, diagnostics conservés. En STRICT_MODE, MDAPRO ne contrôle plus la fin de la table des commandes ; les contrôles de réponse restent cohérents avec la vérification complète du début et de la fin de réponse dans Schedule, commune aux deux modes avant écriture.
+
+28 tests ciblés réussis par configuration : Debug normal, Release normal, Debug STRICT_MODE, Release STRICT_MODE. Les builds stricts emploient DEBUG/TRACE en Debug, TRACE en Release, et des répertoires de sortie distincts des binaires normaux. Quatre nouveaux cas permanents : trois canaux G2 et une table Maple hors protection avec une réponse valide. Aucun test machine ni ancien benchmark relancé.
+
+Mesure G1 autonome : cinq échantillons de 500 000 opérations après chauffe équivalente, tiering désactivé, même fixture avant/après. Le port est en FastLoad (échéance 512 cycles), sans lecteur attaché ni transfert de données : on mesure le démarrage et la demande au scheduler, ou son annulation, avec remise du flag actif avant chaque opération. Ces chiffres ne mesurent ni une lecture disque ni les FPS.
+
+| Opération | Build | Avant ns médiane | Après ns médiane | Réduction du coût | Allocation avant → après |
+| --- | --- | ---: | ---: | ---: | --- |
+| G1.Start | Debug | 4264,573 | 164,298 | 96,15 % | 272 → 0 octets |
+| G1.Abort | Debug | 3917,669 | 115,234 | 97,06 % | 56 → 0 octets |
+| G1.Start | Release | 20,487 | 20,612 | -0,61 % | 0 → 0 octets |
+| G1.Abort | Release | 17,256 | 19,318 | -11,95 % | 0 → 0 octets |
+
+Le bénéfice Debug est net et les allocations sont supprimées. En Release, Debug.WriteLine est déjà élidé par le compilateur via Conditional(DEBUG) : aucun gain attribué aux traces. Les écarts bruts Release sont conservés dans le tableau, sans les transformer en optimisation démontrée ni lancer une nouvelle campagne pour quelques nanosecondes. Les résultats G2, IRQ, Sort et Taxi 2 du lot précédent restent acquis. Aucune approximation matérielle supplémentaire introduite, aucun nouveau commit.
+
+| Opération | Build | Version | Minimum ns | Moyenne ns | Médiane ns | Maximum ns |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| G1.Start | Debug | Before | 4225,216 | 4284,773 | 4264,573 | 4357,913 |
+| G1.Abort | Debug | Before | 3900,044 | 3916,371 | 3917,669 | 3942,605 |
+| G1.Start | Debug | After | 163,307 | 165,102 | 164,298 | 169,558 |
+| G1.Abort | Debug | After | 111,310 | 126,285 | 115,234 | 168,336 |
+| G1.Start | Release | Before | 19,993 | 20,801 | 20,487 | 21,649 |
+| G1.Abort | Release | Before | 17,095 | 17,238 | 17,256 | 17,473 |
+| G1.Start | Release | After | 20,168 | 20,864 | 20,612 | 21,980 |
+| G1.Abort | Release | After | 17,456 | 19,689 | 19,318 | 22,379 |
+
+- [x] Supprimer `artifacts/Tests_Chips/Controllers/Sega/Holly/Results/Holly.G1.{Before,After}.{Debug,Release}.json` après consolidation des mesures ci-dessus.
+
+Nettoyage effectué : sources et binaires temporaires du banc, sorties STRICT_MODE et JSON bruts supprimés après consolidation. Sauvegardes, références et captures précédentes conservées. Aucun artifact ajouté à Git.
