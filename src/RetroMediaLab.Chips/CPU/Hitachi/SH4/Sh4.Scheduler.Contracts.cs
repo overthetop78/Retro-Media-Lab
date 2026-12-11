@@ -1,6 +1,5 @@
 using RetroMediaLab.Chips.Dreamcast.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Controllers.Sega.GdRom;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -14,7 +13,7 @@ internal sealed partial class Sh4Scheduler
     internal const int TimeSlice = 448;
 
     private static Sh4SchedulerSaveSlots SaveSlots => new(
-        Sh4DreamcastAudioClock.SampleSchedulerId, Sh4DreamcastAudioClock.RtcSchedulerId, GdRomInterface.SchedulerId,
+        Sh4DreamcastAudioClock.SampleSchedulerId, Sh4DreamcastAudioClock.RtcSchedulerId, HollyG1Port.SchedulerId,
         MapleInterface.SchedulerId, HollyG2Dma.SchedulerId,
         PvrScanGenerator.RenderEndScheduleId, PvrScanGenerator.VblankScheduleId);
 

@@ -12,9 +12,9 @@
     <DefineConstants>$(DefineConstants);USE_SCSP2</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Emulators\SegaEmu\Machines\Dreamcast\DreamcastMachine.cs" />
-    <Compile Remove="Emulators\SegaEmu\Machines\Dreamcast\DreamcastBootstrapFirmware.cs" />
-    <Compile Remove="Emulators\SegaEmu\Machines\Dreamcast\DreamcastGdRomFirmware.cs" />
+    <Compile Remove="Emulators\SegaEmu\Machines\Dreamcast\Dreamcast.Machine.cs" />
+    <Compile Remove="Emulators\SegaEmu\Machines\Dreamcast\Dreamcast.Bootstrap.Firmware.cs" />
+    <Compile Remove="Emulators\SegaEmu\Machines\Dreamcast\Dreamcast.Legacy.GdRom.Firmware.cs" />
     <Content Include="Assets\**\*" TargetPath="Assets\Emulation\sega\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 
     <EmbeddedResource Include="Emulators\SegaEmu\Machines\Dreamcast\Resources\fonts\biosfont.bin.zip"

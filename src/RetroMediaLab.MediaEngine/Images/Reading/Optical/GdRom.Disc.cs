@@ -72,12 +72,11 @@ public sealed class GdRomDisc : IDisposable
             throw new ArgumentException("The destination must contain exactly one GD-ROM data sector.", nameof(destination));
 
         long lba = (long)frameAddress - FirstFrameAddress;
-        for (int index = 0; index < Tracks.Count; index++)
+        if (TryFindTrack(lba, out int index, out long relative))
         {
             OpticalDiscTrack track = Tracks[index];
-            long relative = lba - track.FirstSector;
-            if (relative >= 0 && relative < track.SectorCount && !track.IsAudio &&
-                (track.UserDataLength == DataSectorSize || OpticalSectorReader.IsXaDataRequest(track.Mode, DataSectorSize)))
+            if (!track.IsAudio && (track.UserDataLength == DataSectorSize ||
+                OpticalSectorReader.IsXaDataRequest(track.Mode, DataSectorSize)))
                 return _session.ReadUserSectorAsync(index, relative, destination, cancellationToken);
         }
 
@@ -90,13 +89,8 @@ public sealed class GdRomDisc : IDisposable
             throw new ArgumentException("The destination must contain exactly one GD-ROM audio sector.", nameof(destination));
 
         long lba = (long)frameAddress - FirstFrameAddress;
-        for (int index = 0; index < Tracks.Count; index++)
-        {
-            OpticalDiscTrack track = Tracks[index];
-            long relative = lba - track.FirstSector;
-            if (track.IsAudio && relative >= 0 && relative < track.SectorCount)
-                return _session.ReadRawSectorAsync(index, relative, checked((uint)frameAddress), destination, cancellationToken);
-        }
+        if (TryFindTrack(lba, out int index, out long relative) && Tracks[index].IsAudio)
+            return _session.ReadRawSectorAsync(index, relative, checked((uint)frameAddress), destination, cancellationToken);
 
         throw new ArgumentOutOfRangeException(nameof(frameAddress), "The frame address is outside GD-ROM audio tracks.");
     }
@@ -108,15 +102,8 @@ public sealed class GdRomDisc : IDisposable
             throw new ArgumentException("The destination must contain exactly one raw GD-ROM sector.", nameof(destination));
 
         long lba = (long)frameAddress - FirstFrameAddress;
-        for (int index = 0; index < Tracks.Count; index++)
-        {
-            OpticalDiscTrack track = Tracks[index];
-            long relative = lba - track.FirstSector;
-            if (relative < 0 || relative >= track.SectorCount)
-                continue;
-
+        if (TryFindTrack(lba, out int index, out long relative))
             return _session.ReadRawSectorAsync(index, relative, checked((uint)frameAddress), destination, cancellationToken);
-        }
 
         throw new ArgumentOutOfRangeException(nameof(frameAddress), "The frame address is outside GD-ROM tracks.");
     }
@@ -124,15 +111,24 @@ public sealed class GdRomDisc : IDisposable
     public ValueTask<byte[]?> ReadSubchannelAsync(int frameAddress, CancellationToken cancellationToken = default)
     {
         long lba = (long)frameAddress - FirstFrameAddress;
-        for (int index = 0; index < Tracks.Count; index++)
-        {
-            OpticalDiscTrack track = Tracks[index];
-            long relative = lba - track.FirstSector;
-            if (relative >= 0 && relative < track.SectorCount)
-                return _session.ReadInterleavedSubchannelAsync(index, relative, cancellationToken);
-        }
+        if (TryFindTrack(lba, out int index, out long relative))
+            return _session.ReadInterleavedSubchannelAsync(index, relative, cancellationToken);
 
         throw new ArgumentOutOfRangeException(nameof(frameAddress), "The frame address is outside GD-ROM tracks.");
+    }
+
+    private bool TryFindTrack(long lba, out int index, out long relative)
+    {
+        for (index = 0; index < Tracks.Count; index++)
+        {
+            OpticalDiscTrack track = Tracks[index];
+            relative = lba - track.FirstSector;
+            if (relative >= 0 && relative < track.SectorCount)
+                return true;
+        }
+
+        relative = 0;
+        return false;
     }
 
     /// <summary>Reads the bootstrap and its executable from the high-density area.</summary>

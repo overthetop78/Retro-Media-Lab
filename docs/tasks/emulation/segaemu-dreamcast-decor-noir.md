@@ -52,8 +52,8 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Produire les relevés et captures du passage commun dans `artifacts/dreamcast-diagnostic/sonic-adventure/chaos0/`.
 - [x] Intégrer le sélecteur de backends dans SegaEmu et vérifier que le choix est appliqué au démarrage de la Dreamcast.
   - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/Direct3D11/PvrDx11FrameOutput.cs` pour exposer l’initialisation des cinq backends avec une surface hôte fournie par SegaEmu.
-  - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastWindowsVideoSurface.cs` pour détenir et libérer la fenêtre hors écran et le contexte WGL optionnel.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVideoOutput.cs` pour utiliser le backend choisi et libérer sa surface hôte avec le contexte PowerVR2.
+  - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Windows.Video.Surface.cs` pour détenir et libérer la fenêtre hors écran et le contexte WGL optionnel.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Video.Output.cs` pour utiliser le backend choisi et libérer sa surface hôte avec le contexte PowerVR2.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour exposer et appliquer le choix Dreamcast au démarrage.
   - [x] Modifier `artifacts/dreamcast-diagnostic/Measure-CorrectedBackends.ps1` pour sélectionner chaque backend via l’option SegaEmu et vérifier le backend réellement actif.
   - [x] Produire les captures et relevés des cinq démarrages dans `artifacts/dreamcast-diagnostic/sonic-adventure/selecteur/` et `artifacts/dreamcast-diagnostic/sonic-adventure/menu-francais/`.
@@ -112,10 +112,10 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
     - [x] Rétablir `artifacts/.segaemu-dreamcast-smoke/Program.cs` après l’essai.
 
 - [ ] Séparer les périphériques Dreamcast du contrôleur Maple.
-  - [x] Créer un contrat de réponse Maple dans `MapleMachine.cs` et déplacer les réponses et l’état du clavier dans `DreamcastMapleKeyboard.cs`.
-  - [x] Déplacer les réponses et l’état de la souris dans `DreamcastMapleMouse.cs` et raccorder le périphérique dans `ManagedCore.Dreamcast.cs`.
+  - [x] Créer un contrat de réponse Maple dans `MapleMachine.cs` et déplacer les réponses et l’état du clavier dans `Dreamcast.Maple.Keyboard.cs`.
+  - [x] Déplacer les réponses et l’état de la souris dans `Dreamcast.Maple.Mouse.cs` et raccorder le périphérique dans `ManagedCore.Dreamcast.cs`.
   - [x] Déplacer la manette standard.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleController.cs` avec les réponses Maple de la manette standard.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Controller.cs` avec les réponses Maple de la manette standard.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` pour exposer l’état d’entrée synchronisé.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour fournir la réponse de la manette au contrôleur Maple.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour retirer l’instanciation interne de la manette standard Dreamcast.
@@ -127,54 +127,54 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.HardwareRegisters.cs`, `Sh4.SerialRegisters.cs` et `Sh4Machine.cs` pour exposer le raccordement générique d'un périphérique série.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` pour exposer la position absolue et les boutons du pointeur.
     - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Hks0100TouchScreen.cs` avec l'encodage série du périphérique.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs` pour raccorder le périphérique au chargement du jeu concerné.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Emulator.cs` pour raccorder le périphérique au chargement du jeu concerné.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleConfiguration.cs` pour retirer l'ancien périphérique et sa condition de montage.
     - [x] Créer `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleProtocol.cs` et modifier `MapleDevices.Contracts.cs`, `MapleDevices.cs` et `MapleJvs.cs` pour partager les constantes du protocole.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleKeyboard.cs`, `DreamcastMapleMouse.cs` et `DreamcastMapleController.cs` pour employer les constantes communes.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Keyboard.cs`, `Dreamcast.Maple.Mouse.cs` et `Dreamcast.Maple.Controller.cs` pour employer les constantes communes.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour consommer une seule fois les déplacements de chaque instantané RML.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleMouse.cs` pour cumuler les déplacements jusqu'à la lecture Maple.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Mouse.cs` pour cumuler les déplacements jusqu'à la lecture Maple.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` et `MapleDevices.cs` pour transmettre le signal de lecture du pistolet au périphérique externe.
     - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRuntime.cs` pour exposer la lecture de position.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleLightGun.cs` avec les réponses et le signal de position.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Light.Gun.cs` avec les réponses et le signal de position.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour raccorder le pistolet Dreamcast.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleController.cs` pour fournir les réponses du Twin Stick et du stick ASCII.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Controller.cs` pour fournir les réponses du Twin Stick et du stick ASCII.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour sélectionner les réponses des deux sticks.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour retirer les anciennes implémentations du Twin Stick et du stick ASCII.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` pour exposer les axes secondaires.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleController.cs` pour encoder les réponses des maracas.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Controller.cs` pour encoder les réponses des maracas.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour raccorder les maracas et leurs quatre axes.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour retirer l'ancienne implémentation des maracas.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` pour lire le troisième axe horizontal.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleController.cs` pour partager l'encodage du descripteur.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleFishingController.cs` pour transcrire les réponses et l'état de la canne à pêche.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Controller.cs` pour partager l'encodage du descripteur.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Fishing.Controller.cs` pour transcrire les réponses et l'état de la canne à pêche.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour raccorder une instance par périphérique.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour retirer l'implémentation déplacée.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleController.cs` pour reprendre les réponses Pop'n Music, volant, Densha et PantherDC.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Controller.cs` pour reprendre les réponses Pop'n Music, volant, Densha et PantherDC.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour raccorder les quatre variantes.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour retirer leurs anciennes implémentations.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs`, `MapleInterface.cs` et `MapleDevices.cs` pour permettre la connexion d'un périphérique qui traite la trame brute.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleParaPara.cs` avec les réponses brutes existantes.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Para.Para.cs` avec les réponses brutes existantes.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` et `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour remplacer l'ancien périphérique Dream ParaPara.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleConfiguration.cs` et `MapleMachine.cs` pour exposer un retour haptique facultatif.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour publier la vibration et son expiration via le contrat RML.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` et `MapleDevices.cs` pour recevoir un périphérique avec état, requête et relais.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleVibrationPack.cs` avec les commandes et l'état du pack.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Vibration.Pack.cs` avec les commandes et l'état du pack.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` et `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour employer le pack de SegaEmu.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` pour libérer les périphériques externes qui possèdent des ressources.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleMicrophone.cs` avec le protocole, l'état et le contrat de capture existants.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Microphone.cs` avec le protocole, l'état et le contrat de capture existants.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs`, `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` et `MapleHostPeripherals.cs` pour employer le microphone de SegaEmu.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastHostStorage.cs` pour résoudre les chemins VMU et EEPROM.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Host.Storage.cs` pour résoudre les chemins VMU et EEPROM.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` et `MapleHostStorage.cs` pour déléguer la résolution des chemins à la machine.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastVmuImage.cs` avec l’image vierge et les contrôles du décodage.
-    - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs`, `MapleHostStorage.cs`, `MapleDevices.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastHostStorage.cs` pour utiliser l’image fournie par la machine.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastHostStorage.cs` pour charger et ouvrir le fichier VMU.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Vmu.Image.cs` avec l’image vierge et les contrôles du décodage.
+    - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs`, `MapleHostStorage.cs`, `MapleDevices.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Host.Storage.cs` pour utiliser l’image fournie par la machine.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Host.Storage.cs` pour charger et ouvrir le fichier VMU.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleHostStorage.cs`, `MapleMachine.cs` et `MapleDevices.cs` pour utiliser le flux fourni par SegaEmu et finaliser la migration après l'écriture.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs`, `MapleConfiguration.cs` et `MapleDevices.cs` pour déléguer l’affichage et le bip VMU.
     - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRuntime.cs` et `src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs` pour fournir les entrées d’affichage et d’audio utilisées par SegaEmu.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour raccorder et libérer les sorties de la VMU.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.Contracts.cs`, `MapleDevices.cs` et `MapleMachine.cs` pour exposer le transport et le cycle de vie d'un périphérique externe.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleVmu.cs` avec les variantes virtuelle et physique et le format de sauvegarde existant.
-    - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleConfiguration.cs`, `MapleDevices.cs`, `MapleHostStorage.cs`, `MapleMachine.cs` et les fichiers SegaEmu `ManagedCore.Dreamcast.cs` et `DreamcastHostStorage.cs` pour monter les VMU fournies par SegaEmu.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Vmu.cs` avec les variantes virtuelle et physique et le format de sauvegarde existant.
+    - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleConfiguration.cs`, `MapleDevices.cs`, `MapleHostStorage.cs`, `MapleMachine.cs` et les fichiers SegaEmu `ManagedCore.Dreamcast.cs` et `Dreamcast.Host.Storage.cs` pour monter les VMU fournies par SegaEmu.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleLink.Contracts.cs` pour traiter les emplacements Maple sans lien physique.
   - [ ] Produire une compilation Release du module Sega et valider la configuration des ports.
     - [x] Créer `artifacts/.segaemu-dreamcast-smoke/Bench.csproj` et `Program.cs` pour démarrer le BIOS avec les deux modes CPU et vérifier les fichiers VMU produits.
@@ -206,7 +206,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `Factories/MachineFactory.cs` pour rattacher les descriptions BBA et DCNet à l’icône d’information.
 - [x] Exposer la configuration réseau compatible avec SegaEmu.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs`, `Factories/MachineFactory.cs` et `Services/ManagedCore.Dreamcast.cs` pour sélectionner et transmettre l’adresse de la carte hôte à DCNet.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` et `DcNetService.cs` pour lier les sockets DCNet à l’adresse sélectionnée.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` et `DcNetService.cs` pour lier les sockets DCNet à l’adresse sélectionnée.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour exposer le serveur DCNet existant.
 - [x] Compléter les visuels des périphériques Dreamcast.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Resources/fr-FR/Controller.resx` pour employer « joystick ».
@@ -226,7 +226,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Modifier `src/RetroMediaLab.App/Theme/Base/Views/Controls/Options/ControllerVisualization/ControllerArtworkCatalog.Profiles.cs` pour afficher les visuels Dreamcast associés au clavier, à la souris et aux joysticks.
 - [x] Raccorder le choix de l’interface hôte au NAT Dreamcast.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` et `src/RetroMediaLab.Network/Backends/PicoTcp/PicoTcpGateway.cs` pour transmettre à PicoTCP l’adresse hôte du switch NAT. L’essai local confirme que la redirection TCP écoute sur l’adresse choisie.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer au NAT commun l’interface hôte sélectionnée.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer au NAT commun l’interface hôte sélectionnée.
 - [ ] Valider les réglages Dreamcast dans RML.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour masquer les réglages des anciens moteurs vidéo que la Dreamcast ne lit pas.
   - [x] Créer `artifacts/sega-video-fields-smoke.cs` pour vérifier le filtrage Dreamcast et le maintien des options Mega Drive.
@@ -237,7 +237,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
 - [ ] Afficher les mini-écrans VMU Dreamcast autour du jeu.
   - [x] Créer `src/RetroMediaLab.Emulation/Contracts/EmulationPeripheralScreen.cs` et modifier `src/RetroMediaLab.Emulation/Interfaces/IEmulationVideo.cs` pour exposer les écrans et leur port.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Common/Services/Machine.cs` pour transmettre les écrans du cœur à RML.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleVmu.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour transmettre les écrans des VMU effectivement branchées à une manette et arrêter leur publication au débranchement.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Vmu.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour transmettre les écrans des VMU effectivement branchées à une manette et arrêter leur publication au débranchement.
   - [x] Déplacer `src/RetroMediaLab.VideoPresentation/Windows/Osd/PeripheralScreenLayout.cs` et `PeripheralScreenOsd.cs` vers `src/RetroMediaLab.App/Presenters/Emulation/Machine/` pour afficher les mini-écrans séparément du menu OSD et en dehors de l’image du jeu.
   - [x] Modifier `src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs` pour raccorder les écrans, la géométrie vidéo et leur cycle de vie à l’OSD.
   - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRuntime.cs`, `PvrOsd.cs` et `PvrOsd.Contracts.cs` pour retirer la publication et le stockage des écrans VMU après leur raccordement à RML.
@@ -245,28 +245,28 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrConfiguration.cs`, `PvrGles.cs`, les fichiers `PvrDx9Overlay.Contracts.cs`, `PvrDx11Overlay.Contracts.cs`, `PvrVulkanOverlay.Contracts.cs` et leurs contextes Direct3D et Vulkan pour retirer les paramètres et ressources VMU devenus inutiles.
   - [x] Modifier temporairement `artifacts/.segaemu-dreamcast-smoke/Program.cs` pour vérifier la publication des deux VMU du premier port et leur disparition à l’arrêt, via la fabrique SegaEmu.
 - [ ] Raccorder le BBA Dreamcast directement au réseau local.
-  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Modem/ModemBbaPort.cs`, `src/RetroMediaLab.Chips/Controllers/Sega/Bba/BroadbandAdapter.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` pour transmettre et valider la MAC avant l’initialisation du RTL8139.
-  - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetworkIdentity.cs` pour produire une MAC locale stable et normaliser les MAC saisies.
+  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Modem/ModemBbaPort.cs`, `src/RetroMediaLab.Chips/Controllers/Sega/Bba/BroadbandAdapter.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` pour transmettre et valider la MAC avant l’initialisation du RTL8139.
+  - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.Identity.cs` pour produire une MAC locale stable et normaliser les MAC saisies.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Common/Services/Engine.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour initialiser, afficher et enregistrer la MAC Dreamcast.
   - [ ] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour sélectionner la carte Ethernet, le DHCP du routeur ou une IPv4 statique avec masque et passerelle.
     - [x] Modifier `src/RetroMediaLab.Chips/Memory/Flash/DreamcastFirmwareStorage.cs` pour écrire les paramètres IPv4 dans le bloc BBA déjà défini, via l’écriture de bloc existante.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `Factories/MachineFactory.cs` pour exposer l’IPv4/CIDR et la passerelle du pont.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs`, `DreamcastReios.cs` et `Services/ManagedCore.Dreamcast.cs` pour écrire la configuration statique au démarrage et au redémarrage à froid.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs`, `Dreamcast.Reios.cs` et `Services/ManagedCore.Dreamcast.cs` pour écrire la configuration statique au démarrage et au redémarrage à froid.
     - [x] Créer `artifacts/sega-bridge-flash-smoke.cs` pour relire les valeurs dans le bloc BBA et vérifier la persistance.
     - [x] Supprimer `artifacts/sega-bridge-flash-smoke.cs` et ses fichiers de session après l’essai.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` et `DreamcastNetworkIdentity.cs` pour valider les paramètres IPv4 statiques du pont dès l’enregistrement et au démarrage.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` et `Dreamcast.Network.Identity.cs` pour valider les paramètres IPv4 statiques du pont dès l’enregistrement et au démarrage.
     - [x] Modifier `src/RetroMediaLab.Chips/Memory/Flash/DreamcastFlash.Contracts.cs` et `DreamcastFirmwareStorage.cs` pour écrire le mode DHCP ou statique et les octets IPv4 dans l’ordre lu par l’invité.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `Factories/MachineFactory.cs` pour afficher le choix DHCP et masquer les champs statiques quand il est actif.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs`, `DreamcastNetworkIdentity.cs`, `DreamcastReios.cs` et `Services/ManagedCore.Dreamcast.cs` pour appliquer le choix au bloc BBA.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs`, `Dreamcast.Network.Identity.cs`, `Dreamcast.Reios.cs` et `Services/ManagedCore.Dreamcast.cs` pour appliquer le choix au bloc BBA.
     - [x] Créer `artifacts/sega-bridge-method-smoke.cs` pour vérifier les octets du bloc BBA et le changement de méthode après rechargement.
     - [x] Supprimer `artifacts/sega-bridge-method-smoke.cs` et ses fichiers de session après l’essai.
     - [x] Modifier `docs/architecture/moteur-reseau-commun.md` pour préciser les réglages DHCP et IPv4 statique du pont et le périmètre du test de flash.
   - [x] Appliquer la MAC du BBA saisie ou dérivée de l’identifiant de la machine dans `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` et `src/RetroMediaLab.Chips/Controllers/Sega/Bba/BroadbandAdapter.cs`.
     - [x] Créer `artifacts/sega-bba-mac-smoke.cs` pour vérifier la MAC configurée et la MAC dérivée de l’identifiant dans les registres RTL8139 après le reset demandé par l’invité.
     - [x] Supprimer `artifacts/sega-bba-mac-smoke.cs` et ses fichiers de session après l’essai.
-  - [ ] Raccorder les trames du BBA au moteur réseau commun dans `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` pour que le routeur voie la Dreamcast comme un équipement distinct en mode pont.
+  - [ ] Raccorder les trames du BBA au moteur réseau commun dans `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` pour que le routeur voie la Dreamcast comme un équipement distinct en mode pont.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs`, `src/RetroMediaLab.App/RetroMediaLab.App.csproj`, `src/RetroMediaLab.App/Services/Emulation/EmulationModuleLoadContext.cs` et `src/RetroMediaLab.Emulation.Sega/RetroMediaLab.Emulation.Sega.csproj` pour partager le même registre de switches entre les modules.
-  - [x] Ajouter `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastSwitchTransport.cs` et raccorder sa sélection et sa réception à `DreamcastNetwork.cs`, `ManagedCore.Dreamcast.cs`, `MachineFactory.cs` et `OptionConstants.cs`.
+  - [x] Ajouter `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Switch.Transport.cs` et raccorder sa sélection et sa réception à `Dreamcast.Network.cs`, `ManagedCore.Dreamcast.cs`, `MachineFactory.cs` et `OptionConstants.cs`.
 - [x] Afficher ou masquer les mini-écrans VMU au clavier.
   - [x] Modifier `src/RetroMediaLab.Infrastructure/Settings/Emulation/EmulationShortcutDefaults.cs` et `src/RetroMediaLab.App/Functions/Emulation/Shortcuts/EmulationShortcutMap.cs` pour déclarer une combinaison configurable et son libellé.
   - [x] Modifier `src/RetroMediaLab.App/Controllers/Emulation/Machine/MachineController.cs` et `src/RetroMediaLab.App/Presenters/Emulation/Machine/MachineVideoPresenter.cs` pour basculer les mini-écrans et recalculer les marges en fenêtre et en plein écran.
@@ -278,29 +278,29 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Créer `src/RetroMediaLab.Network/DhcpServer.cs` pour répondre aux demandes de bail sur un switch interne.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` et `DhcpServer.cs` pour raccorder le serveur à la configuration du switch et gérer la résolution ARP de son adresse.
   - [x] Modifier `src/RetroMediaLab.Network/Ipv4Configuration.cs` et `DhcpServer.cs` pour annoncer le DNS IPv4 choisi dans les baux internes.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs`, `Factories/MachineFactory.cs`, `Machines/Dreamcast/DreamcastNetwork.cs` et `Services/ManagedCore.Dreamcast.cs` pour saisir et transmettre le DNS des baux.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs`, `Factories/MachineFactory.cs`, `Machines/Dreamcast/Dreamcast.Network.cs` et `Services/ManagedCore.Dreamcast.cs` pour saisir et transmettre le DNS des baux.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs`, `Factories/MachineFactory.cs` et `Services/ManagedCore.Dreamcast.cs` pour enregistrer l’adresse et la plage du DHCP interne.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` et `src/RetroMediaLab.Network/EmulationNetworks.cs` pour appliquer ces réglages au démarrage sans réinitialiser un pool déjà configuré à l’identique.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` et `src/RetroMediaLab.Network/EmulationNetworks.cs` pour appliquer ces réglages au démarrage sans réinitialiser un pool déjà configuré à l’identique.
   - [x] Créer `src/RetroMediaLab.Network/InternetNat.cs` pour relayer les datagrammes IPv4/UDP et répondre à l’ARP de la passerelle.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` et `Backends/PicoTcp/PicoTcpGateway.cs` pour gérer la passerelle PicoTCP par switch et valider sa cohérence avec le DHCP.
   - [x] Raccorder le transport TCP sans pilote à la passerelle `src/RetroMediaLab.Network/Backends/PicoTcp/PicoTcpGateway.cs` et vérifier deux connexions simultanées sur des switches distincts.
   - [x] Publier la passerelle dans la configuration du switch et retirer `src/RetroMediaLab.Network/InternetNat.cs` après validation du relais PicoTCP.
     - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` pour partager les services entre configurations identiques et les arrêter au dernier débranchement.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs`, `Factories/MachineFactory.cs`, `Services/ManagedCore.Dreamcast.cs` et `Machines/Dreamcast/DreamcastNetwork.cs` pour saisir et appliquer la passerelle IPv4/CIDR.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs`, `Factories/MachineFactory.cs`, `Services/ManagedCore.Dreamcast.cs` et `Machines/Dreamcast/Dreamcast.Network.cs` pour saisir et appliquer la passerelle IPv4/CIDR.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` et créer `src/RetroMediaLab.Network/Platform/Windows/TapWindowsEthernetUplink.cs` pour raccorder le moteur au pont Windows via TAP-Windows6.
   - [x] Créer `src/RetroMediaLab.Network/EmulationNetworks.cs` pour gérer plusieurs switches indépendants et raccorder à chaud plusieurs interfaces par machine.
   - [x] Configurer le sous-réseau, la plage DHCP, les réservations d’IPv4 et la passerelle facultative par switch.
     - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` pour transmettre les réservations MAC–IPv4 au DHCP lors de l’ouverture d’un switch partagé.
     - [x] Créer `src/RetroMediaLab.Network/Configuration/DhcpReservationParser.cs` pour lire une paire MAC–IPv4 par ligne et rejeter les doublons.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour saisir les réservations DHCP dans l’onglet Réseau.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour transmettre la liste au DHCP interne.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour transmettre la liste au DHCP interne.
     - [x] Créer `artifacts/sega-dhcp-reservation-smoke.cs` pour vérifier l’offre et l’accusé DHCP pour une MAC réservée.
     - [x] Supprimer `artifacts/sega-dhcp-reservation-smoke.cs` et les fichiers de session après l’essai.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` et `src/RetroMediaLab.Emulation.Sega/Common/Services/Engine.cs` pour exposer et persister la MAC du BBA et le nom du switch Dreamcast.
 - [x] Mutualiser PicoTCP et les modes réseau RML.
   - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/PicoTcp/PicoTcpService.cs` et `src/RetroMediaLab.Chips/Controllers/Sega/Modem/ModemBbaPort.cs` pour injecter l’émission Ethernet au lieu de dépendre du BBA.
   - [x] Déplacer la pile de `src/RetroMediaLab.Chips/Controllers/Sega/PicoTcp/` vers `src/RetroMediaLab.Network/Backends/PicoTcp/`.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs`, `src/RetroMediaLab.Chips/Controllers/Sega/Modem/ModemBbaPort.cs` et `src/RetroMediaLab.Chips/RetroMediaLab.Chips.csproj` pour faire instancier le backend par SegaEmu et retirer sa dépendance de Chips.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs`, `src/RetroMediaLab.Chips/Controllers/Sega/Modem/ModemBbaPort.cs` et `src/RetroMediaLab.Chips/RetroMediaLab.Chips.csproj` pour faire instancier le backend par SegaEmu et retirer sa dépendance de Chips.
     - [x] Modifier `src/RetroMediaLab.Network/RetroMediaLab.Network.csproj`, `src/RetroMediaLab.Chips/RetroMediaLab.Chips.csproj` et `src/RetroMediaLab.Chips/Controllers/Sega/Modem/ModemBbaPort.cs` pour déplacer les symboles de compilation et adapter la fabrique au backend extrait.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` et `Backends/PicoTcp/PicoTcpGateway.cs` pour raccorder le NAT PicoTCP au switch commun.
     - [x] Modifier `src/RetroMediaLab.Network/Backends/PicoTcp/PicoTcpService.cs` pour distinguer les relais UDP d’invités différents utilisant le même port.
@@ -314,12 +314,12 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` pour sélectionner les modes Déconnecté, Switch interne, NAT, Pont LAN et Tunnel, avec des transports distincts.
   - [x] Exposer le mode réseau dans SegaEmu.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour enregistrer le choix réseau avec les libellés communs.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` pour appliquer le choix sans déduire le mode des champs inactifs.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` pour appliquer le choix sans déduire le mode des champs inactifs.
     - [x] Créer `artifacts/sega-network-mode-smoke.cs` pour vérifier les démarrages BIOS en modes Désactivé, Interne, NAT et TCP, et le rejet d’un adaptateur TAP indisponible en mode Pont.
     - [x] Supprimer `artifacts/sega-network-mode-smoke.cs` et ses sessions après l’essai.
   - [x] Modifier `docs/architecture/moteur-reseau-commun.md` pour indiquer les réglages SegaEmu disponibles, leur syntaxe et les validations effectuées.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` pour permettre à une connexion interne sans réglages IPv4 de rejoindre un switch avec DHCP, et refuser les switches déjà reliés à une passerelle ou un pont.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer ce contrôle avant de raccorder le BBA.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer ce contrôle avant de raccorder le BBA.
   - [x] Créer puis supprimer `artifacts/sega-internal-switch-smoke.cs` pour vérifier le raccordement au DHCP partagé et le refus d’un switch NAT.
   - [x] Relier deux switches RML par tunnel Ethernet sur TCP.
     - [x] Créer `src/RetroMediaLab.Network/Tunnels/EthernetTunnel.cs` pour délimiter les trames Ethernet sur un flux TCP connecté.
@@ -332,9 +332,9 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
     - [x] Raccorder le tunnel TCP à SegaEmu.
       - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` pour définir l’option persistante du pair TCP.
       - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour exposer le pair TCP dans l’onglet Réseau.
-      - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` pour ouvrir et libérer le tunnel sortant.
+      - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` pour ouvrir et libérer le tunnel sortant.
       - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer le pair TCP au démarrage.
-      - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` pour gérer une écoute TCP annulable pendant l’émulation.
+      - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` pour gérer une écoute TCP annulable pendant l’émulation.
       - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` pour définir l’adresse TCP d’écoute.
       - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour exposer l’adresse d’écoute dans l’onglet Réseau.
       - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer le réglage d’écoute au démarrage.
@@ -351,7 +351,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
     - [x] Créer `artifacts/sega-udp-session-smoke.cs` pour vérifier le BIOS, l’échange de trames avec un pair local et la libération du port.
     - [x] Supprimer `artifacts/sega-udp-session-smoke.cs` et ses fichiers de session après l’essai.
   - [x] Modifier `docs/architecture/moteur-reseau-commun.md` pour ajouter les réglages et la validation du tunnel UDP.
-  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetworkIdentity.cs` pour valider les règles NAT et les réservations DHCP uniquement dans les modes qui les utilisent à l’enregistrement.
+  - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.Identity.cs` pour valider les règles NAT et les réservations DHCP uniquement dans les modes qui les utilisent à l’enregistrement.
   - [x] Créer `artifacts/sega-save-mode-smoke.cs` pour vérifier les réglages conservés et les erreurs actives à l’enregistrement.
   - [x] Supprimer `artifacts/sega-save-mode-smoke.cs` après l’essai.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour afficher les champs utiles au mode réseau sélectionné et rafraîchir l’onglet lors du choix.
@@ -376,18 +376,18 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
     - [x] Supprimer `artifacts/nat-udp-smoke.cs` après l’essai.
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour enregistrer les règles Dreamcast et permettre la sélection de profils par machine ou jeu.
     - [x] Modifier `src/RetroMediaLab.Network/Configuration/NatPortForwardParser.cs` pour valider et sélectionner un profil par identifiant, avec les règles générales comme profil de repli.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` pour sélectionner les règles par identifiant du jeu.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` pour sélectionner les règles par identifiant du jeu.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer le profil une fois l’identifiant du disque chargé.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` pour montrer la syntaxe du profil dans le champ existant.
     - [x] Modifier `src/RetroMediaLab.Network/Backends/PicoTcp/PicoTcpService.cs` pour remplacer un lot et restaurer le lot précédent si l’ouverture échoue.
     - [x] Modifier `src/RetroMediaLab.Network/Backends/PicoTcp/PicoTcpGateway.cs` et `src/RetroMediaLab.Network/EmulationNetworks.cs` pour exposer le remplacement de règles sur la connexion existante.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour actualiser le profil à l’insertion et à l’éjection du disque.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour actualiser le profil à l’insertion et à l’éjection du disque.
     - [x] Créer `artifacts/nat-profile-smoke.cs` pour vérifier le changement de règle et la restauration après conflit TCP.
     - [x] Supprimer `artifacts/nat-profile-smoke.cs` après l’essai.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastEmulator.cs` pour actualiser le chemin du disque avant la relecture de son identifiant.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Emulator.cs` pour actualiser le chemin du disque avant la relecture de son identifiant.
     - [x] Créer `artifacts/sega-nat-profile-smoke.cs` pour vérifier le choix du profil avec un vrai disque Dreamcast puis son éjection.
     - [x] Supprimer `artifacts/sega-nat-profile-smoke.cs` après l’essai.
-    - [x] Créer `src/RetroMediaLab.Network/Configuration/NatPortForwardParser.cs` et modifier `OptionConstants.cs`, `MachineFactory.cs`, `DreamcastNetwork.cs`, `DreamcastNetworkIdentity.cs` et `ManagedCore.Dreamcast.cs` dans SegaEmu pour enregistrer, valider et transmettre les règles saisies.
+    - [x] Créer `src/RetroMediaLab.Network/Configuration/NatPortForwardParser.cs` et modifier `OptionConstants.cs`, `MachineFactory.cs`, `Dreamcast.Network.cs`, `Dreamcast.Network.Identity.cs` et `ManagedCore.Dreamcast.cs` dans SegaEmu pour enregistrer, valider et transmettre les règles saisies.
 - [ ] Détecter et sélectionner les backends réseau optionnels.
   - [x] Créer `src/RetroMediaLab.Network/Interfaces/IEthernetUplink.cs` pour définir le contrat de transmission et de réception des trames Ethernet indépendamment du backend.
   - [ ] Raccorder TAP-Windows6 au pont Windows et vérifier les échanges de trames.
@@ -402,7 +402,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Raccorder le pont dans SegaEmu.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs` pour définir la clé persistante du pont.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Factories/MachineFactory.cs` pour proposer les interfaces TAP détectées dans l’onglet Réseau.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastNetwork.cs` pour ouvrir et libérer le pont.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Network.cs` pour ouvrir et libérer le pont.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs` pour appliquer ce choix au démarrage sans DHCP ni NAT locaux.
   - [x] Modifier `src/RetroMediaLab.Network/EmulationNetworks.cs` pour partager une interface TAP entre les machines d’un même switch et la fermer au départ de la dernière machine.
   - [x] Vérifier les échanges Ethernet sans interface physique.
@@ -422,7 +422,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
     - [x] Créer `artifacts/dreamcast-package-smoke.cs` pour lancer le banc existant avec le chargeur de modules de la distribution Release.
     - [x] Supprimer `artifacts/dreamcast-package-smoke.cs` et le profil temporaire de l’essai.
   - [x] Corriger l’affichage VMU sur un profil existant. Deux démarrages successifs vérifiés en interpréteur.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/DreamcastMapleVmu.cs` pour publier l’écran à l’initialisation indépendamment de la sauvegarde flash.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Maple.Vmu.cs` pour publier l’écran à l’initialisation indépendamment de la sauvegarde flash.
     - [x] Modifier temporairement `artifacts/.segaemu-dreamcast-smoke/Bench.csproj` pour inscrire la dépendance Network dans le manifeste du banc, puis retirer cet ajout et la DLL temporaire après l’essai.
     - [x] Supprimer le profil d’essai `artifacts/.dreamcast-vmu-reopen` après deux démarrages successifs avec le banc existant.
   - [x] Isoler les conditions de l’arrêt natif du dynarec. La même DLL publie une image avec dotnet.exe et s’arrête avec 0xC0000409 via l’apphost. L’apphost du banc et celui de RML déclarent tous deux la compatibilité CET.
