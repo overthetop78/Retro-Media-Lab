@@ -1,72 +1,136 @@
-using RetroMediaLab.Chips.Common.Memory;
-using RetroMediaLab.Chips.Common.Registers;
-using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
+
 public sealed partial class Lc8951
 {
-    private static void cdd_read_data<TSource>(TSource source, ArrayPointer<byte> destination, ArrayPointer<byte> subheader) where TSource : struct, IDecoderSectorSource
-        => source.Read(destination.Bytes(XaDataAndParitySize), subheader.IsNull ? [] : subheader.Bytes(SectorHeaderSize));
-    private void cdc_decoder_update<TSource>(uint header, TSource source) where TSource : struct, IDecoderSectorSource
+    private static void cdd_read_data<TSource>(
+        TSource source,
+        Span<byte> destination,
+        Span<byte> subheader)
+        where TSource : struct, IDecoderSectorSource
+    {
+        source.Read(destination, subheader);
+    }
+
+    private void cdc_decoder_update<TSource>(
+        uint header,
+        TSource source)
+        where TSource : struct, IDecoderSectorSource
     {
         unchecked
         {
-            if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0Decode) != 0))
+            byte control0 = cdc.ctrl[Control0Index];
+
+            if ((control0 & Control0Decode) == 0)
+                return;
+
+            int cycle = sub_cycles;
+
+            byte previousIrq = cdc.irq;
+
+            if (cycle > cdc.cycles[IrqCycleIndex])
+                previousIrq &= DecoderInterruptClear;
+
+            MemoryMarshal.Write(
+                cdc.head.AsSpan(0, SectorHeaderSize),
+                in header);
+
+            cdc.stat[StatusValidationIndex] = 0;
+            cdc.ifstat &= DecoderInterruptClear;
+
+            cdc.cycles[IrqCycleIndex] =
+                cycle + _decoderInterruptDelay;
+
+            if ((cdc.ifctrl & DecoderInterrupt) != 0)
             {
-                int cycle = sub_cycles;
-                byte previousIrq = cdc.irq;
-                if (cycle > cdc.cycles[IrqCycleIndex]) previousIrq &= DecoderInterruptClear;
-                new ArrayPointer<byte>(cdc.head, CurrentHeaderIndex * SectorHeaderSize).Cast<uint>()[0] = header;
-                cdc.stat[StatusValidationIndex] = unchecked((byte)(0));
-                cdc.ifstat &= unchecked((byte)((~DecoderInterrupt)));
-                cdc.cycles[IrqCycleIndex] = (cycle + _decoderInterruptDelay);
-                if (((unchecked((int)(cdc.ifctrl)) & DecoderInterrupt) != 0))
-                {
-                    if (previousIrq == 0)
-                        _bus.RequestInterrupt();
+                if (previousIrq == 0)
+                    _bus.RequestInterrupt();
 
-                    cdc.irq = (byte)(previousIrq | DecoderInterrupt);
+                cdc.irq = (byte)(
+                    previousIrq | DecoderInterrupt);
+            }
+
+            control0 = cdc.ctrl[Control0Index];
+
+            if ((control0 & Control0BufferWrite) == 0)
+                return;
+
+            cdc.pt.Word += RawSectorSize;
+            cdc.wa.Word += RawSectorSize;
+
+            int offset =
+                cdc.pt.Word & BufferAddressMask;
+
+            Span<byte> ram = cdc.ram;
+
+            MemoryMarshal.Write(
+                ram.Slice(offset, SectorHeaderSize),
+                in header);
+
+            offset += SectorHeaderSize;
+
+            if (cdc.head[SectorHeaderSize - 1] == SectorMode1)
+            {
+                cdd_read_data(
+                    source,
+                    ram.Slice(offset, XaDataAndParitySize),
+                    Span<byte>.Empty);
+
+                offset += Mode1DataSize;
+            }
+            else
+            {
+                byte control1 = cdc.ctrl[Control1Index];
+
+                Span<byte> subheader = cdc.head.AsSpan(
+                    XaHeaderIndex * SectorHeaderSize,
+                    SectorHeaderSize);
+
+                if ((control1 & Control1Mode2) != 0)
+                {
+                    cdd_read_data(
+                        source,
+                        ram.Slice(
+                            offset + XaSubheaderSize,
+                            XaDataAndParitySize),
+                        subheader);
+
+                    subheader.CopyTo(
+                        ram.Slice(offset, SectorHeaderSize));
+
+                    subheader.CopyTo(
+                        ram.Slice(
+                            offset + SectorHeaderSize,
+                            SectorHeaderSize));
+
+                    offset += RawSectorSize - Mode1DataOffset;
+                }
+                else
+                {
+                    cdd_read_data(
+                        source,
+                        ram.Slice(offset, XaDataAndParitySize),
+                        subheader);
+
+                    offset += XaDataAndParitySize;
                 }
 
-                if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0BufferWrite) != 0))
+                if ((cdc.ctrl[Control0Index] & Control0FormFromSubheader) != 0)
                 {
-                    int offset = default;
-                    cdc.pt.Word += unchecked((ushort)(RawSectorSize));
-                    cdc.wa.Word += unchecked((ushort)(RawSectorSize));
-                    offset = (unchecked((int)(cdc.pt.Word)) & BufferAddressMask);
-                    (new ArrayPointer<byte>(cdc.ram) + offset).Cast<uint>()[0] = header;
-                    offset += SectorHeaderSize;
-                    if ((unchecked((int)(new ArrayPointer<byte>(cdc.head, CurrentHeaderIndex * SectorHeaderSize)[(int)(3)])) == 1))
-                    {
-                        cdd_read_data(source, (new ArrayPointer<byte>(cdc.ram) + offset), default(ArrayPointer<byte>));
-                        offset += Mode1DataSize;
-                    }
-                    else
-                    {
-                        if (((unchecked((int)(cdc.ctrl[Control1Index])) & Control1Mode2) != 0))
-                        {
-                            cdd_read_data(source, ((new ArrayPointer<byte>(cdc.ram) + offset) + XaSubheaderSize), new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize));
-                            (new ArrayPointer<byte>(cdc.ram) + offset).Cast<uint>()[0] = new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize).Cast<uint>()[0];
-                            ((new ArrayPointer<byte>(cdc.ram) + offset) + 4).Cast<uint>()[0] = new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize).Cast<uint>()[0];
-                            offset += (RawSectorSize - Mode1DataOffset);
-                        }
-                        else
-                        {
-                            cdd_read_data(source, (new ArrayPointer<byte>(cdc.ram) + offset), new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize));
-                            offset += XaDataAndParitySize;
-                        }
-
-                        if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0FormFromSubheader) != 0))
-                        {
-                            cdc.stat[StatusModeIndex] = unchecked((byte)(((unchecked((int)(cdc.ctrl[Control1Index])) & Control1Mode2) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize)[(int)(2)])) & XaSubmodeForm2) >> XaFormStatusShift))));
-                        }
-                    }
-
-                    if ((offset > BufferCapacity))
-                    {
-                        CopyMemory(new ArrayPointer<byte>(cdc.ram), (new ArrayPointer<byte>(cdc.ram) + BufferCapacity), (offset - BufferCapacity));
-                    }
+                    cdc.stat[StatusModeIndex] = (byte)(
+                        (cdc.ctrl[Control1Index] & Control1Mode2) |
+                        ((subheader[XaSubmodeByte] &
+                          XaSubmodeForm2) >> XaFormStatusShift));
                 }
+            }
+
+            if (offset > BufferCapacity)
+            {
+                ram.Slice(
+                    BufferCapacity,
+                    offset - BufferCapacity)
+                    .CopyTo(ram);
             }
         }
     }

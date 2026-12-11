@@ -6,6 +6,90 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Sanyo;
 
 public sealed class Lc8951HostSerialTests
 {
+    private const int ExtensionHeaderBytes = 16, HostPayloadBytes = 64, HostFlagsOffset = 6;
+    private const ushort ReadHighFlag = 8, SelectedDataFlag = 32, AcceptedReadFlag = 64;
+    private const int SerialBitsOffset = 2, SerialSyncOffset = 3, SerialClocksOffset = 8, SerialPositionOffset = 10;
+
+    [Fact]
+    public void ReentrantSerialInputDuringSectorIrqIsIgnoredWithoutChangingTheFrame()
+    {
+        foreach (var profile in new[] { Lc8951Profile.Lc8951, Lc8951Profile.Lc89515 })
+        {
+            var bus = new Bus(); var chip = new Lc8951(bus, profile);
+            chip.Reset(); chip.ConfigureSerial(false, false);
+            chip.WriteRegister(1, 0x20); chip.WriteRegister(10, 0x84);
+            var sector = new byte[2352]; sector.AsSpan(1, 10).Fill(byte.MaxValue); sector[15] = 1;
+            for (int i = 16; i < sector.Length; i++) sector[i] = (byte)i;
+            int words = 0;
+            chip.SerialWordReceived += (_, _, _, _) => words++;
+            bus.OnInterrupt = () =>
+            {
+                foreach (var line in WordLines(0xabcd, true, false, false, false)) Apply(chip, line);
+            };
+            bool left = true;
+            for (int i = 0; i < sector.Length; i += 2)
+            {
+                foreach (var line in WordLines((ushort)((sector[i] << 8) | sector[i + 1]), left, false, false, false)) Apply(chip, line);
+                left = !left;
+            }
+            Assert.Equal(1, bus.Interrupts);
+            Assert.Equal(1u, chip.SerialSectorCount);
+            Assert.Equal(sector.Length / 2, words);
+            Assert.Equal(sector.AsSpan(16, 2048).ToArray(), chip.Ram.Span.Slice(2356, 2048).ToArray());
+            byte[] state = new byte[Lc8951.ContextSize]; chip.SaveContext(state);
+            Assert.True(chip.CanLoadContext(state));
+        }
+    }
+
+    [Fact]
+    public void SaveDuringHostCompletionCannotCreateAnUnrestorableContext()
+    {
+        var bus = new Bus(); var chip = new Lc8951(bus, Lc8951Profile.Lc89515); chip.Reset();
+        chip.WriteRegister(1, 0x52); chip.WriteRegister(2, 0); chip.WriteRegister(3, 0); chip.WriteRegister(6, 0);
+        byte[] state = new byte[Lc8951.ContextSize];
+        bus.OnInterrupt = () =>
+        {
+            var error = Assert.Throws<ChipException>(() => chip.SaveContext(state));
+            Assert.Equal(ChipError.OperationInProgress, error.Error);
+            Assert.Equal(Lc8951Diagnostics.HostCallback, error.Parameter);
+        };
+        Assert.True(chip.TryReadHostData(out _));
+        Assert.Equal(1, bus.Interrupts);
+        chip.SaveContext(state); Assert.True(chip.CanLoadContext(state)); chip.LoadContext(state);
+    }
+
+    [Fact]
+    public void ContextRejectsImpossibleReadAndSerialStatesWithoutMutation()
+    {
+        var chip = new Lc8951(new Bus(), Lc8951Profile.Lc89515); chip.Reset(); chip.WriteRegister(1, 0x11);
+        Assert.True(chip.TryWriteStatus(42)); chip.SetHostEnable(false); chip.SetHostRead(false, false);
+        // CS may rise while HRD is still low; the accepted read remains valid.
+        chip.SetHostEnable(true);
+        byte[] host = new byte[Lc8951.ContextSize]; chip.SaveContext(host);
+        Assert.True(chip.CanLoadContext(host)); chip.LoadContext(host);
+        int flags = Lc8951.LegacyContextSize + ExtensionHeaderBytes + HostFlagsOffset;
+        Reject(state => BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(flags), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(state.AsSpan(flags)) | ReadHighFlag)), host);
+        Reject(state => BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(flags), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(state.AsSpan(flags)) & ~AcceptedReadFlag)), host);
+        Reject(state => BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(flags), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(state.AsSpan(flags)) ^ SelectedDataFlag)), host);
+        chip.SetHostRead(true, false); chip.ConfigureSerial(false, false);
+        foreach (var line in WordLines(0x1234, true, false, false, false).Take(9)) Apply(chip, line);
+        byte[] serial = new byte[Lc8951.ContextSize]; chip.SaveContext(serial);
+        Assert.True(chip.CanLoadContext(serial));
+        int start = Lc8951.LegacyContextSize + ExtensionHeaderBytes + HostPayloadBytes;
+        Assert.NotEqual(0, serial[start + SerialBitsOffset]);
+        Reject(state => BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(start + SerialClocksOffset), 0), serial);
+        Reject(state => BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(start + SerialPositionOffset), 1), serial);
+        Reject(state => { BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(start + SerialPositionOffset), 12); state[start + SerialSyncOffset] = 1; }, serial);
+
+        void Reject(Action<byte[]> corrupt, byte[] valid)
+        {
+            byte[] invalid = (byte[])valid.Clone(); corrupt(invalid);
+            Assert.False(chip.CanLoadContext(invalid));
+            Assert.Equal(ChipError.InvalidContext, Assert.Throws<ChipException>(() => chip.LoadContext(invalid)).Error);
+            byte[] after = new byte[Lc8951.ContextSize]; chip.SaveContext(after); Assert.Equal(valid, after);
+        }
+    }
+
     [Fact]
     public void ProfilesCommandFifoAndStatusTriggerFollowDocumentedLimits()
     {
@@ -238,9 +322,10 @@ public sealed class Lc8951HostSerialTests
     private sealed class Bus : ILc8951Bus
     {
         public int Cycle, Interrupts, Completed, SectorReads;
+        public Action? OnInterrupt;
         public int CurrentCycle => Cycle;
         public int DecoderInterruptDelay => 267000;
-        public void RequestInterrupt() => Interrupts++;
+        public void RequestInterrupt() { Interrupts++; OnInterrupt?.Invoke(); }
         public void ResetHostInterface() { }
         public void StartTransfer(bool restarted) { }
         public void CompleteTransfer(int cycle, bool dma) => Completed++;

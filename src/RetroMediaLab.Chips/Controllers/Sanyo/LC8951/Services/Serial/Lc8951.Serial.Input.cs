@@ -21,6 +21,8 @@ public sealed partial class Lc8951
     public void SetSerialLines(bool bck, bool lrck, bool data, bool c2 = false)
     {
         SerialState serial = _serialState ??= new();
+        // Software reentrancy policy: ignore input while a completed frame is decoded.
+        if (serial.Decoding) return;
         uint generation = _signalGeneration;
         if (serial.Lrck != lrck)
         {
@@ -75,6 +77,7 @@ public sealed partial class Lc8951
 
     private void ReceiveSerialByte(SerialState serial, byte data, bool error)
     {
+        if (serial.Decoding) return;
         if (serial.Position == 0)
         {
             if (serial.SyncCount == 0) serial.SyncCount = data == 0 ? 1 : 0;

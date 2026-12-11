@@ -21,6 +21,12 @@ public sealed partial class Lc8951
             if (host[HostCommandHeadOffset] >= CommandFifoCapacity || host[HostCommandCountOffset] > CommandFifoCapacity || host[HostStatusHeadOffset] >= StatusCapacity || host[HostStatusCountOffset] > StatusCapacity
                 || (host[HostControlOffset] & ~Control2Mask) != 0 || (Profile == Lc8951Profile.Lc8951 && host[HostControlOffset] != 0)
                 || (BinaryPrimitives.ReadUInt16LittleEndian(host[HostFlagsOffset..]) & ~HostFlagsMask) != 0) return false;
+            int flags = BinaryPrimitives.ReadUInt16LittleEndian(host[HostFlagsOffset..]);
+            bool accepted = (flags & HostAcceptedFlag) != 0;
+            if (accepted && ((flags & HostReadFlag) != 0
+                || ((flags & HostSelectedFlag) != 0) != ((flags & HostReadDataFlag) != 0))) return false;
+            if (!accepted && (flags & HostLastFlag) != 0) return false;
+            if (Profile == Lc8951Profile.Lc8951 && (flags & HostStopFlag) != 0) return false;
         }
         if ((data[ContextFeaturesOffset] & ContextSerialFeature) != 0)
         {
@@ -28,6 +34,9 @@ public sealed partial class Lc8951
             int flags = BinaryPrimitives.ReadUInt16LittleEndian(serial);
             if ((flags & ~SerialFlagsMask) != 0 || (flags & SerialReservedFormat) == SerialReservedFormat || serial[SerialBitsOffset] > SerialWordBits || serial[SerialSyncOffset] > SectorSyncSize - 1
                 || BinaryPrimitives.ReadUInt16LittleEndian(serial[SerialPositionOffset..]) >= RawSectorSize) return false;
+            int position = BinaryPrimitives.ReadUInt16LittleEndian(serial[SerialPositionOffset..]);
+            if (position != 0 && (position < SectorSyncSize || serial[SerialSyncOffset] != 0)) return false;
+            if (BinaryPrimitives.ReadUInt16LittleEndian(serial[SerialClocksOffset..]) < serial[SerialBitsOffset]) return false;
         }
         return true;
     }

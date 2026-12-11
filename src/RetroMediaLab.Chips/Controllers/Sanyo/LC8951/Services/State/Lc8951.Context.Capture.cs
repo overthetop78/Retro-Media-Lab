@@ -13,6 +13,8 @@ public sealed partial class Lc8951
             throw new ChipException(ChipError.BufferTooSmall, ComponentName, nameof(state), ContextSize);
         if (_serialState is { Decoding: true })
             throw new ChipException(ChipError.OperationInProgress, ComponentName, Lc8951Diagnostics.DecoderCallback);
+        if (_hostState is { ReadAccepted: true, ReadHigh: true })
+            throw new ChipException(ChipError.OperationInProgress, ComponentName, Lc8951Diagnostics.HostCallback);
         int offset = 0;
         state[offset++] = cdc.ifstat;
         state[offset++] = cdc.ifctrl;

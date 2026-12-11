@@ -95,7 +95,7 @@ public sealed partial class Lc8951
 
                 case RegisterStatus1:
                 {
-                    data = cdc.stat[1];
+                    data = cdc.stat[StatusHeaderErrorIndex];
                     break;
                 }
 
