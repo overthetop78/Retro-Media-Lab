@@ -8,40 +8,55 @@ namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
 
 public sealed unsafe partial class HollyMapleDma
 {
-    private readonly uint[] InputBuffer = new uint[1024 / sizeof(uint)];
+    private readonly uint[] InputBuffer = new uint[InputFrameBytes / sizeof(uint)];
 
     private void DoDma()
     {
         _holly.Host.Verify((_holly.SB_MDEN & 1) != 0);
         _holly.Host.Verify((_holly.SB_MDST & 1) != 0);
 
+#if HOLLY_DMA_TRACE
         Debug.WriteLine($"{HollyDiagnostics.MapleDoMapleDmaSBMDSTAR}{_holly.SB_MDSTAR:x}");
-        uint address = _holly.SB_MDSTAR;
-#if STRICT_MODE
-        if (!CheckMdapro(address))
-        {
-            _holly.Interrupts.RaiseInterrupt(MapleInvalidAddress);
-            _holly.SB_MDST = 0;
-            return;
-        }
 #endif
+        uint address = _holly.SB_MDSTAR;
+
 
         _holly.Maple.PrepareTransfer();
 
         bool swapMsb = _holly.SB_MMSEL == 0;
-        uint transferOut = 0;
-        uint transferIn = 0;
+        ulong transferOut = 0;
+        ulong transferIn = 0;
+        uint firstAddress = address;
+        uint ramSize = _holly.Host.RamSize;
         bool last = false;
         uint* output = stackalloc uint[DmaOutputWordCount];
         while (!last)
         {
+            if ((address >> 26) != 3 || address > HollyBusConstants.DmaRamAreaEndUnsigned - sizeof(uint)
+                || address - firstAddress > ramSize || ramSize - (address - firstAddress) < sizeof(uint))
+            {
+                AbortDma();
+                return;
+            }
             uint header1 = _holly.Host.Read32WithoutMmu(address);
-            uint header2 = _holly.Host.Read32WithoutMmu(address + 4) & HollyBusConstants.PhysicalBurstAddressMask;
+            uint header2 = 0;
 
             last = (header1 >> 31) == 1;
             uint payloadLength = (header1 & HollyBusConstants.ByteMask) + 1;
             var operation = (MaplePattern)((header1 >> 8) & 7);
             uint bus = (header1 >> 16) & 3;
+            if (operation == MaplePattern.Start)
+            {
+                uint descriptorSize = (DescriptorHeaderWords + payloadLength) * sizeof(uint);
+                if (descriptorSize > HollyBusConstants.DmaRamAreaEndUnsigned - address
+                    || descriptorSize > ramSize - (address - firstAddress))
+                {
+                    AbortDma();
+                    return;
+                }
+                header2 = _holly.Host.Read32WithoutMmu(address + sizeof(uint))
+                    & HollyBusConstants.PhysicalBurstAddressMask;
+            }
 
             switch (operation)
             {
@@ -154,11 +169,20 @@ public sealed unsafe partial class HollyMapleDma
 
         if (!SdckbOccupied)
         {
-            uint cycles = _holly.CyclesForTransfer(transferIn, 2_000_000 / 8);
-            cycles += _holly.CyclesForTransfer(transferOut, 740_000 / 8);
-            cycles = Math.Min(cycles, (uint)_holly.Host.Frequency);
-            _holly.Host.Request(_schedulerId, (int)cycles);
+            ulong frequency = _holly.Host.Frequency;
+            ulong cycles = frequency * Math.Min(transferIn, InputBytesPerSecond) / InputBytesPerSecond
+                + frequency * Math.Min(transferOut, OutputBytesPerSecond) / OutputBytesPerSecond;
+            _holly.Host.Request(_schedulerId, checked((int)Math.Min(cycles, frequency)));
         }
+    }
+
+    private void AbortDma(HollyInterruptId error = MapleInvalidAddress)
+    {
+        if (_schedulerId >= 0) _holly.Host.Request(_schedulerId, -1);
+        _holly.SB_MDST = 0;
+        SdckbOccupied = false;
+        ClearDmaReplies();
+        _holly.Interrupts.RaiseInterrupt(error);
     }
 
 }

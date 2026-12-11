@@ -29,12 +29,6 @@ internal sealed partial class HollyRegisters
         }
     }
 
-    private void WriteSuspend(uint registerAddress, uint data)
-    {
-        ref uint register = ref _holly.Register32(registerAddress);
-        register = (register & HollyBusConstants.ClearStartBitMask) | (data & 1);
-    }
-
     internal override void Initialize()
     {
         base.Initialize();
@@ -94,22 +88,22 @@ internal sealed partial class HollyRegisters
         SetReadWrite(SB_ADDIR_addr, sizeof(uint), 1);
         SetReadWrite(SB_ADTSEL_addr, sizeof(uint), 7);
         SetReadWrite(SB_ADEN_addr, sizeof(uint), 1);
-        SetWriteHandler<uint>(SB_ADSUSP_addr, (_, data) => WriteSuspend(SB_ADSUSP_addr, data));
+        SetHandlers<uint>(SB_ADSUSP_addr, _holly.G2.ReadSuspend, _holly.G2.WriteSuspend);
         SetReadWrite(SB_E1LEN_addr, sizeof(uint), HollyBusConstants.G2BurstAddressMask);
         SetReadWrite(SB_E1DIR_addr, sizeof(uint), 1);
         SetReadWrite(SB_E1TSEL_addr, sizeof(uint), 7);
         SetReadWrite(SB_E1EN_addr, sizeof(uint), 1);
-        SetWriteHandler<uint>(SB_E1SUSP_addr, (_, data) => WriteSuspend(SB_E1SUSP_addr, data));
+        SetHandlers<uint>(SB_E1SUSP_addr, _holly.G2.ReadSuspend, _holly.G2.WriteSuspend);
         SetReadWrite(SB_E2LEN_addr, sizeof(uint), HollyBusConstants.G2BurstAddressMask);
         SetReadWrite(SB_E2DIR_addr, sizeof(uint), 1);
         SetReadWrite(SB_E2TSEL_addr, sizeof(uint), 7);
         SetReadWrite(SB_E2EN_addr, sizeof(uint), 1);
-        SetWriteHandler<uint>(SB_E2SUSP_addr, (_, data) => WriteSuspend(SB_E2SUSP_addr, data));
+        SetHandlers<uint>(SB_E2SUSP_addr, _holly.G2.ReadSuspend, _holly.G2.WriteSuspend);
         SetReadWrite(SB_DDLEN_addr, sizeof(uint), HollyBusConstants.G2BurstAddressMask);
         SetReadWrite(SB_DDDIR_addr, sizeof(uint), 1);
         SetReadWrite(SB_DDTSEL_addr, sizeof(uint), 7);
         SetReadWrite(SB_DDEN_addr, sizeof(uint), 1);
-        SetWriteHandler<uint>(SB_DDSUSP_addr, (_, data) => WriteSuspend(SB_DDSUSP_addr, data));
+        SetHandlers<uint>(SB_DDSUSP_addr, _holly.G2.ReadSuspend, _holly.G2.WriteSuspend);
         SetReadOnly<uint>(SB_G2ID_addr);
         SetReadWrite(SB_G2DSTO_addr, sizeof(uint));
         SetReadWrite(SB_G2TRTO_addr, sizeof(uint));

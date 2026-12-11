@@ -22,9 +22,7 @@ public sealed unsafe partial class HollyInterruptController
             _holly.SB_ISTNRM1 &= ~data;
         else
             _holly.SB_ISTNRM &= ~data;
-        Rl2Pending();
-        Rl4Pending();
-        Rl6Pending();
+        UpdatePending();
     }
 
     private void WriteSbIstext(uint address, uint data)
@@ -34,9 +32,7 @@ public sealed unsafe partial class HollyInterruptController
     private void WriteSbIsterr(uint address, uint data)
     {
         _holly.SB_ISTERR &= ~data;
-        Rl2Pending();
-        Rl4Pending();
-        Rl6Pending();
+        UpdatePending();
     }
 
 }

@@ -26,6 +26,7 @@ public sealed partial class Holly
             }
             SB_ADST = reader.ReadUInt32();
         }
+        Interrupts.InvalidatePending();
         Host.SynchronizeExternalInterrupts();
     }
 }

@@ -36,6 +36,9 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
     internal Action<bool>? SoundInterrupt { get; private set; }
     internal ChipSchedulerCallback? Channel2Service { get; private set; }
     internal bool FailInitialization { get; set; }
+    internal int ReadCount { get; private set; }
+    internal uint LastRead { get; private set; }
+    internal Action<HollyInterruptLevel, bool>? PendingChanged { get; set; }
     public IHollyCpuDma Dma => this;
     public uint[] Registers { get; } = new uint[32];
     public int Channel2ScheduleId => 32;
@@ -47,7 +50,12 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
     public uint RamSize => MemorySize;
     public uint RamMask => MemorySize - 1;
     public byte* GetMemoryPointer(uint address, uint size) => Ram + (address & RamMask);
-    public uint Read32WithoutMmu(uint address) => BinaryPrimitives.ReadUInt32LittleEndian(_memory.AsSpan((int)(address & RamMask)));
+    public uint Read32WithoutMmu(uint address)
+    {
+        ReadCount++;
+        LastRead = address;
+        return BinaryPrimitives.ReadUInt32LittleEndian(_memory.AsSpan((int)(address & RamMask)));
+    }
     public void CopyBlockWithoutMmu(uint destination, uint source, uint size) =>
         new ReadOnlySpan<byte>(GetMemoryPointer(source, size), (int)size).CopyTo(new Span<byte>(GetMemoryPointer(destination, size), (int)size));
     public void WriteBlockWithoutMmu(uint address, uint* source, uint size) =>
@@ -55,7 +63,11 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
     public int Register(int tag, ChipSchedulerCallback callback) { int id = _nextEvent++; Events.Add(id, callback); return id; }
     public void Request(int id, int cycles) => Requests[id] = cycles;
     public void Unregister(int id) { Events.Remove(id); Requests.Remove(id); }
-    public void SetPending(HollyInterruptLevel level, bool pending) => Interrupts[level] = pending;
+    public void SetPending(HollyInterruptLevel level, bool pending)
+    {
+        Interrupts[level] = pending;
+        PendingChanged?.Invoke(level, pending);
+    }
     public void RequestReset() { }
     public void Verify(bool condition) => Assert.True(condition);
     public void Fail(string message) => throw new InvalidOperationException(message);
@@ -70,11 +82,13 @@ internal sealed unsafe class HollyTestHost : IHollyHost, IHollyCpuDma
 
 internal sealed unsafe class HollyTestGraphics : IHollyPvrDevice
 {
+    internal List<byte> SortData { get; } = [];
     internal uint[]? Modes { get; private set; }
     public void BindTextureAccessModes(uint[] registers, int firstRegister) => Modes = registers;
     public void UnbindTextureAccessModes(uint[] registers) { if (ReferenceEquals(Modes, registers)) Modes = null; }
     public void WriteTa(uint address, MemoryBurst32* data, uint count) { }
-    public void SubmitSort(MemoryBurst32* data, uint count) { }
+    public void SubmitSort(MemoryBurst32* data, uint count) =>
+        SortData.AddRange(new ReadOnlySpan<byte>(data, checked((int)count * sizeof(MemoryBurst32))).ToArray());
     public void WriteTexture32(uint address, uint value) { }
 }
 

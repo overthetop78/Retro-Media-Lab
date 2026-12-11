@@ -22,7 +22,7 @@ public sealed unsafe partial class HollyG2Dma
 
         uint src = sourceReg;
         uint dst = destinationReg;
-        uint len = lengthReg & HollyBusConstants.DmaLengthMask;
+        uint len = TransferLength(lengthReg);
 
         if (!CheckStar(src))
         {
@@ -42,7 +42,7 @@ public sealed unsafe partial class HollyG2Dma
             return;
         }
 
-        if (!CheckStarOverrun(src) || !CheckStarOverrun(src + len - 1))
+        if (!CheckStarRange(src, len))
         {
             Trace.TraceInformation($"{logTag}{HollyDiagnostics.OverrunAddress}{src:x8}{HollyDiagnostics.LengthLabel}{len:x}");
             startReg = 0;
@@ -54,18 +54,24 @@ public sealed unsafe partial class HollyG2Dma
         if (directionReg == 1)
             (src, dst) = (dst, src);
 
+#if HOLLY_DMA_TRACE
         Debug.WriteLine($"{logTag}{HollyDiagnostics.DMAWriteTo}{dst:X}{HollyDiagnostics.SourceLabel}{src:X}{HollyDiagnostics.Space}{len}{HollyDiagnostics.Bytes}");
+#endif
+        startReg = 1;
+        if (!PrepareBlock(start, sourceReg, destinationReg, lengthReg)) return;
         _holly.Host.CopyBlockWithoutMmu(dst, src, len);
+        if (startReg == 0) return;
 
         if ((lengthReg & HollyBusConstants.DmaLengthControlBit) != 0)
             enableReg = 0;
         else
             enableReg = 1;
 
-        sourceReg += len;
-        destinationReg += len;
+        uint debug = DebugAddress(start);
+        _holly.Register32(debug) = (destinationReg + len) & HollyBusConstants.PhysicalBurstAddressMask;
+        _holly.Register32(debug + RootCounterOffset) = (sourceReg + len) & HollyBusConstants.PhysicalBurstAddressMask;
+        _holly.Register32(debug + LengthCounterOffset) = lengthReg & TransferLengthMask;
         startReg = 0;
-        lengthReg = 0;
         _holly.Interrupts.RaiseInterrupt(interrupt);
     }
 
@@ -77,7 +83,7 @@ public sealed unsafe partial class HollyG2Dma
             {
                 uint src = _holly.SB_ADSTAR;
                 uint dst = _holly.SB_ADSTAG;
-                uint len = _holly.SB_ADLEN & HollyBusConstants.DmaLengthMask;
+                uint len = TransferLength(_holly.SB_ADLEN);
 
                 if (!CheckStar(src))
                 {
@@ -97,7 +103,7 @@ public sealed unsafe partial class HollyG2Dma
                     return;
                 }
 
-                if (!CheckStarOverrun(src) || !CheckStarOverrun(src + len - 1))
+                if (!CheckStarRange(src, len))
                 {
                     Trace.TraceInformation($"{HollyDiagnostics.AICADMAOverrunAddress}{src:x8}{HollyDiagnostics.LengthLabel}{len:x}");
                     _holly.SB_ADST = 0;
@@ -109,19 +115,28 @@ public sealed unsafe partial class HollyG2Dma
                 if (_holly.SB_ADDIR == 1)
                 {
                     (src, dst) = (dst, src);
+#if HOLLY_DMA_TRACE
                     Debug.WriteLine($"{HollyDiagnostics.AICADMASBADDIR1DMAReadTo0x}{dst:X}{HollyDiagnostics.From0x}{src:X}{HollyDiagnostics.Space}{_holly.SB_ADLEN:x}{HollyDiagnostics.Bytes}");
+#endif
                 }
                 else
                 {
+#if HOLLY_DMA_TRACE
                     Debug.WriteLine($"{HollyDiagnostics.AICADMASBADDIR0DMAWriteTo0x}{dst:X}{HollyDiagnostics.From0x}{src:X}{HollyDiagnostics.Space}{_holly.SB_ADLEN:x}{HollyDiagnostics.Bytes}");
+#endif
                 }
 
-                _holly.Host.CopyBlockWithoutMmu(dst, src, len);
+                int cycles = checked((int)((ulong)len * (_holly.Host.Frequency / 2 / G2BusClock)));
                 _holly.SB_ADST = 1;
+                if (!PrepareBlock(SB_ADST_addr, _holly.SB_ADSTAR, _holly.SB_ADSTAG, _holly.SB_ADLEN)) return;
+                _holly.Host.CopyBlockWithoutMmu(dst, src, len);
+                if ((_holly.SB_ADST & 1) == 0 || _holly.SB_ADEN == 0) return;
+                _holly.SB_ADSTARD = (_holly.SB_ADSTAR + len) & HollyBusConstants.PhysicalBurstAddressMask;
+                _holly.SB_ADSTAGD = (_holly.SB_ADSTAG + len) & HollyBusConstants.PhysicalBurstAddressMask;
+                _holly.SB_ADLEND = 0;
                 _holly.SB_ADSUSP &= ~HollyBusConstants.SuspendStatusBitUnsigned;
 
-                int cycles = unchecked((int)(len * (_holly.Host.Frequency / 2 / G2BusClock)));
-                if (cycles <= 512)
+                if (cycles <= ImmediateTransferCycles)
                     DmaEndScheduled(0, 0, 0, 0);
                 else
                     _holly.Host.Request(_schedulerId, cycles);
@@ -129,18 +144,6 @@ public sealed unsafe partial class HollyG2Dma
         }
     }
 
-    private uint ReadSbAdst(uint address)
-    {
-        if ((_holly.SB_ISTNRM & (1u << (byte)SpuDma)) != 0 && (_holly.SB_ADST & 2) == 0)
-        {
-            _holly.SB_ADST |= 2;
-            return 1;
-        }
-        else
-        {
-            _holly.SB_ADST &= ~2u;
-            return _holly.SB_ADST;
-        }
-    }
+    private uint ReadSbAdst(uint address) => _holly.SB_ADST & 1;
 
 }

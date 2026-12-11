@@ -68,6 +68,7 @@ internal static class HollyDiagnostics
 public sealed partial class HollyG1Port
 {
     private const string InvalidLength = "\n!\tGDROM: SB_GDLEN has invalid size !\n";
+    private const string InvalidResponseLength = "GDROM: DMA source returned {0} bytes for a request of {1}";
     private const string InvalidOperation = "GDROM: DMAOR has invalid settings ({0:X})";
     private const string EmptyTransfer = "GDROM: Len: {0:X}, Abnormal Termination !";
     private const string ReverseTransfer = "GDROM: SB_GDDIR {0:X} (TO AICA WAVE MEM?)";

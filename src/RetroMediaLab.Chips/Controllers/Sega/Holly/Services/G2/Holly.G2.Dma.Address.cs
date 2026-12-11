@@ -8,33 +8,32 @@ public sealed unsafe partial class HollyG2Dma
 {
     private bool CheckStag(uint address)
     {
-#if SH4_STRICT_MODE
         uint area = (address >> 26) & 7;
         return area == 0 || area == 5;
-#else
-        return true;
-#endif
     }
 
     private bool CheckStar(uint address)
     {
-#if SH4_STRICT_MODE
         uint area = (address >> 26) & 7;
         return area == 3 || area == 1;
-#else
-        return true;
-#endif
     }
 
     private bool CheckStarOverrun(uint address)
     {
-#if SH4_STRICT_MODE
+        if (((address >> 26) & 7) == 1)
+            return true;
         uint bottom = (((_holly.SB_G2APRO >> 8) & HollyBusConstants.ProtectionAreaMask) << 20) | HollyBusConstants.DmaRamProtectionBase;
         uint top = ((_holly.SB_G2APRO & HollyBusConstants.ProtectionAreaMask) << 20) | HollyBusConstants.DmaRamProtectionLastBurst;
-        return address >= bottom && address <= top;
-#else
-        return true;
-#endif
+        return address >= bottom && (address & HollyBusConstants.PhysicalBurstAddressMask) <= top;
+    }
+
+    private bool CheckStarRange(uint address, uint length)
+    {
+        if (!CheckStarOverrun(address)) return false;
+        ulong end = (ulong)address + length - 1;
+        return end <= uint.MaxValue && CheckStar((uint)end)
+            && (address >> 26) == ((uint)end >> 26)
+            && CheckStarOverrun((uint)end);
     }
 
     private void WriteSbStag(uint address, uint data, uint stag, HollyInterruptId invalidAddressInterrupt, string logTag)

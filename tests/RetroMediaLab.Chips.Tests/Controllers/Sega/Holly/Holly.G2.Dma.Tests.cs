@@ -1,0 +1,133 @@
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using HollyChip = RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
+
+namespace RetroMediaLab.Chips.Tests.Controllers.Sega.Holly;
+
+public sealed unsafe class HollyG2DmaTests
+{
+    private const uint Source = 0x0c001000;
+    private const uint Destination = 0x00800000;
+    private const uint ProtectionUnlocked = 0x4659007f;
+    private const uint Length = 256;
+    private const uint Completion = 1u << (int)HollyInterruptId.SpuDma;
+    private const uint Overrun = 1u << ((int)HollyInterruptId.AicaOverrun & 0xff);
+
+    [Theory]
+    [InlineData(0u, 1u)]
+    [InlineData(0x80000000u, 0u)]
+    public void TransferPreservesProgrammingAndPublishesDebugCounters(uint control, uint enabledAfter)
+    {
+        using var machine = Create(Length | control);
+        byte[] expected = Enumerable.Range(0, (int)Length).Select(x => (byte)x).ToArray();
+        expected.CopyTo(new Span<byte>(machine.Host.GetMemoryPointer(Source, Length), (int)Length));
+        machine.Chip.Write(HollyChip.SB_ADST_addr, 1);
+        Assert.Equal(expected, new ReadOnlySpan<byte>(machine.Host.GetMemoryPointer(Destination, Length), (int)Length).ToArray());
+        Assert.Equal(1u, machine.Chip.Read(HollyChip.SB_ADST_addr));
+        Assert.Equal(0u, machine.Chip.SB_ISTNRM & Completion);
+        int cycles = machine.Host.Requests[machine.Chip.G2EventId];
+        Assert.Equal(1024, cycles);
+        machine.Host.Events[machine.Chip.G2EventId](0, cycles, 0, 0);
+        Assert.Equal(0u, machine.Chip.Read(HollyChip.SB_ADST_addr));
+        Assert.Equal(Source, machine.Chip.SB_ADSTAR);
+        Assert.Equal(Destination, machine.Chip.SB_ADSTAG);
+        Assert.Equal(Length | control, machine.Chip.SB_ADLEN);
+        Assert.Equal(Source + Length, machine.Chip.SB_ADSTARD);
+        Assert.Equal(Destination + Length, machine.Chip.SB_ADSTAGD);
+        Assert.Equal(Length, machine.Chip.SB_ADLEND);
+        Assert.Equal(enabledAfter, machine.Chip.SB_ADEN);
+        Assert.Equal(Completion, machine.Chip.SB_ISTNRM & Completion);
+    }
+
+    [Fact]
+    public void ResetCancelsCompletionAndLateCallbackCannotRaiseInterrupt()
+    {
+        using var machine = Create(Length);
+        machine.Chip.Write(HollyChip.SB_ADST_addr, 1);
+        int id = machine.Chip.G2EventId;
+        var callback = machine.Host.Events[id];
+        machine.Chip.Reset(false);
+        Assert.Equal(-1, machine.Host.Requests[id]);
+        Assert.Equal(0, callback(0, 1024, 0, 0));
+        Assert.Equal(0u, machine.Chip.SB_ISTNRM & Completion);
+        Assert.Equal(0u, machine.Chip.SB_ADST);
+        Assert.Equal(Source, machine.Chip.SB_ADSTAR);
+        Assert.Equal(Length, machine.Chip.SB_ADLEN);
+    }
+
+    [Fact]
+    public void DisablingAnActiveTransferCancelsItsEvent()
+    {
+        using var machine = Create(Length);
+        machine.Chip.Write(HollyChip.SB_ADST_addr, 1);
+        machine.Chip.Write(HollyChip.SB_ADEN_addr, 0);
+        Assert.Equal(-1, machine.Host.Requests[machine.Chip.G2EventId]);
+        machine.Host.Events[machine.Chip.G2EventId](0, 1024, 0, 0);
+        Assert.Equal(0u, machine.Chip.SB_ISTNRM & Completion);
+        Assert.Equal(0u, machine.Chip.SB_ADST);
+    }
+
+    [Fact]
+    public void ProtectedMemoryIsRejectedBeforeCopy()
+    {
+        using var machine = Create(Length);
+        machine.Chip.Write(HollyChip.SB_G2APRO_addr, 0x46597f00);
+        machine.Chip.Write(HollyChip.SB_ADST_addr, 1);
+        Assert.Equal(Overrun, machine.Chip.SB_ISTERR & Overrun);
+        Assert.Equal(0u, machine.Chip.SB_ADST);
+        Assert.Equal(0u, machine.Chip.SB_ADEN);
+        Assert.Equal(0u, machine.Chip.SB_ISTNRM & Completion);
+    }
+
+    [Theory]
+    [InlineData(64u)]
+    [InlineData(0u)]
+    public void CrossingTheRootAreaIsRejectedIncludingZeroLength32Mebibytes(uint length)
+    {
+        using var machine = Create(length);
+        machine.Chip.Write(HollyChip.SB_ADSTAR_addr, 0x0fffffe0);
+        machine.Chip.Write(HollyChip.SB_ADST_addr, 1);
+        Assert.Equal(Overrun, machine.Chip.SB_ISTERR & Overrun);
+        Assert.Equal(0u, machine.Chip.SB_ADST);
+        Assert.Equal(0u, machine.Chip.SB_ISTNRM & Completion);
+    }
+
+    [Fact]
+    public void SuspensionHoldsANotYetStartedBlockAndResumesItOnce()
+    {
+        using var machine = Create(Length);
+        new Span<byte>(machine.Host.GetMemoryPointer(Source, Length), (int)Length).Fill(0xab);
+        machine.Chip.Write(HollyChip.SB_ADTSEL_addr, 4);
+        machine.Chip.Write(HollyChip.SB_ADSUSP_addr, 1);
+        machine.Chip.Write(HollyChip.SB_ADST_addr, 1);
+        Assert.Equal(0x10u, machine.Chip.Read(HollyChip.SB_ADSUSP_addr));
+        Assert.Equal(0u, machine.Host.Read32WithoutMmu(Destination));
+        Assert.Equal(-1, machine.Host.Requests[machine.Chip.G2EventId]);
+        machine.Chip.Write(HollyChip.SB_ADSUSP_addr, 0);
+        Assert.Equal(0xababababu, machine.Host.Read32WithoutMmu(Destination));
+        Assert.Equal(1024, machine.Host.Requests[machine.Chip.G2EventId]);
+        machine.Host.Events[machine.Chip.G2EventId](0, 1024, 0, 0);
+        machine.Chip.Write(HollyChip.SB_ADSUSP_addr, 0);
+        Assert.Equal(Completion, machine.Chip.SB_ISTNRM & Completion);
+        Assert.Equal(Source, machine.Chip.SB_ADSTAR);
+        Assert.Equal(0u, machine.Chip.SB_ADST);
+    }
+
+    private static HollyTestContext Create(uint length)
+    {
+        var machine = new HollyTestContext();
+        bool ready = false;
+        try
+        {
+            machine.Chip.Initialize();
+            machine.Chip.Reset(true);
+            machine.Chip.Write(HollyChip.SB_G2APRO_addr, ProtectionUnlocked);
+            machine.Chip.Write(HollyChip.SB_ADSTAR_addr, Source);
+            machine.Chip.Write(HollyChip.SB_ADSTAG_addr, Destination);
+            machine.Chip.Write(HollyChip.SB_ADLEN_addr, length);
+            machine.Chip.Write(HollyChip.SB_ADEN_addr, 1);
+            ready = true;
+            return machine;
+        }
+        finally { if (!ready) machine.Dispose(); }
+    }
+}

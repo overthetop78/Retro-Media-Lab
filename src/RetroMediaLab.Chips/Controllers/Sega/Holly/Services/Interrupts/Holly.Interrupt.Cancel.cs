@@ -20,9 +20,7 @@ public sealed unsafe partial class HollyInterruptController
                 _holly.SB_ISTERR &= mask;
                 break;
         }
-        Rl2Pending();
-        Rl4Pending();
-        Rl6Pending();
+        UpdatePending();
     }
 
 }

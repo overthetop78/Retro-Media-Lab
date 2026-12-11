@@ -21,8 +21,7 @@ public sealed unsafe partial class HollyMapleDma
     internal void Deserialize(BinaryReader reader, int version)
     {
         DdtPendingReset = reader.ReadBoolean();
-        if (version >= HollyBusConstants.MapleOccupancyContextVersion)
-            SdckbOccupied = reader.ReadBoolean();
+        SdckbOccupied = version >= HollyBusConstants.MapleOccupancyContextVersion && reader.ReadBoolean();
         ClearDmaReplies();
         if (version >= HollyBusConstants.MapleRepliesContextVersion)
         {

@@ -9,6 +9,7 @@ public sealed unsafe partial class HollyG1Port
     private const uint LegacyBufferBytesPerSecond = 25_000_000;
     private const uint DmaAlignmentMask = 0x1f;
     private const uint DmaCounterMask = 0x01ffffe0;
+    private const int DmaBurstBytes = 32;
     private const uint DmaOperationAddress = 0xffa00040;
     private const uint DmaOperationMask = 0xffff8201;
     private const uint DmaOperationValue = 0x8201;

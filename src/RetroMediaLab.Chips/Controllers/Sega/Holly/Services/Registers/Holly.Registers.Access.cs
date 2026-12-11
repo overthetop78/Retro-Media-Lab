@@ -11,9 +11,9 @@ public sealed partial class Holly
     public int MapleEventId => MapleDma.SchedulerId;
     public int G2EventId => G2.SchedulerId;
 
-    internal IHollyHost Host { get; private set; } = null!;
-    internal IMapleBus Maple { get; private set; } = null!;
-    internal IHollyPvrDevice Graphics { get; private set; } = null!;
+    internal IHollyHost Host { get; }
+    internal IMapleBus Maple { get; }
+    internal IHollyPvrDevice Graphics { get; }
 
     internal uint CyclesForTransfer(uint size, uint unitsPerSecond) =>
         (uint)((ulong)Host.Frequency * size / unitsPerSecond);

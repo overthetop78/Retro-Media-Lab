@@ -34,16 +34,21 @@ public sealed unsafe partial class HollyMapleDma
     {
         _holly.SB_MDEN = data & 1;
         if ((data & 1) == 0 && _holly.SB_MDST != 0)
+        {
             Trace.TraceInformation(HollyDiagnostics.MapleDMAAbort);
+            if (_schedulerId >= 0) _holly.Host.Request(_schedulerId, -1);
+            _holly.SB_MDST = 0;
+            SdckbOccupied = false;
+            ClearDmaReplies();
+        }
     }
 
-#if STRICT_MODE
     private bool CheckMdapro(uint address)
     {
         uint area = (address >> 26) & 7;
         uint bottom = (((_holly.SB_MDAPRO >> 8) & HollyBusConstants.ProtectionAreaMask) << 20) | HollyBusConstants.DmaRamProtectionBase;
         uint top = ((_holly.SB_MDAPRO & HollyBusConstants.ProtectionAreaMask) << 20) | HollyBusConstants.DmaRamProtectionLastBurst;
-        if (area != 3 || address < bottom || address > top)
+        if (area != 3 || address < bottom || (address & HollyBusConstants.PhysicalBurstAddressMask) > top)
         {
             Trace.TraceInformation($"{HollyDiagnostics.MAPLEERRORInvalidAddress}{address:x8}{HollyDiagnostics.SBMDAPRO}{(_holly.SB_MDAPRO >> 8) & HollyBusConstants.ProtectionAreaMask:x}{HollyDiagnostics.Space}{_holly.SB_MDAPRO & HollyBusConstants.ProtectionAreaMask:x}");
             return false;
@@ -54,10 +59,9 @@ public sealed unsafe partial class HollyMapleDma
     private void WriteMdstar(uint address, uint data)
     {
         _holly.SB_MDSTAR = data & HollyBusConstants.PhysicalBurstAddressMask;
-        if (!CheckMdapro(_holly.SB_MDSTAR))
+        if ((_holly.SB_MDSTAR >> 26) != 3)
             _holly.Interrupts.RaiseInterrupt(MapleInvalidAddress);
     }
-#endif
 
     private void WriteMdapro(uint address, uint data)
     {
@@ -71,16 +75,16 @@ public sealed unsafe partial class HollyMapleDma
         _holly.Registers.SetWriteHandler<uint>(SB_MDEN_addr, WriteMden);
         _holly.Registers.SetWriteHandler<uint>(SB_MSHTCL_addr, WriteMshtcl);
         _holly.Registers.SetWriteOnly<uint>(SB_MDAPRO_addr, WriteMdapro);
-#if STRICT_MODE
         _holly.Registers.SetWriteHandler<uint>(SB_MDSTAR_addr, WriteMdstar);
-#endif
 
         _schedulerId = _holly.Host.Register(0, Schedule);
     }
 
     internal void Reset(bool hard)
     {
+        if (_schedulerId >= 0) _holly.Host.Request(_schedulerId, -1);
         DdtPendingReset = false;
+        SdckbOccupied = false;
         _holly.SB_MDTSEL = 0;
         _holly.SB_MDEN = 0;
         _holly.SB_MDST = 0;

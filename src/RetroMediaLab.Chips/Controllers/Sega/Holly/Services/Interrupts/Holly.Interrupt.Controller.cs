@@ -18,6 +18,7 @@ public sealed unsafe partial class HollyInterruptController
 
     internal void Reset(bool hard)
     {
+        InvalidatePending();
         if (hard)
         {
             _holly.Registers.SetWriteHandler<uint>(SB_ISTEXT_addr, WriteSbIstext);

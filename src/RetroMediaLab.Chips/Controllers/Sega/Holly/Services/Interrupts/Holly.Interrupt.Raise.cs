@@ -20,9 +20,9 @@ public sealed unsafe partial class HollyInterruptController
                 _holly.SB_ISTERR |= mask;
                 break;
         }
-        Rl2Pending();
-        Rl4Pending();
-        Rl6Pending();
+        UpdatePending();
+        if ((_holly.SB_PDEN & _holly.SB_PDTSEL & 1) != 0)
+            _holly.PvrDma.InterruptRaised(type, mask);
     }
 
     internal void RaiseInterruptBothClx(HollyInterruptId interrupt)
@@ -42,9 +42,9 @@ public sealed unsafe partial class HollyInterruptController
                 _holly.SB_ISTERR |= mask;
                 break;
         }
-        Rl2Pending();
-        Rl4Pending();
-        Rl6Pending();
+        UpdatePending();
+        if ((_holly.SB_PDEN & _holly.SB_PDTSEL & 1) != 0)
+            _holly.PvrDma.InterruptRaised(type, mask);
     }
 
 }

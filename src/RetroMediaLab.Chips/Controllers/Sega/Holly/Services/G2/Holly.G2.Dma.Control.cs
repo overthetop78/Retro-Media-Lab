@@ -16,6 +16,15 @@ public sealed unsafe partial class HollyG2Dma
     internal void Init()
     {
         _holly.Registers.SetHandlers(SB_ADST_addr, ReadSbAdst, WriteSbAdst);
+        _holly.Registers.SetWriteHandler<uint>(SB_ADEN_addr, (_, data) =>
+        {
+            _holly.SB_ADEN = data & 1;
+            if (_holly.SB_ADEN == 0 && (_holly.SB_ADST & 1) != 0)
+            {
+                _holly.SB_ADST = 0;
+                if (_schedulerId >= 0) _holly.Host.Request(_schedulerId, -1);
+            }
+        });
         _holly.Registers.SetWriteHandler<uint>(SB_ADSTAR_addr, (a, d) => WriteSbStar(a, d, SB_ADSTAR_addr, AicaInvalidAddress, AicaTag));
         _holly.Registers.SetWriteHandler<uint>(SB_ADSTAG_addr, (a, d) => WriteSbStag(a, d, SB_ADSTAG_addr, AicaInvalidAddress, AicaTag));
 
@@ -40,9 +49,14 @@ public sealed unsafe partial class HollyG2Dma
 
     internal void Reset(bool hard)
     {
+        if (_schedulerId >= 0)
+            _holly.Host.Request(_schedulerId, -1);
+        _holly.SB_ADST = 0;
+        _holly.SB_E1ST = 0;
+        _holly.SB_E2ST = 0;
+        _holly.SB_DDST = 0;
         if (hard)
         {
-            _holly.SB_ADST = 0;
             _holly.SB_G2APRO = HollyBusConstants.DefaultProtectionRange;
         }
     }

@@ -7,41 +7,39 @@ namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
 
 public sealed unsafe partial class HollyPvrDma
 {
-    private uint CalculateStartLinkAddress()
+    private uint CalculateStartLinkAddress(byte* ram, uint ramSize, uint ramMask)
     {
         bool wide = _holly.SB_SDWLT != 0;
-        uint result = ReadSortRam(unchecked(_holly.SB_SDSTAW + _holly.SB_SDDIV * (wide ? 4u : 2u)), wide);
+        uint result = ReadSortRam(unchecked(_holly.SB_SDSTAW + _holly.SB_SDDIV * (wide ? 4u : 2u)), wide, ram, ramSize, ramMask);
         _holly.SB_SDDIV++;
         return result;
     }
 
-    private uint ReadSortRam(uint address, bool wide)
+    private static uint ReadSortRam(uint address, bool wide, byte* ram, uint ramSize, uint ramMask)
     {
-        IHollyMemory memory = _holly.Host;
-        uint offset = address & memory.RamMask;
+        uint offset = address & ramMask;
         uint size = wide ? 4u : 2u;
-        if (size <= memory.RamSize - offset)
+        if (size <= ramSize - offset)
         {
-            byte* pointer = (byte*)Unsafe.AsPointer(ref _holly.Host.Ram[offset]);
+            byte* pointer = ram + offset;
             return wide ? Unsafe.ReadUnaligned<uint>(pointer) : Unsafe.ReadUnaligned<ushort>(pointer);
         }
         uint value = 0;
         for (int i = 0; i < size; i++)
-            value |= (uint)_holly.Host.Ram[(offset + (uint)i) & memory.RamMask] << (8 * i);
+            value |= (uint)ram[(offset + (uint)i) & ramMask] << (8 * i);
         return value;
     }
 
-    private void SubmitSortBursts(uint offset, uint count)
+    private void SubmitSortBursts(uint offset, uint count, byte* ram, uint ramSize, uint ramMask)
     {
-        IHollyMemory memory = _holly.Host;
         const uint burstSize = 32;
         while (count != 0)
         {
-            uint contiguous = Math.Min(count, (memory.RamSize - offset) / burstSize);
+            uint contiguous = Math.Min(count, (ramSize - offset) / burstSize);
             if (contiguous != 0)
             {
-                _holly.Graphics.SubmitSort((MemoryBurst32*)Unsafe.AsPointer(ref _holly.Host.Ram[offset]), contiguous);
-                offset = (offset + contiguous * burstSize) & memory.RamMask;
+                _holly.Graphics.SubmitSort((MemoryBurst32*)(ram + offset), contiguous);
+                offset = (offset + contiguous * burstSize) & ramMask;
                 count -= contiguous;
             }
             else
@@ -49,9 +47,9 @@ public sealed unsafe partial class HollyPvrDma
                 MemoryBurst32 burst = default;
                 byte* data = (byte*)&burst;
                 for (uint i = 0; i < burstSize; i++)
-                    data[i] = _holly.Host.Ram[(offset + i) & memory.RamMask];
+                    data[i] = ram[(offset + i) & ramMask];
                 _holly.Graphics.SubmitSort(&burst, 1);
-                offset = (offset + burstSize) & memory.RamMask;
+                offset = (offset + burstSize) & ramMask;
                 count--;
             }
         }
@@ -59,9 +57,15 @@ public sealed unsafe partial class HollyPvrDma
 
     private void DoSortDma()
     {
+#if HOLLY_DMA_TRACE
         Debug.WriteLine($"{HollyDiagnostics.SortDMASBSDSTAW}{_holly.SB_SDSTAW:x}{HollyDiagnostics.SBSDDIV}{_holly.SB_SDDIV:x}{HollyDiagnostics.SBSDBAAW}{_holly.SB_SDBAAW:x}");
+#endif
         _holly.SB_SDDIV = 0;
-        uint linkAddress = CalculateStartLinkAddress();
+        IHollyMemory memory = _holly.Host;
+        byte* ram = memory.Ram;
+        uint ramSize = memory.RamSize;
+        uint ramMask = memory.RamMask;
+        uint linkAddress = CalculateStartLinkAddress(ram, ramSize, ramMask);
         // Brent's detector follows the actual traversal without allocating one entry per packet.
         ulong checkpoint = 0;
         ulong distance = 0;
@@ -70,7 +74,6 @@ public sealed unsafe partial class HollyPvrDma
 
         while (_holly.SB_SDST != 0 && linkAddress != 2)
         {
-            uint ramMask = _holly.Host.RamMask;
             uint offset = _holly.SB_SDLAS == 1 ? unchecked(linkAddress * 32) : linkAddress & ~31u;
             uint effectiveAddress = unchecked(_holly.SB_SDBAAW + offset) & ramMask;
             uint tablePosition = unchecked(_holly.SB_SDSTAW + _holly.SB_SDDIV * (_holly.SB_SDWLT == 0 ? 2u : 4u)) & ramMask;
@@ -94,11 +97,11 @@ public sealed unsafe partial class HollyPvrDma
 
             if (linkAddress == 1)
             {
-                linkAddress = CalculateStartLinkAddress();
+                linkAddress = CalculateStartLinkAddress(ram, ramSize, ramMask);
                 continue;
             }
 
-            uint burstCount = ReadSortRam(unchecked(effectiveAddress + HollyBusConstants.SortDataSizeOffset), wide: true);
+            uint burstCount = ReadSortRam(unchecked(effectiveAddress + HollyBusConstants.SortDataSizeOffset), true, ram, ramSize, ramMask);
             // Sega System Architecture, Current HollyDiagnostics.Data Size: 4..255, or 0 for 8192 bytes.
             if (burstCount == 0)
                 burstCount = 256;
@@ -107,8 +110,8 @@ public sealed unsafe partial class HollyPvrDma
                 Debug.WriteLine($"{HollyDiagnostics.SortDMAInvalidDataSizeAt}{effectiveAddress:X8}");
                 return;
             }
-            linkAddress = ReadSortRam(unchecked(effectiveAddress + HollyBusConstants.SortNextLinkOffset), wide: true);
-            SubmitSortBursts(effectiveAddress, burstCount);
+            linkAddress = ReadSortRam(unchecked(effectiveAddress + HollyBusConstants.SortNextLinkOffset), true, ram, ramSize, ramMask);
+            SubmitSortBursts(effectiveAddress, burstCount, ram, ramSize, ramMask);
         }
 
         if (_holly.SB_SDST == 0)
