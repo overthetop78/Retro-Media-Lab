@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Thao tác định vị- node thất bại.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Khối chỉ mục sơ đồ mảng ảnh định vị- node {0}/{1} Không thể đọc được.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Đầu ổ đĩa không có ở trụ đã yêu cầu ({0}Chỉnh lại ổ đĩa trước khi đọc.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: cấu hình không hợp lệ.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: bộ nhớ không hợp lệ.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - Địa chỉ không hợp lệ.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - Bộ đệm tràn ngập.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: trạng thái đã được lưu không hợp lệ.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Bộ đệm quá nhỏ.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: Một cuộc phẫu thuật đang diễn ra.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Định dạng không được hỗ trợ.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — việc xác thực bị lỗi.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Tham số: {1}&#xA;Giá trị: {2}</value></data>
 </root>

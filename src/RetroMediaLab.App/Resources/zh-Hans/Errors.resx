@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>分配节点操作失败 。</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>分配节点位图索引块 {0}/ 数据{1} 无法读取 。</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>驱动器头不位于请求的气瓶上( 以{0})读取前调整驱动.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: 无效配置 。</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: 无效的注册 。</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA ——地址无效.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO ——缓冲溢出.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: 无效的保存状态 。</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: 缓冲器太小了。</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: 行动已经开始。</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: 不支持的格式 。</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC ——核查失败.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;参数 : {1}&#xA;数值 : {2}</value></data>
 </root>

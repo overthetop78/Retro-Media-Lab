@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Aktionsknudeoperationen mislykkedes.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Allokerings- node- bitmap-indeksplokken {0}/{1} kunne ikke læses.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Drevhovedet er ikke ved den ønskede cylinder ({0}). Genkalibrere drevet før læsning.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: ugyldig konfiguration.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: Ugyldigt register.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - Ugyldig adresse.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - bufferoverløb.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: ugyldig gemt tilstand.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: bufferen er for lille.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: en operation allerede er i gang.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: ikke understøttet format.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - Det mislykkedes at verificere det.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Værdi: {2}</value></data>
 </root>

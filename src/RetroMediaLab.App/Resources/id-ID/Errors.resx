@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Operasi allocation- node gagal.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Allocation- node bitmap indeks block {0}/{1} tidak bisa dibaca.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Kepala drive tidak ada di silinder yang diminta ({0}Mengkalibrasi ulang drive sebelum membaca.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: konfigurasi tidak valid.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: register tidak valid.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - alamat tidak valid.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - buffer overflow.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: keadaan tersimpan tidak valid.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: buffer terlalu kecil.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: sebuah operasi sedang berlangsung.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: format tidak didukung.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - verifikasi gagal.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Nilai: {2}</value></data>
 </root>

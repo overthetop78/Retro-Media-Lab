@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>割り当てノードの動作が失敗しました。</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>アロケーションノードのビットマップインデックスブロック {0}/{1} を読み取れませんでした。</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>駆動ヘッドは、要求されたシリンダー()では使用できません。{0})。読書の前にドライブを再較正して下さい。</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: 無効な設定。</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: 無効なレジスタ。</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA — 無効なアドレス。</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO — バッファオーバーフロー。</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: 保存状態が無効です。</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: バッファが小さい。</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: 既に進行中です。</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: サポートされていないフォーマット。</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — 検証が失敗しました。</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;パラメーター: {1}&#xA;価値: {2}</value></data>
 </root>

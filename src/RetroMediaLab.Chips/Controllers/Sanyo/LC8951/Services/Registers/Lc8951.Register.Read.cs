@@ -5,122 +5,120 @@ using System.Buffers.Binary;
 namespace RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
 public sealed partial class Lc8951
 {
-    private byte cdc_reg_r()
+    private byte cdc_reg_r(byte address)
     {
         unchecked
         {
             byte data = default;
-            switch (scd_regs[(int)((4 >> 1))].Low)
+            switch (address)
             {
-                case 1:
+                case RegisterCommand:
+                    data = ReadCommand();
+                    break;
+                case RegisterInterface:
                 {
-                    if ((sub_cycles > cdc.cycles[(int)(1)]))
+                    if ((sub_cycles > cdc.cycles[IrqCycleIndex]))
                     {
-                        cdc.ifstat |= unchecked((byte)(32));
-                        cdc.irq &= unchecked((byte)((~32)));
+                        cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
+                        cdc.irq &= unchecked((byte)((~DecoderInterrupt)));
                     }
 
                     data = cdc.ifstat;
                     break;
                 }
 
-                case 2:
+                case RegisterByteCountLow:
                 {
                     data = cdc.dbc.Low;
                     break;
                 }
 
-                case 3:
+                case RegisterByteCountHigh:
                 {
                     data = cdc.dbc.High;
                     break;
                 }
 
-                case 4:
+                case RegisterHeader0:
                 {
-                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[(int)(1)])) & 1)) * 4)[(int)(0)];
+                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[Control1Index])) & Control1HeaderSelect)) * SectorHeaderSize)[(int)(0)];
                     break;
                 }
 
-                case 5:
+                case RegisterHeader1:
                 {
-                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[(int)(1)])) & 1)) * 4)[(int)(1)];
+                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[Control1Index])) & Control1HeaderSelect)) * SectorHeaderSize)[(int)(1)];
                     break;
                 }
 
-                case 6:
+                case RegisterHeader2:
                 {
-                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[(int)(1)])) & 1)) * 4)[(int)(2)];
+                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[Control1Index])) & Control1HeaderSelect)) * SectorHeaderSize)[(int)(2)];
                     break;
                 }
 
-                case 7:
+                case RegisterHeader3:
                 {
-                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[(int)(1)])) & 1)) * 4)[(int)(3)];
+                    data = new ArrayPointer<byte>(cdc.head, (int)((unchecked((int)(cdc.ctrl[Control1Index])) & Control1HeaderSelect)) * SectorHeaderSize)[(int)(3)];
                     break;
                 }
 
-                case 8:
+                case RegisterPointerReadLow:
                 {
                     data = cdc.pt.Low;
                     break;
                 }
 
-                case 9:
+                case RegisterPointerReadHigh:
                 {
                     data = cdc.pt.High;
                     break;
                 }
 
-                case 10:
+                case RegisterWriteAddressReadLow:
                 {
                     data = cdc.wa.Low;
                     break;
                 }
 
-                case 11:
+                case RegisterWriteAddressReadHigh:
                 {
                     data = cdc.wa.High;
                     break;
                 }
 
-                case 12:
+                case RegisterStatus0:
                 {
-                    data = cdc.stat[(int)(0)];
+                    data = cdc.stat[StatusDecodeIndex];
                     break;
                 }
 
-                case 13:
+                case RegisterStatus1:
                 {
-                    data = unchecked((byte)(0));
+                    data = cdc.stat[1];
                     break;
                 }
 
-                case 14:
+                case RegisterStatus2:
                 {
-                    data = cdc.stat[(int)(2)];
+                    data = cdc.stat[StatusModeIndex];
                     break;
                 }
 
-                case 15:
+                case RegisterStatus3:
                 {
-                    data = cdc.stat[(int)(3)];
-                    cdc.stat[(int)(3)] = unchecked((byte)(128));
-                    cdc.ifstat |= unchecked((byte)(32));
-                    cdc.irq &= unchecked((byte)((~32)));
+                    data = cdc.stat[StatusValidationIndex];
+                    cdc.stat[StatusValidationIndex] = unchecked((byte)(StatusNotValidated));
+                    cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
+                    cdc.irq &= unchecked((byte)((~DecoderInterrupt)));
                     break;
                 }
 
                 default:
                 {
-                    data = unchecked((byte)(255));
+                    data = unchecked((byte)(HostUndrivenData));
                     break;
                 }
-            }
-
-            if ((scd_regs[(int)((4 >> 1))].Low != 0))
-            {
-                scd_regs[(int)((4 >> 1))].Low = unchecked((byte)(((unchecked((int)(scd_regs[(int)((4 >> 1))].Low)) + 1) & unchecked((int)(cdc.ar_mask)))));
             }
 
             return data;

@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>L'opération de répartition des nœuds a échoué.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Bloc d'index bitmap de l'allocation-node {0}/{1} ne pouvait pas être lu.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>La tête de lecture n'est pas au cylindre demandé ({0}). Recalibrez le lecteur avant de lire.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0} : configuration invalide.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0} : registre invalide.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0} : adresse DMA invalide.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0} : débordement du tampon FIFO.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0} : état sauvegardé invalide.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0} : le tampon est trop petit.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0} : une opération est déjà en cours.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0} : format non pris en charge.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0} : échec de la vérification CRC.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Paramètre : {1}&#xA;Valeur : {2}</value></data>
 </root>

@@ -30,7 +30,8 @@ internal static class BoardFactory
         ModelConstants.GameGear => new GameGearMachine(resources),
         ModelConstants.MegaDrive or ModelConstants.MegaDriveII => new MegaDriveMachine(resources),
         ModelConstants.MegaCdThirtyTwoX => new MegaCdMachine(resources, enable32X: true),
-        ModelConstants.MegaCd or ModelConstants.MegaCdSecond => new MegaCdMachine(resources),
+        ModelConstants.MegaCd => new MegaCdMachine(resources),
+        ModelConstants.MegaCdSecond => new MegaCdMachine(resources, dataControllerProfile: RetroMediaLab.Chips.Controllers.Sanyo.LC8951.Lc8951Profile.Lc89515),
         ModelConstants.Pico => new PicoMachine(resources),
         ModelConstants.ThirtyTwoX => new Machines.ThirtyTwoX.ThirtyTwoXMachine(resources),
         _ => throw new ArgumentOutOfRangeException(nameof(model), model, "Unsupported SegaEmu machine.")

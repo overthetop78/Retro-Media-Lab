@@ -67,7 +67,7 @@ internal abstract partial class SegaBoard : ICpuZ80Bus, IVdpBus, IInputBus,
         {
             if (_cdComponent is null)
             {
-                _cdComponent = new(this,_addresses,_pcmAudio,_cdAudio,_openFile,_cancellation);
+                _cdComponent = new(this,_addresses,_pcmAudio,_cdAudio,_openFile,_cancellation,config.CdDataControllerProfile);
                 _cdComponent.Cpu.UseDynamicBlocks = _useDynamicCpuBlocks;
                 _cdComponent.UseNative68000Blocks = _useNative68000Blocks;
             }

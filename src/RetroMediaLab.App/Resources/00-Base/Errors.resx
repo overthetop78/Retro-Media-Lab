@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>The allocation-node operation failed.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Allocation-node bitmap index block {0}/{1} could not be read.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>The drive head is not at the requested cylinder ({0}). Recalibrate the drive before reading.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: invalid configuration.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: invalid register.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA — invalid address.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO — buffer overflow.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: invalid saved state.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: the buffer is too small.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: an operation is already in progress.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: unsupported format.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — verification failed.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Value: {2}</value></data>
 </root>

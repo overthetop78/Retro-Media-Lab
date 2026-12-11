@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>פעולת ההקצאה נכשלה.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>חסימה של Allocation-node bitmap {0}/ / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / /{1} לא ניתן לקרוא.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>ראש הכונן אינו ב- cylinder המבוקש ({0}).לצמצם את הכונן לפני הקריאה.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: תצורה לא חוקית</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: רישום לא חוקי</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA כתובת לא חוקית</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - buffer overflow</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: המדינה הצילה את המדינה</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: ה-buffer קטן מדי.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: כבר התקדמות פעולה.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: פורמט לא נתמך.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC אימות נכשל.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;פרדוקס: {1}&#xA;ערך: {2}</value></data>
 </root>

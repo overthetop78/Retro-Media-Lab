@@ -6,6 +6,26 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Sega;
 public sealed class GapsDmaTests
 {
     [Fact]
+    public void ResetClearsOffsetAndInterruptButPreservesDmaRam()
+    {
+        bool interrupt = false;
+        var chip = new Gaps(() => { }, value => interrupt = value);
+        chip.WriteMem(0x142c, 123, 4);
+        chip.WriteMem(0x1414, 1, 4);
+        chip.SetPciIrq(1);
+        chip.WriteMem(0x840000, 0x12345678, 4);
+        Assert.True(interrupt);
+        chip.Reset();
+        Assert.False(interrupt);
+        Assert.Equal(0u, chip.ReadMem(0x142c, 4));
+        Assert.Equal(0x12345678u, chip.ReadMem(0x848000, 4));
+        chip.WriteMem(0x1414, 1, 4);
+        Assert.False(interrupt);
+        chip.SetPciIrq(1);
+        Assert.True(interrupt);
+    }
+
+    [Fact]
     public void CpuWidthsBoundariesDetachedDeviceAndRestoredInterrupt()
     {
         bool interrupt = false;

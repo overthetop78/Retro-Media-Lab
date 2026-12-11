@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Не вдалося відведення.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Блок індексу бітової карти вузла розподілу {0}/{1} не вдалося прочитати.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Голова диска не за запитом циліндра ({0}). Перевірити диск перед читанням.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: недійсна конфігурація.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: недійсний реєстр.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA — недійсна адреса.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO — перелив буфера.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: недійсний збережений стан.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: буфер занадто невеликий.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: вже в стадії роботи.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: непідтримуваний формат.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — не вдалося перевірити.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Параметри: {1}&#xA;Вартість: {2}</value></data>
 </root>

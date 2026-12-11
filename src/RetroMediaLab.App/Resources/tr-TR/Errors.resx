@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Dağıtım-node operasyonu başarısız oldu.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Allocation-node bitmap indeks blok blok {0}/ / / / / / /{1} okuyamazdı.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Sürücü başı talep edilen silindirde değil (The drive head is not at the requested silindir (The drive head is not at the requested silindir (The drive head){0}).Okumadan önce sürücüyü uyar.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: geçersiz yapılandırma.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: geçersiz kayıt.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - geçersiz adres.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - buffer Overflow.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: Ölürü kurtarılmış devlet.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Buffer çok küçük.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: Bir operasyon zaten ilerlemede.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Desteksiz format.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - doğrulama başarısız oldu.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametre: Parametre: {1}&#xA;Değer: {2}</value></data>
 </root>

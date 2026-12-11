@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text.Json;
 using RetroMediaLab.App.Constants.Localization;
 using RetroMediaLab.App.Localization.Extensions;
+using RetroMediaLab.Chips.Common.Diagnostics;
 using RetroMediaLab.Infrastructure.Hardware.Greaseweazle;
 using AmigaDirectoryNotEmptyException = Hst.Amiga.FileSystems.Exceptions.DirectoryNotEmptyException;
 using AmigaDiskFullException = Hst.Amiga.FileSystems.Exceptions.DiskFullException;
@@ -22,6 +23,9 @@ internal static class ExceptionDescriptionFunctions
     internal static string Describe(Exception error)
     {
         var exceptions = ExceptionChain(error).ToArray();
+
+        if (exceptions.OfType<ChipException>().FirstOrDefault() is { } chipError)
+            return Describe(chipError);
 
         if (exceptions.OfType<HttpRequestException>().FirstOrDefault(candidate => candidate.StatusCode is not null)
             is { StatusCode: { } statusCode })
@@ -70,6 +74,26 @@ internal static class ExceptionDescriptionFunctions
             return LocExtension.Get(ErrorDescriptionResourceKeys.OutOfMemory);
 
         return LocExtension.Get(ErrorDescriptionResourceKeys.Unexpected);
+    }
+
+    private static string Describe(ChipException error)
+    {
+        string key = error.Error switch
+        {
+            ChipError.InvalidConfiguration => ErrorDescriptionResourceKeys.ChipInvalidConfiguration,
+            ChipError.InvalidRegister => ErrorDescriptionResourceKeys.ChipInvalidRegister,
+            ChipError.InvalidDmaAddress => ErrorDescriptionResourceKeys.ChipInvalidDmaAddress,
+            ChipError.FifoOverflow => ErrorDescriptionResourceKeys.ChipFifoOverflow,
+            ChipError.InvalidContext => ErrorDescriptionResourceKeys.ChipInvalidContext,
+            ChipError.BufferTooSmall => ErrorDescriptionResourceKeys.ChipBufferTooSmall,
+            ChipError.OperationInProgress => ErrorDescriptionResourceKeys.ChipOperationInProgress,
+            ChipError.UnsupportedFormat => ErrorDescriptionResourceKeys.ChipUnsupportedFormat,
+            ChipError.CrcMismatch => ErrorDescriptionResourceKeys.ChipCrcMismatch,
+            _ => ErrorDescriptionResourceKeys.Unexpected
+        };
+        string message = LocExtension.Get(key, error.Component);
+        return error.Parameter is null ? message
+            : LocExtension.Get(ErrorDescriptionResourceKeys.ChipParameter, message, error.Parameter, error.Value ?? string.Empty);
     }
 
     private static string Describe(SocketError error) => error switch

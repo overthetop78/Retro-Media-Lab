@@ -6,6 +6,40 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Sega;
 public sealed class MceWordRamDmaTests
 {
     [Fact]
+    public void DotWritesMaskEveryByteForBothBanksAndAllPriorities()
+    {
+        var bus = new MegaCdChipBus();
+        var chip = new MceGraphics(bus);
+        chip.Initialize();
+        for (int priority = 0; priority < 4; priority++)
+        for (int bank = 0; bank < 2; bank++)
+        foreach (byte previous in new byte[] { 0, 0x0f, 0xf0, 0xff, 0x12, 0xa7 })
+        for (uint value = 0; value < 256; value++)
+        {
+            bus.Registers[1].Word = (ushort)(priority << 3);
+            for (uint parity = 0; parity < 2; parity++)
+            {
+                bus.WordRam[bank].Span[1] = previous;
+                if (bank == 0) chip.WriteDot0Byte(parity, value);
+                else chip.WriteDot1Byte(parity, value);
+                int incoming = parity == 0 ? (previous & 15) | ((int)(value & 15) << 4) : (previous & 240) | (int)(value & 15);
+                Assert.Equal(Priority(previous, incoming, priority), bus.WordRam[bank].Span[1]);
+            }
+            bus.WordRam[bank].Span[1] = previous;
+            if (bank == 0) chip.WriteDot0Word(0, value * 0x101);
+            else chip.WriteDot1Word(0, value * 0x101);
+            Assert.Equal(Priority(previous, (int)((value & 15) * 17), priority), bus.WordRam[bank].Span[1]);
+        }
+
+        static byte Priority(int previous, int incoming, int mode)
+        {
+            int low = mode switch { 0 => incoming & 15, 1 => (previous & 15) != 0 ? previous & 15 : incoming & 15, 2 => (incoming & 15) != 0 ? incoming & 15 : previous & 15, _ => previous & 15 };
+            int high = mode switch { 0 => incoming & 240, 1 => (previous & 240) != 0 ? previous & 240 : incoming & 240, 2 => (incoming & 240) != 0 ? incoming & 240 : previous & 240, _ => previous & 240 };
+            return (byte)(high | low);
+        }
+    }
+
+    [Fact]
     public void ThreeRoutesMatchPerWordOracleIncludingWrapAndOddLengths()
     {
         foreach (int bank in new[] { 0, 1, 2 })

@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Η λειτουργία του κόμβου κατανομής απέτυχε.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Πεδίο δείκτη bitmap κατανομής- κόμβου {0}/{1} Δεν ήταν δυνατόν να διαβαστεί.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Η κεφαλή του δίσκου δεν είναι στον απαιτούμενο κύλινδρο ({0}. Επαναρυθμίστε την κίνηση πριν από την ανάγνωση.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: μη έγκυρες ρυθμίσεις.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: μη έγκυρο μητρώο.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA — μη έγκυρη διεύθυνση.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO — υπερχείλιση του ρυθμιστικού αποθέματος.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: μη έγκυρη αποθηκευμένη κατάσταση.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: η ενδιάμεση μνήμη είναι πολύ μικρή.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: μια επιχείρηση είναι ήδη σε εξέλιξη.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: μη υποστηριζόμενη μορφή.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC — η επαλήθευση απέτυχε.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Παράμετρος: {1}&#xA;Τιμή: {2}</value></data>
 </root>

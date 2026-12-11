@@ -37,7 +37,7 @@ internal static partial class SettingsDescriptionFunctions
                         [new(ModelConstants.MegaDriveModelI, SettingsDescriptionFunctionsConstants.ResourceMegaDriveModelI),
                          new(ModelConstants.MegaDriveModelII, SettingsDescriptionFunctionsConstants.ResourceMegaDriveModelII)], true) with { RefreshSettingsOnChange = true });
             hardwareFields.Add(Select(SettingsConstants.MegaDriveRevision, EmulationMachineTab.General,
-                SettingsDescriptionFunctionsConstants.Hardware, "Emulation.Sega.MegaDrive.Revision",
+                SettingsDescriptionFunctionsConstants.Hardware, SettingsDescriptionFunctionsConstants.HardwareRevisionResource,
                 configuration.MegaDriveRevision, configuration.MegaDriveRevisions.Select(revision => Invariant(revision, revision)), true)
                 with { RefreshSettingsOnChange = true });
             systemRegion = Select(SettingsConstants.MegaDriveRegion, EmulationMachineTab.Cpu,
@@ -49,8 +49,12 @@ internal static partial class SettingsDescriptionFunctions
                          new(ModelConstants.RegionNtscJ, SettingsDescriptionFunctionsConstants.ResourceMegaDriveRegionNtscJ),
                          new(ModelConstants.RegionPal, SettingsDescriptionFunctionsConstants.ResourceMegaDriveRegionPal)], true);
 
-            if (ModelConstants.HasMegaCd(model.Id))
+            if (ModelConstants.HasMegaCd(model.Id) || configuration.MegaCdEnabled)
             {
+                hardwareFields.Add(Select(SettingsConstants.MegaCdRevision, EmulationMachineTab.General,
+                    SettingsDescriptionFunctionsConstants.Hardware, SettingsDescriptionFunctionsConstants.HardwareRevisionResource,
+                    configuration.MegaCdRevision.Id,
+                    configuration.MegaCdRevisions.Select(revision => Invariant(revision.Id, revision.Name)), true));
                 biosOptions.Add(Toggle(SettingsConstants.MegaCdRegionFree, EmulationMachineTab.Cpu,
                         SettingsDescriptionFunctionsConstants.Firmware, "Emulation.Sega.MegaCd.RegionFree",
                         options.GetValueOrDefault(SettingsConstants.MegaCdRegionFree) is "enabled" or "True"));

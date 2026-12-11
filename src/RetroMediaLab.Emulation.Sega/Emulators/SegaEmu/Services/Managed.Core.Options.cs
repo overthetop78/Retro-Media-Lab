@@ -46,6 +46,7 @@ internal sealed partial class ManagedCore
     {
         string model = _configuration!.Model;
         bool hasMegaCd = ModelConstants.HasMegaCd(model) || model == ModelConstants.MegaDrive && _configuration.MegaCdEnabled;
+        if (hasMegaCd) settings.CdDataControllerProfile = _configuration.MegaCdRevision.Profile;
         settings.HasExtensionPort = ModelConstants.IsMegaDriveFamily(model)
             && _configuration.HasMegaDriveExtensionPort;
         settings.UsePowerBaseConverter = GetSelectedMasterSystemConverter() is not null;

@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Tilldelningsnoden-operationen misslyckades.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Tilldelning-node bitmap index block {0}////{1} kunde inte läsas.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Körhuvudet är inte på den begärda cylindern ({0}Rekalibrera enheten innan du läser.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: Ogiltig konfiguration.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: ogiltigt register.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA ogiltig adress.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO buffert överflöd.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: Ogiltigt räddat tillstånd.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: bufferten är för liten.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: En operation är redan på gång.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Ostödd format.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC verifiering misslyckades.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Värde: {2}</value></data>
 </root>

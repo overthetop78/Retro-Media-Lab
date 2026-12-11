@@ -2,6 +2,16 @@ namespace RetroMediaLab.App.Constants.Localization;
 
 internal static class ErrorDescriptionResourceKeys
 {
+    internal const string ChipInvalidConfiguration = "Error.Description.Chip.InvalidConfiguration";
+    internal const string ChipInvalidRegister = "Error.Description.Chip.InvalidRegister";
+    internal const string ChipInvalidDmaAddress = "Error.Description.Chip.InvalidDmaAddress";
+    internal const string ChipFifoOverflow = "Error.Description.Chip.FifoOverflow";
+    internal const string ChipInvalidContext = "Error.Description.Chip.InvalidContext";
+    internal const string ChipBufferTooSmall = "Error.Description.Chip.BufferTooSmall";
+    internal const string ChipOperationInProgress = "Error.Description.Chip.OperationInProgress";
+    internal const string ChipUnsupportedFormat = "Error.Description.Chip.UnsupportedFormat";
+    internal const string ChipCrcMismatch = "Error.Description.Chip.CrcMismatch";
+    internal const string ChipParameter = "Error.Description.Chip.Parameter";
     internal const string NetworkTimeout = "Error.Description.NetworkTimeout";
     internal const string NetworkDns = "Error.Description.NetworkDns";
     internal const string NetworkRefused = "Error.Description.NetworkRefused";

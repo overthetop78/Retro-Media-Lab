@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>فشلت عملية تحديد المخصصات.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>كتلة الرقم القياسي للعضلات {0}/{1} لا يمكن قراءته</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>رأس القرص ليس في الاسطوانة المطلوبة{0}اعيدي ترتيب القرص قبل القراءة</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: تشكيلة غير صحيحة</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: سجل غير صحيح</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - عنوان غير صحيح.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - التدفق الاحتياطي.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: غير صحيح</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: العازل صغير جداً</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: عملية جارية بالفعل.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: شكل غير مدعوم</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - فشل التحقق.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;البارامترات: {1}&#xA;القيمة: {2}</value></data>
 </root>

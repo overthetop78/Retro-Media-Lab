@@ -179,7 +179,14 @@ public sealed partial class OpticalDiscSession : IDisposable
         if (_disposed) return;
         _disposed = true;
         try { ReleaseDocument(_document); }
-        finally { foreach (var lease in _sourceLeases) lease.Dispose(); _sourceLeases.Clear(); _cachedSectors = null; _cachedSubchannels = null; }
+        finally
+        {
+            foreach (var lease in _sourceLeases) lease.Dispose();
+            _sourceLeases.Clear();
+            _cachedSectors = null;
+            _cachedSubchannels = null;
+            _playbackData = _playbackAudio = _playbackLogical = _playbackRaw = null;
+        }
     }
     internal static void ReleaseDocument(MediaImageDocument document)
     {

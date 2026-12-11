@@ -5,129 +5,133 @@ using System.Buffers.Binary;
 namespace RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
 public sealed partial class Lc8951
 {
-    private void cdc_reg_w(byte data)
+    private void cdc_reg_w(byte address, byte data)
     {
         unchecked
         {
-            switch (scd_regs[(int)((4 >> 1))].Low)
+            switch (address)
             {
-                case 1:
+                case RegisterCommand:
+                    TryWriteStatus(data);
+                    break;
+                case RegisterInterface:
                 {
                     byte prev_irq = cdc.irq;
-                    if ((sub_cycles > cdc.cycles[(int)(1)]))
+                    if ((sub_cycles > cdc.cycles[IrqCycleIndex]))
                     {
-                        cdc.ifstat |= unchecked((byte)(32));
-                        prev_irq &= unchecked((byte)((~32)));
+                        cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
+                        prev_irq &= unchecked((byte)((~DecoderInterrupt)));
                     }
 
-                    cdc.irq = unchecked((byte)((((~unchecked((int)(cdc.ifstat))) & unchecked((int)(data))) & (64 | 32))));
-                    if ((((cdc.irq != 0) && (!(prev_irq != 0))) && ((unchecked((int)(scd_regs[(int)((50 >> 1))].Low)) & 32) != 0)))
-                    {
-                        pending |= unchecked((byte)((1 << 5)));
-                        s68k_update_irq(unchecked((uint)(((unchecked((int)(pending)) & unchecked((int)(scd_regs[(int)((50 >> 1))].Low))) >> 1))));
-                    }
+                    cdc.irq = unchecked((byte)((((~unchecked((int)(cdc.ifstat))) & unchecked((int)(data))) & InterruptMask)));
+                    if (cdc.irq != 0 && prev_irq == 0)
+                        _bus.RequestInterrupt();
 
-                    if ((!((unchecked((int)(data)) & 2) != 0)))
+                    if ((!((unchecked((int)(data)) & IfctrlDataOutput) != 0)))
                     {
-                        cdc.ifstat |= unchecked((byte)((8 | 2)));
+                        cdc.ifstat |= unchecked((byte)(DataTransferIdle));
                         cdc.dma_w = (cdc.halted_dma_w = null);
                     }
 
                     cdc.ifctrl = data;
+                    if (_hostState is not null)
+                    {
+                        if ((data & IfctrlStatusOutput) == 0) _hostState.StatusHead = _hostState.StatusCount = 0;
+                        RefreshStatusHandshake();
+                        HostSignalsChanged?.Invoke();
+                    }
                     break;
                 }
 
-                case 2:
+                case RegisterByteCountLow:
                     cdc.dbc.Low = data;
                     break;
-                case 3:
-                    cdc.dbc.High = unchecked((byte)((unchecked((int)(data)) & 15)));
+                case RegisterByteCountHigh:
+                    cdc.dbc.High = unchecked((byte)((unchecked((int)(data)) & ByteCountHighMask)));
                     break;
-                case 4:
+                case RegisterDataAddressLow:
                     cdc.dac.Low = data;
                     break;
-                case 5:
+                case RegisterDataAddressHigh:
                     cdc.dac.High = data;
                     break;
-                case 6:
+                case RegisterTransferTrigger:
                 {
-                    if (((unchecked((int)(cdc.ifctrl)) & 2) != 0))
+                    if (((unchecked((int)(cdc.ifctrl)) & IfctrlDataOutput) != 0))
                     {
-                        cdc.ifstat &= unchecked((byte)((~(8 | 2))));
-                        scd_regs[(int)((4 >> 1))].High &= unchecked((byte)(7));
-                        cdc_dma_init();
-                        cdc.cycles[(int)(0)] = sub_cycles;
+                        cdc.ifstat &= unchecked((byte)((~DataTransferIdle)));
+                        cdc_dma_init(true);
+                        cdc.cycles[DmaCycleIndex] = sub_cycles;
                     }
 
                     break;
                 }
 
-                case 7:
+                case RegisterAcknowledge:
                 {
-                    cdc.ifstat |= unchecked((byte)(64));
-                    cdc.irq &= unchecked((byte)((~64)));
+                    cdc.ifstat |= unchecked((byte)(DataTransferInterrupt));
+                    cdc.irq &= unchecked((byte)((~DataTransferInterrupt)));
                     break;
                 }
 
-                case 8:
+                case RegisterWriteAddressLow:
                     cdc.wa.Low = data;
                     break;
-                case 9:
+                case RegisterWriteAddressHigh:
                     cdc.wa.High = data;
                     break;
-                case 10:
+                case RegisterControl0:
                 {
-                    cdc.stat[(int)(0)] = unchecked((byte)((unchecked((int)(data)) & 128)));
-                    if ((!((unchecked((int)(data)) & 128) != 0)))
+                    data = PrepareBufferControl(data);
+                    cdc.stat[StatusDecodeIndex] = unchecked((byte)((unchecked((int)(data)) & Control0Decode)));
+                    if ((!((unchecked((int)(data)) & Control0Decode) != 0)))
                     {
-                        cdc.ifstat |= unchecked((byte)(32));
-                        cdc.irq &= unchecked((byte)((~32)));
+                        cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
+                        cdc.irq &= unchecked((byte)((~DecoderInterrupt)));
                     }
 
-                    if (((unchecked((int)(data)) & 16) != 0))
+                    if (((unchecked((int)(data)) & Control0FormFromSubheader) != 0))
                     {
-                        cdc.stat[(int)(2)] = unchecked((byte)(((unchecked((int)(cdc.ctrl[(int)(1)])) & 8) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, (int)(1) * 4)[(int)(2)])) & 32) >> 3))));
+                        cdc.stat[StatusModeIndex] = unchecked((byte)(((unchecked((int)(cdc.ctrl[Control1Index])) & Control1Mode2) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize)[(int)(2)])) & XaSubmodeForm2) >> XaFormStatusShift))));
                     }
                     else
                     {
-                        cdc.stat[(int)(2)] = unchecked((byte)((unchecked((int)(cdc.ctrl[(int)(1)])) & (8 | 4))));
+                        cdc.stat[StatusModeIndex] = unchecked((byte)((unchecked((int)(cdc.ctrl[Control1Index])) & (Control1Mode2 | Control1Form2))));
                     }
 
-                    cdc.ctrl[(int)(0)] = data;
+                    cdc.ctrl[Control0Index] = data;
                     break;
                 }
 
-                case 11:
+                case RegisterControl1:
                 {
-                    if (((unchecked((int)(cdc.ctrl[(int)(0)])) & 16) != 0))
+                    if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0FormFromSubheader) != 0))
                     {
-                        cdc.stat[(int)(2)] = unchecked((byte)(((unchecked((int)(data)) & 8) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, (int)(1) * 4)[(int)(2)])) & 32) >> 3))));
+                        cdc.stat[StatusModeIndex] = unchecked((byte)(((unchecked((int)(data)) & Control1Mode2) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize)[(int)(2)])) & XaSubmodeForm2) >> XaFormStatusShift))));
                     }
                     else
                     {
-                        cdc.stat[(int)(2)] = unchecked((byte)((unchecked((int)(data)) & (8 | 4))));
+                        cdc.stat[StatusModeIndex] = unchecked((byte)((unchecked((int)(data)) & (Control1Mode2 | Control1Form2))));
                     }
 
-                    cdc.ctrl[(int)(1)] = data;
+                    cdc.ctrl[Control1Index] = data;
                     break;
                 }
 
-                case 12:
+                case RegisterPointerLow:
                     cdc.pt.Low = data;
                     break;
-                case 13:
+                case RegisterPointerHigh:
                     cdc.pt.High = data;
                     break;
-                case 15:
+                case RegisterControl2:
+                    WriteControl2(data);
+                    break;
+                case RegisterReset:
                     cdc_reset();
                     break;
                 default:
                     break;
-            }
-
-            if ((scd_regs[(int)((4 >> 1))].Low != 0))
-            {
-                scd_regs[(int)((4 >> 1))].Low = unchecked((byte)(((unchecked((int)(scd_regs[(int)((4 >> 1))].Low)) + 1) & unchecked((int)(cdc.ar_mask)))));
             }
         }
     }

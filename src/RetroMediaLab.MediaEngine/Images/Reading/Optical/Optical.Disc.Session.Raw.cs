@@ -72,7 +72,8 @@ public sealed partial class OpticalDiscSession
             OpticalTrackMode.Audio or OpticalTrackMode.Mode1Raw2352 or OpticalTrackMode.Mode2Raw2352 => (0, 2352),
             _ => throw new NotSupportedException("The track cannot be represented as a raw CD frame.")
         };
-        int sourceOffset = targetOffset == 0 ? 0 : track.UserDataOffset;
+        int sourceOffset = targetOffset == 0 || track.Mode is OpticalTrackMode.Mode2Data2336 or OpticalTrackMode.Mode2FormMixData2336
+            ? 0 : track.UserDataOffset;
         byte[]? rented = null;
         bool continuationOwnsBuffer = false;
         try

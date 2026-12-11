@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Операция по выделению узла провалилась.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Блок растрового индекса Аллокации узлов {0}/{1} Не мог быть прочитан.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Головка привода не находится в запрашиваемом цилиндре ({0}Перенастройка привода перед чтением.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: Неправильная конфигурация.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: Недействительный регистр.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - недействительный адрес.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - переполнение буфера.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: Недействительное спасенное государство.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Буфер слишком мал.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: Операция уже идет.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Неподдерживаемый формат.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC Проверка провалилась.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Параметр: {1}&#xA;Ценность: {2}</value></data>
 </root>

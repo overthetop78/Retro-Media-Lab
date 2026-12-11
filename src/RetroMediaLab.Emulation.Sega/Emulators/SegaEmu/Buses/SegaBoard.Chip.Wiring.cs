@@ -108,7 +108,7 @@ internal abstract partial class SegaBoard : ICpuZ80NativeMemoryBus
     private void scd_update(uint cycles) => _cd.Update(cycles);
     private void scd_end_frame(uint cycles) => _cd.EndFrame(cycles);
     private void cdc_dma_update(uint cycles) => _cd.DataController.UpdateDma(cycles);
-    private ushort cdc_host_r(byte cpu) => _cd.DataController.ReadHost(cpu);
+    private ushort cdc_host_r(byte cpu) => _cd.ReadCdcHost(cpu);
     private uint ReadSvpExchange() => _md.Svp!.HostReadExchange();
     private uint ReadSvpStatus() => _md.Svp!.HostReadStatus();
     private void WriteSvpExchange(uint data) => _md.Svp!.HostWriteExchange(data);

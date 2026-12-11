@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>De toewijzingsnode-operatie is mislukt.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Allocatie-node bitmap indexblok {0}'{1} kon niet worden gelezen.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>De aandrijfkop is niet op de gevraagde cilinder ({0}) Herkalibreer de schijf voordat u leest.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: ongeldige configuratie.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: ongeldig register.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA .. ongeldig adres.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO ..buffer overflow.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: ongeldige opgeslagen status.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: De buffer is te klein.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: Er is al een operatie gaande.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: niet ondersteund formaat.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC Verificatie mislukt.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Waarde: {2}</value></data>
 </root>

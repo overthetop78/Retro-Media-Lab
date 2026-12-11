@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Sega.Common.Machines.Common.Constants;
 
 internal static partial class SettingsDescriptionFunctionsConstants
 {
+    internal const string HardwareRevisionResource = "Emulation.Sega.MegaDrive.Revision";
     internal const string Enabled = "enabled";
     internal const string Disabled = "disabled";
     internal const string General = "general";

@@ -43,6 +43,9 @@ public sealed record MachineConfiguration(
     internal bool HasMegaDriveExtensionPort => !IsMegaDriveModelII && MegaDriveRevision is not
         (ModelConstants.MegaDriveVa65 or ModelConstants.MegaDriveVa68 or ModelConstants.MegaDriveVa7);
     public string MegaCdModel => Model == ModelConstants.MegaCdSecond ? ModelConstants.MegaCdII : Options?.GetValueOrDefault(SettingsConstants.MegaCdModel, ModelConstants.MegaCdI) ?? ModelConstants.MegaCdI;
+    internal IReadOnlyList<MegaCdHardwareRevisions.Revision> MegaCdRevisions => MegaCdModel == ModelConstants.MegaCdII ? MegaCdHardwareRevisions.Second : MegaCdHardwareRevisions.Original;
+    internal MegaCdHardwareRevisions.Revision MegaCdRevision => MegaCdHardwareRevisions.Resolve(
+        Options?.GetValueOrDefault(SettingsConstants.MegaCdRevision), MegaCdModel == ModelConstants.MegaCdII);
     public bool MegaCdEnabled => Options?.TryGetValue(SettingsConstants.MegaCdEnabled, out var megaCdEnabled) == true && (bool.TryParse(megaCdEnabled, out var enabled) && enabled || megaCdEnabled.Equals(SettingsDescriptionFunctionsConstants.Enabled, StringComparison.OrdinalIgnoreCase));
     public bool ThirtyTwoXEnabled => Options?.TryGetValue(SettingsConstants.MegaDriveThirtyTwoX, out var value) == true && (bool.TryParse(value, out var enabled) && enabled || value.Equals(SettingsDescriptionFunctionsConstants.Enabled, StringComparison.OrdinalIgnoreCase));
     public MachineConfiguration EnsureId() => Id == Guid.Empty ? this with { Id = Guid.NewGuid() } : this;

@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Die Allokationsknotenoperation ist fehlgeschlagen.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Bitmap-Indexblock für Allokationsknoten {0}/{1} nicht gelesen werden konnte.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Der Antriebskopf befindet sich nicht am gewünschten Zylinder (){0}. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: ungültige Konfiguration.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: ungültiges Register.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA — ungültige Adresse.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO Pufferüberlauf.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: ungültiger gespeicherter Zustand.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Der Puffer ist zu klein.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: Eine Operation ist bereits im Gange.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: nicht unterstütztes Format.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - Verifizierung fehlgeschlagen.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Wert: {2}</value></data>
 </root>

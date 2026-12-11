@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Operace alokation- nód selhala.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Blok indexu indexu allocation- uzel {0}/{1} Nedalo se číst.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Hlavice pohonu není v požadovaném válci ({0}). Překalibrujte disk před čtením.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: neplatná konfigurace.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: neplatný registr.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - neplatná adresa.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - Přetok bufferu.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: neplatný stav uložený.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Buffer je příliš malý.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: operace už probíhá.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: nepodporovaný formát.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - ověření selhalo.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametr: {1}&#xA;Hodnota: {2}</value></data>
 </root>

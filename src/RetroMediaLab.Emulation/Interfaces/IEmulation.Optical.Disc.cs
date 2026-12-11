@@ -25,6 +25,13 @@ public interface IEmulationOpticalTrack
 /// <summary>Session optique possédée et libérée par son appelant.</summary>
 public interface IEmulationOpticalDisc : IDisposable
 {
+    int FindTrack(long lba) => throw new NotSupportedException();
+    void ReadDataSector(long lba, Span<byte> destination, Span<byte> subheader, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    int ReadAudio(int trackIndex, long sampleFrame, Span<short> destination, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    void ReadSubchannel(long lba, Span<byte> destination, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     IReadOnlyList<IEmulationOpticalTrack> Tracks { get; }
     string? MediaProfile => null;
     string FormatId { get; }

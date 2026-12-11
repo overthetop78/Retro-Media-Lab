@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Operacja allocation- node nie powiodła się.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Blok indeksu mapy bitowej alokacji {0}/{1} Nie można go odczytać.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Głowica napędowa nie znajduje się na wymaganym cylindrze ({0}). Przekalibrować dysk przed czytaniem.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: nieprawidłowa konfiguracja.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: niepoprawny rejestr.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - niepoprawny adres.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - Przepełnienie bufora.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: nieprawidłowy stan zapisany.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Bufor jest za mały.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: operacja jest już w toku.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: nieobsługiwany format.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - weryfikacja nie powiodła się.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametr: {1}&#xA;Wartość: {2}</value></data>
 </root>

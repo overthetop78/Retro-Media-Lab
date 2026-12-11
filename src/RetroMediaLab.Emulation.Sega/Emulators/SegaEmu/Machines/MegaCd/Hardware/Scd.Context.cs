@@ -7,6 +7,7 @@ using RetroMediaLab.Chips.Controllers.Sega.MCE;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
 using Pcm = RetroMediaLab.Chips.Audio.Ricoh.RF5C164.Rf5c164;
 using System.Buffers.Binary;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware;
 
@@ -32,7 +33,7 @@ internal sealed partial class Scd
     }
     public int SaveContext(Span<byte> state)
     {
-        if (state.Length < ContextSize) throw new ArgumentException("SCD context buffer is too short.", nameof(state));
+        if (state.Length < ContextSize) throw new ArgumentException(MegaCdMediaDiagnostics.ContextTooShort, nameof(state));
         int offset = 0;
         foreach (Register16 register in scd_regs) Put16(state, ref offset, register.Word);
         Put32(state, ref offset, cd_cycles); Put32(state, ref offset, unchecked((uint)stopwatch)); Put32(state, ref offset, unchecked((uint)timer));
@@ -48,12 +49,13 @@ internal sealed partial class Scd
         if (cd_boot != 0) offset += _host.SaveMdCartridgeContext(state[offset..]);
         return offset;
     }
-    internal bool CanLoadContext(ReadOnlySpan<byte> state) => state.Length >= ContextSize;
+    internal bool CanLoadContext(ReadOnlySpan<byte> state) => state.Length >= ContextSize
+        && _cdc.CanLoadContext(state[(MegaCdCdcConstants.CdcContextPrefixSize + MceGraphics.ContextSize)..]);
 
     public int LoadContext(ReadOnlySpan<byte> state, string version)
     {
         bool previous = version.Length > 15 && version[11] == '1' && version[13] == '7' && version[15] == '5';
-        if (state.Length < ContextSize - (previous ? 8 : 0)) throw new ArgumentException("SCD context buffer is too short.", nameof(state));
+        if (!CanLoadContext(state)) throw new ArgumentException(MegaCdMediaDiagnostics.InvalidContext, nameof(state));
         int offset = 0;
         for (int i = 0; i < scd_regs.Length; i++) scd_regs[i].Word = Get16(state, ref offset);
         cd_cycles = Get32(state, ref offset); stopwatch = unchecked((int)Get32(state, ref offset)); timer = unchecked((int)Get32(state, ref offset));

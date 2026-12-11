@@ -16,4 +16,13 @@ public static class OpticalSectorConstants
     public const int SubchannelSize = 96;
     public const int XaSubheaderSize = 8;
     public const byte XaForm2Mask = 0x20;
+    public const string StereoSamplesRequired = "Stereo samples are required.";
+    public const int RawSectorWithSubchannelsSize = RawSectorSize + SubchannelSize;
+    public const int XaRawDataOffset = Mode2RawUserDataOffset + XaSubheaderSize;
+    public const int XaDataAndParitySize = RawSectorSize - XaRawDataOffset;
+    public const int CdLeadInSectors = 150;
+    public const int AudioFramesPerSector = 588;
+    public const int AudioChannels = 2;
+    public const int AudioBytesPerSample = sizeof(short);
+    public const int AudioBytesPerFrame = AudioChannels * AudioBytesPerSample;
 }

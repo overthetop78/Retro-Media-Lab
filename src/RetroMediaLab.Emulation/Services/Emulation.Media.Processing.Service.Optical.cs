@@ -47,6 +47,13 @@ internal sealed partial class EmulationMediaProcessingService
 
     private sealed class OpticalDisc(OpticalDiscSession session) : IEmulationOpticalDisc
     {
+        public int FindTrack(long lba) => session.FindTrack(lba);
+        public void ReadDataSector(long lba, Span<byte> destination, Span<byte> subheader, CancellationToken cancellationToken = default)
+            => session.ReadDataSector(lba, destination, subheader, cancellationToken);
+        public int ReadAudio(int trackIndex, long sampleFrame, Span<short> destination, CancellationToken cancellationToken = default)
+            => session.ReadAudio(trackIndex, sampleFrame, destination, cancellationToken);
+        public void ReadSubchannel(long lba, Span<byte> destination, CancellationToken cancellationToken = default)
+            => session.ReadSubchannel(lba, destination, cancellationToken);
         public IReadOnlyList<IEmulationOpticalTrack> Tracks { get; } = session.Tracks.Select(track => (IEmulationOpticalTrack)new OpticalTrack(track)).ToArray();
         public string? MediaProfile => session.MediaProfile;
         public string FormatId => session.FormatId;

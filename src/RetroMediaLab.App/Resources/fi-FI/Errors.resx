@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Jakosolmun operaatio epäonnistui.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Jako-node bittikartta-indeksi lohko {0}/{1} -Ei voitu lukea.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Aseman pää ei ole vaaditussa sylinterissä ({0}) Kalibroi levy uudelleen ennen lukemista.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: virheellinen asetus.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: virheellinen rekisteri.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA ... ..............................................................................................................................................................................................................................................................</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO ... puskurin ylivuoto.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: virheellinen tallennettu tila.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Puskuri on liian pieni.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: operaatio on jo käynnissä.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: ei-kannattava muoto.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC ... tarkastus epäonnistui.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametri: {1}&#xA;Arvo: {2}</value></data>
 </root>

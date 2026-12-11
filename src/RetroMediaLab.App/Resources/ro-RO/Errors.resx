@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Operaţiunea de alocare-nod a eşuat.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Bloc de indici bitmap pentru media de alocare {0}/{1} nu putea fi citit.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Capul de conducere nu este la cilindrul solicitat ({0}) Recalibrați unitatea înainte de citire.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: configurație invalidă.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: registru invalid.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA </value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO </value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: stare nevalidă salvată.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Tamponul e prea mic.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: o operațiune este deja în curs de desfășurare.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: format nesuportat.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC </value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parametru: {1}&#xA;Valoare: {2}</value></data>
 </root>

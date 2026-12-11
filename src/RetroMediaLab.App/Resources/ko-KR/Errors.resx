@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>할당 노드 작동 실패.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Allocation-node 비트맵 인덱스 블록 {0}/ / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / / /{1} 읽지 않을 수 있었습니다.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>구동 헤드는 요청된 실린더에 없습니다 ({0}). 읽기 전에 드라이브를 재조정합니다.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: 잘못된 구성.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: 잘못된 등록.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - 잘못된 주소.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - 버퍼 오버플로우.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: 잘못된 저장 상태.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: 버퍼는 너무 작습니다.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: 작업은 이미 진행 중입니다.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: 지원되지 않은 형식.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - 검증 실패.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;모수: {1}&#xA;가치: {2}</value></data>
 </root>

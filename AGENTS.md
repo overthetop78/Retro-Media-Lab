@@ -128,3 +128,14 @@ Chaque action doit répondre à un besoin réel de la demande.
 Ne pas multiplier les opérations inutiles, les tests redondants, les compilations répétitives ou les recherches hors périmètre.
 
 La fidélité matérielle, la qualité architecturale, les performances et l'efficacité du travail sont des objectifs complémentaires. Aucun ne doit être sacrifié sans justification et sans autorisation de l'utilisateur.
+
+## 13. Diagnostics, constantes et localisation
+
+- Appliquer cette séparation à tous les prochains audits et aux projets concernés par leurs modifications.
+- Placer signatures matérielles, identifiants, protocoles, noms officiels de composants et diagnostics techniques dans les constantes appropriées ; aucun texte littéral dans les méthodes.
+- Nommer également les valeurs numériques fixes identifiables (capacités, dimensions, adresses, masques, bits de registre, offsets et signatures) dans les fichiers de constantes appropriés, sans modifier leurs valeurs ni les algorithmes.
+- Mutualiser les identifiants d'erreurs génériques, par exemple CRC ou contexte invalide : ne pas les dupliquer pour chaque puce. Le composant et les valeurs associées sont des paramètres séparés.
+- Réserver les erreurs propres à une puce aux situations matériellement spécifiques.
+- Chips expose des identifiants et paramètres, jamais des textes destinés à l'affichage ni des appels à un service de traduction. Ne pas ajouter de dépendance vers un projet supérieur.
+- Traduire les textes destinés à l'utilisateur dans la couche supérieure avec la localisation existante, sans second système ni coût de traduction dans les chemins d'exécution des puces.
+- Réutiliser les traductions communes dans toutes les langues ; conserver les valeurs invariantes dans la base commune.

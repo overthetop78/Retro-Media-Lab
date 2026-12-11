@@ -60,7 +60,6 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceGraphicsBus, IDispo
     private ref Register16 cdc_dac => ref _cdc.DataAddress;
     private ArrayPointer<byte> cdc_ram => new(_cdc.Ram);
     private ArrayPointer<int> cdc_cycles => new(_cdc.CycleCounters);
-    private byte cdc_ar_mask => _cdc.AddressMask;
     private Action<uint>? cdc_dma { get => _cdc.ActiveDma; set => _cdc.ActiveDma = value; }
     private Action<uint>? cdc_halted_dma { get => _cdc.HaltedDma; set => _cdc.HaltedDma = value; }
     private uint drive_cycles { get => _cdd.Cycles; set => _cdd.Cycles = value; }
@@ -74,9 +73,6 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceGraphicsBus, IDispo
     public Pcm PcmChip => _pcm;
     public Register16[] Registers => scd_regs;
     internal CartridgeMemoryBank[] SubMemoryMap => sub_memory_map;
-    internal Action<uint> ProgramDmaCallback => _cdc.ProgramDmaCallback;
-    internal Action<uint> WordRam2MDmaCallback => _cdc.WordRam2MDmaCallback;
-    private Action<uint> word_ram_2M_dma_callback => _cdc.WordRam2MDmaCallback;
     public Memory<byte> BootRom => bootrom;
     public Memory<byte> ProgramRam => prg_ram;
     public Memory<byte> BackupRam => bram;
@@ -91,7 +87,7 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceGraphicsBus, IDispo
     public int Stopwatch { get => stopwatch; set => stopwatch = value; }
 
     public Scd(IScdHost host, CartridgeAddressSpace addressSpace, BlipBuffer pcmOutput, BlipBuffer cdOutput,
-        Func<string, Stream?> openFile, CancellationToken cancellation)
+        Func<string, Stream?> openFile, CancellationToken cancellation, Lc8951Profile dataControllerProfile = Lc8951Profile.Lc8951)
     {
         _host = host; memory_map = addressSpace.Main; zbank_memory_map = addressSpace.Z80;
         sub_memory_map = new CartridgeMemoryBank[256];
@@ -100,8 +96,9 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceGraphicsBus, IDispo
         word_ram = new(_wordPages);
         InitializeNativeMemoryDelegates();
         _cpu = Functions.CpuConfigurationFunctions.CreateSecondary(new(sub_memory_map, _host, level => scd_68k_irq_ack((int)level), this));
-        _pcm = new(pcmOutput, MachineClockRatios.Pcm); _cdc = new(this); _gfx = new(this);
+        _pcm = new(pcmOutput, MachineClockRatios.Pcm); _cdc = new(this, dataControllerProfile); _gfx = new(this);
         _cdd = new(this, cdOutput, cancellation);
+        _cdcTransfers = [null, DmaPcm, DmaProgramRam, DmaWordRam0, DmaWordRam1, DmaWordRam2M];
     }
     public void Initialize() => scd_init();
     public void Reset(bool hard) => scd_reset(hard ? 1 : 0);
@@ -123,13 +120,9 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceGraphicsBus, IDispo
     private uint zbank_unused_r(uint address) => _host.ReadZ80Unused(address);
     private void zbank_unused_w(uint address, uint data) => _host.WriteZ80Unused(address, data);
     private void cd_cart_init() => _host.InitializeCdCartridge();
-    private void cdc_init() => _cdc.Initialize();
     private void cdc_reset() => _cdc.Reset();
     private void cdc_dma_init() => _cdc.InitializeDma();
     private void cdc_dma_update(uint cycles) => _cdc.UpdateDma(cycles);
-    private byte cdc_reg_r() => _cdc.ReadRegister();
-    private void cdc_reg_w(byte data) => _cdc.WriteRegister(data);
-    private ushort cdc_host_r(byte access) => _cdc.ReadHost(access);
     private void gfx_init() => _gfx.Initialize();
     private void gfx_reset() => _gfx.Reset();
     private void gfx_update(int cycles) => _gfx.Update(cycles);

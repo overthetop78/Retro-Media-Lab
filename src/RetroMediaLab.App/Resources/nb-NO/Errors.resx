@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>Tildelingsnødoperasjonen mislyktes.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Alocation-node punktgrafikkindeksblokk {0}/{1} Kunne ikke leses.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>Drivhodet er ikke på den ønskede sylinderen ({0}). Rekalibrere stasjonen før lesing.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: ugyldig konfigurasjon.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: ugyldig register.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA ⁇  ugyldig adresse.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO ⁇  bufferoverflod.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: ugyldig lagret tilstand.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: Bufferen er for liten.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: En operasjon pågår allerede.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: Utelukket format.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC verifisering mislyktes.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parameter: {1}&#xA;Verdi: {2}</value></data>
 </root>

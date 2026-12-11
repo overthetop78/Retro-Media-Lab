@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>ปฏิบัติการการแทนที่- การระบุพิกัดล้มเหลว</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>บล็อกดัชนีการแทนที่ {0}/{1} ไม่สามารถอ่านได้</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>หัวไดรฟ์ไม่ได้อยู่ที่กระบอกร้องขอ (School){0}จ๊ะ จองไดร์ฟใหม่ก่อนอ่าน</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: การปรับแต่งไม่ถูกต้อง</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: ลงทะเบียนใช้ไม่ได้</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA -ที่อยู่ไม่ถูกต้อง</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - สารกันเปื้อน</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: ไม่ถูกต้องที่บันทึกไว้รัฐ</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: น้ํายากันเปื้อนมันเล็กเกินไป</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: การผ่าตัดกําลังดําเนินการอยู่</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: ฟอร์แมตที่ยังไม่รองรับ</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC -การตรวจสอบล้มเหลว</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;พารามิเตอร์: {1}&#xA;ค่า: {2}</value></data>
 </root>

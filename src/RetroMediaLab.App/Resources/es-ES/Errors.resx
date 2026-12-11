@@ -74,4 +74,14 @@
   <data name="Error.Description.FileSystem.AnodeOperationFailed"><value>La operación de nodos de asignación falló.</value></data>
   <data name="Error.Description.FileSystem.AnodeBitmapIndexBlockMissing"><value>Bloque índice de mapas de bitmap de nodos de asignación {0}/{1} no se podía leer.</value></data>
   <data name="Error.Description.GreaseweazlePosition"><value>El cabezal de la unidad no está en el cilindro solicitado ({0}). Recalibrar la unidad antes de leer.</value></data>
+  <data name="Error.Description.Chip.InvalidConfiguration"><value>{0}: configuración inválida.</value></data>
+  <data name="Error.Description.Chip.InvalidRegister"><value>{0}: registro inválido.</value></data>
+  <data name="Error.Description.Chip.InvalidDmaAddress"><value>{0}: DMA - dirección inválida.</value></data>
+  <data name="Error.Description.Chip.FifoOverflow"><value>{0}: FIFO - el flujo de amortiguación.</value></data>
+  <data name="Error.Description.Chip.InvalidContext"><value>{0}: Estado salvo inválido.</value></data>
+  <data name="Error.Description.Chip.BufferTooSmall"><value>{0}: el búfer es demasiado pequeño.</value></data>
+  <data name="Error.Description.Chip.OperationInProgress"><value>{0}: ya se está realizando una operación.</value></data>
+  <data name="Error.Description.Chip.UnsupportedFormat"><value>{0}: formato sin soporte.</value></data>
+  <data name="Error.Description.Chip.CrcMismatch"><value>{0}: CRC - La verificación falló.</value></data>
+  <data name="Error.Description.Chip.Parameter"><value>{0}&#xA;Parámetro: {1}&#xA;Valor: {2}</value></data>
 </root>

@@ -5,65 +5,66 @@ using System.Buffers.Binary;
 namespace RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
 public sealed partial class Lc8951
 {
-    private void cdd_read_data(ArrayPointer<byte> destination, ArrayPointer<byte> subheader) => _bus.ReadCdData(destination.Bytes(2328), subheader.IsNull ? [] : subheader.Bytes(4));
-    private void cdc_decoder_update(uint header)
+    private static void cdd_read_data<TSource>(TSource source, ArrayPointer<byte> destination, ArrayPointer<byte> subheader) where TSource : struct, IDecoderSectorSource
+        => source.Read(destination.Bytes(XaDataAndParitySize), subheader.IsNull ? [] : subheader.Bytes(SectorHeaderSize));
+    private void cdc_decoder_update<TSource>(uint header, TSource source) where TSource : struct, IDecoderSectorSource
     {
         unchecked
         {
-            if (((unchecked((int)(cdc.ctrl[(int)(0)])) & 128) != 0))
+            if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0Decode) != 0))
             {
-                new ArrayPointer<byte>(cdc.head, (int)(0) * 4).Cast<uint>()[0] = header;
-                cdc.stat[(int)(3)] = unchecked((byte)(0));
-                cdc.ifstat &= unchecked((byte)((~32)));
-                cdc.cycles[(int)(1)] = (sub_cycles + 267000);
-                if (((unchecked((int)(cdc.ifctrl)) & 32) != 0))
+                int cycle = sub_cycles;
+                byte previousIrq = cdc.irq;
+                if (cycle > cdc.cycles[IrqCycleIndex]) previousIrq &= DecoderInterruptClear;
+                new ArrayPointer<byte>(cdc.head, CurrentHeaderIndex * SectorHeaderSize).Cast<uint>()[0] = header;
+                cdc.stat[StatusValidationIndex] = unchecked((byte)(0));
+                cdc.ifstat &= unchecked((byte)((~DecoderInterrupt)));
+                cdc.cycles[IrqCycleIndex] = (cycle + _decoderInterruptDelay);
+                if (((unchecked((int)(cdc.ifctrl)) & DecoderInterrupt) != 0))
                 {
-                    if (((!((unchecked((int)(cdc.irq)) & 64) != 0)) && ((unchecked((int)(scd_regs[(int)((50 >> 1))].Low)) & 32) != 0)))
-                    {
-                        pending |= unchecked((byte)((1 << 5)));
-                        s68k_update_irq(unchecked((uint)(((unchecked((int)(pending)) & unchecked((int)(scd_regs[(int)((50 >> 1))].Low))) >> 1))));
-                    }
+                    if (previousIrq == 0)
+                        _bus.RequestInterrupt();
 
-                    cdc.irq |= unchecked((byte)(32));
+                    cdc.irq = (byte)(previousIrq | DecoderInterrupt);
                 }
 
-                if (((unchecked((int)(cdc.ctrl[(int)(0)])) & 4) != 0))
+                if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0BufferWrite) != 0))
                 {
                     int offset = default;
-                    cdc.pt.Word += unchecked((ushort)(2352));
-                    cdc.wa.Word += unchecked((ushort)(2352));
-                    offset = (unchecked((int)(cdc.pt.Word)) & 16383);
+                    cdc.pt.Word += unchecked((ushort)(RawSectorSize));
+                    cdc.wa.Word += unchecked((ushort)(RawSectorSize));
+                    offset = (unchecked((int)(cdc.pt.Word)) & BufferAddressMask);
                     (new ArrayPointer<byte>(cdc.ram) + offset).Cast<uint>()[0] = header;
-                    offset += 4;
-                    if ((unchecked((int)(new ArrayPointer<byte>(cdc.head, (int)(0) * 4)[(int)(3)])) == 1))
+                    offset += SectorHeaderSize;
+                    if ((unchecked((int)(new ArrayPointer<byte>(cdc.head, CurrentHeaderIndex * SectorHeaderSize)[(int)(3)])) == 1))
                     {
-                        cdd_read_data((new ArrayPointer<byte>(cdc.ram) + offset), default(ArrayPointer<byte>));
-                        offset += 2048;
+                        cdd_read_data(source, (new ArrayPointer<byte>(cdc.ram) + offset), default(ArrayPointer<byte>));
+                        offset += Mode1DataSize;
                     }
                     else
                     {
-                        if (((unchecked((int)(cdc.ctrl[(int)(1)])) & 8) != 0))
+                        if (((unchecked((int)(cdc.ctrl[Control1Index])) & Control1Mode2) != 0))
                         {
-                            cdd_read_data(((new ArrayPointer<byte>(cdc.ram) + offset) + 8), new ArrayPointer<byte>(cdc.head, (int)(1) * 4));
-                            (new ArrayPointer<byte>(cdc.ram) + offset).Cast<uint>()[0] = new ArrayPointer<byte>(cdc.head, (int)(1) * 4).Cast<uint>()[0];
-                            ((new ArrayPointer<byte>(cdc.ram) + offset) + 4).Cast<uint>()[0] = new ArrayPointer<byte>(cdc.head, (int)(1) * 4).Cast<uint>()[0];
-                            offset += 2336;
+                            cdd_read_data(source, ((new ArrayPointer<byte>(cdc.ram) + offset) + XaSubheaderSize), new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize));
+                            (new ArrayPointer<byte>(cdc.ram) + offset).Cast<uint>()[0] = new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize).Cast<uint>()[0];
+                            ((new ArrayPointer<byte>(cdc.ram) + offset) + 4).Cast<uint>()[0] = new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize).Cast<uint>()[0];
+                            offset += (RawSectorSize - Mode1DataOffset);
                         }
                         else
                         {
-                            cdd_read_data((new ArrayPointer<byte>(cdc.ram) + offset), new ArrayPointer<byte>(cdc.head, (int)(1) * 4));
-                            offset += 2328;
+                            cdd_read_data(source, (new ArrayPointer<byte>(cdc.ram) + offset), new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize));
+                            offset += XaDataAndParitySize;
                         }
 
-                        if (((unchecked((int)(cdc.ctrl[(int)(0)])) & 16) != 0))
+                        if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0FormFromSubheader) != 0))
                         {
-                            cdc.stat[(int)(2)] = unchecked((byte)(((unchecked((int)(cdc.ctrl[(int)(1)])) & 8) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, (int)(1) * 4)[(int)(2)])) & 32) >> 3))));
+                            cdc.stat[StatusModeIndex] = unchecked((byte)(((unchecked((int)(cdc.ctrl[Control1Index])) & Control1Mode2) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize)[(int)(2)])) & XaSubmodeForm2) >> XaFormStatusShift))));
                         }
                     }
 
-                    if ((offset > 16384))
+                    if ((offset > BufferCapacity))
                     {
-                        CopyMemory(new ArrayPointer<byte>(cdc.ram), (new ArrayPointer<byte>(cdc.ram) + 16384), (offset - 16384));
+                        CopyMemory(new ArrayPointer<byte>(cdc.ram), (new ArrayPointer<byte>(cdc.ram) + BufferCapacity), (offset - BufferCapacity));
                     }
                 }
             }

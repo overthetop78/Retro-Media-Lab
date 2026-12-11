@@ -20,7 +20,7 @@ public sealed class Lc8951DmaTests
         bus.Registers[0x32 >> 1].Low = 0x20;
         bus.SubStopped = 0x10;
         chip.CycleCounters[0] = 1000;
-        chip.ActiveDma = chip.ProgramDmaCallback;
+        chip.ActiveDma = bus.DmaProgramRam;
         chip.UpdateDma(900);
         chip.UpdateDma(1000);
         chip.UpdateDma(1112);
@@ -59,7 +59,7 @@ public sealed class Lc8951DmaTests
         chip.Reset();
         object state = typeof(Lc8951).GetField("cdc", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chip)!;
         state.GetType().GetField("dbc")!.SetValue(state, (Register16)(ushort)31);
-        chip.ActiveDma = chip.ProgramDmaCallback;
+        chip.ActiveDma = bus.DmaProgramRam;
         chip.CycleCounters[0] = -16;
         chip.UpdateDma(0xffffffe0);
         Assert.Empty(bus.Transfers);
