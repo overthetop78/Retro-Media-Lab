@@ -1,6 +1,4 @@
-using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.Common.Registers;
-using System.Buffers.Binary;
 using RetroMediaLab.Chips.Common.Diagnostics;
 
 namespace RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
@@ -21,9 +19,9 @@ public sealed partial class Lc8951
         if (profile is not (Lc8951Profile.Lc8951 or Lc8951Profile.Lc89515))
             throw new ChipException(ChipError.InvalidConfiguration, Lc8951Diagnostics.Lc8951, nameof(profile), profile);
         _bus = bus;
-        if (bus.ClockFrequency <= 0)
-            throw new ChipException(ChipError.InvalidConfiguration, Lc8951Diagnostics.Lc8951, nameof(bus.ClockFrequency), bus.ClockFrequency);
         _clockFrequency = bus.ClockFrequency;
+        if (_clockFrequency < DecoderBlocksPerSecond)
+            throw new ChipException(ChipError.InvalidConfiguration, Lc8951Diagnostics.Lc8951, nameof(bus.ClockFrequency), _clockFrequency);
         Profile = profile;
     }
 
@@ -44,5 +42,4 @@ public sealed partial class Lc8951
 
     public void WriteRegister(byte address, byte data) => cdc_reg_w(address, data);
     public byte ReadRegister(byte address) => cdc_reg_r(address);
-    private static void CopyMemory(ArrayPointer<byte> destination, ArrayPointer<byte> source, int length) => source.Bytes(length).CopyTo(destination.Bytes(length));
 }

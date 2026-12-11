@@ -4,8 +4,14 @@ public sealed partial class Lc8951
 {
     public void AdvanceDecoder(int cycle)
     {
-        int deadline = _decoder.Deadline;
-        if (AdvanceDecoderWork(cycle, out Lc8951SectorFormat format)) PublishDecoderInterrupt(deadline, monitor: false, format);
+        while (true)
+        {
+            int deadline = _decoder.Deadline;
+            uint generation = _signalGeneration;
+            if (!AdvanceDecoderWork(cycle, out Lc8951SectorFormat format)) return;
+            PublishDecoderInterrupt(deadline, monitor: false, format, cycle);
+            if (generation != _signalGeneration) return;
+        }
     }
 
     private bool AdvanceDecoderWork(int cycle, out Lc8951SectorFormat format)
@@ -57,7 +63,7 @@ public sealed partial class Lc8951
         cdc.stat[StatusValidationIndex] |= StatusNotValidated;
     }
 
-    private void PublishDecoderInterrupt(int cycle, bool monitor, Lc8951SectorFormat format = Lc8951SectorFormat.Unknown)
+    private void PublishDecoderInterrupt(int cycle, bool monitor, Lc8951SectorFormat format = Lc8951SectorFormat.Unknown, int? observedCycle = null)
     {
         int microseconds = monitor ? MonitorInterruptMicroseconds
             : format == Lc8951SectorFormat.Mode2Form2
@@ -68,9 +74,12 @@ public sealed partial class Lc8951
         cdc.ifstat &= DecoderInterruptClear;
         byte previous = cdc.irq;
         cdc.irq = (byte)(~cdc.ifstat & cdc.ifctrl & InterruptMask);
-        if (unchecked(sub_cycles - cdc.cycles[IrqCycleIndex]) >= 0)
+        int currentCycle = sub_cycles;
+        if (observedCycle is int observed && unchecked(observed - currentCycle) > 0)
+            currentCycle = observed;
+        if (unchecked(currentCycle - cdc.cycles[IrqCycleIndex]) >= 0)
         {
-            ExpireDecoderInterrupt(sub_cycles);
+            ExpireDecoderInterrupt(currentCycle);
             return;
         }
         if (previous != 0 || cdc.irq == 0) return;

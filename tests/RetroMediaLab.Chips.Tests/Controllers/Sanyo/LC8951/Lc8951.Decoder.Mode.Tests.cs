@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Common.Diagnostics;
 using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
 using static RetroMediaLab.Chips.Tests.Controllers.Sanyo.Lc8951SectorFixture;
 
@@ -123,6 +124,74 @@ public sealed class Lc8951DecoderModeTests
         Assert.Equal(Sector(1), rig.Output());
         Assert.Equal(1, rig.Bus.Interrupts);
         Assert.True(rig.Chip.CanLoadContext(rig.Save()));
+    }
+
+    [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(1, true, false)]
+    [InlineData(0, false, true)]
+    [InlineData(1, true, true)]
+    public void RepeatedCorrectionCatchesUpWithoutPublishingExpiredInterrupts(int profile, bool expired, bool busClockLags)
+    {
+        var rig = new Rig(profile);
+        rig.Input(); rig.Finish();
+        rig.Chip.ReadRegister(15);
+        rig.Chip.WriteRegister(10, 0xa3);
+        rig.Chip.UpdateDecoder(0);
+        int pulseTicks = (ClockHz * 1800 + 999999) / 1000000;
+        int observed = 5 * BlockTicks + (expired ? pulseTicks : 0);
+        if (!busClockLags) rig.Bus.Cycle = observed;
+        rig.Chip.AdvanceDecoder(observed);
+        Assert.Equal(expired ? 1 : 2, rig.Bus.Interrupts);
+        rig.Bus.Cycle = 5 * BlockTicks + pulseTicks;
+        rig.Chip.AdvanceDecoder(rig.Bus.Cycle);
+        Assert.Equal(BlockTicks - pulseTicks, rig.Chip.CyclesUntilDecoderEvent(rig.Bus.Cycle, int.MaxValue));
+        Assert.True(rig.Chip.CanLoadContext(rig.Save()));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void RepeatedCatchUpStopsWhenInterruptCallbackResetsAndRearmsDecoder(int profile)
+    {
+        var rig = new Rig(profile);
+        rig.Input(); rig.Finish(); rig.Chip.ReadRegister(15);
+        rig.Chip.WriteRegister(10, 0xa3); rig.Chip.UpdateDecoder(0);
+        rig.Bus.OnInterrupt = () =>
+        {
+            rig.Bus.OnInterrupt = null;
+            rig.Chip.Reset(); rig.Bus.Cycle = 0;
+            rig.Chip.WriteRegister(1, 0x20);
+            rig.Chip.WriteRegister(10, 0xa7);
+            rig.Chip.WriteRegister(11, 0xd0);
+            rig.Input();
+        };
+        rig.Bus.Cycle = 5 * BlockTicks;
+        rig.Chip.AdvanceDecoder(rig.Bus.Cycle);
+        Assert.Equal(2, rig.Bus.Interrupts);
+        Assert.Equal(0, rig.Bus.Cycle);
+        Assert.Equal(BlockTicks, rig.Chip.CyclesUntilDecoderEvent(0, int.MaxValue));
+        Assert.Equal(0, rig.Chip.ReadRegister(12));
+        Assert.True(rig.Chip.CanLoadContext(rig.Save()));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(74)]
+    public void ClockBelowOneTickPerBlockIsRejected(int frequency)
+    {
+        var error = Assert.Throws<ChipException>(() => new Lc8951(new Bus { ClockFrequency = frequency }));
+        Assert.Equal(ChipError.InvalidConfiguration, error.Error);
+    }
+
+    [Fact]
+    public void MinimumClockStillAdvancesRepeatedCorrection()
+    {
+        var rig = new Rig(clockFrequency: 75);
+        rig.Input(); rig.Chip.WriteRegister(10, 0xa3);
+        rig.Bus.Cycle = 5; rig.Chip.AdvanceDecoder(5);
+        Assert.Equal(1, rig.Bus.Interrupts);
+        Assert.Equal(1, rig.Chip.CyclesUntilDecoderEvent(5, int.MaxValue));
     }
 
 }

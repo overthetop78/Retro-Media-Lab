@@ -194,15 +194,4 @@ public sealed partial class Lc8951
             sector[i] ^= (byte)mask;
         }
     }
-
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void ReadSerialSector(SerialState serial, Span<byte> destination, Span<byte> subheader)
-    {
-        if (!subheader.IsEmpty) serial.Frame.AsSpan(XaSubheaderOffset, subheader.Length).CopyTo(subheader);
-        int offset = serial.Frame[SectorModeOffset] == SectorMode1 ? Mode1DataOffset : XaDataOffset;
-        int available = serial.Frame[SectorModeOffset] == SectorMode1 ? Mode1DataSize : XaDataAndParitySize;
-        int count = Math.Min(destination.Length, available);
-        serial.Frame.AsSpan(offset, count).CopyTo(destination);
-        destination[count..].Clear();
-    }
 }

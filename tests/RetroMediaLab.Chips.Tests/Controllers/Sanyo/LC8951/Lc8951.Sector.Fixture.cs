@@ -15,7 +15,7 @@ internal static class Lc8951SectorFixture
         public byte[] Sector = [];
         public Action? OnInterrupt;
         public int CurrentCycle => Cycle;
-        public int ClockFrequency => ClockHz;
+        public int ClockFrequency { get; set; } = ClockHz;
         public void RequestInterrupt() { Interrupts++; OnInterrupt?.Invoke(); }
         public void ResetHostInterface() { }
         public void StartTransfer(bool restarted) { }
@@ -31,8 +31,9 @@ internal static class Lc8951SectorFixture
         internal readonly Bus Bus = new();
         internal readonly Lc8951 Chip;
         private bool _serial, _left;
-        internal Rig(int profile = 0, int format = 1, byte control0 = 0xa7, byte? control1 = null)
+        internal Rig(int profile = 0, int format = 1, byte control0 = 0xa7, byte? control1 = null, int clockFrequency = ClockHz)
         {
+            Bus.ClockFrequency = clockFrequency;
             Bus.Sector = Sector(format);
             Chip = new(Bus, (Lc8951Profile)profile);
             Chip.Reset();

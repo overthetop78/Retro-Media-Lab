@@ -146,7 +146,9 @@ public sealed partial class Lc8951
         _decoder.MissingEdc = _decoder.Format == Lc8951SectorFormat.Mode2Form2
             && BinaryPrimitives.ReadUInt32LittleEndian(sector[offset..]) == 0;
         _decoder.CrcValid = _decoder.EdcEnabled && ValidateEdc(sector, start, offset);
-        bool eccValid = _decoder.NoCorrection || ValidateSectorEcc(sector);
+        bool eccValid = _decoder.NoCorrection
+            || (_decoder.Control0 & (Control0CorrectionP | Control0CorrectionQ)) == 0
+            || ValidateSectorEcc(sector);
         if (_decoder.CorrectedSymbols != 0)
         {
             StoreDecoderBlock(_decoder.Pointer, sector);
