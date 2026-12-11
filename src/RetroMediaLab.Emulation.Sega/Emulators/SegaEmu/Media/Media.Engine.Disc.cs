@@ -59,6 +59,18 @@ internal sealed class MediaEngineDisc : ICdDriveMedia, IDisposable
         CheckAlive();
         _image.ReadDataSector(lba, destination, subheader, _cancellation);
     }
+    public void ReadRaw(int track, int lba, Memory<byte> destination)
+    {
+        CheckAlive();
+        ValueTask read = _image.ReadRawSectorAsync(
+            track, lba - _tracks[track].FirstSector,
+            checked((uint)(lba + MegaCdCdcConstants.OpticalLeadInSectors)),
+            destination, _cancellation);
+        if (read.IsCompletedSuccessfully)
+            read.GetAwaiter().GetResult();
+        else
+            read.AsTask().GetAwaiter().GetResult();
+    }
     public int ReadAudio(int trackIndex, long sampleFrame, Span<short> destination)
     {
         CheckAlive();

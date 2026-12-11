@@ -44,6 +44,27 @@ public sealed class CddMediaTests
                 .Invoke([image, CancellationToken.None]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RawSdkReadPreservesEveryRecordedByteAndItsFrameAddress(bool asynchronous)
+    {
+        using var image = new OpticalDisc(75) { AsynchronousRawRead = asynchronous };
+        using MediaEngineDisc media = (MediaEngineDisc)typeof(MediaEngineDisc).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic, null,
+            [typeof(IEmulationOpticalDisc), typeof(CancellationToken)], null)!
+            .Invoke([image, CancellationToken.None]);
+        byte[] raw = new byte[2352];
+        media.ReadRaw(0, 10, raw);
+        Assert.Equal(image.RawSector, raw);
+        media.ReadRaw(0, -1, raw);
+        Assert.Equal(149u, image.LastRawFrameAddress);
+        media.ReadRaw(0, 10, raw);
+        Assert.Equal(image.RawSector, raw);
+        Assert.Equal(10, image.LastRawRelative);
+        Assert.Equal(160u, image.LastRawFrameAddress);
+    }
+
     [Fact]
     public void InvalidMountPreservesBorrowedMediaAndAudioPosition()
     {
@@ -100,12 +121,17 @@ public sealed class CddMediaTests
             drive.ReadData(data, []);
             Assert.Equal(10, media.LastDataLba);
             Assert.All(data, value => Assert.Equal(0x5a, value));
+            byte[] raw = new byte[2352];
+            Assert.True(drive.ReadRaw(raw));
+            Assert.All(raw, value => Assert.Equal(0x5a, value));
+            drive.Lba = -1; Assert.True(drive.ReadRaw(raw)); Assert.Equal(-1, media.LastDataLba); drive.Lba = 10;
             drive.Status = 1;
             drive.Update();
             Assert.Equal(11, drive.Lba);
             Assert.NotEqual(0u, bus.DecoderHeader);
             drive.Unload();
             Assert.False(media.Disposed);
+            Assert.False(drive.ReadRaw(raw));
         }
         finally
         {
@@ -192,6 +218,8 @@ public sealed class CddMediaTests
             destination.Fill(0x5a);
         }
 
+        public void ReadRaw(int track, int lba, Memory<byte> destination) { LastDataLba = lba; destination.Span.Fill(0x5a); }
+
         public int ReadAudio(int trackIndex, long sampleFrame, Span<short> destination)
         {
             LastAudioOffset = sampleFrame;
@@ -211,6 +239,18 @@ public sealed class CddMediaTests
         public bool IsBinCue => false;
         public bool AudioBigEndian => false;
         public bool Disposed { get; private set; }
+        public bool AsynchronousRawRead { get; init; }
+        public byte[] RawSector { get; } = Enumerable.Range(0, 2352).Select(i => (byte)(i * 13 + 7)).ToArray();
+        public long LastRawRelative { get; private set; }
+        public uint LastRawFrameAddress { get; private set; }
+        public int FindTrack(long lba) => 0;
+        public async ValueTask ReadRawSectorAsync(int trackIndex, long relativeSector, uint frameAddress, Memory<byte> destination, CancellationToken cancellationToken = default)
+        {
+            if (AsynchronousRawRead) await Task.Yield();
+            LastRawRelative = relativeSector;
+            LastRawFrameAddress = frameAddress;
+            RawSector.AsSpan().CopyTo(destination.Span);
+        }
         public Task PrecacheAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public ValueTask ReadStoredSectorAsync(int trackIndex, long relativeSector, Memory<byte> destination, CancellationToken cancellationToken = default)
         {

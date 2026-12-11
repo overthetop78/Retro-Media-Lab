@@ -26,6 +26,7 @@ public sealed partial class Lc8951
         uint generation = _signalGeneration;
         if (serial.Lrck != lrck)
         {
+            ObserveSerialWordDuration(serial, sub_cycles);
             if (!serial.Lmsel && serial.Bits == SerialWordBits)
             {
                 serial.Bits = 0;
@@ -78,26 +79,60 @@ public sealed partial class Lc8951
     private void ReceiveSerialByte(SerialState serial, byte data, bool error)
     {
         if (serial.Decoding) return;
-        if (serial.Position == 0)
+        byte syncControl = cdc.ctrl[Control1Index];
+        bool detect = (syncControl & Control1SyncDetection) != 0;
+        bool insert = (syncControl & Control1SyncInsertion) != 0;
+        if (!detect && !insert)
+        {
+            serial.Position = serial.SyncCount = 0;
+            serial.Synchronized = false;
+            return;
+        }
+        bool sync = false;
+        if (detect)
         {
             if (serial.SyncCount == 0) serial.SyncCount = data == 0 ? 1 : 0;
             else if (serial.SyncCount <= SectorSyncOnes)
                 serial.SyncCount = data == SectorSyncFillByte ? serial.SyncCount + 1 : data == 0 ? 1 : 0;
-            else if (data == 0)
+            else
             {
-                serial.Frame.AsSpan(0, SectorSyncSize).Fill(SectorSyncFillByte);
-                serial.Frame[0] = serial.Frame[SectorSyncSize - 1] = 0;
-                Array.Clear(serial.Errors);
-                serial.Position = SectorSyncSize;
-                serial.SyncCount = 0;
-                if (_hostState is { BufferStopPending: true } host)
-                {
-                    cdc.ctrl[Control0Index] &= Control0BufferWriteClear;
-                    host.BufferStopPending = false;
-                }
+                sync = data == 0;
+                serial.SyncCount = sync ? 0 : data == 0 ? 1 : 0;
             }
-            else serial.SyncCount = 0;
+        }
+        if (serial.Position == 0 && !(serial.Synchronized && insert))
+        {
+            if (!sync)
+            {
+                if (insert && !detect) serial.Synchronized = true;
+                else return;
+            }
+            else
+            {
+                BeginSerialFrame(serial);
+                return;
+            }
+        }
+        else if (sync && serial.Position != SectorSyncSize - 1)
+        {
+            // An out-of-phase external sync truncates the current input block (§12.7.2).
+            uint faultGeneration = _signalGeneration;
+            cdc.stat[StatusDecodeIndex] = StatusIllegalSync;
+            cdc.stat[StatusValidationIndex] = 0;
+            _decoder.Active = false;
+            PublishDecoderInterrupt(sub_cycles, monitor: true);
+            if (faultGeneration == _signalGeneration) BeginSerialFrame(serial);
             return;
+        }
+        if (serial.Position == 0)
+        {
+            Array.Clear(serial.Errors);
+            serial.WordStatus0 = serial.WordStatus3 = 0;
+            if (_hostState is { BufferStopPending: true } host)
+            {
+                cdc.ctrl[Control0Index] &= Control0BufferWriteClear;
+                host.BufferStopPending = false;
+            }
         }
         int position = serial.Position++;
         serial.Frame[position] = data;
@@ -117,7 +152,31 @@ public sealed partial class Lc8951
             if (generation != _signalGeneration) return;
             serial.SectorCount++;
         }
-        finally { if (generation == _signalGeneration) { serial.Decoding = false; serial.Position = 0; } }
+        finally { if (generation == _signalGeneration) { serial.Decoding = false; serial.Position = serial.SyncCount = 0; } }
+    }
+
+    private void BeginSerialFrame(SerialState serial)
+    {
+        serial.Frame.AsSpan(0, SectorSyncSize).Fill(SectorSyncFillByte);
+        serial.Frame[0] = serial.Frame[SectorSyncSize - 1] = 0;
+        Array.Clear(serial.Errors);
+        serial.Position = SectorSyncSize;
+        serial.WordStatus0 = serial.WordStatus3 = 0;
+        serial.SyncCount = 0;
+        serial.Synchronized = true;
+        if (_hostState is { BufferStopPending: true } host)
+        {
+            cdc.ctrl[Control0Index] &= Control0BufferWriteClear;
+            host.BufferStopPending = false;
+        }
+    }
+
+    private static bool HasSectorSync(ReadOnlySpan<byte> sector)
+    {
+        if (sector[0] != 0 || sector[SectorSyncSize - 1] != 0) return false;
+        for (int i = 1; i <= SectorSyncOnes; i++)
+            if (sector[i] != SectorSyncFillByte) return false;
+        return true;
     }
 
     private static void DescrambleSerialSector(Span<byte> sector)

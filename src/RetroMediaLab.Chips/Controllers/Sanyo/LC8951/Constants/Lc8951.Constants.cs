@@ -9,5 +9,5 @@ public sealed partial class Lc8951
     private const int ExtendedHeaderSize = 16;
     private const int HostContextSize = 64;
     private const int SerialContextSize = SerialFrameOffset + RawSectorSize + SerialErrorBytes;
-    public const int ContextSize = LegacyContextSize + ExtendedHeaderSize + HostContextSize + SerialContextSize;
+    public const int ContextSize = LegacyContextSize + ExtendedHeaderSize + HostContextSize + SerialContextSize + DecoderContextSize;
 }

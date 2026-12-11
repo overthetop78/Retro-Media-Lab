@@ -34,11 +34,12 @@ public sealed partial class Lc8951
             int flags = BinaryPrimitives.ReadUInt16LittleEndian(serial);
             if ((flags & ~SerialFlagsMask) != 0 || (flags & SerialReservedFormat) == SerialReservedFormat || serial[SerialBitsOffset] > SerialWordBits || serial[SerialSyncOffset] > SectorSyncSize - 1
                 || BinaryPrimitives.ReadUInt16LittleEndian(serial[SerialPositionOffset..]) >= RawSectorSize) return false;
+            if ((serial[SerialWordStatus0Offset] & ~StatusShortWord) != 0 || (serial[SerialWordStatus3Offset] & ~StatusLongWord) != 0) return false;
             int position = BinaryPrimitives.ReadUInt16LittleEndian(serial[SerialPositionOffset..]);
-            if (position != 0 && (position < SectorSyncSize || serial[SerialSyncOffset] != 0)) return false;
+            if (position != 0 && position < SectorSyncSize && (flags & SerialSynchronizedFlag) == 0) return false;
             if (BinaryPrimitives.ReadUInt16LittleEndian(serial[SerialClocksOffset..]) < serial[SerialBitsOffset]) return false;
         }
-        return true;
+        return CanLoadDecoderContext(data, data[ContextFeaturesOffset]);
     }
 
     private void SaveExtendedContext(Span<byte> data)
@@ -48,7 +49,8 @@ public sealed partial class Lc8951
         BinaryPrimitives.WriteUInt32LittleEndian(data, ExtendedSignature);
         data[ContextVersionOffset] = ExtendedVersion;
         data[ContextProfileOffset] = (byte)Profile;
-        data[ContextFeaturesOffset] = (byte)((_hostState is null ? 0 : ContextHostFeature) | (_serialState is null ? 0 : ContextSerialFeature));
+        data[ContextFeaturesOffset] = (byte)((_hostState is null ? 0 : ContextHostFeature) | (_serialState is null ? 0 : ContextSerialFeature)
+            | (_decoderSector is null ? 0 : ContextDecoderSectorFeature) | (_erasureRam is null ? 0 : ContextErasureRamFeature));
         BinaryPrimitives.WriteUInt16LittleEndian(data[ContextHostSizeOffset..], HostContextSize);
         BinaryPrimitives.WriteUInt16LittleEndian(data[ContextSerialSizeOffset..], SerialContextSize);
         BinaryPrimitives.WriteUInt32LittleEndian(data[ContextTotalSizeOffset..], ContextSize);
@@ -68,8 +70,11 @@ public sealed partial class Lc8951
         {
             Span<byte> target = data[(ExtendedHeaderSize + HostContextSize)..];
             int flags = (serial.Csel ? SerialCselFlag : 0) | (serial.Lmsel ? SerialLmselFlag : 0) | (serial.Bck ? SerialBckFlag : 0)
-                | (serial.Lrck ? SerialLrckFlag : 0) | (serial.Data ? SerialDataFlag : 0) | (serial.C2 ? SerialC2Flag : 0);
+                | (serial.Lrck ? SerialLrckFlag : 0) | (serial.Data ? SerialDataFlag : 0) | (serial.C2 ? SerialC2Flag : 0)
+                | (serial.Synchronized ? SerialSynchronizedFlag : 0) | (serial.HasWordCycle ? SerialWordCycleFlag : 0);
             BinaryPrimitives.WriteUInt16LittleEndian(target, (ushort)flags);
+            target[SerialWordStatus0Offset] = serial.WordStatus0; target[SerialWordStatus3Offset] = serial.WordStatus3;
+            BinaryPrimitives.WriteInt32LittleEndian(target[SerialWordCycleOffset..], serial.WordCycle);
             target[SerialBitsOffset] = (byte)serial.Bits; target[SerialSyncOffset] = (byte)serial.SyncCount;
             BinaryPrimitives.WriteUInt16LittleEndian(target[SerialShiftOffset..], serial.Shift);
             BinaryPrimitives.WriteUInt16LittleEndian(target[SerialErrorShiftOffset..], serial.ErrorShift);
@@ -78,6 +83,7 @@ public sealed partial class Lc8951
             BinaryPrimitives.WriteUInt32LittleEndian(target[SerialCountOffset..], serial.SectorCount);
             serial.Frame.CopyTo(target[SerialFrameOffset..]); serial.Errors.CopyTo(target[(SerialFrameOffset + RawSectorSize)..]);
         }
+        SaveDecoderContext(data);
     }
 
     private void LoadExtendedContext(ReadOnlySpan<byte> data)
@@ -113,7 +119,12 @@ public sealed partial class Lc8951
             serial.SectorCount = BinaryPrimitives.ReadUInt32LittleEndian(source[SerialCountOffset..]);
             source.Slice(SerialFrameOffset, RawSectorSize).CopyTo(serial.Frame); source.Slice(SerialFrameOffset + RawSectorSize, SerialErrorBytes).CopyTo(serial.Errors);
             serial.Decoding = false;
+            serial.Synchronized = (flags & SerialSynchronizedFlag) != 0;
+            serial.HasWordCycle = (flags & SerialWordCycleFlag) != 0;
+            serial.WordStatus0 = source[SerialWordStatus0Offset]; serial.WordStatus3 = source[SerialWordStatus3Offset];
+            serial.WordCycle = BinaryPrimitives.ReadInt32LittleEndian(source[SerialWordCycleOffset..]);
         }
         else _serialState = null;
+        LoadDecoderContext(data, data[ContextFeaturesOffset]);
     }
 }

@@ -9,7 +9,7 @@ public sealed class MegaCdChipBus : ILc8951Bus, IMceGraphicsBus
     private readonly Action<uint>?[] _routes;
     public MegaCdChipBus() => _routes = [null, DmaPcm, DmaProgramRam, DmaWordRam0, DmaWordRam1, DmaWordRam2M];
     public int CurrentCycle => SubCycles;
-    public int DecoderInterruptDelay => 267000;
+    public int ClockFrequency => 50_000_000;
     public void RequestInterrupt()
     {
         if ((Registers[0x32 >> 1].Low & 0x20) == 0) return;
@@ -44,6 +44,7 @@ public sealed class MegaCdChipBus : ILc8951Bus, IMceGraphicsBus
         suspended = index == 6 ? _routes[2] : index == 7 ? _routes[5] : null;
     }
     public void ReadSector(Span<byte> destination, Span<byte> subheader) => ReadCdData(destination, subheader);
+    public bool ReadRawSector(Memory<byte> destination) { destination.Span.Fill(0x5a); return true; }
     private Register16 _address;
     public Register16[] Registers { get; } = new Register16[256];
     public byte HardwareType => 2;

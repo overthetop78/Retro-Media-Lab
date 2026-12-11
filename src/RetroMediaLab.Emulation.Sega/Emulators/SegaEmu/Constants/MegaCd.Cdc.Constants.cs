@@ -2,7 +2,6 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 
 internal static class MegaCdCdcConstants
 {
-    internal const int DecoderInterruptDelay = 267000;
     internal const int InterruptMaskRegister = 0x32 >> 1, ControlRegister = 0x04 >> 1, HostDataRegister = 0x08 >> 1;
     internal const int ResetRegister = 0, RamControlRegister = 1;
     internal const byte Interrupt = 0x20, InterruptClear = 0xdf, DestinationMask = 7;
@@ -14,6 +13,7 @@ internal static class MegaCdCdcConstants
     internal const byte MainCpuDestination = 2, SubCpuDestination = 3, PcmDestination = 4, ProgramDestination = 5, WordDestination = 7;
     internal const byte ExtendedBiosType0 = 2, ExtendedBiosType1 = 3, ExtendedAddressMask = 0x1f, StandardAddressMask = 0x0f;
     internal const int MaximumTracks = 99, HeaderDataSize = 2048;
+    internal const int OpticalLeadInSectors = 150;
     internal const int AudioTrackType = 0, Mode1TrackType = 1, Mode2TrackType = 2;
     internal const int CdcContextPrefixSize = 512 + 14;
 }

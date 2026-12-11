@@ -203,6 +203,7 @@ public sealed class AudioStateSourceTests
         public int LeadOutLba => 10000;
         public bool HasSubchannel => false;
         public void ReadData(int lba, Span<byte> destination, Span<byte> subheader) { destination.Clear(); subheader.Clear(); }
+        public void ReadRaw(int track, int lba, Memory<byte> destination) => destination.Span.Clear();
         public int ReadAudio(int trackIndex, long sampleFrame, Span<short> destination)
         {
             for (int i = 0; i < destination.Length; i++) destination[i] = (short)(1000 + (sampleFrame + i) % 512);

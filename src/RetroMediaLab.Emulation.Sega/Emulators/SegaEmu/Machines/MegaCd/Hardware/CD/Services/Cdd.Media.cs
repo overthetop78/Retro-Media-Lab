@@ -2,6 +2,7 @@ using RetroMediaLab.Chips.Audio.Common.Resampling;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.Common.Registers;
 using System.Buffers.Binary;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware.CD;
 public sealed partial class Cdd : IDisposable
@@ -94,6 +95,16 @@ public sealed partial class Cdd : IDisposable
         if (cdd.index >= cdd.toc.last || cdd.toc.tracks[cdd.index].type == 0 || cdd.lba < 0)
             return;
         _media?.ReadData(cdd.lba, destination, subheader);
+    }
+
+    public bool ReadRaw(Memory<byte> destination)
+    {
+        _cancellation.ThrowIfCancellationRequested();
+        if (_media is null || cdd.index >= cdd.toc.last
+            || cdd.toc.tracks[cdd.index].type == 0 || cdd.lba < -MegaCdCdcConstants.OpticalLeadInSectors)
+            return false;
+        _media.ReadRaw(cdd.index, cdd.lba, destination);
+        return true;
     }
 
     public void SeekAudio(int track, int lba) => _audioSamplePosition = (lba - cdd.toc.tracks[Math.Clamp(track, 0, 99)].start) * 588L;

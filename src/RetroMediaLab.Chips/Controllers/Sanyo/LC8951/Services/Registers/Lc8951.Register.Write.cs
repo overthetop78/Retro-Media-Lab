@@ -7,6 +7,7 @@ public sealed partial class Lc8951
 {
     private void cdc_reg_w(byte address, byte data)
     {
+        AdvanceDecoder(sub_cycles);
         unchecked
         {
             switch (address)
@@ -17,12 +18,6 @@ public sealed partial class Lc8951
                 case RegisterInterface:
                 {
                     byte prev_irq = cdc.irq;
-                    if ((sub_cycles > cdc.cycles[IrqCycleIndex]))
-                    {
-                        cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
-                        prev_irq &= unchecked((byte)((~DecoderInterrupt)));
-                    }
-
                     cdc.irq = unchecked((byte)((((~unchecked((int)(cdc.ifstat))) & unchecked((int)(data))) & InterruptMask)));
                     if (cdc.irq != 0 && prev_irq == 0)
                         _bus.RequestInterrupt();
@@ -83,20 +78,13 @@ public sealed partial class Lc8951
                 case RegisterControl0:
                 {
                     data = PrepareBufferControl(data);
-                    cdc.stat[StatusDecodeIndex] = unchecked((byte)((unchecked((int)(data)) & Control0Decode)));
-                    if ((!((unchecked((int)(data)) & Control0Decode) != 0)))
+                    if ((data & Control0Decode) == 0)
                     {
-                        cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
-                        cdc.irq &= unchecked((byte)((~DecoderInterrupt)));
-                    }
-
-                    if (((unchecked((int)(data)) & Control0FormFromSubheader) != 0))
-                    {
-                        cdc.stat[StatusModeIndex] = unchecked((byte)(((unchecked((int)(cdc.ctrl[Control1Index])) & Control1Mode2) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize)[(int)(2)])) & XaSubmodeForm2) >> XaFormStatusShift))));
-                    }
-                    else
-                    {
-                        cdc.stat[StatusModeIndex] = unchecked((byte)((unchecked((int)(cdc.ctrl[Control1Index])) & (Control1Mode2 | Control1Form2))));
+                        _decoder.Active = false;
+                        _decoder.Mode = Lc8951DecoderMode.Disabled;
+                        cdc.stat[StatusValidationIndex] |= StatusNotValidated;
+                        cdc.ifstat |= DecoderInterrupt;
+                        cdc.irq &= DecoderInterruptClear;
                     }
 
                     cdc.ctrl[Control0Index] = data;
@@ -105,15 +93,6 @@ public sealed partial class Lc8951
 
                 case RegisterControl1:
                 {
-                    if (((unchecked((int)(cdc.ctrl[Control0Index])) & Control0FormFromSubheader) != 0))
-                    {
-                        cdc.stat[StatusModeIndex] = unchecked((byte)(((unchecked((int)(data)) & Control1Mode2) | ((unchecked((int)(new ArrayPointer<byte>(cdc.head, XaHeaderIndex * SectorHeaderSize)[(int)(2)])) & XaSubmodeForm2) >> XaFormStatusShift))));
-                    }
-                    else
-                    {
-                        cdc.stat[StatusModeIndex] = unchecked((byte)((unchecked((int)(data)) & (Control1Mode2 | Control1Form2))));
-                    }
-
                     cdc.ctrl[Control1Index] = data;
                     break;
                 }

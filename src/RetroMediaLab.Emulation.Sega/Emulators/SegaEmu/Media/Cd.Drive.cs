@@ -70,6 +70,7 @@ internal sealed class CdDrive : IDisposable
     public void Update() => _controller.Update();
     public void ProcessCommand() => _controller.ProcessCommand();
     public void ReadData(Span<byte> destination, Span<byte> subheader) => _controller.ReadData(destination,subheader);
+    public bool ReadRaw(Memory<byte> destination) => _controller.ReadRaw(destination);
     public void SeekAudio(int track, int lba) => _controller.SeekAudio(track,lba);
     public void ReadAudio(uint samples) => _controller.ReadAudio(samples);
     public void UpdateAudio(uint samples) => _controller.UpdateAudio(samples);

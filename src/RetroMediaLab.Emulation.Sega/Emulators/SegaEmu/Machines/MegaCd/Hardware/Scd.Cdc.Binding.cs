@@ -13,8 +13,9 @@ internal sealed partial class Scd
     private Action<uint> word_ram_2M_dma_callback => _cdcTransfers[Cdc.RouteWord2M]!;
 
     int ILc8951Bus.CurrentCycle => sub.cycles;
-    int ILc8951Bus.DecoderInterruptDelay => Cdc.DecoderInterruptDelay;
+    int ILc8951Bus.ClockFrequency => (int)MasterClock;
     void ILc8951Bus.ReadSector(Span<byte> destination, Span<byte> subheader) => _cdd.ReadData(destination, subheader);
+    bool ILc8951Bus.ReadRawSector(Memory<byte> destination) => _cdd.ReadRaw(destination);
 
     void ILc8951Bus.RequestInterrupt()
     {

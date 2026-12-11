@@ -30,7 +30,16 @@ public sealed partial class Lc8951
     private const byte Control0BufferWrite = 0x04;
     private const byte Control0BufferWriteClear = 0xfb;
     private const byte Control0Decode = 0x80;
+    private const byte Control0CorrectionQ = 0x02;
+    private const byte Control0CorrectionP = 0x01;
+    private const byte Control0ErasureRam = 0x08;
+    private const byte Control0CorrectionMode = 0x20;
+    private const byte Control0ProcessingMask = Control0BufferWrite | Control0CorrectionP | Control0CorrectionQ;
     private const byte Control1Descramble = 0x20;
+    private const byte Control1ModeByteCheck = 0x02;
+    private const byte Control1CorrectionWrite = 0x10;
+    private const byte Control1SyncDetection = 0x40;
+    private const byte Control1SyncInsertion = 0x80;
     private const int BufferAddressMask = 0x3fff;
     private const int BufferCapacity = 0x4000;
     private const int RawSectorSize = 2352;

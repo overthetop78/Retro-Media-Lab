@@ -1185,8 +1185,10 @@ internal sealed partial class Scd
             int s68k_end_cycles = unchecked((int)((cd_cycles + cycles_per_line)));
             do {
             s68k_run_cycles = unchecked((int)((unchecked((uint)(s68k_end_cycles)) - cd_cycles)));
-            if (((timer > 0) && (timer < s68k_run_cycles))) {
-            s68k_run_cycles = timer;
+            _cdc.AdvanceDecoder(unchecked((int)cd_cycles));
+            if (timer > 0 && timer < s68k_run_cycles) s68k_run_cycles = timer;
+            s68k_run_cycles = _cdc.CyclesUntilDecoderEvent(unchecked((int)cd_cycles), s68k_run_cycles);
+            if (s68k_run_cycles < unchecked((int)(unchecked((uint)s68k_end_cycles) - cd_cycles))) {
             m68k_end_cycles = unchecked((int)((((cd_cycles + unchecked((uint)(s68k_run_cycles))) * unchecked((uint)(3420))) / cycles_per_line)));
             } else {
             m68k_end_cycles = unchecked((int)(cycles));
@@ -1205,6 +1207,7 @@ internal sealed partial class Scd
             }
             }
             }
+            _cdc.AdvanceDecoder(unchecked((int)cd_cycles));
             if ((timer != 0)) {
             timer -= s68k_run_cycles;
             if ((timer <= 0)) {
@@ -1233,8 +1236,7 @@ internal sealed partial class Scd
             stopwatch += unchecked((int)((unchecked((uint)((ticks * (384 * 4)))) - cycles)));
             sub.cycles -= unchecked((int)(cycles));
             gfx_cycles -= cycles;
-            cdc_cycles[(int)(0)] -= unchecked((int)(cycles));
-            cdc_cycles[(int)(1)] -= unchecked((int)(cycles));
+            _cdc.RebaseCycles(unchecked((int)cycles));
             main.poll_cycle = unchecked((uint)(0));
             sub.poll_cycle = unchecked((uint)(0));
         }

@@ -17,7 +17,8 @@ public sealed class Lc8951HostSerialTests
         {
             var bus = new Bus(); var chip = new Lc8951(bus, profile);
             chip.Reset(); chip.ConfigureSerial(false, false);
-            chip.WriteRegister(1, 0x20); chip.WriteRegister(10, 0x84);
+            chip.WriteRegister(1, 0x20); chip.WriteRegister(10, 0x84); chip.WriteRegister(11, 0xc0);
+            chip.WriteRegister(8, 0x24); chip.WriteRegister(9, 0x09);
             var sector = new byte[2352]; sector.AsSpan(1, 10).Fill(byte.MaxValue); sector[15] = 1;
             for (int i = 16; i < sector.Length; i++) sector[i] = (byte)i;
             int words = 0;
@@ -29,9 +30,10 @@ public sealed class Lc8951HostSerialTests
             bool left = true;
             for (int i = 0; i < sector.Length; i += 2)
             {
-                foreach (var line in WordLines((ushort)((sector[i] << 8) | sector[i + 1]), left, false, false, false)) Apply(chip, line);
+                foreach (var line in WordLines((ushort)((sector[i] << 8) | sector[i + 1]), left, false, false, false)) ApplyTimed(chip, bus, line);
                 left = !left;
             }
+            CompleteBlock(chip, bus);
             Assert.Equal(1, bus.Interrupts);
             Assert.Equal(1u, chip.SerialSectorCount);
             Assert.Equal(sector.Length / 2, words);
@@ -79,7 +81,7 @@ public sealed class Lc8951HostSerialTests
         Assert.NotEqual(0, serial[start + SerialBitsOffset]);
         Reject(state => BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(start + SerialClocksOffset), 0), serial);
         Reject(state => BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(start + SerialPositionOffset), 1), serial);
-        Reject(state => { BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(start + SerialPositionOffset), 12); state[start + SerialSyncOffset] = 1; }, serial);
+        Reject(state => { BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(start + SerialPositionOffset), 12); state[start + SerialSyncOffset] = 12; }, serial);
 
         void Reject(Action<byte[]> corrupt, byte[] valid)
         {
@@ -210,49 +212,58 @@ public sealed class Lc8951HostSerialTests
     {
         var bus = new Bus(); var chip = new Lc8951(bus, Lc8951Profile.Lc89515);
         chip.Reset(); chip.ConfigureSerial(false, false);
-        chip.WriteRegister(1, 0x20); chip.WriteRegister(10, 0x84); chip.WriteRegister(11, 0x20);
+        chip.WriteRegister(1, 0x20); chip.WriteRegister(10, 0x84); chip.WriteRegister(11, 0xe0);
+        chip.WriteRegister(8, 0x24); chip.WriteRegister(9, 0x09);
         byte[] sector = Enumerable.Range(0, 2352).Select(i => (byte)(i * 13 + (i >> 8))).ToArray();
         sector.AsSpan(0, 12).Fill(0xff); sector[0] = sector[11] = 0;
         sector[12] = 0; sector[13] = 2; sector[14] = 0; sector[15] = 1;
         byte[] wire = (byte[])sector.Clone(); ScrambleOracle(wire);
         bool left = true;
         byte[]? checkpoint = null;
+        (int Cycle, int Residue, bool Lrck) checkpointBus = default;
         for (int i = 0; i < wire.Length; i += 2)
         {
             if (i == 1000) { chip.WriteRegister(14, 8); chip.WriteRegister(10, 0x80); Assert.True(chip.BufferStopPending); }
-            if (i == 1000) { checkpoint = new byte[Lc8951.ContextSize]; chip.SaveContext(checkpoint); }
-            foreach (var line in WordLines((ushort)((wire[i] << 8) | wire[i + 1]), left, false, false, false)) Apply(chip, line);
+            if (i == 1000) { checkpoint = new byte[Lc8951.ContextSize]; chip.SaveContext(checkpoint); checkpointBus = (bus.Cycle, bus.LineResidue, bus.LastLrck); }
+            foreach (var line in WordLines((ushort)((wire[i] << 8) | wire[i + 1]), left, false, false, false)) ApplyTimed(chip, bus, line);
             left = !left;
         }
+        CompleteBlock(chip, bus);
         Assert.Equal(1u, chip.SerialSectorCount);
         Assert.Equal(sector.AsSpan(12, 4).ToArray(), chip.Ram.Span.Slice(2352, 4).ToArray());
         Assert.Equal(sector.AsSpan(16, 2048).ToArray(), chip.Ram.Span.Slice(2356, 2048).ToArray());
         Assert.True(chip.BufferStopPending);
         byte[] expected = new byte[Lc8951.ContextSize]; chip.SaveContext(expected);
         chip.LoadContext(checkpoint!);
+        (bus.Cycle, bus.LineResidue, bus.LastLrck) = checkpointBus;
         left = true; // 500 words precede the checkpoint.
         for (int i = 1000; i < wire.Length; i += 2)
         {
-            foreach (var line in WordLines((ushort)((wire[i] << 8) | wire[i + 1]), left, false, false, false)) Apply(chip, line);
+            foreach (var line in WordLines((ushort)((wire[i] << 8) | wire[i + 1]), left, false, false, false)) ApplyTimed(chip, bus, line);
             left = !left;
         }
+        CompleteBlock(chip, bus);
         byte[] restored = new byte[Lc8951.ContextSize]; chip.SaveContext(restored);
         Assert.Equal(expected, restored);
         for (int i = 0; i < wire.Length; i += 2)
         {
-            foreach (var line in WordLines((ushort)((wire[i] << 8) | wire[i + 1]), left, false, false, false)) Apply(chip, line);
+            foreach (var line in WordLines((ushort)((wire[i] << 8) | wire[i + 1]), left, false, false, false)) ApplyTimed(chip, bus, line);
             left = !left;
             if (i == 10) Assert.False(chip.BufferStopPending);
         }
         Assert.Equal(2u, chip.SerialSectorCount);
         Assert.Equal(2352, chip.ReadRegister(8) | (chip.ReadRegister(9) << 8));
         Assert.Equal(0, bus.SectorReads);
-        Assert.Equal(2, bus.Interrupts); // One assertion on each replay from the checkpoint.
-        bus.Cycle = bus.DecoderInterruptDelay + 1;
+        Assert.Equal(3, bus.Interrupts); // One completion on each replay, then the next monitor block.
+        bus.Cycle = bus.Cycle + (int)(((long)bus.ClockFrequency * 2750 + 999999) / 1000000) + 1;
         Assert.NotEqual(0, chip.ReadRegister(1) & 0x20);
         Assert.True(chip.IntPin);
-        chip.UpdateDecoder(0x01000200);
-        Assert.Equal(3, bus.Interrupts);
+        for (int i = 0; i < wire.Length; i += 2)
+        {
+            foreach (var line in WordLines((ushort)((wire[i] << 8) | wire[i + 1]), left, false, false, false)) ApplyTimed(chip, bus, line);
+            left = !left;
+        }
+        Assert.Equal(4, bus.Interrupts);
         Assert.False(chip.IntPin);
     }
 
@@ -317,19 +328,39 @@ public sealed class Lc8951HostSerialTests
         }
         yield return (rising, !left, false);
     }
+    private static void CompleteBlock(Lc8951 chip, Bus bus)
+    {
+        bus.Cycle += (bus.ClockFrequency + 74) / 75;
+        chip.AdvanceDecoder(bus.Cycle);
+    }
+
+    private static void ApplyTimed(Lc8951 chip, Bus bus, (bool bck, bool lrck, bool data) line)
+    {
+        if (line.lrck != bus.LastLrck)
+        {
+            int ticks = bus.ClockFrequency + bus.LineResidue;
+            bus.Cycle += ticks / 88200;
+            bus.LineResidue = ticks % 88200;
+            bus.LastLrck = line.lrck;
+        }
+        Apply(chip, line);
+    }
+
     private static void Apply(Lc8951 chip, (bool bck, bool lrck, bool data) line) => chip.SetSerialLines(line.bck, line.lrck, line.data);
 
     private sealed class Bus : ILc8951Bus
     {
-        public int Cycle, Interrupts, Completed, SectorReads;
+        public int Cycle, Interrupts, Completed, SectorReads, LineResidue;
+        public bool LastLrck;
         public Action? OnInterrupt;
         public int CurrentCycle => Cycle;
-        public int DecoderInterruptDelay => 267000;
+        public int ClockFrequency => 50_000_000;
         public void RequestInterrupt() { Interrupts++; OnInterrupt?.Invoke(); }
         public void ResetHostInterface() { }
         public void StartTransfer(bool restarted) { }
         public void CompleteTransfer(int cycle, bool dma) => Completed++;
         public void ReadSector(Span<byte> destination, Span<byte> subheader) { SectorReads++; throw new InvalidOperationException("Serial data must use the received sector."); }
+        public bool ReadRawSector(Memory<byte> destination) { SectorReads++; throw new InvalidOperationException("Serial data must use the received sector."); }
         public byte CaptureTransfer(Action<uint>? active, Action<uint>? suspended) => 0;
         public void RestoreTransfer(byte index, out Action<uint>? active, out Action<uint>? suspended) => active = suspended = null;
     }

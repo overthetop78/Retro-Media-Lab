@@ -7,6 +7,7 @@ public sealed partial class Lc8951
 {
     private byte cdc_reg_r(byte address)
     {
+        AdvanceDecoder(sub_cycles);
         unchecked
         {
             byte data = default;
@@ -17,12 +18,6 @@ public sealed partial class Lc8951
                     break;
                 case RegisterInterface:
                 {
-                    if ((sub_cycles > cdc.cycles[IrqCycleIndex]))
-                    {
-                        cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
-                        cdc.irq &= unchecked((byte)((~DecoderInterrupt)));
-                    }
-
                     data = cdc.ifstat;
                     break;
                 }
@@ -108,7 +103,6 @@ public sealed partial class Lc8951
                 case RegisterStatus3:
                 {
                     data = cdc.stat[StatusValidationIndex];
-                    cdc.stat[StatusValidationIndex] = unchecked((byte)(StatusNotValidated));
                     cdc.ifstat |= unchecked((byte)(DecoderInterrupt));
                     cdc.irq &= unchecked((byte)((~DecoderInterrupt)));
                     break;

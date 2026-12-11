@@ -10,6 +10,7 @@ public sealed partial class Lc8951
         _signalGeneration++;
         _hostState?.Reset();
         _serialState?.Reset();
+        ResetDecoderState();
         cdc.ifstat = default;
         cdc.ifctrl = default;
         cdc.dbc = default;
@@ -51,6 +52,7 @@ public sealed partial class Lc8951
             cdc.irq = unchecked((byte)(0));
             _hostState?.Reset();
             _serialState?.Reset();
+            ResetDecoderState();
 
             _bus.ResetHostInterface();
             HostSignalsChanged?.Invoke();
