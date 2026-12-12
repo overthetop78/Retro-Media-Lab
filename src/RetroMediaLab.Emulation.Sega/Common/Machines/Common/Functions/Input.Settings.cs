@@ -27,7 +27,7 @@ internal static partial class InputSettingsFunctions
             keyboard = maple
                 ? new EmulationInputBindingSet(KeyboardDefinitions(configuration), input.KeyboardBindings ?? new Dictionary<string, string>(),
                     EmulationInputSource.Keyboard | EmulationInputSource.Controller | EmulationInputSource.Mouse,
-                    DefaultVisualId: EmulationControllerVisualIds.DreamcastKeyboard)
+                    DefaultVisualId: EmulationPeripheralHardwareIds.DreamcastKeyboard)
                 : new EmulationInputBindingSet(
                     new Engine().SelectedAdapter(configuration)?.GetKeyboardDefinitions(configuration) ?? KeyboardDefinitions(configuration),
                     input.KeyboardBindings ?? EmulationSdk.InputProcessing.ToStrings(input.KeyboardMappings),
