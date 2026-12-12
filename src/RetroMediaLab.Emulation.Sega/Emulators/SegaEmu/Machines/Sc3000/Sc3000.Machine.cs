@@ -21,6 +21,7 @@ internal partial class Sc3000Machine(MachineResources resources) : SegaBoard(Sys
     ];
 
     private readonly Ppi8255 _ppi = new();
+    internal static IEnumerable<Key> SupportedKeys => s_keyboardRows.SelectMany(row => row).Where(key => key != Key.Unknown).Distinct();
     private byte[]? _basicCartridge;
     internal Sc3000Cassette Cassette { get; } = new();
     internal bool HasBasicCartridge => _basicCartridge is not null;

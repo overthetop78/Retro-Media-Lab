@@ -46,7 +46,8 @@ public enum PeripheralCategory
     SegaMasterTap,
     SegaWayPlay,
     SegaPico,
-    SegaTerebiOekaki
+    SegaTerebiOekaki,
+    SegaSaturnMultitap
 }
 
 public enum MouseAction { None, LeftButton, RightButton, MiddleButton }

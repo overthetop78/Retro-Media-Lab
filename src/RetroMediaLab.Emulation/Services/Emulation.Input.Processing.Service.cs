@@ -4,6 +4,21 @@ namespace RetroMediaLab.Emulation.Services;
 /// <remarks>Le service ne conserve aucune référence aux instantanés reçus.</remarks>
 internal sealed class EmulationInputProcessingService : IEmulationInputProcessing
 {
+    public IReadOnlySet<EmulationKey> MapKeyboardAssignments(EmulationInputSnapshot snapshot, IReadOnlyDictionary<string, string>? mappings)
+    {
+        if (mappings is null) return new HashSet<EmulationKey>(snapshot.Keys);
+        var result = new HashSet<EmulationKey>();
+        var fallback = snapshot.Controllers.FirstOrDefault() ?? EmulationControllerState.Empty;
+        foreach (var binding in mappings)
+            if (Enum.TryParse<EmulationKey>(binding.Key, out var target) && !string.IsNullOrWhiteSpace(binding.Value)
+                && EmulationInputMappingFunctions.InputSourcePressure(binding.Value, fallback, snapshot) > .5f) result.Add(target);
+        return result;
+    }
+    public IReadOnlyDictionary<string, bool> PhysicalMouse(EmulationInputSnapshot snapshot) => EmulationInputMappingFunctions.PhysicalMouse(snapshot);
+    public short MapAxis(string? positive, string? negative, EmulationInputAxisMode mode, int maximum,
+        int sensitivityPercent, ref EmulationInputAxisState state, EmulationInputSnapshot snapshot,
+        EmulationControllerState controller, int deadZonePercent = 0) =>
+        EmulationInputAxisMapping.Map(positive, negative, mode, maximum, sensitivityPercent, ref state, snapshot, controller, deadZonePercent);
     /// <inheritdoc/>
     public EmulationControllerPort? GetControllerPort(EmulationInputSettings settings, int port) => port < 0 ? null : settings.ControllerPorts.FirstOrDefault(item => (long)item.Number == (long)port + 1);
 

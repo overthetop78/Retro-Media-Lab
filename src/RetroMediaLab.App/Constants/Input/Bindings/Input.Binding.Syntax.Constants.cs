@@ -6,4 +6,5 @@ public static class InputBindingSyntaxConstants
     public const string MousePrefix = "Mouse:";
     public const string ControllerPrefix = "Controller:";
     public const string GameInputPrefix = "Controller:gameinput:";
+    internal const int PointerCaptureThreshold = 4;
 }

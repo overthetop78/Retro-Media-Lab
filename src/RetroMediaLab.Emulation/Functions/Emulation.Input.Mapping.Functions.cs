@@ -135,8 +135,37 @@ internal static class EmulationInputMappingFunctions
     internal static EmulationInputSnapshot Freeze(EmulationInputSnapshot? snapshot)
     {
         snapshot ??= EmulationInputSnapshot.Empty;
-        return snapshot with { Keys = new HashSet<EmulationKey>(snapshot.Keys), Pointer = snapshot.Pointer with { }, Controllers = snapshot.Controllers.ToArray(), HostCharacters = snapshot.HostCharacters?.ToDictionary(item => item.Key, item => item.Value) };
+        return snapshot with { Keys = new HashSet<EmulationKey>(snapshot.Keys), Pointer = snapshot.Pointer with { }, Pointers = snapshot.Pointers.ToArray(), Controllers = snapshot.Controllers.ToArray(), HostCharacters = snapshot.HostCharacters?.ToDictionary(item => item.Key, item => item.Value) };
     }
+
+    internal static IReadOnlyList<EmulationPointerState> AccumulatePointers(IReadOnlyList<EmulationPointerState> previous, IReadOnlyList<EmulationPointerState> update) =>
+        update.Count == 0 ? update : update.Select(pointer =>
+        {
+            var old = previous.FirstOrDefault(item => item.DeviceId == pointer.DeviceId);
+            return old is null ? pointer : pointer with
+            {
+                DeltaX = SaturatingAdd(old.DeltaX, pointer.DeltaX), DeltaY = SaturatingAdd(old.DeltaY, pointer.DeltaY),
+                Wheel = SaturatingAdd(old.Wheel, pointer.Wheel), HorizontalWheel = SaturatingAdd(old.HorizontalWheel, pointer.HorizontalWheel)
+            };
+        }).ToArray();
+
+    internal static IReadOnlyList<EmulationPointerState> ConsumePointers(IReadOnlyList<EmulationPointerState> pointers) =>
+        pointers.Any(item => item.DeltaX != 0 || item.DeltaY != 0 || item.Wheel != 0 || item.HorizontalWheel != 0)
+            ? pointers.Select(item => item with { DeltaX = 0, DeltaY = 0, Wheel = 0, HorizontalWheel = 0 }).ToArray() : pointers;
+
+    internal static IReadOnlyList<EmulationControllerState> AccumulateControllerPointers(IReadOnlyList<EmulationControllerState> previous, IReadOnlyList<EmulationControllerState> update) =>
+        !update.Any(item => item.Pointer is not null) ? update : update.Select((item, index) =>
+            item.Pointer is { } pointer && index < previous.Count && previous[index].Pointer is { } old
+                ? item with { Pointer = pointer with
+                {
+                    DeltaX = SaturatingAdd(old.DeltaX, pointer.DeltaX), DeltaY = SaturatingAdd(old.DeltaY, pointer.DeltaY),
+                    Wheel = SaturatingAdd(old.Wheel, pointer.Wheel), HorizontalWheel = SaturatingAdd(old.HorizontalWheel, pointer.HorizontalWheel)
+                } } : item).ToArray();
+
+    internal static IReadOnlyList<EmulationControllerState> ConsumeControllerPointers(IReadOnlyList<EmulationControllerState> controllers) =>
+        !controllers.Any(item => item.Pointer is { } p && (p.DeltaX != 0 || p.DeltaY != 0 || p.Wheel != 0 || p.HorizontalWheel != 0))
+            ? controllers : controllers.Select(item => item.Pointer is { } pointer
+                ? item with { Pointer = pointer with { DeltaX = 0, DeltaY = 0, Wheel = 0, HorizontalWheel = 0 } } : item).ToArray();
 
     internal static int SaturatingAdd(int left, int right) => (int)Math.Clamp((long)left + right, int.MinValue, int.MaxValue);
 
@@ -348,6 +377,16 @@ internal static class EmulationInputMappingFunctions
         ["WheelLeft"] = pointer.HorizontalWheel < 0, ["WheelRight"] = pointer.HorizontalWheel > 0
     };
 
+    internal static IReadOnlyDictionary<string, bool> PhysicalMouse(EmulationInputSnapshot snapshot)
+    {
+        var result = new Dictionary<string, bool>(PhysicalMouse(snapshot.Pointer), StringComparer.OrdinalIgnoreCase);
+        foreach (var pointer in snapshot.Pointers)
+            foreach (var pair in PhysicalMouse(pointer)) result[pointer.DeviceId + ":" + pair.Key] = pair.Value;
+        return result;
+    }
+
+    private static readonly IReadOnlyDictionary<string, bool> NoMouse = new Dictionary<string, bool>();
+
     internal static float ControllerSourceValue(string source, EmulationControllerState controller)
     {
         var name = SourceControlName(source);
@@ -441,7 +480,7 @@ internal static class EmulationInputMappingFunctions
 
     internal static float InputSourcePressure(string source, EmulationControllerState controller, EmulationInputSnapshot snapshot) => SourcePressure(
         source.Contains(':') ? source : EmulationInputMappingConstants.KeyboardPrefix + source, controller, snapshot.Controllers, snapshot.Keys,
-        PhysicalMouse(snapshot.Pointer));
+        source.Contains(EmulationInputMappingConstants.MousePrefix, StringComparison.OrdinalIgnoreCase) ? PhysicalMouse(snapshot) : NoMouse);
 
     internal static float InputSourcePressure(string source, EmulationControllerState controller, IReadOnlyList<EmulationControllerState> physical,
         IReadOnlySet<EmulationKey> keys, IReadOnlyDictionary<string, bool> mouse) => SourcePressure(source, controller, physical, keys, mouse);
@@ -461,6 +500,19 @@ internal static class EmulationInputMappingFunctions
 
     internal static string? OppositeControllerAxisSource(string source)
     {
+        if (source.StartsWith(EmulationPointerCommandIds.MousePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            int separator = source.LastIndexOf(':');
+            string? command = source[(separator + 1)..] switch
+            {
+                EmulationPointerCommandIds.MoveLeft => EmulationPointerCommandIds.MoveRight,
+                EmulationPointerCommandIds.MoveRight => EmulationPointerCommandIds.MoveLeft,
+                EmulationPointerCommandIds.MoveUp => EmulationPointerCommandIds.MoveDown,
+                EmulationPointerCommandIds.MoveDown => EmulationPointerCommandIds.MoveUp,
+                _ => null
+            };
+            return command is null ? null : source[..(separator + 1)] + command;
+        }
         if (source.Contains('+') && !source.EndsWith('+'))
         {
             var parts = source.Split('+', StringSplitOptions.TrimEntries);
@@ -504,14 +556,7 @@ internal static class EmulationInputMappingFunctions
             return Enum.TryParse<EmulationKey>(mapping[EmulationInputMappingConstants.KeyboardPrefix.Length..], out var key)
                 && snapshot.Keys.Contains(key);
         if (mapping.StartsWith(EmulationInputMappingConstants.MousePrefix, StringComparison.OrdinalIgnoreCase))
-            return mapping[EmulationInputMappingConstants.MousePrefix.Length..] switch
-            {
-                "Left" => snapshot.Pointer.Left, "Right" => snapshot.Pointer.Right, "Middle" => snapshot.Pointer.Middle,
-                "XButton1" => snapshot.Pointer.ExtendedButton1, "XButton2" => snapshot.Pointer.ExtendedButton2,
-                "WheelUp" => snapshot.Pointer.Wheel > 0, "WheelDown" => snapshot.Pointer.Wheel < 0,
-                "WheelLeft" => snapshot.Pointer.HorizontalWheel < 0, "WheelRight" => snapshot.Pointer.HorizontalWheel > 0,
-                _ => false
-            };
+            return InputSourcePressure(mapping, controller, snapshot) > .5f;
         return mapping.StartsWith(EmulationInputMappingConstants.ControllerPrefix, StringComparison.OrdinalIgnoreCase)
             && EmulationInputMappingFunctions.IsControllerSourcePressed(mapping, controller);
     }

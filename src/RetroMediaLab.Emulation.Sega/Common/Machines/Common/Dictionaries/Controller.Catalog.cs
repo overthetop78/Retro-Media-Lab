@@ -42,7 +42,7 @@ public static class ControllerCatalog
                 PeripheralCategory.SegaSaturnController, PeripheralCategory.SegaSaturnThreeDControlPad,
                 PeripheralCategory.SegaSaturnVirtuaGun, PeripheralCategory.SegaSaturnShuttleMouse,
                 PeripheralCategory.SegaSaturnMissionStick, PeripheralCategory.SegaSaturnArcadeRacer,
-                PeripheralCategory.SegaSaturnTwinStick, PeripheralCategory.SegaSaturnVirtuaStick
+                PeripheralCategory.SegaSaturnTwinStick, PeripheralCategory.SegaSaturnVirtuaStick, PeripheralCategory.SegaSaturnMultitap
             },
             ModelConstants.Dreamcast => new[]
             {
@@ -60,6 +60,7 @@ public static class ControllerCatalog
             _ => Array.Empty<PeripheralCategory>()
         };
         var result = new List<PeripheralCategory>(types);
+        if (model.Id != ModelConstants.Saturn) result.Remove(PeripheralCategory.SegaSaturnMultitap);
         if (model.ControllerPortCount <= 0) result.Clear();
         result.Add(PeripheralCategory.None);
         return result;

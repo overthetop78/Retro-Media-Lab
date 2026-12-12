@@ -23,7 +23,14 @@ internal static class EmulationKeyboardBindingFunctions
         return parts.All(part =>
         {
             if (part.StartsWith("Mouse:", StringComparison.OrdinalIgnoreCase))
-                return part[6..].ToLowerInvariant() is "left" or "right" or "middle" or "xbutton1" or "xbutton2" or "wheelup" or "wheeldown" or "wheelleft" or "wheelright";
+            {
+                string command = part[(part.LastIndexOf(':') + 1)..];
+                return command.Equals(EmulationPointerCommandIds.MoveLeft, StringComparison.OrdinalIgnoreCase)
+                    || command.Equals(EmulationPointerCommandIds.MoveRight, StringComparison.OrdinalIgnoreCase)
+                    || command.Equals(EmulationPointerCommandIds.MoveUp, StringComparison.OrdinalIgnoreCase)
+                    || command.Equals(EmulationPointerCommandIds.MoveDown, StringComparison.OrdinalIgnoreCase)
+                    || command.ToLowerInvariant() is "left" or "right" or "middle" or "xbutton1" or "xbutton2" or "wheelup" or "wheeldown" or "wheelleft" or "wheelright";
+            }
             if (part.StartsWith("Controller:", StringComparison.OrdinalIgnoreCase))
                 return part.Length > "Controller:".Length && !string.IsNullOrWhiteSpace(part[(part.LastIndexOf(':') + 1)..]);
             var keyPart = part.StartsWith("Keyboard:", StringComparison.OrdinalIgnoreCase) ? part[9..] : part;

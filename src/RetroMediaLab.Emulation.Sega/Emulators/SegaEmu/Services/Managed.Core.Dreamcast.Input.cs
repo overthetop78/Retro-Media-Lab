@@ -156,8 +156,7 @@ internal sealed partial class ManagedCore
         lock (_inputGate)
         {
             input = _pendingInput;
-            if (input.Pointer.DeltaX != 0 || input.Pointer.DeltaY != 0 || input.Pointer.Wheel != 0)
-                _pendingInput = input with { Pointer = input.Pointer with { DeltaX = 0, DeltaY = 0, Wheel = 0 } };
+            _pendingInput = ConsumePointing(input);
         }
         Span<byte> keyboardKeys = stackalloc byte[6];
         int keyboardCount = 0;
@@ -173,9 +172,9 @@ internal sealed partial class ManagedCore
         _dreamcastKeyboard.SetInput(modifiers, keyboardKeys[..keyboardCount]);
         for (int port = 0; port < MapleMachine.PortCount; port++)
         {
-            _dreamcastMice[port].SetInput(input.Pointer);
             EmulationControllerState state = port < input.Controllers.Count
                 ? input.Controllers[port] : EmulationControllerState.Empty;
+            _dreamcastMice[port].SetInput(state.Pointer ?? EmulationInputSnapshot.Empty.Pointer);
             uint buttons = state.Buttons;
             uint pressed = (buttons & 0xf8) | ((buttons & 1) << 2) | ((buttons & 2) << 9)
                 | ((buttons & 0x100) >> 7) | (buttons & 0x200);
@@ -190,7 +189,7 @@ internal sealed partial class ManagedCore
             else if (device == MapleDeviceType.LightGun)
             {
                 if ((buttons & DreamcastLightGunConstants.SourceReload) != 0) pressed |= DreamcastLightGunConstants.Reload;
-                SetDreamcastLightGunPosition(port, state, input.Pointer);
+                SetDreamcastLightGunPosition(port, state);
             }
             MapleMachine.SetControllerInput(port, ~pressed, state.LeftX, state.LeftY,
                 (ushort)(Math.Max(0, (int)state.LeftTrigger) * 2),

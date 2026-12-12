@@ -5,6 +5,9 @@ internal sealed partial class SegaInput
 {
     public void input_init()
     {
+        if (_deviceConfiguration.AdditionalPads && (SegaInputPortType)input.system[1] is
+            SegaInputPortType.TeamPlayer or SegaInputPortType.MasterTap or SegaInputPortType.WayPlay or SegaInputPortType.Justifier)
+            throw new ArgumentException(nameof(_deviceConfiguration));
         unchecked
         {
             int i = default;

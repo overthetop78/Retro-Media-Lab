@@ -147,6 +147,13 @@ internal static partial class EmulationHostProtocolFunctions
             writer.Write(controller.RightX); writer.Write(controller.RightY);
             writer.Write(controller.LeftTrigger); writer.Write(controller.RightTrigger);
             writer.Write(controller.DeviceId);
+            writer.Write(controller.Pointer is not null);
+            if (controller.Pointer is { } mappedPointer)
+            {
+                writer.Write(mappedPointer.DeltaX); writer.Write(mappedPointer.DeltaY); writer.Write(mappedPointer.Wheel);
+                writer.Write(mappedPointer.Left); writer.Write(mappedPointer.Right); writer.Write(mappedPointer.Middle);
+                writer.Write(mappedPointer.ExtendedButton1); writer.Write(mappedPointer.ExtendedButton2); writer.Write(mappedPointer.HorizontalWheel);
+            }
             int aliasCount = Math.Min(controller.AlternateDeviceIds.Count,
                 Math.Max(0, EmulationHostProtocolConstants.MaximumControllerControlCount - controller.Controls.Count));
             writer.Write(controller.Controls.Count + aliasCount);
@@ -190,6 +197,8 @@ internal static partial class EmulationHostProtocolFunctions
         {
             var controller = new EmulationControllerState(reader.ReadUInt32(), reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16());
             var deviceId = reader.ReadString();
+            var mappedPointer = reader.ReadBoolean()
+                ? new EmulationPointerState(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadBoolean(), reader.ReadBoolean(), reader.ReadBoolean(), reader.ReadBoolean(), reader.ReadBoolean(), reader.ReadInt32()) : null;
             var controlCount = reader.ReadInt32();
             if (controlCount is < 0 or > EmulationHostProtocolConstants.MaximumControllerControlCount)
                 throw new InvalidDataException(string.Format(EmulationHostProtocolConstants.InvalidControllerControlCountFormat, hostName));
@@ -207,6 +216,7 @@ internal static partial class EmulationHostProtocolFunctions
             controllers[index] = controller with
             {
                 DeviceId = deviceId,
+                Pointer = mappedPointer,
                 AlternateDeviceIds = aliases ?? [],
                 Controls = controls.Count == 0 ? EmulationControllerControls.Empty : new EmulationControllerControls(controls)
             };

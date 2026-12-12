@@ -45,7 +45,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     private string? _masterSystemCartridge, _masterSystemSegaCard;
     private SaturnMachine? _saturn;
     private readonly SaturnPeripheral _saturnPeripheral = new();
-    private readonly Memory<byte>?[] _saturnDevices = new Memory<byte>?[2];
+    private readonly Memory<byte>?[] _saturnDevices = new Memory<byte>?[SaturnInputConstants.MaximumPlayers];
     private readonly object _saturnAudioGate = new();
     private bool _saturnScsp2;
     private int _saturnAudioFrames;
@@ -324,31 +324,42 @@ internal sealed partial class ManagedCore : IEmulatorCore
 
     private void InitializeSaturnControllers()
     {
+        SegaInputTopology.Validate(_configuration!);
         _saturnPeripheral.ResetPorts();
-        for (int port = 0; port < _saturnDevices.Length; port++)
-            SetSaturnController(port, SegaInputTopology.Requested(_configuration!, port));
+        Array.Clear(_saturnDevices);
+        var ports = SegaInputTopology.Ports(_configuration!);
+        int player = 0;
+        for (int port = 0; port < SaturnInputConstants.PhysicalPorts; port++)
+        {
+            var data = port == 0 ? _saturnPeripheral.Port1 : _saturnPeripheral.Port2;
+            if (SegaInputTopology.Root(_configuration!, port) == PeripheralCategory.SegaSaturnMultitap)
+            {
+                var ids = ports.Where(item => item.Parent == port).Select(item => SaturnControllerId(item.Peripheral)).ToArray();
+                foreach (var device in SaturnPeripheral.SetMultitap(data, ids))
+                    if (device is not null) _saturnDevices[player++] = device;
+            }
+            else if (SaturnControllerId(SegaInputTopology.Root(_configuration!, port)) is { } id)
+                _saturnDevices[player++] = SaturnPeripheral.AddPeripheral(data, id);
+        }
     }
 
     private void SetSaturnController(int port, PeripheralCategory controller)
     {
-        if ((uint)port >= (uint)_saturnDevices.Length)
-            return;
+        _configuration = RetroMediaLab.Emulation.Sega.Common.Functions.ControllerFunctions.WithControllerType(_configuration!, port, controller);
+        InitializeSaturnControllers();
+    }
 
-        SmpcState.PortData data = port == 0 ? _saturnPeripheral.Port1 : _saturnPeripheral.Port2;
-        data.Data[0] = 0xF0;
-        data.Size = 1;
-        _saturnDevices[port] = controller switch
+    private static SaturnPeripheralId? SaturnControllerId(PeripheralCategory controller) => controller switch
         {
             PeripheralCategory.Automatic or PeripheralCategory.Joypad or PeripheralCategory.SegaSaturnController or
-                PeripheralCategory.SegaSaturnVirtuaStick or PeripheralCategory.SegaSaturnTwinStick => SaturnPeripheral.AddPad(data),
-            PeripheralCategory.SegaSaturnThreeDControlPad => SaturnPeripheral.AddPeripheral(data, SaturnPeripheralId.ThreeDimensionalPad),
-            PeripheralCategory.SegaSaturnShuttleMouse => SaturnPeripheral.AddPeripheral(data, SaturnPeripheralId.Mouse),
-            PeripheralCategory.SegaSaturnVirtuaGun => SaturnPeripheral.AddPeripheral(data, SaturnPeripheralId.Gun),
-            PeripheralCategory.SegaSaturnArcadeRacer => SaturnPeripheral.AddPeripheral(data, SaturnPeripheralId.Wheel),
-            PeripheralCategory.SegaSaturnMissionStick => SaturnPeripheral.AddPeripheral(data, SaturnPeripheralId.MissionStick),
+                PeripheralCategory.SegaSaturnVirtuaStick or PeripheralCategory.SegaSaturnTwinStick => SaturnPeripheralId.Pad,
+            PeripheralCategory.SegaSaturnThreeDControlPad => SaturnPeripheralId.ThreeDimensionalPad,
+            PeripheralCategory.SegaSaturnShuttleMouse => SaturnPeripheralId.Mouse,
+            PeripheralCategory.SegaSaturnVirtuaGun => SaturnPeripheralId.Gun,
+            PeripheralCategory.SegaSaturnArcadeRacer => SaturnPeripheralId.Wheel,
+            PeripheralCategory.SegaSaturnMissionStick => SaturnPeripheralId.MissionStick,
             _ => null
         };
-    }
 
     private int GetSaturnAudioSpace()
     {
@@ -375,18 +386,18 @@ internal sealed partial class ManagedCore : IEmulatorCore
         lock (_inputGate)
         {
             _polledInput = _pendingInput;
-            _pendingInput = _pendingInput with { Pointer = _pendingInput.Pointer with { DeltaX = 0, DeltaY = 0, Wheel = 0, HorizontalWheel = 0 } };
+            _pendingInput = ConsumePointing(_pendingInput);
         }
         for (uint port = 0; port < _saturnDevices.Length; port++)
         {
             if (_saturnDevices[port] is not { } memory)
                 continue;
             Span<byte> pad = memory.Span;
-            int buttons = unchecked((ushort)ReadHostInput(port, 1, 0, 256));
+            int buttons = unchecked((ushort)ReadEmulatedInput(port, 1, 0, 256));
             SaturnPeripheralId id = SaturnPeripheral.GetId(pad);
             if (id == SaturnPeripheralId.Mouse)
             {
-                EmulationPointerState pointer = _polledInput.Pointer;
+                EmulationPointerState pointer = Pointing(port);
                 if (pointer.Left) SaturnPeripheral.MouseLeftPressed(pad);
                 else SaturnPeripheral.MouseLeftReleased(pad);
                 if (pointer.Middle) SaturnPeripheral.MouseMiddlePressed(pad);
@@ -395,26 +406,21 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 else SaturnPeripheral.MouseRightReleased(pad);
                 if ((buttons & (1 << 3)) != 0) SaturnPeripheral.MouseStartPressed(pad);
                 else SaturnPeripheral.MouseStartReleased(pad);
-                int global = PointerConstants.Percent(GetOption("pointer_speed"), 200);
-                int sensitivity = PointerConstants.Percent(GetOption($"pointer_port{port + 1}_speed"), global);
-                short x = ScaleRelativePointer(pointer.DeltaX, sensitivity, ref _relativeRemainderX[port]);
-                short y = ScaleRelativePointer(pointer.DeltaY, sensitivity, ref _relativeRemainderY[port]);
+                int x = pointer.DeltaX;
+                int y = pointer.DeltaY;
                 SaturnPeripheral.MouseMove(pad, x, invert_mouse != 0 ? y : -y);
                 continue;
             }
             if (id == SaturnPeripheralId.Gun)
             {
-                EmulationPointerState pointer = _polledInput.Pointer;
+                EmulationPointerState pointer = Pointing(port);
                 if (pointer.Left || (buttons & 1) != 0) SaturnPeripheral.GunTriggerPressed(pad);
                 else SaturnPeripheral.GunTriggerReleased(pad);
                 if ((buttons & (1 << 3)) != 0) SaturnPeripheral.GunStartPressed(pad);
                 else SaturnPeripheral.GunStartReleased(pad);
-                int global = PointerConstants.Percent(GetOption("pointer_speed"), 200);
-                int sensitivity = PointerConstants.Percent(GetOption($"pointer_port{port + 1}_speed"), global);
-                short x = ScaleRelativePointer(pointer.DeltaX, sensitivity, ref _relativeRemainderX[port]);
-                short y = ScaleRelativePointer(pointer.DeltaY, sensitivity, ref _relativeRemainderY[port]);
-                if (x != 0 || y != 0)
-                    SaturnPeripheral.GunMove(pad, x, invert_mouse != 0 ? y : -y);
+                int x = (ReadPointingAxis((int)port, 0) + SaturnInputConstants.AxisMaximum) * (SaturnInputConstants.GunWidth - 1) / SaturnInputConstants.AxisSpan;
+                int y = (ReadPointingAxis((int)port, 1) + SaturnInputConstants.AxisMaximum) * (SaturnInputConstants.GunHeight - 1) / SaturnInputConstants.AxisSpan;
+                SaturnPeripheral.GunPosition(pad, x, y);
                 continue;
             }
             if ((buttons & (1 << 3)) != 0) SaturnPeripheral.PadStartPressed(pad);

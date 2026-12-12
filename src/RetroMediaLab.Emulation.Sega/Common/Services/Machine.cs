@@ -87,7 +87,8 @@ internal sealed partial class Machine : IEmulatedMachine, IEmulationLifecycle, I
     }
 
     /// <summary>Projette les entrées physiques puis ajoute la bascule de session sans modifier ses sources.</summary>
-    private EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot) => InputSnapshotFunctions.Apply(snapshot, Configuration, _inputMapper, _controllerPointerSwitchPressed);
+    private readonly SegaInputProjection _inputProjection = new();
+    private EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot) => InputSnapshotFunctions.Apply(snapshot, Configuration, _inputMapper, _controllerPointerSwitchPressed, _inputProjection);
 
     public Guid Id { get; }
     public MachineConfiguration Configuration { get; private set; }

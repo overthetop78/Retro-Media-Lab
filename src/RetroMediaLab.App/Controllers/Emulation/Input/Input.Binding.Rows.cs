@@ -38,7 +38,7 @@ internal sealed class InputBindingRows
                 : LocExtension.GetForModule(moduleId, definition.DisplayResourceKey));
             _rows.Add(new InputBindingRow(definition.Id, label,
                 values?.GetValueOrDefault(definition.Id) ?? definition.DefaultBinding, definition.DefaultBinding)
-                { OppositeDirectionId = definition.OppositeDirectionId });
+                { OppositeDirectionId = definition.OppositeDirectionId, AcceptsPointerMovement = definition.AxisMode is not null });
         }
     }
 

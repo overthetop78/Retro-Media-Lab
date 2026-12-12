@@ -39,12 +39,14 @@ internal sealed class EmulationInputFrameStore : IEmulationInputFrames
         DeltaY = EmulationInputMappingFunctions.SaturatingAdd(current.Pointer.DeltaY, update.Pointer.DeltaY),
         Wheel = EmulationInputMappingFunctions.SaturatingAdd(current.Pointer.Wheel, update.Pointer.Wheel),
         HorizontalWheel = EmulationInputMappingFunctions.SaturatingAdd(current.Pointer.HorizontalWheel, update.Pointer.HorizontalWheel)
-    }, Controllers = update.Controllers.ToArray() };
+    }, Pointers = EmulationInputMappingFunctions.AccumulatePointers(current.Pointers, update.Pointers), Controllers = EmulationInputMappingFunctions.AccumulateControllerPointers(current.Controllers, update.Controllers) };
 
     /// <summary>Remet les quatre composantes relatives à zéro après leur consommation.</summary>
     private static EmulationInputSnapshot ConsumeRelativePointer(EmulationInputSnapshot snapshot) =>
         snapshot with
         {
+            Pointers = EmulationInputMappingFunctions.ConsumePointers(snapshot.Pointers),
+            Controllers = EmulationInputMappingFunctions.ConsumeControllerPointers(snapshot.Controllers),
             Pointer = snapshot.Pointer with
             {
                 DeltaX = EmulationHostProtocolConstants.EmptyPointerDelta,

@@ -8,6 +8,7 @@ internal static class SegaSpecializedInputCommands
     internal static IReadOnlyList<InputBindingDefinition>? Definitions(PeripheralCategory type) => CachedDefinitions.GetValueOrDefault(type);
     internal static string? OfficialName(PeripheralCategory type) => type switch
     {
+        PeripheralCategory.SegaSaturnMultitap => SegaInputCommandIds.SaturnMultitapName,
         PeripheralCategory.SegaJustifier => SegaInputCommandIds.JustifierName,
         PeripheralCategory.SegaGraphicBoard => SegaInputCommandIds.GraphicBoardName,
         PeripheralCategory.SegaSmashController => SegaInputCommandIds.SmashName,
@@ -21,7 +22,7 @@ internal static class SegaSpecializedInputCommands
 
     internal static string? Prefix(PeripheralCategory type) => type switch
     {
-        PeripheralCategory.SegaMegaMouse => SegaInputCommandIds.Mouse,
+        PeripheralCategory.SegaMegaMouse or PeripheralCategory.SegaDreamcastMouse or PeripheralCategory.SegaSaturnShuttleMouse => SegaInputCommandIds.Mouse,
         PeripheralCategory.SegaLightPhaser => SegaInputCommandIds.LightPhaser,
         PeripheralCategory.SegaMenacer => SegaInputCommandIds.Menacer,
         PeripheralCategory.SegaJustifier => SegaInputCommandIds.Justifier,
@@ -49,13 +50,15 @@ internal static class SegaSpecializedInputCommands
             result.Add(new(prefix + positive, string.Empty, string.Empty, plus) { OppositeDirectionId = prefix + negative });
         }
         Axis(SegaInputCommandIds.XNegative, SegaInputCommandIds.XPositive, SegaInputCommandIds.XMinusLabel, SegaInputCommandIds.XPlusLabel);
+        if (type == PeripheralCategory.SegaDreamcastMouse)
+            Axis(SegaInputCommandIds.WheelNegative, SegaInputCommandIds.WheelPositive, SegaInputCommandIds.ZMinusLabel, SegaInputCommandIds.ZPlusLabel);
         if (type != PeripheralCategory.SegaPaddleControl)
             Axis(SegaInputCommandIds.YNegative, SegaInputCommandIds.YPositive, SegaInputCommandIds.YMinusLabel, SegaInputCommandIds.YPlusLabel);
         if (type == PeripheralCategory.SegaXe1Ap)
             Axis(SegaInputCommandIds.ZNegative, SegaInputCommandIds.ZPositive, SegaInputCommandIds.ZMinusLabel, SegaInputCommandIds.ZPlusLabel);
         string[] commands = type switch
         {
-            PeripheralCategory.SegaMegaMouse => [SegaInputCommandIds.Left, SegaInputCommandIds.Right, SegaInputCommandIds.Middle, SegaInputCommandIds.Start],
+            PeripheralCategory.SegaMegaMouse or PeripheralCategory.SegaDreamcastMouse or PeripheralCategory.SegaSaturnShuttleMouse => [SegaInputCommandIds.Left, SegaInputCommandIds.Right, SegaInputCommandIds.Middle, SegaInputCommandIds.Start],
             PeripheralCategory.SegaLightPhaser => [SegaInputCommandIds.Trigger],
             PeripheralCategory.SegaMenacer => [SegaInputCommandIds.Trigger, SegaInputCommandIds.Button1, SegaInputCommandIds.Button2, SegaInputCommandIds.Auxiliary],
             PeripheralCategory.SegaJustifier => [SegaInputCommandIds.Trigger, SegaInputCommandIds.Start],

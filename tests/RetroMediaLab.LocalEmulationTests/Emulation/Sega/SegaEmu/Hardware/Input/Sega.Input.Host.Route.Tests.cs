@@ -15,7 +15,7 @@ using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu.Hardware.Input;
 
-public sealed class SegaInputHostRouteTests
+public sealed partial class SegaInputHostRouteTests
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -126,14 +126,15 @@ public sealed class SegaInputHostRouteTests
             [new(0, PeripheralCategory.SegaDreamcastKeyboard), new(1, PeripheralCategory.SegaDreamcastMouse)])));
         var settings = InputSettingsFunctions.Describe(configuration);
         Assert.NotNull(settings.Keyboard);
-        Assert.NotNull(settings.Mouse);
-        Assert.Contains(settings.Mouse.Definitions, definition => definition.Id == nameof(MouseAction.MiddleButton));
-        settings = settings with { Mouse = settings.Mouse with
-            { Values = new Dictionary<string, string> { [nameof(MouseAction.MiddleButton)] = "Keyboard:Space" } } };
+        Assert.Null(settings.Mouse);
+        var mousePort = settings.ControllerPorts[1];
+        Assert.Contains(mousePort.Bindings.Definitions, definition => definition.Id == "MegaMouse.Middle");
+        settings = settings with { ControllerPorts = settings.ControllerPorts.Select(port => port.Number == mousePort.Number
+            ? port with { Bindings = port.Bindings with { Values = new Dictionary<string, string> { ["MegaMouse.Middle"] = "Keyboard:Space" } } } : port).ToArray() };
         configuration = InputSettingsFunctions.Apply(configuration, settings);
         var mapped = SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
             { Keys = new HashSet<EmulationKey> { EmulationKey.Space } }, configuration);
-        Assert.True(mapped.Pointer.Middle);
+        Assert.True(mapped.Controllers[1].Pointer!.Middle);
     }
 
     [Theory]
@@ -179,14 +180,16 @@ public sealed class SegaInputHostRouteTests
     {
         var configuration = CoreSettingsFunctions.Configure(new("Dreamcast", "segaemu", Input: new(Controllers:
             [new(0, PeripheralCategory.SegaDreamcastLightGun, Mappings: new Dictionary<string, string>
-                { ["B"] = "Mouse:Left", ["Select"] = "Mouse:Right" })])));
+                { ["B"] = "Mouse:Left", ["Select"] = "Mouse:Right", ["LeftStickRight"] = "Mouse:MoveRight", ["LeftStickLeft"] = "Mouse:MoveLeft",
+                  ["LeftStickDown"] = "Mouse:MoveDown", ["LeftStickUp"] = "Mouse:MoveUp" })])));
+        var projection = new SegaInputProjection();
         var core = new ManagedCore();
         try
         {
             typeof(ManagedCore).GetField("_configuration", Private)!.SetValue(core, configuration);
             void Poll(EmulationPointerState pointer)
             {
-                core.SetInput(SnapshotMapper.Apply(EmulationInputSnapshot.Empty with { Pointer = pointer }, configuration));
+                core.SetInput(projection.MapInput(EmulationInputSnapshot.Empty with { Pointer = pointer }, configuration));
                 typeof(ManagedCore).GetMethod("PollDreamcastInput", Private)!.Invoke(core, null);
             }
             Poll(new(100, -50, 0, true, false, false));
@@ -465,8 +468,8 @@ public sealed class SegaInputHostRouteTests
             Options: new Dictionary<string, string> { [StorageSettingsFunctionsConstants.JCartEnabledOption] = bool.TrueString },
             Input: new(Controllers:
             [new(0, PeripheralCategory.SegaMegaDriveThreeButton), new(1, PeripheralCategory.None),
-             new(2, disconnectFirstJCart ? PeripheralCategory.None : PeripheralCategory.SegaMegaDriveThreeButton),
-             new(3, PeripheralCategory.SegaMegaDriveSixButton, Mappings: new Dictionary<string, string> { ["Y"] = "Keyboard:B" })])));
+             new(10, disconnectFirstJCart ? PeripheralCategory.None : PeripheralCategory.SegaMegaDriveThreeButton),
+             new(11, PeripheralCategory.SegaMegaDriveSixButton, Mappings: new Dictionary<string, string> { ["Y"] = "Keyboard:B" })])));
         configuration = InputSettingsFunctions.Apply(configuration, InputSettingsFunctions.Describe(configuration));
         WithCore(configuration, (core, board) =>
         {
@@ -495,8 +498,8 @@ public sealed class SegaInputHostRouteTests
             Options: new Dictionary<string, string> { [StorageSettingsFunctionsConstants.JCartEnabledOption] = enabled.ToString() },
             Input: new(Controllers:
             [new(0, PeripheralCategory.SegaMegaDriveThreeButton), new(1, PeripheralCategory.SegaMegaDriveThreeButton),
-             new(2, PeripheralCategory.SegaMegaDriveThreeButton, Mappings: new Dictionary<string, string> { ["B"] = "Keyboard:A" }),
-             new(3, PeripheralCategory.SegaMegaDriveSixButton, Mappings: new Dictionary<string, string> { ["Y"] = "Keyboard:B" })])));
+             new(10, PeripheralCategory.SegaMegaDriveThreeButton, Mappings: new Dictionary<string, string> { ["B"] = "Keyboard:A" }),
+             new(11, PeripheralCategory.SegaMegaDriveSixButton, Mappings: new Dictionary<string, string> { ["Y"] = "Keyboard:B" })])));
         WithCore(configuration, (core, board) =>
         {
             // Hardware identification remains the responsibility of the loaded cartridge.
@@ -670,7 +673,7 @@ public sealed class SegaInputHostRouteTests
         [new(0, portA),
          new(1, PeripheralCategory.SegaJustifier, Mappings: new Dictionary<string, string>
             { ["Justifier.Trigger"] = "Keyboard:Z", ["Justifier.Start"] = "Keyboard:Return", ["Justifier.X.Positive"] = "Keyboard:A" }),
-         new(2, PeripheralCategory.SegaJustifier, Mappings: new Dictionary<string, string>
+         new(13, PeripheralCategory.SegaJustifier, Mappings: new Dictionary<string, string>
             { ["Justifier.Trigger"] = "Keyboard:X", ["Justifier.Start"] = "Keyboard:Tab", ["Justifier.X.Negative"] = "Keyboard:B" })])));
         var settings = InputSettingsFunctions.Describe(configuration);
         Assert.Equal(3, settings.ControllerPorts.Count);
@@ -799,7 +802,8 @@ public sealed class SegaInputHostRouteTests
             Assert.Equal(2, board.Input.DeviceTypes[0]);
             Assert.Equal(128, board.Input.AnalogInputs[8]);
             Assert.Equal(128, board.Input.AnalogInputs[9]);
-            Poll(core, EmulationInputSnapshot.Empty with { Pointer = new(1, -1, 0, false, false, false) });
+            Poll(core, EmulationInputSnapshot.Empty with { Controllers = [EmulationControllerState.Empty,
+                EmulationControllerState.Empty with { Pointer = new(2, -2, 0, false, false, false) }] });
             Assert.Equal(130, board.Input.AnalogInputs[8]);
             Assert.Equal(130, board.Input.AnalogInputs[9]);
             core.SetControllerPortDevice(1, PeripheralCategory.SegaMasterSystemController);
@@ -813,13 +817,18 @@ public sealed class SegaInputHostRouteTests
     public void SportsPadMouseCountersWrapAndRemainStillWithoutMovement(bool projected)
     {
         var configuration = CoreSettingsFunctions.Configure(new("MasterSystem", "segaemu", Input: new(Controllers:
-            [new(0, PeripheralCategory.SegaSportsPad, Mappings: new Dictionary<string, string> { ["SportsPad.Button1"] = "Mouse:Left" })])));
+            [new(0, PeripheralCategory.SegaSportsPad, Mappings: new Dictionary<string, string>
+            {
+                ["SportsPad.Button1"] = "Mouse:Left", ["SportsPad.X.Positive"] = "Mouse:MoveRight", ["SportsPad.X.Negative"] = "Mouse:MoveLeft",
+                ["SportsPad.Y.Positive"] = "Mouse:MoveDown", ["SportsPad.Y.Negative"] = "Mouse:MoveUp"
+            })])));
         WithCore(configuration, (core, board) =>
         {
             for (int step = 0; step < 140; step++)
             {
                 var input = EmulationInputSnapshot.Empty with { Pointer = new(1, -1, 0, false, false, false) };
-                Poll(core, projected ? SnapshotMapper.Apply(input, configuration) : input);
+                Poll(core, projected ? SnapshotMapper.Apply(input, configuration) : input with
+                    { Controllers = [EmulationControllerState.Empty with { Pointer = new(2, -2, 0, false, false, false) }] });
             }
             Assert.Equal(152, board.Input.AnalogInputs[0]);
             Assert.Equal(152, board.Input.AnalogInputs[1]);
@@ -1031,18 +1040,24 @@ public sealed class SegaInputHostRouteTests
     [InlineData(true, true)]
     public void MegaMouseNamedCommandsPreserveVerticalDirectionAndRange(bool named, bool inverted)
     {
-        var mappings = named ? new Dictionary<string, string> { ["MegaMouse.Left"] = "Mouse:Left" } : null;
+        var mappings = named ? new Dictionary<string, string>
+        {
+            ["MegaMouse.Left"] = "Mouse:Left", ["MegaMouse.X.Positive"] = "Mouse:MoveRight", ["MegaMouse.X.Negative"] = "Mouse:MoveLeft",
+            ["MegaMouse.Y.Positive"] = "Mouse:MoveDown", ["MegaMouse.Y.Negative"] = "Mouse:MoveUp"
+        } : null;
         var configuration = CoreSettingsFunctions.Configure(new("MegaDrive", "segaemu",
             Options: new Dictionary<string, string> { ["segaemu_invert_mouse"] = inverted ? "enabled" : "disabled" },
             Input: new(Controllers: [new(0, PeripheralCategory.SegaMegaMouse, Mappings: mappings)])));
         WithCore(configuration, (core, board) =>
         {
-            Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
-                { Pointer = new(200, 20, 0, true, false, false) }, configuration));
+            Poll(core, named ? SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
+                { Pointer = new(200, 20, 0, true, false, false) }, configuration)
+                : EmulationInputSnapshot.Empty with { Controllers = [EmulationControllerState.Empty with { Pointer = new(255, 40, 0, true, false, false) }] });
             Assert.Equal(255, board.Input.AnalogInputs[0]);
             Assert.Equal(inverted ? 40 : -40, board.Input.AnalogInputs[1]);
-            Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
-                { Pointer = new(-200, -200, 0, false, false, false) }, configuration));
+            Poll(core, named ? SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
+                { Pointer = new(-200, -200, 0, false, false, false) }, configuration)
+                : EmulationInputSnapshot.Empty with { Controllers = [EmulationControllerState.Empty with { Pointer = new(-255, -255, 0, false, false, false) }] });
             Assert.Equal(-255, board.Input.AnalogInputs[0]);
             Assert.Equal(inverted ? -255 : 255, board.Input.AnalogInputs[1]);
         });
@@ -1057,21 +1072,41 @@ public sealed class SegaInputHostRouteTests
     [InlineData(PeripheralCategory.SegaXe1Ap)]
     public void MappedMouseButtonsAndMovementReachCoreReaders(PeripheralCategory peripheral)
     {
-        var configuration = CoreSettingsFunctions.Configure(new("MegaDrive", "segaemu", Controllers: [peripheral],
-            Input: new(MouseButtonMappings: new Dictionary<string, MouseAction> { ["Keyboard:A"] = MouseAction.LeftButton })));
-        WithCore(configuration, (core, _) =>
+        string prefix = SegaSpecializedInputCommands.Prefix(peripheral)!;
+        string button = peripheral switch
         {
-            Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty with
+            PeripheralCategory.SegaMegaMouse => "Left", PeripheralCategory.SegaXe1Ap => "A",
+            PeripheralCategory.SegaMenacer or PeripheralCategory.SegaLightPhaser => "Trigger", _ => "Button1"
+        };
+        int port = peripheral == PeripheralCategory.SegaMenacer ? 1 : 0;
+        string model = peripheral is PeripheralCategory.SegaSportsPad or PeripheralCategory.SegaPaddleControl or PeripheralCategory.SegaLightPhaser ? "MasterSystem" : "MegaDrive";
+        var mappings = new Dictionary<string, string>
+        {
+            [prefix + button] = "Keyboard:A", [prefix + "X.Positive"] = "Mouse:MoveRight", [prefix + "X.Negative"] = "Mouse:MoveLeft"
+        };
+        if (peripheral != PeripheralCategory.SegaPaddleControl)
+        {
+            mappings[prefix + "Y.Positive"] = "Mouse:MoveDown";
+            mappings[prefix + "Y.Negative"] = "Mouse:MoveUp";
+        }
+        var configuration = CoreSettingsFunctions.Configure(new(model, "segaemu", Input: new(Controllers: [new(port, peripheral, Mappings: mappings)])));
+        var projection = new SegaInputProjection();
+        WithCore(configuration, (core, board) =>
+        {
+            short ReadAt(uint device, uint id) => (short)typeof(ManagedCore).GetMethod("ReadEmulatedInput", Private)!.Invoke(core, [(uint)port, device, 0u, id])!;
+            bool relative = peripheral is PeripheralCategory.SegaMegaMouse or PeripheralCategory.SegaSportsPad;
+            Poll(core, projection.MapInput(EmulationInputSnapshot.Empty with
             {
                 Keys = new HashSet<EmulationKey> { EmulationKey.A },
                 Pointer = new(12, -4, 0, false, false, false)
             }, configuration));
-            Assert.Equal(1, Read(core, 2, 2));
-            Assert.True(Read(core, 2, 0) > 0);
-            Assert.True(Read(core, 2, 1) < 0);
-            Poll(core, SnapshotMapper.Apply(EmulationInputSnapshot.Empty, configuration));
-            Assert.Equal(0, Read(core, 2, 2));
-            Assert.Equal(0, Read(core, 2, 0));
+            if (peripheral == PeripheralCategory.SegaXe1Ap) Assert.Equal(0x0200, board.Input.DigitalInputs[0]);
+            else Assert.Equal(1, ReadAt(2, 2));
+            Assert.True(ReadAt(relative ? 2u : 6u, 0) > 0);
+            if (peripheral != PeripheralCategory.SegaPaddleControl) Assert.True(ReadAt(relative ? 2u : 6u, 1) < 0);
+            Poll(core, projection.MapInput(EmulationInputSnapshot.Empty, configuration));
+            Assert.Equal(0, ReadAt(2, 2));
+            if (relative) Assert.Equal(0, ReadAt(2, 0));
         });
     }
 
@@ -1125,7 +1160,7 @@ public sealed class SegaInputHostRouteTests
     }
 
     private static short Read(ManagedCore core, uint device, uint id) =>
-        (short)typeof(ManagedCore).GetMethod("ReadHostInput", Private)!.Invoke(core, [0u, device, 0u, id])!;
+        (short)typeof(ManagedCore).GetMethod("ReadEmulatedInput", Private)!.Invoke(core, [0u, device, 0u, id])!;
 
     private static void WithCore(MachineConfiguration configuration, Action<ManagedCore, SegaBoard> action)
     {

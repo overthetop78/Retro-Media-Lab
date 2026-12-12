@@ -63,7 +63,7 @@ internal static class ControllerFunctions
     /// avant tout appel au cœur ; cette conversion ne crée aucun périphérique ni ressource native.</remarks>
     internal static PeripheralCategory FromCommon(EmulationPeripheralCategory peripheral, MachineConfiguration configuration, int port)
     {
-        if (port < 0 || port >= PortCount(configuration)) throw new ArgumentOutOfRangeException(nameof(port));
+        if (!SegaInputTopology.ContainsPort(configuration, port)) throw new ArgumentOutOfRangeException(nameof(port));
         var model = SegaInputTopology.ControllerModel(configuration);
         var supported = InputProcessing.GetPeripherals<PeripheralCategory>(InputSettingsFunctions.Describe(configuration), port);
         var selected = peripheral switch
@@ -92,17 +92,19 @@ internal static class ControllerFunctions
     /// elle ne doit pas rétablir un ancien type lors du prochain démarrage du cœur.</remarks>
     internal static MachineConfiguration WithControllerType(MachineConfiguration configuration, int port, PeripheralCategory type)
     {
-        if (port < 0 || port >= PortCount(configuration)) throw new ArgumentOutOfRangeException(nameof(port));
+        if (!SegaInputTopology.ContainsPort(configuration, port)) throw new ArgumentOutOfRangeException(nameof(port));
         if (!InputProcessing.GetPeripherals<PeripheralCategory>(InputSettingsFunctions.Describe(configuration), port).Contains(type)) throw new ArgumentOutOfRangeException(nameof(type), type, null);
         var input = configuration.Input ?? new InputConfiguration();
         var bindings = input.Controllers ?? [];
         var binding = bindings.FirstOrDefault(item => item.Port == port) ?? new ControllerBinding(port, type);
         var controllers = configuration.Controllers is null ? null : Enumerable.Range(0, Math.Max(configuration.Controllers.Count, port + 1))
             .Select(index => index == port ? type : index < configuration.Controllers.Count ? configuration.Controllers[index] : bindings.FirstOrDefault(item => item.Port == index)?.Peripheral ?? ControllerCatalog.Default(ModelCatalog.Get(configuration.Model))).ToArray();
-        return configuration with
+        var updated = configuration with
         {
             Controllers = controllers,
             Input = input with { Controllers = bindings.Where(item => item.Port != port).Append(binding with { Peripheral = type }).OrderBy(item => item.Port).ToArray() }
         };
+        SegaInputTopology.Validate(updated);
+        return updated;
     }
 }

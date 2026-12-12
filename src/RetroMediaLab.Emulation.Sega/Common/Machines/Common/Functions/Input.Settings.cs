@@ -20,12 +20,13 @@ internal static partial class InputSettingsFunctions
         var input = configuration.Input ?? new InputConfiguration();
         bool maple = UsesDreamcastMapleInput(configuration);
         bool hasKeyboard = maple ? HasMaplePeripheral(configuration, PeripheralCategory.SegaDreamcastKeyboard) : model.HasKeyboard;
-        bool hasMouse = maple ? HasMaplePeripheral(configuration, PeripheralCategory.SegaDreamcastMouse) : model.MouseButtonCount > 0;
+        bool hasMouse = !maple && model.MouseButtonCount > 0;
         EmulationInputBindingSet? keyboard = null;
         if (hasKeyboard)
         {
             keyboard = maple
-                ? new EmulationInputBindingSet([], new Dictionary<string, string>(), EmulationInputSource.Keyboard,
+                ? new EmulationInputBindingSet(KeyboardDefinitions(configuration), input.KeyboardBindings ?? new Dictionary<string, string>(),
+                    EmulationInputSource.Keyboard | EmulationInputSource.Controller | EmulationInputSource.Mouse,
                     DefaultVisualId: EmulationControllerVisualIds.DreamcastKeyboard)
                 : new EmulationInputBindingSet(
                     new Engine().SelectedAdapter(configuration)?.GetKeyboardDefinitions(configuration) ?? KeyboardDefinitions(configuration),
@@ -48,17 +49,20 @@ internal static partial class InputSettingsFunctions
         var topology = SegaInputTopology.Applies(configuration) ? SegaInputTopology.Ports(configuration) : null;
         var ports = Enumerable.Range(0, CommonControllerFunctions.PortCount(configuration)).Select(index =>
         {
-            var current = configured.FirstOrDefault(item => item.Port == index);
-            var choices = topology is null ? ControllerCatalog.Types(model) : SegaInputTopology.Choices(configuration, topology[index]);
+            int identity = topology is null ? index : topology[index].Index;
+            var current = configured.FirstOrDefault(item => item.Port == identity);
+            var choices = topology is null ? ControllerCatalog.Types(model).Where(type => type != PeripheralCategory.SegaSaturnMultitap).ToArray()
+                : SegaInputTopology.Choices(configuration, topology[index]);
             var selected = current?.Peripheral ?? topology?.ElementAtOrDefault(index).Peripheral ?? PeripheralCategory.Automatic;
             var type = choices.Contains(selected) ? selected : choices.FirstOrDefault(item => item != PeripheralCategory.None, PeripheralCategory.None);
             var visualId = NormalizeVisualId(type, current?.VisualId);
-            return new EmulationControllerPort(index + 1,
+            return new EmulationControllerPort(identity + 1,
                 choices.Select(Choice).ToArray(), type.ToString(),
                 current?.DeviceId,
-                new EmulationInputBindingSet(SessionControllerDefinitions(configuration, type, index), current?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
+                new EmulationInputBindingSet(SessionControllerDefinitions(configuration, type, identity), current?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
                 DeadZonePercent: current?.DeadZonePercent ?? 0, VisualId: visualId)
             {
+                DisplayNumber = index + 1,
                 DisplayName = configuration.Model == ModelConstants.Pico && topology is not null
                     ? SegaInputCommandIds.PicoName
                     : topology is not null && topology[index].Parent == SegaInputTopology.JCartParent
@@ -78,12 +82,14 @@ internal static partial class InputSettingsFunctions
         var keyboard = settings.Keyboard?.Values ?? new Dictionary<string, string>();
         var mouse = EmulationSdk.InputProcessing.CreateMouseMappings(settings.Mouse, MouseAction.None) ?? new Dictionary<string, MouseAction>();
         var model = SegaInputTopology.ControllerModel(configuration);
-        var controllers = settings.ControllerPorts.Select(port => new ControllerBinding(
+        var changed = settings.ControllerPorts.Select(port => new ControllerBinding(
             port.Number - 1,
             ControllerCatalog.Normalize(model, Enum.TryParse<PeripheralCategory>(port.SelectedControllerId, true, out var type) ? type : PeripheralCategory.None),
             port.PhysicalDeviceId,
             EmulationSdk.InputProcessing.CopyNonEmptyBindings(port.Bindings.Values),
             port.VisualId, OutputBindings: port.OutputBindings, DeadZonePercent: port.DeadZonePercent)).ToArray();
+        var controllers = (current.Controllers ?? []).Where(binding => !changed.Any(item => item.Port == binding.Port))
+            .Concat(changed).OrderBy(binding => binding.Port).ToArray();
         var adjustedConfiguration = configuration with
         {
             Input = current with
@@ -102,6 +108,7 @@ internal static partial class InputSettingsFunctions
                 Controllers = controllers
             }
         };
+        SegaInputTopology.Validate(adjustedConfiguration);
         return new Engine().SelectedAdapter(adjustedConfiguration)?.ApplyInputConfiguration(adjustedConfiguration) ?? adjustedConfiguration;
     }
 
@@ -110,7 +117,13 @@ internal static partial class InputSettingsFunctions
 
     private static IReadOnlyList<InputBindingDefinition> SessionControllerDefinitions(MachineConfiguration configuration, PeripheralCategory type, int port)
     {
-        var definitions = ControllerDefinitions(type);
+        bool relative = type is PeripheralCategory.SegaMegaMouse or PeripheralCategory.SegaSportsPad
+            or PeripheralCategory.SegaSaturnShuttleMouse or PeripheralCategory.SegaDreamcastMouse;
+        bool absolute = type is PeripheralCategory.SegaLightPhaser or PeripheralCategory.SegaMenacer or PeripheralCategory.SegaJustifier
+            or PeripheralCategory.SegaGraphicBoard or PeripheralCategory.SegaTerebiOekaki or PeripheralCategory.SegaPico
+            or PeripheralCategory.SegaSaturnVirtuaGun or PeripheralCategory.SegaDreamcastLightGun;
+        var definitions = ControllerDefinitions(type).Select(definition => definition.OppositeDirectionId is not null
+            ? definition with { AxisMode = relative ? EmulationInputAxisMode.Relative : absolute ? EmulationInputAxisMode.Absolute : EmulationInputAxisMode.Analog } : definition).ToArray();
         if (port != 0 || configuration.EmulatorId != Emulators.SegaEmu.Constants.CoreConstants.Id)
             return definitions;
 
@@ -373,8 +386,22 @@ internal static partial class InputSettingsFunctions
     /// <summary>Décrit les touches du clavier principal selon les règles matérielles déjà utilisées.</summary>
     /// <param name="configuration">Profil et associations empruntés à consulter.</param>
     /// <returns>Définitions de clavier du profil ; liste vide sans clavier pris en charge.</returns>
-    internal static IReadOnlyList<InputBindingDefinition> KeyboardDefinitions(MachineConfiguration configuration) =>
-        configuration.Model is ModelConstants.Sc3000 or ModelConstants.Sf7000 &&
+    internal static IReadOnlyList<InputBindingDefinition> KeyboardDefinitions(MachineConfiguration configuration)
+    {
+        var definitions = ExplicitKeyboardDefinitions(configuration);
+        return configuration.Model is ModelConstants.Sc3000 or ModelConstants.Sf7000
+            && configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id
+            ? definitions.Concat(Emulators.SegaEmu.Machines.Sc3000.Sc3000Machine.SupportedKeys
+                .Where(key => !definitions.Any(item => item.Id == key.ToString()))
+                .Select(key => ComputerKey(key, key.ToString(), InputSnapshotFunctionsConstants.Keyboard + key))).ToArray()
+            : definitions;
+    }
+
+    private static IReadOnlyList<InputBindingDefinition> ExplicitKeyboardDefinitions(MachineConfiguration configuration) =>
+        configuration.Model == ModelConstants.Dreamcast && configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id
+            ? Enum.GetValues<EmulationKey>().Where(key => key != EmulationKey.Unknown)
+                .Select(key => ComputerKey(key, key.ToString(), InputSnapshotFunctionsConstants.Keyboard + key)).ToArray()
+            : configuration.Model is ModelConstants.Sc3000 or ModelConstants.Sf7000 &&
         configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id
             ?
             [

@@ -16,6 +16,7 @@ internal static class ActivatorCommandIds
 
 internal static class SegaInputCommandIds
 {
+    internal const string SaturnMultitapName = "6 Player Adaptor";
     internal const string FishingZ = "Fishing.Z", FishingZNegative = FishingZ + ".Negative", FishingZPositive = FishingZ + ".Positive";
     internal const string PauseName = "PAUSE", ResetName = "RESET";
     internal const string Mouse = "MegaMouse.", LightPhaser = "LightPhaser.", Menacer = "Menacer.", Justifier = "Justifier.";
@@ -23,6 +24,7 @@ internal static class SegaInputCommandIds
     internal const string Pico = "Pico.", Terebi = "TerebiOekaki.", Xe1Ap = "Xe1Ap.";
     internal const string XNegative = "X.Negative", XPositive = "X.Positive", YNegative = "Y.Negative", YPositive = "Y.Positive";
     internal const string ZNegative = "Z.Negative", ZPositive = "Z.Positive";
+    internal const string WheelNegative = "Wheel.Negative", WheelPositive = "Wheel.Positive";
     internal const string AxisX = "X", AxisY = "Y", AxisZ = "Z";
     internal const string Trigger = "Trigger", Left = "Left", Right = "Right", Middle = "Middle", Start = "Start";
     internal const string Button1 = "Button1", Button2 = "Button2", Auxiliary = "Auxiliary", Pen = "Pen", Do = "DO", Menu = "Menu";

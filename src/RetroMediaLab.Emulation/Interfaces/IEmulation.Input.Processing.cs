@@ -7,6 +7,11 @@ namespace RetroMediaLab.Emulation.Interfaces;
 /// Les accumulateurs créés possèdent leur état indépendant ; IEmulationInputFrames permet également de copier les collections reçues.</remarks>
 public interface IEmulationInputProcessing
 {
+    IReadOnlySet<EmulationKey> MapKeyboardAssignments(EmulationInputSnapshot snapshot, IReadOnlyDictionary<string, string>? mappings);
+    IReadOnlyDictionary<string, bool> PhysicalMouse(EmulationInputSnapshot snapshot);
+    short MapAxis(string? positive, string? negative, EmulationInputAxisMode mode, int maximum,
+        int sensitivityPercent, ref EmulationInputAxisState state, EmulationInputSnapshot snapshot,
+        EmulationControllerState controller, int deadZonePercent = 0);
     /// <summary>Consulte un port par son indice technique sans modifier sa description empruntée.</summary>
     /// <param name="settings">Description stable des entrées, dont les numéros publics commencent à un.</param>
     /// <param name="port">Indice technique commençant à zéro, y compris les indices synthétiques des ports USB.</param>

@@ -43,10 +43,14 @@ internal sealed partial class ManagedCore
         if (prefix is null || !controls.Keys.Any(key => key.StartsWith(prefix, StringComparison.Ordinal))) return false;
 
         bool Press(string command) => controls.GetValueOrDefault(prefix + command) > SegaInputCommandValues.Pressed;
-        short Axis(string command, int axis, bool relative = false) => controls.TryGetValue(prefix + command, out float value)
-            ? (short)Math.Clamp((int)Math.Round(value * short.MaxValue), -short.MaxValue, short.MaxValue)
-            : relative ? axis == 0 ? _relativePointerX[player] : _relativePointerY[player]
-            : ReadPointingAxis(player, (uint)axis);
+        short Axis(string command, int axis, bool relative = false)
+        {
+            if (command != SegaInputCommandIds.AxisZ && _polledInput.Controllers[player].Pointer is { } pointer)
+                return relative ? (short)(axis == 0 ? pointer.DeltaX : pointer.DeltaY) : ReadPointingAxis(player, (uint)axis);
+            int maximum = relative ? SegaInputCommandValues.ByteMaximum : short.MaxValue;
+            return controls.TryGetValue(prefix + command, out float value)
+                ? (short)Math.Round(Math.Clamp(value, -1f, 1f) * maximum) : relative ? (short)0 : ReadPointingAxis(player, (uint)axis);
+        }
         ushort pressed = 0;
         void Button(string command, SegaInputButtons bit) { if (Press(command)) pressed |= (ushort)bit; }
         short x = 0, y = 0;
@@ -84,7 +88,8 @@ internal sealed partial class ManagedCore
                 Button(SegaInputCommandIds.Button2, SegaInputButtons.BUTTON2);
                 break;
             case SegaInputDeviceType.SportsPad:
-                int TrackballAxis(string axis, int index) => controls.TryGetValue(prefix + axis, out float value)
+                int TrackballAxis(string axis, int index) => _polledInput.Controllers[player].Pointer is not null ? ReadTrackballDelta(player, index)
+                    : controls.TryGetValue(prefix + axis, out float value)
                     ? (int)Math.Round(value * SegaInputCommandValues.TrackballMaximumStep) : ReadTrackballDelta(player, index);
                 UpdateSportsPad(slot, TrackballAxis(SegaInputCommandIds.AxisX, 0), TrackballAxis(SegaInputCommandIds.AxisY, 1));
                 Button(SegaInputCommandIds.Button1, SegaInputButtons.BUTTON1);
@@ -137,18 +142,16 @@ internal sealed partial class ManagedCore
 
     private short ReadXe1ApThrottle(int player)
     {
-        int x = ReadHostInput((uint)player, SegaInputCommandValues.AnalogHostDevice,
+        int x = ReadEmulatedInput((uint)player, SegaInputCommandValues.AnalogHostDevice,
             SegaInputCommandValues.SecondaryStick, SegaInputCommandValues.HorizontalAxis);
-        int y = ReadHostInput((uint)player, SegaInputCommandValues.AnalogHostDevice,
+        int y = ReadEmulatedInput((uint)player, SegaInputCommandValues.AnalogHostDevice,
             SegaInputCommandValues.SecondaryStick, SegaInputCommandValues.VerticalAxis);
         return (short)(abs(x) > abs(y)
             ? (x + SegaInputCommandValues.ByteCenter) >> SegaInputCommandValues.ByteShift
             : (SegaInputCommandValues.AnalogCenter - y) >> SegaInputCommandValues.ByteShift);
     }
 
-    private int ReadTrackballDelta(int player, int axis) => _pointingUsesMouse[player]
-        ? axis == 0 ? _relativePointerX[player] : _relativePointerY[player]
-        : ReadPointingAxis(player, (uint)axis) >> SegaInputCommandValues.ByteShift;
+    private int ReadTrackballDelta(int player, int axis) => axis == 0 ? Pointing((uint)player).DeltaX : Pointing((uint)player).DeltaY;
 
     private void UpdateSportsPad(int slot, int deltaX, int deltaY)
     {

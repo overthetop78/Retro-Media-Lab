@@ -208,7 +208,9 @@ internal static class StorageSettingsFunctions
             [SettingsConstants.MasterSystemThreeDGlasses] = threeDGlassesEnabled.ToString(),
             [StorageSettingsFunctionsConstants.CompactDiscDriveEnabledOption] = settings.ConfiguredSlots.Contains(EmulationMediaSlot.Cd0).ToString()
         };
-        return configuration with { Media = media, Options = options };
+        var updated = configuration with { Media = media, Options = options };
+        SegaInputTopology.Validate(updated);
+        return updated;
     }
 
     private static int OptionInt(IReadOnlyDictionary<string, string> options, string key, int defaultValue) => options.TryGetValue(key, out var value) && int.TryParse(value, out var parsed) ? parsed : defaultValue;

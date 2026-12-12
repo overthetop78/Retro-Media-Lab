@@ -3,7 +3,11 @@ namespace RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions;
 
 internal static class InputSnapshotFunctions
 {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MachineConfiguration, InputConfiguration> Projections = new();
     internal static InputConfiguration ProjectPlayers(MachineConfiguration configuration)
+        => Projections.GetValue(configuration, BuildPlayers);
+
+    private static InputConfiguration BuildPlayers(MachineConfiguration configuration)
     {
         var input = configuration.Input ?? new InputConfiguration();
         if (!SegaInputTopology.JCartEnabled(configuration) && !Enumerable.Range(0, ModelCatalog.Get(configuration.Model).ControllerPortCount)
@@ -27,16 +31,17 @@ internal static class InputSnapshotFunctions
             short z = EmulationSdk.InputProcessing.MapControllerAxis(mappings,
                 SegaInputCommandIds.FishingZPositive, SegaInputCommandIds.FishingZNegative,
                 source, physical, keys, mouse, deadZone);
-            if (z == 0 && !source.Controls.ContainsKey(SegaInputCommandIds.FishingZ)) return source.Controls;
-            var fishingControls = new Dictionary<string, float>(source.Controls)
+            if (z == 0) return EmulationControllerControls.Empty;
+            var fishingControls = new Dictionary<string, float>()
             {
                 [SegaInputCommandIds.FishingZ] = z >= 0 ? z / (float)short.MaxValue : z / -(float)short.MinValue
             };
             return new(fishingControls);
         }
         var definitions = SegaSpecializedInputCommands.Definitions(type);
-        if (definitions is null) return source.Controls;
+        if (definitions is null) return EmulationControllerControls.Empty;
         if (SegaInputTopology.IsAdapter(type)) return EmulationControllerControls.Empty;
+        if (mappings is null || mappings.Count == 0) return EmulationControllerControls.Empty;
         var values = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         foreach (var definition in definitions)
         {
@@ -71,8 +76,13 @@ internal static class InputSnapshotFunctions
     /// <remarks>La bascule est appliquée après la projection, comme pour les cœurs qui la prennent déjà en charge.
     /// Elle copie l'ensemble des touches avant ajout, conserve les autres entrées et ne modifie ni la source
     /// ni la configuration. Cette opération ne crée aucun cœur et ne possède aucune ressource native.</remarks>
-    internal static EmulationInputSnapshot Apply(EmulationInputSnapshot snapshot, MachineConfiguration configuration, IEmulatorInputMapper? mapper = null, bool controllerPointerSwitchPressed = false)
+    internal static EmulationInputSnapshot Apply(EmulationInputSnapshot snapshot, MachineConfiguration configuration, IEmulatorInputMapper? mapper = null, bool controllerPointerSwitchPressed = false, SegaInputProjection? projection = null)
     {
+        if (configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id)
+        {
+            var result = (projection ?? new SegaInputProjection()).MapInput(snapshot, configuration);
+            return controllerPointerSwitchPressed ? result with { Keys = new HashSet<EmulationKey>(result.Keys) { EmulationKey.RightControl } } : result;
+        }
         var projected = mapper is null && SegaInputTopology.Applies(configuration) ? ProjectPlayers(configuration) : configuration.Input;
         var mapped = mapper?.MapInput(snapshot, configuration) ?? InputSnapshotFunctions.Apply(snapshot, projected, false,
             InputSettingsFunctions.SupportsTerebiStylus(configuration));
@@ -88,11 +98,11 @@ internal static class InputSnapshotFunctions
     {
         configuration ??= new InputConfiguration();
         var hostKeys = snapshot.Keys;
-        var physicalMouse = PhysicalMouse(snapshot.Pointer);
+        var physicalMouse = EmulationSdk.InputProcessing.PhysicalMouse(snapshot);
         var pointer = MapPointer(snapshot.Pointer, snapshot.Controllers, hostKeys, physicalMouse, configuration.MouseButtonMappings);
         if (mapTerebiStylus)
         {
-            string binding = configuration.TerebiStylusBinding ?? InputSnapshotFunctionsConstants.MouseLeft;
+            string binding = configuration.TerebiStylusBinding ?? string.Empty;
             var fallback = snapshot.Controllers.FirstOrDefault() ?? EmulationControllerState.Empty;
             pointer = pointer with { Left = IsSourcePressed(binding,
                 ControllerForSource(binding, snapshot.Controllers, fallback), hostKeys, physicalMouse) };

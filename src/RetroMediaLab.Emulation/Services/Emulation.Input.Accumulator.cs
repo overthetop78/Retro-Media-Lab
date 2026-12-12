@@ -15,6 +15,8 @@ internal sealed class EmulationInputAccumulator : IEmulationInputAccumulator
         {
             _current = snapshot with
             {
+                Pointers = EmulationInputMappingFunctions.AccumulatePointers(_current.Pointers, snapshot.Pointers),
+                Controllers = EmulationInputMappingFunctions.AccumulateControllerPointers(_current.Controllers, snapshot.Controllers),
                 Pointer = snapshot.Pointer with
                 {
                     DeltaX = EmulationInputMappingFunctions.SaturatingAdd(_current.Pointer.DeltaX, snapshot.Pointer.DeltaX),
@@ -34,6 +36,8 @@ internal sealed class EmulationInputAccumulator : IEmulationInputAccumulator
             var result = _current;
             _current = _current with
             {
+                Pointers = EmulationInputMappingFunctions.ConsumePointers(_current.Pointers),
+                Controllers = EmulationInputMappingFunctions.ConsumeControllerPointers(_current.Controllers),
                 Pointer = _current.Pointer with
                 {
                     DeltaX = EmulationHostProtocolConstants.EmptyPointerDelta,

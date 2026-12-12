@@ -22,6 +22,7 @@ internal static class ConfigurationValidationFunctions
 {
     internal static void ValidateForSave(MachineConfiguration configuration)
     {
+        SegaInputTopology.Validate(configuration);
         var model = ModelCatalog.Get(configuration.Model);
         if (string.IsNullOrWhiteSpace(configuration.EmulatorId))
             throw new InvalidDataException(nameof(configuration.EmulatorId));

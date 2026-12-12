@@ -20,6 +20,32 @@ public sealed class SaturnPeripheral
 
     public static Memory<byte>? AddPad(PortData port) => AddPeripheral(port, SaturnPeripheralId.Pad);
 
+    public static Memory<byte>?[] SetMultitap(PortData port, IReadOnlyList<SaturnPeripheralId?> slots)
+    {
+        if (slots.Count != SaturnInputConstants.MultitapSlots || slots.Any(id => id == SaturnPeripheralId.Gun))
+            throw new ArgumentException(nameof(slots));
+        var result = new Memory<byte>?[slots.Count];
+        port.Data[0] = SaturnInputConstants.MultitapHeader;
+        int offset = 1;
+        for (int socket = 0; socket < slots.Count; socket++)
+        {
+            if (slots[socket] is not { } id)
+            {
+                port.Data[offset++] = SaturnInputConstants.DisconnectedSlot;
+                continue;
+            }
+            var single = new PortData();
+            single.Data[0] = 0xf0;
+            single.Size = 1;
+            var packet = AddPeripheral(single, id)!.Value;
+            packet.Span.CopyTo(port.Data.AsSpan(offset));
+            result[socket] = port.Data.AsMemory(offset, packet.Length);
+            offset += packet.Length;
+        }
+        port.Size = offset;
+        return result;
+    }
+
     public static Memory<byte>? AddPeripheral(PortData port, SaturnPeripheralId id)
     {
         int peripheralCount = port.Data[0] & 0xF;
@@ -337,6 +363,16 @@ public sealed class SaturnPeripheral
         if (y < 0) y = 0;
         else if (y >= 224) y = 223;
 
+        gun[2] = (byte)(x >> 8);
+        gun[3] = unchecked((byte)x);
+        gun[4] = (byte)(y >> 8);
+        gun[5] = unchecked((byte)y);
+    }
+
+    public static void GunPosition(Span<byte> gun, int x, int y)
+    {
+        x = Math.Clamp(x, 0, SaturnInputConstants.GunWidth - 1);
+        y = Math.Clamp(y, 0, SaturnInputConstants.GunHeight - 1);
         gun[2] = (byte)(x >> 8);
         gun[3] = unchecked((byte)x);
         gun[4] = (byte)(y >> 8);

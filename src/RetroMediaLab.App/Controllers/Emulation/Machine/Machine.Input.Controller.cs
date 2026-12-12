@@ -552,7 +552,7 @@ internal sealed class MachineInputController : IDisposable
         var routedPointer = physical.Pointer;
         var machine = _machine();
         var canSendToMachine = _powered && CanAcceptInput(machine);
-        var physicalSnapshot = new EmulationInputSnapshot(keys, physical.Pointer, physical.Controllers);
+        var physicalSnapshot = new EmulationInputSnapshot(keys, physical.Pointer, physical.Controllers) { Pointers = physical.Pointers };
         EmulationInputSnapshot? osdSnapshot = null;
         foreach (var shortcut in AvailableShortcuts.Where(binding => binding.SourceBinding is not null))
         {
@@ -606,7 +606,18 @@ internal sealed class MachineInputController : IDisposable
         // Une affectation choisie par l'utilisateur désigne une commande, pas le caractère du clavier hôte.
         foreach (var binding in machine.Input.KeyboardBindings)
             if (Enum.TryParse<EmulationKey>(binding.Key, out var target)) characters.Remove(target);
-        machine.Input.SetInput(new EmulationInputSnapshot(keys, pointer, gameControllers) { HostCharacters = characters });
+        machine.Input.SetInput(new EmulationInputSnapshot(keys, pointer, gameControllers)
+        {
+            HostCharacters = characters,
+            Pointers = physical.Pointers.Select(item => item with
+            {
+                DeltaX = _pointerCapture.IsCaptured || (_osdPassesInput && !osdUsesPointer) ? item.DeltaX : 0,
+                DeltaY = _pointerCapture.IsCaptured || (_osdPassesInput && !osdUsesPointer) ? item.DeltaY : 0,
+                Wheel = pointer.Wheel == 0 ? 0 : item.Wheel, HorizontalWheel = pointer.HorizontalWheel == 0 ? 0 : item.HorizontalWheel,
+                Left = item.Left && pointer.Left, Right = item.Right && pointer.Right, Middle = item.Middle && pointer.Middle,
+                ExtendedButton1 = item.ExtendedButton1 && pointer.ExtendedButton1, ExtendedButton2 = item.ExtendedButton2 && pointer.ExtendedButton2
+            }).ToArray()
+        });
     }
 
     private void ConsumeOsdKeys(GlobalShortcutBinding shortcut)

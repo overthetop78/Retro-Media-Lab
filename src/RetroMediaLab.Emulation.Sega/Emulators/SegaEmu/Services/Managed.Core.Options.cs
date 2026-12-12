@@ -33,6 +33,7 @@ internal sealed partial class ManagedCore
     }
     private SystemConfiguration CreateSettings()
     {
+        SegaInputTopology.Validate(_configuration!);
         SystemConfiguration settings = new();
         FillSettings(settings);
         for (int port = 0; port < 2; port++)
@@ -44,7 +45,8 @@ internal sealed partial class ManagedCore
             settings.PortSystems[1] = settings.PortSystems[0];
         var players = SegaInputTopology.Players(_configuration!, includeDisconnected: true);
         settings.PadTypes.AsSpan().Fill((byte)Hardware.Input.SegaInputDeviceType.None);
-        for (int player = 0; player < Math.Min(players.Length, settings.PadTypes.Length); player++)
+        if (players.Length > settings.PadTypes.Length) throw new ArgumentException(nameof(_configuration));
+        for (int player = 0; player < players.Length; player++)
             settings.PadTypes[player] = ControllerType(players[player].Parent < 0
                 ? SegaInputTopology.Requested(_configuration!, players[player].Index) : players[player].Peripheral).PadType;
         return settings;

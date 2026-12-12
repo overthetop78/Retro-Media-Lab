@@ -4,10 +4,13 @@ using RetroMediaLab.App.Contracts.Input;
 using RetroMediaLab.App.Enums.Input;
 using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Functions.Input.Keyboard;
+using RetroMediaLab.App.Services.Input.GameInput;
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation;
 
 namespace RetroMediaLab.App.Controllers.Emulation.Input;
 
-internal sealed class InputBindingCapture(string actionId, InputCaptureSources sources, bool prefixKeyboardSource) : IDisposable
+internal sealed class InputBindingCapture(string actionId, InputCaptureSources sources, bool prefixKeyboardSource, bool acceptsPointerMovement = false) : IDisposable
 {
     private readonly HashSet<Key> _pressedKeys = [];
     private readonly List<Key> _keyOrder = [];
@@ -20,6 +23,16 @@ internal sealed class InputBindingCapture(string actionId, InputCaptureSources s
     private ModifierKeys _modifiers;
 
     internal TimeSpan Remaining => _deadlineUtc - DateTime.UtcNow;
+
+    internal static string QualifyMouseSource(string source, IReadOnlyList<EmulationPointerState> pointers)
+    {
+        var matches = pointers.Where(pointer => EmulationSdk.InputProcessing.InputSourcePressure(source,
+            EmulationControllerState.Empty, EmulationInputSnapshot.Empty with { Pointer = pointer }) > .5f).Take(2).ToArray();
+        return matches.Length == 1 && matches[0].DeviceId.Length > 0
+            ? EmulationPointerCommandIds.MousePrefix + matches[0].DeviceId + ":" + source[EmulationPointerCommandIds.MousePrefix.Length..] : source;
+    }
+
+    internal string CaptureMouseSource(string source) => QualifyMouseSource(source, GameInputControllerReader.ReadPhysicalInput().Pointers);
 
     internal bool PressKey(Key key, ModifierKeys modifiers, int? timestamp)
     {
@@ -51,9 +64,33 @@ internal sealed class InputBindingCapture(string actionId, InputCaptureSources s
     }
 
     internal void ReleaseSource(string source) => _pressedSources.Remove(source);
+    internal void ReleaseMouseSource(string source)
+    {
+        string command = source[(source.LastIndexOf(':') + 1)..];
+        _pressedSources.RemoveWhere(item => item.StartsWith(EmulationPointerCommandIds.MousePrefix, StringComparison.OrdinalIgnoreCase)
+            && item.EndsWith(":" + command, StringComparison.OrdinalIgnoreCase));
+    }
 
-    internal void PollControllers(Action<string> deviceCaptured) =>
+    internal void PollControllers(Action<string> deviceCaptured)
+    {
+        if (acceptsPointerMovement && sources.HasFlag(InputCaptureSources.Mouse))
+        {
+            foreach (var pointer in GameInputControllerReader.ReadPhysicalInput().Pointers)
+            {
+                string? command = Math.Abs((long)pointer.DeltaX) >= Math.Abs((long)pointer.DeltaY)
+                    ? Math.Abs((long)pointer.DeltaX) >= InputBindingSyntaxConstants.PointerCaptureThreshold
+                        ? pointer.DeltaX > 0 ? EmulationPointerCommandIds.MoveRight : EmulationPointerCommandIds.MoveLeft : null
+                    : Math.Abs((long)pointer.DeltaY) >= InputBindingSyntaxConstants.PointerCaptureThreshold
+                        ? pointer.DeltaY > 0 ? EmulationPointerCommandIds.MoveDown : EmulationPointerCommandIds.MoveUp : null;
+                if (command is null) continue;
+                string source = EmulationPointerCommandIds.MousePrefix + pointer.DeviceId + ":" + command;
+                PressSource(source);
+                ReleaseSource(source);
+                break;
+            }
+        }
         _controller?.Poll(_pressedSources, _capturedSources, PressSource, deviceCaptured);
+    }
 
     internal string? ReadCompletedBinding()
     {

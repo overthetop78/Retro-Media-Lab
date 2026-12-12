@@ -23,12 +23,22 @@ internal static class GameInputPhysicalInputReader
         var wheelX = 0L;
         var wheelY = 0L;
         var mouseButtons = (GameInputMouseButtons)0;
+        var pointers = new List<EmulationPointerState>();
         foreach (var entry in devices)
         {
             if ((entry.InputKinds & GameInputKind.Keyboard) != 0)
                 ReadKeyboard(gameInput, entry, keys, isInteropFailure, release);
             if ((entry.InputKinds & GameInputKind.Mouse) != 0)
-                ReadMouse(gameInput, entry, previousMouse, ref deltaX, ref deltaY, ref wheelX, ref wheelY, ref mouseButtons, isInteropFailure, release);
+            {
+                long x = 0, y = 0, wx = 0, wy = 0;
+                var buttons = (GameInputMouseButtons)0;
+                ReadMouse(gameInput, entry, previousMouse, ref x, ref y, ref wx, ref wy, ref buttons, isInteropFailure, release);
+                pointers.Add(new EmulationPointerState(Clamp(x), Clamp(y), Clamp(wy),
+                    buttons.HasFlag(GameInputMouseButtons.Left), buttons.HasFlag(GameInputMouseButtons.Right),
+                    buttons.HasFlag(GameInputMouseButtons.Middle), buttons.HasFlag(GameInputMouseButtons.Button4),
+                    buttons.HasFlag(GameInputMouseButtons.Button5), Clamp(wx)) { DeviceId = entry.Id });
+                deltaX += x; deltaY += y; wheelX += wx; wheelY += wy; mouseButtons |= buttons;
+            }
         }
 
         var pointer = new EmulationPointerState(Clamp(deltaX), Clamp(deltaY), Clamp(wheelY),
@@ -40,7 +50,7 @@ internal static class GameInputPhysicalInputReader
         var controllers = devices.Where(entry => entry.IsController).OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
         var descriptors = controllers.Select(entry => entry.Descriptor).ToArray();
         var controllerStates = controllers.Select(readController).Concat(RawGameControllerFallback.ReadAll(descriptors)).Select(ControllerAnalogDeadZoneFunctions.ApplyConfigured).ToArray();
-        return new GameInputPhysicalState(keys, pointer, controllerStates);
+        return new GameInputPhysicalState(keys, pointer, controllerStates) { Pointers = pointers };
     }
 
     private static unsafe void ReadKeyboard(IGameInput? gameInput, GameInputDeviceEntry entry, HashSet<EmulationKey> keys, Func<Exception, bool> isInteropFailure, Action<object?> release)

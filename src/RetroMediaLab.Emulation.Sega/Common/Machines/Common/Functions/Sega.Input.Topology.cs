@@ -24,11 +24,11 @@ internal static partial class SegaInputTopology
 
     internal static bool Applies(MachineConfiguration configuration) =>
         configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id &&
-        configuration.Model is not (ModelConstants.Saturn or ModelConstants.Dreamcast or ModelConstants.StV
+        configuration.Model is not (ModelConstants.Dreamcast or ModelConstants.StV
             or ModelConstants.Naomi or ModelConstants.Naomi2 or ModelConstants.Atomiswave or ModelConstants.SystemSp or ModelConstants.Model3);
 
     internal static bool IsAdapter(PeripheralCategory type) => type is
-        PeripheralCategory.SegaTeamPlayer or PeripheralCategory.SegaMasterTap or PeripheralCategory.SegaWayPlay;
+        PeripheralCategory.SegaTeamPlayer or PeripheralCategory.SegaMasterTap or PeripheralCategory.SegaWayPlay or PeripheralCategory.SegaSaturnMultitap;
 
     internal static PeripheralCategory Root(MachineConfiguration configuration, int port)
     {
@@ -50,28 +50,44 @@ internal static partial class SegaInputTopology
             var adapter = ports[root].Peripheral;
             if (adapter == PeripheralCategory.SegaJustifier)
             {
-                ports.Add(new(ports.Count, root, SecondJustifierSocket, PeripheralCategory.SegaJustifier));
+                ports.Add(new(JustifierFirstPort + root, root, SecondJustifierSocket, PeripheralCategory.SegaJustifier));
                 continue;
             }
             if (!IsAdapter(adapter)) continue;
-            for (int socket = 0; socket < AdapterPorts; socket++)
+            int sockets = adapter == PeripheralCategory.SegaSaturnMultitap ? SaturnAdapterPorts : AdapterPorts;
+            for (int socket = 0; socket < sockets; socket++)
             {
-                int index = ports.Count;
+                int index = AdapterFirstPort + root * sockets + socket;
                 var type = configuration.Input?.Controllers?.FirstOrDefault(item => item.Port == index)?.Peripheral
                     ?? configuration.Controllers?.ElementAtOrDefault(index)
-                    ?? (adapter == PeripheralCategory.SegaMasterTap ? PeripheralCategory.SegaMasterSystemController : PeripheralCategory.SegaMegaDriveSixButton);
+                    ?? (adapter == PeripheralCategory.SegaSaturnMultitap ? PeripheralCategory.SegaSaturnController
+                        : adapter == PeripheralCategory.SegaMasterTap ? PeripheralCategory.SegaMasterSystemController : PeripheralCategory.SegaMegaDriveSixButton);
                 ports.Add(new(index, root, socket, type));
             }
         }
         if (JCartEnabled(configuration))
             for (int socket = 0; socket < JCartPorts; socket++)
             {
-                int index = ports.Count;
+                int index = JCartFirstPort + socket;
                 var type = configuration.Input?.Controllers?.FirstOrDefault(item => item.Port == index)?.Peripheral
                     ?? configuration.Controllers?.ElementAtOrDefault(index) ?? PeripheralCategory.SegaMegaDriveThreeButton;
                 ports.Add(new(index, JCartParent, socket, type));
             }
         return ports.ToArray();
+    }
+
+    internal static bool ContainsPort(MachineConfiguration configuration, int port) =>
+        Applies(configuration) ? Ports(configuration).Any(item => item.Index == port)
+            : port >= 0 && port < ControllerModel(configuration).ControllerPortCount;
+
+    internal static void Validate(MachineConfiguration configuration)
+    {
+        if (!Applies(configuration)) return;
+        if (JCartEnabled(configuration) && Enumerable.Range(0, PhysicalPorts).Any(port =>
+            IsAdapter(Root(configuration, port)) || Root(configuration, port) == PeripheralCategory.SegaJustifier))
+            throw new ArgumentException(nameof(configuration));
+        if (Players(configuration, includeDisconnected: true).Length > (configuration.Model == ModelConstants.Saturn ? SaturnMaximumPlayers : MaximumPlayers))
+            throw new ArgumentException(nameof(configuration));
     }
 
     internal static IReadOnlyList<PeripheralCategory> Choices(MachineConfiguration configuration, Port port)
@@ -82,9 +98,13 @@ internal static partial class SegaInputTopology
         if (port.Parent >= 0 && Root(configuration, port.Parent) == PeripheralCategory.SegaJustifier)
             return [PeripheralCategory.SegaJustifier];
         if (port.Parent >= 0)
+        {
+            if (Root(configuration, port.Parent) == PeripheralCategory.SegaSaturnMultitap)
+                return ControllerCatalog.Types(model).Where(type => type is not PeripheralCategory.SegaSaturnMultitap and not PeripheralCategory.SegaSaturnVirtuaGun).ToArray();
             return Root(configuration, port.Parent) == PeripheralCategory.SegaMasterTap
                 ? [PeripheralCategory.SegaMasterSystemController, PeripheralCategory.None]
                 : [PeripheralCategory.SegaMegaDriveThreeButton, PeripheralCategory.SegaMegaDriveSixButton, PeripheralCategory.None];
+        }
         if (port.Index == 1 && Root(configuration, 0) == PeripheralCategory.SegaWayPlay) return [PeripheralCategory.None];
         return ControllerCatalog.Types(model).Where(type =>
             !(port.Index == 0 && type is PeripheralCategory.SegaMenacer or PeripheralCategory.SegaJustifier)

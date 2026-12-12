@@ -208,8 +208,7 @@ internal interface IEmulatorAdapter : IEmulatorControllerFeedbackAdapter, IEmula
 
     /// <summary>Réutilise les associations Common ; la machine ajoute ensuite sa touche de bascule de session.</summary>
     EmulationInputSnapshot IEmulatorInputMapper.MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration) =>
-        InputSnapshotFunctions.Apply(snapshot, SegaInputTopology.Applies(configuration)
-            ? InputSnapshotFunctions.ProjectPlayers(configuration) : configuration.Input, false, InputSettingsFunctions.SupportsTerebiStylus(configuration));
+        InputSnapshotFunctions.Apply(snapshot, configuration);
 
     /// <summary>Projette les réglages validés du module vers les valeurs textuelles attendues pendant l’exécution.</summary>
     /// <param name="configuration">Configuration de machine, conservée immuable par le module.</param>
