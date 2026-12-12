@@ -51,7 +51,7 @@ internal static class EmulationKeyboardBindingFunctions
         };
     });
 
-    private static bool TryKey(string part, out EmulationKey key)
+    internal static bool TryKey(string part, out EmulationKey key)
     {
         part = part switch
         {

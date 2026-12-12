@@ -7,5 +7,15 @@ public sealed record EmulationPeripheralPreparedPort(
     IReadOnlyList<EmulationPeripheralPreparedAxis> Axes,
     EmulationPeripheralPointerSettings? PointerSettings,
     IReadOnlyDictionary<string, EmulationControllerOutputBinding>
-        OutputBindings);
+        OutputBindings)
+{
+    public IReadOnlyDictionary<
+        string,
+        EmulationPeripheralPreparedBinding>
+        CompiledInputs { get; init; }
+        = new Dictionary<
+            string,
+            EmulationPeripheralPreparedBinding>(
+                StringComparer.Ordinal);
+}
 

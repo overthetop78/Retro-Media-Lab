@@ -388,8 +388,10 @@ internal static class EmulationInputMappingFunctions
     private static readonly IReadOnlyDictionary<string, bool> NoMouse = new Dictionary<string, bool>();
 
     internal static float ControllerSourceValue(string source, EmulationControllerState controller)
+        => ControllerControlValue(SourceControlName(source), controller);
+
+    internal static float ControllerControlValue(string name, EmulationControllerState controller)
     {
-        var name = SourceControlName(source);
         if (name is EmulationInputMappingConstants.LeftTrigger or EmulationControllerCommandIds.L2
             or EmulationInputMappingConstants.RightTrigger or EmulationControllerCommandIds.R2)
         {
@@ -485,17 +487,68 @@ internal static class EmulationInputMappingFunctions
     internal static float InputSourcePressure(string source, EmulationControllerState controller, IReadOnlyList<EmulationControllerState> physical,
         IReadOnlySet<EmulationKey> keys, IReadOnlyDictionary<string, bool> mouse) => SourcePressure(source, controller, physical, keys, mouse);
 
-    internal static float ControllerSourcePressure(string source, EmulationControllerState controller)
+    internal static float ControllerSourcePressure(
+        string source,
+        EmulationControllerState controller)
+        => ControllerControlPressure(
+            SourceControlName(source),
+            controller);
+
+    internal static float ControllerControlPressure(
+        string name,
+        EmulationControllerState controller)
     {
-        var pressure = ControllerSourceValue(source, controller);
-        var name = SourceControlName(source);
-        var rawStick = !controller.Controls.ContainsKey(name) && name is
-            EmulationControllerCommandIds.LeftStickLeft or EmulationControllerCommandIds.LeftStickRight
-            or EmulationControllerCommandIds.LeftStickUp or EmulationControllerCommandIds.LeftStickDown
-            or EmulationControllerCommandIds.RightStickLeft or EmulationControllerCommandIds.RightStickRight
-            or EmulationControllerCommandIds.RightStickUp or EmulationControllerCommandIds.RightStickDown;
-        if (rawStick || Math.Abs(pressure) > 1f) pressure /= short.MaxValue;
+        var pressure = ControllerControlValue(name, controller);
+
+        var rawStick = !controller.Controls.ContainsKey(name)
+            && name is
+                EmulationControllerCommandIds.LeftStickLeft
+                or EmulationControllerCommandIds.LeftStickRight
+                or EmulationControllerCommandIds.LeftStickUp
+                or EmulationControllerCommandIds.LeftStickDown
+                or EmulationControllerCommandIds.RightStickLeft
+                or EmulationControllerCommandIds.RightStickRight
+                or EmulationControllerCommandIds.RightStickUp
+                or EmulationControllerCommandIds.RightStickDown;
+
+        if (rawStick || Math.Abs(pressure) > 1f)
+            pressure /= short.MaxValue;
+
         return Math.Clamp(pressure, 0f, 1f);
+    }
+
+    internal static float PreparedControllerPressure(
+        EmulationPeripheralInputSource source,
+        EmulationControllerState controller)
+    {
+        if (source.ControlId is not { } name)
+            return 0f;
+
+        if (source.AxisControlId is { } axisId
+            && controller.Controls.TryGetValue(axisId, out var axisValue))
+        {
+            float pressure;
+
+            if (source.IsGenericAxis)
+            {
+                pressure = source.AxisDirection > 0
+                    ? axisValue * 2f - 1f
+                    : 1f - axisValue * 2f;
+            }
+            else
+            {
+                pressure = source.AxisDirection > 0
+                    ? axisValue
+                    : -axisValue;
+
+                if (Math.Abs(pressure) > 1f)
+                    pressure /= short.MaxValue;
+            }
+
+            return Math.Clamp(pressure, 0f, 1f);
+        }
+
+        return ControllerControlPressure(name, controller);
     }
 
     internal static string? OppositeControllerAxisSource(string source)

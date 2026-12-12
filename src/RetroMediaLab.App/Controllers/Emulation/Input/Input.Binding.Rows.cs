@@ -17,6 +17,7 @@ internal sealed class InputBindingRows
     internal ReadOnlyObservableCollection<InputBindingRow> Rows { get; }
     internal InputCaptureSources CaptureSources { get; private set; } = InputCaptureSources.Keyboard;
     internal bool PrefixKeyboardSource { get; private set; }
+    internal bool PeripheralMode { get; set; }
     internal bool HasErrors => Rows.Any(HasError);
 
     internal InputBindingRows() => Rows = new(_rows);
@@ -62,6 +63,7 @@ internal sealed class InputBindingRows
 
     internal void ApplyOppositeAxisBinding(InputBindingRow row)
     {
+        if (PeripheralMode) return;
         if (row.OppositeDirectionId is { } oppositeId && Find(oppositeId) is { } oppositeRow
             && EmulationSdk.InputProcessing.OppositeControllerAxisSource(row.Binding) is { } oppositeSource)
             oppositeRow.Binding = oppositeSource;

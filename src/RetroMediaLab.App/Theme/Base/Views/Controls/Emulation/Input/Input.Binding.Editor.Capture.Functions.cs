@@ -24,7 +24,7 @@ public partial class InputBindingEditor
     private void BeginCapture(InputBindingRow row, Button? button)
     {
         CancelCapture();
-        _capture = new InputBindingCapture(row.Id, _bindings.CaptureSources, _bindings.PrefixKeyboardSource, row.AcceptsPointerMovement);
+        _capture = new InputBindingCapture(row.Id, _bindings.CaptureSources, _bindings.PrefixKeyboardSource, row.AcceptsPointerMovement, _bindings.PeripheralMode);
         _captureRow = row;
         _captureButton = button;
         _captureButtonContent = button?.Content;
@@ -89,10 +89,18 @@ public partial class InputBindingEditor
 
     private void CompleteReleasedCapture()
     {
-        if (_captureRow is not { } row || _capture?.ReadCompletedBinding() is not { } binding) return;
+        if (_captureRow is not { } row || _capture is not { } capture) return;
+        if (capture.Remaining <= TimeSpan.Zero)
+        {
+            CancelCapture();
+            return;
+        }
+        if (capture.ReadCompletedBinding() is not { } binding) return;
         row.Binding = binding;
         FinishCapture();
     }
+
+    internal void CancelPendingCapture() => CancelCapture();
 
     private void CaptureMouseDown(object sender, MouseButtonEventArgs e)
     {

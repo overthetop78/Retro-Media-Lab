@@ -2,6 +2,16 @@ namespace RetroMediaLab.Emulation.Constants;
 
 internal static class EmulationPeripheralConstants
 {
+    internal const string InvalidInputSource = "Invalid peripheral input source '{0}'.";
+    internal const char ChordSeparator = '+';
+    internal const string ModifierCtrl = "ctrl", ModifierControl = "control", ModifierAlt = "alt", ModifierShift = "shift", ModifierMaj = "maj";
+    internal const string MouseLeft = "Left", MouseRight = "Right", MouseMiddle = "Middle";
+    internal const string MouseExtended1 = "XButton1", MouseExtended2 = "XButton2";
+    internal const string MouseWheelLeft = "WheelLeft", MouseWheelRight = "WheelRight";
+    internal const string MouseLeftLower = "left", MouseRightLower = "right", MouseMiddleLower = "middle";
+    internal const string MouseExtended1Lower = "xbutton1", MouseExtended2Lower = "xbutton2";
+    internal const string MouseWheelUpLower = "wheelup", MouseWheelDownLower = "wheeldown";
+    internal const string MouseWheelLeftLower = "wheelleft", MouseWheelRightLower = "wheelright";
     internal const string AxisRequiresPointer = "Axis '{0}' does not belong to a pointing peripheral.";
     internal const string InvalidAxisSource = "Invalid axis source '{0}' for axis '{1}'.";
     internal const string UnknownAxisDirection = "Unknown axis direction command '{0}'.";

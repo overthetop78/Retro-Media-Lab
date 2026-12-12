@@ -7,4 +7,6 @@ public static class InputBindingSyntaxConstants
     public const string ControllerPrefix = "Controller:";
     public const string GameInputPrefix = "Controller:gameinput:";
     internal const int PointerCaptureThreshold = 4;
+    internal const int PeripheralCaptureSeconds = 5;
+    internal const int LegacyCaptureSeconds = 15;
 }

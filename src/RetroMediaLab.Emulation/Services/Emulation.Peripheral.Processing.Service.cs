@@ -151,5 +151,55 @@ internal sealed class EmulationPeripheralProcessingService
         EmulationPeripheralSettings settings)
         => EmulationPeripheralPreparationFunctions.Prepare(settings);
 
+
+    public EmulationPeripheralPreparedBinding CompileBinding(
+        string? binding)
+        => EmulationPeripheralBindingFunctions.Compile(binding);
+
+    public float EvaluateBinding(
+        EmulationPeripheralPreparedBinding binding,
+        EmulationInputSnapshot snapshot)
+        => EmulationPeripheralEvaluationFunctions.EvaluateBinding(
+            binding,
+            snapshot);
+
+    public bool IsPressed(
+        EmulationPeripheralPreparedBinding binding,
+        EmulationInputSnapshot snapshot)
+        => EmulationPeripheralEvaluationFunctions.IsPressed(
+            binding,
+            snapshot);
+
+    public EmulationPeripheralFrameState CreateFrameState(
+        IReadOnlyList<EmulationPeripheralPreparedPort> prepared)
+        => new(prepared);
+
+    public void Project(
+        EmulationPeripheralFrameState frame,
+        EmulationInputSnapshot snapshot)
+        => EmulationPeripheralProjectionFunctions.Project(
+            frame,
+            snapshot);
+
+    public void ResetFrameState(
+        EmulationPeripheralFrameState frame)
+        => frame.Reset();
+
+    public EmulationPeripheralFrameState UpdateFrameState(
+        EmulationPeripheralFrameState current,
+        IReadOnlyList<EmulationPeripheralPreparedPort> prepared)
+        => new(prepared, current);
+
+    public IReadOnlyList<EmulationPeripheralBindingConflict>
+        ValidateBindings(
+            EmulationPeripheralSettings settings,
+            IReadOnlyCollection<string> reservedBindings,
+            Func<string, string, bool> conflicts,
+            Func<string, bool>? isReserved = null)
+        => EmulationPeripheralBindingConflictFunctions.Validate(
+            settings,
+            reservedBindings,
+            conflicts,
+            isReserved);
 }
 

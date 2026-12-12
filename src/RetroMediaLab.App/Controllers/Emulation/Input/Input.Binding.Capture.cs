@@ -10,16 +10,17 @@ using RetroMediaLab.Emulation;
 
 namespace RetroMediaLab.App.Controllers.Emulation.Input;
 
-internal sealed class InputBindingCapture(string actionId, InputCaptureSources sources, bool prefixKeyboardSource, bool acceptsPointerMovement = false) : IDisposable
+internal sealed class InputBindingCapture(string actionId, InputCaptureSources sources, bool prefixKeyboardSource, bool acceptsPointerMovement = false, bool peripheralMode = false) : IDisposable
 {
     private readonly HashSet<Key> _pressedKeys = [];
     private readonly List<Key> _keyOrder = [];
     private readonly HashSet<string> _pressedSources = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _capturedSources = new(StringComparer.OrdinalIgnoreCase);
     private readonly KeyboardModifierState _modifierState = new();
-    private readonly DateTime _deadlineUtc = DateTime.UtcNow.AddSeconds(15);
+    private readonly DateTime _deadlineUtc = DateTime.UtcNow.AddSeconds(peripheralMode
+        ? InputBindingSyntaxConstants.PeripheralCaptureSeconds : InputBindingSyntaxConstants.LegacyCaptureSeconds);
     private readonly ControllerBindingCapture? _controller = sources.HasFlag(InputCaptureSources.Controller) ? new() : null;
-    private readonly OsdMidiBindingCapture? _midi = OsdMidiBindingCapture.Start(actionId);
+    private readonly OsdMidiBindingCapture? _midi = peripheralMode ? null : OsdMidiBindingCapture.Start(actionId);
     private ModifierKeys _modifiers;
 
     internal TimeSpan Remaining => _deadlineUtc - DateTime.UtcNow;
@@ -32,7 +33,8 @@ internal sealed class InputBindingCapture(string actionId, InputCaptureSources s
             ? EmulationPointerCommandIds.MousePrefix + matches[0].DeviceId + ":" + source[EmulationPointerCommandIds.MousePrefix.Length..] : source;
     }
 
-    internal string CaptureMouseSource(string source) => QualifyMouseSource(source, GameInputControllerReader.ReadPhysicalInput().Pointers);
+    internal string CaptureMouseSource(string source) => peripheralMode
+        ? source : QualifyMouseSource(source, GameInputControllerReader.ReadPhysicalInput().Pointers);
 
     internal bool PressKey(Key key, ModifierKeys modifiers, int? timestamp)
     {
@@ -73,7 +75,7 @@ internal sealed class InputBindingCapture(string actionId, InputCaptureSources s
 
     internal void PollControllers(Action<string> deviceCaptured)
     {
-        if (acceptsPointerMovement && sources.HasFlag(InputCaptureSources.Mouse))
+        if (!peripheralMode && acceptsPointerMovement && sources.HasFlag(InputCaptureSources.Mouse))
         {
             foreach (var pointer in GameInputControllerReader.ReadPhysicalInput().Pointers)
             {
@@ -94,6 +96,7 @@ internal sealed class InputBindingCapture(string actionId, InputCaptureSources s
 
     internal string? ReadCompletedBinding()
     {
+        if (Remaining <= TimeSpan.Zero) return null;
         _midi?.Poll(_pressedSources, _capturedSources);
         if (_pressedKeys.Count != 0 || _pressedSources.Count != 0 || _keyOrder.Count + _capturedSources.Count == 0)
             return null;

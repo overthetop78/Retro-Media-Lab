@@ -6,5 +6,18 @@ public sealed record EmulationPeripheralPreparedAxis(
     string? SystemPointerSource,
     string NegativeBinding,
     string PositiveBinding,
-    bool Inverted);
+    bool Inverted)
+{
+    public EmulationPeripheralPreparedBinding NegativeInput
+    {
+        get;
+        init;
+    } = EmulationPeripheralPreparedBinding.Empty;
+
+    public EmulationPeripheralPreparedBinding PositiveInput
+    {
+        get;
+        init;
+    } = EmulationPeripheralPreparedBinding.Empty;
+}
 

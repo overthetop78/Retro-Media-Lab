@@ -61,15 +61,36 @@ public partial class InputBindingEditor : UserControl
         _analogSelectors.Clear();
         _bindings.SetRows(definitions, values, moduleId);
         ValidateBindings();
-        RebuildAnalogBindings();
+        if (!_bindings.PeripheralMode)
+            RebuildAnalogBindings();
+        else
+            AnalogBindings.Children.Clear();
     }
 
-    internal bool SelectAndStartCapture(string bindingId, Button? button = null)
+    internal void ConfigurePeripheralMode(bool enabled = true)
+    {
+        CancelCapture();
+        _bindings.PeripheralMode = enabled;
+        if (enabled)
+        {
+            _analogSelectors.Clear();
+            AnalogBindings.Children.Clear();
+        }
+    }
+
+    internal bool SelectBinding(string bindingId)
     {
         var row = _bindings.Find(bindingId);
         if (row is null) return false;
         BindingsList.SelectedItem = row;
         BindingsList.ScrollIntoView(row);
+        return true;
+    }
+
+    internal bool SelectAndStartCapture(string bindingId, Button? button = null)
+    {
+        if (!SelectBinding(bindingId)) return false;
+        if (BindingsList.SelectedItem is not InputBindingRow row) return false;
         BeginCapture(row, button);
         return true;
     }

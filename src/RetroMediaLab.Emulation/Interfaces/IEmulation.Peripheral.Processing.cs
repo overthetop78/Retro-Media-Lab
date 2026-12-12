@@ -99,5 +99,37 @@ public interface IEmulationPeripheralProcessing
     IReadOnlyList<EmulationPeripheralPreparedPort> Prepare(
         EmulationPeripheralSettings settings);
 
+
+    EmulationPeripheralPreparedBinding CompileBinding(
+        string? binding);
+
+    float EvaluateBinding(
+        EmulationPeripheralPreparedBinding binding,
+        EmulationInputSnapshot snapshot);
+
+    bool IsPressed(
+        EmulationPeripheralPreparedBinding binding,
+        EmulationInputSnapshot snapshot);
+
+    EmulationPeripheralFrameState CreateFrameState(
+        IReadOnlyList<EmulationPeripheralPreparedPort> prepared);
+
+    void Project(
+        EmulationPeripheralFrameState frame,
+        EmulationInputSnapshot snapshot);
+
+    void ResetFrameState(
+        EmulationPeripheralFrameState frame);
+
+    EmulationPeripheralFrameState UpdateFrameState(
+        EmulationPeripheralFrameState current,
+        IReadOnlyList<EmulationPeripheralPreparedPort> prepared);
+
+    IReadOnlyList<EmulationPeripheralBindingConflict>
+        ValidateBindings(
+            EmulationPeripheralSettings settings,
+            IReadOnlyCollection<string> reservedBindings,
+            Func<string, string, bool> conflicts,
+            Func<string, bool>? isReserved = null);
 }
 

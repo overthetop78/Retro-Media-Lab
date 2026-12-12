@@ -33,6 +33,11 @@ internal static class EmulationPeripheralPreparationFunctions
         var inputs = new Dictionary<string, string>(
             StringComparer.Ordinal);
 
+        var compiledInputs = new Dictionary<
+            string,
+            EmulationPeripheralPreparedBinding>(
+                StringComparer.Ordinal);
+
         foreach (var definition in peripheral.InputDefinitions)
         {
             var binding =
@@ -40,6 +45,10 @@ internal static class EmulationPeripheralPreparationFunctions
                     .GetInputBinding(bindings, definition);
 
             inputs.Add(definition.Id, binding);
+
+            compiledInputs.Add(
+                definition.Id,
+                EmulationPeripheralBindingFunctions.Compile(binding));
         }
 
         var pointerSettings =
@@ -55,6 +64,7 @@ internal static class EmulationPeripheralPreparationFunctions
                 definition,
                 bindings,
                 inputs,
+                compiledInputs,
                 pointerSettings));
         }
 
@@ -78,13 +88,21 @@ internal static class EmulationPeripheralPreparationFunctions
             axes.AsReadOnly(),
             pointerSettings,
             new ReadOnlyDictionary<
-                string, EmulationControllerOutputBinding>(outputs));
+                string, EmulationControllerOutputBinding>(outputs))
+        {
+            CompiledInputs = new ReadOnlyDictionary<
+                string,
+                EmulationPeripheralPreparedBinding>(compiledInputs)
+        };
     }
 
     private static EmulationPeripheralPreparedAxis PrepareAxis(
         EmulationPeripheralAxisDefinition definition,
         EmulationPeripheralBindings bindings,
         IReadOnlyDictionary<string, string> inputs,
+        IReadOnlyDictionary<
+            string,
+            EmulationPeripheralPreparedBinding> compiledInputs,
         EmulationPeripheralPointerSettings? pointerSettings)
     {
         var source =
@@ -137,7 +155,16 @@ internal static class EmulationPeripheralPreparationFunctions
             systemPointerSource,
             negative,
             positive,
-            inverted);
+            inverted)
+        {
+            NegativeInput = definition.NegativeCommandId is { } negativeId
+                ? compiledInputs[negativeId]
+                : EmulationPeripheralPreparedBinding.Empty,
+
+            PositiveInput = definition.PositiveCommandId is { } positiveId
+                ? compiledInputs[positiveId]
+                : EmulationPeripheralPreparedBinding.Empty
+        };
     }
 
     private static string GetDirectionBinding(
@@ -156,4 +183,3 @@ internal static class EmulationPeripheralPreparationFunctions
         return binding;
     }
 }
-
