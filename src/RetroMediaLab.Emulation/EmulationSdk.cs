@@ -64,6 +64,13 @@ public static class EmulationSdk
     /// <summary>Copie stable des entrées par contrat public, sans accès aux fonctions internes de mappage.</summary>
     public static IEmulationInputProcessing InputProcessing { get; } = new EmulationInputProcessingService();
 
+    /// <summary>
+    /// Description des ports, résolution des périphériques et
+    /// modification de leurs configurations par contrat public.
+    /// </summary>
+    public static IEmulationPeripheralProcessing PeripheralProcessing { get; }
+        = new EmulationPeripheralProcessingService();
+
     /// <summary>Cycle de vie, commandes et publication des machines sous leur contrat d’exécution commun.</summary>
     public static IEmulationMachineExecution MachineExecution { get; } = new EmulationMachineExecutionService();
 
