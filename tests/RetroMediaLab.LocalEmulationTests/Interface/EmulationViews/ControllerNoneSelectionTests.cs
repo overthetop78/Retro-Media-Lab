@@ -297,6 +297,12 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
             Assert.InRange(mapped, (short)16000, (short)17000);
             editor.SetRows(definitions, values);
             Assert.Equal(5, Assert.Single(Descendants(editor).OfType<ComboBox>()).SelectedIndex);
+            source.Devices = [source.Devices[1] with { Id = "same-name-other-device" }];
+            editor.SetRows(definitions, values);
+            Assert.Equal(values.OrderBy(item => item.Key), editor.Rows.ToDictionary(row => row.Id, row => row.Binding).OrderBy(item => item.Key));
+            var savedChoice = Assert.Single(Descendants(editor).OfType<ComboBox>()).SelectedItem;
+            Assert.IsType<RetroMediaLab.App.Functions.Input.Bindings.AnalogBindingFunctions.AnalogChoice>(savedChoice);
+            Assert.Null(((RetroMediaLab.App.Functions.Input.Bindings.AnalogBindingFunctions.AnalogChoice)savedChoice).DeviceId);
             source.Devices = [];
             editor.SetRows(definitions, values);
             Assert.Equal(2, Assert.Single(Descendants(editor).OfType<ComboBox>()).SelectedIndex);

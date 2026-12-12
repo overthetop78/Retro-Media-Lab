@@ -14,14 +14,13 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu.Hardware.Input;
 public sealed partial class SegaInputHostRouteTests
 {
     [Fact]
-    public void MouseButtonCapturePreservesTheIdentifiedPhysicalSource()
+    public void IdentifiedMouseBindingsStillResolveTheirAssignedSource()
     {
         var pointers = new[]
         {
             new EmulationPointerState(0, 0, 0, false, false, false) { DeviceId = "mouse.a" },
             new EmulationPointerState(0, 0, 0, true, false, false) { DeviceId = "mouse.b" }
         };
-        Assert.Equal("Mouse:mouse.b:Left", RetroMediaLab.App.Controllers.Emulation.Input.InputBindingCapture.QualifyMouseSource("Mouse:Left", pointers));
         var snapshot = EmulationInputSnapshot.Empty with { Pointers = pointers };
         Assert.True(EmulationSdk.InputProcessing.IsMappedInputPressed("Mouse:mouse.b:Left", EmulationControllerState.Empty, snapshot));
         Assert.False(EmulationSdk.InputProcessing.IsMappedInputPressed("Mouse:mouse.a:Left", EmulationControllerState.Empty, snapshot));

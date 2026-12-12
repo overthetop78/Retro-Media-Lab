@@ -24,7 +24,7 @@ public partial class InputBindingEditor
     private void BeginCapture(InputBindingRow row, Button? button)
     {
         CancelCapture();
-        _capture = new InputBindingCapture(row.Id, _bindings.CaptureSources, _bindings.PrefixKeyboardSource, row.AcceptsPointerMovement, _bindings.PeripheralMode);
+        _capture = new InputBindingCapture(row.Id, _bindings.CaptureSources, _bindings.PrefixKeyboardSource);
         _captureRow = row;
         _captureButton = button;
         _captureButtonContent = button?.Content;
@@ -107,7 +107,7 @@ public partial class InputBindingEditor
         if (_captureRow is null || !_bindings.CaptureSources.HasFlag(InputCaptureSources.Mouse)) return;
         var button = MouseInputFunctions.BindingSource(e.ChangedButton);
         if (button is null) return;
-        CapturePhysicalSourceDown(_capture?.CaptureMouseSource(button) ?? button);
+        CapturePhysicalSourceDown(button);
         e.Handled = true;
     }
 
@@ -115,18 +115,13 @@ public partial class InputBindingEditor
     {
         if (_captureRow is null || !_bindings.CaptureSources.HasFlag(InputCaptureSources.Mouse)) return;
         var source = MouseInputFunctions.BindingSource(e.ChangedButton);
-        if (source is not null)
-        {
-            _capture?.ReleaseMouseSource(source);
-            if (CapturePhysicalSourceUp(source)) e.Handled = true;
-        }
+        if (source is not null && CapturePhysicalSourceUp(source)) e.Handled = true;
     }
 
     private void CaptureMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (_captureRow is null || !_bindings.CaptureSources.HasFlag(InputCaptureSources.Mouse)
             || MouseInputFunctions.WheelBindingSource(e.Delta) is not { } source) return;
-        source = _capture?.CaptureMouseSource(source) ?? source;
         CapturePhysicalSourceDown(source);
         CapturePhysicalSourceUp(source);
         e.Handled = true;
@@ -201,15 +196,9 @@ public partial class InputBindingEditor
         }
     }
 
-    internal void ApplyOppositeAxisBinding(InputBindingRow row) => _bindings.ApplyOppositeAxisBinding(row);
-
     private void FinishCapture()
     {
-        try
-        {
-            if (_captureRow is { } capturedRow) ApplyOppositeAxisBinding(capturedRow);
-        }
-        finally { CancelCapture(); }
+        CancelCapture();
         ValidateBindings();
         BindingsChanged?.Invoke(this, EventArgs.Empty);
     }

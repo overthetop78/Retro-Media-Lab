@@ -9,7 +9,7 @@ namespace RetroMediaLab.App.Functions.Input.Bindings;
 internal static class AnalogBindingFunctions
 {
     internal sealed record AnalogChoice(string Label, IReadOnlyDictionary<string, string>? Bindings,
-        string? DeviceId = null, string? ReplacesDeviceId = null);
+        string? DeviceId = null);
 
     internal static IReadOnlyList<IReadOnlyDictionary<string, InputBindingRow>> GroupRows(IReadOnlyList<InputBindingRow> bindings)
     {
@@ -67,12 +67,6 @@ internal static class AnalogBindingFunctions
             var connected = devices.FirstOrDefault(device => string.Equals(device.Id, savedId, StringComparison.OrdinalIgnoreCase));
             if (connected is not null)
                 ControllerBindingNames.Remember(savedId, connected.ProductName);
-            else if (ControllerBindingNames.Find(savedId) is { } savedName)
-            {
-                var sameName = devices.Where(device => string.Equals(device.ProductName, savedName, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (sameName.Length == 1)
-                    savedId = sameName[0].Id;
-            }
         }
         for (var i = 0; i < devices.Length; i++)
         {
@@ -104,12 +98,6 @@ internal static class AnalogBindingFunctions
                         direction => "Axis" + (direction is "Left" or "Right" ? x : y) + (direction is "Left" or "Up" ? "Negative" : "Positive"));
             }
         }
-        string? previousId = EmulationSdk.InputProcessing.ParseControllerDeviceId(group.Values.First().Binding);
-        if (savedId is not null && previousId is not null && !string.Equals(savedId, previousId, StringComparison.OrdinalIgnoreCase))
-            for (int index = 0; index < choices.Count; index++)
-                if (string.Equals(choices[index].DeviceId, savedId, StringComparison.OrdinalIgnoreCase))
-                    choices[index] = choices[index] with { ReplacesDeviceId = previousId };
-
         if (!choices.Any(choice => Matches(choice, group)) && group.Values.All(row => row.Binding.StartsWith("Controller:", StringComparison.Ordinal)))
         {
             var device = EmulationSdk.InputProcessing.ParseControllerDeviceId(group.Values.First().Binding);
@@ -130,9 +118,7 @@ internal static class AnalogBindingFunctions
 
     internal static bool Matches(AnalogChoice choice, IReadOnlyDictionary<string, InputBindingRow> group) => choice.Bindings is not null
         && group.All(item => string.Equals(choice.Bindings.GetValueOrDefault(item.Key),
-            choice.ReplacesDeviceId is { } previous && choice.DeviceId is { } current
-                ? item.Value.Binding.Replace("Controller:" + previous + ":", "Controller:" + current + ":", StringComparison.OrdinalIgnoreCase)
-                : item.Value.Binding, StringComparison.OrdinalIgnoreCase));
+            item.Value.Binding, StringComparison.OrdinalIgnoreCase));
 
 
 }

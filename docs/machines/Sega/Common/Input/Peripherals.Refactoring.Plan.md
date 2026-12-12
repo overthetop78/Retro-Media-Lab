@@ -1,9 +1,9 @@
 # Retro Media Lab — Refonte des périphériques
 
-**Version :** 1.0 — 12 décembre 2026  
-**Statut :** cahier des charges fonctionnel et plan de réalisation, avant implémentation.  
+**Version :** 1.1 — 12 décembre 2026  
+**Statut :** cahier des charges fonctionnel et plan de réalisation en cours ; règle de remplacement corrigée.  
 **Branche de référence :** `osd-support`, commit [`acc91a8c`](https://github.com/overthetop78/Retro-Media-Lab/commit/acc91a8c3bd4ea0f139632b7ac47dedf2b63f459).  
-**Emplacement proposé dans RML :** `docs/architecture/Peripherals.Refactoring.Plan.md`.
+**Emplacement dans RML :** `docs/machines/Sega/Common/Input/Peripherals.Refactoring.Plan.md`.
 
 ## 1. Objectif et périmètre
 
@@ -77,7 +77,7 @@ Décrire de manière générique :
 - Affectation par défaut facultative déclarée par le module, unité/plage matérielle, capacité de pointage et de HotSwap, référence SVG facultative.
 - État résolu par connecteur, indépendant de l'ordre d'affichage ; préserver les sorties existantes et les mécanismes de sérialisation/transport interprocessus.
 
-Réutiliser les contrats existants lorsqu'ils répondent à ces besoins. Ne pas maintenir deux systèmes permanents de binds en parallèle. Pendant la transition seulement, garder un adaptateur de compatibilité pour les modules non migrés si nécessaire pour compiler et conserver leur fonctionnement ; le retirer après migration complète. La compatibilité de code transitoire n'est pas une migration des anciennes configurations.
+Réutiliser les contrats et mécanismes existants lorsqu'ils répondent aux besoins. Remplacer progressivement les éléments obsolètes, par lots cohérents : chaque lot fournit le nouveau code complet, raccorde les consommateurs concernés dans Emulation/SDK et App et supprime le code qu'il remplace. Ne créer aucune couche de compatibilité, aucun mode legacy, aucun alias obsolète ni chemin d'exécution parallèle pour les modules non adaptés. Ne pas supprimer en masse les anciens composants avant de disposer de leur remplacement. Les modules familiaux seront adaptés seulement en phase 2 ; leur compilation et leur fonctionnement ne sont pas exigés pendant la phase 1.
 
 ## 4. Configuration et persistance
 
@@ -154,7 +154,7 @@ Une commande non affectée ne bloque jamais. Les conflits ordinaires sont signal
 
 ## 6. Capture, focus et HotSwap
 
-Réutiliser l'éditeur et la capture actuels. Capture déclenchée volontairement, délai ramené de **15 à 5 secondes** ; attendre le relâchement des commandes comme aujourd'hui. Annulation, expiration ou perte d'activation : aucune modification des binds précédents (y compris vide). Ne pas capturer le clic qui ouvre/annule la capture ni un clic de navigation dans l'interface. Une zone/fenêtre dédiée est une option ergonomique à valider, pas une obligation de réécrire le moteur. La capture souris numérique doit rester possible ; le déplacement n'est pas un bind capturé.
+Réutiliser l'éditeur et la capture actuels. Un seul moteur de capture dans App, sans mode legacy ; conserver la capture MIDI des raccourcis RML. Capture déclenchée volontairement, délai ramené de **15 à 5 secondes partout** ; attendre le relâchement des commandes comme aujourd'hui. Annulation, expiration ou perte d'activation : aucune modification des binds précédents (y compris vide). Ne pas capturer le clic qui ouvre/annule la capture ni un clic de navigation dans l'interface. Une zone/fenêtre dédiée est une option ergonomique à valider, pas une obligation de réécrire le moteur. La capture souris numérique doit rester possible ; le déplacement n'est pas un bind capturé.
 
 - Le focus général suit l'onglet de machine active. Seule l'instance active reçoit les commandes. Dans les réglages, aucun bind de jeu ne doit parvenir à l'émulation ; neutraliser les anciennes commandes et ne pas reprendre une touche restée pressée pour valider un réglage.
 - La capture du pointeur reste distincte du focus général : elle débute lors d'un clic dans l'écran émulé lorsque le périphérique la nécessite, selon les mécanismes existants ; ne pas capturer la souris en changeant simplement d'onglet.
@@ -199,7 +199,7 @@ Constatations du commit de référence : `Input.Binding.Rows.cs` considère actu
 
 ### Phase 1 — Emulation / SDK et App (ensemble)
 
-- [ ] 1. Inventorier les contrats, propriétaires, consommateurs et tests de la branche courante ; relever les chemins réellement utilisés, y compris tous les thèmes. Identifier les contraintes de compilation des modules non migrés. Documenter les incompatibilités plutôt que les contourner.
+- [ ] 1. Inventorier les contrats, propriétaires, consommateurs et tests de la branche courante ; relever les chemins réellement utilisés, y compris tous les thèmes. Recenser les consommateurs pour organiser les remplacements et suppressions dans les lots correspondants, sans adapter les modules familiaux en phase 1.
 - [ ] 2. Arrêter le modèle commun de connecteurs/périphériques/commandes et les identifiants stables ; séparer les sélections et les profils de binds. Définir les contrats de description dynamique, persistance, changement à chaud et état résolu. Préserver le protocole interprocessus et ses tests ; versionner si nécessaire.
 - [ ] 3. Adapter le résolveur commun : défauts, overrides explicites, axes complets/directions, priorité numérique, pointage et conflits. Préparer les profils hors du chemin courant, les remplacer lors des modifications ; éviter LINQ/dictionnaires/chaînes reconstruits à chaque polling lorsque évitable. Ne pas mélanger source physique et état invité.
 - [ ] 4. Construire l'onglet unique Périphériques et les sous-onglets à plat hiérarchiques. Afficher tous les connecteurs et les choix du module ; reconstruire uniquement quand la topologie ou les définitions changent ; préserver le port sélectionné si encore disponible. Conserver les données de profils masqués.
@@ -207,13 +207,13 @@ Constatations du commit de référence : `Input.Binding.Rows.cs` considère actu
 - [ ] 6. Ajouter les réglages de pointage/inversion et la sélection explicite des modes d'axes ; conserver le réglage physique global existant. Ne pas étendre le support GameInput aux appareils encore non gérés dans cette phase.
 - [ ] 7. Raccorder sauvegarde et actualisation à chaud, changements de topologie, neutralisation, focus et reconnexion. Vérifier que les réglages n'envoient pas de commandes au jeu. Conserver les vibrations existantes.
 - [ ] 8. Ajouter la fenêtre flottante SVG et un visuel de démonstration/test fidèle si nécessaire ; définir le contrat de ressources, pas la collection entière. Vérifier les thèmes, la localisation, la sélection par clic et la suspension de l'actualisation quand masquée.
-- [ ] 9. Valider Phase 1 avec modules factices/fixtures de description et tests ciblés communs. Garder les modules non migrés compilables via compatibilité transitoire si nécessaire. **Ne pas adapter Sega, Acorn ou les autres familles avant validation de cette phase.**
+- [ ] 9. Valider Phase 1 avec modules factices/fixtures de description et tests ciblés communs. Valider le SDK et les éléments App réalisables indépendamment des modules familiaux ; ne créer aucune compatibilité pour obtenir une compilation intermédiaire de ces modules. **Ne pas adapter Sega, Acorn ou les autres familles avant validation de cette phase.**
 
 ### Phase 2 — Adaptation des modules
 
 - [ ] 10. Sega en premier : descriptions par modèle et cœur, commandes intégrées, ports standards, multitaps, J-Cart, Maple et périphériques spécialisés. Réutiliser les corrections du commit de référence. Supprimer les heuristiques/sources hôtes restantes du cœur après raccordement commun. Vérifier les collisions et topologies réelles ; pas de faux support Saturn ou d'autres ports non implémentés.
 - [ ] 11. Acorn : clavier/souris dédiés ou intégrés, ports disponibles selon modèle et extensions, joysticks et commandes spécifiques. Préserver le clavier logique et la transmission correcte du pointeur.
-- [ ] 12. Adapter progressivement les autres familles (dont Sony et ses ports USB), vérifier chacune selon ses propres capacités. Retirer la compatibilité transitoire lorsque plus aucun consommateur ne l'utilise.
+- [ ] 12. Adapter progressivement les autres familles (dont Sony et ses ports USB), vérifier chacune selon ses propres capacités. Remplacer leurs anciens raccordements par le contrat unique et supprimer leur code devenu inutile.
 - [ ] 13. Créer les SVG fidèles de tous les périphériques pris en charge, progressivement ; vérifier la correspondance des identifiants interactifs et des commandes. Ne pas déclarer un périphérique valide sur la seule présence d'un dessin.
 
 ### Hors périmètre / ultérieur
@@ -245,7 +245,7 @@ Macros de boutons émulés ; nouveaux périphériques imprimante/scanner/modem/M
 | Sauvegarde/rechargement configuration | Sélections et profils distincts, y compris profils inactifs |
 | Protocole interprocessus et vibrations | Fonctionnement existant préservé |
 
-Compiler les projets concernés en Debug et Release. Exécuter uniquement les tests unitaires/intégration ciblés et les tests UI pertinents (STA et thèmes concernés). Pour la projection commune, mesurer avant/après le coût par snapshot et les allocations, avec un protocole identique et court ; viser zéro allocation évitable, sans partager des états mutables entre instances. Pour chaque famille migrée, utiliser au besoin un test réel court représentatif avec BIOS réel lorsqu'il est nécessaire ; un test de protocole seul ne vaut pas preuve de gameplay. Une mesure FPS après chauffe par configuration suffit si une mesure machine est utile. Ne pas annoncer de médiane sur un seul passage. Ne pas rejouer toutes les validations déjà acquises ni approfondir des écarts PCM/vidéo/restauration hors périmètre.
+Compiler en Debug et Release les projets ou cibles indépendantes concernés par le lot ; la compilation globale incluant les modules non adaptés n'est pas un critère intermédiaire de phase 1. Exécuter uniquement les tests unitaires/intégration ciblés et les tests UI pertinents (STA et thèmes concernés). Pour la projection commune, mesurer avant/après le coût par snapshot et les allocations, avec un protocole identique et court ; viser zéro allocation évitable, sans partager des états mutables entre instances. Pour chaque famille migrée, utiliser au besoin un test réel court représentatif avec BIOS réel lorsqu'il est nécessaire ; un test de protocole seul ne vaut pas preuve de gameplay. Une mesure FPS après chauffe par configuration suffit si une mesure machine est utile. Ne pas annoncer de médiane sur un seul passage. Ne pas rejouer toutes les validations déjà acquises ni approfondir des écarts PCM/vidéo/restauration hors périmètre.
 
 ## 11. Consignes de réalisation pour Codex
 
@@ -253,8 +253,8 @@ Compiler les projets concernés en Debug et Release. Exécuter uniquement les te
 - Réutiliser les mécanismes existants ; fournir les chemins exacts, les méthodes et modifications complètes après audit. Pas de pseudo-code présenté comme code compilable. Conserver la nomenclature de fichiers avec points utilisée dans RML.
 - Distinguer faits vérifiés, choix de conception et réserves. Ne jamais inventer un protocole matériel, une compatibilité ou une mesure. Corriger la cause d'un défaut, pas le masquer.
 - Pas de campagne répétitive, ni de benchmarks CPU/vidéo annexes. Conserver les résultats acquis. Documenter les blocages non liés et poursuivre ce qui est testable.
-- Critère d'arrêt : critères de la phase courante satisfaits, builds et contrôles ciblés passés, résultats consignés ; arrêter. Ne pas démarrer la phase suivante sans demande.
-- Aucun commit sans autorisation explicite. Aucun changement destructif de configurations ou fichiers utilisateur sans accord. Nettoyer uniquement les temporaires créés par le lot.
+- Critère d'arrêt : critères du lot courant satisfaits, contrôles ciblés réalisables passés, résultats consignés ; arrêter. Ne pas démarrer la phase suivante sans demande.
+- Aucun commit sans autorisation explicite. Aucun changement destructif de configurations ou fichiers utilisateur sans accord. Nettoyer les temporaires créés par le lot et supprimer les fichiers, méthodes et références obsolètes explicitement remplacés par ce lot.
 
 ## 12. Points encore ouverts (non bloquants pour le plan)
 
@@ -262,6 +262,25 @@ Compiler les projets concernés en Debug et Release. Exécuter uniquement les te
 - Règles exactes d'enregistrement des conflits (voir section 5.3) et détail des boutons effacer/rétablir ; confirmer sans reposer toutes les questions déjà tranchées.
 - Présentation concrète de la capture souris numérique (zone dédiée ou interaction existante sécurisée).
 - Vérification des capacités spécifiques de HotSwap et des connecteurs partagés à mesure de la migration ; ne pas inventer un matériel.
-- Choix technique du moteur SVG, emplacement des ressources et stratégie de compatibilité temporaire des modules.
+- Choix technique du moteur SVG et emplacement des ressources.
 
 Ces points doivent être résolus au moment approprié, sans retarder la définition commune ni déclencher une refonte hors périmètre.
+
+## 13. Découpage des lots de réalisation — correction 1.1
+
+Les numéros ci-dessous correspondent aux lots techniques transmis dans la conversation, et non aux étapes fonctionnelles de la section 9.
+
+| Lot | Périmètre | Remplacement / suppression associé |
+|---|---|---|
+| 1–5 | Contrats de ports, périphériques, configuration, topologie, service SDK | Retirer les anciens contrats de description et les méthodes qui en dépendent dans le lot de raccordement de la description commune, avec remplacement de leurs consommateurs SDK/App. |
+| 6–11 | Axes, préparation, compilation, évaluation, projection, état et HotSwap | Retirer les anciens traitements de projection devenus redondants avec leur remplacement effectif ; conserver les primitives communes nécessaires au clavier logique, au protocole, aux entrées physiques et aux vibrations. |
+| 12 | Validation commune des conflits | Remplacer la validation locale des périphériques dans le lot de raccordement de l'éditeur ; conserver les primitives de validation des raccourcis RML. |
+| 13 / 13.1 | Capture commune | Supprimer les modes legacy/peripheralMode, capture de mouvement souris, qualification individuelle des souris, affectation automatique opposée, substitution par nom commercial. Conserver le MIDI des raccourcis RML. |
+| 13.2 | Correction du plan | Annule la proposition précédente de suppression massive anticipée. Aucun fichier de production à supprimer dans ce lot documentaire. |
+| 14 | Éditeur de binds filtré | Adapter l'éditeur existant et raccorder la validation commune ; supprimer les fonctions remplacées dans ce même lot. |
+| Suivants (phase 1) | Éditeur d'axes indépendants, contrôleur de périphériques, onglet unique, persistance, focus/HotSwap, fenêtre SVG | Remplacer et supprimer les anciens composants correspondants au fur et à mesure, avec leurs références SDK/App ; pas de deuxième éditeur ou chemin legacy. |
+| Phase 2 | Sega, Acorn, autres modules, SVG matériels | Adapter chaque famille au contrat définitif, retirer ses anciens raccordements. |
+
+Les lots 1–12 ne sont pas à rejouer intégralement. Corriger les écarts identifiés au moment du remplacement concerné. Le lot 13.1 reste la correction de la capture. Les suppressions de code proposées dans l'ancien lot 13.2 sont reportées aux lots qui fournissent les remplacements complets : contrats et méthodes SDK, onglets et contrôleurs App, ancien sélecteur analogique et métadonnées directionnelles devenues inutiles. Si une suppression est déjà appliquée localement, en tenir compte dans le lot concerné sans recréer de compatibilité ni annuler des modifications utilisateur.
+
+Chaque lot doit indiquer les chemins exacts, les blocs complets à créer/remplacer et les fichiers ou symboles à supprimer. Pas de demande à Codex d'inventer les raccordements manquants ou de réparer des consommateurs hors périmètre. Aucun commit automatique.

@@ -24,7 +24,6 @@ public sealed class InputBindingRow(string id, string label, string binding, str
     public string Label { get; } = label;
     public string DefaultBinding { get; } = defaultBinding;
     public string? OppositeDirectionId { get; init; }
-    public bool AcceptsPointerMovement { get; init; }
     public string Binding
     {
         get => _binding;

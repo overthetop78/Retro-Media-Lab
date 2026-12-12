@@ -69,9 +69,6 @@ public partial class InputBindingEditor
             var choices = AnalogBindingFunctions.ReadChoices(AnalogControllerSource, group);
             selector.ItemsSource = choices;
             var selected = choices.FirstOrDefault(choice => AnalogBindingFunctions.Matches(choice, group)) ?? choices[0];
-            if (selected is { ReplacesDeviceId: not null, Bindings: { } replacement })
-                foreach (var (direction, target) in group)
-                    target.Binding = replacement[direction];
             selector.SelectedItem = selected;
         }
         finally { _updatingAnalog = false; }

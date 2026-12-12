@@ -23,26 +23,29 @@ public sealed class AnalogBindingCaptureTests(StaExecutionScenarios sta)
     }
 
     [Theory]
-    [InlineData("Controller:pad:LeftStickLeft", "Controller:pad:LeftStickRight")]
-    [InlineData("Controller:pad:Axis0Negative", "Controller:pad:Axis0Positive")]
+    [InlineData("Controller:pad:LeftStickLeft", "Keyboard:B")]
+    [InlineData("Controller:pad:Axis0Negative", "Keyboard:B")]
     [InlineData("Keyboard:A", "Keyboard:B")]
     [InlineData("Controller:pad:ButtonA", "Keyboard:B")]
-    public Task CapturedAxisPairsOppositeWhileKeysAndButtonsRemainIndependent(string captured, string expected) => sta.Run(() =>
+    public Task CapturedDirectionsRemainIndependent(string captured, string expected) => sta.Run(() =>
     {
         var editor = new InputBindingEditor();
         try
         {
-            editor.ConfigureCaptureSources(InputCaptureSources.Keyboard | InputCaptureSources.Controller, true);
+            editor.ConfigureCaptureSources(InputCaptureSources.Keyboard, true);
             editor.SetRows([
                 new("Left", "Left", string.Empty) { OppositeDirectionId = "Right" },
                 new("Right", "Right", string.Empty) { OppositeDirectionId = "Left" }
-            ], new Dictionary<string, string> { ["Left"] = captured, ["Right"] = "Keyboard:B" });
-            editor.ApplyOppositeAxisBinding(editor.Rows[0]);
+            ], new Dictionary<string, string> { ["Left"] = string.Empty, ["Right"] = "Keyboard:B" });
+            Assert.True(editor.SelectAndStartCapture("Left"));
+            Assert.True(editor.CapturePhysicalSourceDown(captured));
+            Assert.True(editor.CapturePhysicalSourceUp(captured));
             Assert.Equal(captured, editor.Rows[0].Binding);
             Assert.Equal(expected, editor.Rows[1].Binding);
         }
         finally
         {
+            editor.CancelPendingCapture();
             editor.SetRows([], null);
         }
 

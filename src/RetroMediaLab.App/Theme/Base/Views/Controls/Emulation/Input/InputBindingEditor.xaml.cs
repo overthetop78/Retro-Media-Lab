@@ -58,24 +58,11 @@ public partial class InputBindingEditor : UserControl
 
     public void SetRows(IEnumerable<InputBindingDefinition> definitions, IReadOnlyDictionary<string, string>? values, string? moduleId = null)
     {
+        CancelCapture();
         _analogSelectors.Clear();
         _bindings.SetRows(definitions, values, moduleId);
         ValidateBindings();
-        if (!_bindings.PeripheralMode)
-            RebuildAnalogBindings();
-        else
-            AnalogBindings.Children.Clear();
-    }
-
-    internal void ConfigurePeripheralMode(bool enabled = true)
-    {
-        CancelCapture();
-        _bindings.PeripheralMode = enabled;
-        if (enabled)
-        {
-            _analogSelectors.Clear();
-            AnalogBindings.Children.Clear();
-        }
+        RebuildAnalogBindings();
     }
 
     internal bool SelectBinding(string bindingId)
