@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Joystick Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Double joystick Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Maracas de Dreamcast</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Zone 6, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Zone 2, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Zone 3, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Zone 8, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Zone 5, capteur inférieur</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Bouton auxiliaire</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Appui du stylet</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Gâchette</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Zone 4, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Zone 8, capteur inférieur</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Page suivante</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Zone 7, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Zone 1, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Zone 5, capteur supérieur</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Bouton rouge</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Zone 2, capteur inférieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Zone 7, capteur inférieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Zone 6, capteur inférieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Zone 1, capteur inférieur</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Page précédente</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Zone 3, capteur inférieur</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Zone 4, capteur inférieur</value></data>
 </root>

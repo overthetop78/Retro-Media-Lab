@@ -97,7 +97,8 @@ internal static class StorageSettingsFunctions
                     : accessory is null ? StorageSettingsFunctionsConstants.CartridgeSlotLabel
                     : StorageSettingsFunctionsConstants.CartridgeSlotLabel + " · " + accessory,
                 IsPermanent: model.HasBuiltInCartridgeSlot,
-                ConfigurationKind: configurableCartridge ? EmulationStorageConfigurationKind.CartridgeSlot : EmulationStorageConfigurationKind.None)
+                ConfigurationKind: configurableCartridge ? EmulationStorageConfigurationKind.CartridgeSlot : EmulationStorageConfigurationKind.None,
+                ConfigurationOptionResourceKey: configurableCartridge ? StorageSettingsFunctionsConstants.JCartResource : null)
             {
                 DescribeCartridgeOptions = configurableCartridge ? values => CartridgeStackFunctions.Describe(configuration, values) : null
             });
@@ -105,7 +106,7 @@ internal static class StorageSettingsFunctions
         var threeDGlassesEnabled = supportsGlasses && OptionEnabled(options, SettingsConstants.MasterSystemThreeDGlasses);
         if (supportsCard)
             devices.Add(new EmulationMediaDevice(EmulationMediaSlot.Cartridge1, EmulationMediaType.Cartridge,
-                threeDGlassesEnabled ? [] : [StorageSettingsFunctionsConstants.Mv], RequiresMachineRecreation: true,
+                threeDGlassesEnabled ? [] : [StorageSettingsFunctionsConstants.Mv, StorageSettingsFunctionsConstants.Sc], RequiresMachineRecreation: true,
                 DisplayLabel: StorageSettingsFunctionsConstants.SegaCardSlotLabel,
                 IsPermanent: model.HasBuiltInSegaCardSlot || supportsCard && converter is not null,
                 ConfigurationKind: supportsGlasses ? EmulationStorageConfigurationKind.CartridgeSlot : EmulationStorageConfigurationKind.None,
@@ -150,7 +151,7 @@ internal static class StorageSettingsFunctions
         var mounted = EmulationMediaConversionFunctions.ToCommon(configuration.Media ?? []);
         var deviceSettings = new List<EmulationStorageDeviceSettings>();
         if (configurableCartridge)
-            deviceSettings.Add(new(EmulationMediaSlot.Cartridge0, Cartridge: new(Options: CartridgeStackFunctions.EditorValues(configuration))));
+            deviceSettings.Add(new(EmulationMediaSlot.Cartridge0, Cartridge: new(SegaInputTopology.JCartEnabled(configuration), Options: CartridgeStackFunctions.EditorValues(configuration))));
         if (driveFields.Count > 0)
             deviceSettings.Add(new(EmulationMediaSlot.Cd0, CompactDisc: new(Options: driveFields
                 .Where(field => field.Value is not null)
@@ -165,6 +166,8 @@ internal static class StorageSettingsFunctions
         var model = ModelCatalog.Get(configuration.Model);
         var options = new Dictionary<string, string>(configuration.Options ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         var cartridge = (settings.DeviceSettings ?? []).FirstOrDefault(item => item.Slot == EmulationMediaSlot.Cartridge0)?.Cartridge;
+        if (SegaInputTopology.SupportsJCart(configuration) && cartridge is not null)
+            options[StorageSettingsFunctionsConstants.JCartEnabledOption] = cartridge.OptionEnabled.ToString();
         bool stackChanged = configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id
             && ModelConstants.IsMegaDriveFamily(model.Id) && cartridge?.Options is { } stackValues
             && CartridgeStackFunctions.Apply(configuration, stackValues, options);

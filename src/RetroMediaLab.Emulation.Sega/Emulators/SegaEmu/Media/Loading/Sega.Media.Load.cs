@@ -66,6 +66,7 @@ internal abstract partial class SegaBoard
                     ".SMS" or ".MV" => SystemHardware.MasterSystemII,
                     ".GG" => SystemHardware.GameGear,
                     ".SG" => SystemHardware.Sg1000,
+                    var value when value.Equals(ContentConstants.ScExtension, StringComparison.OrdinalIgnoreCase) => SystemHardware.Sg1000,
                     _ => SystemHardware.MegaDrive
                 };
                 if (system_hw == SystemHardware.MegaDrive)
@@ -276,3 +277,4 @@ internal abstract partial class SegaBoard
         return Encoding.Latin1.GetString(bytes[..(zero >= 0 ? zero : length)]);
     }
 }
+

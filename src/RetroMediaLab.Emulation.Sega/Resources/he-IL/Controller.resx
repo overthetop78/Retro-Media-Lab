@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast Arcade Stick</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>תגית: Dreamcast Twin Stick</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast Maracas</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>אזור 6, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>אזור 2, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>אזור 3, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>אזור 8, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>אזור 5, חיישן תחתון</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>כפתור עזר</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>מגע עט</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>הדק</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>אזור 4, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>אזור 8, חיישן תחתון</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>העמוד הבא</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>אזור 7, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>אזור 1, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>אזור 5, חיישן עליון</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>כפתור אדום</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>אזור 2, חיישן תחתון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>אזור 7, חיישן תחתון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>אזור 6, חיישן תחתון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>אזור 1, חיישן תחתון</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>העמוד הקודם</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>אזור 3, חיישן תחתון</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>אזור 4, חיישן תחתון</value></data>
 </root>

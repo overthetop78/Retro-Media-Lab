@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast аркадна паличка</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast близнюка</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Маракас Dreamcast</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Зона 6, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Зона 2, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Зона 3, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Зона 8, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Зона 5, нижній датчик</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Допоміжна кнопка</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Дотик стилуса</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Спусковий гачок</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Зона 4, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Зона 8, нижній датчик</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Наступна сторінка</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Зона 7, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Зона 1, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Зона 5, верхній датчик</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Червона кнопка</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Зона 2, нижній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Зона 7, нижній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Зона 6, нижній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Зона 1, нижній датчик</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Попередня сторінка</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Зона 3, нижній датчик</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Зона 4, нижній датчик</value></data>
 </root>

@@ -27,12 +27,13 @@ internal sealed partial class SegaInput
     public byte gamepad_2_read() => gamepad_read(4);
     public void gamepad_1_write(byte data, byte mask) => gamepad_write(0, data, mask);
     public void gamepad_2_write(byte data, byte mask) => gamepad_write(4, data, mask);
-    public byte wayplay_1_read() => wayPlay.ReadPrimary(gamepad, input.pad, InputCycles);
+    public byte wayplay_1_read() => wayPlay.ReadPrimary(gamepad, input.dev, input.pad, InputCycles);
     public byte wayplay_2_read() => wayPlay.ReadSecondary();
     public void wayplay_1_write(byte data, byte mask) => wayPlay.WritePrimary(gamepad, input.dev, data, mask, InputCycles);
     public void wayplay_2_write(byte data, byte mask) => wayPlay.WriteSecondary(data, mask);
-    public byte mastertap_1_read() => gamepad_read(flipflop[0].SelectedController);
-    public byte mastertap_2_read() => gamepad_read(flipflop[1].SelectedController + 4);
+    private byte ReadMasterTap(int index) => input.dev[index] == (byte)SegaInputDeviceType.None ? dummy_read() : gamepad_read(index);
+    public byte mastertap_1_read() => ReadMasterTap(flipflop[0].SelectedController);
+    public byte mastertap_2_read() => ReadMasterTap(flipflop[1].SelectedController + 4);
     public void mastertap_1_write(byte data, byte mask) => flipflop[0].Write(data, mask);
     public void mastertap_2_write(byte data, byte mask) => flipflop[1].Write(data, mask);
 

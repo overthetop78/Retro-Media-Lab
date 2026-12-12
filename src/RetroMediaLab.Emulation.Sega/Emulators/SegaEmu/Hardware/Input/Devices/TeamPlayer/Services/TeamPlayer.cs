@@ -14,10 +14,13 @@ internal sealed partial class TeamPlayer
         ReadOnlySpan<byte> devices)
     {
         int index = 0;
+        Array.Fill(Table, NoDataEntry);
 
         for (int i = 0; i < ControllerCount; i++)
         {
             int pad = port * ControllerCount + i;
+            if (devices[pad] == (byte)SegaInputDeviceType.None)
+                continue;
             byte encoded = (byte)(pad << 4);
 
             Table[index++] = encoded;
@@ -59,7 +62,7 @@ internal sealed partial class TeamPlayer
                 port * ControllerCount +
                 Counter - DevicePhase;
 
-            return (byte)(handshake | devices[device]);
+            return (byte)(handshake | (devices[device] & NibbleMask));
         }
 
         int index = Counter - DataPhase;
@@ -68,6 +71,8 @@ internal sealed partial class TeamPlayer
             return (byte)(handshake | NibbleMask);
 
         byte entry = Table[index];
+        if (entry == NoDataEntry)
+            return (byte)(handshake | NibbleMask);
         int pad = entry >> 4;
         int shift = entry & NibbleMask;
 

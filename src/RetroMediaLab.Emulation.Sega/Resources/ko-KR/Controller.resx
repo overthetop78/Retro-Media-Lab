@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast 아케이드 스틱</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast 트윈 스틱</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast 마리카</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>구역 6, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>구역 2, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>구역 3, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>구역 8, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>구역 5, 하단 센서</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>보조 버튼</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>펜 접촉</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>방아쇠</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>구역 4, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>구역 8, 하단 센서</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>다음 페이지</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>구역 7, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>구역 1, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>구역 5, 상단 센서</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>빨간색 버튼</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>구역 2, 하단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>구역 7, 하단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>구역 6, 하단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>구역 1, 하단 센서</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>이전 페이지</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>구역 3, 하단 센서</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>구역 4, 하단 센서</value></data>
 </root>

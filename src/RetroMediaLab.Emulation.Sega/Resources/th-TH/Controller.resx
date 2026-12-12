@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>แท่งเกม Dreamcaster</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast ไม้แฝด พ.ศ.</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast มารากัส พ.ศ.</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>โซน 6 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>โซน 2 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>โซน 3 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>โซน 8 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>โซน 5 เซ็นเซอร์ด้านล่าง</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>ปุ่มเสริม</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>การสัมผัสปากกา</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>ไกปืน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>โซน 4 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>โซน 8 เซ็นเซอร์ด้านล่าง</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>หน้าถัดไป</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>โซน 7 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>โซน 1 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>โซน 5 เซ็นเซอร์ด้านบน</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>ปุ่มสีแดง</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>โซน 2 เซ็นเซอร์ด้านล่าง</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>โซน 7 เซ็นเซอร์ด้านล่าง</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>โซน 6 เซ็นเซอร์ด้านล่าง</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>โซน 1 เซ็นเซอร์ด้านล่าง</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>หน้าก่อนหน้า</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>โซน 3 เซ็นเซอร์ด้านล่าง</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>โซน 4 เซ็นเซอร์ด้านล่าง</value></data>
 </root>

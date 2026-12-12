@@ -13,6 +13,8 @@ internal sealed partial class SegaInput
     public byte phaser_read(int port)
     {
         bool enabled = (io_reg[15] & (2 << (port >> 1))) != 0;
+        enabled &= input.analog[port * 2] >= 0 && input.analog[port * 2] < viewportWidth
+            && input.analog[port * 2 + 1] >= 0 && input.analog[port * 2 + 1] < viewportHeight;
         int counter = enabled ? hctab[(int)((z80Cycles + SystemHardware.SmsCycleOffset) % SystemHardware.CyclesPerLine)] : 0;
         short x = input.analog[port * 2];
         byte result = phasers[port >> 2].Read(input.pad[port], x, input.analog[port * 2 + 1], counter, v_counter, enabled, out bool latch);
@@ -29,6 +31,12 @@ internal sealed partial class SegaInput
         unchecked
         {
             if ((port == unchecked((int)(justifier.Port)))) {
+            int rawX = input.analog[port * 2], rawY = input.analog[port * 2 + 1];
+            if (rawX < 0 || rawX >= viewportWidth || rawY < 0 || rawY >= viewportHeight)
+            {
+                if ((hvc_latch & 131072u) != 0) hvc_latch = 0;
+                return;
+            }
             int y = (unchecked((int)(new ArrayPointer<short>(input.analog, (int)(port) * 2)[(int)(1)])) + input.y_offset);
             if (((y == unchecked((int)(v_counter))) && (y < viewportHeight))) {
             if (((unchecked((int)(io_reg[(int)(5)])) & 128) != 0)) {
@@ -49,9 +57,9 @@ internal sealed partial class SegaInput
             hvc_latch = unchecked((uint)((131072 | (y << 8))));
             }
             if (((unchecked((int)(reg[(int)(12)])) & 1) != 0)) {
-            hvc_latch |= unchecked((uint)(hc_320[(int)((((x / 2) + input.x_offset) % 210))]));
+            hvc_latch |= hc_320[WrapCounterIndex((x / 2) + input.x_offset, hc_320.Length)];
             } else {
-            hvc_latch |= unchecked((uint)(hc_256[(int)((((x / 2) + input.x_offset) % 171))]));
+            hvc_latch |= hc_256[WrapCounterIndex((x / 2) + input.x_offset, hc_256.Length)];
             }
             }
             } else if (((hvc_latch & unchecked((uint)(131072))) != 0)) {
@@ -59,5 +67,11 @@ internal sealed partial class SegaInput
             }
             }
         }
+    }
+
+    private static int WrapCounterIndex(int value, int length)
+    {
+        int index = value % length;
+        return index < 0 ? index + length : index;
     }
 }

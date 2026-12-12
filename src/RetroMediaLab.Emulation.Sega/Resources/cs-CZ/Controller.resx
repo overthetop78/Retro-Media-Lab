@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Arkádová hůl Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dvoulůžkový klacek Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast maracas</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Zóna 6, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Zóna 2, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Zóna 3, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Zóna 8, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Zóna 5, dolní snímač</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Pomocné tlačítko</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Dotyk pera</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Spoušť</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Zóna 4, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Zóna 8, dolní snímač</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Další stránka</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Zóna 7, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Zóna 1, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Zóna 5, horní snímač</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Červené tlačítko</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Zóna 2, dolní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Zóna 7, dolní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Zóna 6, dolní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Zóna 1, dolní snímač</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Předchozí stránka</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Zóna 3, dolní snímač</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Zóna 4, dolní snímač</value></data>
 </root>

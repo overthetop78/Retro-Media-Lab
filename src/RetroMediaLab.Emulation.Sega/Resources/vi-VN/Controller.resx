@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Thanh giao hưởng Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value># Dreamcast song sinh que #</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast maracas</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Vùng 6, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Vùng 2, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Vùng 3, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Vùng 8, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Vùng 5, cảm biến dưới</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Nút phụ</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Tiếp xúc bút</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Cò súng</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Vùng 4, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Vùng 8, cảm biến dưới</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Trang tiếp theo</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Vùng 7, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Vùng 1, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Vùng 5, cảm biến trên</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Nút đỏ</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Vùng 2, cảm biến dưới</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Vùng 7, cảm biến dưới</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Vùng 6, cảm biến dưới</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Vùng 1, cảm biến dưới</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Trang trước</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Vùng 3, cảm biến dưới</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Vùng 4, cảm biến dưới</value></data>
 </root>

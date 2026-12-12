@@ -16,6 +16,32 @@ public sealed unsafe class HollyG2DmaTests
     private const uint BurstBytes = 32;
 
     [Theory]
+    [InlineData(HollyChip.SB_ADSUSP_addr, 0x02000000u)]
+    [InlineData(HollyChip.SB_E1SUSP_addr, 0x02000000u)]
+    [InlineData(HollyChip.SB_E2SUSP_addr, 0x02000000u)]
+    [InlineData(HollyChip.SB_DDSUSP_addr, 0x02000000u)]
+    [InlineData(HollyChip.SB_ADSUSP_addr, 0xa0000000u)]
+    [InlineData(HollyChip.SB_E1SUSP_addr, 0xa0000000u)]
+    [InlineData(HollyChip.SB_E2SUSP_addr, 0xa0000000u)]
+    [InlineData(HollyChip.SB_DDSUSP_addr, 0xa0000000u)]
+    public void SuspendCallbacksUseTheSameRegisterThroughBusAliases(uint suspend, uint alias)
+    {
+        using var machine = Create(Length);
+        const uint triggerDistance = 12;
+        const uint allowSuspend = 4;
+        const uint requestedAndSuspended = 0x11;
+        const uint readableSuspended = 0x10;
+        machine.Chip.Write(suspend - triggerDistance, allowSuspend);
+        machine.Chip.Write(suspend | alias, 1);
+        Assert.Equal(requestedAndSuspended, machine.Chip.Register32(suspend));
+        Assert.Equal(readableSuspended, machine.Chip.Read(suspend));
+        Assert.Equal(readableSuspended, machine.Chip.Read(suspend | alias));
+        machine.Chip.Write(suspend | alias, 0);
+        Assert.Equal(machine.Chip.Read(suspend), machine.Chip.Read(suspend | alias));
+        Assert.Equal(0u, machine.Chip.Read(suspend) & 1);
+    }
+
+    [Theory]
     [InlineData(HollyChip.SB_E1ST_addr)]
     [InlineData(HollyChip.SB_E2ST_addr)]
     [InlineData(HollyChip.SB_DDST_addr)]

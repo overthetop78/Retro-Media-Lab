@@ -9,4 +9,5 @@ internal sealed partial class TeamPlayer
     private const byte TableSize = 12;
     private const byte DevicePhase = 4;
     private const byte DataPhase = 8;
+    private const byte NoDataEntry = byte.MaxValue;
 }

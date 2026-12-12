@@ -36,6 +36,7 @@ public sealed class Ym6046Tests
     {
         var chip = new Ym6046(); var port = new Port(); chip.BindPort(0, port);
         chip.Write(1, 0x20); chip.Write(4, 0x40); chip.Write(4, 0x40);
+        chip.Write(4, 0x140);
         Assert.Equal(2, port.Writes);
         chip.Write(9, 0xff);
         Assert.Equal(0xf8u, chip.Read(9));

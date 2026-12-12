@@ -1,5 +1,6 @@
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Input;
 
 using RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Services;
 
@@ -91,11 +92,14 @@ internal sealed partial class ManagedCore
 
     private static (byte System, byte PadType) ControllerType(PeripheralCategory peripheral) => peripheral switch
     {
-        PeripheralCategory.None => (0, 3),
+        PeripheralCategory.None => (0, (byte)SegaInputDeviceType.None),
         PeripheralCategory.SegaMegaMouse => (2, 3), PeripheralCategory.SegaMenacer => (3, 3),
         PeripheralCategory.SegaXe1Ap => (5, 3), PeripheralCategory.SegaActivator => (6, 3),
         PeripheralCategory.SegaLightPhaser => (7, 3), PeripheralCategory.SegaPaddleControl => (8, 3),
         PeripheralCategory.SegaSportsPad => (9, 3),
+        PeripheralCategory.SegaJustifier => (4, 3), PeripheralCategory.SegaGraphicBoard => (10, 3),
+        PeripheralCategory.SegaSmashController => (11, 3), PeripheralCategory.SegaMasterTap => (12, 2),
+        PeripheralCategory.SegaTeamPlayer => (13, 3), PeripheralCategory.SegaWayPlay => (14, 3),
         PeripheralCategory.SegaMegaDriveSixButton or PeripheralCategory.SegaArcadePowerStickSixButton => (1, 1),
         PeripheralCategory.SegaMegaDriveThreeButton or PeripheralCategory.SegaArcadePowerStick => (1, 0),
         PeripheralCategory.SegaSg1000Joystick or PeripheralCategory.SegaSg1000IiJoypad or PeripheralCategory.SegaMasterSystemController or PeripheralCategory.SegaGameGearController or PeripheralCategory.SegaControlStick => (1, 2),
@@ -103,15 +107,34 @@ internal sealed partial class ManagedCore
     };
     public void SetControllerPortDevice(int port, PeripheralCategory peripheral)
     {
-        if ((uint)port >= 8) throw new ArgumentOutOfRangeException(nameof(port));
+        _configuration = RetroMediaLab.Emulation.Sega.Common.Functions.ControllerFunctions.WithControllerType(_configuration!, port, peripheral);
         if (_saturn is not null)
         {
             SetSaturnController(port, peripheral);
             return;
         }
-        (byte system, byte type) = ControllerType(peripheral);
-        _settings.PadTypes[port] = type;
-        if (port < 2) _settings.PortSystems[port] = system;
-        _system!.ConfigureInputPort(port, system, type);
+        if (_configuration.Model == ModelConstants.Dreamcast)
+        {
+            ConfigureDreamcastPorts();
+            RetroMediaLab.Chips.Controllers.Sega.Maple.MapleMachine.ReconnectPort(port);
+            return;
+        }
+        var input = _system!.Input;
+        Span<byte> previousDevices = stackalloc byte[input.DeviceTypes.Length];
+        Span<byte> previousPorts = stackalloc byte[input.PortSystems.Length];
+        input.DeviceTypes.CopyTo(previousDevices);
+        input.PortSystems.CopyTo(previousPorts);
+        var settings = CreateSettings();
+        settings.PadTypes.CopyTo(_settings.PadTypes, 0);
+        settings.PortSystems.CopyTo(_settings.PortSystems, 0);
+        settings.PadTypes.AsSpan().CopyTo(_system!.Input.ConfiguredPadTypes);
+        settings.PortSystems.AsSpan().CopyTo(_system.Input.PortSystems);
+        _system!.Input.InitializeIo();
+        int devicesPerPort = previousDevices.Length / previousPorts.Length;
+        for (int slot = 0; slot < previousDevices.Length; slot++)
+            if (previousDevices[slot] != input.DeviceTypes[slot] || previousPorts[slot / devicesPerPort] != input.PortSystems[slot / devicesPerPort])
+                input.ResetDevice(slot);
+        for (int physicalPort = 0; physicalPort < previousPorts.Length; physicalPort++)
+            if (previousPorts[physicalPort] != input.PortSystems[physicalPort]) input.ResetPortAdapter(physicalPort);
     }
 }

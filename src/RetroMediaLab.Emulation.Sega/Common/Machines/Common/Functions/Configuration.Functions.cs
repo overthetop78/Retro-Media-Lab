@@ -50,7 +50,8 @@ internal static class ConfigurationValidationFunctions
             var extension = Path.GetExtension(media.Path);
             return media.Slot == EmulationMediaSlot.Cartridge1
                 ? !extension.Equals(StorageSettingsFunctionsConstants.Mv, StringComparison.OrdinalIgnoreCase)
-                : !extension.Equals(".sms", StringComparison.OrdinalIgnoreCase);
+                    && !extension.Equals(StorageSettingsFunctionsConstants.Sc, StringComparison.OrdinalIgnoreCase)
+                : !extension.Equals(StorageSettingsFunctionsConstants.Sms, StringComparison.OrdinalIgnoreCase);
         }
 
         if (!ModelConstants.IsMegaDriveFamily(model.Id) || ModelConstants.HasThirtyTwoX(model.Id)

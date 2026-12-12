@@ -9,4 +9,5 @@ internal static class SegaInputConstants
     internal const int AnalogInputCount = DeviceCount * 2;
     internal const int IoRegisterCount = 16;
     internal const byte AutomaticPadSelection = 3;
+    internal const byte MegaDrivePadTypeMask = 1;
 }

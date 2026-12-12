@@ -126,7 +126,8 @@ internal abstract partial class SegaBoard : ICpuZ80NativeMemoryBus
     protected virtual bool PauseInterruptPressed => system_hw switch
     {
         SystemHardware.Sg1000 or SystemHardware.Sg1000II or SystemHardware.Sg1000IIExtendedRam
-            or SystemHardware.MarkIII or SystemHardware.MasterSystem or SystemHardware.MasterSystemII => ConsolePausePressed,
+            or SystemHardware.MarkIII or SystemHardware.MasterSystem or SystemHardware.MasterSystemII
+            or SystemHardware.PowerBaseConverter => ConsolePausePressed,
         _ => (input_pad[0] & 0x80) != 0
     };
 

@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast Arcade Stick</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast Twin Stick</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast Maracas</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Zon 6, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Zon 2, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Zon 3, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Zon 8, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Zon 5, nedre sensor</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Extraknapp</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Pennkontakt</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Avtryckare</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Zon 4, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Zon 8, nedre sensor</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Nästa sida</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Zon 7, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Zon 1, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Zon 5, övre sensor</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Röd knapp</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Zon 2, nedre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Zon 7, nedre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Zon 6, nedre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Zon 1, nedre sensor</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Föregående sida</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Zon 3, nedre sensor</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Zon 4, nedre sensor</value></data>
 </root>

@@ -54,7 +54,7 @@ internal sealed partial class SegaInput
             for (i = 0; (i < 4); i++) {
             if ((player < 8)) {
             if ((unchecked((int)(configuredPadTypes[(int)(player)])) != SegaInputConstants.AutomaticPadSelection)) {
-            input.dev[(int)(i)] = unchecked((byte)((unchecked((int)(configuredPadTypes[(int)(player)])) & 1)));
+            input.dev[(int)(i)] = ConfiguredAdapterPad(player);
             } else {
             input.dev[(int)(i)] = unchecked((byte)((padtype & 1)));
             }
@@ -68,7 +68,7 @@ internal sealed partial class SegaInput
             for (i = 0; (i < 4); i++) {
             if ((player < 8)) {
             if ((unchecked((int)(configuredPadTypes[(int)(player)])) != SegaInputConstants.AutomaticPadSelection)) {
-            input.dev[(int)(i)] = unchecked((byte)((unchecked((int)(configuredPadTypes[(int)(player)])) & 1)));
+            input.dev[(int)(i)] = ConfiguredAdapterPad(player);
             } else {
             input.dev[(int)(i)] = unchecked((byte)((padtype & 1)));
             }
@@ -82,7 +82,8 @@ internal sealed partial class SegaInput
             {
             for (i = 0; (i < 4); i++) {
             if ((player < 8)) {
-            input.dev[(int)(i)] = (byte)SegaInputDeviceType.Pad2Buttons;
+            input.dev[(int)(i)] = configuredPadTypes[player] == (byte)SegaInputDeviceType.None
+                ? (byte)SegaInputDeviceType.None : (byte)SegaInputDeviceType.Pad2Buttons;
             player++;
             }
             }
@@ -172,7 +173,7 @@ internal sealed partial class SegaInput
             for (i = 4; (i < SegaInputConstants.DeviceCount); i++) {
             if ((player < 8)) {
             if ((unchecked((int)(configuredPadTypes[(int)(player)])) != SegaInputConstants.AutomaticPadSelection)) {
-            input.dev[(int)(i)] = unchecked((byte)((unchecked((int)(configuredPadTypes[(int)(player)])) & 1)));
+            input.dev[(int)(i)] = ConfiguredAdapterPad(player);
             } else {
             input.dev[(int)(i)] = unchecked((byte)((padtype & 1)));
             }
@@ -186,7 +187,8 @@ internal sealed partial class SegaInput
             {
             for (i = 4; (i < SegaInputConstants.DeviceCount); i++) {
             if ((player < 8)) {
-            input.dev[(int)(i)] = (byte)SegaInputDeviceType.Pad2Buttons;
+            input.dev[(int)(i)] = configuredPadTypes[player] == (byte)SegaInputDeviceType.None
+                ? (byte)SegaInputDeviceType.None : (byte)SegaInputDeviceType.Pad2Buttons;
             player++;
             }
             }
@@ -227,7 +229,7 @@ internal sealed partial class SegaInput
             for (i = 5; (i < 7); i++) {
             if ((player < 8)) {
             if ((unchecked((int)(configuredPadTypes[(int)(player)])) != SegaInputConstants.AutomaticPadSelection)) {
-            input.dev[(int)(i)] = unchecked((byte)((unchecked((int)(configuredPadTypes[(int)(player)])) & 1)));
+            input.dev[(int)(i)] = ConfiguredAdapterPad(player);
             } else {
             input.dev[(int)(i)] = unchecked((byte)((padtype & 1)));
             }
@@ -237,5 +239,9 @@ internal sealed partial class SegaInput
             }
         }
     }
+    private byte ConfiguredAdapterPad(int player) => configuredPadTypes[player] == (byte)SegaInputDeviceType.None
+        ? (byte)SegaInputDeviceType.None
+        : (byte)(configuredPadTypes[player] & SegaInputConstants.MegaDrivePadTypeMask);
+
     public void io_init() { input_init(); BindIoPorts(); }
 }

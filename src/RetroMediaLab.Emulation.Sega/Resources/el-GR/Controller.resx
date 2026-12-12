@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>arcade stick Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Δίδυμο ραβδί Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast maracas (στα Αγγλικά)</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Ζώνη 6, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Ζώνη 2, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Ζώνη 3, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Ζώνη 8, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Ζώνη 5, κάτω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Βοηθητικό κουμπί</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Επαφή γραφίδας</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Σκανδάλη</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Ζώνη 4, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Ζώνη 8, κάτω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Επόμενη σελίδα</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Ζώνη 7, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Ζώνη 1, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Ζώνη 5, άνω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Κόκκινο κουμπί</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Ζώνη 2, κάτω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Ζώνη 7, κάτω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Ζώνη 6, κάτω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Ζώνη 1, κάτω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Προηγούμενη σελίδα</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Ζώνη 3, κάτω αισθητήρας</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Ζώνη 4, κάτω αισθητήρας</value></data>
 </root>

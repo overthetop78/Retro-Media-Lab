@@ -73,7 +73,13 @@ public sealed class PicoIntegrationTests
         {
             core = new();
             var type = core.GetType();
-            var configuration = RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Functions.CoreSettingsFunctions.Configure(new("Pico", "segaemu"));
+            var configuration = RetroMediaLab.Emulation.Sega.Emulators.Common.Interop.Functions.CoreSettingsFunctions.Configure(new("Pico", "segaemu",
+                Input: new(Controllers: [new(0, RetroMediaLab.Emulation.Sega.Common.Machines.Common.Enums.PeripheralCategory.SegaPico,
+                    Mappings: new Dictionary<string, string>
+                    {
+                        ["Pico.Pen"] = "Mouse:Left", ["Pico.Red"] = "Mouse:Right", ["Pico.Storyware"] = "Mouse:Middle",
+                        ["Pico.PreviousPage"] = "Mouse:WheelUp", ["Pico.NextPage"] = "Mouse:WheelDown"
+                    })])));
             type.GetField("_configuration", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(core, configuration);
             var settings = (SystemConfiguration)type.GetMethod("CreateSettings", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(core, null)!;
             type.GetField("_settings", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(core, settings);
@@ -83,9 +89,11 @@ public sealed class PicoIntegrationTests
             board.RefreshConfiguration();
             board.PollInput = type.GetMethod("PollInputs", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Action>(core);
             type.GetField("_system", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(core, board); transferred = true;
-            core.SetInput(new(new HashSet<RetroMediaLab.Emulation.Enums.EmulationKey>(), new(0, 0, 0, true, false, false), []));
+            core.SetInput(RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions.InputSnapshotFunctions.Apply(
+                new(new HashSet<RetroMediaLab.Emulation.Enums.EmulationKey>(), new(0, 0, 0, true, false, false), []), configuration));
             core.RunFrame(); Assert.InRange(board.Input.AnalogInputs[1], (short)508, (short)759);
-            core.SetInput(new(new HashSet<RetroMediaLab.Emulation.Enums.EmulationKey>(), new(0, 0, -1, true, false, true), []));
+            core.SetInput(RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions.InputSnapshotFunctions.Apply(
+                new(new HashSet<RetroMediaLab.Emulation.Enums.EmulationKey>(), new(0, 0, -1, true, false, true), []), configuration));
             core.RunFrame(); Assert.InRange(board.Input.AnalogInputs[1], (short)760, (short)1011);
             Assert.Equal(1, board.PicoPage); Assert.NotEqual(0, board.Input.DigitalInputs[0] & 128);
             core.RunFrame(); Assert.Equal(1, board.PicoPage); // A wheel event is consumed once.

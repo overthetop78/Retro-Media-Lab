@@ -36,6 +36,7 @@ internal static class InputSettingsFunctionsConstants
     internal const string ResourceControllerActionRight = "Emulation.Controller.Action.Right";
     internal const string ResourceControllerActionFire1 = "Emulation.Controller.Action.Fire1";
     internal const string ResourceControllerActionFire2 = "Emulation.Controller.Action.Fire2";
+    internal const string ResourceControllerActionReload = "Emulation.Controller.Action.Reload";
     internal const string ResourceControllerAutomatic = "Emulation.Controller.Automatic";
     internal const string ResourceControllerNone = "Emulation.Controller.None";
     internal const string ResourceControllerJoypad = "Controllers.Enum.Gamepad";
@@ -44,4 +45,5 @@ internal static class InputSettingsFunctionsConstants
     internal const string ResourceMouseButtonRight = "Emulation.Mouse.Button.Right";
     internal const string MouseLeft = "Mouse:Left";
     internal const string MouseRight = "Mouse:Right";
+    internal const string MouseMiddle = "Mouse:Middle";
 }

@@ -498,7 +498,11 @@ public sealed class MachineIntegrationTests
         if (acceptsCard)
         {
             var card = devices.Single(device => device.Slot == EmulationMediaSlot.Cartridge1);
-            Assert.Equal([".mv"], card.AcceptedExtensions);
+            Assert.Equal([".mv", ".sc"], card.AcceptedExtensions);
+            Assert.False(ConfigurationValidationFunctions.IsIncompatibleMedia(RetroMediaLab.Emulation.Sega.Common.Machines.Common.Dictionaries.ModelCatalog.Get(machine),
+                new("card.sc", MediaCategory.Cartridge, EmulationMediaSlot.Cartridge1), configuration.Options));
+            Assert.True(ConfigurationValidationFunctions.IsIncompatibleMedia(RetroMediaLab.Emulation.Sega.Common.Machines.Common.Dictionaries.ModelCatalog.Get(machine),
+                new("card.sc", MediaCategory.Cartridge, EmulationMediaSlot.Cartridge0), configuration.Options));
             Assert.True(card.IsPermanent);
             Assert.NotNull(card.ConfigurationOptionResourceKey);
         }
@@ -617,7 +621,7 @@ public sealed class MachineIntegrationTests
         var configuration = new MachineConfiguration(ModelConstants.Sg1000, CoreConstants.Id);
         var settings = engine.DescribeInputSettings(configuration);
         var mouse = Assert.IsType<EmulationInputBindingSet>(settings.Mouse);
-        var action = Assert.Single(mouse.Definitions).Id;
+        var action = Assert.Single(mouse.Definitions, definition => definition.OppositeDirectionId is null).Id;
         Assert.Equal("Mouse:Left", mouse.Values[action]);
         var saved = Assert.IsType<MachineConfiguration>(engine.ApplyInputSettings(configuration, settings with
         {

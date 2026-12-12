@@ -19,11 +19,15 @@ internal sealed partial class WayPlay
 
     internal byte ReadPrimary(
         Gamepad[] controllers,
+        ReadOnlySpan<byte> devices,
         ReadOnlySpan<ushort> buttons,
         uint cycles)
     {
         if (IsDisabled)
             return DisabledResponse;
+
+        if (devices[SelectedController] == (byte)SegaInputDeviceType.None)
+            return DisconnectedResponse;
 
         return controllers[Latch].Read(
             buttons[Latch], cycles);

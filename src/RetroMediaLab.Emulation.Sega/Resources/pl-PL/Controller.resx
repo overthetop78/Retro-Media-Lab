@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast patyk zręcznościowy</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast patyk bliźniaczy</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Maracas Dreamcast</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Strefa 6, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Strefa 2, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Strefa 3, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Strefa 8, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Strefa 5, dolny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Przycisk pomocniczy</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Dotknięcie rysika</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Spust</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Strefa 4, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Strefa 8, dolny czujnik</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Następna strona</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Strefa 7, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Strefa 1, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Strefa 5, górny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Czerwony przycisk</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Strefa 2, dolny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Strefa 7, dolny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Strefa 6, dolny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Strefa 1, dolny czujnik</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Poprzednia strona</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Strefa 3, dolny czujnik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Strefa 4, dolny czujnik</value></data>
 </root>

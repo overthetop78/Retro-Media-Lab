@@ -113,7 +113,8 @@ internal interface IEmulatorAdapter : IEmulatorControllerFeedbackAdapter, IEmula
     IReadOnlyList<InputBindingDefinition>? IEmulatorControllerAdapter.GetControllerBindingDefinitions(MachineConfiguration configuration, PeripheralCategory peripheral, int port) => CommonControllerFunctions.InputProcessing.GetControllerBindingDefinitions(InputSettingsFunctions.Describe(configuration), peripheral.ToString(), port);
 
     /// <summary>Expose les ports matériels lorsque le cœur ne fournit aucune extension propre.</summary>
-    int IEmulatorControllerAdapter.GetControllerPortCount(MachineConfiguration configuration) => CommonControllerFunctions.ModelPortCount(configuration);
+    int IEmulatorControllerAdapter.GetControllerPortCount(MachineConfiguration configuration) => SegaInputTopology.Applies(configuration)
+        ? SegaInputTopology.Ports(configuration).Length : CommonControllerFunctions.ModelPortCount(configuration);
 
     /// <summary>Conserve le nom déjà décrit pour le port ; un cœur peut fournir son organisation particulière.</summary>
     string? IEmulatorControllerAdapter.GetControllerPortDisplayName(MachineConfiguration configuration, int port) => CommonControllerFunctions.InputProcessing.GetControllerPort(InputSettingsFunctions.Describe(configuration), port)?.DisplayName;
@@ -207,7 +208,8 @@ internal interface IEmulatorAdapter : IEmulatorControllerFeedbackAdapter, IEmula
 
     /// <summary>Réutilise les associations Common ; la machine ajoute ensuite sa touche de bascule de session.</summary>
     EmulationInputSnapshot IEmulatorInputMapper.MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration) =>
-        InputSnapshotFunctions.Apply(snapshot, configuration.Input, false, InputSettingsFunctions.SupportsTerebiStylus(configuration));
+        InputSnapshotFunctions.Apply(snapshot, SegaInputTopology.Applies(configuration)
+            ? InputSnapshotFunctions.ProjectPlayers(configuration) : configuration.Input, false, InputSettingsFunctions.SupportsTerebiStylus(configuration));
 
     /// <summary>Projette les réglages validés du module vers les valeurs textuelles attendues pendant l’exécution.</summary>
     /// <param name="configuration">Configuration de machine, conservée immuable par le module.</param>

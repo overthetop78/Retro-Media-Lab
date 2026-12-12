@@ -45,6 +45,9 @@ internal static class StorageSettingsFunctionsConstants
     internal const string FloppyDriveCountOption = "storage.floppyDriveCount";
     internal const string TapeDriveEnabledOption = "storage.tapeDriveEnabled";
     internal const string CartridgeSlotEnabledOption = "storage.cartridgeSlotEnabled";
+    internal const string JCartEnabledOption = "storage.jCartEnabled";
+    internal const string JCartResource = "Emulation.Sega.Input.JCart";
+    internal const string JCartPortPrefix = "J-Cart ";
     internal const string SegaCardSlotEnabledOption = "storage.segaCardSlotEnabled";
     internal const string CompactDiscDriveEnabledOption = "storage.compactDiscDriveEnabled";
     internal const string FloppyDriveLabel = "A:";

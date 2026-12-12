@@ -5,12 +5,16 @@ namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
 
 public sealed unsafe partial class HollyG2Dma
 {
-    internal uint ReadSuspend(uint address) =>
-        (_holly.Register32(address - SuspendTriggerOffset) & SuspendEnableBit) != 0
+    internal uint ReadSuspend(uint address)
+    {
+        address = SB_BASE + ((address - SB_BASE) & HollyBusConstants.RegisterAddressMask);
+        return (_holly.Register32(address - SuspendTriggerOffset) & SuspendEnableBit) != 0
             ? _holly.Register32(address) & SuspendReadMask : 0;
+    }
 
     internal void WriteSuspend(uint address, uint data)
     {
+        address = SB_BASE + ((address - SB_BASE) & HollyBusConstants.RegisterAddressMask);
         ref uint status = ref _holly.Register32(address);
         uint oldRequest = status & 1;
         if ((_holly.Register32(address - SuspendTriggerOffset) & SuspendEnableBit) == 0)

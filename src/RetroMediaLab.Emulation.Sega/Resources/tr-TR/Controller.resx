@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast arcade çubuğu</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast ikiz çubuğu</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast maracas</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Bölge 6, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Bölge 2, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Bölge 3, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Bölge 8, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Bölge 5, alt sensör</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Yardımcı düğme</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Kalem teması</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Tetik</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Bölge 4, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Bölge 8, alt sensör</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Sonraki sayfa</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Bölge 7, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Bölge 1, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Bölge 5, üst sensör</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Kırmızı düğme</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Bölge 2, alt sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Bölge 7, alt sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Bölge 6, alt sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Bölge 1, alt sensör</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Önceki sayfa</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Bölge 3, alt sensör</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Bölge 4, alt sensör</value></data>
 </root>

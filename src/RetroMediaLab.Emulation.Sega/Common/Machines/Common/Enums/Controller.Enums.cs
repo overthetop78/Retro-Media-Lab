@@ -38,7 +38,15 @@ public enum PeripheralCategory
     SegaDreamcastArcadeStick,
     SegaDreamcastTwinStick,
     SegaDreamcastMaracas,
-    None
+    None,
+    SegaJustifier,
+    SegaGraphicBoard,
+    SegaSmashController,
+    SegaTeamPlayer,
+    SegaMasterTap,
+    SegaWayPlay,
+    SegaPico,
+    SegaTerebiOekaki
 }
 
 public enum MouseAction { None, LeftButton, RightButton, MiddleButton }

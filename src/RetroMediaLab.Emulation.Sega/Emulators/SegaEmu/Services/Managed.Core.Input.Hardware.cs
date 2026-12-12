@@ -15,6 +15,13 @@ internal sealed partial class ManagedCore
             short ret = ReadHostInput(unchecked((uint)(player)), unchecked((uint)(1)), unchecked((uint)(0)), unchecked((uint)(256)));
             for (i = 0; (i < 8); i++) {
             temp = unchecked((uint)(0));
+            if (TryUpdateDeviceCommands(i, player, out ushort mappedButtons))
+            {
+                input_pad[i] = mappedButtons;
+                player++;
+                ret = ReadHostInput((uint)player, 1, 0, 256);
+                continue;
+            }
             switch ((SegaInputDeviceType)input_dev[(int)(i)]) {
             case SegaInputDeviceType.Pad6Buttons:
             if (((unchecked((int)(ret)) & (1 << 10)) != 0)) temp |= unchecked((uint)(1024));
@@ -80,8 +87,7 @@ internal sealed partial class ManagedCore
             ret = ReadHostInput(unchecked((uint)(player)), unchecked((uint)(1)), unchecked((uint)(0)), unchecked((uint)(256)));
             break;
             case SegaInputDeviceType.SportsPad:
-            new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(0)] = unchecked((short)(((unchecked((int)(ReadPointingAxis(player, 0u))) + 32768) >> 8)));
-            new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(1)] = unchecked((short)(((unchecked((int)(ReadPointingAxis(player, 1u))) + 32768) >> 8)));
+            UpdateSportsPad(i, ReadTrackballDelta(player, 0), ReadTrackballDelta(player, 1));
             if (((unchecked((int)(ret)) & (1 << 0)) != 0)) temp |= unchecked((uint)(16));
             if (((unchecked((int)(ret)) & (1 << 8)) != 0)) temp |= unchecked((uint)(32));
             if (((unchecked((int)(ret)) & (1 << 3)) != 0)) temp |= unchecked((uint)(128));
@@ -91,8 +97,6 @@ internal sealed partial class ManagedCore
             case SegaInputDeviceType.Pico:
             new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(0)] = unchecked((short)((60 + (((unchecked((int)(ReadHostInput(unchecked((uint)(player)), unchecked((uint)(6)), unchecked((uint)(0)), unchecked((uint)(0))))) + 32767) * (380 - 60)) / 65534))));
             new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(1)] = unchecked((short)((508 + (((unchecked((int)(ReadHostInput(unchecked((uint)(player)), unchecked((uint)(6)), unchecked((uint)(0)), unchecked((uint)(1))))) + 32767) * (759 - 508)) / 65534))));
-            // Hold the middle mouse button to use the storyware surface above the pad.
-            if (ReadHostInput((uint)player, 2, 0, 6) != 0) input_analog[i * 2 + 1] += 252;
             if ((ReadHostInput(unchecked((uint)(player)), unchecked((uint)(2)), unchecked((uint)(0)), unchecked((uint)(2))) != 0)) temp |= unchecked((uint)(128));
             if ((ReadHostInput(unchecked((uint)(player)), unchecked((uint)(2)), unchecked((uint)(0)), unchecked((uint)(3))) != 0)) temp |= unchecked((uint)(16));
             if ((ReadHostInput(unchecked((uint)(player)), unchecked((uint)(2)), unchecked((uint)(0)), unchecked((uint)(4))) != 0)) pico_current = unchecked((byte)(((unchecked((int)(pico_current)) - 1) & 7)));
@@ -123,9 +127,7 @@ internal sealed partial class ManagedCore
             break;
             case SegaInputDeviceType.Xe1Ap:
             {
-            int rx = unchecked((int)((new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(0)] = ReadHostInput(unchecked((uint)(player)), unchecked((uint)(5)), unchecked((uint)(1)), unchecked((uint)(0))))));
-            int ry = unchecked((int)((new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(1)] = ReadHostInput(unchecked((uint)(player)), unchecked((uint)(5)), unchecked((uint)(1)), unchecked((uint)(1))))));
-            if ((abs(rx) > abs(ry))) new ArrayPointer<short>(input_analog, (int)((i + 1)) * 2)[(int)(0)] = unchecked((short)(((rx + 32768) >> 8))); else new ArrayPointer<short>(input_analog, (int)((i + 1)) * 2)[(int)(0)] = unchecked((short)(((32767 - ry) >> 8)));
+            input_analog[(i + 1) * 2] = ReadXe1ApThrottle(player);
             new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(0)] = unchecked((short)(((unchecked((int)(ReadHostInput(unchecked((uint)(player)), unchecked((uint)(5)), unchecked((uint)(0)), unchecked((uint)(0))))) + 32768) >> 8)));
             new ArrayPointer<short>(input_analog, (int)(i) * 2)[(int)(1)] = unchecked((short)(((unchecked((int)(ReadHostInput(unchecked((uint)(player)), unchecked((uint)(5)), unchecked((uint)(0)), unchecked((uint)(1))))) + 32768) >> 8)));
             if (((unchecked((int)(ret)) & (1 << 11)) != 0)) temp |= unchecked((uint)(512));

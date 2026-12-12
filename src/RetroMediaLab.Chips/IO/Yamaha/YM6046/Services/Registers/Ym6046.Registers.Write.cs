@@ -11,10 +11,11 @@ public sealed partial class Ym6046
         }
         else if (offset >= FirstControlRegister && offset <= LastControlRegister)
         {
-            if (data != _registers[offset])
+            byte value = unchecked((byte)data);
+            if (value != _registers[offset])
             {
-                _registers[offset] = unchecked((byte)data);
-                _writes[offset - FirstControlRegister](_registers[offset - ControlRegisterOffset], unchecked((byte)data));
+                _registers[offset] = value;
+                _writes[offset - FirstControlRegister](_registers[offset - ControlRegisterOffset], value);
             }
         }
         else if (offset is TransmitA or TransmitB or TransmitExtension)

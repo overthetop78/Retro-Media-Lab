@@ -3,6 +3,65 @@ namespace RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions;
 
 internal static class InputSnapshotFunctions
 {
+    internal static InputConfiguration ProjectPlayers(MachineConfiguration configuration)
+    {
+        var input = configuration.Input ?? new InputConfiguration();
+        if (!SegaInputTopology.JCartEnabled(configuration) && !Enumerable.Range(0, ModelCatalog.Get(configuration.Model).ControllerPortCount)
+            .Any(port => SegaInputTopology.Root(configuration, port) == PeripheralCategory.None
+                || SegaInputTopology.Root(configuration, port) == PeripheralCategory.SegaJustifier
+                || SegaInputTopology.IsAdapter(SegaInputTopology.Root(configuration, port)))) return input;
+        var players = SegaInputTopology.Players(configuration);
+        return input with { Controllers = players.Select((player, index) =>
+            (input.Controllers?.FirstOrDefault(binding => binding.Port == player.Index)
+                ?? new ControllerBinding(player.Index, player.Peripheral)) with { Port = index, Peripheral = player.Peripheral }).ToArray() };
+    }
+
+    private static EmulationControllerControls MapDeviceControls(PeripheralCategory type,
+        IReadOnlyDictionary<string, string>? mappings, EmulationControllerState source,
+        IReadOnlyList<EmulationControllerState> physical, IReadOnlySet<EmulationKey> keys,
+        IReadOnlyDictionary<string, bool> mouse, int deadZone = 0)
+    {
+        if (type == PeripheralCategory.SegaDreamcastFishingController && mappings is not null
+            && (mappings.ContainsKey(SegaInputCommandIds.FishingZNegative) || mappings.ContainsKey(SegaInputCommandIds.FishingZPositive)))
+        {
+            short z = EmulationSdk.InputProcessing.MapControllerAxis(mappings,
+                SegaInputCommandIds.FishingZPositive, SegaInputCommandIds.FishingZNegative,
+                source, physical, keys, mouse, deadZone);
+            if (z == 0 && !source.Controls.ContainsKey(SegaInputCommandIds.FishingZ)) return source.Controls;
+            var fishingControls = new Dictionary<string, float>(source.Controls)
+            {
+                [SegaInputCommandIds.FishingZ] = z >= 0 ? z / (float)short.MaxValue : z / -(float)short.MinValue
+            };
+            return new(fishingControls);
+        }
+        var definitions = SegaSpecializedInputCommands.Definitions(type);
+        if (definitions is null) return source.Controls;
+        if (SegaInputTopology.IsAdapter(type)) return EmulationControllerControls.Empty;
+        var values = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+        foreach (var definition in definitions)
+        {
+            string? expression = mappings?.GetValueOrDefault(definition.Id) ?? definition.DefaultBinding;
+            if (string.IsNullOrWhiteSpace(expression)) continue;
+            var controller = EmulationSdk.InputProcessing.ResolveSourceController(expression, physical, source);
+            float value = EmulationSdk.InputProcessing.InputSourcePressure(expression, controller, physical, keys, mouse);
+            values[definition.Id] = deadZone > 0 && expression.StartsWith(InputSnapshotFunctionsConstants.Controller, StringComparison.OrdinalIgnoreCase)
+                ? EmulationSdk.InputProcessing.ApplyDeadZone(value, deadZone) : value;
+        }
+        if (SegaSpecializedInputCommands.Prefix(type) is { } prefix && mappings is not null)
+        {
+            void Axis(string negative, string positive, string axis)
+            {
+                if (!mappings.ContainsKey(prefix + negative) && !mappings.ContainsKey(prefix + positive)) return;
+                short value = EmulationSdk.InputProcessing.MapControllerAxis(mappings,
+                    prefix + positive, prefix + negative, source, physical, keys, mouse, deadZone);
+                values[prefix + axis] = value >= 0 ? value / (float)short.MaxValue : value / -(float)short.MinValue;
+            }
+            Axis(SegaInputCommandIds.XNegative, SegaInputCommandIds.XPositive, SegaInputCommandIds.AxisX);
+            Axis(SegaInputCommandIds.YNegative, SegaInputCommandIds.YPositive, SegaInputCommandIds.AxisY);
+            Axis(SegaInputCommandIds.ZNegative, SegaInputCommandIds.ZPositive, SegaInputCommandIds.AxisZ);
+        }
+        return values.Count == 0 ? EmulationControllerControls.Empty : new(values);
+    }
     /// <summary>Projette les entrées de session par le contrat Common et applique la bascule du pointeur.</summary>
     /// <param name="snapshot">Instantané physique emprunté, dont les collections restent inchangées.</param>
     /// <param name="configuration">Configuration complète et courante : modèle, cœur, options et associations.</param>
@@ -14,7 +73,8 @@ internal static class InputSnapshotFunctions
     /// ni la configuration. Cette opération ne crée aucun cœur et ne possède aucune ressource native.</remarks>
     internal static EmulationInputSnapshot Apply(EmulationInputSnapshot snapshot, MachineConfiguration configuration, IEmulatorInputMapper? mapper = null, bool controllerPointerSwitchPressed = false)
     {
-        var mapped = mapper?.MapInput(snapshot, configuration) ?? InputSnapshotFunctions.Apply(snapshot, configuration.Input, false,
+        var projected = mapper is null && SegaInputTopology.Applies(configuration) ? ProjectPlayers(configuration) : configuration.Input;
+        var mapped = mapper?.MapInput(snapshot, configuration) ?? InputSnapshotFunctions.Apply(snapshot, projected, false,
             InputSettingsFunctions.SupportsTerebiStylus(configuration));
         if (configuration.Model == ModelConstants.Dreamcast &&
             configuration.EmulatorId == Emulators.SegaEmu.Constants.CoreConstants.Id)
@@ -40,11 +100,20 @@ internal static class InputSnapshotFunctions
         var mappedKeys = EmulationSdk.InputProcessing.MapKeyboard(snapshot, configuration.KeyboardBindings ?? configuration.KeyboardMappings?.ToDictionary(item => item.Key, item => item.Value.ToString(), StringComparer.Ordinal));
         if (controllerPointerSwitchPressed)
             mappedKeys = new HashSet<EmulationKey>(mappedKeys) { EmulationKey.RightControl };
+        var controllers = MapControllers(snapshot.Controllers, hostKeys, physicalMouse, configuration.Controllers);
+        if (mapTerebiStylus && configuration.MouseBindings is { Count: > 0 })
+        {
+            var source = snapshot.Controllers.FirstOrDefault() ?? EmulationControllerState.Empty;
+            var controls = MapDeviceControls(PeripheralCategory.SegaTerebiOekaki, configuration.MouseBindings,
+                source, snapshot.Controllers, hostKeys, physicalMouse);
+            controllers[0] = controllers[0] with { Controls = new EmulationControllerControls(controls.Append(
+                new KeyValuePair<string, float>(SegaInputCommandIds.Terebi + SegaInputCommandIds.Pen, pointer.Left ? 1f : 0f))) };
+        }
         return snapshot with
         {
             Keys = mappedKeys,
             Pointer = pointer,
-            Controllers = MapControllers(snapshot.Controllers, hostKeys, physicalMouse, configuration.Controllers)
+            Controllers = controllers
         };
     }
 
@@ -69,12 +138,13 @@ internal static class InputSnapshotFunctions
         IReadOnlyDictionary<string, bool> physicalMouse,
         EmulationControllerState fallbackController) => mappings.Any(mapping => mapping.Value == action && IsSourcePressed(mapping.Key, ControllerForSource(mapping.Key, controllers, fallbackController), keys, physicalMouse));
 
-    private static IReadOnlyList<EmulationControllerState> MapControllers(
+    private static EmulationControllerState[] MapControllers(
         IReadOnlyList<EmulationControllerState> physical, IReadOnlySet<EmulationKey> keys,
         IReadOnlyDictionary<string, bool> physicalMouse,
         IReadOnlyList<ControllerBinding>? bindings)
     {
-        var result = new EmulationControllerState[4];
+        int count = bindings?.Count > 0 ? Math.Max(4, bindings.Max(item => item.Port) + 1) : 4;
+        var result = new EmulationControllerState[count];
         for (var port = 0; port < result.Length; port++)
         {
             var binding = bindings?.FirstOrDefault(item => item.Port == port);
@@ -83,7 +153,9 @@ internal static class InputSnapshotFunctions
             if (binding?.Mappings is not { Count: > 0 }
                 || !binding.Mappings.Any(mapping => !string.IsNullOrWhiteSpace(mapping.Key) && !string.IsNullOrWhiteSpace(mapping.Value)))
             {
-                result[port] = EmulationControllerState.Empty;
+                result[port] = binding is not null && SegaSpecializedInputCommands.Definitions(binding.Peripheral) is not null
+                    ? EmulationControllerState.Empty with { Controls = MapDeviceControls(binding.Peripheral, binding.Mappings, source, physical, keys, physicalMouse, binding.DeadZonePercent) }
+                    : EmulationControllerState.Empty;
                 continue;
             }
             uint buttons = 0;
@@ -98,13 +170,15 @@ internal static class InputSnapshotFunctions
             }
             var analog = binding.Peripheral is PeripheralCategory.SegaSaturnThreeDControlPad or PeripheralCategory.SegaDreamcastController or PeripheralCategory.SegaPaddleControl
                 or PeripheralCategory.SegaSaturnMissionStick or PeripheralCategory.SegaSaturnArcadeRacer or PeripheralCategory.SegaXe1Ap or PeripheralCategory.SegaSportsPad
-                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas;
+                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas or PeripheralCategory.SegaDreamcastTwinStick
+                or PeripheralCategory.SegaDreamcastLightGun;
             var vertical = analog && binding.Peripheral is not PeripheralCategory.SegaPaddleControl and not PeripheralCategory.SegaSaturnArcadeRacer;
             var throttle = binding.Peripheral is PeripheralCategory.SegaSaturnMissionStick or PeripheralCategory.SegaXe1Ap
-                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas;
+                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas or PeripheralCategory.SegaDreamcastTwinStick;
             result[port] = EmulationSdk.InputProcessing.ApplyDeadZones(source, binding.DeadZonePercent) with
             {
                 Buttons = buttons,
+                Controls = MapDeviceControls(binding.Peripheral, binding.Mappings, source, physical, keys, physicalMouse, binding.DeadZonePercent),
                 LeftTrigger = EmulationSdk.InputProcessing.MapControllerPressure(binding.Mappings, EmulationControllerCommandIds.L2, source, physical, keys, physicalMouse, binding.DeadZonePercent),
                 RightTrigger = EmulationSdk.InputProcessing.MapControllerPressure(binding.Mappings, EmulationControllerCommandIds.R2, source, physical, keys, physicalMouse, binding.DeadZonePercent),
                 LeftX = analog ? EmulationSdk.InputProcessing.MapControllerAxis(binding.Mappings, EmulationControllerCommandIds.LeftStickRight, EmulationControllerCommandIds.LeftStickLeft, source, physical, keys, physicalMouse, binding.DeadZonePercent) : (short)0,

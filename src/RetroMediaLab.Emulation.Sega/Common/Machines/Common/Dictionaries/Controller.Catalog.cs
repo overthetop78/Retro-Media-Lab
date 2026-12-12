@@ -10,22 +10,33 @@ public static class ControllerCatalog
             {
                 PeripheralCategory.SegaSg1000Joystick, PeripheralCategory.SegaSg1000IiJoypad
             },
-            ModelConstants.Sc3000 or ModelConstants.Sf7000 => new[] { PeripheralCategory.SegaSc3000Keyboard },
-            ModelConstants.MarkIII or ModelConstants.MasterSystem or ModelConstants.MasterSystemII => new[]
+            ModelConstants.Sc3000 or ModelConstants.Sf7000 => new[]
+            {
+                PeripheralCategory.SegaSg1000Joystick, PeripheralCategory.SegaSg1000IiJoypad
+            },
+            ModelConstants.MarkIII => new[]
             {
                 PeripheralCategory.SegaMasterSystemController, PeripheralCategory.SegaControlStick,
-                PeripheralCategory.SegaLightPhaser
+                PeripheralCategory.SegaPaddleControl
+            },
+            ModelConstants.MasterSystem or ModelConstants.MasterSystemII => new[]
+            {
+                PeripheralCategory.SegaMasterSystemController, PeripheralCategory.SegaControlStick,
+                PeripheralCategory.SegaLightPhaser, PeripheralCategory.SegaPaddleControl,
+                PeripheralCategory.SegaSportsPad, PeripheralCategory.SegaGraphicBoard,
+                PeripheralCategory.SegaMasterTap
             },
             _ when ModelConstants.IsMegaDriveFamily(model.Id) => new[]
             {
                 PeripheralCategory.SegaMegaDriveThreeButton, PeripheralCategory.SegaMegaDriveSixButton,
                 PeripheralCategory.SegaMegaMouse, PeripheralCategory.SegaMenacer,
-                PeripheralCategory.SegaSportsPad, PeripheralCategory.SegaPaddleControl,
+                PeripheralCategory.SegaJustifier, PeripheralCategory.SegaTeamPlayer, PeripheralCategory.SegaWayPlay, PeripheralCategory.SegaSmashController,
                 PeripheralCategory.SegaHandleController, PeripheralCategory.SegaArcadePowerStick,
                 PeripheralCategory.SegaArcadePowerStickSixButton, PeripheralCategory.SegaXe1Ap,
                 PeripheralCategory.SegaActivator
             },
             ModelConstants.GameGear => new[] { PeripheralCategory.SegaGameGearController },
+            ModelConstants.Pico => new[] { PeripheralCategory.SegaPico },
             ModelConstants.Saturn or ModelConstants.StV => new[]
             {
                 PeripheralCategory.SegaSaturnController, PeripheralCategory.SegaSaturnThreeDControlPad,

@@ -22,7 +22,9 @@ internal static class ControllerFunctions
     /// <param name="configuration">Configuration empruntée, y compris les options de multitap ou d’extension.</param>
     /// <returns>Nombre annoncé par l’adaptateur ; nombre matériel lorsque la machine ne sélectionne aucun cœur.</returns>
     /// <remarks>Le contrat reçoit la configuration entière. Cette consultation ne crée ni cœur ni ressource native.</remarks>
-    internal static int PortCount(MachineConfiguration configuration) => new Engine().SelectedAdapter(configuration)?.GetControllerPortCount(configuration) ?? ModelPortCount(configuration);
+    internal static int PortCount(MachineConfiguration configuration) => SegaInputTopology.Applies(configuration)
+        ? SegaInputTopology.Ports(configuration).Length
+        : new Engine().SelectedAdapter(configuration)?.GetControllerPortCount(configuration) ?? ModelPortCount(configuration);
 
     /// <summary>Service public de description, validation et projection des retours, emprunté au SDK sans ressource physique possédée.</summary>
     internal static IEmulationControllerFeedbackProcessing Feedback => EmulationSdk.ControllerFeedback;
@@ -62,7 +64,7 @@ internal static class ControllerFunctions
     internal static PeripheralCategory FromCommon(EmulationPeripheralCategory peripheral, MachineConfiguration configuration, int port)
     {
         if (port < 0 || port >= PortCount(configuration)) throw new ArgumentOutOfRangeException(nameof(port));
-        var model = ModelCatalog.Get(configuration.Model);
+        var model = SegaInputTopology.ControllerModel(configuration);
         var supported = InputProcessing.GetPeripherals<PeripheralCategory>(InputSettingsFunctions.Describe(configuration), port);
         var selected = peripheral switch
         {

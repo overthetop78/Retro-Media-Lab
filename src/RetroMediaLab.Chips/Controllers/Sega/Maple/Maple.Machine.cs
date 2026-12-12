@@ -162,6 +162,13 @@ public static partial class MapleMachine
         return (input.AbsolutePosition.X, input.AbsolutePosition.Y, (input.MouseButtons & 4) == 0);
     }
 
+    public static void SetAbsolutePointer(int port, int x, int y)
+    {
+        MapleInputState input = MapleConfiguration.InputState[port];
+        input.AbsolutePosition.X = x;
+        input.AbsolutePosition.Y = y;
+    }
+
     public static int ExpansionSlotCount => MapleSettings.ExpansionSlotCount;
 
     public static void ConfigurePort(int port, MapleDeviceType device, ReadOnlySpan<MapleDeviceType> expansions)
@@ -194,6 +201,9 @@ public static partial class MapleMachine
     public static short ReadThirdHorizontalAxis(int port) =>
         MapleConfiguration.InputState[port].FullAxes[(int)PlainJoystickAxis.X3];
 
+    public static void SetThirdHorizontalAxis(int port, short value) =>
+        MapleConfiguration.InputState[port].FullAxes[(int)PlainJoystickAxis.X3] = value;
+
     public static void SetControllerInput(int port, uint keys, short x, short y, ushort leftTrigger, ushort rightTrigger,
         short secondaryX = 0, short secondaryY = 0)
     {
@@ -218,6 +228,7 @@ public static partial class MapleMachine
     public static void NotifyTerminate() => MapleLink.Notify(MapleLinkEvent.Terminate);
     public static void NotifyLoadState() => MapleLink.Notify(MapleLinkEvent.LoadState);
     public static void CreateDevices() => MapleConfiguration.CreateDevices();
+    public static void ReconnectPort(int port) => MapleInterface.ReconnectDevice(port, MapleSettings.ExpansionSlotCount);
     public static void DestroyDevices(bool full = true) => MapleConfiguration.DestroyDevices(full);
     public static void SerializeDevices(BinaryWriter writer, Action<BinaryWriter>? captureController = null) => MapleConfiguration.SerializeDevices(writer, captureController);
     public static void DeserializeDevices(BinaryReader reader, int version, bool rollback, Action<BinaryReader, int>? restoreController = null) =>

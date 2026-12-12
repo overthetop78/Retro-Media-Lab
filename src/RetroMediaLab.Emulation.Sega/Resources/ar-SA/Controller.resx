@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>عصى مسلسل Dreamcast</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast عصا التوأم</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast maracas</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>المنطقة 6، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>المنطقة 2، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>المنطقة 3، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>المنطقة 8، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>المنطقة 5، المستشعر السفلي</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>زر مساعد</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>ملامسة القلم</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>الزناد</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>المنطقة 4، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>المنطقة 8، المستشعر السفلي</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>الصفحة التالية</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>المنطقة 7، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>المنطقة 1، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>المنطقة 5، المستشعر العلوي</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>الزر الأحمر</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>المنطقة 2، المستشعر السفلي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>المنطقة 7، المستشعر السفلي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>المنطقة 6، المستشعر السفلي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>المنطقة 1، المستشعر السفلي</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>الصفحة السابقة</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>المنطقة 3، المستشعر السفلي</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>المنطقة 4، المستشعر السفلي</value></data>
 </root>

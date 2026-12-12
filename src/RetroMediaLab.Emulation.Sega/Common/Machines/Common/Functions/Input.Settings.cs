@@ -32,23 +32,41 @@ internal static partial class InputSettingsFunctions
                     input.KeyboardBindings ?? EmulationSdk.InputProcessing.ToStrings(input.KeyboardMappings),
                     EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller);
         }
-        var mouse = hasMouse ? new EmulationInputBindingSet(MouseDefinitions(), EmulationSdk.InputProcessing.MouseBindings(input.MouseButtonMappings, MouseAction.None), EmulationInputSource.Mouse | EmulationInputSource.Keyboard | EmulationInputSource.Controller, true) : null;
+        var mouseDefinitions = maple && HasMaplePeripheral(configuration, PeripheralCategory.SegaDreamcastMouse)
+            ? MouseDefinitions().Append(Definition(nameof(MouseAction.MiddleButton), SegaInputCommandIds.ResourceMouseMiddle, InputSettingsFunctionsConstants.MouseMiddle)).ToArray()
+            : MouseDefinitions();
+        var mouse = hasMouse ? new EmulationInputBindingSet(mouseDefinitions, EmulationSdk.InputProcessing.MouseBindings(input.MouseButtonMappings, MouseAction.None), EmulationInputSource.Mouse | EmulationInputSource.Keyboard | EmulationInputSource.Controller, true) : null;
         if (SupportsTerebiStylus(configuration))
             mouse = new EmulationInputBindingSet(
-                [new InputBindingDefinition(TerebiStylusAction, string.Empty, InputSettingsFunctionsConstants.MouseLeft, "Terebi Oekaki")],
-                new Dictionary<string, string> { [TerebiStylusAction] = input.TerebiStylusBinding ?? InputSettingsFunctionsConstants.MouseLeft },
+                [new InputBindingDefinition(TerebiStylusAction, SegaInputCommandIds.ResourcePrefix + SegaInputCommandIds.Pen, InputSettingsFunctionsConstants.MouseLeft),
+                    .. SegaSpecializedInputCommands.Definitions(PeripheralCategory.SegaTerebiOekaki)!
+                        .Where(definition => definition.OppositeDirectionId is not null)],
+                new Dictionary<string, string>(input.MouseBindings ?? new Dictionary<string, string>())
+                    { [TerebiStylusAction] = input.TerebiStylusBinding ?? InputSettingsFunctionsConstants.MouseLeft },
                 EmulationInputSource.Mouse | EmulationInputSource.Keyboard | EmulationInputSource.Controller, true);
         var configured = input.Controllers ?? [];
+        var topology = SegaInputTopology.Applies(configuration) ? SegaInputTopology.Ports(configuration) : null;
         var ports = Enumerable.Range(0, CommonControllerFunctions.PortCount(configuration)).Select(index =>
         {
             var current = configured.FirstOrDefault(item => item.Port == index);
-            var type = ControllerCatalog.Normalize(model, current?.Peripheral ?? PeripheralCategory.Automatic);
+            var choices = topology is null ? ControllerCatalog.Types(model) : SegaInputTopology.Choices(configuration, topology[index]);
+            var selected = current?.Peripheral ?? topology?.ElementAtOrDefault(index).Peripheral ?? PeripheralCategory.Automatic;
+            var type = choices.Contains(selected) ? selected : choices.FirstOrDefault(item => item != PeripheralCategory.None, PeripheralCategory.None);
             var visualId = NormalizeVisualId(type, current?.VisualId);
             return new EmulationControllerPort(index + 1,
-                ControllerCatalog.Types(model).Select(Choice).ToArray(), type.ToString(),
+                choices.Select(Choice).ToArray(), type.ToString(),
                 current?.DeviceId,
                 new EmulationInputBindingSet(SessionControllerDefinitions(configuration, type, index), current?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
-                DeadZonePercent: current?.DeadZonePercent ?? 0, VisualId: visualId) { OutputBindings = current?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
+                DeadZonePercent: current?.DeadZonePercent ?? 0, VisualId: visualId)
+            {
+                DisplayName = configuration.Model == ModelConstants.Pico && topology is not null
+                    ? SegaInputCommandIds.PicoName
+                    : topology is not null && topology[index].Parent == SegaInputTopology.JCartParent
+                    ? StorageSettingsFunctionsConstants.JCartPortPrefix + (topology[index].Socket + 1)
+                    : topology is not null && topology[index].Parent >= 0
+                        ? $"{(char)('A' + topology[index].Parent)}-{topology[index].Socket + 1}" : null,
+                OutputBindings = current?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>()
+            };
         }).ToArray();
         return new EmulationInputSettings(keyboard, mouse, ports);
     }
@@ -59,7 +77,7 @@ internal static partial class InputSettingsFunctions
         var current = configuration.Input ?? new InputConfiguration();
         var keyboard = settings.Keyboard?.Values ?? new Dictionary<string, string>();
         var mouse = EmulationSdk.InputProcessing.CreateMouseMappings(settings.Mouse, MouseAction.None) ?? new Dictionary<string, MouseAction>();
-        var model = ModelCatalog.Get(configuration.Model);
+        var model = SegaInputTopology.ControllerModel(configuration);
         var controllers = settings.ControllerPorts.Select(port => new ControllerBinding(
             port.Number - 1,
             ControllerCatalog.Normalize(model, Enum.TryParse<PeripheralCategory>(port.SelectedControllerId, true, out var type) ? type : PeripheralCategory.None),
@@ -77,6 +95,10 @@ internal static partial class InputSettingsFunctions
                 TerebiStylusBinding = SupportsTerebiStylus(configuration)
                     ? settings.Mouse?.Values.GetValueOrDefault(TerebiStylusAction) ?? current.TerebiStylusBinding
                     : current.TerebiStylusBinding,
+                MouseBindings = SupportsTerebiStylus(configuration)
+                    ? settings.Mouse?.Values.Where(pair => pair.Key != TerebiStylusAction)
+                        .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) ?? current.MouseBindings
+                    : current.MouseBindings,
                 Controllers = controllers
             }
         };
@@ -92,13 +114,17 @@ internal static partial class InputSettingsFunctions
         if (port != 0 || configuration.EmulatorId != Emulators.SegaEmu.Constants.CoreConstants.Id)
             return definitions;
 
+        if (ModelConstants.GetMasterSystemConverter(configuration.Model, configuration.Options) is not null)
+            return [.. definitions, new InputBindingDefinition(InputSnapshotFunctionsConstants.ConsolePause,
+                string.Empty, string.Empty, SegaInputCommandIds.PauseName)];
+
         return configuration.Model switch
         {
             ModelConstants.MasterSystem => [.. definitions,
-                new InputBindingDefinition(InputSnapshotFunctionsConstants.ConsolePause, string.Empty, string.Empty, "PAUSE"),
-                new InputBindingDefinition(InputSnapshotFunctionsConstants.ConsoleReset, string.Empty, string.Empty, "RESET")],
+                new InputBindingDefinition(InputSnapshotFunctionsConstants.ConsolePause, string.Empty, string.Empty, SegaInputCommandIds.PauseName),
+                new InputBindingDefinition(InputSnapshotFunctionsConstants.ConsoleReset, string.Empty, string.Empty, SegaInputCommandIds.ResetName)],
             ModelConstants.MasterSystemII or ModelConstants.Sg1000 or ModelConstants.MarkIII => [.. definitions,
-                new InputBindingDefinition(InputSnapshotFunctionsConstants.ConsolePause, string.Empty, string.Empty, "PAUSE")],
+                new InputBindingDefinition(InputSnapshotFunctionsConstants.ConsolePause, string.Empty, string.Empty, SegaInputCommandIds.PauseName)],
             _ => definitions
         };
     }
@@ -111,6 +137,7 @@ internal static partial class InputSettingsFunctions
 
     private static IReadOnlyList<InputBindingDefinition> ControllerDefinitions(PeripheralCategory type)
     {
+        if (SegaSpecializedInputCommands.Definitions(type) is { } specialized) return specialized;
         var definitions = DigitalControllerDefinitions(type);
         if (type is PeripheralCategory.SegaSaturnMissionStick or PeripheralCategory.SegaSaturnArcadeRacer)
             definitions = DigitalControllerDefinitions(PeripheralCategory.SegaSaturnController)
@@ -122,7 +149,8 @@ internal static partial class InputSettingsFunctions
                     and not EmulationControllerCommandIds.Left and not EmulationControllerCommandIds.Right).ToArray();
         if (type is not PeripheralCategory.SegaSaturnThreeDControlPad and not PeripheralCategory.SegaDreamcastController and not PeripheralCategory.SegaPaddleControl
             and not PeripheralCategory.SegaSaturnMissionStick and not PeripheralCategory.SegaSaturnArcadeRacer and not PeripheralCategory.SegaXe1Ap and not PeripheralCategory.SegaSportsPad
-            and not PeripheralCategory.SegaDreamcastFishingController and not PeripheralCategory.SegaDreamcastMaracas)
+            and not PeripheralCategory.SegaDreamcastFishingController and not PeripheralCategory.SegaDreamcastMaracas and not PeripheralCategory.SegaDreamcastTwinStick
+            and not PeripheralCategory.SegaDreamcastLightGun)
             return definitions;
         var horizontal = new[]
         {
@@ -135,13 +163,19 @@ internal static partial class InputSettingsFunctions
             new InputBindingDefinition(EmulationControllerCommandIds.LeftStickUp, string.Empty, string.Empty, "Y−") { OppositeDirectionId = EmulationControllerCommandIds.LeftStickDown },
             new InputBindingDefinition(EmulationControllerCommandIds.LeftStickDown, string.Empty, string.Empty, "Y+") { OppositeDirectionId = EmulationControllerCommandIds.LeftStickUp }
         }).ToArray();
+        if (type == PeripheralCategory.SegaDreamcastFishingController)
+            axes = axes.Concat(new[]
+            {
+                new InputBindingDefinition(SegaInputCommandIds.FishingZNegative, string.Empty, string.Empty, SegaInputCommandIds.ZMinusLabel) { OppositeDirectionId = SegaInputCommandIds.FishingZPositive },
+                new InputBindingDefinition(SegaInputCommandIds.FishingZPositive, string.Empty, string.Empty, SegaInputCommandIds.ZPlusLabel) { OppositeDirectionId = SegaInputCommandIds.FishingZNegative }
+            }).ToArray();
         if (type is not PeripheralCategory.SegaSaturnMissionStick and not PeripheralCategory.SegaXe1Ap
-            and not PeripheralCategory.SegaDreamcastFishingController and not PeripheralCategory.SegaDreamcastMaracas) return axes;
+            and not PeripheralCategory.SegaDreamcastFishingController and not PeripheralCategory.SegaDreamcastMaracas and not PeripheralCategory.SegaDreamcastTwinStick) return axes;
         return axes.Concat(new[]
         {
             new InputBindingDefinition(EmulationControllerCommandIds.RightStickUp, string.Empty, string.Empty, "RY−") { OppositeDirectionId = EmulationControllerCommandIds.RightStickDown },
             new InputBindingDefinition(EmulationControllerCommandIds.RightStickDown, string.Empty, string.Empty, "RY+") { OppositeDirectionId = EmulationControllerCommandIds.RightStickUp }
-        }).Concat(type is PeripheralCategory.SegaXe1Ap or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas ? new[]
+        }).Concat(type is PeripheralCategory.SegaXe1Ap or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas or PeripheralCategory.SegaDreamcastTwinStick ? new[]
         {
             new InputBindingDefinition(EmulationControllerCommandIds.RightStickLeft, string.Empty, string.Empty, "RX−") { OppositeDirectionId = EmulationControllerCommandIds.RightStickRight },
             new InputBindingDefinition(EmulationControllerCommandIds.RightStickRight, string.Empty, string.Empty, "RX+") { OppositeDirectionId = EmulationControllerCommandIds.RightStickLeft }
@@ -227,6 +261,40 @@ internal static partial class InputSettingsFunctions
                 Definition(EmulationControllerCommandIds.R, string.Empty, string.Empty, "Z"),
                 Definition(EmulationControllerCommandIds.Start, string.Empty, string.Empty, "START")
             ],
+            PeripheralCategory.SegaDreamcastLightGun =>
+            [
+                Definition(InputSettingsFunctionsConstants.Up, InputSettingsFunctionsConstants.ResourceControllerActionUp, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Down, InputSettingsFunctionsConstants.ResourceControllerActionDown, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Left, InputSettingsFunctionsConstants.ResourceControllerActionLeft, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Right, InputSettingsFunctionsConstants.ResourceControllerActionRight, string.Empty),
+                Definition(InputSettingsFunctionsConstants.B, InputSettingsFunctionsConstants.ResourceControllerActionFire1, InputSettingsFunctionsConstants.MouseLeft),
+                Definition(InputSettingsFunctionsConstants.A, InputSettingsFunctionsConstants.ResourceControllerActionFire2, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Start, InputSettingsFunctionsConstants.ButtonStart, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Select, InputSettingsFunctionsConstants.ResourceControllerActionReload, InputSettingsFunctionsConstants.MouseRight)
+            ],
+            PeripheralCategory.SegaDreamcastTwinStick =>
+            [
+                Definition(InputSettingsFunctionsConstants.B, InputSettingsFunctionsConstants.ButtonA, string.Empty),
+                Definition(InputSettingsFunctionsConstants.A, InputSettingsFunctionsConstants.ButtonB, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Y, InputSettingsFunctionsConstants.ButtonX, string.Empty),
+                Definition(InputSettingsFunctionsConstants.X, InputSettingsFunctionsConstants.ButtonY, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Select, string.Empty, string.Empty, SegaInputCommandIds.ButtonD),
+                Definition(InputSettingsFunctionsConstants.Start, InputSettingsFunctionsConstants.ButtonStart, string.Empty)
+            ],
+            PeripheralCategory.SegaDreamcastArcadeStick =>
+            [
+                Definition(InputSettingsFunctionsConstants.Up, InputSettingsFunctionsConstants.ResourceControllerActionUp, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Down, InputSettingsFunctionsConstants.ResourceControllerActionDown, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Left, InputSettingsFunctionsConstants.ResourceControllerActionLeft, string.Empty),
+                Definition(InputSettingsFunctionsConstants.Right, InputSettingsFunctionsConstants.ResourceControllerActionRight, string.Empty),
+                Definition(InputSettingsFunctionsConstants.B, InputSettingsFunctionsConstants.ButtonA, string.Empty),
+                Definition(InputSettingsFunctionsConstants.A, InputSettingsFunctionsConstants.ButtonB, string.Empty),
+                Definition(InputSettingsFunctionsConstants.L, string.Empty, string.Empty, SegaInputCommandIds.ButtonC),
+                Definition(InputSettingsFunctionsConstants.Y, InputSettingsFunctionsConstants.ButtonX, string.Empty),
+                Definition(InputSettingsFunctionsConstants.X, InputSettingsFunctionsConstants.ButtonY, string.Empty),
+                Definition(InputSettingsFunctionsConstants.R, string.Empty, string.Empty, SegaInputCommandIds.ButtonZ),
+                Definition(InputSettingsFunctionsConstants.Start, InputSettingsFunctionsConstants.ButtonStart, string.Empty)
+            ],
             PeripheralCategory.SegaDreamcastController =>
             [
                 Definition(InputSettingsFunctionsConstants.Up, InputSettingsFunctionsConstants.ResourceControllerActionUp, string.Empty),
@@ -278,7 +346,7 @@ internal static partial class InputSettingsFunctions
     private static InputBindingDefinition Definition(string id, string resourceKey, string defaultBinding, string? invariant = null) => new(id, resourceKey, defaultBinding, EmulationSdk.InputProcessing.BindingDisplayValue(resourceKey, invariant));
 
     private static EmulationControllerChoice Choice(PeripheralCategory type) => new(
-        type.ToString(), ControllerResourceKey(type), BindingDefinitions: ControllerDefinitions(type),
+        type.ToString(), ControllerResourceKey(type), InvariantDisplayValue: SegaSpecializedInputCommands.OfficialName(type), BindingDefinitions: ControllerDefinitions(type),
         CompatibleVisualIds: CompatibleVisualIds(type), DefaultVisualId: DefaultVisualId(type),
         VisualCommandIds: VisualCommandIds(type))
     {
@@ -297,7 +365,7 @@ internal static partial class InputSettingsFunctions
                 or PeripheralCategory.SegaSaturnVirtuaGun or PeripheralCategory.SegaSaturnShuttleMouse
                 or PeripheralCategory.SegaDreamcastLightGun => EmulationControllerCategory.PointingDevice,
             PeripheralCategory.SegaSc3000Keyboard or PeripheralCategory.SegaActivator
-                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas => EmulationControllerCategory.OtherSimulation,
+                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas or PeripheralCategory.SegaDreamcastTwinStick => EmulationControllerCategory.OtherSimulation,
             _ => EmulationControllerCategory.Gamepad
         }
     };

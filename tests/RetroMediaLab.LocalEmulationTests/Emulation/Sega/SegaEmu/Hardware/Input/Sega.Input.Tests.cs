@@ -4,6 +4,44 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu.Hardware.Input;
 public sealed class SegaInputTests
 {
     [Fact]
+    public void TeamPlayerReportsMissingSocketsAndOmitsTheirPayload()
+    {
+        var adapter = new TeamPlayer();
+        byte[] devices = [0, 0xff, 1, 0xff];
+        adapter.Initialize(0, devices);
+        Assert.Equal(new byte[] { 0, 4, 0x20, 0x24, 0x28 }, adapter.Table.Take(5));
+        Assert.All(adapter.Table.Skip(5), entry => Assert.Equal(0xff, entry));
+        adapter.State = 0;
+        adapter.Counter = 5;
+        Assert.Equal(0x0f, adapter.Read(0, devices, [0, 0, 0x123, 0]));
+        adapter.Counter = 10;
+        Assert.Equal(0x0c, adapter.Read(0, devices, [0, 0, 0x123, 0]));
+        adapter.Counter = 13;
+        Assert.Equal(0x0f, adapter.Read(0, devices, [0, 0, 0x123, 0]));
+    }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NegativeHorizontalOffsetsWrapButOffscreenAimDoesNotLatch(bool wide)
+    {
+        var bus = new InputBus();
+        bus.Registers[11] = 8; bus.Registers[12] = wide ? (byte)1 : (byte)0;
+        var input = new SegaInput(bus);
+        input.PortSystems[1] = 3;
+        input.Initialize(0x80, new()); input.InitializeIo(); input.ResetIo(); input.Reset();
+        input.Write68K(5, 0x80);
+        input.GunOffsetX = -1000;
+        input.AnalogInputs[8] = 0; input.AnalogInputs[9] = 0;
+        input.lightgun_refresh(4);
+        Assert.NotEqual(0u, bus.HvcLatch);
+        Assert.Equal(1, bus.IrqCount);
+        bus.HvcLatch = 0; bus.IrqCount = 0;
+        input.AnalogInputs[8] = -1;
+        input.lightgun_refresh(4);
+        Assert.Equal(0u, bus.HvcLatch);
+        Assert.Equal(0, bus.IrqCount);
+    }
+    [Fact]
     public void NewContextRejectsOldFormatsWithoutMutation()
     {
         var input = Create(1, 0);
@@ -143,6 +181,8 @@ public sealed class SegaInputTests
     private sealed class InputBus : ISegaInputBus
     {
         internal uint Cycles;
+        internal int IrqCount;
+        internal readonly byte[] Registers = new byte[32];
         public uint MainCycles => Cycles;
         public uint Z80Cycles => Cycles;
         public byte Region => 0x80;
@@ -152,10 +192,10 @@ public sealed class SegaInputTests
         public uint HvcLatch { get; set; }
         public byte VersionPins => 0;
         public bool BootRomMapped => false;
-        public ReadOnlyMemory<byte> VdpRegisters { get; } = new byte[32];
+        public ReadOnlyMemory<byte> VdpRegisters => Registers;
         public ReadOnlyMemory<byte> HorizontalCounterTable { get; } = new byte[3420];
         public void SetPsgPanning(uint cycles, uint panning) { }
         public void SwitchSmsCartridge(byte mode) { }
-        public void UpdateMainIrq(uint level) { }
+        public void UpdateMainIrq(uint level) { IrqCount++; }
     }
 }

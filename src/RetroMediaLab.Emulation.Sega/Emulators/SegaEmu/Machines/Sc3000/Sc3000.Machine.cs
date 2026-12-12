@@ -6,7 +6,7 @@ using Key = RetroMediaLab.Emulation.Enums.EmulationKey;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Sc3000;
 
-internal class Sc3000Machine(MachineResources resources) : SegaBoard(SystemHardware.Sg1000,resources)
+internal partial class Sc3000Machine(MachineResources resources) : SegaBoard(SystemHardware.Sg1000,resources)
 {
     // SC-3000 Programmer's Manual, table XX20. Bits correspond to PA0–PA7 and PB0–PB3.
     private static readonly Key[][] s_keyboardRows =
@@ -45,6 +45,12 @@ internal class Sc3000Machine(MachineResources resources) : SegaBoard(SystemHardw
     {
         base.ResetMachineDevices();
         _ppi.Reset();
+        if (_basicCartridge is not null)
+            MapFlatZ80Memory(_basicCartridge, romWindow: 0x8000, ramStart: 0x8000);
+    }
+
+    protected override void RestoreMachineContextMapping()
+    {
         if (_basicCartridge is not null)
             MapFlatZ80Memory(_basicCartridge, romWindow: 0x8000, ramStart: 0x8000);
     }

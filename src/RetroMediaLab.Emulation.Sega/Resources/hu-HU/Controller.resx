@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast Árkádpálca</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast ikerbot</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast marakaktusz</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>6. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>2. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>3. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>8. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>5. zóna, alsó érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Kiegészítő gomb</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Tollérintés</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Ravasz</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>4. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>8. zóna, alsó érzékelő</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Következő oldal</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>7. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>1. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>5. zóna, felső érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Piros gomb</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>2. zóna, alsó érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>7. zóna, alsó érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>6. zóna, alsó érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>1. zóna, alsó érzékelő</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Előző oldal</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>3. zóna, alsó érzékelő</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>4. zóna, alsó érzékelő</value></data>
 </root>

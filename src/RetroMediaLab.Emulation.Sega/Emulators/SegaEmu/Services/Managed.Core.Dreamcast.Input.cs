@@ -179,9 +179,24 @@ internal sealed partial class ManagedCore
             uint buttons = state.Buttons;
             uint pressed = (buttons & 0xf8) | ((buttons & 1) << 2) | ((buttons & 2) << 9)
                 | ((buttons & 0x100) >> 7) | (buttons & 0x200);
+            MapleDeviceType device = DreamcastPortDevice(port);
+            if (device == MapleDeviceType.TwinStick)
+                pressed |= DreamcastTwinStickControls(state);
+            else if (device == MapleDeviceType.AsciiStick)
+                pressed |= ((buttons & DreamcastArcadeStickConstants.SourceC) != 0 ? DreamcastArcadeStickConstants.ButtonC : 0)
+                    | ((buttons & DreamcastArcadeStickConstants.SourceZ) != 0 ? DreamcastArcadeStickConstants.ButtonZ : 0);
+            else if (device == MapleDeviceType.MaracasController)
+                pressed = DreamcastMaracasButtons(buttons);
+            else if (device == MapleDeviceType.LightGun)
+            {
+                if ((buttons & DreamcastLightGunConstants.SourceReload) != 0) pressed |= DreamcastLightGunConstants.Reload;
+                SetDreamcastLightGunPosition(port, state, input.Pointer);
+            }
             MapleMachine.SetControllerInput(port, ~pressed, state.LeftX, state.LeftY,
                 (ushort)(Math.Max(0, (int)state.LeftTrigger) * 2),
                 (ushort)(Math.Max(0, (int)state.RightTrigger) * 2), state.RightX, state.RightY);
+            if (device == MapleDeviceType.FishingController)
+                SetDreamcastFishingAcceleration(port, state);
         }
     }
 

@@ -14,5 +14,6 @@ public sealed record InputConfiguration(
     IReadOnlyDictionary<string, string>? KeyboardBindings = null,
     string? ReleaseMouseBinding = null,
     bool ParallelJoystickAdapterEnabled = false,
-    string? TerebiStylusBinding = null);
+    string? TerebiStylusBinding = null,
+    IReadOnlyDictionary<string, string>? MouseBindings = null);
 

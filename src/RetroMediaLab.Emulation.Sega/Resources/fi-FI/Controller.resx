@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast pelihallitikku</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast kaksoskeppi</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast marakassi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>Alue 6, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>Alue 2, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>Alue 3, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>Alue 8, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>Alue 5, alempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>Lisäpainike</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>Kynän kosketus</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>Liipaisin</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>Alue 4, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>Alue 8, alempi anturi</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>Seuraava sivu</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>Alue 7, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>Alue 1, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>Alue 5, ylempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>Punainen painike</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>Alue 2, alempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>Alue 7, alempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>Alue 6, alempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>Alue 1, alempi anturi</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>Edellinen sivu</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>Alue 3, alempi anturi</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>Alue 4, alempi anturi</value></data>
 </root>

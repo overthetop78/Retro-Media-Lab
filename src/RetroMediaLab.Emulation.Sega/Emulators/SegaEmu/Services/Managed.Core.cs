@@ -66,7 +66,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     public bool SupportsSaveStates => _dreamcast is not null
         ? DreamcastStateFiles.CanSave()
         : _system is not null
-            && _system is not Sc3000Machine { HasBasicCartridge: true } && _sc3000Tape is null;
+            && _sc3000Tape is null;
     internal EmulationTapeState TapeState => (_system as Sc3000Machine)?.Cassette.State ?? EmulationTapeState.Empty;
     internal IReadOnlySet<EmulationTapeCommand> TapeCommands =>
         (_system as Sc3000Machine)?.Cassette.Commands ?? Sc3000Cassette.EmptyCommands;
@@ -228,12 +228,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
         var cartridge = new SaturnCartridge<Sh2Core>(static bytes => SaturnMemory.FormatBackupRam(bytes));
         const SaturnCartridge<Sh2Core>.CartridgeType cartridgeType = SaturnCartridge<Sh2Core>.CartridgeType.None;
         cartridge.Initialize(cartridgeType, null);
-        _saturnPeripheral.ResetPorts();
-        for (int port = 0; port < _saturnDevices.Length; port++)
-        {
-            PeripheralCategory controller = _configuration!.Controllers?.ElementAtOrDefault(port) ?? PeripheralCategory.Automatic;
-            SetSaturnController(port, controller);
-        }
+        InitializeSaturnControllers();
 
         SmpcState.Region region = GetOption("region_detect") switch
         {
@@ -325,6 +320,13 @@ internal sealed partial class ManagedCore : IEmulatorCore
     {
         try { _saturn?.Dispose(); }
         finally { _saturn = null; Array.Clear(_saturnDevices); }
+    }
+
+    private void InitializeSaturnControllers()
+    {
+        _saturnPeripheral.ResetPorts();
+        for (int port = 0; port < _saturnDevices.Length; port++)
+            SetSaturnController(port, SegaInputTopology.Requested(_configuration!, port));
     }
 
     private void SetSaturnController(int port, PeripheralCategory controller)

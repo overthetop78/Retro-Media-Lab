@@ -151,6 +151,9 @@ internal static partial class InputSettingsFunctions
 
     private static string ControllerResourceKey(PeripheralCategory type) => type switch
     {
+        PeripheralCategory.SegaJustifier or PeripheralCategory.SegaGraphicBoard or PeripheralCategory.SegaSmashController
+            or PeripheralCategory.SegaTeamPlayer or PeripheralCategory.SegaMasterTap or PeripheralCategory.SegaWayPlay
+            or PeripheralCategory.SegaPico or PeripheralCategory.SegaTerebiOekaki => string.Empty,
         PeripheralCategory.Joypad => InputSettingsFunctionsConstants.ResourceControllerJoypad,
         PeripheralCategory.Automatic => InputSettingsFunctionsConstants.ResourceControllerAutomatic,
         PeripheralCategory.None => InputSettingsFunctionsConstants.ResourceControllerNone,

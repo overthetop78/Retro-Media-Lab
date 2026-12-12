@@ -21,4 +21,26 @@
   <data name="Emulation.Sega.Controller.SegaDreamcastArcadeStick"><value>Dreamcast号街机棒</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastTwinStick"><value>Dreamcast双杆</value></data>
   <data name="Emulation.Sega.Controller.SegaDreamcastMaracas"><value>Dreamcast 马拉卡斯</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Upper"><value>區域 6，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Upper"><value>區域 2，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Upper"><value>區域 3，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Upper"><value>區域 8，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Lower"><value>區域 5，下方感測器</value></data>
+  <data name="Emulation.Sega.Input.Auxiliary"><value>輔助按鈕</value></data>
+  <data name="Emulation.Sega.Input.Pen"><value>觸控筆接觸</value></data>
+  <data name="Emulation.Sega.Input.Trigger"><value>扳機</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Upper"><value>區域 4，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone8.Lower"><value>區域 8，下方感測器</value></data>
+  <data name="Emulation.Sega.Input.NextPage"><value>下一頁</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Upper"><value>區域 7，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Upper"><value>區域 1，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone5.Upper"><value>區域 5，上方感測器</value></data>
+  <data name="Emulation.Sega.Input.Red"><value>紅色按鈕</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone2.Lower"><value>區域 2，下方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone7.Lower"><value>區域 7，下方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone6.Lower"><value>區域 6，下方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone1.Lower"><value>區域 1，下方感測器</value></data>
+  <data name="Emulation.Sega.Input.PreviousPage"><value>上一頁</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone3.Lower"><value>區域 3，下方感測器</value></data>
+  <data name="Emulation.Sega.Input.Activator.Zone4.Lower"><value>區域 4，下方感測器</value></data>
 </root>

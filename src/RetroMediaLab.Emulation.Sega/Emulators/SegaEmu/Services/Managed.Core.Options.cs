@@ -37,9 +37,16 @@ internal sealed partial class ManagedCore
         FillSettings(settings);
         for (int port = 0; port < 2; port++)
         {
-            PeripheralCategory peripheral = _configuration!.Controllers?.ElementAtOrDefault(port) ?? PeripheralCategory.Automatic;
+            PeripheralCategory peripheral = SegaInputTopology.Requested(_configuration!, port);
             (settings.PortSystems[port], settings.PadTypes[port]) = ControllerType(peripheral);
         }
+        if (SegaInputTopology.Root(_configuration!, 0) == PeripheralCategory.SegaWayPlay)
+            settings.PortSystems[1] = settings.PortSystems[0];
+        var players = SegaInputTopology.Players(_configuration!, includeDisconnected: true);
+        settings.PadTypes.AsSpan().Fill((byte)Hardware.Input.SegaInputDeviceType.None);
+        for (int player = 0; player < Math.Min(players.Length, settings.PadTypes.Length); player++)
+            settings.PadTypes[player] = ControllerType(players[player].Parent < 0
+                ? SegaInputTopology.Requested(_configuration!, players[player].Index) : players[player].Peripheral).PadType;
         return settings;
     }
     private void FillSettings(SystemConfiguration settings)
