@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Fenntartott</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Nincs hozzárendelve</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Kattintson a Hozzárendelés gombra, majd nyomjon meg egy billentyűt, egér- vagy vezérlőgombot.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Hozzáadás</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Alapértelmezés visszaállítása</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Érvénytelen hozzárendelés</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>A rendszer egérének vízszintes tengelye</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>A rendszer egérének függőleges tengelye</value></data>
 </root>

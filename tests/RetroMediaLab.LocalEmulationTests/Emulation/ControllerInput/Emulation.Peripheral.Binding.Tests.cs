@@ -31,7 +31,7 @@ public sealed class EmulationPeripheralBindingTests
     }
 
     [Fact]
-    public void ChordsCompileOnceAndAxisDirectionsReuseTheCompiledObjects()
+    public void ChordsCompileOnceAndAxisDirectionsKeepTheirExpressions()
     {
         var port = Prepare(" Ctrl + Keyboard:A + Mouse:wHeElUp + Controller:pad:ButtonA ");
         var binding = port.CompiledInputs["Minus"];
@@ -41,8 +41,8 @@ public sealed class EmulationPeripheralBindingTests
         Assert.Equal("WheelUp", binding.Sources[2].ControlId);
         Assert.Equal("pad", binding.Sources[3].DeviceId);
         Assert.Equal("ButtonA", binding.Sources[3].ControlId);
-        Assert.Same(binding, port.Axes[0].NegativeInput);
-        Assert.Same(port.CompiledInputs["Plus"], port.Axes[0].PositiveInput);
+        Assert.Equal(port.InputBindings["Minus"], port.Axes[0].NegativeBinding);
+        Assert.Equal(port.InputBindings["Plus"], port.Axes[0].PositiveBinding);
         Assert.Throws<NotSupportedException>(() => ((IList<EmulationPeripheralInputSource>)binding.Sources).Clear());
         Assert.Throws<NotSupportedException>(() => ((IDictionary<string, EmulationPeripheralPreparedBinding>)port.CompiledInputs).Clear());
     }

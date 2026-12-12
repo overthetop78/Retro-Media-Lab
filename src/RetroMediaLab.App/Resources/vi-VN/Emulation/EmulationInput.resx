@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Dành riêng</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Chưa gán</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Bấm Gán rồi sử dụng phím, nút chuột hoặc nút tay cầm.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Thêm</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Khôi phục mặc định</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Gán không hợp lệ</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Trục ngang của chuột hệ thống</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Trục dọc của chuột hệ thống</value></data>
 </root>

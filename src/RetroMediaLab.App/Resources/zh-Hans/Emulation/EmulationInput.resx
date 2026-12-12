@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>已保留</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>未映射</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>单击“分配”，然后按键盘键、鼠标按钮或控制器按钮。</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>添加</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>恢复默认</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>无效的绑定</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>系统鼠标水平轴</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>系统鼠标垂直轴</value></data>
 </root>

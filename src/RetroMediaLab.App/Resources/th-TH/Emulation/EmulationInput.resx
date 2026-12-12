@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>สงวนไว้</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>ยังไม่กำหนด</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>กด กำหนด แล้วใช้ปุ่มคีย์บอร์ด ปุ่มเมาส์ หรือปุ่มคอนโทรลเลอร์</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>เพิ่ม</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>คืนค่าเริ่มต้น</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>การกำหนดไม่ถูกต้อง</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>แกนแนวนอนของเมาส์ระบบ</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>แกนแนวตั้งของเมาส์ระบบ</value></data>
 </root>

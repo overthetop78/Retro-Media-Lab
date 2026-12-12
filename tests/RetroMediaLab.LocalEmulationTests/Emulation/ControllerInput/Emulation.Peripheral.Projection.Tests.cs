@@ -30,7 +30,7 @@ public sealed class EmulationPeripheralProjectionTests
     public void ProjectionExposesCommandsAndAnalogPriorityByIdAndIndex(bool negative, bool positive, float expected)
     {
         var processing = EmulationSdk.PeripheralProcessing;
-        var frame = processing.CreateFrameState(Prepare(EmulationInputAxisMode.Analog, "Controller:pad:LeftStickX"));
+        var frame = processing.CreateFrameState(Prepare(EmulationInputAxisMode.Analog, "Controller:pad:Axis0"));
         var keys = new HashSet<EmulationKey>();
         if (negative) keys.Add(EmulationKey.A);
         if (positive) keys.Add(EmulationKey.B);
@@ -39,7 +39,7 @@ public sealed class EmulationPeripheralProjectionTests
             Keys = keys,
             Controllers = [EmulationControllerState.Empty with
             {
-                DeviceId = "pad", Controls = new(new Dictionary<string, float> { ["LeftStickRight"] = .25f })
+                DeviceId = "pad", Controls = new(new Dictionary<string, float> { ["Axis0"] = .625f })
             }]
         });
         var port = frame.GetPort("Port1")!;
@@ -81,7 +81,7 @@ public sealed class EmulationPeripheralProjectionTests
     }
 
     [Fact]
-    public void AbsolutePositionsAreIsolatedByFrameAndPersistUntilReset()
+    public void AbsolutePointerDeltasAreIsolatedByFrameAndPersistUntilConsumed()
     {
         var processing = EmulationSdk.PeripheralProcessing;
         var prepared = Prepare(EmulationInputAxisMode.Absolute, "Mouse:X");
@@ -90,12 +90,12 @@ public sealed class EmulationPeripheralProjectionTests
         Assert.NotSame(first.Ports[0], first.Ports[1]);
         Assert.NotSame(first.Ports[0], second.Ports[0]);
         processing.Project(first, EmulationInputSnapshot.Empty with { Pointer = new(1, 0, 0, false, false, false) });
-        Assert.Equal(128f / short.MaxValue, first.Ports[0].GetAxis("X"));
-        Assert.Equal(0f, second.Ports[0].GetAxis("X"));
+        Assert.Equal(1, first.Ports[0].GetMovement("X"));
+        Assert.Equal(0, second.Ports[0].GetMovement("X"));
         processing.Project(first, EmulationInputSnapshot.Empty);
-        Assert.Equal(128f / short.MaxValue, first.Ports[0].GetAxis("X"));
+        Assert.Equal(1, first.Ports[0].ConsumeMovement("X"));
         processing.Project(first, EmulationInputSnapshot.Empty with { Pointer = new(int.MaxValue, 0, 0, false, false, false) });
-        Assert.Equal(1f, first.Ports[0].GetAxis("X"));
+        Assert.Equal(int.MaxValue, first.Ports[0].GetMovement("X"));
         processing.ResetFrameState(first);
         Assert.Equal(0f, first.Ports[0].GetAxis("X"));
         Assert.Equal(0f, first.Ports[0].GetInput("Plus"));
@@ -112,8 +112,8 @@ public sealed class EmulationPeripheralProjectionTests
         processing.ResetFrameState(frame);
         processing.Project(frame, input);
         Assert.Equal(0, frame.Ports[0].GetMovement("X"));
-        frame = processing.CreateFrameState(Prepare(EmulationInputAxisMode.Analog, "Controller:pad:LeftStickX"));
-        processing.Project(frame, input with { Controllers = [EmulationControllerState.Empty with { DeviceId = "pad", LeftX = short.MaxValue }] });
+        frame = processing.CreateFrameState(Prepare(EmulationInputAxisMode.Analog, "Controller:pad:Axis0"));
+        processing.Project(frame, input with { Controllers = [EmulationControllerState.Empty with { DeviceId = "pad", Controls = new(new Dictionary<string, float> { ["Axis0"] = 1f }) }] });
         Assert.Equal(1f, frame.Ports[0].GetAxis("X"));
         processing.Project(frame, EmulationInputSnapshot.Empty);
         Assert.Equal(0f, frame.Ports[0].GetAxis("X"));

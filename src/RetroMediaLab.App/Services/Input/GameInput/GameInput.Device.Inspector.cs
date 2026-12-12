@@ -89,10 +89,33 @@ internal static class GameInputDeviceInspector
         var info = Marshal.PtrToStructure<GameInputControllerInfo>(pointer);
         if (info.AxisCount > 1024 || info.ButtonCount > 1024 || info.SwitchCount > 1024) return [];
         var controls = new List<GameInputControlDescriptor>(checked((int)(info.AxisCount + info.ButtonCount + info.SwitchCount)));
-        foreach (var item in ReadLabels(info.AxisLabels, info.AxisCount).Select((label, index) => (label, index)))
-            controls.Add(new GameInputControlDescriptor(GameInputControlType.Axis, item.index, item.label));
-        foreach (var item in ReadLabels(info.ButtonLabels, info.ButtonCount).Select((label, index) => (label, index)))
-            controls.Add(new GameInputControlDescriptor(GameInputControlType.Button, item.index, item.label));
+        var axisLabels = ReadLabels(
+            info.AxisLabels,
+            info.AxisCount);
+
+        for (int index = 0; index < info.AxisCount; index++)
+        {
+            controls.Add(new GameInputControlDescriptor(
+                GameInputControlType.Axis,
+                index,
+                index < axisLabels.Count
+                    ? axisLabels[index]
+                    : GameInputLabel.None));
+        }
+
+        var buttonLabels = ReadLabels(
+            info.ButtonLabels,
+            info.ButtonCount);
+
+        for (int index = 0; index < info.ButtonCount; index++)
+        {
+            controls.Add(new GameInputControlDescriptor(
+                GameInputControlType.Button,
+                index,
+                index < buttonLabels.Count
+                    ? buttonLabels[index]
+                    : GameInputLabel.None));
+        }
 
         if (info.SwitchInfo == IntPtr.Zero || info.SwitchCount > 1024) return controls;
         var stride = Marshal.SizeOf<GameInputControllerSwitchInfo>();

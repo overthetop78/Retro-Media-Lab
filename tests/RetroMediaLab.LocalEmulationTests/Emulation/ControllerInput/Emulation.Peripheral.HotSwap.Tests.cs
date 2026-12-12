@@ -106,7 +106,7 @@ public sealed class EmulationPeripheralHotSwapTests
     }
 
     [Fact]
-    public void PointerSettingsChangesClearPositionAndFractionalState()
+    public void PointerSettingsChangesClearFractionalState()
     {
         var processing = EmulationSdk.PeripheralProcessing;
         var settings = Settings();
@@ -117,14 +117,15 @@ public sealed class EmulationPeripheralHotSwapTests
         };
         settings = settings with { Peripherals = [mouse] };
         var frame = processing.CreateFrameState(processing.Prepare(settings));
-        processing.Project(frame, Input(1));
-        Assert.NotEqual(0f, frame.Ports[0].GetAxis("X"));
+        processing.Project(frame, Input(99));
+        Assert.Equal(0, frame.Ports[0].GetMovement("X"));
         settings = settings with { Configuration = processing.SetPointerSettings(settings.Configuration, "Port1", mouse, new() { SensitivityPercent = 2 }) };
         var updated = processing.UpdateFrameState(frame, processing.Prepare(settings));
         Assert.Equal(0f, frame.Ports[0].GetAxis("X"));
         Assert.Equal(0f, updated.Ports[0].GetAxis("X"));
         Assert.Same(frame.Ports[1], updated.Ports[1]);
         processing.Project(updated, Input(1));
-        Assert.Equal(2f / short.MaxValue, updated.Ports[0].GetAxis("X"));
+        Assert.Equal(0, updated.Ports[0].GetMovement("X"));
+        Assert.Equal(1, updated.Ports[1].ConsumeMovement("X"));
     }
 }

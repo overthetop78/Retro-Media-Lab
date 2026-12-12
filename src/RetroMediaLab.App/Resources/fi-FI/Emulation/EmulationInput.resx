@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Varattu</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Ei määritetty</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Paina Määritä ja käytä sitten näppäintä, hiiren painiketta tai ohjaimen painiketta.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Lisää</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Palauta oletus</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Virheellinen määritys</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Järjestelmähiiren vaaka-akseli</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Järjestelmähiiren pystyakseli</value></data>
 </root>

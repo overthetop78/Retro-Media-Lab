@@ -2,8 +2,8 @@ namespace RetroMediaLab.Emulation.Functions;
 
 internal static class EmulationPeripheralAxisFunctions
 {
-    internal static EmulationPeripheralAxisSource? ResolveAxisSource(
-        string? source)
+    internal static EmulationPeripheralAxisSource?
+        ResolveAxisSource(string? source)
     {
         if (string.IsNullOrWhiteSpace(source))
             return null;
@@ -22,75 +22,60 @@ internal static class EmulationPeripheralAxisFunctions
         if (string.IsNullOrWhiteSpace(deviceId))
             return null;
 
-        var controlSeparator = source.LastIndexOf(EmulationInputMappingConstants.SourceSeparator);
+        var separator = source.LastIndexOf(
+            EmulationInputMappingConstants.SourceSeparator);
 
-        if (controlSeparator < 0
-            || controlSeparator == source.Length - 1)
+        if (separator < 0
+            || separator == source.Length - 1)
         {
             return null;
         }
 
-        var controlName = source[(controlSeparator + 1)..];
-        var prefix = source[..(controlSeparator + 1)];
+        var control = source[(separator + 1)..];
 
-        return controlName switch
-        {
-            EmulationPeripheralConstants.LeftStickX => new(
-                deviceId,
-                prefix + EmulationControllerCommandIds.LeftStickLeft,
-                prefix + EmulationControllerCommandIds.LeftStickRight),
-
-            EmulationPeripheralConstants.LeftStickY => new(
-                deviceId,
-                prefix + EmulationControllerCommandIds.LeftStickUp,
-                prefix + EmulationControllerCommandIds.LeftStickDown),
-
-            EmulationPeripheralConstants.RightStickX => new(
-                deviceId,
-                prefix + EmulationControllerCommandIds.RightStickLeft,
-                prefix + EmulationControllerCommandIds.RightStickRight),
-
-            EmulationPeripheralConstants.RightStickY => new(
-                deviceId,
-                prefix + EmulationControllerCommandIds.RightStickUp,
-                prefix + EmulationControllerCommandIds.RightStickDown),
-
-            EmulationInputMappingConstants.LeftTrigger or EmulationInputMappingConstants.RightTrigger => new(
-                deviceId,
-                string.Empty,
-                source),
-
-            _ => ResolveGenericAxis(
-                deviceId,
-                prefix,
-                controlName)
-        };
-    }
-
-    private static EmulationPeripheralAxisSource? ResolveGenericAxis(
-        string deviceId,
-        string prefix,
-        string controlName)
-    {
-        if (!controlName.StartsWith(
+        if (!control.StartsWith(
             EmulationInputMappingConstants.AxisPrefix,
             StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        var number = controlName.AsSpan(
-            EmulationInputMappingConstants.AxisPrefix.Length);
-
-        if (!int.TryParse(number, out var index) || index < 0)
+        if (!int.TryParse(
+            control.AsSpan(
+                EmulationInputMappingConstants.AxisPrefix.Length),
+            out var axisIndex)
+            || axisIndex < 0)
+        {
             return null;
+        }
+
+        var prefix = source[..(separator + 1)];
+
+        var axisName =
+            EmulationInputMappingConstants.AxisPrefix
+            + axisIndex;
+
+        var negative =
+            prefix + axisName
+            + EmulationInputMappingConstants.NegativeSuffix;
+
+        var positive =
+            prefix + axisName
+            + EmulationInputMappingConstants.PositiveSuffix;
 
         return new EmulationPeripheralAxisSource(
             deviceId,
-            prefix + controlName
-                + EmulationInputMappingConstants.NegativeSuffix,
-            prefix + controlName
-                + EmulationInputMappingConstants.PositiveSuffix);
+            negative,
+            positive)
+        {
+            NegativeInput =
+                EmulationPeripheralBindingFunctions.Compile(
+                    negative),
+
+            PositiveInput =
+                EmulationPeripheralBindingFunctions.Compile(
+                    positive)
+        };
     }
 
     internal static float ReadAxis(
@@ -100,32 +85,20 @@ internal static class EmulationPeripheralAxisFunctions
         if (source is not { } axis)
             return 0f;
 
-        var controller =
-            EmulationInputMappingFunctions.ResolveController(
-                axis.DeviceId,
-                snapshot.Controllers,
-                -1);
+        var negative =
+            EmulationPeripheralEvaluationFunctions.EvaluateBinding(
+                axis.NegativeInput,
+                snapshot);
 
-        if (ReferenceEquals(
-            controller,
-            EmulationControllerState.Empty))
-        {
-            return 0f;
-        }
+        var positive =
+            EmulationPeripheralEvaluationFunctions.EvaluateBinding(
+                axis.PositiveInput,
+                snapshot);
 
-        var negative = axis.NegativeSource.Length == 0
-            ? 0f
-            : EmulationInputMappingFunctions.ControllerSourcePressure(
-                axis.NegativeSource,
-                controller);
-
-        var positive = axis.PositiveSource.Length == 0
-            ? 0f
-            : EmulationInputMappingFunctions.ControllerSourcePressure(
-                axis.PositiveSource,
-                controller);
-
-        return Math.Clamp(positive - negative, -1f, 1f);
+        return Math.Clamp(
+            positive - negative,
+            -1f,
+            1f);
     }
 
     internal static float ResolveAnalogValue(
@@ -157,4 +130,3 @@ internal static class EmulationPeripheralAxisFunctions
         return inverted ? -value : value;
     }
 }
-

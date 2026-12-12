@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>예약됨</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>할당 안 됨</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>할당을 누른 다음 키보드 키, 마우스 버튼 또는 컨트롤러 버튼을 누르세요.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>추가</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>기본값 복원</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>잘못된 할당</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>시스템 마우스 가로축</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>시스템 마우스 세로축</value></data>
 </root>

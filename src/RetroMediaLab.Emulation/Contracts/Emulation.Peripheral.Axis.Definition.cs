@@ -1,5 +1,3 @@
-using RetroMediaLab.Emulation.Enums;
-
 namespace RetroMediaLab.Emulation.Contracts;
 
 public sealed record EmulationPeripheralAxisDefinition(
@@ -16,4 +14,5 @@ public sealed record EmulationPeripheralAxisDefinition(
     public string? DefaultAxisBinding { get; init; }
 
     public bool SupportsInversion { get; init; } = true;
+
 }

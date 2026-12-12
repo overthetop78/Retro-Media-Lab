@@ -54,7 +54,7 @@ internal static class EmulationPeripheralComparisonFunctions
             var right = second.Axes[index];
 
             if (left.Definition != right.Definition
-                || left.ControllerSource != right.ControllerSource
+                || !AxisSourcesEqual(left.ControllerSource, right.ControllerSource)
                 || left.Inverted != right.Inverted
                 || !string.Equals(
                     left.SystemPointerSource,
@@ -96,5 +96,27 @@ internal static class EmulationPeripheralComparisonFunctions
 
         return true;
     }
-}
+    private static bool AxisSourcesEqual(
+        EmulationPeripheralAxisSource? first,
+        EmulationPeripheralAxisSource? second)
+    {
+        if (first is not { } left)
+            return second is null;
 
+        if (second is not { } right)
+            return false;
+
+        return string.Equals(
+                left.DeviceId,
+                right.DeviceId,
+                StringComparison.OrdinalIgnoreCase)
+            && string.Equals(
+                left.NegativeSource,
+                right.NegativeSource,
+                StringComparison.OrdinalIgnoreCase)
+            && string.Equals(
+                left.PositiveSource,
+                right.PositiveSource,
+                StringComparison.OrdinalIgnoreCase);
+    }
+}

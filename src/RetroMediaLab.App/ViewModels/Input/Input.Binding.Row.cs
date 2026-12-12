@@ -19,6 +19,25 @@ public sealed class InputBindingRow(string id, string label, string binding, str
 {
     private string _binding = binding;
     private InputBindingState _state;
+    private InputBindingState? _configurationState;
+    private bool _isExplicitlyVisible;
+
+    public bool IsCustomized => !string.Equals(Binding, DefaultBinding, StringComparison.Ordinal);
+
+    public bool IsExplicitlyVisible
+    {
+        get => _isExplicitlyVisible;
+        set
+        {
+            if (_isExplicitlyVisible == value) return;
+            _isExplicitlyVisible = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsVisible));
+        }
+    }
+
+    public bool IsVisible => IsExplicitlyVisible || IsCustomized || string.IsNullOrWhiteSpace(Binding)
+        || State != InputBindingState.Valid;
 
     public string Id { get; } = id;
     public string Label { get; } = label;
@@ -29,11 +48,14 @@ public sealed class InputBindingRow(string id, string label, string binding, str
         get => _binding;
         set
         {
+            if (string.Equals(_binding, value, StringComparison.Ordinal)) return;
             _binding = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(BindingParts));
             OnPropertyChanged(nameof(ControllerDeviceName));
             OnPropertyChanged(nameof(ControllerDeviceNameVisibility));
+            OnPropertyChanged(nameof(IsCustomized));
+            OnPropertyChanged(nameof(IsVisible));
         }
     }
     public string ControllerDeviceName
@@ -63,6 +85,7 @@ public sealed class InputBindingRow(string id, string label, string binding, str
         InputBindingState.Valid => "Emulation.Input.Binding.LabelValid",
         InputBindingState.Conflict => "Emulation.Input.Binding.LabelConflict",
         InputBindingState.Reserved => "Emulation.Input.Binding.LabelReserved",
+        InputBindingState.Invalid => InputBindingSyntaxConstants.InvalidBindingResourceKey,
         _ => "Emulation.Input.Binding.LabelUnassigned"
     });
     public string StateIcon => State switch
@@ -70,15 +93,19 @@ public sealed class InputBindingRow(string id, string label, string binding, str
         InputBindingState.Valid => "✓",
         InputBindingState.Conflict => "!",
         InputBindingState.Reserved => "◆",
+        InputBindingState.Invalid => InputBindingSyntaxConstants.InvalidBindingIcon,
         _ => "−"
     };
 
     internal void SetState(InputBindingState state)
     {
-        State = state;
+        State = _configurationState ?? state;
         OnPropertyChanged(nameof(StateText));
         OnPropertyChanged(nameof(StateIcon));
+        OnPropertyChanged(nameof(IsVisible));
     }
+
+    internal void SetConfigurationState(InputBindingState? state) => _configurationState = state;
 
     internal static string DisplayPart(string part)
     {

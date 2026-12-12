@@ -242,7 +242,7 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
             editor.SetDefinitions([
                 new(RetroMediaLab.Emulation.Constants.EmulationControllerFeedbackCommands.Strong, ""),
                 new(RetroMediaLab.Emulation.Constants.EmulationControllerFeedbackCommands.Weak, "")], null);
-            var selector = Assert.Single(Descendants(editor).OfType<ComboBox>());
+            var selector = Assert.Single(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings");
             selector.SelectedIndex = 2;
             Assert.Equal(1, changes);
             Assert.Equal("two", editor.Values[RetroMediaLab.Emulation.Constants.EmulationControllerFeedbackCommands.Strong].DeviceId);
@@ -282,7 +282,7 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
                 ["N64StickLeft"] = "Keyboard:A", ["N64StickRight"] = "Keyboard:D" };
             editor.SetRows(definitions, keyboard);
             Assert.Equal(keyboard.OrderBy(item => item.Key), editor.Rows.ToDictionary(row => row.Id, row => row.Binding).OrderBy(item => item.Key));
-            var selector = Assert.Single(Descendants(editor).OfType<ComboBox>());
+            var selector = Assert.Single(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings");
             Assert.Equal(6, selector.Items.Count); // Custom/None and only two sticks per standard gamepad.
             Assert.Equal(0, selector.SelectedIndex);
             selector.SelectedIndex = 5; // Second controller, right stick.
@@ -296,20 +296,20 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
                 new HashSet<EmulationKey>(), new Dictionary<string, bool>());
             Assert.InRange(mapped, (short)16000, (short)17000);
             editor.SetRows(definitions, values);
-            Assert.Equal(5, Assert.Single(Descendants(editor).OfType<ComboBox>()).SelectedIndex);
+            Assert.Equal(5, Assert.Single(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings").SelectedIndex);
             source.Devices = [source.Devices[1] with { Id = "same-name-other-device" }];
             editor.SetRows(definitions, values);
             Assert.Equal(values.OrderBy(item => item.Key), editor.Rows.ToDictionary(row => row.Id, row => row.Binding).OrderBy(item => item.Key));
-            var savedChoice = Assert.Single(Descendants(editor).OfType<ComboBox>()).SelectedItem;
+            var savedChoice = Assert.Single(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings").SelectedItem;
             Assert.IsType<RetroMediaLab.App.Functions.Input.Bindings.AnalogBindingFunctions.AnalogChoice>(savedChoice);
             Assert.Null(((RetroMediaLab.App.Functions.Input.Bindings.AnalogBindingFunctions.AnalogChoice)savedChoice).DeviceId);
             source.Devices = [];
             editor.SetRows(definitions, values);
-            Assert.Equal(2, Assert.Single(Descendants(editor).OfType<ComboBox>()).SelectedIndex);
+            Assert.Equal(2, Assert.Single(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings").SelectedIndex);
             Assert.Equal(values.OrderBy(item => item.Key), editor.Rows.ToDictionary(row => row.Id, row => row.Binding).OrderBy(item => item.Key));
             editor.SetRows(definitions, keyboard);
             Assert.False(editor.HasErrors);
-            Assert.Equal(0, Assert.Single(Descendants(editor).OfType<ComboBox>()).SelectedIndex);
+            Assert.Equal(0, Assert.Single(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings").SelectedIndex);
         }
         finally
         {
@@ -336,7 +336,7 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
         {
             editor.ConfigureCaptureSources(RetroMediaLab.App.Enums.Input.InputCaptureSources.Keyboard | RetroMediaLab.App.Enums.Input.InputCaptureSources.Controller);
             editor.SetRows(StickDefinitions("PspStick"), null);
-            var selector = Assert.Single(Descendants(editor).OfType<ComboBox>());
+            var selector = Assert.Single(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings");
             Assert.Equal(4, selector.Items.Count); // Custom, None, axes 2/7, axes 7/2.
             selector.SelectedIndex = 2;
             var values = editor.Rows.ToDictionary(row => row.Id, row => row.Binding);
@@ -346,7 +346,7 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
             selector.SelectedIndex = 1;
             Assert.All(editor.Rows, row => Assert.Empty(row.Binding));
             editor.SetRows([], null);
-            Assert.Empty(Descendants(editor).OfType<ComboBox>());
+            Assert.Empty(Descendants(editor).OfType<ComboBox>().Where(selector => selector.Name != "AvailableBindings"));
         }
         finally { editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent)); }
         return Task.CompletedTask;

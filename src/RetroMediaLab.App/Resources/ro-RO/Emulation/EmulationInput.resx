@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Rezervat</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Neatribuit</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Apăsați Atribuire, apoi utilizați o tastă, un buton al mouse-ului sau al controlerului.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Adaugă</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Restabilește valoarea implicită</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Asociere nevalidă</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Axa orizontală a mouse-ului de sistem</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Axa verticală a mouse-ului de sistem</value></data>
 </root>

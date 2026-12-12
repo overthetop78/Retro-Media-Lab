@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Δεσμευμένο</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Χωρίς αντιστοίχιση</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Πατήστε «Αντιστοίχιση» και μετά ένα πλήκτρο, κουμπί ποντικιού ή κουμπί χειριστηρίου.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Προσθήκη</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Επαναφορά προεπιλογής</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Μη έγκυρη αντιστοίχιση</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Οριζόντιος άξονας ποντικιού συστήματος</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Κάθετος άξονας ποντικιού συστήματος</value></data>
 </root>

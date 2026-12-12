@@ -64,7 +64,6 @@ internal static class EmulationPeripheralPreparationFunctions
                 definition,
                 bindings,
                 inputs,
-                compiledInputs,
                 pointerSettings));
         }
 
@@ -100,36 +99,42 @@ internal static class EmulationPeripheralPreparationFunctions
         EmulationPeripheralAxisDefinition definition,
         EmulationPeripheralBindings bindings,
         IReadOnlyDictionary<string, string> inputs,
-        IReadOnlyDictionary<
-            string,
-            EmulationPeripheralPreparedBinding> compiledInputs,
         EmulationPeripheralPointerSettings? pointerSettings)
     {
         var source =
-            EmulationPeripheralConfigurationFunctions
-                .GetAxisBinding(bindings, definition);
+            EmulationPeripheralConfigurationFunctions.GetAxisBinding(
+                bindings,
+                definition);
 
         var inverted =
-            EmulationPeripheralConfigurationFunctions
-                .IsAxisInverted(bindings, definition);
+            EmulationPeripheralConfigurationFunctions.IsAxisInverted(
+                bindings,
+                definition);
 
         var negative = GetDirectionBinding(
-            definition.NegativeCommandId, inputs);
+            definition.NegativeCommandId,
+            inputs);
 
         var positive = GetDirectionBinding(
-            definition.PositiveCommandId, inputs);
+            definition.PositiveCommandId,
+            inputs);
 
         EmulationPeripheralAxisSource? controllerSource = null;
         string? systemPointerSource = null;
 
         if (!string.IsNullOrWhiteSpace(source))
         {
-            if (source is EmulationPeripheralConstants.SystemPointerX or EmulationPeripheralConstants.SystemPointerY)
+            if (source is
+                EmulationPeripheralConstants.SystemPointerX
+                or EmulationPeripheralConstants.SystemPointerY)
             {
-                if (pointerSettings is null)
+                if (pointerSettings is null
+                    || definition.Mode == EmulationInputAxisMode.Analog)
                 {
                     throw new InvalidOperationException(
-                        string.Format(EmulationPeripheralConstants.AxisRequiresPointer, definition.Id));
+                        string.Format(
+                            EmulationPeripheralConstants.AxisRequiresPointer,
+                            definition.Id));
                 }
 
                 if (pointerSettings.UseSystemPointer)
@@ -138,13 +143,16 @@ internal static class EmulationPeripheralPreparationFunctions
             else
             {
                 controllerSource =
-                    EmulationPeripheralAxisFunctions
-                        .ResolveAxisSource(source);
+                    EmulationPeripheralAxisFunctions.ResolveAxisSource(
+                        source);
 
                 if (controllerSource is null)
                 {
                     throw new InvalidOperationException(
-                        string.Format(EmulationPeripheralConstants.InvalidAxisSource, source, definition.Id));
+                        string.Format(
+                            EmulationPeripheralConstants.InvalidAxisSource,
+                            source,
+                            definition.Id));
                 }
             }
         }
@@ -155,16 +163,7 @@ internal static class EmulationPeripheralPreparationFunctions
             systemPointerSource,
             negative,
             positive,
-            inverted)
-        {
-            NegativeInput = definition.NegativeCommandId is { } negativeId
-                ? compiledInputs[negativeId]
-                : EmulationPeripheralPreparedBinding.Empty,
-
-            PositiveInput = definition.PositiveCommandId is { } positiveId
-                ? compiledInputs[positiveId]
-                : EmulationPeripheralPreparedBinding.Empty
-        };
+            inverted);
     }
 
     private static string GetDirectionBinding(

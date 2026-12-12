@@ -15,11 +15,16 @@ public sealed record EmulationPeripheralPort(
 
     public string? DefaultPeripheralId { get; init; }
 
+    public string? ConnectorId { get; init; }
+
+    public EmulationPeripheralDirection Direction { get; init; }
+        = EmulationPeripheralDirection.Input;
+
     public int DisplayOrder { get; init; }
 
     public bool IsIntegrated { get; init; }
 
     public bool IsDedicated { get; init; }
 
-    public bool SupportsHotSwap { get; init; } = true;
+    public bool SupportsHotSwap { get; init; }
 }

@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Зарезервоване</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Не призначено</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Натисніть «Призначити», а потім клавішу, кнопку миші або контролера.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Додати</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Відновити типове значення</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Неприпустиме призначення</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Горизонтальна вісь системної миші</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Вертикальна вісь системної миші</value></data>
 </root>

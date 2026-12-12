@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Reserveret</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Ikke tildelt</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Tryk på Tildel, og brug derefter en tast, museknap eller controllerknap.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Tilføj</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Gendan standardindstilling</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Ugyldig tildeling</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Systemmusens vandrette akse</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Systemmusens lodrette akse</value></data>
 </root>

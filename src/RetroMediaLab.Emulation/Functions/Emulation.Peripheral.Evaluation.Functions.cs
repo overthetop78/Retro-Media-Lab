@@ -19,7 +19,7 @@ internal static class EmulationPeripheralEvaluationFunctions
                 sources[index],
                 snapshot);
 
-            if (value <= 0f)
+            if (!float.IsFinite(value) || value <= 0f)
                 return 0f;
 
             pressure = Math.Min(pressure, value);
@@ -136,4 +136,3 @@ internal static class EmulationPeripheralEvaluationFunctions
         };
     }
 }
-

@@ -34,8 +34,8 @@ public sealed class EmulationPeripheralCaptureTests
     {
         using var capture = new InputBindingCapture("A", InputCaptureSources.Keyboard, true);
         capture.PressKey(Key.A, ModifierKeys.None, null);
-        typeof(InputBindingCapture).GetField("_deadlineUtc", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(capture, DateTime.UtcNow.AddSeconds(-1));
+        typeof(InputBindingCapture).GetField("_startedAt", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(capture, System.Diagnostics.Stopwatch.GetTimestamp() - 6 * System.Diagnostics.Stopwatch.Frequency);
         capture.ReleaseKey(Key.A);
         Assert.Null(capture.ReadCompletedBinding());
     }

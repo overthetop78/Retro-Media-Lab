@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Riservato</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Non assegnato</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Premere Assegna, quindi usare un tasto, un pulsante del mouse o del controller.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Aggiungi</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Ripristina predefinito</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Assegnazione non valida</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Asse orizzontale del mouse di sistema</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Asse verticale del mouse di sistema</value></data>
 </root>

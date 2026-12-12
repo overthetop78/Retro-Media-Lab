@@ -23,8 +23,7 @@ internal sealed class InputBindingCapture(
 
     private readonly KeyboardModifierState _modifierState = new();
 
-    private readonly DateTime _deadlineUtc =
-        DateTime.UtcNow.AddSeconds(InputBindingSyntaxConstants.PeripheralCaptureSeconds);
+    private readonly long _startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
 
     private readonly ControllerBindingCapture? _controller =
         sources.HasFlag(InputCaptureSources.Controller)
@@ -37,7 +36,8 @@ internal sealed class InputBindingCapture(
     private ModifierKeys _modifiers;
 
     internal TimeSpan Remaining =>
-        _deadlineUtc - DateTime.UtcNow;
+        TimeSpan.FromSeconds(InputBindingSyntaxConstants.CaptureSeconds)
+        - System.Diagnostics.Stopwatch.GetElapsedTime(_startedAt);
 
     internal bool PressKey(
         Key key,
@@ -132,7 +132,7 @@ internal sealed class InputBindingCapture(
                     StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(source => source, StringComparer.Ordinal));
 
-        return string.Join(InputBindingSyntaxConstants.ChordSeparator, parts);
+        return string.Join("+", parts);
     }
 
     public void Dispose()

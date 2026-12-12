@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Reservert</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Ikke tilordnet</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Trykk på Tilordne, og bruk deretter en tast, museknapp eller kontrollerknapp.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Legg til</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Gjenopprett standard</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Ugyldig tilordning</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Systemmusens horisontale akse</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Systemmusens vertikale akse</value></data>
 </root>

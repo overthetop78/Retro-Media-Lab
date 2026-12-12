@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Reservado</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Sin asignar</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Pulse Asignar y después use una tecla, un botón del ratón o un botón del mando.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Añadir</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Restablecer valor predeterminado</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Asignación no válida</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Eje horizontal del ratón del sistema</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Eje vertical del ratón del sistema</value></data>
 </root>

@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Reserviert</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Nicht zugewiesen</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Auf „Zuweisen“ klicken und dann eine Tastaturtaste, Maustaste oder Controller-Taste drücken.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Hinzufügen</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Standard wiederherstellen</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Ungültige Zuweisung</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Horizontale Achse der Systemmaus</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Vertikale Achse der Systemmaus</value></data>
 </root>

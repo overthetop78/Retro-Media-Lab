@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>予約済み</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>未割り当て</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>［割り当て］を押してから、キーボード、マウス、またはコントローラーのボタンを押してください。</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>追加</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>既定値に戻す</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>無効な割り当て</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>システムマウスの水平軸</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>システムマウスの垂直軸</value></data>
 </root>

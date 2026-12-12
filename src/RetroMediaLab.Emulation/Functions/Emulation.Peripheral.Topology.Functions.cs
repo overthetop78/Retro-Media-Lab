@@ -25,6 +25,10 @@ internal static class EmulationPeripheralTopologyFunctions
         foreach (var port in settings.Ports.OrderBy(
             port => port.DisplayOrder))
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(port.Id);
+            if (port.Id.Contains(EmulationPeripheralConstants.ChildPortSeparator, StringComparison.Ordinal))
+                throw new ArgumentException(string.Format(EmulationPeripheralConstants.InvalidRootPort, port.Id));
+
             if (port.ParentPortId is not null)
             {
                 throw new InvalidOperationException(
@@ -116,12 +120,8 @@ internal static class EmulationPeripheralTopologyFunctions
             selected = candidate;
         }
 
-        var bindings = selected is null
-            ? new EmulationPeripheralBindings()
-            : EmulationPeripheralConfigurationFunctions.GetBindings(
-                configuration,
-                port.Id,
-                selected.Id);
+        var bindings = EmulationPeripheralConfigurationFunctions.GetBindings(
+            configuration, port.Id, selected?.Id ?? string.Empty);
 
         result.Add(new EmulationPeripheralResolvedPort(
             port,

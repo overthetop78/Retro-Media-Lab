@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Ayrılmış</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Atanmamış</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Ata'ya tıklayın, ardından bir klavye tuşu, fare düğmesi veya denetleyici düğmesi kullanın.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Ekle</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Varsayılana dön</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Geçersiz atama</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Sistem faresinin yatay ekseni</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Sistem faresinin dikey ekseni</value></data>
 </root>

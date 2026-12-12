@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace RetroMediaLab.Emulation.Contracts;
 
 public sealed record EmulationPeripheralConfiguration
@@ -6,7 +8,7 @@ public sealed record EmulationPeripheralConfiguration
     {
         get;
         init;
-    } = new Dictionary<string, string?>(StringComparer.Ordinal);
+    } = FrozenDictionary<string, string?>.Empty;
 
     public IReadOnlyDictionary<
         string,
@@ -15,8 +17,9 @@ public sealed record EmulationPeripheralConfiguration
     {
         get;
         init;
-    } = new Dictionary<
+    } = FrozenDictionary<
         string,
-        IReadOnlyDictionary<string, EmulationPeripheralBindings>>(
-            StringComparer.Ordinal);
+        IReadOnlyDictionary<
+            string,
+            EmulationPeripheralBindings>>.Empty;
 }

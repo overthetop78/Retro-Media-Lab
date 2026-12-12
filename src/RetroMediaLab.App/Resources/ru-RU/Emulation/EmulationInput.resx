@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Зарезервировано</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Не назначено</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Нажмите «Назначить», затем клавишу, кнопку мыши или контроллера.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Добавить</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Восстановить по умолчанию</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Недопустимое назначение</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Горизонтальная ось системной мыши</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Вертикальная ось системной мыши</value></data>
 </root>

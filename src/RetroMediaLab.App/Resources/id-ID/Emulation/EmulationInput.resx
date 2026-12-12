@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Dicadangkan</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Belum dipetakan</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Klik Tetapkan, lalu gunakan tombol keyboard, mouse, atau pengontrol.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Tambah</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Pulihkan bawaan</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Penetapan tidak valid</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Sumbu horizontal tetikus sistem</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Sumbu vertikal tetikus sistem</value></data>
 </root>

@@ -28,7 +28,23 @@ internal static class GameInputControllerStateReader
                 return hasGamepad ? GameInputControllerStateMapper.MapGamepad(entry.Id, gamepad, systemButtons) : EmulationControllerState.Empty with { DeviceId = entry.Id };
             }
             GameInputDiagnostics.RecordControllerReading(entry.Id, readingKind, hasGamepad, reading.GetControllerAxisCount(), reading.GetControllerButtonCount(), reading.GetControllerSwitchCount());
-            return hasGamepad ? GameInputControllerStateMapper.MapGamepad(entry.Id, gamepad, systemButtons) : GameInputControllerStateMapper.MapController(entry.Id, reading, entry.Mapper, systemButtons);
+            var physical =
+                GameInputControllerStateMapper.MapController(
+                    entry.Id,
+                    reading,
+                    hasGamepad ? null : entry.Mapper,
+                    systemButtons);
+            
+            if (!hasGamepad)
+                return physical;
+            
+            return GameInputControllerStateMapper.MapGamepad(
+                entry.Id,
+                gamepad,
+                systemButtons) with
+            {
+                Controls = physical.Controls
+            };
         }
         catch (Exception exception) when (isInteropFailure(exception))
         {

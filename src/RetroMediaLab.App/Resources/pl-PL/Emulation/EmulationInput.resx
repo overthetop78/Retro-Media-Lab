@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Zarezerwowane</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Nieprzypisane</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Kliknij Przypisz, a następnie użyj klawisza, przycisku myszy lub kontrolera.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Dodaj</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Przywróć ustawienie domyślne</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Nieprawidłowe przypisanie</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Oś pozioma myszy systemowej</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Oś pionowa myszy systemowej</value></data>
 </root>

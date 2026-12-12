@@ -69,6 +69,9 @@ public partial class InputBindingEditor : UserControl
     {
         var row = _bindings.Find(bindingId);
         if (row is null) return false;
+        row.IsExplicitlyVisible = true;
+        if (!string.IsNullOrWhiteSpace(SearchBox.Text)) SearchBox.Clear();
+        RefreshBindingPresentation();
         BindingsList.SelectedItem = row;
         BindingsList.ScrollIntoView(row);
         return true;

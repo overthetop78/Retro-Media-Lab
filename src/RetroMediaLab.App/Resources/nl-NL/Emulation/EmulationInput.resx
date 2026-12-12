@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Gereserveerd</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Niet toegewezen</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Klik op Toewijzen en gebruik daarna een toets, muisknop of controllerknop.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Toevoegen</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Standaard herstellen</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Ongeldige toewijzing</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Horizontale as van de systeemmuis</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Verticale as van de systeemmuis</value></data>
 </root>

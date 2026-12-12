@@ -91,7 +91,7 @@ internal static class EmulationPeripheralBindingConflictFunctions
                     EmulationPeripheralConstants.SystemPointerX
                     or EmulationPeripheralConstants.SystemPointerY)
                 {
-                    if (pointerSettings is null)
+                    if (pointerSettings is null || definition.Mode == EmulationInputAxisMode.Analog)
                     {
                         result.Add(new(
                             EmulationPeripheralBindingConflictKind.Invalid,
@@ -208,6 +208,7 @@ internal static class EmulationPeripheralBindingConflictFunctions
         Entry first,
         Entry second)
     {
+        if (first.IsAxis || second.IsAxis) return false;
         if (string.Equals(
             first.Target.PortId,
             second.Target.PortId,
@@ -224,17 +225,6 @@ internal static class EmulationPeripheralBindingConflictFunctions
 
         if (firstKeyboard == secondKeyboard)
             return false;
-
-        var other = firstKeyboard ? second : first;
-
-        if (other.Category is not (
-            EmulationControllerCategory.Gamepad
-            or EmulationControllerCategory.Joystick
-            or EmulationControllerCategory.FlightSimulation
-            or EmulationControllerCategory.RacingSimulation))
-        {
-            return false;
-        }
 
         return IsKeyboardBinding(first.Binding)
             && IsKeyboardBinding(second.Binding);
@@ -383,4 +373,3 @@ internal static class EmulationPeripheralBindingConflictFunctions
         return false;
     }
 }
-

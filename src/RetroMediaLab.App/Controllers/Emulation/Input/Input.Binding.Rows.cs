@@ -50,8 +50,17 @@ internal sealed class InputBindingRows
 
     internal void RestoreDefaults()
     {
-        foreach (var row in Rows) row.Binding = row.DefaultBinding;
+        foreach (var row in Rows) RestoreDefault(row);
     }
+
+    internal void RestoreDefault(InputBindingRow row)
+    {
+        row.IsExplicitlyVisible = false;
+        row.Binding = row.DefaultBinding;
+    }
+
+    internal IReadOnlyList<InputBindingRow> GetHiddenRows() => Rows.Where(row => !row.IsVisible)
+        .OrderBy(row => row.Label, StringComparer.CurrentCultureIgnoreCase).ToArray();
 
     internal void ClearConflicts()
     {
@@ -60,5 +69,5 @@ internal sealed class InputBindingRows
 
     internal InputBindingRow? Find(string id) => Rows.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.Ordinal));
 
-    private static bool HasError(InputBindingRow row) => row.State is InputBindingState.Conflict or InputBindingState.Reserved;
+    private static bool HasError(InputBindingRow row) => row.State is InputBindingState.Conflict or InputBindingState.Reserved or InputBindingState.Invalid;
 }

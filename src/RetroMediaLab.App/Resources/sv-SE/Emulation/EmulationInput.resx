@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Reserverad</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Inte tilldelad</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Klicka på Tilldela och använd sedan en tangent, musknapp eller handkontrollsknapp.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Lägg till</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Återställ standard</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Ogiltig tilldelning</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Systemmusens horisontella axel</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Systemmusens vertikala axel</value></data>
 </root>

@@ -6,13 +6,9 @@ namespace RetroMediaLab.Tests.Emulation.ControllerInput;
 public sealed class EmulationPeripheralAxisTests
 {
     [Theory]
-    [InlineData("LeftStickX", "LeftStickLeft", "LeftStickRight")]
-    [InlineData("LeftStickY", "LeftStickUp", "LeftStickDown")]
-    [InlineData("RightStickX", "RightStickLeft", "RightStickRight")]
-    [InlineData("RightStickY", "RightStickUp", "RightStickDown")]
     [InlineData("Axis0", "Axis0Negative", "Axis0Positive")]
-    [InlineData("LeftTrigger", "", "LeftTrigger")]
-    [InlineData("RightTrigger", "", "RightTrigger")]
+    [InlineData("Axis17", "Axis17Negative", "Axis17Positive")]
+    [InlineData("Axis203", "Axis203Negative", "Axis203Positive")]
     public void FullAxesResolveToExistingDirectionalSources(string control, string negative, string positive)
     {
         var source = EmulationSdk.PeripheralProcessing.ResolveAxisSource("Controller:pad:" + control);
@@ -31,6 +27,12 @@ public sealed class EmulationPeripheralAxisTests
     [InlineData("Controller:pad:AxisBad")]
     [InlineData("Controller:pad:")]
     [InlineData("Controller:pad:ButtonA")]
+    [InlineData("Controller:pad:LeftStickX")]
+    [InlineData("Controller:pad:LeftStickY")]
+    [InlineData("Controller:pad:RightStickX")]
+    [InlineData("Controller:pad:RightStickY")]
+    [InlineData("Controller:pad:LeftTrigger")]
+    [InlineData("Controller:pad:RightTrigger")]
     public void InvalidOrNonAxisSourcesAreNotResolved(string? expression)
         => Assert.Null(EmulationSdk.PeripheralProcessing.ResolveAxisSource(expression));
 
@@ -43,35 +45,35 @@ public sealed class EmulationPeripheralAxisTests
     [InlineData(true, false, true, 1f)]
     public void DigitalDirectionsOverrideAnalogBeforeFinalInversion(bool negative, bool positive, bool inverted, float expected)
     {
-        var source = EmulationSdk.PeripheralProcessing.ResolveAxisSource("Controller:pad:LeftStickX");
+        var source = EmulationSdk.PeripheralProcessing.ResolveAxisSource("Controller:pad:Axis0");
         var snapshot = EmulationInputSnapshot.Empty with
         {
             Controllers = [EmulationControllerState.Empty with
             {
                 DeviceId = "pad",
-                Controls = new(new Dictionary<string, float> { ["LeftStickRight"] = .35f })
+                Controls = new(new Dictionary<string, float> { ["Axis0"] = .675f })
             }]
         };
-        Assert.Equal(expected, EmulationSdk.PeripheralProcessing.ResolveAnalogValue(source, negative, positive, inverted, snapshot));
+        Assert.Equal(expected, EmulationSdk.PeripheralProcessing.ResolveAnalogValue(source, negative, positive, inverted, snapshot), 5);
         Assert.Equal(0f, EmulationSdk.PeripheralProcessing.ReadAxis(source,
             snapshot with { Controllers = [snapshot.Controllers[0] with { DeviceId = "other" }] }));
     }
 
     [Fact]
-    public void GenericAxisAndTriggerKeepTheirIntermediateValues()
+    public void GenericAxesKeepTheirIntermediateValues()
     {
         var snapshot = EmulationInputSnapshot.Empty with
         {
             Controllers = [EmulationControllerState.Empty with
             {
                 DeviceId = "pad", LeftTrigger = 8192,
-                Controls = new(new Dictionary<string, float> { ["Axis0"] = .15f })
+                Controls = new(new Dictionary<string, float> { ["Axis0"] = .15f, ["Axis17"] = .625f })
             }]
         };
         Assert.Equal(-.7f, EmulationSdk.PeripheralProcessing.ReadAxis(
             EmulationSdk.PeripheralProcessing.ResolveAxisSource("Controller:pad:Axis0"), snapshot), 5);
-        Assert.Equal(8192f / short.MaxValue, EmulationSdk.PeripheralProcessing.ReadAxis(
-            EmulationSdk.PeripheralProcessing.ResolveAxisSource("Controller:pad:LeftTrigger"), snapshot));
+        Assert.Equal(.25f, EmulationSdk.PeripheralProcessing.ReadAxis(
+            EmulationSdk.PeripheralProcessing.ResolveAxisSource("Controller:pad:Axis17"), snapshot));
     }
 
     [Fact]

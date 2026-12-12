@@ -330,14 +330,43 @@ internal static class EmulationInputMappingFunctions
         return FindController(deviceId, controllers) ?? fallback;
     }
 
-    private static EmulationControllerState? FindController(string deviceId, IReadOnlyList<EmulationControllerState> controllers)
+    private static EmulationControllerState? FindController(
+        string deviceId,
+        IReadOnlyList<EmulationControllerState> controllers)
     {
-        foreach (var controller in controllers)
-            if (string.Equals(controller.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+        for (int index = 0; index < controllers.Count; index++)
+        {
+            var controller = controllers[index];
+
+            if (string.Equals(
+                controller.DeviceId,
+                deviceId,
+                StringComparison.OrdinalIgnoreCase))
+            {
                 return controller;
-        foreach (var controller in controllers)
-            if (controller.AlternateDeviceIds.Contains(deviceId, StringComparer.OrdinalIgnoreCase))
-                return controller;
+            }
+        }
+
+        for (int index = 0; index < controllers.Count; index++)
+        {
+            var controller = controllers[index];
+
+            var aliases = controller.AlternateDeviceIds;
+
+            for (int aliasIndex = 0;
+                aliasIndex < aliases.Count;
+                aliasIndex++)
+            {
+                if (string.Equals(
+                    aliases[aliasIndex],
+                    deviceId,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return controller;
+                }
+            }
+        }
+
         return null;
     }
 

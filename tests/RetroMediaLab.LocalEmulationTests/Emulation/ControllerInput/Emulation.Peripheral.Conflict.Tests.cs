@@ -53,9 +53,9 @@ public sealed class EmulationPeripheralConflictTests
     {
         var axis = Device("Axis", "") with
         {
-            AxisDefinitions = [new("X", "X", EmulationInputAxisMode.Analog) { DefaultAxisBinding = "Controller:pad:LeftStickX" }]
+            AxisDefinitions = [new("X", "X", EmulationInputAxisMode.Analog) { DefaultAxisBinding = "Controller:pad:Axis0" }]
         };
-        var result = EmulationPeripheralBindingValidationFunctions.Validate(Settings(axis, Device("Direction", "Ctrl+Controller:pad:LeftStickRight")), []);
+        var result = EmulationPeripheralBindingValidationFunctions.Validate(Settings(axis, Device("Direction", "Ctrl+Controller:pad:Axis0Positive")), []);
         Assert.Equal(2, result.Count);
         Assert.Contains(result, item => item.Target.IsAxis);
         Assert.Contains(result, item => !item.Target.IsAxis);

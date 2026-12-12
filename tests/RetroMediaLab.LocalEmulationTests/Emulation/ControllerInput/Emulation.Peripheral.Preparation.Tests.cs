@@ -22,7 +22,7 @@ public sealed class EmulationPeripheralPreparationTests
         {
             AxisDefinitions = [new("X", "X", EmulationInputAxisMode.Analog)
             {
-                NegativeCommandId = "Minus", PositiveCommandId = "Plus", DefaultAxisBinding = "Controller:pad:LeftStickX"
+                NegativeCommandId = "Minus", PositiveCommandId = "Plus", DefaultAxisBinding = "Controller:pad:Axis0"
             }],
             OutputDefinitions = [new("Motor", "Motor")]
         };
@@ -88,7 +88,7 @@ public sealed class EmulationPeripheralPreparationTests
     [Fact]
     public void ExplicitEmptyAxisAndInversionSurvivePreparation()
     {
-        var axis = new EmulationPeripheralAxisDefinition("X", "X", EmulationInputAxisMode.Analog) { DefaultAxisBinding = "Controller:pad:LeftStickX" };
+        var axis = new EmulationPeripheralAxisDefinition("X", "X", EmulationInputAxisMode.Analog) { DefaultAxisBinding = "Controller:pad:Axis0" };
         var pad = new EmulationPeripheralDefinition("Pad", "Pad", []) { AxisDefinitions = [axis] };
         var configuration = EmulationSdk.PeripheralProcessing.SetAxisBinding(new(), "Port", "Pad", axis, new() { AxisBinding = "", Inverted = true });
         var settings = new EmulationPeripheralSettings([new("Port", "Port", ["Pad"]) { DefaultPeripheralId = "Pad" }], [pad], configuration);

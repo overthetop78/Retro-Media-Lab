@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Vyhrazené</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Nepřiřazeno</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Klikněte na Přiřadit a potom použijte klávesu, tlačítko myši nebo tlačítko ovladače.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Přidat</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Obnovit výchozí nastavení</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Neplatné přiřazení</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Vodorovná osa systémové myši</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Svislá osa systémové myši</value></data>
 </root>

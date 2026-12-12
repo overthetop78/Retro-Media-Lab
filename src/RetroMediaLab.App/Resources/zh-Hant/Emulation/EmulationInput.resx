@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>已保留</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>未對應</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>按一下「指派」，然後按鍵盤按鍵、滑鼠按鈕或控制器按鈕。</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>新增</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>還原預設值</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>無效的繫結</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>系統滑鼠水平軸</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>系統滑鼠垂直軸</value></data>
 </root>

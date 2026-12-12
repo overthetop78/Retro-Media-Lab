@@ -68,29 +68,9 @@ internal static class EmulationPeripheralProjectionFunctions
                 break;
 
             case EmulationInputAxisMode.Relative:
-
-                ProjectRelativeAxis(
-                    state,
-                    index,
-                    axis,
-                    negativePressed,
-                    positivePressed,
-                    snapshot);
-
-                break;
-
             case EmulationInputAxisMode.Absolute:
-
-                ProjectAbsoluteAxis(
-                    state,
-                    index,
-                    axis,
-                    negativePressed,
-                    positivePressed,
-                    snapshot);
-
+                ProjectPointingAxis(state, index, axis, negativePressed, positivePressed, snapshot);
                 break;
-
             default:
 
                 state.SetAxis(index, 0f);
@@ -99,7 +79,7 @@ internal static class EmulationPeripheralProjectionFunctions
         }
     }
 
-    private static void ProjectRelativeAxis(
+    private static void ProjectPointingAxis(
         EmulationPeripheralState state,
         int index,
         EmulationPeripheralPreparedAxis axis,
@@ -145,66 +125,5 @@ internal static class EmulationPeripheralProjectionFunctions
                 ref axisState);
 
         state.AddMovement(index, movement);
-    }
-
-    private static void ProjectAbsoluteAxis(
-        EmulationPeripheralState state,
-        int index,
-        EmulationPeripheralPreparedAxis axis,
-        bool negativePressed,
-        bool positivePressed,
-        EmulationInputSnapshot snapshot)
-    {
-        if (negativePressed || positivePressed
-            || axis.SystemPointerSource is null)
-        {
-            var value =
-                EmulationPeripheralAxisFunctions
-                    .ResolveAnalogValue(
-                        axis.ControllerSource,
-                        negativePressed,
-                        positivePressed,
-                        axis.Inverted,
-                        snapshot);
-
-            state.SetAxis(index, value);
-            return;
-        }
-
-        int movement =
-            EmulationPeripheralPointerFunctions
-                .ReadSystemPointerMovement(
-                    axis.SystemPointerSource,
-                    snapshot);
-
-        int sensitivity =
-            state.Prepared.PointerSettings?.SensitivityPercent
-            ?? EmulationPointerCommandIds.Percent;
-
-        ref var axisState = ref state.GetAxisState(index);
-
-        long delta = movement;
-
-        if (axis.Inverted)
-            delta = -delta;
-
-        long scaled =
-            delta
-            * EmulationPointerCommandIds.NormalizedUnitsPerPixel
-            * sensitivity
-            + axisState.Remainder;
-
-        axisState.Remainder =
-            scaled % EmulationPointerCommandIds.Percent;
-
-        axisState.Position = Math.Clamp(
-            axisState.Position
-                + scaled / EmulationPointerCommandIds.Percent,
-            -short.MaxValue,
-            short.MaxValue);
-
-        state.SetAxis(
-            index,
-            (float)axisState.Position / short.MaxValue);
     }
 }

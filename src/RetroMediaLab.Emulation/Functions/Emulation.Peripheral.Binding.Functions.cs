@@ -90,44 +90,33 @@ internal static class EmulationPeripheralBindingFunctions
         var control = source[
             EmulationInputMappingConstants.MousePrefix.Length..];
 
-        var canonical = control.ToLowerInvariant() switch
+        string[] commands =
+        [
+            EmulationPeripheralConstants.MouseLeft,
+            EmulationPeripheralConstants.MouseRight,
+            EmulationPeripheralConstants.MouseMiddle,
+            EmulationPeripheralConstants.MouseExtended1,
+            EmulationPeripheralConstants.MouseExtended2,
+            EmulationPointerCommandIds.WheelUp,
+            EmulationPointerCommandIds.WheelDown,
+            EmulationPeripheralConstants.MouseWheelLeft,
+            EmulationPeripheralConstants.MouseWheelRight
+        ];
+
+        foreach (var command in commands)
         {
-            EmulationPeripheralConstants.MouseLeftLower =>
-                EmulationPeripheralConstants.MouseLeft,
+            if (string.Equals(
+                control,
+                command,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return new EmulationPeripheralInputSource(
+                    EmulationPeripheralInputSourceKind.MouseButton,
+                    ControlId: command);
+            }
+        }
 
-            EmulationPeripheralConstants.MouseRightLower =>
-                EmulationPeripheralConstants.MouseRight,
-
-            EmulationPeripheralConstants.MouseMiddleLower =>
-                EmulationPeripheralConstants.MouseMiddle,
-
-            EmulationPeripheralConstants.MouseExtended1Lower =>
-                EmulationPeripheralConstants.MouseExtended1,
-
-            EmulationPeripheralConstants.MouseExtended2Lower =>
-                EmulationPeripheralConstants.MouseExtended2,
-
-            EmulationPeripheralConstants.MouseWheelUpLower =>
-                EmulationPointerCommandIds.WheelUp,
-
-            EmulationPeripheralConstants.MouseWheelDownLower =>
-                EmulationPointerCommandIds.WheelDown,
-
-            EmulationPeripheralConstants.MouseWheelLeftLower =>
-                EmulationPeripheralConstants.MouseWheelLeft,
-
-            EmulationPeripheralConstants.MouseWheelRightLower =>
-                EmulationPeripheralConstants.MouseWheelRight,
-
-            _ => null
-        };
-
-        if (canonical is null)
-            throw InvalidSource(source);
-
-        return new EmulationPeripheralInputSource(
-            EmulationPeripheralInputSourceKind.MouseButton,
-            ControlId: canonical);
+        throw InvalidSource(source);
     }
 
     private static EmulationPeripheralInputSource CompileController(
@@ -198,6 +187,3 @@ internal static class EmulationPeripheralBindingFunctions
             EmulationPeripheralConstants.InvalidInputSource,
             source));
 }
-
-
-

@@ -23,4 +23,9 @@
   <data name="Emulation.Input.Binding.LabelReserved"><value>Reservado</value></data>
   <data name="Emulation.Input.Binding.LabelUnassigned"><value>Não atribuído</value></data>
   <data name="Emulation.Input.Capture.Hint"><value>Clique em Atribuir e use uma tecla, botão do mouse ou botão do controle.</value></data>
+  <data name="Emulation.Input.Binding.Add"><value>Adicionar</value></data>
+  <data name="Emulation.Input.Binding.RestoreDefault"><value>Restaurar padrão</value></data>
+  <data name="Emulation.Input.Binding.LabelInvalid"><value>Atribuição inválida</value></data>
+  <data name="Emulation.Input.Pointer.SystemX"><value>Eixo horizontal do mouse do sistema</value></data>
+  <data name="Emulation.Input.Pointer.SystemY"><value>Eixo vertical do mouse do sistema</value></data>
 </root>
