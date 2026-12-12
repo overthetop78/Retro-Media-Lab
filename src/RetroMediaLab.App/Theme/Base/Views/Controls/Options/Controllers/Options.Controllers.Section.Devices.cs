@@ -1,3 +1,7 @@
+using RetroMediaLab.App.Enums.Input.ControllerVisualization;
+using RetroMediaLab.App.Services.Input.ControllerVisualization;
+using RetroMediaLab.App.Dictionaries.Input.ControllerVisualization;
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Presenters.Input;
 using RetroMediaLab.App.Functions.Input.Controllers;
 using RetroMediaLab.App.Localization.Extensions;
@@ -63,7 +67,6 @@ public partial class OptionsControllersSection
 
     private void ApplyDevices(IReadOnlyList<GameInputDeviceDescriptor> devices, bool force)
     {
-        devices = devices.Select(device => ControllerVisualProfileStore.ApplyProfile(device, _profiles)).ToArray();
         if (!force && _devices.Select(device => device.Id).SequenceEqual(devices.Select(device => device.Id), StringComparer.OrdinalIgnoreCase))
         {
             UpdateDetectionStatus();
@@ -86,12 +89,34 @@ public partial class OptionsControllersSection
             SelectDevice(DeviceSelector.SelectedItem as GameInputDeviceDescriptor);
     }
 
+    private static (ControllerVisualModel Model, bool Exact)
+        ResolveVisualModel(GameInputDeviceDescriptor device)
+    {
+        return ControllerVisualModelCatalog.ResolveVisualModel(
+            device.VendorId,
+            device.ProductId,
+            device.ProductName,
+            device.SupportedInput);
+    }
+
+    private string ResolveDisplayName(GameInputDeviceDescriptor device)
+    {
+        var profile = _profiles.GetVisual(device.Id);
+
+        return profile is null
+            ? device.ProductName
+            : ControllerVisualProfileStore.DisplayName(
+                profile.Model,
+                profile.DisplayName);
+    }
+
     private void SelectDevice(GameInputDeviceDescriptor? device)
     {
         _selectedDevice = device;
         _lastState = null;
         TestStatusText.Text = string.Empty;
         _updatingSelectors = true;
+
         if (device is null)
         {
             ModelSelectorPanel.Visibility = Visibility.Collapsed;
@@ -101,17 +126,33 @@ public partial class OptionsControllersSection
         }
         else
         {
-            ModelSelectorPanel.Visibility = device.IsExactVisualModelMatch ? Visibility.Collapsed : Visibility.Visible;
-            var hasOverride = _visualOverrides.TryGetValue(device.Id, out var overrideModel);
-            var model = hasOverride ? overrideModel : device.SuggestedVisualModel;
-            ModelSelector.SelectedItem = ModelSelector.Items.Cast<ModelChoice>().FirstOrDefault(choice => choice.Model == (hasOverride ? model : null));
+            var visual = ResolveVisualModel(device);
+            var profile = _profiles.GetVisual(device.Id);
+
+            var hasOverride = profile is not null;
+            var model = profile?.Model ?? visual.Model;
+
+            ModelSelectorPanel.Visibility =
+                visual.Exact && !hasOverride
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+
+            ModelSelector.SelectedItem =
+                ModelSelector.Items.Cast<ModelChoice>()
+                    .FirstOrDefault(choice =>
+                        choice.Model == (hasOverride ? model : null));
+
             Visualizer.Model = model;
+
             LoadAnalogDeadZones(device);
         }
+
         _updatingSelectors = false;
         ClearControls();
         UpdateDescriptor();
-        if (PresentationIsLoaded && PresentationIsVisible) _ = RefreshLiveStateAsync();
+
+        if (PresentationIsLoaded && PresentationIsVisible)
+            _ = RefreshLiveStateAsync();
     }
 
     private void LoadAnalogDeadZones(GameInputDeviceDescriptor device)
@@ -154,23 +195,35 @@ public partial class OptionsControllersSection
         OuterDeadZoneText.Text = $"{profile.OuterPercent} %";
     }
 
-    private void ModelSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ModelSelector_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
     {
-        if (_updatingSelectors || ModelSelector.SelectedItem is not ModelChoice choice) return;
-        if (_selectedDevice is null || _selectedDevice.IsExactVisualModelMatch) return;
+        if (_updatingSelectors ||
+            ModelSelector.SelectedItem is not ModelChoice choice ||
+            _selectedDevice is null)
+            return;
+
+        var device = _selectedDevice;
+        var visual = ResolveVisualModel(device);
+
+        if (visual.Exact && _profiles.GetVisual(device.Id) is null)
+            return;
+
         if (choice.Model is ControllerVisualModel model)
         {
-            _visualOverrides[_selectedDevice.Id] = model;
-            var displayName = ControllerVisualProfileStore.DisplayName(model, choice.DisplayName);
-            _profiles.SetVisual(_selectedDevice.Id, model, displayName);
-            ApplyDevices(_devices, force: true);
+            var displayName =
+                ControllerVisualProfileStore.DisplayName(
+                    model, choice.DisplayName);
+
+            _profiles.SetVisual(device.Id, model, displayName);
         }
         else
         {
-            _visualOverrides.Remove(_selectedDevice.Id);
-            _profiles.RemoveVisual(_selectedDevice.Id);
-            Visualizer.Model = _selectedDevice.SuggestedVisualModel;
+            _profiles.RemoveVisual(device.Id);
         }
+
+        ApplyDevices(_devices, force: true);
     }
 
     private void RefreshModelChoices()
@@ -181,7 +234,7 @@ public partial class OptionsControllersSection
             {
                 new ModelChoice(null, LocExtension.Get("Controllers.Model.Auto"))
             }
-            .Concat(GameInputDeviceModelCatalog.AllVisualModels.Select(model => new ModelChoice((ControllerVisualModel?)model, LocExtension.Get($"Controllers.Model.{model}"))))
+            .Concat(ControllerVisualModelCatalog.AllVisualModels.Select(model => new ModelChoice((ControllerVisualModel?)model, LocExtension.Get($"Controllers.Model.{model}"))))
             .ToArray();
         ModelSelector.SelectedItem = ModelSelector.Items.Cast<ModelChoice>().FirstOrDefault(item => item.Model == selected) ?? ModelSelector.Items[0];
         _updatingSelectors = false;
@@ -206,7 +259,7 @@ public partial class OptionsControllersSection
             return;
         }
 
-        ProductNameText.Text = device.ProductName;
+        ProductNameText.Text = ResolveDisplayName(device);
         DeviceIdentityText.Text = $"{device.VidPid} Â· {GameInputDisplayFormatter.Family(device.Family)}";
         UpdateRumbleControls();
         CapabilitiesList.ItemsSource = GameInputDescriptorPresenter.Capabilities(device);

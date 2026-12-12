@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Contracts.Services.Input;
 using RetroMediaLab.App.Functions.Input.Controllers;
 using RetroMediaLab.App.Functions.Input.Keyboard;

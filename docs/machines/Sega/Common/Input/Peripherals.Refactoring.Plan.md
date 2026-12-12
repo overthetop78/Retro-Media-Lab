@@ -46,23 +46,33 @@ Le module décrit les limites réelles, les compatibilités par port et les rela
 ## 3. Architecture et responsabilités
 
 ```text
-App / acquisition Windows et GameInput
-    ├── clavier logique + touches physiques
-    ├── souris système (pointeur commun)
-    └── périphériques hôtes identifiés + calibration globale
+Infrastructure / acquisition matérielle hôte
+    ├── API spécifiques au système d'exploitation
+    ├── détection des périphériques physiques
+    ├── lecture des commandes et états physiques
+    └── communication avec les sorties matérielles
                     ↓
-Emulation / SDK — contrats et résolution commune
-    ├── topologie déclarée par le module
-    ├── sélection et profils de binds persistants
-    ├── règles de conversion, défauts, conflits, focus
-    └── commandes émulées résolues, par connecteur
+Emulation / SDK
+    ├── catalogue matériel commun
+    ├── topologie déclarée par les modules
+    ├── profils d'affectation
+    ├── résolution des commandes
+    └── états émulés par connecteur
                     ↓
-Module familial / cœur (SegaEmu, AcornEmu…)
-    ├── matériel compatible et commandes exposées
-    ├── défauts déclarés, routage vers le matériel
-    └── traduction des valeurs en signaux/protocoles
+Modules familiaux (SegaEmu, AcornEmu…)
+    ├── périphériques compatibles
+    ├── commandes matérielles exposées
+    └── traduction en signaux et protocoles
                     ↓
-Chips — circuits et protocoles matériels
+Chips
+    └── circuits intégrés et protocoles matériels
+
+App / interface utilisateur
+    ├── configuration
+    ├── capture interactive
+    ├── gestion du focus
+    ├── localisation
+    └── visualisation SVG
 ```
 
 App construit l'interface à partir des descriptions du SDK. Les modules ne choisissent pas les appareils hôtes, ne connaissent pas les modèles de manettes Windows et ne basculent pas automatiquement de source selon le dernier mouvement. Chips ne dépend ni d'App ni de GameInput. La traduction des caractères du clavier hôte reste dans App et le traitement de la matrice/clavier invité dans l'émulation.

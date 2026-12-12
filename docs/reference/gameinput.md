@@ -301,3 +301,34 @@ Ces trois relevés enrichis instantanés ne contiennent que `usb gamepad` et `Xb
 - Le test matériel visible a ensuite détecté simultanément `0810:E501`, `10F5:7122` et `045E:0B12`, puis reçu de la Xbox Series les axes 0, 2 et 3 ainsi que les boutons `XboxA` et `XboxB`.
 - Le diagnostic interactif ouvre une fenêtre avec compte à rebours, active l’entrée en arrière-plan uniquement pendant ses quinze secondes, puis restaure la politique GameInput par défaut et ferme la fenêtre.
 - Les essais effectués après l’extinction automatique de la manette ne sont pas utilisés pour invalider les relevés faits lorsqu’elle était connectée.
+
+## Extraction des diagnostics — 13 décembre 2026
+
+Référence Git : HEAD `1b3dba6b9`. La mesure avant utilise le worktree après les étapes 1–4 ; la mesure après utilise ce même worktree avec l’étape 5 et les renommages des consommateurs. Ces deux états locaux ne constituent pas deux commits.
+
+La collecte et les 29 codes de diagnostic sont dans Infrastructure. Les valeurs des codes, les ressources traduites et les neuf méthodes natives/techniques conservées restent inchangées. App traduit les entrées seulement lorsque le lecteur de diagnostic est consulté, via `GameInputDiagnosticPresenter`. Les suffixes techniques et le diagnostic imbriqué « aucune correspondance » sont préservés.
+
+Les noms à points ont également été appliqués à 46 fichiers restants du worktree, dont les tests, les sources graphiques et la paire XAML/code-behind des options. Les noms des types restent inchangés. Le projet de tests partageant `Device.List.Scenarios.cs` référence son nouveau chemin.
+
+### Mesure intrinsèque
+
+Windows x64, .NET 10.0.16, mêmes processus de test et scénario WPF existant. Par opération : 4 000 appels de chauffe, puis cinq séries de 20 000 appels. Temps par `Stopwatch.GetTimestamp`, allocations par `GC.GetAllocatedBytesForCurrentThread`. L’opération Lecture appelle `RecordControllerReading` avec le même identifiant et les mêmes capacités. Détaillé ajoute une taille brute 64 et une copie de 64 octets. Lecture + présentation ajoute immédiatement la récupération du texte final. Aucun accès à un périphérique physique dans ce banc.
+
+Temps en ns/op ; triplets minimum / médiane / maximum. Le gain correspond à la diminution de la médiane, donc un gain négatif signale une régression.
+
+| Configuration | Opération | Avant min / médiane / max | Après min / médiane / max | Gain médian | Avant → après B/op |
+|---|---|---:|---:|---:|---:|
+| Debug | Lecture | 600.62 / 779.15 / 984.21 | 62.85 / 111.00 / 147.42 | 85.75 % | 448 → 232 |
+| Debug | Détaillé + suffixes | 652.67 / 793.09 / 1659.04 | 219.39 / 240.91 / 436.29 | 69.62 % | 680 → 472 |
+| Debug | Lecture + présentation | 686.50 / 715.86 / 1077.29 | 499.62 / 521.21 / 1001.01 | 27.19 % | 448 → 560 |
+| Release | Lecture | 572.61 / 754.83 / 833.46 | 25.99 / 75.27 / 141.71 | 90.03 % | 448 → 232 |
+| Release | Détaillé + suffixes | 507.20 / 787.70 / 1064.38 | 362.22 / 385.73 / 485.93 | 51.03 % | 680 → 472 |
+| Release | Lecture + présentation | 429.52 / 523.27 / 716.42 | 1012.22 / 1038.69 / 1840.84 | -98.50 % | 448 → 560 |
+
+Les allocations baissent de 48,21 % pour la collecte de lecture et de 30,59 % pour le diagnostic détaillé. Collecte et traduction immédiate augmentent de 25 % : le record et son tableau d’arguments s’ajoutent au tableau utilisé par le présentateur. La traduction est différée, pas supprimée. Le chemin lecture + présentation régresse de 98,50 % en médiane Release sur ce relevé ; ne pas présenter cette extraction comme une accélération de ce chemin. Les écarts importants entre minimum et maximum, ainsi que l’évolution du JIT/tiering pendant les séries courtes, limitent l’interprétation des temps. Aucune conclusion FPS ni extrapolation à l’ensemble de l’acquisition.
+
+### Validation
+
+App et Infrastructure : compilations Debug et Release sans erreur ni avertissement. 93 tests ciblés réussis par configuration : 61 entrées physiques/affectations/vibrations, 28 présentation/catalogue graphique, quatre diagnostics structurés et traduction. Les projets de tests conservent leurs avertissements préexistants, hors périmètre. Les tests de diagnostic couvrent codes/paramètres, immutabilité des suffixes, diagnostics imbriqués, valeurs nulles, ordre d’énumération et suppression d’une entrée. La lecture native de mémoire n’a pas été modifiée.
+
+Le contrôle temporaire de mesure a été supprimé ; seuls les quatre tests permanents de non-régression restent. Aucune nouvelle traduction, aucun commit et aucun changement des HRESULT ou des chemins de fermeture du moniteur.

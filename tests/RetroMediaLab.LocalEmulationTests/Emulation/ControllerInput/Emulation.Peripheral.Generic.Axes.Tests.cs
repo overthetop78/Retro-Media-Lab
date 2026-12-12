@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using RetroMediaLab.App.Functions.Input.Bindings;

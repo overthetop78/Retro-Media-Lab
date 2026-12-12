@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.Emulation;
 using System.IO;
 using System.Net.Http;
@@ -266,9 +267,9 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
         var source = new DeviceSettingsViews.DeviceListScenarios.Source();
         source.Devices = source.Devices.Select(device => device with
         {
-            Controls = [new(RetroMediaLab.App.Services.Input.GameInput.GameInputControlType.Axis, 0, default),
-                new(RetroMediaLab.App.Services.Input.GameInput.GameInputControlType.Axis, 1, default),
-                new(RetroMediaLab.App.Services.Input.GameInput.GameInputControlType.Axis, 2, default)]
+            Controls = [new(RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput.GameInputControlType.Axis, 0, default),
+                new(RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput.GameInputControlType.Axis, 1, default),
+                new(RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput.GameInputControlType.Axis, 2, default)]
         }).ToArray();
         var editor = new InputBindingEditor { AnalogControllerSource = source };
         var changes = 0;
@@ -328,8 +329,8 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
         source.Devices = [device with
         {
             StandardCapabilities = device.StandardCapabilities with { HasGamepad = false },
-            Controls = [new(RetroMediaLab.App.Services.Input.GameInput.GameInputControlType.Axis, 2, default),
-                new(RetroMediaLab.App.Services.Input.GameInput.GameInputControlType.Axis, 7, default)]
+            Controls = [new(RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput.GameInputControlType.Axis, 2, default),
+                new(RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput.GameInputControlType.Axis, 7, default)]
         }];
         var editor = new InputBindingEditor { AnalogControllerSource = source };
         try

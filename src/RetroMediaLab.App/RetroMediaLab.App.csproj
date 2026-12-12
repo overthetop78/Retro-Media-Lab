@@ -73,8 +73,6 @@
     <Resource Include="Assets\Icons\FileTypes\*.ico" />
     <Resource Include="Assets\Media\*.png" />
     <Resource Include="Assets\Cursors\*.cur" />
-    <EmbeddedResource Include="Assets\Input\gamecontrollerdb.txt" LogicalName="RetroMediaLab.App.Assets.Input.gamecontrollerdb.txt" />
-    <None Include="Assets\Input\SDL_GameControllerDB.LICENSE" />
   </ItemGroup>
 
   <ItemGroup>

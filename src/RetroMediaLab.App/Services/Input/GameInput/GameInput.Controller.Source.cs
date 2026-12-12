@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 namespace RetroMediaLab.App.Services.Input.GameInput;
 internal sealed class GameInputControllerSource : IGameInputControllerSource
 {

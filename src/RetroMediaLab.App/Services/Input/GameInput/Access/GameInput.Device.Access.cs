@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Contracts.Services.Input;
 using RetroMediaLab.App.Constants.Input.GameInput;
 using RetroMediaLab.App.Constants.Localization;
