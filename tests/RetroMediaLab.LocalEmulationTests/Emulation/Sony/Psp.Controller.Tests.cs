@@ -82,7 +82,7 @@ public sealed class PspControllerTests
 
         var port = Assert.Single(settings.ControllerPorts);
         var choice = Assert.Single(port.ControllerChoices, item => item.Id == PeripheralCategory.Joystick.ToString());
-        Assert.Equal(EmulationPeripheralHardwareIds.SonyPsp1000, choice.DefaultVisualId);
+        Assert.Equal(PeripheralHardwareIds.SonyPsp1000, choice.DefaultVisualId);
         var ids = choice.BindingDefinitions!.Select(item => item.Id).ToHashSet();
         Assert.All(choice.BindingDefinitions!.Where(item => item.OppositeDirectionId is not null), item =>
             Assert.Equal(item.Id, choice.BindingDefinitions!.Single(other => other.Id == item.OppositeDirectionId).OppositeDirectionId));

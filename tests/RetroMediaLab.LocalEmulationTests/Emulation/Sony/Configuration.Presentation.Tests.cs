@@ -207,7 +207,7 @@ public sealed class ConfigurationPresentationTests
         var input = InputSettingsFunctions.Describe(Configuration(Beetle.Id));
         var choices = input.ControllerPorts.First().ControllerChoices;
         var dualShock = choices.Single(choice => choice.Id == nameof(PeripheralCategory.DualShock));
-        Assert.Equal(EmulationPeripheralHardwareIds.SonyDualShock1, dualShock.DefaultVisualId);
+        Assert.Equal(PeripheralHardwareIds.SonyDualShock1, dualShock.DefaultVisualId);
         foreach (var type in new[] { PeripheralCategory.AnalogController, PeripheralCategory.AnalogJoystick,
                      PeripheralCategory.Mouse, PeripheralCategory.NeGcon, PeripheralCategory.GunCon, PeripheralCategory.Justifier })
             Assert.NotEmpty(choices.Single(choice => choice.Id == type.ToString()).CompatibleVisualIds!);

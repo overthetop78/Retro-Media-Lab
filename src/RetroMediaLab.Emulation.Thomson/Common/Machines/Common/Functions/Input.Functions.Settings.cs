@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Thomson.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
 namespace RetroMediaLab.Emulation.Thomson.Common.Machines.Common.Functions;
@@ -15,15 +17,15 @@ internal static class InputSettingsFunctions
         var mouse = new EmulationInputBindingSet(MouseDefinitions(), mouseValues, EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true);
         var choices = new[]
         {
-            new EmulationControllerChoice(PeripheralCategory.None.ToString(), "Emulation.Controller.None", BindingDefinitions: []) { Category = EmulationControllerCategory.None },
+            new EmulationControllerChoice(PeripheralCategory.None.ToString(), "Emulation.Controller.None", BindingDefinitions: []) { Category = PeripheralHardwareCategory.None },
             new EmulationControllerChoice(
                 PeripheralCategory.Joystick.ToString(),
                 "Emulation.Thomson.Controller.Joystick",
                 BindingDefinitions: ControllerCatalog.Definitions(PeripheralCategory.Joystick),
-                CompatibleVisualIds: [EmulationPeripheralHardwareIds.ThomsonMj90102],
-                DefaultVisualId: EmulationPeripheralHardwareIds.ThomsonMj90102,
+                CompatibleVisualIds: [PeripheralHardwareIds.ThomsonMj90102],
+                DefaultVisualId: PeripheralHardwareIds.ThomsonMj90102,
                 VisualCommandIds: ControllerCatalog.VisualCommands
-            ) { Category = EmulationControllerCategory.Joystick }
+            ) { Category = PeripheralHardwareCategory.Joystick }
         };
         var ports = Enumerable.Range(ControllerConstants.FirstPort, CommonControllerFunctions.PortCount(configuration)).Select(port =>
         {
@@ -39,12 +41,12 @@ internal static class InputSettingsFunctions
                     binding?.Mappings ?? new Dictionary<string, string>(),
                     EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller,
                     true,
-                    CompatibleVisualIds: peripheral == PeripheralCategory.Joystick ? [EmulationPeripheralHardwareIds.ThomsonMj90102] : [],
-                    DefaultVisualId: peripheral == PeripheralCategory.Joystick ? EmulationPeripheralHardwareIds.ThomsonMj90102 : null,
+                    CompatibleVisualIds: peripheral == PeripheralCategory.Joystick ? [PeripheralHardwareIds.ThomsonMj90102] : [],
+                    DefaultVisualId: peripheral == PeripheralCategory.Joystick ? PeripheralHardwareIds.ThomsonMj90102 : null,
                     VisualCommandIds: peripheral == PeripheralCategory.Joystick ? ControllerCatalog.VisualCommands : null
                 ),
                 binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent,
-                binding?.VisualId ?? (peripheral == PeripheralCategory.Joystick ? EmulationPeripheralHardwareIds.ThomsonMj90102 : null)
+                binding?.VisualId ?? (peripheral == PeripheralCategory.Joystick ? PeripheralHardwareIds.ThomsonMj90102 : null)
             ) { OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
         }).ToArray();
         return new(keyboard, mouse, ports);

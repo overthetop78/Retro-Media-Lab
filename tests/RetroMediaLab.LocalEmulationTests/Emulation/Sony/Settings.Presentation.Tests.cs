@@ -97,9 +97,9 @@ public sealed class SettingsPresentationTests
         var port = Assert.Single(InputSettingsFunctions.Describe(configuration).ControllerPorts);
         Assert.Equal(16, port.Bindings.Definitions.Count);
         var controller = Assert.Single(port.ControllerChoices, choice => choice.Id == "Joystick");
-        Assert.Equal(new[] { EmulationPeripheralHardwareIds.SonyPsp1000, EmulationPeripheralHardwareIds.SonyPsp2000,
-            EmulationPeripheralHardwareIds.SonyPsp3000, EmulationPeripheralHardwareIds.SonyPspGo }, controller.CompatibleVisualIds);
-        Assert.Equal(EmulationPeripheralHardwareIds.SonyPsp1000, controller.DefaultVisualId);
+        Assert.Equal(new[] { PeripheralHardwareIds.SonyPsp1000, PeripheralHardwareIds.SonyPsp2000,
+            PeripheralHardwareIds.SonyPsp3000, PeripheralHardwareIds.SonyPspGo }, controller.CompatibleVisualIds);
+        Assert.Equal(PeripheralHardwareIds.SonyPsp1000, controller.DefaultVisualId);
     }
 
     [Fact]
@@ -315,7 +315,7 @@ public sealed class SettingsPresentationTests
         var configuration = new MachineConfiguration(model, emulator);
         var settings = InputSettingsFunctions.Describe(configuration);
         var port = settings.ControllerPorts.First(item => !item.IsUsb);
-        var edited = port with { SelectedControllerId = "Joystick", VisualId = EmulationPeripheralHardwareIds.SonyAsciiSpecializedPad,
+        var edited = port with { SelectedControllerId = "Joystick", VisualId = PeripheralHardwareIds.SonyAsciiSpecializedPad,
             Bindings = port.Bindings with { Values = new Dictionary<string, string> { ["Slow"] = "Keyboard:F1" } } };
         var saved = InputSettingsFunctions.Apply(configuration, settings with
         { ControllerPorts = settings.ControllerPorts.Select(item => item.Number == port.Number ? edited : item).ToArray() });
@@ -334,7 +334,7 @@ public sealed class SettingsPresentationTests
         var port = InputSettingsFunctions.Describe(new MachineConfiguration(model, emulator)).ControllerPorts
             .First(item => item.ControllerChoices.Any(choice => choice.Id == "DanceMat"));
         var mat = Assert.Single(port.ControllerChoices, choice => choice.Id == "DanceMat");
-        Assert.Equal(EmulationPeripheralHardwareIds.SonyDanceMat, mat.DefaultVisualId);
+        Assert.Equal(PeripheralHardwareIds.SonyDanceMat, mat.DefaultVisualId);
         Assert.Equal(10, mat.BindingDefinitions!.Count);
         Assert.Equal(10, mat.VisualCommandIds!.Count);
         foreach (var key in new[] { "Up", "Down", "Left", "Right" })

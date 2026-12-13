@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Sony.Common.Functions.ControllerFunctions;
 namespace RetroMediaLab.Emulation.Sony.Common.Machines.Common.Functions;
@@ -17,8 +19,8 @@ internal static partial class InputSettingsFunctions
         var mouse = model.MouseButtonCount > 0 || usbMouse ? new EmulationInputBindingSet(usbMouse ? [.. MouseDefinitions(), Definition(nameof(MouseAction.MiddleButton), "Emulation.Mouse.Button.Middle", "Mouse:Middle")] : MouseDefinitions(), EmulationSdk.InputProcessing.MouseBindings(input.MouseButtonMappings, MouseAction.None), EmulationInputSource.Mouse | EmulationInputSource.Keyboard | EmulationInputSource.Controller, true) : null;
         if (usbMouse && mouse is not null) mouse = mouse with
         {
-            CompatibleVisualIds = [EmulationPeripheralHardwareIds.SonyUsbMouse],
-            DefaultVisualId = EmulationPeripheralHardwareIds.SonyUsbMouse,
+            CompatibleVisualIds = [PeripheralHardwareIds.SonyUsbMouse],
+            DefaultVisualId = PeripheralHardwareIds.SonyUsbMouse,
             VisualCommandIds = UsbMouseVisualCommands()
         };
         var indexes = Enumerable.Range(ControllerPortConstants.MinimumControllerPort, CommonControllerFunctions.PortCount(configuration));
@@ -236,22 +238,22 @@ internal static partial class InputSettingsFunctions
         VisualOutputDefinitions = VisualOutputs(configuration, type, model),
         Category = type switch
         {
-            PeripheralCategory.None => EmulationControllerCategory.None,
-            PeripheralCategory.Automatic => EmulationControllerCategory.Unspecified,
-            PeripheralCategory.AnalogJoystick => EmulationControllerCategory.Joystick,
-            PeripheralCategory.DanceMat => EmulationControllerCategory.DanceSimulation,
-            PeripheralCategory.ArcadeStick => EmulationControllerCategory.Joystick,
-            PeripheralCategory.NeGcon or PeripheralCategory.NeGconRumble => EmulationControllerCategory.RacingSimulation,
-            PeripheralCategory.GunCon or PeripheralCategory.GunCon2 or PeripheralCategory.Justifier or PeripheralCategory.Mouse => EmulationControllerCategory.PointingDevice,
-            PeripheralCategory.Keyboard or PeripheralCategory.KeyboardAndMouse => EmulationControllerCategory.OtherSimulation,
+            PeripheralCategory.None => PeripheralHardwareCategory.None,
+            PeripheralCategory.Automatic => PeripheralHardwareCategory.Unspecified,
+            PeripheralCategory.AnalogJoystick => PeripheralHardwareCategory.Joystick,
+            PeripheralCategory.DanceMat => PeripheralHardwareCategory.DanceSimulation,
+            PeripheralCategory.ArcadeStick => PeripheralHardwareCategory.Joystick,
+            PeripheralCategory.NeGcon or PeripheralCategory.NeGconRumble => PeripheralHardwareCategory.RacingSimulation,
+            PeripheralCategory.GunCon or PeripheralCategory.GunCon2 or PeripheralCategory.Justifier or PeripheralCategory.Mouse => PeripheralHardwareCategory.PointingDevice,
+            PeripheralCategory.Keyboard or PeripheralCategory.KeyboardAndMouse => PeripheralHardwareCategory.OtherSimulation,
             _ => ControllerCatalog.Visuals(type, model.Id == ModelConstants.PlayStation2) is not null
-                ? EmulationControllerCategory.Unspecified : EmulationControllerCategory.Gamepad
+                ? PeripheralHardwareCategory.Unspecified : PeripheralHardwareCategory.Gamepad
         }
     };
 
     private static IReadOnlyList<string>? ChoiceVisuals(PeripheralCategory type, Model model, MachineConfiguration configuration, int port) =>
-        ControllerCatalog.IsUsbPort(configuration, port) && type == PeripheralCategory.Keyboard ? [EmulationPeripheralHardwareIds.SonyUsbKeyboard]
-        : ControllerCatalog.IsUsbPort(configuration, port) && type == PeripheralCategory.Mouse ? [EmulationPeripheralHardwareIds.SonyUsbMouse]
+        ControllerCatalog.IsUsbPort(configuration, port) && type == PeripheralCategory.Keyboard ? [PeripheralHardwareIds.SonyUsbKeyboard]
+        : ControllerCatalog.IsUsbPort(configuration, port) && type == PeripheralCategory.Mouse ? [PeripheralHardwareIds.SonyUsbMouse]
         : ControllerCatalog.Visuals(type, model.Id == ModelConstants.PlayStation2) ?? CompatibleVisualIds(type, model);
 
     /// <summary>Décrit les touches du clavier principal selon les règles matérielles déjà utilisées.</summary>

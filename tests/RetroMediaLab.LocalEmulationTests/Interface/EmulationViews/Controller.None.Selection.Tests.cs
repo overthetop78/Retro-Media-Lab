@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.Emulation;
 using System.IO;
@@ -10,7 +11,6 @@ using RetroMediaLab.App.Controllers.Emulation.Input;
 using RetroMediaLab.App.Views.Controls.Emulation.Input;
 using RetroMediaLab.App.Views.Controls.Options;
 using RetroMediaLab.Emulation.Contracts;
-using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Tests.Application.TestInfrastructure;
 using Xunit.Abstractions;
@@ -66,7 +66,7 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
                     foreach (var selector in selectors)
                     {
                         var categories = selector.Items.OfType<EmulationControllerCategoryChoiceView>().ToArray();
-                        var none = categories.SingleOrDefault(category => category.Category == EmulationControllerCategory.None);
+                        var none = categories.SingleOrDefault(category => category.Category == PeripheralHardwareCategory.None);
                         if (none is null)
                         {
                             var index = Array.IndexOf(selectors, selector);
@@ -172,9 +172,9 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
             var root = BuildInputViews();
             foreach (var (id, category, keyboard, mouse) in new[]
             {
-                ("Keyboard", EmulationControllerCategory.OtherSimulation, true, false),
-                ("Mouse", EmulationControllerCategory.PointingDevice, false, true),
-                ("None", EmulationControllerCategory.None, false, false)
+                ("Keyboard", PeripheralHardwareCategory.OtherSimulation, true, false),
+                ("Mouse", PeripheralHardwareCategory.PointingDevice, false, true),
+                ("None", PeripheralHardwareCategory.None, false, false)
             })
             {
                 var selector = Descendants(root).OfType<ComboBox>().First(combo =>

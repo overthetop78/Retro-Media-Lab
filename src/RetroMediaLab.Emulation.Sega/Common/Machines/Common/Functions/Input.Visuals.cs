@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions;
 
 internal static partial class InputSettingsFunctions
@@ -5,58 +6,58 @@ internal static partial class InputSettingsFunctions
     private static IReadOnlyList<string>? CompatibleVisualIds(PeripheralCategory type) =>
         type switch
         {
-            PeripheralCategory.Joypad => [EmulationPeripheralHardwareIds.QuickShot,
-                EmulationPeripheralHardwareIds.CompetitionPro5000,
-                EmulationPeripheralHardwareIds.ZipstikSuperPro],
-            PeripheralCategory.SegaSg1000Joystick => [EmulationPeripheralHardwareIds.SegaSg1000Joystick],
-            PeripheralCategory.SegaSg1000IiJoypad => [EmulationPeripheralHardwareIds.SegaSg1000Ii],
-            PeripheralCategory.SegaMasterSystemController => [EmulationPeripheralHardwareIds.MasterSystem],
-            PeripheralCategory.SegaControlStick => [EmulationPeripheralHardwareIds.SegaControlStick],
-            PeripheralCategory.SegaGameGearController => [EmulationPeripheralHardwareIds.GameGearControls],
-            PeripheralCategory.SegaMegaDriveThreeButton => [EmulationPeripheralHardwareIds.MegaDrive3],
-            PeripheralCategory.SegaMegaDriveSixButton => [EmulationPeripheralHardwareIds.MegaDrive6],
-            PeripheralCategory.SegaSaturnController => [EmulationPeripheralHardwareIds.Saturn],
-            PeripheralCategory.SegaSaturnThreeDControlPad => [EmulationPeripheralHardwareIds.Saturn3D],
+            PeripheralCategory.Joypad => [PeripheralHardwareIds.QuickShot,
+                PeripheralHardwareIds.CompetitionPro5000,
+                PeripheralHardwareIds.ZipstikSuperPro],
+            PeripheralCategory.SegaSg1000Joystick => [PeripheralHardwareIds.SegaSg1000Joystick],
+            PeripheralCategory.SegaSg1000IiJoypad => [PeripheralHardwareIds.SegaSg1000Ii],
+            PeripheralCategory.SegaMasterSystemController => [PeripheralHardwareIds.MasterSystem],
+            PeripheralCategory.SegaControlStick => [PeripheralHardwareIds.SegaControlStick],
+            PeripheralCategory.SegaGameGearController => [PeripheralHardwareIds.GameGearControls],
+            PeripheralCategory.SegaMegaDriveThreeButton => [PeripheralHardwareIds.MegaDrive3],
+            PeripheralCategory.SegaMegaDriveSixButton => [PeripheralHardwareIds.MegaDrive6],
+            PeripheralCategory.SegaSaturnController => [PeripheralHardwareIds.Saturn],
+            PeripheralCategory.SegaSaturnThreeDControlPad => [PeripheralHardwareIds.Saturn3D],
             PeripheralCategory.SegaSaturnVirtuaStick =>
-                [EmulationPeripheralHardwareIds.SegaSaturnVirtuaStickHss0104,
-                    EmulationPeripheralHardwareIds.SegaSaturnVirtuaStickHss0136],
-            PeripheralCategory.SegaDreamcastController => [EmulationPeripheralHardwareIds.Dreamcast],
-            PeripheralCategory.SegaDreamcastKeyboard => [EmulationPeripheralHardwareIds.DreamcastKeyboard],
-            PeripheralCategory.SegaDreamcastMouse => [EmulationPeripheralHardwareIds.DreamcastMouse],
-            PeripheralCategory.SegaDreamcastArcadeStick => [EmulationPeripheralHardwareIds.DreamcastArcadeStick],
-            PeripheralCategory.SegaDreamcastTwinStick => [EmulationPeripheralHardwareIds.DreamcastTwinStick],
-            PeripheralCategory.SegaArcadePowerStick => [EmulationPeripheralHardwareIds.SegaArcadePowerStick3],
-            PeripheralCategory.SegaArcadePowerStickSixButton => [EmulationPeripheralHardwareIds.SegaArcadePowerStick6],
+                [PeripheralHardwareIds.SegaSaturnVirtuaStickHss0104,
+                    PeripheralHardwareIds.SegaSaturnVirtuaStickHss0136],
+            PeripheralCategory.SegaDreamcastController => [PeripheralHardwareIds.Dreamcast],
+            PeripheralCategory.SegaDreamcastKeyboard => [PeripheralHardwareIds.DreamcastKeyboard],
+            PeripheralCategory.SegaDreamcastMouse => [PeripheralHardwareIds.DreamcastMouse],
+            PeripheralCategory.SegaDreamcastArcadeStick => [PeripheralHardwareIds.DreamcastArcadeStick],
+            PeripheralCategory.SegaDreamcastTwinStick => [PeripheralHardwareIds.DreamcastTwinStick],
+            PeripheralCategory.SegaArcadePowerStick => [PeripheralHardwareIds.SegaArcadePowerStick3],
+            PeripheralCategory.SegaArcadePowerStickSixButton => [PeripheralHardwareIds.SegaArcadePowerStick6],
             PeripheralCategory.SegaHandleController or PeripheralCategory.SegaSaturnMissionStick =>
-                [EmulationPeripheralHardwareIds.FlightStick],
-            PeripheralCategory.SegaSaturnArcadeRacer => [EmulationPeripheralHardwareIds.RacingWheel],
+                [PeripheralHardwareIds.FlightStick],
+            PeripheralCategory.SegaSaturnArcadeRacer => [PeripheralHardwareIds.RacingWheel],
             _ => null
         };
 
     private static string? DefaultVisualId(PeripheralCategory type) =>
         type switch
         {
-            PeripheralCategory.Joypad => EmulationPeripheralHardwareIds.QuickShot,
-            PeripheralCategory.SegaSg1000Joystick => EmulationPeripheralHardwareIds.SegaSg1000Joystick,
-            PeripheralCategory.SegaSg1000IiJoypad => EmulationPeripheralHardwareIds.SegaSg1000Ii,
-            PeripheralCategory.SegaMasterSystemController => EmulationPeripheralHardwareIds.MasterSystem,
-            PeripheralCategory.SegaControlStick => EmulationPeripheralHardwareIds.SegaControlStick,
-            PeripheralCategory.SegaGameGearController => EmulationPeripheralHardwareIds.GameGearControls,
-            PeripheralCategory.SegaMegaDriveThreeButton => EmulationPeripheralHardwareIds.MegaDrive3,
-            PeripheralCategory.SegaMegaDriveSixButton => EmulationPeripheralHardwareIds.MegaDrive6,
-            PeripheralCategory.SegaSaturnController => EmulationPeripheralHardwareIds.Saturn,
-            PeripheralCategory.SegaSaturnThreeDControlPad => EmulationPeripheralHardwareIds.Saturn3D,
-            PeripheralCategory.SegaSaturnVirtuaStick => EmulationPeripheralHardwareIds.SegaSaturnVirtuaStickHss0104,
-            PeripheralCategory.SegaDreamcastController => EmulationPeripheralHardwareIds.Dreamcast,
-            PeripheralCategory.SegaDreamcastKeyboard => EmulationPeripheralHardwareIds.DreamcastKeyboard,
-            PeripheralCategory.SegaDreamcastMouse => EmulationPeripheralHardwareIds.DreamcastMouse,
-            PeripheralCategory.SegaDreamcastArcadeStick => EmulationPeripheralHardwareIds.DreamcastArcadeStick,
-            PeripheralCategory.SegaDreamcastTwinStick => EmulationPeripheralHardwareIds.DreamcastTwinStick,
-            PeripheralCategory.SegaArcadePowerStick => EmulationPeripheralHardwareIds.SegaArcadePowerStick3,
-            PeripheralCategory.SegaArcadePowerStickSixButton => EmulationPeripheralHardwareIds.SegaArcadePowerStick6,
+            PeripheralCategory.Joypad => PeripheralHardwareIds.QuickShot,
+            PeripheralCategory.SegaSg1000Joystick => PeripheralHardwareIds.SegaSg1000Joystick,
+            PeripheralCategory.SegaSg1000IiJoypad => PeripheralHardwareIds.SegaSg1000Ii,
+            PeripheralCategory.SegaMasterSystemController => PeripheralHardwareIds.MasterSystem,
+            PeripheralCategory.SegaControlStick => PeripheralHardwareIds.SegaControlStick,
+            PeripheralCategory.SegaGameGearController => PeripheralHardwareIds.GameGearControls,
+            PeripheralCategory.SegaMegaDriveThreeButton => PeripheralHardwareIds.MegaDrive3,
+            PeripheralCategory.SegaMegaDriveSixButton => PeripheralHardwareIds.MegaDrive6,
+            PeripheralCategory.SegaSaturnController => PeripheralHardwareIds.Saturn,
+            PeripheralCategory.SegaSaturnThreeDControlPad => PeripheralHardwareIds.Saturn3D,
+            PeripheralCategory.SegaSaturnVirtuaStick => PeripheralHardwareIds.SegaSaturnVirtuaStickHss0104,
+            PeripheralCategory.SegaDreamcastController => PeripheralHardwareIds.Dreamcast,
+            PeripheralCategory.SegaDreamcastKeyboard => PeripheralHardwareIds.DreamcastKeyboard,
+            PeripheralCategory.SegaDreamcastMouse => PeripheralHardwareIds.DreamcastMouse,
+            PeripheralCategory.SegaDreamcastArcadeStick => PeripheralHardwareIds.DreamcastArcadeStick,
+            PeripheralCategory.SegaDreamcastTwinStick => PeripheralHardwareIds.DreamcastTwinStick,
+            PeripheralCategory.SegaArcadePowerStick => PeripheralHardwareIds.SegaArcadePowerStick3,
+            PeripheralCategory.SegaArcadePowerStickSixButton => PeripheralHardwareIds.SegaArcadePowerStick6,
             PeripheralCategory.SegaHandleController or PeripheralCategory.SegaSaturnMissionStick =>
-                EmulationPeripheralHardwareIds.FlightStick,
-            PeripheralCategory.SegaSaturnArcadeRacer => EmulationPeripheralHardwareIds.RacingWheel,
+                PeripheralHardwareIds.FlightStick,
+            PeripheralCategory.SegaSaturnArcadeRacer => PeripheralHardwareIds.RacingWheel,
             _ => null
         };
 

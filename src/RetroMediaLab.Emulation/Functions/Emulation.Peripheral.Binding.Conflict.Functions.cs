@@ -1,10 +1,11 @@
+using RetroMediaLab.Emulation.Enums;
 namespace RetroMediaLab.Emulation.Functions;
 
 internal static class EmulationPeripheralBindingConflictFunctions
 {
     private sealed record Entry(
         EmulationPeripheralBindingTarget Target,
-        EmulationControllerCategory Category,
+        PeripheralHardwareCategory Category,
         string Binding,
         bool IsAxis);
 
@@ -218,10 +219,10 @@ internal static class EmulationPeripheralBindingConflictFunctions
         }
 
         bool firstKeyboard =
-            first.Category == EmulationControllerCategory.Keyboard;
+            first.Category == PeripheralHardwareCategory.Keyboard;
 
         bool secondKeyboard =
-            second.Category == EmulationControllerCategory.Keyboard;
+            second.Category == PeripheralHardwareCategory.Keyboard;
 
         if (firstKeyboard == secondKeyboard)
             return false;

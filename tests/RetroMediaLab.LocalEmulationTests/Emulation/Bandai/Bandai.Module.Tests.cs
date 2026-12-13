@@ -168,18 +168,18 @@ public sealed class BandaiModuleTests
         var choice = Assert.Single(port.ControllerChoices);
         Assert.Equal("Controllers.Enum.Gamepad", choice.DisplayResourceKey);
         Assert.Null(choice.InvariantDisplayValue);
-        Assert.Equal(EmulationPeripheralHardwareIds.NintendoNesPad, port.VisualId);
+        Assert.Equal(PeripheralHardwareIds.NintendoNesPad, port.VisualId);
         Assert.Equal(8, choice.VisualCommandIds!.Count);
         Assert.Equal("B", choice.VisualCommandIds[EmulationControllerVisualControl.PrimaryAction]);
         Assert.Equal("A", choice.VisualCommandIds[EmulationControllerVisualControl.SecondaryAction]);
         Assert.Equal("Select", choice.VisualCommandIds[EmulationControllerVisualControl.Option]);
         Assert.Equal("Start", choice.VisualCommandIds[EmulationControllerVisualControl.Start]);
         Assert.Equal(port.Bindings.Definitions.Select(definition => definition.Id).Order(), choice.VisualCommandIds.Values.Order());
-        Assert.Equal(8, choice.VisualBindingDefinitions![EmulationPeripheralHardwareIds.NintendoNesPad].Count);
+        Assert.Equal(8, choice.VisualBindingDefinitions![PeripheralHardwareIds.NintendoNesPad].Count);
         Assert.Empty(port.Bindings.Values);
         Assert.All(port.Bindings.Definitions, definition => Assert.Empty(definition.DefaultBinding));
         var restored = RoundTrip(InputSettingsFunctions.Apply(configuration, InputSettingsFunctions.Describe(configuration)));
-        Assert.Equal(EmulationPeripheralHardwareIds.NintendoNesPad, Assert.Single(restored.Input.Controllers!).VisualId);
+        Assert.Equal(PeripheralHardwareIds.NintendoNesPad, Assert.Single(restored.Input.Controllers!).VisualId);
     }
 
     private static MachineConfiguration RoundTrip(MachineConfiguration configuration)

@@ -5,6 +5,9 @@ namespace RetroMediaLab.Emulation;
 /// <summary>Accès aux services du SDK par leurs contrats publics, sans connaissance de l’identité des modules.</summary>
 public static class EmulationSdk
 {
+    /// <summary>Catalogue matériel commun fourni par l’hôte.</summary>
+    public static IPeripheralHardwareCatalog? PeripheralHardwareCatalog { get; set; }
+
     /// <summary>Traitements PCM facultatifs fournis par l'hôte ; sans service, les gains historiques restent disponibles par la source commune de compatibilité.</summary>
     public static RetroMediaLab.Audio.Contracts.IAudioSampleProcessing? AudioSampleProcessing { get; set; }
 

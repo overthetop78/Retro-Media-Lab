@@ -70,11 +70,13 @@ public sealed class GameInputAcquisitionTests(StaExecutionScenarios sta)
     });
 
     [Fact]
-    public void WindowsAcquisitionLivesInInfrastructureWithoutUpperLayerReferences()
+    public void WindowsAcquisitionAndSdkFollowDependencyDirection()
     {
         var assembly = typeof(GameInputDeviceMonitor).Assembly;
         Assert.Same(assembly, typeof(RawGameControllerFallback).Assembly);
+        Assert.Contains(assembly.GetReferencedAssemblies(), reference => reference.Name == "retromedialab.emulation");
+        Assert.DoesNotContain(typeof(EmulationControllerState).Assembly.GetReferencedAssemblies(), reference => reference.Name == "retromedialab.infrastructure");
         Assert.DoesNotContain(assembly.GetReferencedAssemblies(), reference =>
-            reference.Name is "retromedialab.app" or "retromedialab.emulation" or "PresentationFramework" or "PresentationCore");
+            reference.Name is "retromedialab.app" or "PresentationFramework" or "PresentationCore");
     }
 }

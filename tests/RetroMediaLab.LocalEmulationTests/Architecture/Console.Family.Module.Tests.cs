@@ -1251,12 +1251,12 @@ public sealed class ConsoleFamilyModuleTests
             var megaDrive = Assert.IsType<MachineConfiguration>(emulation.CreateConfiguration("MegaDrive"));
             var configured = megaDrive with
             {
-                Input = new InputConfiguration(Controllers: [new ControllerBinding(0, PeripheralCategory.SegaMegaDriveThreeButton, VisualId: EmulationPeripheralHardwareIds.MegaDrive6)])
+                Input = new InputConfiguration(Controllers: [new ControllerBinding(0, PeripheralCategory.SegaMegaDriveThreeButton, VisualId: PeripheralHardwareIds.MegaDrive6)])
             };
             var described = module.DescribeInputSettings(configured);
             Assert.Equal(2, described.ControllerPorts.Count);
             var port = described.ControllerPorts[0];
-            Assert.Equal(EmulationPeripheralHardwareIds.MegaDrive3, port.VisualId);
+            Assert.Equal(PeripheralHardwareIds.MegaDrive3, port.VisualId);
             Assert.Contains(port.ControllerChoices, choice => choice.Id == PeripheralCategory.SegaMegaDriveThreeButton.ToString());
             Assert.Contains(port.ControllerChoices, choice => choice.Id == PeripheralCategory.SegaMegaDriveSixButton.ToString());
 
@@ -1265,17 +1265,17 @@ public sealed class ConsoleFamilyModuleTests
             Assert.Equal(2, masterPorts.Count);
             var masterPort = masterPorts[0];
             Assert.Contains(masterPort.ControllerChoices, choice => choice.Id == PeripheralCategory.SegaLightPhaser.ToString());
-            Assert.Equal(EmulationPeripheralHardwareIds.MasterSystem, masterPort.ControllerChoices.Single(choice => choice.Id == PeripheralCategory.SegaMasterSystemController.ToString()).DefaultVisualId);
+            Assert.Equal(PeripheralHardwareIds.MasterSystem, masterPort.ControllerChoices.Single(choice => choice.Id == PeripheralCategory.SegaMasterSystemController.ToString()).DefaultVisualId);
 
             var saturn = Assert.IsType<MachineConfiguration>(emulation.CreateConfiguration(ModelConstants.Saturn));
             var saturnPort = module.DescribeInputSettings(saturn).ControllerPorts[0];
-            Assert.Equal(EmulationPeripheralHardwareIds.Saturn, saturnPort.VisualId);
-            Assert.Equal(EmulationPeripheralHardwareIds.Saturn, saturnPort.ControllerChoices.Single(choice => choice.Id == PeripheralCategory.SegaSaturnController.ToString()).DefaultVisualId);
+            Assert.Equal(PeripheralHardwareIds.Saturn, saturnPort.VisualId);
+            Assert.Equal(PeripheralHardwareIds.Saturn, saturnPort.ControllerChoices.Single(choice => choice.Id == PeripheralCategory.SegaSaturnController.ToString()).DefaultVisualId);
 
             var dreamcast = Assert.IsType<MachineConfiguration>(emulation.CreateConfiguration(ModelConstants.Dreamcast));
             var dreamcastPort = module.DescribeInputSettings(dreamcast).ControllerPorts[0];
-            Assert.Equal(EmulationPeripheralHardwareIds.Dreamcast, dreamcastPort.VisualId);
-            Assert.Equal(EmulationPeripheralHardwareIds.Dreamcast, dreamcastPort.ControllerChoices.Single(choice => choice.Id == PeripheralCategory.SegaDreamcastController.ToString()).DefaultVisualId);
+            Assert.Equal(PeripheralHardwareIds.Dreamcast, dreamcastPort.VisualId);
+            Assert.Equal(PeripheralHardwareIds.Dreamcast, dreamcastPort.ControllerChoices.Single(choice => choice.Id == PeripheralCategory.SegaDreamcastController.ToString()).DefaultVisualId);
         }
         finally
         {
@@ -1328,7 +1328,7 @@ public sealed class ConsoleFamilyModuleTests
                             ["A"] = "Controller:gameinput:pad-0:ButtonA",
                             ["B"] = "Controller:gameinput:pad-0:ButtonB"
                         },
-                        VisualId: EmulationPeripheralHardwareIds.MegaDrive6)
+                        VisualId: PeripheralHardwareIds.MegaDrive6)
                 ])
             };
 
@@ -1337,7 +1337,7 @@ public sealed class ConsoleFamilyModuleTests
             var appliedBinding = Assert.Single(applied.Input!.Controllers!, binding => binding.Port == 0);
             Assert.Equal(PeripheralCategory.SegaMegaDriveSixButton, appliedBinding.Peripheral);
             Assert.Equal("gameinput:pad-0", appliedBinding.DeviceId);
-            Assert.Equal(EmulationPeripheralHardwareIds.MegaDrive6, appliedBinding.VisualId);
+            Assert.Equal(PeripheralHardwareIds.MegaDrive6, appliedBinding.VisualId);
             Assert.Equal(original.Input!.Controllers![0].Mappings, appliedBinding.Mappings);
 
             await emulation.SaveConfigurationAsync(applied);

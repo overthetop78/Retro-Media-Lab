@@ -1,12 +1,13 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Philips.Common.Machines.Common.Dictionaries;
 
 internal static class ControllerVisualDictionary
 {
     internal static string? VisualId(PeripheralCategory peripheral) => peripheral switch
     {
-        PeripheralCategory.Joystick => EmulationPeripheralHardwareIds.PhilipsVideopacJoystick,
-        PeripheralCategory.CdiGamepad => EmulationPeripheralHardwareIds.PhilipsCdiGamepad,
-        PeripheralCategory.Mouse => EmulationPeripheralHardwareIds.PhilipsCdiMouse,
+        PeripheralCategory.Joystick => PeripheralHardwareIds.PhilipsVideopacJoystick,
+        PeripheralCategory.CdiGamepad => PeripheralHardwareIds.PhilipsCdiGamepad,
+        PeripheralCategory.Mouse => PeripheralHardwareIds.PhilipsCdiMouse,
         _ => null
     };
 

@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Apple.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation.Apple.Common.Machines.AppleII.Dictionaries;
@@ -94,13 +96,13 @@ internal static class InputSettingsFunctions
         BindingDefinitions: ControllerDefinitions(category),
         CompatibleVisualIds: category == PeripheralCategory.AnalogJoystick ?
         [
-            EmulationPeripheralHardwareIds.AppleStandardJ665,
-            EmulationPeripheralHardwareIds.AppleA2M2002,
-            EmulationPeripheralHardwareIds.AppleChMachII,
-            EmulationPeripheralHardwareIds.AppleChMachIII,
-            EmulationPeripheralHardwareIds.AppleKraftPremiumII
+            PeripheralHardwareIds.AppleStandardJ665,
+            PeripheralHardwareIds.AppleA2M2002,
+            PeripheralHardwareIds.AppleChMachII,
+            PeripheralHardwareIds.AppleChMachIII,
+            PeripheralHardwareIds.AppleKraftPremiumII
         ] : null,
-        DefaultVisualId: category == PeripheralCategory.AnalogJoystick ? EmulationPeripheralHardwareIds.AppleStandardJ665 : null,
+        DefaultVisualId: category == PeripheralCategory.AnalogJoystick ? PeripheralHardwareIds.AppleStandardJ665 : null,
         VisualCommandIds: category == PeripheralCategory.AnalogJoystick ? new Dictionary<EmulationControllerVisualControl, string>
         {
             [EmulationControllerVisualControl.DirectionUp] = EmulationControllerCommandIds.Up,
@@ -112,9 +114,9 @@ internal static class InputSettingsFunctions
         } : null,
         VisualBindingDefinitions: category == PeripheralCategory.AnalogJoystick ? new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.AppleKraftPremiumII] = ControllerDefinitions(category).Where(definition => definition.Id != EmulationControllerCommandIds.Fire2).ToArray()
+            [PeripheralHardwareIds.AppleKraftPremiumII] = ControllerDefinitions(category).Where(definition => definition.Id != EmulationControllerCommandIds.Fire2).ToArray()
         } : null
-    ) { Category = category == PeripheralCategory.None ? EmulationControllerCategory.None : EmulationControllerCategory.Joystick };
+    ) { Category = category == PeripheralCategory.None ? PeripheralHardwareCategory.None : PeripheralHardwareCategory.Joystick };
     private static IReadOnlyList<InputBindingDefinition> ControllerDefinitions(PeripheralCategory category) => category == PeripheralCategory.None 
         ? [] 
         : InputSettingsFunctionsConstants.ControllerActions.Select(action => new InputBindingDefinition(action, InputSettingsFunctionsConstants.ResourceActionPrefix + action, string.Empty)

@@ -51,14 +51,14 @@ public class ControllerInputTests(RetroMediaLab.Tests.Application.TestInfrastruc
     public void HidReportsNormalizeLengthIdsValuesAndBackendErrors(int variant) => AnalogAndHidScenarios.Report(variant);
     [Fact] public Task SessionInputRoutesRemappedKeysAndReleasesInactiveSession() => sta.Run(BindingsAndFeedbackScenarios.Routing);
     [Theory]
-    [InlineData(0x045e,0x028e,"Xbox360",false)]
-    [InlineData(0x045e,0x0b12,"XboxSeries",false)]
-    [InlineData(0x10f5,0x7122,"XboxRematchCore",true)]
-    [InlineData(0x0810,0xe501,"MegaDrive6",true)]
-    [InlineData(0x0079,0x0006,"Nintendo64",true)]
-    [InlineData(0x054c,0x05c4,"PlayStation4",true)]
-    [InlineData(0x054c,0x09cc,"PlayStation4",true)]
-    [InlineData(0x054c,0x0ce6,"PlayStation5",true)]
+    [InlineData(0x045e,0x028e,"xbox-360",false)]
+    [InlineData(0x045e,0x0b12,"xbox-series",false)]
+    [InlineData(0x10f5,0x7122,"xbox-rematch-core",true)]
+    [InlineData(0x0810,0xe501,"mega-drive-6-usb-replica",true)]
+    [InlineData(0x0079,0x0006,"nintendo-64-usb-replica",true)]
+    [InlineData(0x054c,0x05c4,"sony-dualshock-4",true)]
+    [InlineData(0x054c,0x09cc,"sony-dualshock-4",true)]
+    [InlineData(0x054c,0x0ce6,"sony-dualsense",true)]
     public void KnownControllerIdentity(ushort vendor, ushort product, string model, bool exact) => DeviceClassificationScenarios.Known(vendor,product,model,exact);
     [Theory]
     [InlineData(0x045e, 0x028e)]
@@ -70,7 +70,7 @@ public class ControllerInputTests(RetroMediaLab.Tests.Application.TestInfrastruc
     [InlineData(0x054c, 0x09cc)]
     [InlineData(0x054c, 0x0ce6)]
     public void KnownPhysicalControllerName(ushort vendor, ushort product) => DeviceClassificationScenarios.KnownPhysicalName(vendor, product);
-    [Fact] public void UnknownAndAmbiguousVisualModels() => DeviceClassificationScenarios.VisualFallbacks();
+    [Fact] public void UnregisteredHardwareIsNotIdentified() => DeviceClassificationScenarios.UnknownHardware();
     [Fact] public void UnknownAndAmbiguousControllerNames() => DeviceClassificationScenarios.Fallbacks();
     [Theory] [InlineData(0x40000u,0,0,true)] [InlineData(0xeu,0,0,true)] [InlineData(1u,1,4,true)] [InlineData(1u,1,5,true)] [InlineData(1u,1,8,true)] [InlineData(1u,1,6,false)] [InlineData(1u,2,4,false)] [InlineData(0u,1,4,false)]
     public void ControllerClassificationUsesKindAndUsage(uint kind, ushort page, ushort usage, bool expected) => DeviceClassificationScenarios.Classification(kind,page,usage,expected);

@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Constants;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
@@ -135,7 +136,7 @@ public sealed class ColecoModuleTests
                         else Assert.DoesNotContain(definitions, action => action.Id is "SpinnerLeft" or "SpinnerRight");
                         if (choice.Id == PeripheralCategory.SuperAction.ToString())
                         {
-                            Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.ColecoSuperActionController, choice.DefaultVisualId);
+                            Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.ColecoSuperActionController, choice.DefaultVisualId);
                             Assert.Equal(definitions, choice.VisualBindingDefinitions![choice.DefaultVisualId!]);
                             Assert.Equal(spinner, choice.VisualCommandIds!.ContainsKey(RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.StickLeft));
                             Assert.Equal(spinner, choice.VisualCommandIds.ContainsKey(RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.StickRight));
@@ -143,7 +144,7 @@ public sealed class ColecoModuleTests
                         }
                         if (choice.Id == PeripheralCategory.Roller.ToString())
                         {
-                            Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.ColecoRollerController, choice.DefaultVisualId);
+                            Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.ColecoRollerController, choice.DefaultVisualId);
                             var visualDefinitions = choice.VisualBindingDefinitions![choice.DefaultVisualId!];
                             Assert.Equal(definitions.Select(action => action.Id), visualDefinitions.Select(action => action.Id));
                             Assert.All(visualDefinitions, action => Assert.Empty(action.DefaultBinding));

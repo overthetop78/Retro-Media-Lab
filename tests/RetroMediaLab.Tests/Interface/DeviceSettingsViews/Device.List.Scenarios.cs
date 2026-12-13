@@ -1,7 +1,8 @@
-using RetroMediaLab.App.Interfaces.Input.Controllers;
-using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
-using RetroMediaLab.App.Enums.Input.ControllerVisualization;
+using RetroMediaLab.Infrastructure.Hardware.Input.Interfaces;
+using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
+using RetroMediaLab.Infrastructure.Hardware.Input.Contracts;
+using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.App.Views.Controls.Options;
@@ -27,18 +28,60 @@ internal static class DeviceListScenarios
         public bool SetRumble(string id, float low, float high, float left, float right)
         { Rumbles.Add((id,low,high,left,right)); return RumbleResult(); }
     }
-    internal sealed class Profiles : IControllerProfileStore
+    internal sealed class Profiles : IPeripheralProfileStore
     {
-        public Dictionary<string, ControllerVisualProfile> Visual = [];
-        public Dictionary<string, ControllerAnalogDeadZoneProfile> Analog = [];
+        public Dictionary<string, PeripheralPresentationProfile>
+            Visual = [];
+
+        public Dictionary<string, ControllerAnalogDeadZoneProfile>
+            Analog = [];
+
         public List<string> Saved = [];
-        public IReadOnlyDictionary<string, ControllerVisualModel> GetModels() => Visual.ToDictionary(x => x.Key,x => x.Value.Model);
-        public ControllerVisualProfile? GetVisual(string id) => Visual.GetValueOrDefault(id);
-        public void SetVisual(string id, ControllerVisualModel model, string name) { Visual[id] = new(model,name); Saved.Add(id); }
-        public void RemoveVisual(string id) { Visual.Remove(id); Saved.Add(id); }
-        public ControllerAnalogDeadZoneProfile GetAnalog(string id) => Analog.GetValueOrDefault(id,ControllerAnalogDeadZoneProfile.Default);
-        public void PreviewAnalog(string id, ControllerAnalogDeadZoneProfile profile) => Analog[id] = profile;
-        public void SaveAnalog(string id, ControllerAnalogDeadZoneProfile profile) { Analog[id] = profile; Saved.Add(id); }
+
+        public IReadOnlyDictionary<string, string> GetModels()
+            => Visual.ToDictionary(
+                item => item.Key,
+                item => item.Value.PeripheralId);
+
+        public PeripheralPresentationProfile? GetVisual(
+            string id)
+            => Visual.GetValueOrDefault(id);
+
+        public void SetVisual(
+            string id,
+            string peripheralId,
+            string name)
+        {
+            Visual[id] = new(peripheralId, name);
+            Saved.Add(id);
+        }
+
+        public void RemoveVisual(string id)
+        {
+            Visual.Remove(id);
+            Saved.Add(id);
+        }
+
+        public ControllerAnalogDeadZoneProfile GetAnalog(
+            string id)
+            => Analog.GetValueOrDefault(
+                id,
+                ControllerAnalogDeadZoneProfile.Default);
+
+        public void PreviewAnalog(
+            string id,
+            ControllerAnalogDeadZoneProfile profile)
+        {
+            Analog[id] = profile;
+        }
+
+        public void SaveAnalog(
+            string id,
+            ControllerAnalogDeadZoneProfile profile)
+        {
+            Analog[id] = profile;
+            Saved.Add(id);
+        }
     }
     internal static GameInputDeviceDescriptor Device(string id) => new(id,"device " + id,"synthetic","virtual-pnp",0xfffe,1,0,default,default,"root",Guid.Empty,default,default,GameInputKind.Gamepad,
         GameInputRumbleMotors.LowFrequency | GameInputRumbleMotors.HighFrequency | GameInputRumbleMotors.LeftTrigger | GameInputRumbleMotors.RightTrigger,
@@ -53,13 +96,13 @@ internal static class DeviceListScenarios
         await view.RefreshDevicesAsync(false);
         Assert.Equal(2,view.DeviceSelector.Items.Count); Assert.Equal("device one",view.ProductNameText.Text);
         Assert.Equal(Visibility.Visible,view.ModelSelectorPanel.Visibility);
-        profiles.Visual["two"] = new(ControllerVisualModel.XboxOne,"custom two");
+        profiles.Visual["two"] = new(PeripheralHardwareIds.XboxSeries,"custom two");
         await view.RefreshDevicesAsync(true);
         view.DeviceSelector.SelectedIndex = 1; Assert.Equal("custom two",view.ProductNameText.Text);
         Assert.Same(source.Devices[1], Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).Device);
         Assert.Equal("device two", source.Devices[1].ProductName);
         Assert.Equal("custom two", Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).DisplayName);
-        Assert.Equal(ControllerVisualModel.XboxOne, view.Visualizer.Model);
+        Assert.Equal(PeripheralHardwareIds.XboxSeries, view.Visualizer.PeripheralId);
         source.Devices = [Device("two"),Device("three") with { VendorId = 0x054c, ProductId = 0x05c4 }];
         await view.RefreshDevicesAsync(false);
         Assert.Equal("two",Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).Device.Id);
@@ -73,15 +116,15 @@ internal static class DeviceListScenarios
         Assert.Empty(profiles.Saved);
         var physical = Device("exact") with { VendorId = 0x054c, ProductId = 0x05c4 };
         source.Devices = [physical];
-        profiles.Visual[physical.Id] = new(ControllerVisualModel.XboxOne, "custom exact");
+        profiles.Visual[physical.Id] = new(PeripheralHardwareIds.XboxSeries, "custom exact");
         await view.RefreshDevicesAsync(false);
-        Assert.Equal(ControllerVisualModel.XboxOne, view.Visualizer.Model);
+        Assert.Equal(PeripheralHardwareIds.XboxSeries, view.Visualizer.PeripheralId);
         Assert.Equal("custom exact", view.ProductNameText.Text);
         Assert.Equal("custom exact", Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).DisplayName);
         Assert.Equal(Visibility.Visible, view.ModelSelectorPanel.Visibility);
         view.ModelSelector.SelectedIndex = 0;
         Assert.Null(profiles.GetVisual(physical.Id));
-        Assert.Equal(ControllerVisualModel.PlayStation4, view.Visualizer.Model);
+        Assert.Equal(PeripheralHardwareIds.SonyDualShock4, view.Visualizer.PeripheralId);
         Assert.Equal(Visibility.Collapsed, view.ModelSelectorPanel.Visibility);
         Assert.Equal(physical.ProductName, view.ProductNameText.Text);
         Assert.Same(physical, Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).Device);

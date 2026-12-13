@@ -56,8 +56,8 @@ public sealed class EmulatorCatalogTests
         foreach (var port in settings.ControllerPorts)
         {
             var controller = Assert.Single(port.ControllerChoices, choice => choice.Id == "Joystick");
-            Assert.Equal(EmulationPeripheralHardwareIds.SonyDualShock3, Assert.Single(controller.CompatibleVisualIds!));
-            Assert.Equal(EmulationPeripheralHardwareIds.SonyDualShock3, controller.DefaultVisualId);
+            Assert.Equal(PeripheralHardwareIds.SonyDualShock3, Assert.Single(controller.CompatibleVisualIds!));
+            Assert.Equal(PeripheralHardwareIds.SonyDualShock3, controller.DefaultVisualId);
             Assert.Empty(port.Bindings.Values);
             Assert.Null(port.PhysicalDeviceId);
         }

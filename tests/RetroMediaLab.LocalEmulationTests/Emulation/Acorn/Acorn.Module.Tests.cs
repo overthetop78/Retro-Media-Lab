@@ -212,8 +212,8 @@ public sealed class AcornModuleTests
         {
             Assert.DoesNotContain(port.ControllerChoices, choice => choice.Id == nameof(PeripheralCategory.Automatic));
             var choice = port.ControllerChoices.Single(choice => choice.Id == nameof(PeripheralCategory.AnalogJoystick));
-            Assert.Contains(EmulationPeripheralHardwareIds.CompetitionPro5000, choice.CompatibleVisualIds!);
-            Assert.Equal(5, choice.VisualBindingDefinitions![EmulationPeripheralHardwareIds.CompetitionPro5000].Count);
+            Assert.Contains(PeripheralHardwareIds.CompetitionPro5000, choice.CompatibleVisualIds!);
+            Assert.Equal(5, choice.VisualBindingDefinitions![PeripheralHardwareIds.CompetitionPro5000].Count);
             Assert.All(port.Bindings.Definitions, definition => Assert.Empty(definition.DefaultBinding));
             Assert.Empty(port.Bindings.Values);
             Assert.Equal(EmulationControllerCommandIds.Down, port.Bindings.Definitions.Single(definition => definition.Id == EmulationControllerCommandIds.Up).OppositeDirectionId);

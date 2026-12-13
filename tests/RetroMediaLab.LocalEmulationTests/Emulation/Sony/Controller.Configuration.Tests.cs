@@ -161,7 +161,7 @@ public sealed class ControllerConfigurationTests
             Assert.Contains(EmulationControllerCommandIds.R3, ids);
             Assert.Contains(InputSettingsFunctionsConstants.LeftStickLeft, ids);
             Assert.Contains(InputSettingsFunctionsConstants.RightStickRight, ids);
-            Assert.DoesNotContain(port.ControllerChoices, choice => choice.CompatibleVisualIds?.Contains(EmulationPeripheralHardwareIds.QuickShot) == true);
+            Assert.DoesNotContain(port.ControllerChoices, choice => choice.CompatibleVisualIds?.Contains(PeripheralHardwareIds.QuickShot) == true);
         });
     }
 
@@ -204,13 +204,13 @@ public sealed class ControllerConfigurationTests
     {
         var mappings = new Dictionary<string, string> { [EmulationControllerCommandIds.B] = KeyboardA };
         var configuration = new MachineConfiguration(ModelConstants.PlayStation, SwanCore.Id,
-            Input: new InputConfiguration(Controllers: [new ControllerBinding(FirstPort, PeripheralCategory.Joystick, PhysicalDevice, mappings, EmulationPeripheralHardwareIds.SonyPlayStationController)]));
+            Input: new InputConfiguration(Controllers: [new ControllerBinding(FirstPort, PeripheralCategory.Joystick, PhysicalDevice, mappings, PeripheralHardwareIds.SonyPlayStationController)]));
         var updated = ControllerFunctions.WithControllerType(configuration, FirstPort, PeripheralCategory.DualShock);
         var binding = Assert.Single(updated.Input!.Controllers!);
         Assert.Equal(PeripheralCategory.DualShock, binding.Peripheral);
         Assert.Equal(PhysicalDevice, binding.DeviceId);
         Assert.Same(mappings, binding.Mappings);
-        Assert.Equal(EmulationPeripheralHardwareIds.SonyPlayStationController, binding.VisualId);
+        Assert.Equal(PeripheralHardwareIds.SonyPlayStationController, binding.VisualId);
         Assert.Throws<ArgumentOutOfRangeException>(() => ControllerFunctions.WithControllerType(configuration, FirstPort, PeripheralCategory.Keyboard));
     }
 

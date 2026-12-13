@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Acorn.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
@@ -82,8 +84,8 @@ internal static class InputSettingsFunctions
             _ => throw new ArgumentOutOfRangeException(nameof(category), category, null)
         },
         BindingDefinitions: ControllerDefinitions(category),
-        CompatibleVisualIds: category is PeripheralCategory.AnalogJoystick or PeripheralCategory.DigitalJoystick ? [EmulationPeripheralHardwareIds.CompetitionPro5000] : [],
-        DefaultVisualId: category is PeripheralCategory.AnalogJoystick or PeripheralCategory.DigitalJoystick ? EmulationPeripheralHardwareIds.CompetitionPro5000 : null,
+        CompatibleVisualIds: category is PeripheralCategory.AnalogJoystick or PeripheralCategory.DigitalJoystick ? [PeripheralHardwareIds.CompetitionPro5000] : [],
+        DefaultVisualId: category is PeripheralCategory.AnalogJoystick or PeripheralCategory.DigitalJoystick ? PeripheralHardwareIds.CompetitionPro5000 : null,
         VisualCommandIds: category is PeripheralCategory.AnalogJoystick or PeripheralCategory.DigitalJoystick ? new Dictionary<EmulationControllerVisualControl, string>
         {
             [EmulationControllerVisualControl.DirectionUp] = EmulationControllerCommandIds.Up,
@@ -95,9 +97,9 @@ internal static class InputSettingsFunctions
         } : null,
         VisualBindingDefinitions: category is PeripheralCategory.AnalogJoystick or PeripheralCategory.DigitalJoystick ? new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.CompetitionPro5000] = ControllerDefinitions(category)
+            [PeripheralHardwareIds.CompetitionPro5000] = ControllerDefinitions(category)
         } : null
-    ) { Category = category == PeripheralCategory.None ? EmulationControllerCategory.None : EmulationControllerCategory.Joystick };
+    ) { Category = category == PeripheralCategory.None ? PeripheralHardwareCategory.None : PeripheralHardwareCategory.Joystick };
     internal static IReadOnlyList<InputBindingDefinition> MouseDefinitions() =>
     [
         new(MouseInputConstants.LeftAction, MouseInputConstants.LeftResource, MouseInputConstants.LeftSource),

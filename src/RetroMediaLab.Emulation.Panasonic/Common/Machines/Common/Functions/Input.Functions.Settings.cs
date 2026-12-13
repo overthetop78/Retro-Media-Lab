@@ -1,9 +1,11 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Panasonic.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
 namespace RetroMediaLab.Emulation.Panasonic.Common.Machines.Common.Functions;
 internal static class InputSettingsFunctions
 {
-    private static IReadOnlyList<string> Visuals(PeripheralCategory peripheral) => peripheral == PeripheralCategory.ThreeDOPad ? [EmulationPeripheralHardwareIds.PanasonicFzJp1] : [];
+    private static IReadOnlyList<string> Visuals(PeripheralCategory peripheral) => peripheral == PeripheralCategory.ThreeDOPad ? [PeripheralHardwareIds.PanasonicFzJp1] : [];
     internal static bool SupportsPointerCapture(InputConfiguration input) => input.Controllers?.Any(binding => binding.Peripheral is PeripheralCategory.Mouse or PeripheralCategory.Lightgun or PeripheralCategory.ArcadeLightgun or PeripheralCategory.OrbatakTrackball) == true;
     internal static bool SupportsPeripheral(MachineConfiguration configuration, int port, PeripheralCategory peripheral) => Enum.IsDefined(configuration.Model) && port >= ControllerConstants.FirstPort && port < CommonControllerFunctions.PortCount(configuration) && Enum.IsDefined(peripheral);
     internal static PeripheralCategory Peripheral(InputConfiguration input, int port) => input.Controllers?.FirstOrDefault(binding => binding.Port == port)?.Peripheral ?? (port == ControllerConstants.FirstPort ? PeripheralCategory.ThreeDOPad : PeripheralCategory.None);
@@ -21,10 +23,10 @@ internal static class InputSettingsFunctions
             {
                 Category = peripheral switch
                 {
-                    PeripheralCategory.None => EmulationControllerCategory.None,
-                    PeripheralCategory.ThreeDOPad => EmulationControllerCategory.Gamepad,
-                    PeripheralCategory.Flightstick => EmulationControllerCategory.FlightSimulation,
-                    PeripheralCategory.Mouse or PeripheralCategory.Lightgun or PeripheralCategory.ArcadeLightgun or PeripheralCategory.OrbatakTrackball => EmulationControllerCategory.PointingDevice,
+                    PeripheralCategory.None => PeripheralHardwareCategory.None,
+                    PeripheralCategory.ThreeDOPad => PeripheralHardwareCategory.Gamepad,
+                    PeripheralCategory.Flightstick => PeripheralHardwareCategory.FlightSimulation,
+                    PeripheralCategory.Mouse or PeripheralCategory.Lightgun or PeripheralCategory.ArcadeLightgun or PeripheralCategory.OrbatakTrackball => PeripheralHardwareCategory.PointingDevice,
                     _ => throw new ArgumentOutOfRangeException(nameof(peripheral))
                 }
             }).ToArray();

@@ -1,18 +1,19 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Amstrad.Common.Machines.Common.Functions;
 
 internal static partial class InputSettingsFunctions
 {
     private static IReadOnlyList<string>? CompatibleVisualIds(PeripheralCategory type) => type switch
     {
-        PeripheralCategory.Joystick => [EmulationPeripheralHardwareIds.QuickShot, EmulationPeripheralHardwareIds.CompetitionPro5000, EmulationPeripheralHardwareIds.ZipstikSuperPro],
-        PeripheralCategory.Gamepad => [EmulationPeripheralHardwareIds.AmstradGx4000Controller],
+        PeripheralCategory.Joystick => [PeripheralHardwareIds.QuickShot, PeripheralHardwareIds.CompetitionPro5000, PeripheralHardwareIds.ZipstikSuperPro],
+        PeripheralCategory.Gamepad => [PeripheralHardwareIds.AmstradGx4000Controller],
         _ => null
     };
 
     private static string? DefaultVisualId(PeripheralCategory type) => type switch
     {
-        PeripheralCategory.Joystick => EmulationPeripheralHardwareIds.QuickShot,
-        PeripheralCategory.Gamepad => EmulationPeripheralHardwareIds.AmstradGx4000Controller,
+        PeripheralCategory.Joystick => PeripheralHardwareIds.QuickShot,
+        PeripheralCategory.Gamepad => PeripheralHardwareIds.AmstradGx4000Controller,
         _ => null
     };
 

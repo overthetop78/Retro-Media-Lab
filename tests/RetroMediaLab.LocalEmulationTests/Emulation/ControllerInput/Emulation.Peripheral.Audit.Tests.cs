@@ -1,6 +1,6 @@
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
-using RetroMediaLab.Emulation.Enums;
 
 namespace RetroMediaLab.Tests.Emulation.ControllerInput;
 
@@ -9,9 +9,9 @@ public sealed class EmulationPeripheralAuditTests
     [Fact]
     public void ConnectorDescriptionIsIndependentAndHotSwapRequiresOptIn()
     {
-        var port = new EmulationPeripheralPort("Serial", "Serial", []) { ConnectorId = "Serial9", Direction = EmulationPeripheralDirection.Bidirectional };
+        var port = new EmulationPeripheralPort("Serial", "Serial", []) { ConnectorId = "Serial9", Direction = PeripheralDirection.Bidirectional };
         Assert.Equal("Serial9", port.ConnectorId);
-        Assert.Equal(EmulationPeripheralDirection.Bidirectional, port.Direction);
+        Assert.Equal(PeripheralDirection.Bidirectional, port.Direction);
         Assert.False(port.SupportsHotSwap);
     }
 

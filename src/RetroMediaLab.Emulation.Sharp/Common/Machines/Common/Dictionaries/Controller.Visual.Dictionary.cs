@@ -1,13 +1,14 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Sharp.Common.Machines.Common.Dictionaries;
 internal static class ControllerVisualDictionary
 {
     internal static IReadOnlyList<string> VisualIds(PeripheralCategory peripheral) => peripheral switch
     {
         PeripheralCategory.None => [],
-        PeripheralCategory.Joystick => [EmulationPeripheralHardwareIds.SegaControlStick, EmulationPeripheralHardwareIds.MasterSystem, EmulationPeripheralHardwareIds.SegaSg1000Joystick, EmulationPeripheralHardwareIds.SegaSg1000Ii],
-        PeripheralCategory.X1Joystick or PeripheralCategory.CpsfSfc => [EmulationPeripheralHardwareIds.NintendoSuperFamicomPad, EmulationPeripheralHardwareIds.NintendoSuperNesPad],
-        PeripheralCategory.CpsfMd => [EmulationPeripheralHardwareIds.MegaDrive6, EmulationPeripheralHardwareIds.SegaArcadePowerStick6],
-        PeripheralCategory.CyberstickDigital or PeripheralCategory.CyberstickAnalog => [EmulationPeripheralHardwareIds.SharpCyberstick],
+        PeripheralCategory.Joystick => [PeripheralHardwareIds.SegaControlStick, PeripheralHardwareIds.MasterSystem, PeripheralHardwareIds.SegaSg1000Joystick, PeripheralHardwareIds.SegaSg1000Ii],
+        PeripheralCategory.X1Joystick or PeripheralCategory.CpsfSfc => [PeripheralHardwareIds.NintendoSuperFamicomPad, PeripheralHardwareIds.NintendoSuperNesPad],
+        PeripheralCategory.CpsfMd => [PeripheralHardwareIds.MegaDrive6, PeripheralHardwareIds.SegaArcadePowerStick6],
+        PeripheralCategory.CyberstickDigital or PeripheralCategory.CyberstickAnalog => [PeripheralHardwareIds.SharpCyberstick],
         _ => throw new ArgumentOutOfRangeException(nameof(peripheral))
     };
     internal static string? DefaultVisualId(PeripheralCategory peripheral) => VisualIds(peripheral).FirstOrDefault();

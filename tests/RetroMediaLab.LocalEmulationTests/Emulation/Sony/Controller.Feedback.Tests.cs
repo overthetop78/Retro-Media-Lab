@@ -56,7 +56,7 @@ public sealed class ControllerFeedbackTests
         var port = settings.ControllerPorts[0] with
         {
             SelectedControllerId = nameof(PeripheralCategory.Joystick),
-            VisualId = EmulationPeripheralHardwareIds.SonyDualShock3,
+            VisualId = PeripheralHardwareIds.SonyDualShock3,
             OutputBindings = new Dictionary<string, EmulationControllerOutputBinding>
             {
                 [EmulationControllerFeedbackCommands.Strong] = new("physical-device", EmulationControllerMotor.LowFrequency),
@@ -69,7 +69,7 @@ public sealed class ControllerFeedbackTests
         Assert.Equal(EmulationControllerFeedbackCommands.Strong, saved.Key);
         Assert.Equal("physical-device", saved.Value.DeviceId);
         Assert.Equal(EmulationControllerMotor.LowFrequency, saved.Value.Motor);
-        var wrongVisual = InputSettingsFunctions.Apply(configuration, settings with { ControllerPorts = [port with { VisualId = EmulationPeripheralHardwareIds.SonyDualShock2 }] });
+        var wrongVisual = InputSettingsFunctions.Apply(configuration, settings with { ControllerPorts = [port with { VisualId = PeripheralHardwareIds.SonyDualShock2 }] });
         Assert.Empty(InputSettingsFunctions.Describe(wrongVisual).ControllerPorts[0].OutputBindings);
     }
 
@@ -143,7 +143,7 @@ public sealed class ControllerFeedbackTests
     {
         var outputs = assigned ? new Dictionary<string, EmulationControllerOutputBinding> { [EmulationControllerFeedbackCommands.Strong] = new("device", EmulationControllerMotor.LowFrequency) } : null;
         var configuration = new MachineConfiguration("PlayStation3", "rpcs3", AudioEnabled: false,
-            Input: new InputConfiguration(Controllers: [new(0, PeripheralCategory.Joystick, VisualId: EmulationPeripheralHardwareIds.SonyDualShock3, OutputBindings: outputs)]));
+            Input: new InputConfiguration(Controllers: [new(0, PeripheralCategory.Joystick, VisualId: PeripheralHardwareIds.SonyDualShock3, OutputBindings: outputs)]));
         var core = new FeedbackCore();
         var machine = new Machine(Guid.NewGuid(), configuration, core, [], "unused-session");
         try

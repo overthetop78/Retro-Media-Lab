@@ -35,7 +35,7 @@ public sealed class GameCubeControllerTests
 
         Assert.Equal(ModelConstants.GameCubeControllerPortCount, settings.ControllerPorts.Count);
         var choice = Assert.Single(settings.ControllerPorts[FirstPortIndex].ControllerChoices, item => item.Id == PeripheralCategory.Joystick.ToString());
-        Assert.Equal(EmulationPeripheralHardwareIds.NintendoGameCubePad, choice.DefaultVisualId);
+        Assert.Equal(PeripheralHardwareIds.NintendoGameCubePad, choice.DefaultVisualId);
         var ids = choice.BindingDefinitions!.Select(item => item.Id).ToHashSet();
         Assert.Contains(InputSettingsFunctionsConstants.GameCubeZ, ids);
         Assert.Contains(InputSettingsFunctionsConstants.GameCubeL, ids);
@@ -53,7 +53,7 @@ public sealed class GameCubeControllerTests
         var settings = InputSettingsFunctions.Describe(new MachineConfiguration(ModelConstants.GameCube, string.Empty));
         var choice = Assert.Single(settings.ControllerPorts[FirstPortIndex].ControllerChoices, item => item.Id == PeripheralCategory.Joystick.ToString());
 
-        Assert.Contains(EmulationPeripheralHardwareIds.NintendoGameCubeWaveBird, choice.CompatibleVisualIds!);
+        Assert.Contains(PeripheralHardwareIds.NintendoGameCubeWaveBird, choice.CompatibleVisualIds!);
         var bindingIds = choice.BindingDefinitions!.Select(item => item.Id).ToHashSet();
         Assert.All(choice.VisualCommandIds!, command => Assert.Contains(command.Value, bindingIds));
     }

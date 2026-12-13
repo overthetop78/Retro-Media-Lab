@@ -38,6 +38,7 @@
     <PackageReference Include="NAudio" Version="2.3.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="3.119.4" />
+    <PackageReference Include="Svg.Skia" Version="5.1.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,8 +52,7 @@
     <VeldridPrivateLibrary Include="$(NuGetPackageRoot)vortice.mathematics/1.4.25/lib/net6.0/Vortice.Mathematics.dll" />
     <VeldridPrivateLibrary Include="$(NuGetPackageRoot)sharpgen.runtime/2.0.0-beta.13/lib/net6.0/SharpGen.Runtime.dll" />
     <VeldridPrivateLibrary Include="$(NuGetPackageRoot)sharpgen.runtime.com/2.0.0-beta.13/lib/net6.0/SharpGen.Runtime.COM.dll" />
-    <Content Include="@(VeldridPrivateLibrary)" Link="lib/Veldrid/Dependencies/%(Filename)%(Extension)"
-             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="@(VeldridPrivateLibrary)" Link="lib/Veldrid/Dependencies/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -70,6 +70,7 @@
     <Resource Include="Theme\OS\Editions\Windows31\Assets\Images\*.bmp" />
     <EmbeddedResource Include="Theme\OS\Editions\Windows31\Assets\ColorSchemes.json" LogicalName="RetroMediaLab.App.Theme.OS.Windows31.ColorSchemes.json" />
     <Content Include="Assets\Controllers\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Peripherals\**\*.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Assets\Icons\FileTypes\*.ico" />
     <Resource Include="Assets\Media\*.png" />
     <Resource Include="Assets\Cursors\*.cur" />

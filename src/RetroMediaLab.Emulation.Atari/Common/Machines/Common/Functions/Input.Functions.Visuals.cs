@@ -9,49 +9,49 @@ internal static partial class InputSettingsFunctions
     private static IReadOnlyList<string>? CompatibleVisualIds(MachineModel model, PeripheralCategory category) => category switch
     {
         PeripheralCategory.Joystick when model == MachineModel.Atari2600 =>
-            [EmulationPeripheralHardwareIds.AtariCx40],
+            [PeripheralHardwareIds.AtariCx40],
         PeripheralCategory.Joystick =>
         [
-            EmulationPeripheralHardwareIds.QuickShot,
-            EmulationPeripheralHardwareIds.QuickShotDeluxe,
-            EmulationPeripheralHardwareIds.QuickShotIiTurbo,
-            EmulationPeripheralHardwareIds.CompetitionPro5000,
-            EmulationPeripheralHardwareIds.ZipstikSuperPro,
-            EmulationPeripheralHardwareIds.KonixSpeedkingLeftHand,
-            EmulationPeripheralHardwareIds.KonixSpeedkingRightHand,
-            EmulationPeripheralHardwareIds.SuncomTac2,
-            EmulationPeripheralHardwareIds.PowerplayCruiser,
-            EmulationPeripheralHardwareIds.SuzoTheArcadeTurbo,
-            EmulationPeripheralHardwareIds.AdvancedGravisGamepad,
-            EmulationPeripheralHardwareIds.AtariCx40
+            PeripheralHardwareIds.QuickShot,
+            PeripheralHardwareIds.QuickShotDeluxe,
+            PeripheralHardwareIds.QuickShotIiTurbo,
+            PeripheralHardwareIds.CompetitionPro5000,
+            PeripheralHardwareIds.ZipstikSuperPro,
+            PeripheralHardwareIds.KonixSpeedkingLeftHand,
+            PeripheralHardwareIds.KonixSpeedkingRightHand,
+            PeripheralHardwareIds.SuncomTac2,
+            PeripheralHardwareIds.PowerplayCruiser,
+            PeripheralHardwareIds.SuzoTheArcadeTurbo,
+            PeripheralHardwareIds.AdvancedGravisGamepad,
+            PeripheralHardwareIds.AtariCx40
         ],
         PeripheralCategory.AnalogJoystick when model == MachineModel.Atari5200 =>
-            [EmulationPeripheralHardwareIds.Atari5200Controller],
-        PeripheralCategory.Paddle => [EmulationPeripheralHardwareIds.AtariPaddle],
+            [PeripheralHardwareIds.Atari5200Controller],
+        PeripheralCategory.Paddle => [PeripheralHardwareIds.AtariPaddle],
         PeripheralCategory.DrivingController =>
-            [EmulationPeripheralHardwareIds.Atari2600DrivingController],
-        PeripheralCategory.BoosterGrip => [EmulationPeripheralHardwareIds.AtariBoosterGrip],
-        PeripheralCategory.Joy2BPlus => [EmulationPeripheralHardwareIds.AtariJoy2BPlus],
+            [PeripheralHardwareIds.Atari2600DrivingController],
+        PeripheralCategory.BoosterGrip => [PeripheralHardwareIds.AtariBoosterGrip],
+        PeripheralCategory.Joy2BPlus => [PeripheralHardwareIds.AtariJoy2BPlus],
         PeripheralCategory.ProLineController =>
-            [EmulationPeripheralHardwareIds.Atari7800ProLineCx24,
-                EmulationPeripheralHardwareIds.Atari7800ControlPadEurope],
-        PeripheralCategory.LightGun => [EmulationPeripheralHardwareIds.AtariXg1LightGun],
+            [PeripheralHardwareIds.Atari7800ProLineCx24,
+                PeripheralHardwareIds.Atari7800ControlPadEurope],
+        PeripheralCategory.LightGun => [PeripheralHardwareIds.AtariXg1LightGun],
         PeripheralCategory.EnhancedController when model == MachineModel.Lynx =>
-            [EmulationPeripheralHardwareIds.AtariLynx, EmulationPeripheralHardwareIds.AtariLynxIi],
+            [PeripheralHardwareIds.AtariLynx, PeripheralHardwareIds.AtariLynxIi],
         PeripheralCategory.EnhancedController when model is MachineModel.Jaguar
             or MachineModel.JaguarCd =>
-            [EmulationPeripheralHardwareIds.AtariJaguarController,
-                EmulationPeripheralHardwareIds.AtariJaguarProController],
+            [PeripheralHardwareIds.AtariJaguarController,
+                PeripheralHardwareIds.AtariJaguarProController],
         _ => null
     };
 
     private static string? DefaultVisualId(MachineModel model, PeripheralCategory category) => category switch
     {
         PeripheralCategory.Joystick when model == MachineModel.Atari2600 =>
-            EmulationPeripheralHardwareIds.AtariCx40,
-        PeripheralCategory.Joystick => EmulationPeripheralHardwareIds.QuickShot,
+            PeripheralHardwareIds.AtariCx40,
+        PeripheralCategory.Joystick => PeripheralHardwareIds.QuickShot,
         PeripheralCategory.ProLineController when model == MachineModel.Atari7800 =>
-            EmulationPeripheralHardwareIds.Atari7800ControlPadEurope,
+            PeripheralHardwareIds.Atari7800ControlPadEurope,
         _ => CompatibleVisualIds(model, category)?.FirstOrDefault()
     };
 

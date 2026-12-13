@@ -1,8 +1,7 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Contracts;
+using RetroMediaLab.Infrastructure.Hardware.Input.Dictionaries.Peripherals;
 using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
-using RetroMediaLab.App.Enums.Input.ControllerVisualization;
-using RetroMediaLab.App.Services.Input.ControllerVisualization;
-using RetroMediaLab.App.Dictionaries.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Presenters.Input;
 using RetroMediaLab.App.Functions.Input.Controllers;
@@ -125,65 +124,89 @@ public partial class OptionsControllersSection
                     ?.Device);
     }
 
-    private static (ControllerVisualModel Model, bool Exact)
-        ResolveVisualModel(GameInputDeviceDescriptor device)
+    private static PeripheralHardwareMatch?
+        ResolvePeripheral(GameInputDeviceDescriptor device)
     {
-        return ControllerVisualModelCatalog.ResolveVisualModel(
+        return PeripheralHardwareCatalog.Identify(
             device.VendorId,
-            device.ProductId,
-            device.ProductName,
-            device.SupportedInput);
+            device.ProductId);
     }
 
-    private string ResolveDisplayName(GameInputDeviceDescriptor device)
+    private string ResolveDisplayName(
+        GameInputDeviceDescriptor device)
     {
-        var profile = _profiles.GetVisual(device.Id);
-
-        return profile is null
-            ? device.ProductName
-            : ControllerVisualProfileStore.DisplayName(
-                profile.Model,
-                profile.DisplayName);
+        return _profiles.GetVisual(device.Id)?.DisplayName
+            ?? device.ProductName;
     }
 
-    private void SelectDevice(GameInputDeviceDescriptor? device)
+    private void SelectDevice(
+        GameInputDeviceDescriptor? device)
     {
         _selectedDevice = device;
         _lastState = null;
+
         TestStatusText.Text = string.Empty;
+
         _updatingSelectors = true;
 
-        if (device is null)
+        try
         {
-            ModelSelectorPanel.Visibility = Visibility.Collapsed;
-            AnalogDeadZonePanel.Visibility = Visibility.Collapsed;
-            ModelSelector.SelectedIndex = -1;
-            Visualizer.State = null;
+            if (device is null)
+            {
+                ModelSelectorPanel.Visibility =
+                    Visibility.Collapsed;
+
+                AnalogDeadZonePanel.Visibility =
+                    Visibility.Collapsed;
+
+                ModelSelector.SelectedIndex = -1;
+
+                Visualizer.PeripheralId = null;
+                Visualizer.State = null;
+            }
+            else
+            {
+                var match = ResolvePeripheral(device);
+                var profile = _profiles.GetVisual(device.Id);
+
+                var overrideId =
+                    profile?.PeripheralId;
+
+                var hasOverride =
+                    overrideId is not null
+                    && PeripheralHardwareCatalog.TryGet(
+                        overrideId,
+                        out _);
+
+                var peripheralId = hasOverride
+                    ? overrideId
+                    : match?.Definition.Id;
+
+                ModelSelectorPanel.Visibility =
+                    match?.IsExactModelMatch == true
+                    && !hasOverride
+                        ? Visibility.Collapsed
+                        : Visibility.Visible;
+
+                ModelSelector.SelectedItem =
+                    ModelSelector.Items
+                        .Cast<ModelChoice>()
+                        .FirstOrDefault(choice =>
+                            string.Equals(
+                                choice.PeripheralId,
+                                hasOverride ? overrideId : null,
+                                StringComparison.Ordinal));
+
+                Visualizer.PeripheralId = peripheralId;
+
+                LoadAnalogDeadZones(device);
+            }
         }
-        else
+        finally
         {
-            var visual = ResolveVisualModel(device);
-            var profile = _profiles.GetVisual(device.Id);
-
-            var hasOverride = profile is not null;
-            var model = profile?.Model ?? visual.Model;
-
-            ModelSelectorPanel.Visibility =
-                visual.Exact && !hasOverride
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
-
-            ModelSelector.SelectedItem =
-                ModelSelector.Items.Cast<ModelChoice>()
-                    .FirstOrDefault(choice =>
-                        choice.Model == (hasOverride ? model : null));
-
-            Visualizer.Model = model;
-
-            LoadAnalogDeadZones(device);
+            _updatingSelectors = false;
         }
 
-        _updatingSelectors = false;
         ClearControls();
         UpdateDescriptor();
 
@@ -235,24 +258,35 @@ public partial class OptionsControllersSection
         object sender,
         SelectionChangedEventArgs e)
     {
-        if (_updatingSelectors ||
-            ModelSelector.SelectedItem is not ModelChoice choice ||
-            _selectedDevice is null)
+        if (_updatingSelectors
+            || ModelSelector.SelectedItem is not ModelChoice choice
+            || _selectedDevice is null)
+        {
             return;
+        }
 
         var device = _selectedDevice;
-        var visual = ResolveVisualModel(device);
+        var match = ResolvePeripheral(device);
 
-        if (visual.Exact && _profiles.GetVisual(device.Id) is null)
-            return;
-
-        if (choice.Model is ControllerVisualModel model)
+        if (match?.IsExactModelMatch == true
+            && _profiles.GetVisual(device.Id) is null)
         {
-            var displayName =
-                ControllerVisualProfileStore.DisplayName(
-                    model, choice.DisplayName);
+            return;
+        }
 
-            _profiles.SetVisual(device.Id, model, displayName);
+        if (choice.PeripheralId is { } peripheralId)
+        {
+            if (!PeripheralHardwareCatalog.TryGet(
+                    peripheralId,
+                    out var definition))
+            {
+                return;
+            }
+
+            _profiles.SetVisual(
+                device.Id,
+                definition.Id,
+                choice.DisplayName);
         }
         else
         {
@@ -264,16 +298,54 @@ public partial class OptionsControllersSection
 
     private void RefreshModelChoices()
     {
-        var selected = ModelSelector.SelectedItem is ModelChoice choice ? choice.Model : null;
+        var selected =
+            (ModelSelector.SelectedItem as ModelChoice)
+                ?.PeripheralId;
+
+        var choices = new List<ModelChoice>
+        {
+            new(
+                null,
+                LocExtension.Get("Controllers.Model.Auto"))
+        };
+
+        foreach (var definition in
+            PeripheralHardwareCatalog.All.Values
+                .OrderBy(item => item.Category)
+                .ThenBy(
+                    item => item.Manufacturer,
+                    StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(
+                    item => item.Name,
+                    StringComparer.CurrentCultureIgnoreCase))
+        {
+            var name = definition.EffectiveDisplayName;
+
+            choices.Add(new ModelChoice(
+                definition.Id,
+                name.IsInvariant
+                    ? name.Value
+                    : LocExtension.Get(name.Value)));
+        }
+
         _updatingSelectors = true;
-        ModelSelector.ItemsSource = new[]
-            {
-                new ModelChoice(null, LocExtension.Get("Controllers.Model.Auto"))
-            }
-            .Concat(ControllerVisualModelCatalog.AllVisualModels.Select(model => new ModelChoice((ControllerVisualModel?)model, LocExtension.Get($"Controllers.Model.{model}"))))
-            .ToArray();
-        ModelSelector.SelectedItem = ModelSelector.Items.Cast<ModelChoice>().FirstOrDefault(item => item.Model == selected) ?? ModelSelector.Items[0];
-        _updatingSelectors = false;
+
+        try
+        {
+            ModelSelector.ItemsSource = choices;
+
+            ModelSelector.SelectedItem =
+                choices.FirstOrDefault(choice =>
+                    string.Equals(
+                        choice.PeripheralId,
+                        selected,
+                        StringComparison.Ordinal))
+                ?? choices[0];
+        }
+        finally
+        {
+            _updatingSelectors = false;
+        }
     }
 
     private void UpdateDetectionStatus()

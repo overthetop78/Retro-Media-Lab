@@ -1,30 +1,31 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Sony.Common.Machines.Common.Functions;
 
 internal static partial class InputSettingsFunctions
 {
     private static IReadOnlyList<string>? CompatibleVisualIds(PeripheralCategory type, Model model) => type == PeripheralCategory.DanceMat
-        ? [EmulationPeripheralHardwareIds.SonyDanceMat, EmulationPeripheralHardwareIds.SonyKonamiDdr] : model.Id is ModelConstants.PlayStation or ModelConstants.PlayStation2 ? type switch
+        ? [PeripheralHardwareIds.SonyDanceMat, PeripheralHardwareIds.SonyKonamiDdr] : model.Id is ModelConstants.PlayStation or ModelConstants.PlayStation2 ? type switch
         {
             PeripheralCategory.Joystick => model.Id == ModelConstants.PlayStation2
-                ? [EmulationPeripheralHardwareIds.SonyDualShock2, EmulationPeripheralHardwareIds.SonyDualShock1, EmulationPeripheralHardwareIds.SonyPlayStationController, EmulationPeripheralHardwareIds.SonyDualAnalog, EmulationPeripheralHardwareIds.SonyAnalogJoystick, EmulationPeripheralHardwareIds.SonyAsciiSpecializedPad, EmulationPeripheralHardwareIds.SonyAsciiEnhancedPad, EmulationPeripheralHardwareIds.SonyHoriFightingCommander2Way, EmulationPeripheralHardwareIds.SonyHoriFightingCommander10B, EmulationPeripheralHardwareIds.SonyLogitechCordless, EmulationPeripheralHardwareIds.SonyLogitechCordlessAction, EmulationPeripheralHardwareIds.SonySegaSaturnPs2]
-                : [EmulationPeripheralHardwareIds.SonyPlayStationController, EmulationPeripheralHardwareIds.SonyAsciiSpecializedPad, EmulationPeripheralHardwareIds.SonyAsciiEnhancedPad, EmulationPeripheralHardwareIds.SonyHoriFightingCommander2Way, EmulationPeripheralHardwareIds.SonyHoriFightingCommander10B, EmulationPeripheralHardwareIds.SonyLogitechCordless, EmulationPeripheralHardwareIds.SonySegaSaturnPs2],
-            PeripheralCategory.DualShock => [EmulationPeripheralHardwareIds.SonyDualShock1],
-            PeripheralCategory.AnalogController => [EmulationPeripheralHardwareIds.SonyDualAnalog],
-            PeripheralCategory.AnalogJoystick => [EmulationPeripheralHardwareIds.SonyAnalogJoystick],
-            PeripheralCategory.Mouse => [EmulationPeripheralHardwareIds.SonyPlayStationMouse],
-            PeripheralCategory.GunCon2 => [EmulationPeripheralHardwareIds.SonyGunCon2],
-            PeripheralCategory.NeGcon or PeripheralCategory.NeGconRumble => [EmulationPeripheralHardwareIds.SonyNeGcon],
-            PeripheralCategory.GunCon => [EmulationPeripheralHardwareIds.SonyGunCon],
-            PeripheralCategory.Justifier => [EmulationPeripheralHardwareIds.SonyJustifier],
+                ? [PeripheralHardwareIds.SonyDualShock2, PeripheralHardwareIds.SonyDualShock1, PeripheralHardwareIds.SonyPlayStationController, PeripheralHardwareIds.SonyDualAnalog, PeripheralHardwareIds.SonyAnalogJoystick, PeripheralHardwareIds.SonyAsciiSpecializedPad, PeripheralHardwareIds.SonyAsciiEnhancedPad, PeripheralHardwareIds.SonyHoriFightingCommander2Way, PeripheralHardwareIds.SonyHoriFightingCommander10B, PeripheralHardwareIds.SonyLogitechCordless, PeripheralHardwareIds.SonyLogitechCordlessAction, PeripheralHardwareIds.SonySegaSaturnPs2]
+                : [PeripheralHardwareIds.SonyPlayStationController, PeripheralHardwareIds.SonyAsciiSpecializedPad, PeripheralHardwareIds.SonyAsciiEnhancedPad, PeripheralHardwareIds.SonyHoriFightingCommander2Way, PeripheralHardwareIds.SonyHoriFightingCommander10B, PeripheralHardwareIds.SonyLogitechCordless, PeripheralHardwareIds.SonySegaSaturnPs2],
+            PeripheralCategory.DualShock => [PeripheralHardwareIds.SonyDualShock1],
+            PeripheralCategory.AnalogController => [PeripheralHardwareIds.SonyDualAnalog],
+            PeripheralCategory.AnalogJoystick => [PeripheralHardwareIds.SonyAnalogJoystick],
+            PeripheralCategory.Mouse => [PeripheralHardwareIds.SonyPlayStationMouse],
+            PeripheralCategory.GunCon2 => [PeripheralHardwareIds.SonyGunCon2],
+            PeripheralCategory.NeGcon or PeripheralCategory.NeGconRumble => [PeripheralHardwareIds.SonyNeGcon],
+            PeripheralCategory.GunCon => [PeripheralHardwareIds.SonyGunCon],
+            PeripheralCategory.Justifier => [PeripheralHardwareIds.SonyJustifier],
             _ => null
         } : type is not (PeripheralCategory.Joystick or PeripheralCategory.DualShock)
             ? null : model.Id switch
         {
-            ModelConstants.PlayStation3 => [EmulationPeripheralHardwareIds.SonyDualShock3],
-            ModelConstants.PocketStation => [EmulationPeripheralHardwareIds.SonyPocketStation],
-            ModelConstants.Psp => [EmulationPeripheralHardwareIds.SonyPsp1000, EmulationPeripheralHardwareIds.SonyPsp2000, EmulationPeripheralHardwareIds.SonyPsp3000, EmulationPeripheralHardwareIds.SonyPspGo],
-            ModelConstants.PlayStation4 => [EmulationPeripheralHardwareIds.SonyDualShock4],
-            ModelConstants.PlayStation5 => [EmulationPeripheralHardwareIds.SonyDualSense],
+            ModelConstants.PlayStation3 => [PeripheralHardwareIds.SonyDualShock3],
+            ModelConstants.PocketStation => [PeripheralHardwareIds.SonyPocketStation],
+            ModelConstants.Psp => [PeripheralHardwareIds.SonyPsp1000, PeripheralHardwareIds.SonyPsp2000, PeripheralHardwareIds.SonyPsp3000, PeripheralHardwareIds.SonyPspGo],
+            ModelConstants.PlayStation4 => [PeripheralHardwareIds.SonyDualShock4],
+            ModelConstants.PlayStation5 => [PeripheralHardwareIds.SonyDualSense],
             _ => null
         };
 

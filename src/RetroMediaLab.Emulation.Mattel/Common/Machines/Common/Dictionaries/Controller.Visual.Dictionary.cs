@@ -1,8 +1,9 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Mattel.Common.Machines.Common.Dictionaries;
 
 internal static class ControllerVisualDictionary
 {
-    internal static string? VisualId(PeripheralCategory peripheral) => peripheral == PeripheralCategory.Intellivision ? EmulationPeripheralHardwareIds.MattelIntellivisionController : null;
+    internal static string? VisualId(PeripheralCategory peripheral) => peripheral == PeripheralCategory.Intellivision ? PeripheralHardwareIds.MattelIntellivisionController : null;
 
     internal static IReadOnlyDictionary<EmulationControllerVisualControl, string> Commands(PeripheralCategory peripheral)
     {

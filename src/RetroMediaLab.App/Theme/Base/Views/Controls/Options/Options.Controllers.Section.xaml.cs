@@ -1,6 +1,7 @@
-using RetroMediaLab.App.Interfaces.Input.Controllers;
+using RetroMediaLab.Infrastructure.Hardware.Input.Interfaces;
+using RetroMediaLab.Infrastructure.Hardware.Input.Services;
 using RetroMediaLab.App.Services.Input.Controllers;
-using RetroMediaLab.App.Enums.Input.ControllerVisualization;
+
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.ViewModels.Input;
 using RetroMediaLab.App.Presenters.Input;
@@ -20,7 +21,7 @@ public partial class OptionsControllersSection : UserControl
     private readonly IGameInputControllerSource _source;
     private readonly Action<Exception, string> _errorLogger;
     private readonly ControllerInputRows _controlRows = new();
-    private readonly IControllerProfileStore _profiles;
+    private readonly IPeripheralProfileStore _profiles;
     private readonly Func<int, Task> _delay;
     private IReadOnlyList<GameInputDeviceDescriptor> _devices = [];
     private GameInputDeviceDescriptor? _selectedDevice;
@@ -35,20 +36,34 @@ public partial class OptionsControllersSection : UserControl
 
     public OptionsControllersSection() : this(WindowsControllerSource.Instance) { }
 
-    internal OptionsControllersSection(IGameInputControllerSource source, Action<Exception, string>? errorLogger = null, IControllerProfileStore? profiles = null, Func<int, Task>? delay = null)
+    internal OptionsControllersSection(
+        IGameInputControllerSource source,
+        Action<Exception, string>? errorLogger = null,
+        IPeripheralProfileStore? profiles = null,
+        Func<int, Task>? delay = null)
     {
         _source = source;
-        _profiles = profiles ?? new ControllerProfileStore();
+        _profiles = profiles ?? new PeripheralProfileStore();
         _delay = delay ?? Task.Delay;
-        _errorLogger = errorLogger ?? ((exception, context) => ErrorLog.Write(exception, context));
+
+        _errorLogger = errorLogger
+            ?? ((exception, context) =>
+                ErrorLog.Write(exception, context));
+
         InitializeComponent();
+
         ControlsGrid.ItemsSource = _controlRows.Items;
-        _timer = new DispatcherTimer(DispatcherPriority.Render)
+
+        _timer = new DispatcherTimer(
+            DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(33)
         };
+
         _timer.Tick += Timer_Tick;
+
         _source.StartMonitoring();
+
         RefreshModelChoices();
     }
 
@@ -120,5 +135,5 @@ public partial class OptionsControllersSection : UserControl
 
     private async void Detect_Click(object sender, RoutedEventArgs e) => await RefreshDevicesAsync(force: true);
 
-    private sealed record ModelChoice(ControllerVisualModel? Model, string DisplayName);
+    private sealed record ModelChoice(string? PeripheralId, string DisplayName);
 }

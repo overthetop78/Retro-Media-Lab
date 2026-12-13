@@ -9,10 +9,10 @@ public sealed record EmulationPeripheralDefinition(
 {
     public string? InvariantDisplayValue { get; init; }
 
-    public EmulationControllerCategory Category { get; init; }
+    public PeripheralHardwareCategory Category { get; init; }
 
-    public EmulationPeripheralDirection Direction { get; init; }
-        = EmulationPeripheralDirection.Input;
+    public PeripheralDirection Direction { get; init; }
+        = PeripheralDirection.Input;
 
     public bool IsSupportedByEmulator { get; init; } = true;
 

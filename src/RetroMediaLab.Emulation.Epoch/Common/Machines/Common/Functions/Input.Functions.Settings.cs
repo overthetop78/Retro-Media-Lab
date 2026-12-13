@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Epoch.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
 namespace RetroMediaLab.Emulation.Epoch.Common.Machines.Common.Functions;
@@ -37,7 +39,7 @@ internal static class InputSettingsFunctions
                 "Emulation.Epoch.Controller." + configuration.Model, BindingDefinitions: definitions,
                 CompatibleVisualIds: Visuals(configuration.Model, port),
                 DefaultVisualId: Visuals(configuration.Model, port).FirstOrDefault(),
-                VisualCommandIds: VisualCommands(configuration.Model, port, definitions)) { Category = EmulationControllerCategory.Gamepad };
+                VisualCommandIds: VisualCommands(configuration.Model, port, definitions)) { Category = PeripheralHardwareCategory.Gamepad };
             return new EmulationControllerPort(port + 1, [choice], PeripheralCategory.Standard.ToString(), binding?.DeviceId,
                 new(definitions, binding?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
                 binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, binding?.VisualId) { OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
@@ -45,7 +47,7 @@ internal static class InputSettingsFunctions
         return new(null, null, ports);
     }
 
-    private static IReadOnlyList<string> Visuals(MachineModel model, int port) => model is MachineModel.SuperTapeVision or MachineModel.SuperTapeVisionYeno or MachineModel.SuperTapeVisionLady ? [EmulationPeripheralHardwareIds.EpochSuperTapeVisionController] : [];
+    private static IReadOnlyList<string> Visuals(MachineModel model, int port) => model is MachineModel.SuperTapeVision or MachineModel.SuperTapeVisionYeno or MachineModel.SuperTapeVisionLady ? [PeripheralHardwareIds.EpochSuperTapeVisionController] : [];
     private static IReadOnlyDictionary<EmulationControllerVisualControl, string> VisualCommands(MachineModel model, int port, IReadOnlyList<InputBindingDefinition> definitions)
     {
         var commands = new Dictionary<EmulationControllerVisualControl, string>();

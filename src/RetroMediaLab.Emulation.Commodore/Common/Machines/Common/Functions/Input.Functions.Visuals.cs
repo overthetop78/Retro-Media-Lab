@@ -20,29 +20,29 @@ internal static partial class InputSettingsFunctions
     {
         PeripheralCategory.Joystick =>
         [
-            EmulationPeripheralHardwareIds.QuickShot,
-            EmulationPeripheralHardwareIds.QuickShotDeluxe,
-            EmulationPeripheralHardwareIds.QuickShotIiTurbo,
-            EmulationPeripheralHardwareIds.CompetitionPro5000,
-            EmulationPeripheralHardwareIds.ZipstikSuperPro,
-            EmulationPeripheralHardwareIds.KonixSpeedkingLeftHand,
-            EmulationPeripheralHardwareIds.KonixSpeedkingRightHand,
-            EmulationPeripheralHardwareIds.SuncomTac2,
-            EmulationPeripheralHardwareIds.PowerplayCruiser,
-            EmulationPeripheralHardwareIds.SuzoTheArcadeTurbo,
-            EmulationPeripheralHardwareIds.AdvancedGravisGamepad
+            PeripheralHardwareIds.QuickShot,
+            PeripheralHardwareIds.QuickShotDeluxe,
+            PeripheralHardwareIds.QuickShotIiTurbo,
+            PeripheralHardwareIds.CompetitionPro5000,
+            PeripheralHardwareIds.ZipstikSuperPro,
+            PeripheralHardwareIds.KonixSpeedkingLeftHand,
+            PeripheralHardwareIds.KonixSpeedkingRightHand,
+            PeripheralHardwareIds.SuncomTac2,
+            PeripheralHardwareIds.PowerplayCruiser,
+            PeripheralHardwareIds.SuzoTheArcadeTurbo,
+            PeripheralHardwareIds.AdvancedGravisGamepad
         ],
-        PeripheralCategory.AnalogJoystick => [EmulationPeripheralHardwareIds.KonixSpeedkingAnalog],
+        PeripheralCategory.AnalogJoystick => [PeripheralHardwareIds.KonixSpeedkingAnalog],
         PeripheralCategory.Cd32Pad =>
-            [EmulationPeripheralHardwareIds.CommodoreCd32, EmulationPeripheralHardwareIds.CompetitionProCd32],
+            [PeripheralHardwareIds.CommodoreCd32, PeripheralHardwareIds.CompetitionProCd32],
         _ => null
     };
 
     private static string? DefaultVisualId(PeripheralCategory type) => type switch
     {
-        PeripheralCategory.Joystick => EmulationPeripheralHardwareIds.QuickShot,
-        PeripheralCategory.AnalogJoystick => EmulationPeripheralHardwareIds.KonixSpeedkingAnalog,
-        PeripheralCategory.Cd32Pad => EmulationPeripheralHardwareIds.CommodoreCd32,
+        PeripheralCategory.Joystick => PeripheralHardwareIds.QuickShot,
+        PeripheralCategory.AnalogJoystick => PeripheralHardwareIds.KonixSpeedkingAnalog,
+        PeripheralCategory.Cd32Pad => PeripheralHardwareIds.CommodoreCd32,
         _ => null
     };
 

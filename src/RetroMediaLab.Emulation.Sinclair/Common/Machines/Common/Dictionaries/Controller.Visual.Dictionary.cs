@@ -1,9 +1,10 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Sinclair.Common.Machines.Common.Dictionaries;
 internal static class ControllerVisualDictionary
 {
     internal static IReadOnlyList<string> VisualIds(PeripheralCategory peripheral) => peripheral == PeripheralCategory.None 
         ? [] 
-        : [EmulationPeripheralHardwareIds.QuickShot, EmulationPeripheralHardwareIds.QuickShotDeluxe, EmulationPeripheralHardwareIds.QuickShotIiTurbo, EmulationPeripheralHardwareIds.CompetitionPro5000];
+        : [PeripheralHardwareIds.QuickShot, PeripheralHardwareIds.QuickShotDeluxe, PeripheralHardwareIds.QuickShotIiTurbo, PeripheralHardwareIds.CompetitionPro5000];
     internal static string? DefaultVisualId(PeripheralCategory peripheral) => VisualIds(peripheral).FirstOrDefault();
     internal static IReadOnlyDictionary<EmulationControllerVisualControl, string> Commands(PeripheralCategory peripheral)
     {

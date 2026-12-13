@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Nintendo.Common.Machines.Common.Functions;
 
 internal static partial class InputSettingsFunctions
@@ -5,26 +6,26 @@ internal static partial class InputSettingsFunctions
     private static IReadOnlyList<string>? CompatibleVisualIds(PeripheralCategory type, Model model) => type != PeripheralCategory.Joystick ? null : model.Id switch
         {
             ModelConstants.Nes =>
-                [EmulationPeripheralHardwareIds.NintendoNesPad,
-                    EmulationPeripheralHardwareIds.NintendoNesMax,
-                    EmulationPeripheralHardwareIds.NintendoNesAdvantage,
-                    EmulationPeripheralHardwareIds.NintendoNesDogbonePad,
-                    EmulationPeripheralHardwareIds.NintendoFamicomPad1],
+                [PeripheralHardwareIds.NintendoNesPad,
+                    PeripheralHardwareIds.NintendoNesMax,
+                    PeripheralHardwareIds.NintendoNesAdvantage,
+                    PeripheralHardwareIds.NintendoNesDogbonePad,
+                    PeripheralHardwareIds.NintendoFamicomPad1],
             ModelConstants.FamicomDisk =>
-                [EmulationPeripheralHardwareIds.NintendoNesPad,
-                    EmulationPeripheralHardwareIds.NintendoNesDogbonePad,
-                    EmulationPeripheralHardwareIds.NintendoFamicomPad1],
-            ModelConstants.Snes => [EmulationPeripheralHardwareIds.NintendoSuperNesPad,
-                EmulationPeripheralHardwareIds.NintendoSuperFamicomPad],
-            ModelConstants.GameBoy => [EmulationPeripheralHardwareIds.NintendoGameBoy],
-            ModelConstants.GameBoyColor => [EmulationPeripheralHardwareIds.NintendoGameBoyColor],
-            ModelConstants.GameBoyAdvance => [EmulationPeripheralHardwareIds.NintendoGameBoyAdvance],
-            ModelConstants.Nintendo64 => [EmulationPeripheralHardwareIds.Nintendo64Pad],
-            ModelConstants.GameCube => [EmulationPeripheralHardwareIds.NintendoGameCubePad,
-                EmulationPeripheralHardwareIds.NintendoGameCubeWaveBird],
-            _ => [EmulationPeripheralHardwareIds.QuickShot,
-                EmulationPeripheralHardwareIds.CompetitionPro5000,
-                EmulationPeripheralHardwareIds.ZipstikSuperPro]
+                [PeripheralHardwareIds.NintendoNesPad,
+                    PeripheralHardwareIds.NintendoNesDogbonePad,
+                    PeripheralHardwareIds.NintendoFamicomPad1],
+            ModelConstants.Snes => [PeripheralHardwareIds.NintendoSuperNesPad,
+                PeripheralHardwareIds.NintendoSuperFamicomPad],
+            ModelConstants.GameBoy => [PeripheralHardwareIds.NintendoGameBoy],
+            ModelConstants.GameBoyColor => [PeripheralHardwareIds.NintendoGameBoyColor],
+            ModelConstants.GameBoyAdvance => [PeripheralHardwareIds.NintendoGameBoyAdvance],
+            ModelConstants.Nintendo64 => [PeripheralHardwareIds.Nintendo64Pad],
+            ModelConstants.GameCube => [PeripheralHardwareIds.NintendoGameCubePad,
+                PeripheralHardwareIds.NintendoGameCubeWaveBird],
+            _ => [PeripheralHardwareIds.QuickShot,
+                PeripheralHardwareIds.CompetitionPro5000,
+                PeripheralHardwareIds.ZipstikSuperPro]
         };
 
     private static string? DefaultVisualId(PeripheralCategory type, Model model) => CompatibleVisualIds(type, model)?.FirstOrDefault();

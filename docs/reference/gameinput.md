@@ -461,3 +461,69 @@ Les trois fichiers de constantes sont déplacés vers `Constants/Input/Calibrati
 Validation : App compile en Debug et Release avec zéro erreur et zéro avertissement. 89 tests existants réussissent dans chaque configuration : les 88 tests ciblés précédents et le contrôle de priorité de l’identifiant physique sur les alias SDK. Aucun test ou outil temporaire n’est ajouté ; aucun benchmark ni gain de performances n’est revendiqué. Les avertissements préexistants propres aux projets de tests restent hors périmètre. Infrastructure, le SDK et les modules d’émulation ne sont pas modifiés.
 
 L’étape 12 annonce la reprise du dictionnaire matériel commun, mais ne fournit pas encore ses définitions ni le remplacement des consommateurs. Les contrats déjà présents et les anciens profils graphiques sont conservés sans recréation, suppression ou déduction de nouvelles caractéristiques matérielles.
+
+## Étape 12 : structure du catalogue matériel — travail en cours
+
+Référence de départ : `6eeaece12`. Le lot reprend les instructions reçues jusqu’au point 12.43, avec les remplacements graphiques encore différés décrits plus bas et la rectification architecturale finale : les contrats publics, énumérations communes et identifiants permanents appartiennent au SDK Emulation. Le déplacement initial vers Infrastructure et le changement de packaging associés sont annulés. Les nouveaux noms à points et les types sans préfixe Emulation sont conservés ; aucun alias de compatibilité n’est ajouté.
+
+```mermaid
+flowchart TD
+    App --> Infrastructure["Infrastructure : catalogue et implémentation"]
+    App --> SDK["Emulation SDK : interface, contrats et identifiants"]
+    Infrastructure --> SDK
+    Sega["Emulation.Sega"] --> SDK
+    Acorn["Emulation.Acorn"] --> SDK
+    Others["Autres modules"] --> SDK
+```
+
+Les modules continuent d’utiliser les contrats SDK ; aucune dépendance vers Infrastructure n’est introduite. Infrastructure référence désormais Emulation. L’interface publique `IPeripheralHardwareCatalog` et la propriété nullable `EmulationSdk.PeripheralHardwareCatalog` permettent la consultation du catalogue sans son implémentation. App instancie `PeripheralHardwareCatalogService` avant le parcours de `EmulationModuleRegistry.Modules`. Le service partage le dictionnaire existant, sans copie. L’identification USB reste dans Infrastructure, hors de l’interface des modules.
+
+Les neuf contrats matériels, cinq énumérations et quatre fichiers de constantes restent dans les dossiers Contracts, Enums et Constants du SDK, avec des noms `Peripheral.*`. Les valeurs des identifiants et l’ordre des catégories sont conservés ; la catégorie commune est `PeripheralHardwareCategory`, distincte des catégories internes des modules. Les coordonnées et GeometryPath de l’ancien contrat SVG sont retirés comme demandé. La propriété `IsExactModelMatch` complète l’identité matérielle.
+
+Le catalogue unique est dans `Infrastructure/Hardware/Input/Dictionaries/Peripherals`. Les filtres par catégorie, fabricant et machine partagent ses définitions. L’identification compare VID/PID, révision et interface lorsque renseignées, conserve la priorité des correspondances plus spécifiques et refuse les égalités ambiguës entre définitions distinctes.
+
+### Reconnaissances fournies
+
+Sept définitions reprennent huit couples VID/PID existants, sans inventer de commandes, moteurs ou connecteurs :
+
+| VID:PID | Identifiant | Exact |
+|---|---|---|
+| 045E:028E | xbox-360 | Non |
+| 045E:0B12 | xbox-series | Non |
+| 10F5:7122 | xbox-rematch-core | Oui |
+| 054C:05C4 et 054C:09CC | sony-dualshock-4 | Oui |
+| 054C:0CE6 | sony-dualsense | Oui |
+| 0810:E501 | mega-drive-6-usb-replica | Oui |
+| 0079:0006 | nintendo-64-usb-replica | Oui |
+
+Les deux répliques ont un fabricant `Unknown`, des identifiants propres et des LayoutId `mega-drive-6` et `nintendo-64-pad`. Elles ne sont pas déclarées comme manettes originales Sega/Nintendo et n’héritent d’aucune caractéristique matérielle non fournie. Les noms invariants et valeurs numériques d’identification sont dans les constantes appropriées.
+
+### Préférences et options
+
+Le stockage et son interface sont déplacés dans Infrastructure : `PeripheralPresentationProfile`, `IPeripheralProfileStore`, `PeripheralProfileStore` et `PeripheralPresentationProfileStore`. App injecte le chemin `Controllers/peripheral-presentations.json` et l’écriture via le SDK. L’ancien `visual-models.json` reste intact ; aucune migration automatique de ses valeurs numériques n’est créée. Le cache reste insensible à la casse des identifiants physiques et n’est publié qu’après réussite de l’écriture.
+
+Les options utilisent les identifiants textuels du catalogue, distinguent une sélection explicite d’une identification exacte et préservent les noms personnalisés. Les sélecteurs d’axes consultent ce stockage. Les quatre anciens fichiers de contrat, interface, stockage et service de profils remplacés sont supprimés. L’ancien `Controller.Visual.Model.Catalog.cs`, sans consommateur de production après raccordement des options, est également supprimé avec remplacement de ses tests par ceux du catalogue unique. La sélection d’une zone de souris dans les réglages sélectionne la commande sans démarrer automatiquement sa capture.
+
+### Préparation SVG et limite actuelle
+
+Le résolveur suit les LayoutId avec un ensemble de détection des cycles, restreint les chemins à `Assets/Peripherals` et aux fichiers SVG existants. `PeripheralSvgLoader` charge un SKSvg, transfère sa propriété à l’appelant en cas de réussite et le libère en cas d’échec. La libération lors du remplacement de la représentation appartiendra au visualiseur qui le consommera.
+
+Svg.Skia 5.1.1 est choisi pour rester compatible avec SkiaSharp 3.119.4 ; les dépendances résolues conservent bien ces deux versions. La page NuGet de référence est https://www.nuget.org/packages/Svg.Skia/5.1.1. Les ressources SVG sont déclarées dans le projet App.
+
+Le rendu principal, les interactions, animations et surbrillances SVG restent à remplacer selon le point 12.43. Les définitions fournies n’ont pas encore de SvgResourcePath ; les anciennes dispositions graphiques encore utilisées ne sont donc pas supprimées à ce stade. Aucun pont vers l’ancien enum n’est ajouté pour simuler un raccordement SVG complet.
+
+### Validation du lot fourni
+
+Le paquet SDK local portable a été généré et inspecté : assembly SDK dans lib/net10.0, aucune DLL ni dépendance Infrastructure. L’invocation utilise `PackEmulationSdk=true`, `BuildProjectReferences=false`, `--no-build --no-restore` après restauration ; le réglage de références évite que la cible de packaging redemande une compilation malgré NoBuild. Aucune publication NuGet/GitHub n’est effectuée.
+
+Le contrôle d’architecture préexistant est adapté à la direction explicitement corrigée : Infrastructure référence Emulation, Emulation ne référence pas Infrastructure ; App/WPF restent absents d’Infrastructure. Les nouveaux tests du catalogue vérifient son accès par le contrat SDK et l’identité distincte des répliques. Un contrôle de persistance temporaire, supprimé après validation, vérifie les identifiants textuels, la lecture JSON, le changement de chemin, la casse et le maintien du cache après échec d’écriture.
+
+Résultats Debug et Release : les 32 contrôles ciblés passent dans chaque configuration (27 contrôles existants, trois contrôles permanents du catalogue et deux contrôles temporaires de persistance/rendu SVG synthétique). Le SVG synthétique de 10 × 10 est chargé puis rasterisé ; le pixel central est rouge. Ce test de compatibilité des bibliothèques ne valide pas le remplacement du visualiseur. Le fichier de contrôles temporaires et les paquets NuGet de vérification ont été supprimés ; les trois nouveaux tests autonomes du catalogue restent.
+
+Le groupe élargi `RetroMediaLab.Tests.Emulation.ControllerInput` donne 296 réussites et trois échecs sur 299 en Debug comme en Release. Les échecs de `LegacyAnalogAxisTests.SpecialControllerAxesArePairedUnassignedAndPersisted` portent sur les nombres de directions opposées : Sports Pad 4 attendues / 0 obtenue, XE-1AP 8 / 6, canne Dreamcast 8 / 10. Les assertions sont conservées. Les deux fichiers Sega modifiés (`Input.Settings.cs`, `Input.Visuals.cs`) sont identiques à HEAD après normalisation des imports et noms de types ; les cinq énumérations conservent leurs membres, ordre et valeurs. Aucune ancienne build n’a été exécutée pour qualifier indépendamment l’antériorité de ces trois échecs.
+
+Infrastructure compile pour ses deux cibles en Debug et Release avec zéro erreur et zéro avertissement. L’application et les 24 modules sont compilés dans les deux configurations. Des avertissements CA1416 préexistants subsistent dans certains modules, ainsi que les avertissements précédemment connus des projets de tests.
+
+Le script Debug complet a réussi. Le conditionnement Release a nécessité une reprise après disparition de fichiers de publication pendant des restaurations concurrentes ; cette concurrence a été arrêtée. Les sorties d’App et des deux modules manquants ont été republiées et remises en place, sans modification du script. Les exécutables, les 24 manifestes et les 24 DLL de modules ont été vérifiés dans les deux distributions. Les versions des dépendances des sorties réutilisées ne sont cependant pas toutes uniformes : la distribution Debug doit encore être reconditionnée avant d’être considérée comme validée en exécution. Le seul constat de présence des fichiers n’est pas présenté comme une validation des machines.
+
+Les résultats fonctionnels ci-dessus concernent les tests exécutés, sans mesure FPS ni affirmation de gain de performances. Le lot graphique reste ouvert au point 12.43 : moteur, sélection d’éléments, animation et surbrillance SVG ne sont pas encore fournis/raccordés. Aucun ancien fichier graphique encore utilisé n’est supprimé pour masquer cette limite. Aucun commit de clôture complète du chantier graphique n’est revendiqué.

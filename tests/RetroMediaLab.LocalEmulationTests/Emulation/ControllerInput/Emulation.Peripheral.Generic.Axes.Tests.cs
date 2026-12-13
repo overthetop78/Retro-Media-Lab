@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -5,7 +6,6 @@ using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Functions.Input.Controllers;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
-using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Tests.Interface.DeviceSettingsViews;
 
 namespace RetroMediaLab.Tests.Emulation.ControllerInput;
@@ -47,8 +47,8 @@ public sealed class EmulationPeripheralGenericAxesTests
     [Fact]
     public void KeyboardSharingAlsoAppliesToPointingPeripherals()
     {
-        var keyboard = new EmulationPeripheralDefinition("Keyboard", "Keyboard", [new("A", "A", "Keyboard:A")]) { Category = EmulationControllerCategory.Keyboard };
-        var mouse = new EmulationPeripheralDefinition("Mouse", "Mouse", [new("Click", "Click", "Keyboard:A")]) { Category = EmulationControllerCategory.Mouse };
+        var keyboard = new EmulationPeripheralDefinition("Keyboard", "Keyboard", [new("A", "A", "Keyboard:A")]) { Category = PeripheralHardwareCategory.Keyboard };
+        var mouse = new EmulationPeripheralDefinition("Mouse", "Mouse", [new("Click", "Click", "Keyboard:A")]) { Category = PeripheralHardwareCategory.Mouse };
         var settings = new EmulationPeripheralSettings([new("Keys", "Keys", ["Keyboard"]) { DefaultPeripheralId = "Keyboard" },
             new("Pointer", "Pointer", ["Mouse"]) { DefaultPeripheralId = "Mouse" }], [keyboard, mouse], new());
         Assert.Empty(EmulationPeripheralBindingValidationFunctions.Validate(settings, []));

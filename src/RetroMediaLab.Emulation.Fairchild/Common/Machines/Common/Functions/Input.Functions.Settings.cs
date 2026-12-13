@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Fairchild.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
 namespace RetroMediaLab.Emulation.Fairchild.Common.Machines.Common.Functions;
@@ -20,8 +22,8 @@ internal static class InputSettingsFunctions
             var binding = configuration.Input.Controllers?.FirstOrDefault(item => item.Port == port);
             var choice = new EmulationControllerChoice(PeripheralCategory.Standard.ToString(),
                 "Emulation.Fairchild.Controller.ChannelF", BindingDefinitions: definitions,
-                CompatibleVisualIds: [EmulationPeripheralHardwareIds.FairchildChannelFController],
-                DefaultVisualId: EmulationPeripheralHardwareIds.FairchildChannelFController,
+                CompatibleVisualIds: [PeripheralHardwareIds.FairchildChannelFController],
+                DefaultVisualId: PeripheralHardwareIds.FairchildChannelFController,
                 VisualCommandIds: new Dictionary<EmulationControllerVisualControl, string>
                 {
                     [EmulationControllerVisualControl.DirectionUp] = "Up",
@@ -32,7 +34,7 @@ internal static class InputSettingsFunctions
                     [EmulationControllerVisualControl.SecondaryAction] = "Pull",
                     [EmulationControllerVisualControl.TertiaryAction] = "RotateLeft",
                     [EmulationControllerVisualControl.QuaternaryAction] = "RotateRight"
-                }) { Category = EmulationControllerCategory.Joystick };
+                }) { Category = PeripheralHardwareCategory.Joystick };
             return new EmulationControllerPort(port + 1, [choice], PeripheralCategory.Standard.ToString(), binding?.DeviceId,
                 new(definitions, binding?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
                 binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, binding?.VisualId) { OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };

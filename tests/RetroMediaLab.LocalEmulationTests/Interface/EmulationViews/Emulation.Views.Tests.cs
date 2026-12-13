@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using System.IO;
 using System.Net.Http;
 
@@ -96,9 +98,9 @@ public class EmulationViewsTests(RetroMediaLab.Tests.Application.TestInfrastruct
             foreach (var selector in selectors)
             {
                 var disconnected = selector.Items.OfType<RetroMediaLab.App.Contracts.Emulation.Controllers.EmulationControllerCategoryChoiceView>()
-                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.EmulationControllerCategory.None);
+                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.None);
                 var joystick = selector.Items.OfType<RetroMediaLab.App.Contracts.Emulation.Controllers.EmulationControllerCategoryChoiceView>()
-                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.EmulationControllerCategory.Joystick);
+                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.Joystick);
                 selector.SelectedItem = disconnected;
                 var without = module.DescribeInputSettings(controller.Apply(configuration));
                 Assert.Contains(without.ControllerPorts, port => port.SelectedControllerId == "None");
@@ -107,7 +109,7 @@ public class EmulationViewsTests(RetroMediaLab.Tests.Application.TestInfrastruct
             var restored = module.DescribeInputSettings(controller.Apply(configuration));
             Assert.All(restored.ControllerPorts, port =>
             {
-                Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.CompetitionPro5000, port.VisualId);
+                Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.CompetitionPro5000, port.VisualId);
                 Assert.Equal(5, port.Bindings.Definitions.Count);
                 Assert.All(port.Bindings.Values.Values, Assert.Empty);
             });
@@ -342,7 +344,7 @@ public class EmulationViewsTests(RetroMediaLab.Tests.Application.TestInfrastruct
             foreach (var selector in selectors)
             {
                 var joystick = selector.Items.OfType<RetroMediaLab.App.Contracts.Emulation.Controllers.EmulationControllerCategoryChoiceView>()
-                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.EmulationControllerCategory.Joystick);
+                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.Joystick);
                 selector.SelectedItem = joystick;
             }
             var visuals = Descendants(root).OfType<System.Windows.Controls.ComboBox>()
@@ -356,7 +358,7 @@ public class EmulationViewsTests(RetroMediaLab.Tests.Application.TestInfrastruct
             Assert.All(restored.ControllerPorts, port =>
             {
                 Assert.Equal("SuperAction", port.SelectedControllerId);
-                Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.ColecoSuperActionController, port.VisualId);
+                Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.ColecoSuperActionController, port.VisualId);
                 Assert.NotEmpty(port.Bindings.Definitions);
                 Assert.All(port.Bindings.Values.Values, Assert.Empty);
                 Assert.Contains("Purple", port.Bindings.Values.Keys);
@@ -369,21 +371,21 @@ public class EmulationViewsTests(RetroMediaLab.Tests.Application.TestInfrastruct
             });
             foreach (var selector in selectors)
                 selector.SelectedItem = selector.Items.OfType<RetroMediaLab.App.Contracts.Emulation.Controllers.EmulationControllerCategoryChoiceView>()
-                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.EmulationControllerCategory.Gamepad);
+                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.Gamepad);
             var standard = module.DescribeInputSettings(controller.Apply(configuration));
             Assert.All(standard.ControllerPorts, port =>
             {
                 Assert.Equal("Standard", port.SelectedControllerId);
-                Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.ColecoController, port.VisualId);
+                Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.ColecoController, port.VisualId);
             });
             foreach (var selector in selectors)
                 selector.SelectedItem = selector.Items.OfType<RetroMediaLab.App.Contracts.Emulation.Controllers.EmulationControllerCategoryChoiceView>()
-                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.EmulationControllerCategory.RacingSimulation);
+                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.RacingSimulation);
             var driving = module.DescribeInputSettings(controller.Apply(configuration));
             Assert.All(driving.ControllerPorts, port =>
             {
                 Assert.Equal("Driving", port.SelectedControllerId);
-                Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.ColecoDrivingController, port.VisualId);
+                Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.ColecoDrivingController, port.VisualId);
                 Assert.All(port.Bindings.Values.Values, Assert.Empty);
                 Assert.Contains("FireLeft", port.Bindings.Values.Keys);
                 Assert.DoesNotContain("Keypad1", port.Bindings.Values.Keys);
@@ -402,12 +404,12 @@ public class EmulationViewsTests(RetroMediaLab.Tests.Application.TestInfrastruct
             });
             foreach (var selector in selectors)
                 selector.SelectedItem = selector.Items.OfType<RetroMediaLab.App.Contracts.Emulation.Controllers.EmulationControllerCategoryChoiceView>()
-                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.EmulationControllerCategory.PointingDevice);
+                    .Single(choice => choice.Category == RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.PointingDevice);
             var roller = module.DescribeInputSettings(controller.Apply(configuration));
             Assert.All(roller.ControllerPorts, port =>
             {
                 Assert.Equal("Roller", port.SelectedControllerId);
-                Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.ColecoRollerController, port.VisualId);
+                Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.ColecoRollerController, port.VisualId);
                 Assert.All(port.Bindings.Values.Values, Assert.Empty);
                 Assert.Contains("FireLeft", port.Bindings.Values.Keys);
                 Assert.Contains("FireRight", port.Bindings.Values.Keys);
@@ -489,9 +491,9 @@ public class EmulationViewsTests(RetroMediaLab.Tests.Application.TestInfrastruct
                 Assert.Contains(port.ControllerChoices, choice => choice.Id == port.SelectedControllerId);
                 Assert.All(port.ControllerChoices, choice =>
                 {
-                    Assert.NotEqual(RetroMediaLab.Emulation.Enums.EmulationControllerCategory.Unspecified, choice.Category);
+                    Assert.NotEqual(RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.Unspecified, choice.Category);
                     Assert.NotNull(choice.BindingDefinitions);
-                    Assert.Equal(choice.Id == "None", choice.Category == RetroMediaLab.Emulation.Enums.EmulationControllerCategory.None);
+                    Assert.Equal(choice.Id == "None", choice.Category == RetroMediaLab.Emulation.Enums.PeripheralHardwareCategory.None);
                 });
             }
         }

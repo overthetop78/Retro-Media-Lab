@@ -31,7 +31,7 @@ public sealed class Nintendo64ControllerTests
 
         Assert.Equal(ModelConstants.Nintendo64ControllerPortCount, settings.ControllerPorts.Count);
         var choice = Assert.Single(settings.ControllerPorts[FirstPortIndex].ControllerChoices, item => item.Id == PeripheralCategory.Joystick.ToString());
-        Assert.Equal(EmulationPeripheralHardwareIds.Nintendo64Pad, choice.DefaultVisualId);
+        Assert.Equal(PeripheralHardwareIds.Nintendo64Pad, choice.DefaultVisualId);
         var ids = choice.BindingDefinitions!.Select(item => item.Id).ToHashSet();
         Assert.Contains(InputSettingsFunctionsConstants.Nintendo64A, ids);
         Assert.Contains(InputSettingsFunctionsConstants.Nintendo64B, ids);

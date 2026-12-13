@@ -1,13 +1,14 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Snk.Common.Machines.Common.Dictionaries;
 internal static class ControllerVisualDictionary
 {
     internal static IReadOnlyList<string> VisualIds(PeripheralCategory peripheral) => peripheral switch
     {
         PeripheralCategory.None => [],
-        PeripheralCategory.NeoGeoArcadeStick => [EmulationPeripheralHardwareIds.SnkNeoGeoArcadeStick],
-        PeripheralCategory.NeoGeoCdPad => [EmulationPeripheralHardwareIds.SnkNeoGeoCdPad],
-        PeripheralCategory.NeoGeoPocket => [EmulationPeripheralHardwareIds.SnkNeoGeoPocket],
-        PeripheralCategory.NeoGeoPocketColor => [EmulationPeripheralHardwareIds.SnkNeoGeoPocketColor],
+        PeripheralCategory.NeoGeoArcadeStick => [PeripheralHardwareIds.SnkNeoGeoArcadeStick],
+        PeripheralCategory.NeoGeoCdPad => [PeripheralHardwareIds.SnkNeoGeoCdPad],
+        PeripheralCategory.NeoGeoPocket => [PeripheralHardwareIds.SnkNeoGeoPocket],
+        PeripheralCategory.NeoGeoPocketColor => [PeripheralHardwareIds.SnkNeoGeoPocketColor],
         _ => throw new ArgumentOutOfRangeException(nameof(peripheral))
     };
     internal static string? DefaultVisualId(PeripheralCategory peripheral) => VisualIds(peripheral).FirstOrDefault();

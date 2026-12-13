@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
 namespace RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions;
@@ -27,7 +29,7 @@ internal static partial class InputSettingsFunctions
             keyboard = maple
                 ? new EmulationInputBindingSet(KeyboardDefinitions(configuration), input.KeyboardBindings ?? new Dictionary<string, string>(),
                     EmulationInputSource.Keyboard | EmulationInputSource.Controller | EmulationInputSource.Mouse,
-                    DefaultVisualId: EmulationPeripheralHardwareIds.DreamcastKeyboard)
+                    DefaultVisualId: PeripheralHardwareIds.DreamcastKeyboard)
                 : new EmulationInputBindingSet(
                     new Engine().SelectedAdapter(configuration)?.GetKeyboardDefinitions(configuration) ?? KeyboardDefinitions(configuration),
                     input.KeyboardBindings ?? EmulationSdk.InputProcessing.ToStrings(input.KeyboardMappings),
@@ -365,21 +367,21 @@ internal static partial class InputSettingsFunctions
     {
         Category = type switch
         {
-            PeripheralCategory.None => EmulationControllerCategory.None,
-            PeripheralCategory.Automatic => EmulationControllerCategory.Unspecified,
-            PeripheralCategory.SegaDreamcastKeyboard => EmulationControllerCategory.Keyboard,
-            PeripheralCategory.SegaDreamcastMouse => EmulationControllerCategory.Mouse,
+            PeripheralCategory.None => PeripheralHardwareCategory.None,
+            PeripheralCategory.Automatic => PeripheralHardwareCategory.Unspecified,
+            PeripheralCategory.SegaDreamcastKeyboard => PeripheralHardwareCategory.Keyboard,
+            PeripheralCategory.SegaDreamcastMouse => PeripheralHardwareCategory.Mouse,
             PeripheralCategory.SegaSg1000Joystick or PeripheralCategory.SegaControlStick or PeripheralCategory.SegaArcadePowerStick
                 or PeripheralCategory.SegaArcadePowerStickSixButton or PeripheralCategory.SegaSaturnTwinStick or PeripheralCategory.SegaSaturnVirtuaStick
-                or PeripheralCategory.SegaDreamcastArcadeStick or PeripheralCategory.SegaDreamcastTwinStick or PeripheralCategory.SegaPaddleControl => EmulationControllerCategory.Joystick,
-            PeripheralCategory.SegaXe1Ap or PeripheralCategory.SegaSaturnMissionStick => EmulationControllerCategory.FlightSimulation,
-            PeripheralCategory.SegaHandleController or PeripheralCategory.SegaSaturnArcadeRacer => EmulationControllerCategory.RacingSimulation,
+                or PeripheralCategory.SegaDreamcastArcadeStick or PeripheralCategory.SegaDreamcastTwinStick or PeripheralCategory.SegaPaddleControl => PeripheralHardwareCategory.Joystick,
+            PeripheralCategory.SegaXe1Ap or PeripheralCategory.SegaSaturnMissionStick => PeripheralHardwareCategory.FlightSimulation,
+            PeripheralCategory.SegaHandleController or PeripheralCategory.SegaSaturnArcadeRacer => PeripheralHardwareCategory.RacingSimulation,
             PeripheralCategory.SegaLightPhaser or PeripheralCategory.SegaMegaMouse or PeripheralCategory.SegaMenacer or PeripheralCategory.SegaSportsPad
                 or PeripheralCategory.SegaSaturnVirtuaGun or PeripheralCategory.SegaSaturnShuttleMouse
-                or PeripheralCategory.SegaDreamcastLightGun => EmulationControllerCategory.PointingDevice,
+                or PeripheralCategory.SegaDreamcastLightGun => PeripheralHardwareCategory.PointingDevice,
             PeripheralCategory.SegaSc3000Keyboard or PeripheralCategory.SegaActivator
-                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas or PeripheralCategory.SegaDreamcastTwinStick => EmulationControllerCategory.OtherSimulation,
-            _ => EmulationControllerCategory.Gamepad
+                or PeripheralCategory.SegaDreamcastFishingController or PeripheralCategory.SegaDreamcastMaracas or PeripheralCategory.SegaDreamcastTwinStick => PeripheralHardwareCategory.OtherSimulation,
+            _ => PeripheralHardwareCategory.Gamepad
         }
     };
 

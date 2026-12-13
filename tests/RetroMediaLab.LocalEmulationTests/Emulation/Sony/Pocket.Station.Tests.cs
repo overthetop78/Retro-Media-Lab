@@ -193,8 +193,8 @@ public sealed class PocketStationTests
             EmulationControllerCommandIds.A
         }));
         var controller = Assert.Single(port.ControllerChoices, choice => choice.Id == "Joystick");
-        Assert.Equal(EmulationPeripheralHardwareIds.SonyPocketStation, controller.DefaultVisualId);
-        Assert.Equal(EmulationPeripheralHardwareIds.SonyPocketStation, Assert.Single(controller.CompatibleVisualIds!));
+        Assert.Equal(PeripheralHardwareIds.SonyPocketStation, controller.DefaultVisualId);
+        Assert.Equal(PeripheralHardwareIds.SonyPocketStation, Assert.Single(controller.CompatibleVisualIds!));
         Assert.All(port.ControllerChoices.Where(choice => choice.Id != controller.Id), choice => Assert.Null(choice.DefaultVisualId));
     }
 

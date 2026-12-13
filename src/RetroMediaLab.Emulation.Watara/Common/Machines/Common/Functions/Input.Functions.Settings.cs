@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Watara.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Watara.Common.Machines.Common.Dictionaries;
@@ -15,20 +17,20 @@ internal static class InputSettingsFunctions
             string.Empty,
             "Supervision",
             ControllerCatalog.Definitions,
-            [EmulationPeripheralHardwareIds.WataraSupervisionControls],
-            EmulationPeripheralHardwareIds.WataraSupervisionControls,
+            [PeripheralHardwareIds.WataraSupervisionControls],
+            PeripheralHardwareIds.WataraSupervisionControls,
             ControllerCatalog.VisualCommands
-        ) { Category = EmulationControllerCategory.Gamepad };
+        ) { Category = PeripheralHardwareCategory.Gamepad };
         var bindings = new EmulationInputBindingSet(
             ControllerCatalog.Definitions,
             binding?.Mappings ?? new Dictionary<string, string>(),
             EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller,
             true,
-            [EmulationPeripheralHardwareIds.WataraSupervisionControls],
-            EmulationPeripheralHardwareIds.WataraSupervisionControls,
+            [PeripheralHardwareIds.WataraSupervisionControls],
+            PeripheralHardwareIds.WataraSupervisionControls,
             ControllerCatalog.VisualCommands
         );
-        return new(null, null, [new(1, [choice], choice.Id, binding?.DeviceId, bindings, binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, binding?.VisualId ?? EmulationPeripheralHardwareIds.WataraSupervisionControls) { OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() }]);
+        return new(null, null, [new(1, [choice], choice.Id, binding?.DeviceId, bindings, binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, binding?.VisualId ?? PeripheralHardwareIds.WataraSupervisionControls) { OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() }]);
     }
 
     internal static MachineConfiguration Apply(MachineConfiguration configuration, EmulationInputSettings settings)
@@ -36,7 +38,7 @@ internal static class InputSettingsFunctions
         if (settings.Keyboard is not null || settings.Mouse is not null || settings.ControllerPorts.Count != CommonControllerFunctions.PortCount(configuration))
             throw new ArgumentException(nameof(settings));
         var port = settings.ControllerPorts[ControllerConstants.FirstPort];
-        if (port.Number != 1 || port.SelectedControllerId != PeripheralCategory.Supervision.ToString() || port.VisualId is not (null or EmulationPeripheralHardwareIds.WataraSupervisionControls))
+        if (port.Number != 1 || port.SelectedControllerId != PeripheralCategory.Supervision.ToString() || port.VisualId is not (null or PeripheralHardwareIds.WataraSupervisionControls))
             throw new ArgumentException(nameof(settings));
         var binding = new ControllerBinding(ControllerConstants.FirstPort, PeripheralCategory.Supervision, port.PhysicalDeviceId, new Dictionary<string, string>(port.Bindings.Values, StringComparer.Ordinal), port.DeadZonePercent, port.VisualId, OutputBindings: port.OutputBindings);
         var result = configuration with
@@ -51,7 +53,7 @@ internal static class InputSettingsFunctions
     {
         var commands = ControllerCatalog.Definitions.Select(definition => definition.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var binding in configuration.Input.Controllers ?? [])
-            if (EmulationSdk.InputProcessing.HasInvalidBindings(binding.Mappings, commands, CommonControllerFunctions.IsValidBinding) || binding.VisualId is not (null or EmulationPeripheralHardwareIds.WataraSupervisionControls))
+            if (EmulationSdk.InputProcessing.HasInvalidBindings(binding.Mappings, commands, CommonControllerFunctions.IsValidBinding) || binding.VisualId is not (null or PeripheralHardwareIds.WataraSupervisionControls))
                 throw new ArgumentException(nameof(configuration.Input));
     }
 }

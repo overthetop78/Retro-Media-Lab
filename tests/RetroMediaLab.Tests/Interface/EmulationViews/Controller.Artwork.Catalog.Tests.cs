@@ -15,9 +15,9 @@ public sealed class ControllerArtworkCatalogTests
     private const string ZonesPropertyName = "Zones";
 
     [Theory]
-    [InlineData(EmulationPeripheralHardwareIds.SonyPsp2000, 16)]
-    [InlineData(EmulationPeripheralHardwareIds.SonyPsp3000, 16)]
-    [InlineData(EmulationPeripheralHardwareIds.SonyPspGo, 14)]
+    [InlineData(PeripheralHardwareIds.SonyPsp2000, 16)]
+    [InlineData(PeripheralHardwareIds.SonyPsp3000, 16)]
+    [InlineData(PeripheralHardwareIds.SonyPspGo, 14)]
     public void PspVariantsHaveDistinctNativeButtonZones(string visualId, int expected)
     {
         var lazy = typeof(ControllerArtworkCatalog).GetField(DefinitionsFieldName, BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
@@ -35,7 +35,7 @@ public sealed class ControllerArtworkCatalogTests
             Assert.InRange(zone.XPercent, 0, 100 - zone.WidthPercent);
             Assert.InRange(zone.YPercent, 0, 100 - zone.HeightPercent);
         });
-        if (visualId == EmulationPeripheralHardwareIds.SonyPspGo)
+        if (visualId == PeripheralHardwareIds.SonyPspGo)
             Assert.DoesNotContain(zones, zone => zone.Control is EmulationControllerVisualControl.LeftShoulder or EmulationControllerVisualControl.RightShoulder);
     }
 
@@ -59,11 +59,11 @@ public sealed class ControllerArtworkCatalogTests
             var zones = definition.GetType().GetProperty(ZonesPropertyName)?.GetValue(definition) as IEnumerable;
             Assert.NotNull(zones);
             var key = entry.GetType().GetProperty("Key")?.GetValue(entry) as string;
-            if (key is EmulationPeripheralHardwareIds.DreamcastKeyboard
-                or EmulationPeripheralHardwareIds.SonyEyeToy or EmulationPeripheralHardwareIds.SonySingStar or EmulationPeripheralHardwareIds.SonyUsbKeyboard
-                or EmulationPeripheralHardwareIds.SonySingStarWireless or EmulationPeripheralHardwareIds.SonySocomHeadset
-                or EmulationPeripheralHardwareIds.SonyLogitechVantage or EmulationPeripheralHardwareIds.SonyRockBandMicrophone
-                or EmulationPeripheralHardwareIds.SonyGuitarHeroMicrophone)
+            if (key is PeripheralHardwareIds.DreamcastKeyboard
+                or PeripheralHardwareIds.SonyEyeToy or PeripheralHardwareIds.SonySingStar or PeripheralHardwareIds.SonyUsbKeyboard
+                or PeripheralHardwareIds.SonySingStarWireless or PeripheralHardwareIds.SonySocomHeadset
+                or PeripheralHardwareIds.SonyLogitechVantage or PeripheralHardwareIds.SonyRockBandMicrophone
+                or PeripheralHardwareIds.SonyGuitarHeroMicrophone)
                 Assert.Empty(zones);
             else
                 Assert.NotEmpty(zones);

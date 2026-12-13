@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Enums;
 namespace RetroMediaLab.Emulation.Contracts;
 
 public sealed record EmulationPeripheralPort(
@@ -17,8 +18,8 @@ public sealed record EmulationPeripheralPort(
 
     public string? ConnectorId { get; init; }
 
-    public EmulationPeripheralDirection Direction { get; init; }
-        = EmulationPeripheralDirection.Input;
+    public PeripheralDirection Direction { get; init; }
+        = PeripheralDirection.Input;
 
     public int DisplayOrder { get; init; }
 

@@ -26,8 +26,8 @@ public sealed class NesMaxControllerTests
         var settings = InputSettingsFunctions.Describe(new MachineConfiguration(ModelConstants.Nes, string.Empty));
         var choice = Assert.Single(settings.ControllerPorts[FirstPortIndex].ControllerChoices, item => item.Id == PeripheralCategory.Joystick.ToString());
 
-        Assert.Contains(EmulationPeripheralHardwareIds.NintendoNesMax, choice.CompatibleVisualIds!);
-        Assert.Contains(EmulationPeripheralHardwareIds.NintendoNesAdvantage, choice.CompatibleVisualIds!);
+        Assert.Contains(PeripheralHardwareIds.NintendoNesMax, choice.CompatibleVisualIds!);
+        Assert.Contains(PeripheralHardwareIds.NintendoNesAdvantage, choice.CompatibleVisualIds!);
         var bindingIds = choice.BindingDefinitions!.Select(item => item.Id).ToHashSet();
         Assert.Contains(InputSettingsFunctionsConstants.NesTurboA, bindingIds);
         Assert.Contains(InputSettingsFunctionsConstants.NesTurboB, bindingIds);
@@ -37,8 +37,8 @@ public sealed class NesMaxControllerTests
 
         var famicomSettings = InputSettingsFunctions.Describe(new MachineConfiguration(ModelConstants.FamicomDisk, string.Empty));
         var famicomChoice = Assert.Single(famicomSettings.ControllerPorts[FirstPortIndex].ControllerChoices, item => item.Id == PeripheralCategory.Joystick.ToString());
-        Assert.DoesNotContain(EmulationPeripheralHardwareIds.NintendoNesMax, famicomChoice.CompatibleVisualIds!);
-        Assert.DoesNotContain(EmulationPeripheralHardwareIds.NintendoNesAdvantage, famicomChoice.CompatibleVisualIds!);
+        Assert.DoesNotContain(PeripheralHardwareIds.NintendoNesMax, famicomChoice.CompatibleVisualIds!);
+        Assert.DoesNotContain(PeripheralHardwareIds.NintendoNesAdvantage, famicomChoice.CompatibleVisualIds!);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using RetroMediaLab.App.Services.Input.ControllerVisualization;
+using RetroMediaLab.Infrastructure.Hardware.Input.Services;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Constants.Input.Bindings;
 using RetroMediaLab.App.Constants.Input.Emulation.Windows;
@@ -57,12 +57,10 @@ internal static class EmulationPeripheralAxisChoicesFunctions
         foreach (var device in devices)
         {
             var productName =
-                ControllerVisualProfileStore.TryGet(
+                PeripheralPresentationProfileStore.TryGet(
                     device.Id,
                     out var profile)
-                ? ControllerVisualProfileStore.DisplayName(
-                    profile.Model,
-                    profile.DisplayName)
+                ? profile.DisplayName
                 : device.ProductName;
 
             foreach (var axis in device.Controls

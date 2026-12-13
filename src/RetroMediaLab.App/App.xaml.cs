@@ -1,3 +1,5 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Constants;
+using RetroMediaLab.Infrastructure.Hardware.Input.Services;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows;
 using RetroMediaLab.App.Services.Input.Controllers;
 using RetroMediaLab.Emulation;
@@ -40,6 +42,7 @@ public partial class App : Application
     private RetroMediaLab.App.Services.Input.Keyboard.ForegroundKeyboardShortcutGuard? _keyboardShortcutGuard;
     protected override void OnStartup(StartupEventArgs e)
     {
+        EmulationSdk.PeripheralHardwareCatalog = new PeripheralHardwareCatalogService();
         RetroMediaLab.Emulation.EmulationSdk.AudioSampleProcessing = new RetroMediaLab.AudioPresentation.AudioSampleProcessor();
         RetroMediaLab.MediaEngine.MediaEngineComposition.MechanicalAudio = new RetroMediaLab.AudioPresentation.MechanicalSounds.MechanicalAudioService();
         ApplicationBrandMigration.Migrate(AppContext.BaseDirectory,
@@ -59,6 +62,21 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         var directory = StoragePaths.DataDirectory;
+        PeripheralPresentationProfileStore.Configure(
+            Path.Combine(
+                directory,
+                PeripheralPresentationStorageConstants.DirectoryName,
+                PeripheralPresentationStorageConstants.FileName),
+
+            static (path, profiles) =>
+                EmulationSdk.ConfigurationFiles.WriteDocument(
+                    path,
+                    profiles,
+                    new JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    },
+                    PeripheralPresentationStorageConstants.TemporarySuffix));
         ControllerAnalogDeadZoneProfileStore.Configure(
             Path.Combine(
                 directory,

@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Sony.Common.Machines.Common.Functions;
 
 internal static partial class InputSettingsFunctions
@@ -112,58 +113,58 @@ internal static partial class InputSettingsFunctions
     {
         PeripheralCategory.SerialWheel => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyMadCatzWheel] = MadCatzWheelDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyInteractV3] = InteractV3Definitions(),
-            [EmulationPeripheralHardwareIds.SonyFanatecSpeedster2] = Speedster2Definitions(),
-            [EmulationPeripheralHardwareIds.SonyFanatecSpeedster3] = Speedster3Definitions()
+            [PeripheralHardwareIds.SonyMadCatzWheel] = MadCatzWheelDefinitions(),
+            [PeripheralHardwareIds.SonyInteractV3] = InteractV3Definitions(),
+            [PeripheralHardwareIds.SonyFanatecSpeedster2] = Speedster2Definitions(),
+            [PeripheralHardwareIds.SonyFanatecSpeedster3] = Speedster3Definitions()
         },
         PeripheralCategory.UsbTrainController => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyDenshaUsb] = UsbTrainDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyDenshaShinkansen] = UsbTrainDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyDenshaRyojohen] = RyojohenDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyTrainMascon] = TrainMasconDefinitions(false),
-            [EmulationPeripheralHardwareIds.SonyMultiTrain] = TrainMasconDefinitions(true)
+            [PeripheralHardwareIds.SonyDenshaUsb] = UsbTrainDefinitions(),
+            [PeripheralHardwareIds.SonyDenshaShinkansen] = UsbTrainDefinitions(),
+            [PeripheralHardwareIds.SonyDenshaRyojohen] = RyojohenDefinitions(),
+            [PeripheralHardwareIds.SonyTrainMascon] = TrainMasconDefinitions(false),
+            [PeripheralHardwareIds.SonyMultiTrain] = TrainMasconDefinitions(true)
         },
         PeripheralCategory.TrainController => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyDenshaController] = TrainTwoHandleDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyDenshaOneHandle] = TrainOneHandleDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyDenshaMamecon] = TrainTwoHandleDefinitions()
+            [PeripheralHardwareIds.SonyDenshaController] = TrainTwoHandleDefinitions(),
+            [PeripheralHardwareIds.SonyDenshaOneHandle] = TrainOneHandleDefinitions(),
+            [PeripheralHardwareIds.SonyDenshaMamecon] = TrainTwoHandleDefinitions()
         },
         PeripheralCategory.Joystick => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyLogitechCordless] = LogitechCordlessDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyLogitechCordlessAction] = LogitechCordlessDefinitions(),
-            [EmulationPeripheralHardwareIds.SonySegaSaturnPs2] = SegaSaturnPs2Definitions(),
-            [EmulationPeripheralHardwareIds.SonyAsciiSpecializedPad] = DigitalDefinitionsWithSlow(),
-            [EmulationPeripheralHardwareIds.SonyAsciiEnhancedPad] = DigitalDefinitionsWithSlow(),
-            [EmulationPeripheralHardwareIds.SonyHoriFightingCommander10B] = DigitalDefinitionsWithSlow(),
-            [EmulationPeripheralHardwareIds.SonyHoriFightingCommander2Way] = PlayStationButtonDefinitions().Where(definition => definition.Id is not (EmulationControllerCommandIds.L3 or EmulationControllerCommandIds.R3)).ToArray()
+            [PeripheralHardwareIds.SonyLogitechCordless] = LogitechCordlessDefinitions(),
+            [PeripheralHardwareIds.SonyLogitechCordlessAction] = LogitechCordlessDefinitions(),
+            [PeripheralHardwareIds.SonySegaSaturnPs2] = SegaSaturnPs2Definitions(),
+            [PeripheralHardwareIds.SonyAsciiSpecializedPad] = DigitalDefinitionsWithSlow(),
+            [PeripheralHardwareIds.SonyAsciiEnhancedPad] = DigitalDefinitionsWithSlow(),
+            [PeripheralHardwareIds.SonyHoriFightingCommander10B] = DigitalDefinitionsWithSlow(),
+            [PeripheralHardwareIds.SonyHoriFightingCommander2Way] = PlayStationButtonDefinitions().Where(definition => definition.Id is not (EmulationControllerCommandIds.L3 or EmulationControllerCommandIds.R3)).ToArray()
         },
         PeripheralCategory.ArcadeStick => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyHoriFightingStick2] = HoriFightingStick2Definitions(),
-            [EmulationPeripheralHardwareIds.SonyHoriRealArcadePro] = HoriRealArcadeProDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyAsciiArcadeStick] = DigitalDefinitionsWithSlow(),
-            [EmulationPeripheralHardwareIds.SonyAsciiFighterStickV] = DigitalDefinitionsWithSlow()
+            [PeripheralHardwareIds.SonyHoriFightingStick2] = HoriFightingStick2Definitions(),
+            [PeripheralHardwareIds.SonyHoriRealArcadePro] = HoriRealArcadeProDefinitions(),
+            [PeripheralHardwareIds.SonyAsciiArcadeStick] = DigitalDefinitionsWithSlow(),
+            [PeripheralHardwareIds.SonyAsciiFighterStickV] = DigitalDefinitionsWithSlow()
         },
         PeripheralCategory.Guitar => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyGuitarHeroSg] = GuitarDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyKramerStriker] = GuitarDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyGuitarFreaks] = GuitarFreaksDefinitions()
+            [PeripheralHardwareIds.SonyGuitarHeroSg] = GuitarDefinitions(),
+            [PeripheralHardwareIds.SonyKramerStriker] = GuitarDefinitions(),
+            [PeripheralHardwareIds.SonyGuitarFreaks] = GuitarFreaksDefinitions()
         },
         PeripheralCategory.UsbWheel => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyGtForce] = GtForceDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyDrivingForce] = DrivingForceDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyDrivingForcePro] = DrivingForceProDefinitions(),
-            [EmulationPeripheralHardwareIds.SonyDrivingForceGt] = DrivingForceGtDefinitions()
+            [PeripheralHardwareIds.SonyGtForce] = GtForceDefinitions(),
+            [PeripheralHardwareIds.SonyDrivingForce] = DrivingForceDefinitions(),
+            [PeripheralHardwareIds.SonyDrivingForcePro] = DrivingForceProDefinitions(),
+            [PeripheralHardwareIds.SonyDrivingForceGt] = DrivingForceGtDefinitions()
         },
         PeripheralCategory.DanceMat => new Dictionary<string, IReadOnlyList<InputBindingDefinition>>
         {
-            [EmulationPeripheralHardwareIds.SonyKonamiDdr] = KonamiDdrDefinitions()
+            [PeripheralHardwareIds.SonyKonamiDdr] = KonamiDdrDefinitions()
         },
         _ => null
     };

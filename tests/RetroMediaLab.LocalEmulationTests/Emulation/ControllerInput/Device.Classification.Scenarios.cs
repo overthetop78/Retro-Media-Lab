@@ -1,6 +1,5 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;
-using RetroMediaLab.App.Enums.Input.ControllerVisualization;
-using RetroMediaLab.App.Dictionaries.Input.ControllerVisualization;
+using RetroMediaLab.Infrastructure.Hardware.Input.Dictionaries.Peripherals;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 namespace RetroMediaLab.Tests.Emulation.ControllerInput;
 internal static class DeviceClassificationScenarios
@@ -50,9 +49,10 @@ internal static class DeviceClassificationScenarios
     }
     public static void Known(ushort vendor, ushort product, string model, bool exact)
     {
-        var result = ControllerVisualModelCatalog.ResolveVisualModel(vendor,product,"unrelated synthetic name",GameInputKind.Unknown);
-        Assert.Equal(model,result.Model.ToString()); Assert.Equal(exact,result.Exact);
-        Assert.Contains(result.Model,ControllerVisualModelCatalog.AllVisualModels);
+        var result = PeripheralHardwareCatalog.Identify(vendor, product);
+        Assert.NotNull(result);
+        Assert.Equal(model, result.Definition.Id); Assert.Equal(exact, result.IsExactModelMatch);
+        Assert.Same(result.Definition, PeripheralHardwareCatalog.Get(model));
     }
     public static void KnownPhysicalName(ushort vendor, ushort product)
     {
@@ -67,12 +67,11 @@ internal static class DeviceClassificationScenarios
         Assert.Equal("Runtime Device",GameInputDeviceNameCatalog.ResolveProductName(0xfffe,1,null,null,"Runtime Device"));
         Assert.Equal("Controller FFFE:0001",GameInputDeviceNameCatalog.ResolveProductName(0xfffe,1,null,null,null));
     }
-    public static void VisualFallbacks()
+    public static void UnknownHardware()
     {
-        Assert.Equal((ControllerVisualModel.GenericGamepad,false),ControllerVisualModelCatalog.ResolveVisualModel(0x081f,0xe401,"DualSense",GameInputKind.Gamepad));
-        Assert.Equal((ControllerVisualModel.RacingWheel,false),ControllerVisualModelCatalog.ResolveVisualModel(0xfffe,1,"synthetic",GameInputKind.RacingWheel));
-        Assert.Equal((ControllerVisualModel.FlightStick,false),ControllerVisualModelCatalog.ResolveVisualModel(0xfffe,1,"synthetic",GameInputKind.FlightStick));
-        Assert.Equal((ControllerVisualModel.ArcadeStick,false),ControllerVisualModelCatalog.ResolveVisualModel(0xfffe,1,"synthetic",GameInputKind.ArcadeStick));
+        Assert.Null(PeripheralHardwareCatalog.Identify(0x081f, 0xe401));
+        Assert.Null(PeripheralHardwareCatalog.Identify(0xfffe, 1));
+        Assert.Null(PeripheralHardwareCatalog.Identify(0, 0));
     }
     public static void Classification(uint kind, ushort page, ushort usage, bool expected)
     {

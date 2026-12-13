@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Bandai.Common.Functions.ControllerFunctions;
 namespace RetroMediaLab.Emulation.Bandai.Common.Machines.Common.Functions;
 
@@ -10,11 +12,11 @@ internal static class InputSettingsFunctions
         var definitions = Definitions(configuration.Model);
         var visualId = configuration.Model switch
         {
-            MachineModel.WonderSwan => EmulationPeripheralHardwareIds.BandaiWonderSwan,
-            MachineModel.WonderSwanColor => EmulationPeripheralHardwareIds.BandaiWonderSwanColor,
-            MachineModel.SwanCrystal => EmulationPeripheralHardwareIds.BandaiSwanCrystal,
-            MachineModel.Playdia => EmulationPeripheralHardwareIds.NintendoNesPad,
-            MachineModel.TamagotchiP1 => EmulationPeripheralHardwareIds.BandaiTamagotchiP1,
+            MachineModel.WonderSwan => PeripheralHardwareIds.BandaiWonderSwan,
+            MachineModel.WonderSwanColor => PeripheralHardwareIds.BandaiWonderSwanColor,
+            MachineModel.SwanCrystal => PeripheralHardwareIds.BandaiSwanCrystal,
+            MachineModel.Playdia => PeripheralHardwareIds.NintendoNesPad,
+            MachineModel.TamagotchiP1 => PeripheralHardwareIds.BandaiTamagotchiP1,
             _ => throw new ArgumentOutOfRangeException(nameof(configuration))
         };
         EmulationControllerChoice[] choices =
@@ -23,7 +25,7 @@ internal static class InputSettingsFunctions
                 InvariantDisplayValue: configuration.Model == MachineModel.Playdia ? null : peripheral.ToString(),
                 BindingDefinitions: definitions, CompatibleVisualIds: [visualId], DefaultVisualId: visualId,
                 VisualCommandIds: VisualCommands(configuration.Model),
-                VisualBindingDefinitions: new Dictionary<string, IReadOnlyList<InputBindingDefinition>> { [visualId] = definitions }) { Category = EmulationControllerCategory.Gamepad }
+                VisualBindingDefinitions: new Dictionary<string, IReadOnlyList<InputBindingDefinition>> { [visualId] = definitions }) { Category = PeripheralHardwareCategory.Gamepad }
         ];
         var port = new EmulationControllerPort(ControllerConstants.FirstPort + BufferConstants.IndexIncrement,
             choices, peripheral.ToString(), current?.DeviceId,

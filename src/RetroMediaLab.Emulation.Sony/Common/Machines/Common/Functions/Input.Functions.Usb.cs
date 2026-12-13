@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Constants;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Sony.Common.Functions.ControllerFunctions;
 namespace RetroMediaLab.Emulation.Sony.Common.Machines.Common.Functions;
 
@@ -124,7 +125,7 @@ internal static partial class InputSettingsFunctions
 
     private static string UsbKeyboardVisualId(MachineConfiguration configuration) => Enumerable.Range(0, 2)
         .Select(index => UsbBinding(configuration, index)).FirstOrDefault(binding => binding.Peripheral is PeripheralCategory.Keyboard or PeripheralCategory.KeyboardAndMouse or PeripheralCategory.NetPlayController)
-        ?.Peripheral == PeripheralCategory.NetPlayController ? EmulationPeripheralHardwareIds.SonyNetPlay : EmulationPeripheralHardwareIds.SonyUsbKeyboard;
+        ?.Peripheral == PeripheralCategory.NetPlayController ? PeripheralHardwareIds.SonyNetPlay : PeripheralHardwareIds.SonyUsbKeyboard;
 
     private static IReadOnlyDictionary<EmulationControllerVisualControl, string> UsbMouseVisualCommands() => new Dictionary<EmulationControllerVisualControl, string>
     {

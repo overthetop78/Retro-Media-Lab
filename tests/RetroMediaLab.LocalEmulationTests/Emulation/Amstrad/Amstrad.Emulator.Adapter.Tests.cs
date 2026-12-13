@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CoreOption = RetroMediaLab.Emulation.Contracts.EmulationOption;
 using RetroMediaLab.Emulation.Amstrad.Emulators.Common.Interop.Constants;
 using RetroMediaLab.Emulation.Amstrad.Emulators.Common.Interop.Services;
@@ -19,7 +21,6 @@ using RetroMediaLab.Emulation.Amstrad.Emulators.Caprice32.Functions;
 using RetroMediaLab.Emulation.Amstrad.Common.Interfaces;
 using RetroMediaLab.Emulation.Amstrad.Modules;
 using RetroMediaLab.Emulation.Contracts;
-using RetroMediaLab.Emulation.Enums;
 using CpcClassicCatalog = RetroMediaLab.Emulation.Amstrad.Common.Machines.CpcClassic.Dictionaries.ModelCatalog;
 using CpcPlusCatalog = RetroMediaLab.Emulation.Amstrad.Common.Machines.CpcPlus.Dictionaries.ModelCatalog;
 using Gx4000Catalog = RetroMediaLab.Emulation.Amstrad.Common.Machines.Gx4000.Dictionaries.ModelCatalog;
@@ -61,8 +62,8 @@ public sealed class AmstradEmulatorAdapterTests
         foreach (var port in settings.ControllerPorts)
         {
             var gamepad = Assert.Single(port.ControllerChoices, choice => choice.Id == nameof(PeripheralCategory.Gamepad));
-            Assert.Equal(EmulationControllerCategory.Gamepad, gamepad.Category);
-            Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.AmstradGx4000Controller, gamepad.DefaultVisualId);
+            Assert.Equal(PeripheralHardwareCategory.Gamepad, gamepad.Category);
+            Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.AmstradGx4000Controller, gamepad.DefaultVisualId);
             Assert.Contains(gamepad.DefaultVisualId, gamepad.CompatibleVisualIds!);
             Assert.Equal(6, gamepad.BindingDefinitions!.Count);
             Assert.All(gamepad.BindingDefinitions, definition => Assert.True(string.IsNullOrEmpty(definition.DefaultBinding)));
@@ -75,14 +76,14 @@ public sealed class AmstradEmulatorAdapterTests
             ControllerPorts = settings.ControllerPorts.Select(port => port with
             {
                 SelectedControllerId = nameof(PeripheralCategory.Gamepad),
-                VisualId = RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.AmstradGx4000Controller
+                VisualId = RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.AmstradGx4000Controller
             }).ToArray()
         };
         var restored = module.DescribeInputSettings(module.ApplyInputSettings(configuration, selected));
         Assert.All(restored.ControllerPorts, port =>
         {
             Assert.Equal(nameof(PeripheralCategory.Gamepad), port.SelectedControllerId);
-            Assert.Equal(RetroMediaLab.Emulation.Constants.EmulationPeripheralHardwareIds.AmstradGx4000Controller, port.VisualId);
+            Assert.Equal(RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.AmstradGx4000Controller, port.VisualId);
             Assert.Empty(port.Bindings.Values);
         });
     }

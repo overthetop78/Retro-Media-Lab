@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Constants;
+using RetroMediaLab.Emulation.Enums;
 using CommonControllerFunctions = RetroMediaLab.Emulation.Coleco.Common.Functions.ControllerFunctions;
 namespace RetroMediaLab.Emulation.Coleco.Common.Machines.Common.Functions;
 
@@ -61,10 +63,10 @@ internal static class InputSettingsFunctions
 
     private static string? VisualId(PeripheralCategory peripheral) => peripheral switch
     {
-        PeripheralCategory.Standard => EmulationPeripheralHardwareIds.ColecoController,
-        PeripheralCategory.Driving => EmulationPeripheralHardwareIds.ColecoDrivingController,
-        PeripheralCategory.SuperAction => EmulationPeripheralHardwareIds.ColecoSuperActionController,
-        PeripheralCategory.Roller => EmulationPeripheralHardwareIds.ColecoRollerController,
+        PeripheralCategory.Standard => PeripheralHardwareIds.ColecoController,
+        PeripheralCategory.Driving => PeripheralHardwareIds.ColecoDrivingController,
+        PeripheralCategory.SuperAction => PeripheralHardwareIds.ColecoSuperActionController,
+        PeripheralCategory.Roller => PeripheralHardwareIds.ColecoRollerController,
         _ => null
     };
 
@@ -148,12 +150,12 @@ internal static class InputSettingsFunctions
                 {
                     Category = category switch
                     {
-                        PeripheralCategory.None => EmulationControllerCategory.None,
-                        PeripheralCategory.Standard => EmulationControllerCategory.Gamepad,
-                        PeripheralCategory.SuperAction or PeripheralCategory.Paddle => EmulationControllerCategory.Joystick,
-                        PeripheralCategory.Roller => EmulationControllerCategory.PointingDevice,
-                        PeripheralCategory.Driving => EmulationControllerCategory.RacingSimulation,
-                        _ => EmulationControllerCategory.Unspecified
+                        PeripheralCategory.None => PeripheralHardwareCategory.None,
+                        PeripheralCategory.Standard => PeripheralHardwareCategory.Gamepad,
+                        PeripheralCategory.SuperAction or PeripheralCategory.Paddle => PeripheralHardwareCategory.Joystick,
+                        PeripheralCategory.Roller => PeripheralHardwareCategory.PointingDevice,
+                        PeripheralCategory.Driving => PeripheralHardwareCategory.RacingSimulation,
+                        _ => PeripheralHardwareCategory.Unspecified
                     }
                 };
             }).ToArray();

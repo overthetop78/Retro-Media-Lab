@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Contracts;
+using RetroMediaLab.Infrastructure.Hardware.Input.Dictionaries.Peripherals;
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Contracts.Input;
@@ -12,6 +14,46 @@ namespace RetroMediaLab.App.Views.Controls.Options;
 
 public sealed partial class ControllerVisualizer : FrameworkElement
 {
+    private string? _peripheralId;
+
+    private PeripheralHardwareDefinition?
+        _peripheralDefinition;
+
+    internal string? PeripheralId
+    {
+        get => _peripheralId;
+
+        set
+        {
+            if (string.Equals(
+                    _peripheralId,
+                    value,
+                    StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _peripheralId = value;
+
+            _peripheralDefinition =
+                value is not null
+                && PeripheralHardwareCatalog.TryGet(
+                    value,
+                    out var definition)
+                        ? definition
+                        : null;
+
+            InvalidateVisual();
+
+            PresentationChanged?.Invoke(
+                this,
+                EventArgs.Empty);
+        }
+    }
+
+    internal PeripheralHardwareDefinition?
+        PeripheralDefinition => _peripheralDefinition;
+
     internal event EventHandler? PresentationChanged;
 
     internal ControllerVisualModel Model

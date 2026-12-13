@@ -1,10 +1,11 @@
+using RetroMediaLab.Emulation.Constants;
 namespace RetroMediaLab.Emulation.Microsoft.Common.Machines.Common.Functions;
 
 internal static partial class InputSettingsFunctions
 {
-    private static IReadOnlyList<string>? CompatibleVisualIds(PeripheralCategory type) => type == PeripheralCategory.Joystick ? [EmulationPeripheralHardwareIds.QuickShot, EmulationPeripheralHardwareIds.CompetitionPro5000, EmulationPeripheralHardwareIds.ZipstikSuperPro] : null;
+    private static IReadOnlyList<string>? CompatibleVisualIds(PeripheralCategory type) => type == PeripheralCategory.Joystick ? [PeripheralHardwareIds.QuickShot, PeripheralHardwareIds.CompetitionPro5000, PeripheralHardwareIds.ZipstikSuperPro] : null;
 
-    private static string? DefaultVisualId(PeripheralCategory type) => type == PeripheralCategory.Joystick ? EmulationPeripheralHardwareIds.QuickShot : null;
+    private static string? DefaultVisualId(PeripheralCategory type) => type == PeripheralCategory.Joystick ? PeripheralHardwareIds.QuickShot : null;
 
     private static IReadOnlyDictionary<EmulationControllerVisualControl, string>?
         VisualCommandIds(PeripheralCategory type) => type == PeripheralCategory.Joystick

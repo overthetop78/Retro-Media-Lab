@@ -1,13 +1,13 @@
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
-using RetroMediaLab.Emulation.Enums;
 
 namespace RetroMediaLab.Tests.Emulation.ControllerInput;
 
 public sealed class EmulationPeripheralConflictTests
 {
-    private static EmulationPeripheralDefinition Device(string id, string binding, EmulationControllerCategory category = EmulationControllerCategory.Gamepad)
+    private static EmulationPeripheralDefinition Device(string id, string binding, PeripheralHardwareCategory category = PeripheralHardwareCategory.Gamepad)
         => new(id, id, [new("A", "A", binding)]) { Category = category };
 
     private static EmulationPeripheralSettings Settings(params EmulationPeripheralDefinition[] devices)
@@ -34,13 +34,13 @@ public sealed class EmulationPeripheralConflictTests
     }
 
     [Theory]
-    [InlineData(EmulationControllerCategory.Gamepad)]
-    [InlineData(EmulationControllerCategory.Joystick)]
-    [InlineData(EmulationControllerCategory.FlightSimulation)]
-    [InlineData(EmulationControllerCategory.RacingSimulation)]
-    public void KeyboardCanShareAKeyWithTheDeclaredControllerCategories(EmulationControllerCategory category)
+    [InlineData(PeripheralHardwareCategory.Gamepad)]
+    [InlineData(PeripheralHardwareCategory.Joystick)]
+    [InlineData(PeripheralHardwareCategory.FlightSimulation)]
+    [InlineData(PeripheralHardwareCategory.RacingSimulation)]
+    public void KeyboardCanShareAKeyWithTheDeclaredControllerCategories(PeripheralHardwareCategory category)
     {
-        var settings = Settings(Device("Keyboard", "Keyboard:Z", EmulationControllerCategory.Keyboard), Device("Pad", "Keyboard:Z", category));
+        var settings = Settings(Device("Keyboard", "Keyboard:Z", PeripheralHardwareCategory.Keyboard), Device("Pad", "Keyboard:Z", category));
         Assert.Empty(EmulationPeripheralBindingValidationFunctions.Validate(settings, []));
     }
 

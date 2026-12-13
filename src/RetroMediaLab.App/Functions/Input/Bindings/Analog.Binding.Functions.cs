@@ -1,4 +1,4 @@
-using RetroMediaLab.App.Services.Input.ControllerVisualization;
+using RetroMediaLab.Infrastructure.Hardware.Input.Services;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.App.Localization.Extensions;
@@ -73,8 +73,8 @@ internal static class AnalogBindingFunctions
         for (var i = 0; i < devices.Length; i++)
         {
             var device = devices[i];
-            var productName = ControllerVisualProfileStore.TryGet(device.Id, out var profile)
-                ? ControllerVisualProfileStore.DisplayName(profile.Model, profile.DisplayName)
+            var productName = PeripheralPresentationProfileStore.TryGet(device.Id, out var profile)
+                ? profile.DisplayName
                 : device.ProductName;
             var name = productName + " #" + (i + 1) + " · ";
             if (device.StandardCapabilities.HasGamepad)
@@ -108,8 +108,8 @@ internal static class AnalogBindingFunctions
             {
                 string? product = devices.FirstOrDefault(item => string.Equals(item.Id, device, StringComparison.OrdinalIgnoreCase))?.ProductName
                     ?? ControllerBindingNames.Find(device);
-                if (ControllerVisualProfileStore.TryGet(device, out var profile))
-                    product = ControllerVisualProfileStore.DisplayName(profile.Model, profile.DisplayName);
+                if (PeripheralPresentationProfileStore.TryGet(device, out var profile))
+                    product = profile.DisplayName;
                 string saved = LocExtension.Get("Emulation.Input.Analog.Saved");
                 choices.Add(new(string.IsNullOrWhiteSpace(product) ? saved : product + " · " + saved,
                     group.ToDictionary(item => item.Key, item => item.Value.Binding)));

@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation;
 using ControllerFunctions = RetroMediaLab.Emulation.Sony.Common.Functions.ControllerFunctions;
 using System.IO;
@@ -5,7 +6,6 @@ using System.Reflection;
 using System.Text.Json;
 using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Emulation.Contracts;
-using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Functions;
 using RetroMediaLab.Emulation.Interop;
 using RetroMediaLab.Emulation.Sony.Common.Machines.Common.Contracts;
@@ -62,9 +62,9 @@ public sealed class GunCon2InputTests
         {
             Assert.Equal(new[] { "GunCon2", "None" }, port.ControllerChoices.Select(choice => choice.Id).Order());
             var gun = port.ControllerChoices.Single(choice => choice.Id == "GunCon2");
-            Assert.Equal(EmulationControllerCategory.PointingDevice, gun.Category);
-            Assert.Equal(EmulationPeripheralHardwareIds.SonyGunCon2, Assert.Single(gun.CompatibleVisualIds!));
-            Assert.Equal(EmulationPeripheralHardwareIds.SonyGunCon2, gun.DefaultVisualId);
+            Assert.Equal(PeripheralHardwareCategory.PointingDevice, gun.Category);
+            Assert.Equal(PeripheralHardwareIds.SonyGunCon2, Assert.Single(gun.CompatibleVisualIds!));
+            Assert.Equal(PeripheralHardwareIds.SonyGunCon2, gun.DefaultVisualId);
             Assert.Equal(EmulationControllerCommandIds.B, gun.VisualCommandIds![EmulationControllerVisualControl.PrimaryAction]);
             Assert.Equal(EmulationControllerCommandIds.X, gun.VisualCommandIds[EmulationControllerVisualControl.TertiaryAction]);
             Assert.Equal(EmulationControllerCommandIds.Y, gun.VisualCommandIds[EmulationControllerVisualControl.QuaternaryAction]);
