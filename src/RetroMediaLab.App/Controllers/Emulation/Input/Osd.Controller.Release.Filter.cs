@@ -1,4 +1,4 @@
-using RetroMediaLab.App.Constants.Input.GameInput;
+using RetroMediaLab.App.Constants.Input.Emulation.Windows;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
 

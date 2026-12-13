@@ -2,7 +2,6 @@ using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using System.Windows.Input;
 using RetroMediaLab.App.Constants.Input.Windows;
 using RetroMediaLab.App.Functions.Input.Bindings;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 
 namespace RetroMediaLab.App.Functions.Input.Mouse;

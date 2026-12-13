@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using RetroMediaLab.App.Controllers.Emulation.Machine;
 using RetroMediaLab.App.Input.Mouse;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Views.Controls.Emulation.Machine;
 using RetroMediaLab.Emulation.Acorn.Common.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Contracts;

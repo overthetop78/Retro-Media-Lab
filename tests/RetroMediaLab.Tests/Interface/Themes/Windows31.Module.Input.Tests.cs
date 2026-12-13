@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using RetroMediaLab.App.Controllers.Emulation.Input;
 using RetroMediaLab.App.Enums.Input;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Theme.OS.Editions.Windows31.Views;
 using RetroMediaLab.App.Views.Controls.Emulation.Input;
 using RetroMediaLab.Emulation.Contracts;

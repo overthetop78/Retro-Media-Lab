@@ -14,7 +14,6 @@ using RetroMediaLab.App.Controllers.Emulation.Machine;
 using RetroMediaLab.App.Input.Mouse;
 using RetroMediaLab.VideoPresentation.Windows.Interfaces.Rendering.Emulation;
 using RetroMediaLab.App.Theme.Common;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Tests.Emulation.Video;
 using System.Windows.Input;

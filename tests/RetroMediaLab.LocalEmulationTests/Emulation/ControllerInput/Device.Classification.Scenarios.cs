@@ -2,7 +2,6 @@ using RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.App.Dictionaries.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.App.Services.Input.GameInput;
 namespace RetroMediaLab.Tests.Emulation.ControllerInput;
 internal static class DeviceClassificationScenarios
 {

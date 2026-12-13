@@ -1,4 +1,4 @@
-using C = RetroMediaLab.App.Constants.Input.GameInput.RawGameControllerMappingConstants;
+using C = RetroMediaLab.App.Constants.Input.Emulation.Windows.RawGameControllerMappingConstants;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Infrastructure.Hardware.Input.SDL;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;

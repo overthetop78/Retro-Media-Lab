@@ -1,4 +1,4 @@
-namespace RetroMediaLab.App.Constants.Input.GameInput;
+namespace RetroMediaLab.App.Constants.Input.Calibration;
 
 internal static class ControllerCalibrationStorageConstants
 {

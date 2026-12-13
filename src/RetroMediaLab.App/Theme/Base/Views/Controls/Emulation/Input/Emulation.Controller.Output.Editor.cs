@@ -4,7 +4,6 @@ using OutputChoice = RetroMediaLab.App.Functions.Emulation.Controllers.Controlle
 using RumbleDeviceChoice = RetroMediaLab.App.Functions.Emulation.Controllers.ControllerOutputChoices.RumbleDeviceChoice;
 using RetroMediaLab.App.Functions.Emulation.Controllers;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Constants;
 using System.Windows;

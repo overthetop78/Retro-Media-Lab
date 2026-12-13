@@ -2,7 +2,6 @@ using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Contracts.Input;
 using RetroMediaLab.App.Enums.Input;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
 using RetroMediaLab.Emulation.Enums;
 using System.Globalization;

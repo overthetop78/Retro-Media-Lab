@@ -1,5 +1,4 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Enums;
 
 namespace RetroMediaLab.App.Functions.Emulation.Controllers;

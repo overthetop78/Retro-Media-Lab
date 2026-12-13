@@ -7,7 +7,6 @@ using System.Windows.Media;
 using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.App.Options.Controllers;
 using RetroMediaLab.App.Options.States;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Theme.OS.Editions.Windows31.Views;
 using RetroMediaLab.App.ViewModels.Options;
 using RetroMediaLab.App.Views.Controls.Options;

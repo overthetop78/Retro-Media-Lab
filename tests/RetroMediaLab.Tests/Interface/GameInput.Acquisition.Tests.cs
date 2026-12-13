@@ -1,5 +1,4 @@
 using RetroMediaLab.App.Services.Input.Emulation.Windows;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Infrastructure.Hardware.Input.SDL;

@@ -1,7 +1,7 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows;
 using RetroMediaLab.App.Services.Input.Controllers;
 using RetroMediaLab.Emulation;
-using RetroMediaLab.App.Constants.Input.GameInput;
+using RetroMediaLab.App.Constants.Input.Calibration;
 using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 using System.Text.Json;
 using RetroMediaLab.App.Services.Dialogs;
@@ -11,7 +11,6 @@ using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.App.Localization.Sources;
 using RetroMediaLab.App.Services.Emulation;
 using RetroMediaLab.App.Services.Logging;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Services.Storage;
 using RetroMediaLab.App.Services.Theming;
 using RetroMediaLab.App.Services.Updates;

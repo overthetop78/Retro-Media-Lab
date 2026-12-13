@@ -2,7 +2,6 @@ using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.ViewModels.Input;
 using RetroMediaLab.App.Presenters.Input;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Services.Logging;
 using System.Collections.ObjectModel;
 using System.Windows;

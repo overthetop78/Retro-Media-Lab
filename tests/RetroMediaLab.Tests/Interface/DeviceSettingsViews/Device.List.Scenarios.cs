@@ -4,7 +4,6 @@ using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Views.Controls.Options;
 using System.Windows;
 namespace RetroMediaLab.Tests.Interface.DeviceSettingsViews;

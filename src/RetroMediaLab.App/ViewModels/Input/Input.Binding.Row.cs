@@ -5,7 +5,6 @@ using RetroMediaLab.App.Contracts.Input;
 using RetroMediaLab.App.Enums.Input;
 using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Services.Input.Midi;
 using RetroMediaLab.Emulation;
 using System.Text.RegularExpressions;

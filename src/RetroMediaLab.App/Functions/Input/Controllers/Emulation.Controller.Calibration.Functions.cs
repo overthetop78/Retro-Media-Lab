@@ -1,6 +1,5 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation;
 
 namespace RetroMediaLab.App.Functions.Input.Controllers;

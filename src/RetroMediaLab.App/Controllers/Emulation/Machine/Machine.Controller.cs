@@ -17,7 +17,6 @@ using RetroMediaLab.App.Functions.Emulation.Machine;
 using RetroMediaLab.VideoPresentation.Windows.Functions.Rendering.Emulation;
 using RetroMediaLab.App.Localization.Extensions;
 using RetroMediaLab.App.Services.Emulation;
-using RetroMediaLab.App.Services.Input.GameInput;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;

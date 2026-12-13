@@ -1,7 +1,6 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Functions.Input.Controllers;
 using RetroMediaLab.App.ViewModels;
-using RetroMediaLab.App.Services.Input.GameInput;
 
 namespace RetroMediaLab.App.ViewModels.Input;
 

@@ -1,6 +1,6 @@
 using RetroMediaLab.App.Enums.Input;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.App.Constants.Input.GameInput;
+using RetroMediaLab.App.Constants.Input.Emulation.Windows;
 using RetroMediaLab.Emulation;
 
 namespace RetroMediaLab.App.Services.Input.Emulation.Windows;

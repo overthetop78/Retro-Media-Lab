@@ -1,7 +1,6 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Functions.Input.Controllers;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Emulation.Enums;

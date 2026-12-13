@@ -2,7 +2,6 @@ using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.HID;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Functions.Input.Controllers;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 namespace RetroMediaLab.Tests.Emulation.ControllerInput;
 internal static class AnalogAndHidScenarios

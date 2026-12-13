@@ -5,7 +5,6 @@ using RetroMediaLab.Tests.Application.TestInfrastructure;
 using System.Windows;
 using System.Windows.Controls;
 using RetroMediaLab.App.Controllers.Emulation.Machine;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.Emulation.Interfaces;

@@ -12,7 +12,6 @@ using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Functions.Input.Keyboard;
 using RetroMediaLab.App.Functions.Input.Mouse;
 using RetroMediaLab.App.Input.Mouse;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Services.Input.Midi;
 using System.Windows;
 using System.Windows.Input;
@@ -579,7 +578,7 @@ internal sealed class MachineInputController : IDisposable
         if (_osdHasFocus && !_osdPassesInput) return;
         if (!canSendToMachine || !_powered || _disposed || !_isActive() || !ReferenceEquals(machine, _machine()) || !CanAcceptInput(machine)) return;
         keys.ExceptWith(_keysHeldAtOsdClose);
-        var gameControllers = ControllerBindingNames.ResolveConnectedAliases(_controllersHeldAtOsdClose.Filter(physical.Controllers));
+        var gameControllers = _controllersHeldAtOsdClose.Filter(physical.Controllers);
         var gamePointer = MouseInputFunctions.WithoutButtons(routedPointer, _buttonsHeldAtOsdClose);
         var pointer = _pointerCapture.IsCaptured || (_osdPassesInput && !osdUsesPointer)
             ? gamePointer

@@ -4,7 +4,6 @@ using RetroMediaLab.App.Constants.Input.Bindings;
 using RetroMediaLab.App.Contracts.Input;
 using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Functions.Input.Keyboard;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.App.Views.Controls.Emulation.Input;
 using RetroMediaLab.App.Views.Controls.Options;
 using RetroMediaLab.Emulation.Functions;

@@ -1,9 +1,9 @@
 using RetroMediaLab.App.Services.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Constants.Input.Bindings;
-using RetroMediaLab.App.Constants.Input.GameInput;
+using RetroMediaLab.App.Constants.Input.Emulation.Windows;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
+using RetroMediaLab.App.Services.Input.Bindings;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;

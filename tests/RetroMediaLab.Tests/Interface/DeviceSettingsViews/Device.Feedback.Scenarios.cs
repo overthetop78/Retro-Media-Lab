@@ -1,6 +1,5 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
 namespace RetroMediaLab.Tests.Interface.DeviceSettingsViews;
 internal static class DeviceFeedbackScenarios
 {

@@ -1,7 +1,6 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Contracts.Input;
 using RetroMediaLab.App.Enums.Input;
-using RetroMediaLab.App.Services.Input.GameInput;
 using static RetroMediaLab.App.Views.Controls.Options.ControllerVisualization.ControllerVisualControlMappings;
 using static RetroMediaLab.App.Constants.Input.ControllerVisualization.ControllerVisualInputConstants;
 

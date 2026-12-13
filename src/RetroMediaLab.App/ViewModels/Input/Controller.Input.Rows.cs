@@ -1,6 +1,5 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using System.Collections.ObjectModel;
-using RetroMediaLab.App.Services.Input.GameInput;
 
 namespace RetroMediaLab.App.ViewModels.Input;
 

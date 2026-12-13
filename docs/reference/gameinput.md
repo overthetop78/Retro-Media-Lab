@@ -445,3 +445,19 @@ Mesure de substitution limitée au traitement supplémentaire : ancien chemin re
 | Release / 4 | 9,52 / 9,67 / 9,70 | 75,09 / 94,85 / 103,14 | +85,18 ns (+880,87 %) | 0 → 40 |
 
 Le tableau de conversion ajoute donc une allocation mesurée ; aucune neutralité des allocations n’est revendiquée. La dispersion et le protocole synthétique limitent l’interprétation des temps. Le coût total sur un périphérique WinRT reste à mesurer lorsqu’une référence avant/après de lecture complète est disponible. Aucune optimisation supplémentaire ni nouvelle campagne de jeux n’est effectuée.
+
+## Étape 11 : classement App et identité des affectations — 13 décembre 2026
+
+Référence : `ca1ff72a6543bab6975e5a7db29079d6ec06c743`. Le contrôle fourni confirme les étapes 8 à 10 ; aucun changement supplémentaire du multiciblage n’est effectué.
+
+`Controller.Binding.Names.cs` est déplacé dans `Services/Input/Bindings`, avec le même type `ControllerBindingNames`. Le service conserve uniquement les noms mémorisés pour l’affichage des binds déconnectés et leur persistance existante (`Controllers/binding-names.json`, écriture atomique SDK, suffixe `.tmp`, dictionnaire insensible à la casse). Ces éléments fixes sont regroupés dans `Controller.Binding.Storage.Constants.cs` ; aucun nouveau texte traduit n’est nécessaire.
+
+La méthode `ResolveConnectedAliases`, son cache et l’association automatique par nom commercial sont supprimés. Son unique consommateur, `MachineInputController`, transmet directement les états physiques après le filtre existant de relâchement OSD. Les deux manettes portant le même nom ne sont plus substituées par ce service. Les appels `Find` et `Remember` servant à l’affichage restent raccordés.
+
+`AlternateDeviceIds` reste intact : ses usages existants dans la résolution SDK et la sérialisation/désérialisation des instantanés ont été vérifiés. La suppression de la substitution par nom n’interdit pas les alias explicitement fournis par les autres mécanismes.
+
+Les trois fichiers de constantes sont déplacés vers `Constants/Input/Calibration` et `Constants/Input/Emulation/Windows`, avec conservation vérifiée de leurs types et valeurs. Les imports de tous les consommateurs et tests sont actualisés ; les imports devenus inutiles sont retirés. Les anciens dossiers `Services/Input/GameInput` et `Constants/Input/GameInput` sont supprimés après vérification de leur contenu vide.
+
+Validation : App compile en Debug et Release avec zéro erreur et zéro avertissement. 89 tests existants réussissent dans chaque configuration : les 88 tests ciblés précédents et le contrôle de priorité de l’identifiant physique sur les alias SDK. Aucun test ou outil temporaire n’est ajouté ; aucun benchmark ni gain de performances n’est revendiqué. Les avertissements préexistants propres aux projets de tests restent hors périmètre. Infrastructure, le SDK et les modules d’émulation ne sont pas modifiés.
+
+L’étape 12 annonce la reprise du dictionnaire matériel commun, mais ne fournit pas encore ses définitions ni le remplacement des consommateurs. Les contrats déjà présents et les anciens profils graphiques sont conservés sans recréation, suppression ou déduction de nouvelles caractéristiques matérielles.

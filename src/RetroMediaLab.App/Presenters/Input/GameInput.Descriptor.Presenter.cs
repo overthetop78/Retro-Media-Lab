@@ -1,7 +1,6 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Functions.Input.Controllers;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Input.GameInput;
 using System.Globalization;
 
 namespace RetroMediaLab.App.Presenters.Input;

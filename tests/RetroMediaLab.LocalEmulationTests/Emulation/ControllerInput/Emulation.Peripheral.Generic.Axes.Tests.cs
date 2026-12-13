@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Functions.Input.Controllers;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;

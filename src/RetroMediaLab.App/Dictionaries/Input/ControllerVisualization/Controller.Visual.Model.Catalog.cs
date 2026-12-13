@@ -1,5 +1,4 @@
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
-using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 namespace RetroMediaLab.App.Dictionaries.Input.ControllerVisualization;
 
