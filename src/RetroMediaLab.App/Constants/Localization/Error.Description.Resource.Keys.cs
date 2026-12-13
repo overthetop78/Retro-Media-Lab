@@ -32,7 +32,6 @@ internal static class ErrorDescriptionResourceKeys
     internal const string NotSupported = "Error.Description.NotSupported";
     internal const string OutOfMemory = "Error.Description.OutOfMemory";
     internal const string Unexpected = "Error.Description.Unexpected";
-    internal const string GameInputWorkerStopTimeout = "Error.Description.GameInputWorkerStopTimeout";
     internal const string FileSystemReadFailed = "Error.Description.FileSystem.ReadFailed";
     internal const string FileSystemCountExceedsBuffer = "Error.Description.FileSystem.CountExceedsBuffer";
     internal const string FileSystemIncorrectDataBlockSequence = "Error.Description.FileSystem.IncorrectDataBlockSequence";

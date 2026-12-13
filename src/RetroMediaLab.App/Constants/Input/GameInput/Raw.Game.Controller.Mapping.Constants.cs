@@ -1,0 +1,57 @@
+namespace RetroMediaLab.App.Constants.Input.GameInput;
+
+internal static class RawGameControllerMappingConstants
+{
+    internal const string ButtonA = "ButtonA";
+    internal const string ButtonB = "ButtonB";
+    internal const string ButtonX = "ButtonX";
+    internal const string ButtonY = "ButtonY";
+    internal const string Down = "Down";
+    internal const string DpadDown = "DPadDown";
+    internal const string DpadLeft = "DPadLeft";
+    internal const string DpadRight = "DPadRight";
+    internal const string DpadUp = "DPadUp";
+    internal const string Guide = "XboxButton";
+    internal const string Left = "Left";
+    internal const string LeftShoulder = "LeftShoulder";
+    internal const string LeftStickClick = "LeftStickClick";
+    internal const string LeftTrigger = "LeftTrigger";
+    internal const string Menu = "Menu";
+    internal const string Right = "Right";
+    internal const string RightShoulder = "RightShoulder";
+    internal const string RightStickClick = "RightStickClick";
+    internal const string RightTrigger = "RightTrigger";
+    internal const string SdlA = "a";
+    internal const string SdlB = "b";
+    internal const string SdlBack = "back";
+    internal const string SdlDpadDown = "dpdown";
+    internal const string SdlDpadLeft = "dpleft";
+    internal const string SdlDpadRight = "dpright";
+    internal const string SdlDpadUp = "dpup";
+    internal const string SdlGuide = "guide";
+    internal const string SdlLeftShoulder = "leftshoulder";
+    internal const string SdlLeftStick = "leftstick";
+    internal const string SdlLeftTrigger = "lefttrigger";
+    internal const string SdlLeftX = "leftx";
+    internal const string SdlLeftY = "lefty";
+    internal const string SdlRightShoulder = "rightshoulder";
+    internal const string SdlRightStick = "rightstick";
+    internal const string SdlRightTrigger = "righttrigger";
+    internal const string SdlRightX = "rightx";
+    internal const string SdlRightY = "righty";
+    internal const string SdlStart = "start";
+    internal const string SdlX = "x";
+    internal const string SdlY = "y";
+    internal const string Up = "Up";
+    internal const string View = "View";
+    internal const string ButtonControlPrefix = "Button";
+    internal const string AxisControlPrefix = "Axis";
+    internal const string SwitchControlPrefix = "Switch";
+    internal const int ControlNumberOffset = 1;
+    internal const int UpHatMask = 1;
+    internal const int RightHatMask = 2;
+    internal const int DownHatMask = 4;
+    internal const int LeftHatMask = 8;
+    internal const double NegativeAxisThreshold = .25;
+    internal const double PositiveAxisThreshold = .75;
+}

@@ -1,4 +1,4 @@
-namespace RetroMediaLab.App.Services.Input.GameInput;
+namespace RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 
 internal sealed record ControllerAnalogDeadZoneProfile(int StickPercent = 0, int TriggerPercent = 0, int OuterPercent = 0)
 {

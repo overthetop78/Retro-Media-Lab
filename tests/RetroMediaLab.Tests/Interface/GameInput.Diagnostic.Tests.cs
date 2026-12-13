@@ -94,4 +94,32 @@ public sealed class GameInputDiagnosticTests(StaExecutionScenarios sta)
             GameInputDiagnostics.Clear();
         }
     });
+
+    [Fact]
+    public void DiagnosticCollectionsSupportConcurrentWritesAndSnapshots()
+    {
+        var descriptor = DeviceListScenarios.Device("concurrent");
+        var entry = new GameInputDeviceEntry(descriptor.Id, descriptor.ProductName, GameInputKind.Controller,
+            null!, IntPtr.Zero, null, true, descriptor);
+        GameInputDiagnostics.Clear();
+        try
+        {
+            Parallel.For(0, 1000, index =>
+            {
+                GameInputDiagnostics.RecordEnumeration(descriptor, default, null);
+                GameInputDiagnostics.RecordDeviceCallback(IntPtr.Zero, (ulong)index, entry, GameInputDeviceStatus.Connected, default);
+                _ = GameInputDiagnostics.Enumeration;
+                _ = GameInputDiagnostics.RawEnumeration;
+                _ = GameInputDiagnostics.DeviceCallbackTrace;
+                if (index % 2 == 0) GameInputDiagnostics.RemoveDevice(descriptor.Id);
+                if (index % 7 == 0) GameInputDiagnostics.Clear();
+            });
+            var trace = GameInputDiagnostics.DeviceCallbackTrace;
+            Assert.True(string.IsNullOrEmpty(trace) || trace.Split(Environment.NewLine).Length <= GameInputConstants.MaximumDeviceCallbackTraceLineCount);
+        }
+        finally
+        {
+            GameInputDiagnostics.Clear();
+        }
+    }
 }

@@ -1,3 +1,7 @@
+using RetroMediaLab.Emulation;
+using RetroMediaLab.App.Constants.Input.GameInput;
+using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
+using System.Text.Json;
 using RetroMediaLab.App.Services.Dialogs;
 using RetroMediaLab.Infrastructure.Settings;
 using RetroMediaLab.App.Functions.Localization;
@@ -54,6 +58,21 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         var directory = StoragePaths.DataDirectory;
+        ControllerAnalogDeadZoneProfileStore.Configure(
+            Path.Combine(
+                directory,
+                ControllerCalibrationStorageConstants.DirectoryName,
+                ControllerCalibrationStorageConstants.FileName),
+
+            static (path, profiles) =>
+                EmulationSdk.ConfigurationFiles.WriteDocument(
+                    path,
+                    profiles,
+                    new JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    },
+                    ControllerCalibrationStorageConstants.TemporarySuffix));
         Directory.CreateDirectory(StoragePaths.LogsDirectory);
         var settingsStore = StoragePaths.OpenSettingsStore(directory);
         var settings = Task.Run(() => settingsStore.LoadAsync()).GetAwaiter().GetResult();

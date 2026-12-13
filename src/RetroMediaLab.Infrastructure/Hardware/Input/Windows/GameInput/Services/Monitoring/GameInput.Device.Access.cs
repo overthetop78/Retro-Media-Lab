@@ -1,25 +1,13 @@
-using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.App.Contracts.Services.Input;
-using RetroMediaLab.App.Constants.Input.GameInput;
-using RetroMediaLab.App.Constants.Localization;
-using RetroMediaLab.App.Functions.Input.Controllers;
-using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.Emulation;
 using System.Runtime.InteropServices;
 
-namespace RetroMediaLab.App.Services.Input.GameInput;
+namespace RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 
 internal static partial class GameInputDeviceMonitor
 {
-    internal static void StartMonitoring()
-    {
-        RawGameControllerFallback.StartMonitoring();
-        Worker.Post(EnsureInitialized);
-    }
+    internal static void StartMonitoring() => Worker.Post(EnsureInitialized);
 
     internal static void StopMonitoring()
     {
-        RawGameControllerFallback.StopMonitoring();
         if (!Worker.Stop(() =>
         {
             Shutdown();
@@ -29,86 +17,64 @@ internal static partial class GameInputDeviceMonitor
                 InitializationFailed = false;
             }
         }, ShutdownTimeout))
-            throw new TimeoutException(LocExtension.Get(ErrorDescriptionResourceKeys.GameInputWorkerStopTimeout));
+            throw new TimeoutException(GameInputDiagnosticCodes.WorkerStopTimeout);
     }
 
     internal static IReadOnlyList<GameInputDeviceDescriptor> GetConnectedControllerDetailsCached()
     {
-        GameInputDeviceDescriptor[] gameInput;
         lock (Sync)
-            gameInput = Devices.Values.Where(entry => entry.IsController).Select(entry => entry.Descriptor).ToArray();
-        return RawGameControllerFallback.MergeDescriptors(gameInput);
+            return Devices.Values.Where(entry => entry.IsController).Select(entry => entry.Descriptor).ToArray();
     }
 
-    internal static IReadOnlyList<EmulationControllerState> ReadAll() => Worker.Invoke(() =>
+    internal static IReadOnlyList<GameInputControllerState> ReadAll() => ReadControllerSnapshot().States;
+
+    internal static GameInputControllerSnapshot ReadControllerSnapshot() => Worker.Invoke(() =>
     {
         EnsureInitialized();
-        GameInputDeviceDescriptor[] descriptors;
-        EmulationControllerState[] gameInput;
         lock (Sync)
         {
-            var entries = Devices.Values.Where(entry => entry.IsController).OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
-            descriptors = entries.Select(entry => entry.Descriptor).ToArray();
-            gameInput = entries.Select(Read).ToArray();
+            var entries = Devices.Values.Where(entry => entry.IsController)
+                .OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
+            return new GameInputControllerSnapshot(entries.Select(Read).ToArray(),
+                entries.Select(entry => entry.Descriptor).ToArray());
         }
-        return gameInput.Concat(RawGameControllerFallback.ReadAll(descriptors)).Select(ControllerAnalogDeadZoneFunctions.ApplyConfigured).ToArray();
     });
-
-    internal static IReadOnlyList<GameControllerDevice> GetConnectedDevices() => Worker.Invoke(() =>
-    {
-        EnsureInitialized();
-        return GetConnectedControllerDetailsCached().Select(device => new GameControllerDevice(device.Id, device.ProductName)).ToArray();
-    });
-
     internal static IReadOnlyList<GameInputDeviceDescriptor> GetConnectedControllerDetails() => Worker.Invoke(() =>
     {
         EnsureInitialized();
         return GetConnectedControllerDetailsCached();
     });
 
-    internal static GameInputLiveState ReadDetailedState(string deviceId) => Worker.Invoke(() =>
+    internal static GameInputLiveState? ReadDetailedState(string deviceId) => Worker.Invoke(() =>
     {
         EnsureInitialized();
-        GameInputLiveState state;
         lock (Sync)
-            if (Devices.TryGetValue(deviceId, out var entry) && entry.IsController)
-                state = ReadDetailed(entry);
-            else
-                state = RawGameControllerFallback.TryReadDetailed(deviceId, out var fallback) ? fallback : GameInputLiveState.Empty(deviceId);
-        return ControllerAnalogDeadZoneFunctions.ApplyConfigured(state);
+            return Devices.TryGetValue(deviceId, out var entry) && entry.IsController ? ReadDetailed(entry) : null;
     });
 
-    internal static IReadOnlyList<GameInputLiveState> ReadAllDetailedStates() => Worker.Invoke(() =>
+    internal static (IReadOnlyList<GameInputLiveState> States, IReadOnlyList<GameInputDeviceDescriptor> Descriptors) ReadAllDetailedStates() => Worker.Invoke(() =>
     {
         EnsureInitialized();
-        GameInputDeviceDescriptor[] gameInputDescriptors;
-        var result = new List<GameInputLiveState>();
         lock (Sync)
         {
-            var entries = Devices.Values.Where(entry => entry.IsController).OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
-            gameInputDescriptors = entries.Select(entry => entry.Descriptor).ToArray();
-            result.AddRange(entries.Select(ReadDetailed));
+            var entries = Devices.Values.Where(entry => entry.IsController)
+                .OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
+            return ((IReadOnlyList<GameInputLiveState>)entries.Select(ReadDetailed).ToArray(),
+                (IReadOnlyList<GameInputDeviceDescriptor>)entries.Select(entry => entry.Descriptor).ToArray());
         }
-        foreach (var descriptor in RawGameControllerFallback.MergeDescriptors(gameInputDescriptors))
-        {
-            if (result.Any(state => string.Equals(state.DeviceId, descriptor.Id, StringComparison.OrdinalIgnoreCase))) continue;
-            if (RawGameControllerFallback.TryReadDetailed(descriptor.Id, out var state))
-                result.Add(state);
-        }
-        return result.Select(ControllerAnalogDeadZoneFunctions.ApplyConfigured).ToArray();
     });
-
     internal static string? GetControllerName(string deviceId)
     {
         lock (Sync)
-            if (Devices.TryGetValue(deviceId, out var entry) && entry.IsController)
-                return entry.Name;
-        return RawGameControllerFallback.GetName(deviceId);
+            return Devices.TryGetValue(deviceId, out var entry) && entry.IsController ? entry.Name : null;
     }
 
+    internal static GameInputSystemButtons GetSystemButtons(string deviceId)
+    {
+        lock (Sync) return SystemButtons.GetValueOrDefault(deviceId);
+    }
     internal static void RefreshConnectedDevices()
     {
-        RawGameControllerFallback.RefreshOnUiThread();
         Worker.Invoke(() =>
         {
             if (InitializationFailed)
@@ -180,10 +146,40 @@ internal static partial class GameInputDeviceMonitor
         }
     }
 
-    internal static GameInputPhysicalState ReadPhysicalInput() => Worker.Invoke(() =>
+    internal static GameInputPhysicalInputState ReadPhysicalInput() => Worker.Invoke(() =>
     {
         EnsureInitialized();
         lock (Sync)
-            return GameInputPhysicalInputReader.Read(_gameInput, Devices.Values.ToArray(), PreviousMouse, Read, IsInteropFailure, Release);
+        {
+            var entries = Devices.Values.ToArray();
+            var keys = new List<GameInputKeyState>();
+            var mice = new List<GameInputMouseReading>();
+            foreach (var entry in entries)
+            {
+                if ((entry.InputKinds & GameInputKind.Keyboard) != 0)
+                    keys.AddRange(GameInputKeyboardStateReader.Read(_gameInput, entry, IsInteropFailure, Release));
+                if ((entry.InputKinds & GameInputKind.Mouse) != 0)
+                {
+                    long x = 0, y = 0, wx = 0, wy = 0;
+                    var buttons = GameInputMouseButtons.None;
+                    if (GameInputMouseStateReader.TryRead(_gameInput, entry, out var state, IsInteropFailure, Release))
+                    {
+                        buttons = state.Buttons;
+                        if (PreviousMouse.TryGetValue(entry.Id, out var previous))
+                        {
+                            x = state.PositionX - previous.PositionX;
+                            y = state.PositionY - previous.PositionY;
+                            wx = state.WheelX - previous.WheelX;
+                            wy = state.WheelY - previous.WheelY;
+                        }
+                        PreviousMouse[entry.Id] = state;
+                    }
+                    mice.Add(new GameInputMouseReading(entry.Id, x, y, wx, wy, buttons));
+                }
+            }
+            var controllers = entries.Where(entry => entry.IsController).OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
+            return new GameInputPhysicalInputState(keys.ToArray(), mice.ToArray(),
+                controllers.Select(Read).ToArray(), controllers.Select(entry => entry.Descriptor).ToArray());
+        }
     });
 }

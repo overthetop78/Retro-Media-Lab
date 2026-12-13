@@ -1,22 +1,22 @@
+using System.Globalization;
+using NativeRawGameController = Windows.Gaming.Input.RawGameController;
 using RetroMediaLab.Infrastructure.Hardware.Input.SDL;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.Emulation;
 using Windows.Gaming.Input;
-using System.Windows;
 
-namespace RetroMediaLab.App.Services.Input.GameInput;
+namespace RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;
 
 internal static class RawGameControllerFallback
 {
     private static readonly object Sync = new();
-    private static IReadOnlyList<RawDevice> _devices = [];
+    private static IReadOnlyList<RawGameControllerDevice> _devices = [];
     private static bool _monitoring;
 
     internal static void StartMonitoring()
     {
         if (_monitoring) return;
         _monitoring = true;
-        RefreshOnUiThread();
+        Refresh();
     }
 
     internal static void StopMonitoring()
@@ -26,22 +26,11 @@ internal static class RawGameControllerFallback
         _monitoring = false;
     }
 
-    internal static void RefreshOnUiThread()
-    {
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher is not null && !dispatcher.CheckAccess())
-        {
-            dispatcher.Invoke(Refresh);
-            return;
-        }
-        Refresh();
-    }
-
     internal static void Refresh()
     {
         try
         {
-            var devices = RawGameController.RawGameControllers.Select((controller, index) => Describe(controller, index)).Where(device => device is not null).Cast<RawDevice>()
+            var devices = NativeRawGameController.RawGameControllers.Select((controller, index) => Describe(controller, index)).Where(device => device is not null).Cast<RawGameControllerDevice>()
                 .OrderBy(device => device.Descriptor.ProductName, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(device => device.Descriptor.Id, StringComparer.Ordinal)
                 .ToArray();
@@ -53,7 +42,7 @@ internal static class RawGameControllerFallback
         }
     }
 
-    private static IReadOnlyList<RawDevice> DisambiguateDuplicateNames(IReadOnlyList<RawDevice> devices)
+    private static IReadOnlyList<RawGameControllerDevice> DisambiguateDuplicateNames(IReadOnlyList<RawGameControllerDevice> devices)
     {
         var duplicates = devices.GroupBy(device => device.Descriptor.ProductName, StringComparer.CurrentCultureIgnoreCase).Where(group => group.Count() > 1)
             .ToDictionary(group => group.Key, group => group.OrderBy(device => device.Descriptor.Id, StringComparer.Ordinal).ToArray(), StringComparer.CurrentCultureIgnoreCase);
@@ -66,7 +55,7 @@ internal static class RawGameControllerFallback
             {
                 Descriptor = device.Descriptor with
                 {
-                    ProductName = $"{device.Descriptor.ProductName} #{number}"
+                    ProductName = string.Format(CultureInfo.CurrentCulture, RawGameControllerConstants.DuplicateNameFormat, device.Descriptor.ProductName, number)
                 }
             };
         }).ToArray();
@@ -78,14 +67,14 @@ internal static class RawGameControllerFallback
         return gameInput.Concat(fallback.Select(device => device.Descriptor)).OrderBy(device => device.ProductName, StringComparer.CurrentCultureIgnoreCase).ThenBy(device => device.Id, StringComparer.Ordinal).ToArray();
     }
 
-    internal static IReadOnlyList<EmulationControllerState> ReadAll(IReadOnlyList<GameInputDeviceDescriptor> gameInput)
+    internal static IReadOnlyList<RawGameControllerState> ReadAll(IReadOnlyList<GameInputDeviceDescriptor> gameInput)
     {
         return DistinctFallback(gameInput).Select(ReadState).ToArray();
     }
 
     internal static bool TryReadDetailed(string deviceId, out GameInputLiveState state)
     {
-        RawDevice? device;
+        RawGameControllerDevice? device;
         lock (Sync)
             device = _devices.FirstOrDefault(item => string.Equals(item.Descriptor.Id, deviceId, StringComparison.OrdinalIgnoreCase));
         if (device is null)
@@ -103,9 +92,9 @@ internal static class RawGameControllerFallback
             return _devices.FirstOrDefault(item => string.Equals(item.Descriptor.Id, deviceId, StringComparison.OrdinalIgnoreCase)) ?.Descriptor.ProductName;
     }
 
-    private static IReadOnlyList<RawDevice> DistinctFallback(IReadOnlyList<GameInputDeviceDescriptor> gameInput)
+    private static IReadOnlyList<RawGameControllerDevice> DistinctFallback(IReadOnlyList<GameInputDeviceDescriptor> gameInput)
     {
-        RawDevice[] snapshot;
+        RawGameControllerDevice[] snapshot;
         lock (Sync) snapshot = _devices.ToArray();
         return DistinctFallback(gameInput, snapshot, device => device.Descriptor);
     }
@@ -146,11 +135,11 @@ internal static class RawGameControllerFallback
 
     private static string Normalize(string value) => string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-    private static RawDevice? Describe(RawGameController controller, int index)
+    private static RawGameControllerDevice? Describe(NativeRawGameController controller, int index)
     {
         var id = controller.NonRoamableId?.TrimEnd('\0');
         if (string.IsNullOrWhiteSpace(id))
-            id = $"{controller.HardwareVendorId:X4}:{controller.HardwareProductId:X4}:{index}";
+            id = string.Format(CultureInfo.CurrentCulture, RawGameControllerConstants.DeviceIdFormat, controller.HardwareVendorId, controller.HardwareProductId, index);
         var database = SdlControllerDatabase.FindEntry(controller.HardwareVendorId, controller.HardwareProductId);
         var productName = GameInputDeviceNameCatalog.ResolveProductName(controller.HardwareVendorId, controller.HardwareProductId, controller.DisplayName, database?.Name, controller.DisplayName);
         var controls = Enumerable.Range(0, controller.AxisCount).Select(axis => new GameInputControlDescriptor(GameInputControlType.Axis, axis, GameInputLabel.None))
@@ -158,7 +147,7 @@ internal static class RawGameControllerFallback
             .Concat(Enumerable.Range(0, controller.SwitchCount).Select(item => new GameInputControlDescriptor(GameInputControlType.Switch, item, GameInputLabel.None, GameInputSwitchKind.EightWay)))
             .ToArray();
         var supported = GameInputKind.Controller;
-        var deviceId = "rawgamecontroller:" + id;
+        var deviceId = RawGameControllerConstants.DeviceIdPrefix + id;
         var descriptor = new GameInputDeviceDescriptor(
             deviceId,
             productName,
@@ -172,7 +161,7 @@ internal static class RawGameControllerFallback
             id,
             Guid.Empty,
             GameInputDeviceFamily.Hid,
-            new GameInputUsage { Page = 1, Id = 5 },
+            new GameInputUsage { Page = RawGameControllerConstants.GenericDesktopUsagePage, Id = RawGameControllerConstants.GamepadUsage },
             supported,
             GameInputRumbleMotors.None,
             GameInputSystemButtons.None,
@@ -189,37 +178,17 @@ internal static class RawGameControllerFallback
         {
             Status = GameInputDeviceStatus.Connected
         };
-        return new RawDevice(controller, descriptor, database);
+        return new RawGameControllerDevice(controller, descriptor, database);
     }
 
     private static GameInputStandardCapabilities EmptyCapabilities() => new(GameInputGamepadButtons.None, 0, 0, false, false, false, false, false, false, false, 0, new Dictionary<GameInputKind, IReadOnlyList<byte>>(), new Dictionary<GameInputKind, IReadOnlyList<byte>>());
 
-    private static EmulationControllerState ReadState(RawDevice device)
+    private static RawGameControllerState ReadState(RawGameControllerDevice device)
     {
-        if (!TryRead(device, out var buttons, out var switches, out var axes, out _))
-            return EmulationControllerState.Empty with { DeviceId = device.Descriptor.Id };
-        var values = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
-        AddMappedControls(values, device.DatabaseEntry, buttons, switches, axes);
-        for (var index = 0; index < buttons.Length; index++)
-            values.TryAdd($"Button{index + 1}", buttons[index] ? 1f : 0f);
-        for (var index = 0; index < axes.Length; index++)
-            values.TryAdd($"Axis{index}", (float)axes[index]);
-        AddSwitches(values, switches);
-        return new EmulationControllerState(
-            0,
-            MappedAxis(device.DatabaseEntry, axes, "leftx"),
-            MappedAxis(device.DatabaseEntry, axes, "lefty"),
-            MappedAxis(device.DatabaseEntry, axes, "rightx"),
-            MappedAxis(device.DatabaseEntry, axes, "righty"),
-            MappedTrigger(device.DatabaseEntry, axes, buttons, "lefttrigger"),
-            MappedTrigger(device.DatabaseEntry, axes, buttons, "righttrigger"))
-        {
-            DeviceId = device.Descriptor.Id,
-            Controls = new EmulationControllerControls(values)
-        };
+        var available = TryRead(device, out var buttons, out var switches, out var axes, out var timestamp);
+        return new RawGameControllerState(device.Descriptor.Id, buttons, switches, axes, timestamp, device.DatabaseEntry, available);
     }
-
-    private static GameInputLiveState ReadDetailed(RawDevice device)
+    private static GameInputLiveState ReadDetailed(RawGameControllerDevice device)
     {
         if (!TryRead(device, out var buttons, out var switches, out var axes, out var timestamp))
             return GameInputLiveState.Empty(device.Descriptor.Id);
@@ -230,7 +199,7 @@ internal static class RawGameControllerFallback
         return new GameInputLiveState(device.Descriptor.Id, timestamp, GameInputKind.Controller, controls, [], GameInputSystemButtons.None, null, null, null, null, true);
     }
 
-    private static bool TryRead(RawDevice device, out bool[] buttons, out GameControllerSwitchPosition[] switches, out double[] axes, out ulong timestamp)
+    private static bool TryRead(RawGameControllerDevice device, out bool[] buttons, out GameControllerSwitchPosition[] switches, out double[] axes, out ulong timestamp)
     {
         buttons = new bool[device.Controller.ButtonCount];
         switches = new GameControllerSwitchPosition[device.Controller.SwitchCount];
@@ -247,102 +216,6 @@ internal static class RawGameControllerFallback
         }
     }
 
-    private static void AddMappedControls(IDictionary<string, float> values, SdlControllerDatabaseEntry? entry, IReadOnlyList<bool> buttons, IReadOnlyList<GameControllerSwitchPosition> switches, IReadOnlyList<double> axes)
-    {
-        if (entry is null) return;
-        foreach (var mapping in entry.Mappings)
-        {
-            var name = LogicalControlName(mapping.Key);
-            if (name is null) continue;
-            values[name] = ReadMappedValue(mapping.Value, buttons, switches, axes);
-        }
-    }
-
-    private static string? LogicalControlName(string name) => name.ToLowerInvariant() switch
-    {
-        "a" => "ButtonA", "b" => "ButtonB", "x" => "ButtonX", "y" => "ButtonY",
-        "back" => "View", "start" => "Menu", "guide" => "XboxButton",
-        "leftshoulder" => "LeftShoulder", "rightshoulder" => "RightShoulder",
-        "lefttrigger" => "LeftTrigger", "righttrigger" => "RightTrigger",
-        "leftstick" => "LeftStickClick", "rightstick" => "RightStickClick",
-        "dpup" => "DPadUp", "dpdown" => "DPadDown",
-        "dpleft" => "DPadLeft", "dpright" => "DPadRight",
-        _ => null
-    };
-
-    private static float ReadMappedValue(string source, IReadOnlyList<bool> buttons, IReadOnlyList<GameControllerSwitchPosition> switches, IReadOnlyList<double> axes)
-    {
-        var value = source.Trim();
-        if (value.Length > 1 && value[0] == 'b' &&
-            int.TryParse(value.AsSpan(1), out var button) && button < buttons.Count)
-            return buttons[button] ? 1f : 0f;
-        var sign = value.Length > 0 && (value[0] == '+' || value[0] == '-') ? value[0] : '\0';
-        var axisText = sign == '\0' ? value : value[1..];
-        if (axisText.Length > 1 && axisText[0] == 'a' &&
-            int.TryParse(axisText.AsSpan(1), out var axis) && axis < axes.Count)
-            return sign == '-' ? (axes[axis] < .25 ? 1f : 0f) : sign == '+' ? (axes[axis] > .75 ? 1f : 0f) : (float)axes[axis];
-        if (value.Length > 3 && value[0] == 'h')
-        {
-            var parts = value[1..].Split('.');
-            if (parts.Length == 2 && int.TryParse(parts[0], out var hat) && hat < switches.Count &&
-                int.TryParse(parts[1], out var mask))
-                return HatMatches(switches[hat], mask) ? 1f : 0f;
-        }
-        return 0f;
-    }
-
-    private static bool HatMatches(GameControllerSwitchPosition position, int mask) => (mask & 1) != 0 && HasDirection(position, "Up") || (mask & 2) != 0 && HasDirection(position, "Right") || (mask & 4) != 0 && HasDirection(position, "Down") || (mask & 8) != 0 && HasDirection(position, "Left");
-
-    private static short MappedAxis(SdlControllerDatabaseEntry? entry, IReadOnlyList<double> axes, string name)
-    {
-        if (entry is null || !entry.Mappings.TryGetValue(name, out var source) ||
-            source.Length < 2 || source[0] != 'a' ||
-            !int.TryParse(source.AsSpan(1), out var index))
-            return 0;
-        return Axis(axes, index);
-    }
-
-    private static byte MappedTrigger(SdlControllerDatabaseEntry? entry, IReadOnlyList<double> axes, IReadOnlyList<bool> buttons, string name)
-    {
-        if (entry is null || !entry.Mappings.TryGetValue(name, out var source)) return 0;
-        return (byte)Math.Clamp(Math.Round(ReadMappedValue(source, buttons, [], axes) * byte.MaxValue), byte.MinValue, byte.MaxValue);
-    }
-
-    private static short Axis(IReadOnlyList<double> axes, int index)
-    {
-        if (index >= axes.Count) return 0;
-        return (short)Math.Clamp(Math.Round((axes[index] * 2d - 1d) * short.MaxValue), short.MinValue, short.MaxValue);
-    }
-
-    private static void AddSwitches(IDictionary<string, float> values, IReadOnlyList<GameControllerSwitchPosition> switches)
-    {
-        for (var index = 0; index < switches.Count; index++)
-        {
-            var position = switches[index];
-            foreach (var direction in new[] { "Up", "Down", "Left", "Right" })
-                values[$"Switch{index + 1}{direction}"] = HasDirection(position, direction) ? 1f : 0f;
-            if (index != 0) continue;
-            values["DPadUp"] = HasDirection(position, "Up") ? 1f : 0f;
-            values["DPadDown"] = HasDirection(position, "Down") ? 1f : 0f;
-            values["DPadLeft"] = HasDirection(position, "Left") ? 1f : 0f;
-            values["DPadRight"] = HasDirection(position, "Right") ? 1f : 0f;
-        }
-    }
-
-    private static bool HasDirection(GameControllerSwitchPosition position, string direction) =>
-        direction switch
-        {
-            "Up" => position is GameControllerSwitchPosition.Up or
-                GameControllerSwitchPosition.UpLeft or GameControllerSwitchPosition.UpRight,
-            "Down" => position is GameControllerSwitchPosition.Down or
-                GameControllerSwitchPosition.DownLeft or GameControllerSwitchPosition.DownRight,
-            "Left" => position is GameControllerSwitchPosition.Left or
-                GameControllerSwitchPosition.UpLeft or GameControllerSwitchPosition.DownLeft,
-            "Right" => position is GameControllerSwitchPosition.Right or
-                GameControllerSwitchPosition.UpRight or GameControllerSwitchPosition.DownRight,
-            _ => false
-        };
-
     private static GameInputSwitchPosition Convert(GameControllerSwitchPosition position) =>
         position switch
         {
@@ -357,5 +230,4 @@ internal static class RawGameControllerFallback
             _ => GameInputSwitchPosition.Center
         };
 
-    private sealed record RawDevice(RawGameController Controller, GameInputDeviceDescriptor Descriptor, SdlControllerDatabaseEntry? DatabaseEntry);
 }

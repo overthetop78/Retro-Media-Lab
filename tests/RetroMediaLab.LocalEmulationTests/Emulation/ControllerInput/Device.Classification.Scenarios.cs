@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.App.Dictionaries.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;

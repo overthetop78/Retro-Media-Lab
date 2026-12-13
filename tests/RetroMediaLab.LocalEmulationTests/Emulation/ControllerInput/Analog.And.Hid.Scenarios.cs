@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.HID;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Functions.Input.Controllers;
@@ -31,7 +32,7 @@ internal static class AnalogAndHidScenarios
     public static void DeadZones()
     {
         var state=new EmulationControllerState(1u|1u<<12|1u<<13,100,100,32767,0,100,32767){DeviceId="virtual"};
-        var result=ControllerAnalogDeadZoneFunctions.Apply(state,new(20,20,10));
+        var result=EmulationControllerCalibrationFunctions.Apply(state,new(20,20,10));
         Assert.Equal(0,result.LeftX);Assert.Equal(0,result.LeftY);
         Assert.Equal(short.MaxValue,result.RightX);
         Assert.Equal(0,result.LeftTrigger);Assert.Equal(short.MaxValue,result.RightTrigger);

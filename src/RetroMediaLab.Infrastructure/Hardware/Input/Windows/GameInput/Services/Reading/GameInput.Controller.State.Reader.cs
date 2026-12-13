@@ -1,58 +1,139 @@
-using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.App.Constants.Input.GameInput;
-using RetroMediaLab.Emulation;
+using System.Runtime.Versioning;
 
-namespace RetroMediaLab.App.Services.Input.GameInput;
+namespace RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 
+[SupportedOSPlatform("windows")]
 internal static class GameInputControllerStateReader
 {
-    internal static EmulationControllerState Read(IGameInput? gameInput, GameInputDeviceEntry entry, IReadOnlyDictionary<string, GameInputSystemButtons> systemButtons, Func<Exception, bool> isInteropFailure, Action<object?> release)
+    internal static GameInputControllerState Read(
+        IGameInput? gameInput,
+        GameInputDeviceEntry entry,
+        IReadOnlyDictionary<string, GameInputSystemButtons> systemButtons,
+        Func<Exception, bool> isInteropFailure,
+        Action<object?> release)
     {
-        if (gameInput is null) return EmulationControllerState.Empty with { DeviceId = entry.Id };
+        if (gameInput is null)
+            return GameInputControllerState.Empty(entry.Id);
+
         IGameInputReading? reading = null;
+
         try
         {
             var kind = PreferredReadingKind(entry.InputKinds);
-            var result = gameInput.GetCurrentReading(kind, entry.DevicePointer, out reading);
+
+            var result = gameInput.GetCurrentReading(
+                kind, entry.DevicePointer, out reading);
+
             if (result < 0 || reading is null)
             {
-                GameInputDiagnostics.RecordReadFailure(entry.Id, kind, result);
-                return EmulationControllerState.Empty with { DeviceId = entry.Id };
+                GameInputDiagnostics.RecordReadFailure(
+                    entry.Id, kind, result);
+
+                return GameInputControllerState.Empty(entry.Id);
             }
+
             var readingKind = reading.GetInputKind();
+
             var gamepad = default(GameInputGamepadState);
-            var hasGamepad = kind == GameInputKind.Gamepad && reading.GetGamepadState(out gamepad);
-            var hasControllerArrays = kind != GameInputKind.RawDeviceReport && (entry.InputKinds & GameInputKind.Controller) != 0;
+
+            var hasGamepad =
+                kind == GameInputKind.Gamepad &&
+                reading.GetGamepadState(out gamepad);
+
+            var hasControllerArrays =
+                kind != GameInputKind.RawDeviceReport &&
+                (entry.InputKinds & GameInputKind.Controller) != 0;
+
+            var system = systemButtons.GetValueOrDefault(entry.Id);
+
             if (!hasControllerArrays)
             {
-                GameInputDiagnostics.RecordControllerArraysUnavailable(entry.Id, readingKind, hasGamepad);
-                return hasGamepad ? GameInputControllerStateMapper.MapGamepad(entry.Id, gamepad, systemButtons) : EmulationControllerState.Empty with { DeviceId = entry.Id };
-            }
-            GameInputDiagnostics.RecordControllerReading(entry.Id, readingKind, hasGamepad, reading.GetControllerAxisCount(), reading.GetControllerButtonCount(), reading.GetControllerSwitchCount());
-            var physical =
-                GameInputControllerStateMapper.MapController(
+                GameInputDiagnostics.RecordControllerArraysUnavailable(
+                    entry.Id, readingKind, hasGamepad);
+
+                return new GameInputControllerState(
                     entry.Id,
-                    reading,
-                    hasGamepad ? null : entry.Mapper,
-                    systemButtons);
-            
-            if (!hasGamepad)
-                return physical;
-            
-            return GameInputControllerStateMapper.MapGamepad(
+                    hasGamepad ? gamepad : null,
+                    [], [], [],
+                    system);
+            }
+
+            GameInputDiagnostics.RecordControllerReading(
                 entry.Id,
-                gamepad,
-                systemButtons) with
-            {
-                Controls = physical.Controls
-            };
+                readingKind,
+                hasGamepad,
+                reading.GetControllerAxisCount(),
+                reading.GetControllerButtonCount(),
+                reading.GetControllerSwitchCount());
+
+            var (buttons, axes, switches) =
+                ReadControllerArrays(reading);
+
+            GameInputGamepadState? mapped = hasGamepad
+                ? gamepad
+                : entry.Mapper is not null
+                    ? GameInputGamepadStateMapper.Map(
+                        entry.Mapper, axes, buttons, switches)
+                    : null;
+
+            return new GameInputControllerState(
+                entry.Id,
+                mapped,
+                buttons,
+                axes,
+                switches,
+                system);
         }
         catch (Exception exception) when (isInteropFailure(exception))
         {
-            GameInputDiagnostics.RecordReadInteropFailure(entry.Id, exception);
-            return EmulationControllerState.Empty with { DeviceId = entry.Id };
+            GameInputDiagnostics.RecordReadInteropFailure(
+                entry.Id, exception);
+
+            return GameInputControllerState.Empty(entry.Id);
         }
-        finally { release(reading); }
+        finally
+        {
+            release(reading);
+        }
+    }
+
+    internal static unsafe (
+        byte[] Buttons,
+        float[] Axes,
+        int[] Switches)
+        ReadControllerArrays(IGameInputReading reading)
+    {
+        var buttonCount =
+            checked((int)reading.GetControllerButtonCount());
+
+        var buttons = new byte[buttonCount];
+
+        fixed (byte* pointer = buttons)
+            reading.GetControllerButtonState(
+                (uint)buttonCount,
+                (IntPtr)pointer);
+
+        var axisCount =
+            checked((int)reading.GetControllerAxisCount());
+
+        var axes = new float[axisCount];
+
+        fixed (float* pointer = axes)
+            reading.GetControllerAxisState(
+                (uint)axisCount,
+                (IntPtr)pointer);
+
+        var switchCount =
+            checked((int)reading.GetControllerSwitchCount());
+
+        var switches = new int[switchCount];
+
+        fixed (int* pointer = switches)
+            reading.GetControllerSwitchState(
+                (uint)switchCount,
+                (IntPtr)pointer);
+
+        return (buttons, axes, switches);
     }
 
     internal static unsafe GameInputLiveState ReadDetailed(
@@ -176,7 +257,7 @@ internal static class GameInputControllerStateReader
         finally { release(report); }
     }
 
-    private static GameInputKind PreferredReadingKind(GameInputKind kinds)
+    internal static GameInputKind PreferredReadingKind(GameInputKind kinds)
     {
         if ((kinds & GameInputKind.Gamepad) != 0) return GameInputKind.Gamepad;
         if ((kinds & GameInputKind.RacingWheel) != 0) return GameInputKind.RacingWheel;

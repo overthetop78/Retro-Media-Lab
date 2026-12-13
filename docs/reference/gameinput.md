@@ -332,3 +332,81 @@ Les allocations baissent de 48,21 % pour la collecte de lecture et de 30,59 % po
 App et Infrastructure : compilations Debug et Release sans erreur ni avertissement. 93 tests ciblés réussis par configuration : 61 entrées physiques/affectations/vibrations, 28 présentation/catalogue graphique, quatre diagnostics structurés et traduction. Les projets de tests conservent leurs avertissements préexistants, hors périmètre. Les tests de diagnostic couvrent codes/paramètres, immutabilité des suffixes, diagnostics imbriqués, valeurs nulles, ordre d’énumération et suppression d’une entrée. La lecture native de mémoire n’a pas été modifiée.
 
 Le contrôle temporaire de mesure a été supprimé ; seuls les quatre tests permanents de non-régression restent. Aucune nouvelle traduction, aucun commit et aucun changement des HRESULT ou des chemins de fermeture du moniteur.
+
+## Corrections de e4b6a949 et extraction partielle des états — 13 décembre 2026
+
+Référence avant : commit `e4b6a949e`. Après : worktree local avec les corrections et la partie fournie de l’étape 6, sans nouveau commit.
+
+Le sélecteur présente des `ControllerDeviceChoice` contenant le descripteur physique et le nom affiché. Les profils ne changent ni le nom matériel, ni l’identifiant. Les collections des diagnostics sont protégées par leur propre verrou ; construction des messages, appels COM et lectures de mémoire native restent hors verrou.
+
+Les tableaux physiques, le mappage natif des axes/boutons/directions, les lectures détaillées et les rapports bruts sont dans Infrastructure. Le profil de zones mortes et ses deux fonctions mathématiques sont dans `Hardware/Input/Calibration`. Les corps des fonctions mathématiques et les positions/valeurs des bits de boutons sont identiques à la référence. Les conversions et quantifications vers les contrats d’émulation restent dans App. Le fichier du filtre OSD modifié est renommé `Osd.Controller.Release.Filter.cs`.
+
+La persistance reste unique dans App, au même chemin `Controllers/analog-dead-zones.json`, avec le même format JSON et les mêmes identifiants. Son déplacement nécessite encore le raccordement décrit comme incomplet dans le document fourni. Le raccordement intégral du lecteur de contrôleurs et le découplage clavier/souris ne sont pas déclarés terminés.
+
+### Lecteurs : mesures avant/après
+
+Même hôte Windows x64 et runtime .NET 10.0.16 ; cinq séries de 20 000 appels après 4 000 appels de chauffe, chronométrées par `Stopwatch`, allocations mesurées sur le même thread. Interfaces GameInput simulées avec l’infrastructure de tests existante, valeurs fixes de boutons, deux axes et une direction ; rapports bruts absents, libération interceptée, aucun périphérique réel interrogé. Les temps incluent donc la simulation des interfaces et les diagnostics ; ils ne constituent pas une mesure du coût d’un pilote COM réel.
+
+| Configuration | Chemin | Avant min / médiane / max (ns) | Après min / médiane / max (ns) | Gain médian | Avant → après B/appel |
+|---|---|---:|---:|---:|---:|
+| Debug | Lecture | 2610.01 / 3943.20 / 4615.45 | 2681.78 / 3019.33 / 3517.30 | 23.43 % | 2279 → 2280 |
+| Debug | Lecture détaillée | 2341.45 / 2491.98 / 2582.69 | 1851.44 / 1855.13 / 2564.86 | 25.56 % | 1776 → 1776 |
+| Release | Lecture | 2372.28 / 2490.49 / 3851.80 | 2357.58 / 3419.98 / 3608.41 | -37.32 % | 2264 → 2264 |
+| Release | Lecture détaillée | 621.60 / 2534.96 / 2866.28 | 1178.14 / 1459.05 / 1915.75 | 42.44 % | 1776 → 1776 |
+
+Les allocations restent comparables : la variation moyenne arrondie d’un octet en Debug n’indique pas une allocation fixe supplémentaire par appel. Les temps présentent une forte dispersion et un effet de chauffe/tiering ; les minima du lecteur principal Release restent proches malgré une médiane en hausse. Ces relevés ne démontrent ni accélération globale ni régression reproductible. Aucune campagne FPS/CPU d’émulateur ni optimisation supplémentaire des diagnostics n’a été effectuée.
+
+### Validation
+
+App et Infrastructure compilent en Debug/Release avec zéro erreur et zéro avertissement. 79 tests ciblés réussissent dans chaque configuration : 61 tests d’entrées/calibration/vibrations, dix de présentation des périphériques, cinq de diagnostics dont un accès concurrent, et trois de lecture/mappage physiques. Les valeurs des tableaux, les inversions, les directions, les gâchettes, les identifiants, les noms personnalisés et la libération de la lecture sont contrôlés. Les avertissements préexistants des projets de tests restent hors périmètre.
+
+Le contrôle temporaire de mesure a été supprimé ; les tests autonomes de non-régression restent dans le projet existant.
+
+## Suite de l’étape 6 : raccordement complet — 13 décembre 2026
+
+Les sous-étapes 6.8 à 6.14 sont intégrées dans le worktree basé sur `e4b6a949e`, après la partie d’extraction documentée ci-dessus. L’ancien lecteur de contrôleurs App est supprimé. Infrastructure retourne `GameInputControllerState` ; `GameInputEmulationStateMapper` conserve les bits de boutons, les inversions Y et la quantification lors de la conversion vers l’émulation.
+
+Les lectures natives clavier/souris sont dans Infrastructure ; leur conversion WPF et l’agrégation des souris restent dans `GameInput.Emulation.Input.Reader.cs` d’App. Ce raccordement ne contient plus les appels COM de lecture. Le moniteur et le repli WinRT restent dans App, conformément au périmètre annoncé pour l’étape 7.
+
+Le stockage de calibration est maintenant dans `Hardware/Input/Calibration/Services`. App fournit au démarrage le même chemin `Controllers/analog-dead-zones.json` et délègue l’écriture à `EmulationSdk.ConfigurationFiles.WriteDocument`, avec le même suffixe temporaire et le même format JSON. Infrastructure ne référence ni App, ni Emulation, ni WPF. Le message technique de stockage non configuré et les éléments fixes du chemin sont des constantes.
+
+### Équivalence et persistance
+
+App et Infrastructure : compilations Debug/Release sans erreur ni avertissement. 85 tests ciblés permanents réussis dans chaque configuration (61 entrées/calibration/vibrations, dix de présentation, cinq diagnostics, neuf états physiques). Les contrôles ajoutés couvrent les deux chemins avec/sans état gamepad natif, les commandes brutes, les bits Guide/Share et gâchette, les inversions Y, les valeurs quantifiées des axes, les touches clavier brutes, les valeurs de souris et la libération des lectures après erreur.
+
+Un contrôle temporaire supplémentaire, réussi en Debug et Release, a vérifié la lecture du JSON existant, les identifiants insensibles à la casse, la prévisualisation sans écriture, la conservation de la prévisualisation après configuration du même chemin, la sauvegarde via le SDK et le rechargement normalisé. Il restaure l’état statique emprunté et supprime ses fichiers/répertoire dans un bloc finally. Son fichier source et celui de mesure ont été supprimés après utilisation ; les tests autonomes sans fichiers restent.
+
+### Coût du raccordement lecteur → émulation
+
+Référence avant : lecteur principal du worktree après l’extraction partielle de l’étape 6, valeurs de la section précédente. Après : lecture physique complète suivie du mapper d’émulation. Même scénario synthétique (quatre boutons, deux axes, une direction, aucun mapper natif), 4 000 appels de chauffe puis cinq séries de 20 000 appels, mêmes interfaces simulées et diagnostics, `Stopwatch` et allocations du thread courant. Aucun périphérique physique ni jeu interrogé.
+
+| Configuration | Avant min / médiane / max (ns/appel) | Après min / médiane / max (ns/appel) | Gain médian | Avant → après B/appel |
+|---|---:|---:|---:|---:|
+| Debug | 2681.78 / 3019.33 / 3517.30 | 2718.95 / 3084.86 / 3132.08 | -2.17 % | 2280 → 2328 |
+| Release | 2357.58 / 3419.98 / 3608.41 | 2043.89 / 2140.92 / 2830.47 | 37.40 % | 2264 → 2328 |
+
+Le scénario ajoute 48 octets par lecture Debug (+2,11 %) et 64 octets Release (+2,83 %). Ce surcoût mesuré est conservé explicitement dans le bilan. Les temps sont sensibles à la chauffe/tiering et aux interfaces simulées ; ils ne démontrent pas un gain général du pilote ni des FPS. Aucun changement de fonctionnalité ni optimisation hors des modifications fournies n’a été ajouté.
+
+## Étape 7 : moniteur matériel et acquisition WinRT — 13 décembre 2026
+
+Étape intégralement raccordée dans le worktree basé sur `e4b6a949e`, sans modification des modules d’émulation. Infrastructure cible désormais `net10.0` et `net10.0-windows10.0.19041.0`. Le dossier `Hardware/Input/Windows/RawGameController` est exclu de la cible portable ; l’inspection des métadonnées des DLL Debug confirme l’absence de `RawGameControllerFallback` en net10.0 et sa présence dans la cible Windows. Aucun projet supplémentaire ni référence WPF n’est ajouté.
+
+### Responsabilités
+
+Les deux partials `GameInput.Device.Monitor.cs` et `GameInput.Device.Access.cs` résident dans Infrastructure. Ils conservent le worker MTA, le runtime, les callbacks COM, les inscriptions/libérations, les caches, les lectures et les vibrations. Leurs sorties sont des états physiques et des instantanés cohérents de descripteurs/états. L’historique des souris reste au niveau matériel et est invalidé lors des callbacks de déconnexion ; les mouvements longs et leurs identifiants sont ensuite projetés dans App.
+
+`Raw.Game.Controller.Fallback.cs` réside dans `Hardware/Input/Windows/RawGameController/Services`, avec ses contrats dans `Contracts`. Il n’utilise ni WPF, ni types d’émulation. Il fournit les tableaux WinRT et conserve les règles existantes d’identification, de nommage et de dédoublonnage. La conversion SDL/états d’émulation se trouve dans `Raw.Game.Controller.Emulation.Mapper.cs` d’App. Les valeurs des axes, gâchettes, commandes nommées et directions conservent leur quantification précédente, y compris les spécificités du chemin WinRT.
+
+Le lecteur App existant effectue la fusion GameInput/WinRT et applique la calibration aux mêmes points du traitement. Les rafraîchissements nécessitant le Dispatcher restent dans App. Le lecteur de projection clavier/souris ne réalise plus de lecture COM. Les noms personnalisés et les affectations ne sont pas injectés dans les descripteurs matériels. Le message de délai de fermeture est un code invariant dans Infrastructure, traduit avec le présentateur existant dans App. Les anciens fichiers du moniteur, de son accès et du repli WinRT dans App sont supprimés, sans façade de compatibilité.
+
+### Validation
+
+Compilations Debug et Release : les deux cibles d’Infrastructure et App réussissent avec zéro erreur et zéro avertissement. 88 tests ciblés permanents réussissent par configuration : 61 entrées/calibration/vibrations, dix de présentation, cinq diagnostics, neuf états physiques et trois acquisition/mappage/architecture. Les avertissements préexistants des projets de tests restent hors périmètre.
+
+Les trois contrôles ajoutés vérifient la quantification SDL WinRT et ses commandes nommées, l’agrégation des souris avec saturation après somme et identifiants par source, la conversion/déduplication des touches clavier, ainsi que l’absence de références App/Emulation/WPF depuis l’acquisition Infrastructure.
+
+Un contrôle temporaire Windows a exécuté dans chaque configuration : démarrage, initialisation, rafraîchissement, lectures normales/détaillées/clavier-souris, lecture brute WinRT et arrêt dans un bloc finally. Sur l’hôte, GameInput est disponible, un contrôleur est fusionné sans doublon, six sources de pointeur sont lues et un périphérique WinRT est lisible. Le contrôle vérifie après fermeture que l’objet GameInput est libéré et que le thread du worker est arrêté. Son fichier source est supprimé après utilisation.
+
+Le cache WinRT était vide lors des premières captures de démarrage, avant stabilisation de l’énumération Windows. Le contrôle distingue donc l’énumération directe de Windows du cache du lecteur et utilise le rafraîchissement explicite existant après disponibilité de l’énumération. Aucun délai arbitraire, boucle de réessai ou nouveau comportement de repli n’a été ajouté à la production. Les callbacks de branchement/débranchement GameInput conservent leur chemin existant ; aucune déconnexion physique forcée ni action sur une manette n’a été demandée.
+
+Aucun gain de performances n’est revendiqué pour cette extraction. Pas de nouvelle campagne FPS ou d’émulateur ; les mesures intrinsèques précédentes restent consignées dans ce document.

@@ -2,6 +2,7 @@ namespace RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 
 internal static class GameInputDiagnosticCodes
 {
+    internal const string WorkerStopTimeout = "Error.Description.GameInputWorkerStopTimeout";
     internal const string NoMapping = "Error.GameInput.NoMapping";
     internal const string DeviceEnumerationFailure = "Error.GameInput.DeviceEnumerationFailure";
     internal const string SystemButtonRegistrationFailure = "Error.GameInput.SystemButtonRegistrationFailure";

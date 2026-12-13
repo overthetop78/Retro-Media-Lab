@@ -1,12 +1,12 @@
+using System.Runtime.Versioning;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.HID;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.Emulation;
-using RetroMediaLab.App.Constants.Input.GameInput;
 using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
 
-namespace RetroMediaLab.App.Services.Input.GameInput;
+namespace RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 
+[SupportedOSPlatform("windows")]
 internal static partial class GameInputDeviceMonitor
 {
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
@@ -243,11 +243,10 @@ internal static partial class GameInputDeviceMonitor
         }
     }
 
-    private static EmulationControllerState Read(GameInputDeviceEntry entry) => GameInputControllerStateReader.Read(_gameInput, entry, SystemButtons, IsInteropFailure, Release);
-
+    private static GameInputControllerState Read(GameInputDeviceEntry entry)
+        => GameInputControllerStateReader.Read(_gameInput, entry, SystemButtons, IsInteropFailure, Release);
     private static GameInputLiveState ReadDetailed(GameInputDeviceEntry entry) => GameInputControllerStateReader.ReadDetailed(_gameInput, entry, LatestRawReports, SystemButtons, IsInteropFailure, Release);
 
-    internal static EmulationControllerState MapGamepad(string deviceId, GameInputGamepadState gamepad) => GameInputControllerStateMapper.MapGamepad(deviceId, gamepad, SystemButtons);
 
 
     private static bool Shutdown()

@@ -1,3 +1,4 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
 using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
@@ -53,15 +54,17 @@ internal static class DeviceListScenarios
         Assert.Equal(2,view.DeviceSelector.Items.Count); Assert.Equal("device one",view.ProductNameText.Text);
         Assert.Equal(Visibility.Visible,view.ModelSelectorPanel.Visibility);
         profiles.Visual["two"] = new(ControllerVisualModel.XboxOne,"custom two");
+        await view.RefreshDevicesAsync(true);
         view.DeviceSelector.SelectedIndex = 1; Assert.Equal("custom two",view.ProductNameText.Text);
-        Assert.Same(source.Devices[1], view.DeviceSelector.SelectedItem);
+        Assert.Same(source.Devices[1], Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).Device);
         Assert.Equal("device two", source.Devices[1].ProductName);
+        Assert.Equal("custom two", Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).DisplayName);
         Assert.Equal(ControllerVisualModel.XboxOne, view.Visualizer.Model);
         source.Devices = [Device("two"),Device("three") with { VendorId = 0x054c, ProductId = 0x05c4 }];
         await view.RefreshDevicesAsync(false);
-        Assert.Equal("two",Assert.IsType<GameInputDeviceDescriptor>(view.DeviceSelector.SelectedItem).Id);
+        Assert.Equal("two",Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).Device.Id);
         source.Devices = [source.Devices[1]]; await view.RefreshDevicesAsync(false);
-        Assert.Equal("three",Assert.IsType<GameInputDeviceDescriptor>(view.DeviceSelector.SelectedItem).Id);
+        Assert.Equal("three",Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).Device.Id);
         Assert.Equal(Visibility.Collapsed,view.ModelSelectorPanel.Visibility);
         source.Devices = []; await view.RefreshDevicesAsync(false);
         Assert.Empty(view.DeviceSelector.Items); Assert.Null(view.DeviceSelector.SelectedItem);
@@ -74,13 +77,14 @@ internal static class DeviceListScenarios
         await view.RefreshDevicesAsync(false);
         Assert.Equal(ControllerVisualModel.XboxOne, view.Visualizer.Model);
         Assert.Equal("custom exact", view.ProductNameText.Text);
+        Assert.Equal("custom exact", Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).DisplayName);
         Assert.Equal(Visibility.Visible, view.ModelSelectorPanel.Visibility);
         view.ModelSelector.SelectedIndex = 0;
         Assert.Null(profiles.GetVisual(physical.Id));
         Assert.Equal(ControllerVisualModel.PlayStation4, view.Visualizer.Model);
         Assert.Equal(Visibility.Collapsed, view.ModelSelectorPanel.Visibility);
         Assert.Equal(physical.ProductName, view.ProductNameText.Text);
-        Assert.Same(physical, view.DeviceSelector.SelectedItem);
+        Assert.Same(physical, Assert.IsType<ControllerDeviceChoice>(view.DeviceSelector.SelectedItem).Device);
     }
     public static async Task Failure()
     {

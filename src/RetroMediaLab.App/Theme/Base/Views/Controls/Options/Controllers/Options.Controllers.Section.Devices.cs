@@ -1,3 +1,5 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
+using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.App.Services.Input.ControllerVisualization;
 using RetroMediaLab.App.Dictionaries.Input.ControllerVisualization;
@@ -65,9 +67,15 @@ public partial class OptionsControllersSection
         }
     }
 
-    private void ApplyDevices(IReadOnlyList<GameInputDeviceDescriptor> devices, bool force)
+    private void ApplyDevices(
+        IReadOnlyList<GameInputDeviceDescriptor> devices,
+        bool force)
     {
-        if (!force && _devices.Select(device => device.Id).SequenceEqual(devices.Select(device => device.Id), StringComparer.OrdinalIgnoreCase))
+        if (!force &&
+            _devices.Select(device => device.Id)
+                .SequenceEqual(
+                    devices.Select(device => device.Id),
+                    StringComparer.OrdinalIgnoreCase))
         {
             UpdateDetectionStatus();
             return;
@@ -75,18 +83,47 @@ public partial class OptionsControllersSection
 
         var selectedId = _selectedDevice?.Id;
         _devices = devices;
-        DeviceSelector.ItemsSource = _devices;
+
+        var choices = devices
+            .Select(device => new ControllerDeviceChoice(
+                device,
+                ResolveDisplayName(device)))
+            .ToArray();
+
         _updatingSelectors = true;
-        DeviceSelector.SelectedItem = _devices.FirstOrDefault(device => string.Equals(device.Id, selectedId, StringComparison.OrdinalIgnoreCase)) ?? _devices.FirstOrDefault();
-        _updatingSelectors = false;
-        SelectDevice(DeviceSelector.SelectedItem as GameInputDeviceDescriptor);
+
+        try
+        {
+            DeviceSelector.ItemsSource = choices;
+
+            DeviceSelector.SelectedItem =
+                choices.FirstOrDefault(choice =>
+                    string.Equals(
+                        choice.Id,
+                        selectedId,
+                        StringComparison.OrdinalIgnoreCase))
+                ?? choices.FirstOrDefault();
+        }
+        finally
+        {
+            _updatingSelectors = false;
+        }
+
+        SelectDevice(
+            (DeviceSelector.SelectedItem as ControllerDeviceChoice)
+                ?.Device);
+
         UpdateDetectionStatus();
     }
 
-    private void DeviceSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void DeviceSelector_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
     {
         if (!_updatingSelectors)
-            SelectDevice(DeviceSelector.SelectedItem as GameInputDeviceDescriptor);
+            SelectDevice(
+                (DeviceSelector.SelectedItem as ControllerDeviceChoice)
+                    ?.Device);
     }
 
     private static (ControllerVisualModel Model, bool Exact)

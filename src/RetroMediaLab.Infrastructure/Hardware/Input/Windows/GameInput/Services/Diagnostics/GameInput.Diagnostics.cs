@@ -7,6 +7,8 @@ namespace RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 [SupportedOSPlatform("windows")]
 internal static class GameInputDiagnostics
 {
+    private static readonly object Sync = new();
+
     private static readonly Dictionary<string, GameInputDiagnosticEntry[]>
         EnumerationDiagnostics = new(StringComparer.OrdinalIgnoreCase);
 
@@ -26,22 +28,40 @@ internal static class GameInputDiagnostics
         { get; set; }
 
     internal static IReadOnlyList<GameInputDiagnosticEntry> Enumeration
-        => EnumerationDiagnostics
-            .OrderBy(item => item.Key)
-            .SelectMany(item => item.Value)
-            .ToArray();
+    {
+        get
+        {
+            lock (Sync)
+                return EnumerationDiagnostics
+                    .OrderBy(item => item.Key)
+                    .SelectMany(item => item.Value)
+                    .ToArray();
+        }
+    }
 
     internal static string RawEnumeration
-        => string.Join(
-            Environment.NewLine,
-            RawEnumerationDiagnostics
-                .OrderBy(item => item.Key)
-                .Select(item => item.Value));
+    {
+        get
+        {
+            lock (Sync)
+                return string.Join(
+                    Environment.NewLine,
+                    RawEnumerationDiagnostics
+                        .OrderBy(item => item.Key)
+                        .Select(item => item.Value));
+        }
+    }
 
     internal static string DeviceCallbackTrace
-        => string.Join(
-            Environment.NewLine,
-            DeviceCallbackTraceLines);
+    {
+        get
+        {
+            lock (Sync)
+                return string.Join(
+                    Environment.NewLine,
+                    DeviceCallbackTraceLines);
+        }
+    }
 
     internal static GameInputDiagnosticEntry DeviceEnumerationFailure(
         GameInputKind filter)
@@ -167,17 +187,42 @@ internal static class GameInputDiagnostics
                 GameInputDiagnosticConstants.RawReportCopyFormat,
                 size, copied));
 
-    internal static void RecordDeviceCallback(IntPtr context, ulong token, GameInputDeviceEntry entry, GameInputDeviceStatus currentStatus, GameInputDeviceStatus previousStatus)
+    internal static void RecordDeviceCallback(
+        IntPtr context,
+        ulong token,
+        GameInputDeviceEntry entry,
+        GameInputDeviceStatus currentStatus,
+        GameInputDeviceStatus previousStatus)
     {
-        DeviceCallbackTraceLines.Add(string.Format(CultureInfo.InvariantCulture, GameInputDiagnosticConstants.CallbackTraceFormat, context.ToInt64(), token, entry.Descriptor.VidPid, entry.Id, (uint)currentStatus, (uint)previousStatus));
-        if (DeviceCallbackTraceLines.Count > GameInputConstants.MaximumDeviceCallbackTraceLineCount)
-            DeviceCallbackTraceLines.RemoveAt(0);
+        var line = string.Format(
+            CultureInfo.InvariantCulture,
+            GameInputDiagnosticConstants.CallbackTraceFormat,
+            context.ToInt64(),
+            token,
+            entry.Descriptor.VidPid,
+            entry.Id,
+            (uint)currentStatus,
+            (uint)previousStatus);
+
+        lock (Sync)
+        {
+            DeviceCallbackTraceLines.Add(line);
+
+            if (DeviceCallbackTraceLines.Count >
+                GameInputConstants.MaximumDeviceCallbackTraceLineCount)
+            {
+                DeviceCallbackTraceLines.RemoveAt(0);
+            }
+        }
     }
 
     internal static void RemoveDevice(string id)
     {
-        EnumerationDiagnostics.Remove(id);
-        RawEnumerationDiagnostics.Remove(id);
+        lock (Sync)
+        {
+            EnumerationDiagnostics.Remove(id);
+            RawEnumerationDiagnostics.Remove(id);
+        }
     }
 
     internal static void CaptureRawDevice(string id, IGameInputDevice device, ulong token, IntPtr context, ulong timestamp, GameInputDeviceStatus currentStatus, GameInputDeviceStatus previousStatus)
@@ -215,7 +260,9 @@ internal static class GameInputDiagnostics
             chunks.Add(Format(GameInputDiagnosticConstants.ButtonLabelsBytesFormat, controller.ButtonCount * sizeof(int), ReadHex(controller.ButtonLabels, checked((int)controller.ButtonCount * sizeof(int)))));
             chunks.Add(Format(GameInputDiagnosticConstants.SwitchInfoPointerFormat, controller.SwitchInfo.ToInt64()));
         }
-        RawEnumerationDiagnostics[id] = string.Join(Environment.NewLine, chunks);
+        var diagnostic = string.Join(Environment.NewLine, chunks);
+        lock (Sync)
+            RawEnumerationDiagnostics[id] = diagnostic;
     }
 
     internal static void RecordEnumeration(GameInputDeviceDescriptor descriptor, GameInputDeviceInfo info, IGameInputMapper? mapper)
@@ -233,7 +280,7 @@ internal static class GameInputDiagnostics
                 if (button != 0 && mapper.GetGamepadButtonMappingInfo(button, out var mapping))
                     mappings.Add(Format(GameInputDiagnosticConstants.ButtonMappingFormat, button, mapping.ControllerElementKind, mapping.ControllerIndex, mapping.IsInverted, mapping.SwitchPosition));
         }
-    EnumerationDiagnostics[descriptor.Id] =
+    GameInputDiagnosticEntry[] diagnostic =
     [
         GameInputDiagnosticEntry.Create(
             GameInputDiagnosticCodes.ResolvedName,
@@ -308,13 +355,18 @@ internal static class GameInputDiagnostics
                 GameInputDiagnosticConstants.IdentitySeparator,
                 descriptor.WindowsIdentityChain))
     ];
+        lock (Sync)
+            EnumerationDiagnostics[descriptor.Id] = diagnostic;
     }
 
     internal static void Clear()
     {
-        EnumerationDiagnostics.Clear();
-        RawEnumerationDiagnostics.Clear();
-        DeviceCallbackTraceLines.Clear();
+        lock (Sync)
+        {
+            EnumerationDiagnostics.Clear();
+            RawEnumerationDiagnostics.Clear();
+            DeviceCallbackTraceLines.Clear();
+        }
     }
 
     private static long GetIUnknownValue(object value)

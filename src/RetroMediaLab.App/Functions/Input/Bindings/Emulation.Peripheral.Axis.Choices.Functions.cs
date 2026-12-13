@@ -72,7 +72,7 @@ internal static class EmulationPeripheralAxisChoicesFunctions
             {
                 var binding = InputBindingSyntax.Controller(
                     device.Id,
-                    GameInputControllerMappingConstants.AxisControlPrefix + axis.Index);
+                    GameInputEmulationMappingConstants.AxisControlPrefix + axis.Index);
 
                 if (choices.Any(choice => string.Equals(
                     choice.Binding,

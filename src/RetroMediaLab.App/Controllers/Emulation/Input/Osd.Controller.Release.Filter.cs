@@ -118,8 +118,8 @@ internal sealed class OsdControllerReleaseFilter
         : value > .5f ? 1 : 0;
 
     private static bool IsRawAxis(string name) =>
-        name.StartsWith(GameInputControllerMappingConstants.AxisControlPrefix, StringComparison.OrdinalIgnoreCase)
-        && int.TryParse(name.AsSpan(GameInputControllerMappingConstants.AxisControlPrefix.Length), out _);
+        name.StartsWith(GameInputEmulationMappingConstants.AxisControlPrefix, StringComparison.OrdinalIgnoreCase)
+        && int.TryParse(name.AsSpan(GameInputEmulationMappingConstants.AxisControlPrefix.Length), out _);
 
     private static (string Device, int Index) Identity(EmulationControllerState controller, int position) =>
         (controller.DeviceId, controller.DeviceId.Length == 0 ? position : -1);
