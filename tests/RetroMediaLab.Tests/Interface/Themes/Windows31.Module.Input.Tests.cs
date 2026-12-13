@@ -92,14 +92,16 @@ public sealed class Windows31ModuleInputTests(StaExecutionScenarios sta)
         {
             PeripheralId = RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.MegaDrive6,
             Mode = RetroMediaLab.App.Enums.Input.ControllerVisualization.PeripheralVisualizationMode.Emulated,
-            ControlBindings = [new PeripheralControlBinding("a", "action")]
+            ControlBindings = [new PeripheralControlBinding("a", "action")],
+            BitmapCommands = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, string> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = "action" }
         };
-        var view = new PeripheralSvgView(original, editor);
+        var view = new PeripheralArtworkView(original, editor);
         try
         {
             var drawing = Assert.IsType<RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer>(view.Content);
             Assert.Equal(original.PeripheralId, drawing.PeripheralId);
             Assert.Same(original.ControlBindings, drawing.ControlBindings);
+            Assert.Same(original.BitmapCommands, drawing.BitmapCommands);
             Assert.Equal(original.Mode, drawing.Mode);
             var clicked = (Action<string>)typeof(RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer)
                 .GetField("CommandClicked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!

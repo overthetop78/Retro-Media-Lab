@@ -44,7 +44,7 @@ internal partial class ControllerPortView : UserControl, IDisposable
             var editor = new InputBindingsView(source.Bindings, dark);
             parts.Add(editor);
             BindingsHost.Content = editor;
-            var drawing = new PeripheralSvgView(source.Visualizer, source.Bindings);
+            var drawing = new PeripheralArtworkView(source.Visualizer, source.Bindings);
             parts.Add(drawing);
             DrawingHost.Content = drawing;
             var outputs = new ControllerOutputsView(source.Outputs);

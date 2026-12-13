@@ -56,8 +56,10 @@ public sealed partial class ControllerVisualizer
         _commandGeometries = [];
     }
 
-    private Matrix GetSvgTransform()
+    private Matrix GetArtworkTransform()
     {
+        if (_bitmapProfile is not null)
+            return GetBitmapTransform();
         if (CurrentPicture is not { } picture)
             return Matrix.Identity;
 
@@ -89,13 +91,13 @@ public sealed partial class ControllerVisualizer
         return matrix;
     }
 
-    private void DrawSvgInteractions(
+    private void DrawArtworkInteractions(
         DrawingContext drawingContext)
     {
         if (_commandGeometries.Count == 0)
             return;
 
-        var matrix = GetSvgTransform();
+        var matrix = GetArtworkTransform();
 
         drawingContext.PushTransform(
             new MatrixTransform(matrix));
@@ -152,16 +154,16 @@ public sealed partial class ControllerVisualizer
         drawingContext.Pop();
     }
 
-    private PeripheralSvgTarget? HitTestSvgCommand(
+    private PeripheralSvgTarget? HitTestArtworkCommand(
         Point position)
     {
-        if (CurrentPicture is null
+        if (!HasArtwork
             || _commandGeometries.Count == 0)
         {
             return null;
         }
 
-        var matrix = GetSvgTransform();
+        var matrix = GetArtworkTransform();
 
         if (!matrix.HasInverse)
             return null;

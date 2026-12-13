@@ -121,20 +121,21 @@ internal sealed class EmulationControllerPortEditor : IDisposable
 
     internal void SetPeripheral(
         string? peripheralId,
-        IReadOnlyList<PeripheralControlBinding>
-            controlBindings)
+        IReadOnlyList<PeripheralControlBinding> controlBindings)
     {
-        Visualizer.PeripheralId =
-            peripheralId;
+        Visualizer.PeripheralId = peripheralId;
 
-        Visualizer.ControlBindings =
-            controlBindings;
+        Visualizer.ControlBindings = controlBindings;
+
+        Visualizer.BitmapCommands =
+            SelectedControllerChoice?.VisualCommandIds;
 
         Visualizer.Visibility =
-            PeripheralSvgLayoutResolver.IsAvailable(
-                peripheralId)
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
+            PeripheralArtworkResolver.IsAvailable(peripheralId)
+
+                ? Visibility.Visible
+
+                : Visibility.Collapsed;
     }
 
     internal EmulationControllerPortSettings Settings =>

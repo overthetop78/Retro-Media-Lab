@@ -53,7 +53,7 @@ internal sealed class EmulationInputSettingsController
     internal string PresentationKeyboardHint => _settings.Keyboard?.Definitions.Count > 0
         ? string.Empty : LocExtension.Get("Emulation.Keyboard.SpecialKeysOnlyHint");
     internal ImageSource? PresentationKeyboardArtwork =>
-        PeripheralSvgPreviewService.Create(_settings.Keyboard?.DefaultVisualId);
+        PeripheralArtworkPreviewService.Create(_settings.Keyboard?.DefaultVisualId);
     internal event EventHandler? SettingsChanged;
     internal bool HasErrors => _keyboard?.HasErrors == true || _mouse?.HasErrors == true || _ports.Any(port => port.Bindings.HasErrors);
 
@@ -133,7 +133,7 @@ internal sealed class EmulationInputSettingsController
             allowIdentityKeyboardBindings: true);
 
         var artwork =
-            PeripheralSvgPreviewService.Create(
+            PeripheralArtworkPreviewService.Create(
                 _settings.Keyboard?.DefaultVisualId);
 
         return EmulationSettingsLayout.KeyboardSettingsPage(
@@ -163,7 +163,7 @@ internal sealed class EmulationInputSettingsController
             && peripheralId is not null
             && mouseSettings.CompatibleVisualIds?
                 .Contains(peripheralId) == true
-            && PeripheralSvgLayoutResolver
+            && PeripheralArtworkResolver
                 .IsAvailable(peripheralId))
         {
             var editor = _mouse;
@@ -171,10 +171,16 @@ internal sealed class EmulationInputSettingsController
             visualizer = new ControllerVisualizer
             {
                 Mode = PeripheralVisualizationMode.Emulated,
+
                 PeripheralId = peripheralId,
 
-                ControlBindings = mouseSettings.GetControlBindings(peripheralId)
+                ControlBindings =
+                    mouseSettings.GetControlBindings(peripheralId),
+
+                BitmapCommands =
+                    mouseSettings.VisualCommandIds
             };
+
 
             visualizer.CommandClicked += commandId =>
             {

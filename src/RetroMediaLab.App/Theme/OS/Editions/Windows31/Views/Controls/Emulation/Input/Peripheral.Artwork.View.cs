@@ -6,9 +6,9 @@ using RetroMediaLab.App.Views.Controls.Emulation.Input;
 using RetroMediaLab.App.Views.Controls.Options;
 using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 
-namespace RetroMediaLab.App.Theme.OS.Editions.Windows95.Views;
+namespace RetroMediaLab.App.Theme.OS.Editions.Windows31.Views;
 
-internal sealed class PeripheralSvgView : UserControl, IDisposable
+internal sealed class PeripheralArtworkView : UserControl, IDisposable
 {
     private readonly ControllerVisualizer _source;
     private readonly ControllerVisualizer _visualizer = new() { ClipToBounds = true };
@@ -17,7 +17,7 @@ internal sealed class PeripheralSvgView : UserControl, IDisposable
     private readonly ThemeBindingScope _bindings = new();
     private bool _disposed;
 
-    internal PeripheralSvgView(ControllerVisualizer source, InputBindingEditor editor)
+    internal PeripheralArtworkView(ControllerVisualizer source, InputBindingEditor editor)
     {
         _source = source;
         _editor = editor;
@@ -34,13 +34,26 @@ internal sealed class PeripheralSvgView : UserControl, IDisposable
         catch { Dispose(); throw; }
     }
 
-    private void SourceChanged(object? sender, EventArgs args)
+    private void SourceChanged(
+        object? sender,
+        EventArgs args)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
+
         _visualizer.Mode = _source.Mode;
-        _visualizer.PeripheralId = _source.PeripheralId;
-        _visualizer.ControlBindings = _source.ControlBindings;
-        _visualizer.SvgState = _source.SvgState;
+
+        _visualizer.PeripheralId =
+            _source.PeripheralId;
+
+        _visualizer.ControlBindings =
+            _source.ControlBindings;
+
+        _visualizer.BitmapCommands =
+            _source.BitmapCommands;
+
+        _visualizer.SvgState =
+            _source.SvgState;
     }
     private void CommandClicked(string commandId) { if (!_disposed) _editor.SelectBinding(commandId); }
     public void Dispose()
@@ -58,11 +71,12 @@ internal sealed class PeripheralSvgView : UserControl, IDisposable
                 try { _visualizer.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent)); }
                 finally
                 {
+                    _visualizer.BitmapCommands = null;
                     _visualizer.ControlBindings = [];
                     _visualizer.PeripheralId = null;
                     _visualizer.SvgState = PeripheralSvgState.Empty;
                 }
-                Content = null; Resources.Clear();
+                Content = null;
             }
         }
     }

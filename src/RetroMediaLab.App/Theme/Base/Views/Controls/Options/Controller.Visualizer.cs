@@ -174,8 +174,9 @@ public sealed partial class ControllerVisualizer
     internal PeripheralSvgTarget? HoveredTarget => _hoveredTarget;
 
 
-    internal bool HasArtwork
-        => CurrentPicture is not null;
+    internal bool HasArtwork =>
+        CurrentPicture is not null
+        || _bitmapProfile is not null;
 
     private void OnLoaded(
         object sender,
@@ -199,15 +200,34 @@ public sealed partial class ControllerVisualizer
 
     private void LoadArtwork()
     {
-        if (_svg is not null || _layout is null)
+        if (HasArtwork)
             return;
+
         bool initialized = false;
+
         try
         {
-            _svg = PeripheralSvgLoader.Load(_layout);
-            RebuildSvgElements();
-            InitializeAnimations();
+            if (_layout is not null)
+            {
+                _svg = PeripheralSvgLoader.Load(_layout);
+            }
+
+            if (_svg?.Picture is not null)
+            {
+                RebuildSvgElements();
+
+                InitializeAnimations();
+            }
+            else
+            {
+                _svg?.Dispose();
+                _svg = null;
+
+                LoadBitmapArtwork();
+            }
+
             InvalidateArtwork();
+
             initialized = true;
         }
         finally
@@ -219,16 +239,28 @@ public sealed partial class ControllerVisualizer
 
     private void ReleaseArtwork()
     {
-        try { ReleaseAnimations(); }
+        try
+        {
+            ReleaseAnimations();
+        }
         finally
         {
-            try { ReleaseSvgElements(); }
+            try
+            {
+                ReleaseSvgElements();
+
+                ReleaseBitmapArtwork();
+            }
             finally
             {
-                try { _svg?.Dispose(); }
+                try
+                {
+                    _svg?.Dispose();
+                }
                 finally
                 {
                     _svg = null;
+
                     InvalidateArtwork();
                 }
             }
@@ -276,12 +308,20 @@ public sealed partial class ControllerVisualizer
             }
         }
 
-        RebuildSvgElements();
+        if (_bitmapProfile is not null)
+        {
+            RebuildBitmapElements();
+        }
+        else
+        {
+            RebuildSvgElements();
 
-        if (_svg is not null)
-            InitializeAnimations();
+            if (_svg is not null)
+                InitializeAnimations();
+        }
 
         InvalidateArtwork();
+
     }
 
     private void NotifyPresentationChanged()
@@ -298,12 +338,21 @@ public sealed partial class ControllerVisualizer
     {
         base.OnRender(drawingContext);
 
-        if (CurrentPicture is null
-            || ActualWidth <= 0
+        if (ActualWidth <= 0
             || ActualHeight <= 0)
         {
             return;
         }
+
+        if (_bitmapProfile is not null)
+        {
+            DrawBitmapArtwork(drawingContext);
+
+            return;
+        }
+
+        if (CurrentPicture is null)
+            return;
 
         EnsureArtwork();
 
@@ -318,7 +367,7 @@ public sealed partial class ControllerVisualizer
                 ActualWidth,
                 ActualHeight));
 
-        DrawSvgInteractions(drawingContext);
+        DrawArtworkInteractions(drawingContext);
     }
 
     private void EnsureArtwork()
@@ -370,7 +419,7 @@ public sealed partial class ControllerVisualizer
         base.OnMouseMove(e);
 
         SetHoveredTarget(
-            HitTestSvgCommand(
+            HitTestArtworkCommand(
                 e.GetPosition(this)));
     }
 
@@ -393,7 +442,7 @@ public sealed partial class ControllerVisualizer
             return;
         }
 
-        var target = HitTestSvgCommand(
+        var target = HitTestArtworkCommand(
             e.GetPosition(this));
 
         if (target is null)

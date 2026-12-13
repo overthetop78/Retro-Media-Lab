@@ -370,3 +370,24 @@ Empreintes SHA-256 module : avant `2D7CDB37F6D32D115004C75A9E2E91508425B79952A5B
 
 La topologie réutilisée et l'entrée inchangée n'allouent plus ; le chemin changeant alloue encore environ 4 372 octets/appel. Aucun gain global en jeu revendiqué. Les sources du banc, ses DLL de référence, sorties et résultats temporaires sont supprimés après cette consolidation ; les tests autonomes permanents sont conservés.
 
+## Raccordement PNG au visualiseur commun — lot 16
+
+Référence avant modification : `88a277d93`. Bloc utilisateur : « 16 — Raccordement des PNG au nouveau moteur graphique ».
+
+Le résolveur commun accepte les SVG et les profils PNG existants. Le visualiseur privilégie le SVG chargé ; à défaut, il réutilise le PNG du catalogue graphique, sans dupliquer les images ni recalculer les profils. Les coordonnées historiques sont des rectangles en pourcentage (origine en haut à gauche, largeur et hauteur), confirmés dans l'ancien visualiseur de `ea3c2b5d7`.
+
+Les zones PNG alimentent les mêmes géométries de sélection et de surbrillance que les SVG, uniquement pour les commandes présentes dans `VisualCommandIds`. L'image conserve ses proportions et les coordonnées suivent son rectangle centré. La prévisualisation statique, les ports, la souris et les quatre thèmes Orbit/Windows31/Windows95/WindowsXP transmettent ce mapping. Les fichiers concernés suivent la nomenclature à points ; les vues de thèmes se nomment désormais `Peripheral.Artwork.View.cs`. Aucun PNG, profil graphique ou module d'émulation n'est supprimé ou modifié.
+
+### Validation
+
+- App : compilation ciblée Debug et Release, zéro erreur et zéro avertissement.
+- 53 tests permanents concernés réussissent en Debug et Release : géométries PNG, géométries/animations SVG, sélection sans capture, persistance des affectations, prévisualisation sans image et thèmes. Les assertions de transmission de `BitmapCommands` dans les quatre thèmes ont également été vérifiées dans les deux configurations.
+- Un contrôle temporaire supplémentaire réussit en Debug et Release avec le véritable PNG Mega Drive 6 boutons : disponibilité, prévisualisation statique, rendu non vide, transformation des coordonnées, sélection de A, changement des pixels sous surbrillance et libération de l'image du visualiseur. Ce contrôle est supprimé après utilisation ; les tests géométriques autonomes restent dans le projet existant.
+- Le projet de tests présente toujours son avertissement préexistant CS0649 sur `MemoryVideoProfileFiles.FailWrite`. Aucun diagnostic n'a été masqué.
+
+Aucun gain de performances n'est annoncé. Ce lot ne modifie pas les chemins d'exécution des machines.
+
+### Limites conservées
+
+Les quatre directions simples sont traitées par les triangles du bloc fourni. Les zones directionnelles spécialisées restent à compléter. Le raccordement des valeurs physiques aux PNG reste également à réaliser. Cette validation ne prétend pas couvrir individuellement tous les profils du catalogue. Les animations vectorielles restent propres aux SVG. Le plan de refonte n'est pas modifié.
+

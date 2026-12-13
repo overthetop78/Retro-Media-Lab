@@ -22,7 +22,8 @@ public sealed class PeripheralSvgViewTests(StaExecutionScenarios sta)
         {
             Mode = PeripheralVisualizationMode.Emulated,
             PeripheralId = PeripheralHardwareIds.MegaDrive6,
-            ControlBindings = [new("a", "action")]
+            ControlBindings = [new("a", "action")],
+            BitmapCommands = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, string> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = "action" }
         };
         var editor = new InputBindingEditor();
         editor.SetRows([new RetroMediaLab.Emulation.Contracts.InputBindingDefinition("action", "Common.Save", "")], new Dictionary<string, string>());
@@ -31,15 +32,16 @@ public sealed class PeripheralSvgViewTests(StaExecutionScenarios sta)
         {
             view = theme switch
             {
-                "Orbit" => new RetroMediaLab.App.Theme.Orbit.Views.PeripheralSvgView(source, editor),
-                "Windows95" => new RetroMediaLab.App.Theme.OS.Editions.Windows95.Views.PeripheralSvgView(source, editor),
-                "WindowsXP" => new RetroMediaLab.App.Theme.OS.Editions.WindowsXP.Views.PeripheralSvgView(source, editor),
+                "Orbit" => new RetroMediaLab.App.Theme.Orbit.Views.PeripheralArtworkView(source, editor),
+                "Windows95" => new RetroMediaLab.App.Theme.OS.Editions.Windows95.Views.PeripheralArtworkView(source, editor),
+                "WindowsXP" => new RetroMediaLab.App.Theme.OS.Editions.WindowsXP.Views.PeripheralArtworkView(source, editor),
                 _ => throw new ArgumentOutOfRangeException(nameof(theme))
             };
             var drawing = Assert.IsType<ControllerVisualizer>(view.Content);
             Assert.Equal(source.Mode, drawing.Mode);
             Assert.Equal(source.PeripheralId, drawing.PeripheralId);
             Assert.Same(source.ControlBindings, drawing.ControlBindings);
+            Assert.Same(source.BitmapCommands, drawing.BitmapCommands);
             var clicked = (Action<string>)typeof(ControllerVisualizer)
                 .GetField("CommandClicked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .GetValue(drawing)!;
