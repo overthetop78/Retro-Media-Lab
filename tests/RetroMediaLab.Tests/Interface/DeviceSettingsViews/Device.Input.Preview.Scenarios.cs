@@ -11,7 +11,7 @@ internal static class DeviceInputPreviewScenarios
         var view = DeviceListScenarios.View(source,profiles); await view.RefreshDevicesAsync(false);
         source.State = source.State with { Controls = [new(GameInputControlType.Axis,0,default,.25f),new(GameInputControlType.Button,1,default,1),new(GameInputControlType.RawByte,0,default,42)] };
         await view.RefreshLiveStateAsync();
-        Assert.Same(source.State.Controls,view.Visualizer.State!.Controls);
+        Assert.Same(source.State.Controls,view.PresentationLiveState!.Controls);
         var rows = view.ControlsGrid.Items.Cast<ControllerInputRow>().ToArray(); Assert.Equal(2,rows.Length);
         Assert.True(rows.Single(x => x.Key.Type == GameInputControlType.Button).Active);
         source.State = source.State with { Controls = [new(GameInputControlType.Button,1,default,0)] };
@@ -19,7 +19,7 @@ internal static class DeviceInputPreviewScenarios
         Assert.False(Assert.IsType<ControllerInputRow>(view.ControlsGrid.Items[0]).Active);
         view.DeviceSelector.SelectedIndex = 1; Assert.Empty(view.ControlsGrid.Items);
         Assert.Equal(17,view.StickDeadZoneSlider.Value); Assert.Equal(8,view.TriggerDeadZoneSlider.Value);
-        await view.RefreshLiveStateAsync(); Assert.Equal("two",source.Reads[^1]); Assert.Equal("two",view.Visualizer.State!.DeviceId);
+        await view.RefreshLiveStateAsync(); Assert.Equal("two",source.Reads[^1]); Assert.Equal("two",view.PresentationLiveState!.DeviceId);
         view.StickDeadZoneSlider.Value = 23; Assert.Equal(23,profiles.Analog["two"].StickPercent);
         Assert.False(profiles.Analog.ContainsKey("one"));
         view.DeviceSelector.SelectedIndex = 0; Assert.Equal(0,view.StickDeadZoneSlider.Value);

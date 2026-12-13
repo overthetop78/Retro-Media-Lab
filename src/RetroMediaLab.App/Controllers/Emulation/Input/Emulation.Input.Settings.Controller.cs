@@ -1,3 +1,6 @@
+using RetroMediaLab.App.Constants.Emulation;
+using RetroMediaLab.Infrastructure.Hardware.Input.Dictionaries.Peripherals;
+using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.App.Constants.Controls.Visual;
 using RetroMediaLab.App.Contracts.Emulation.Controllers;
@@ -11,9 +14,10 @@ using RetroMediaLab.App.Views.Controls.Emulation.Input;
 using RetroMediaLab.App.Views.Controls.Emulation.Options;
 using RetroMediaLab.App.Views.Controls.Options;
 using RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
+using RetroMediaLab.App.Services.Input.ControllerVisualization;
+using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Media;
 using RetroMediaLab.Emulation;
 
@@ -22,7 +26,6 @@ namespace RetroMediaLab.App.Controllers.Emulation.Input;
 
 internal sealed class EmulationInputSettingsController
 {
-    private const string ControllerVisualResourceKeyPrefix = "Emulation.Controller.Visual.Model.";
     private readonly IEmulationInputSettingsManager _manager;
     private readonly IReadOnlyList<string> _reservedBindings;
     private InputBindingEditor? _keyboard;
@@ -30,6 +33,7 @@ internal sealed class EmulationInputSettingsController
     private ControllerVisualizer? _mouseDrawing;
     private IReadOnlyList<EmulationControllerPortEditor> _ports = [];
     private Dictionary<int, EmulationControllerPort> _portDefinitions = new();
+    private readonly Dictionary<int, (string ControllerId, string? VisualId)> _activePortPeripherals = new();
     private EmulationInputSettings _settings = new(null, null, []);
     private string? _moduleId;
     private string? _machineId;
@@ -47,8 +51,8 @@ internal sealed class EmulationInputSettingsController
     internal IReadOnlyList<EmulationControllerPortEditor> PresentationPorts => _ports;
     internal string PresentationKeyboardHint => _settings.Keyboard?.Definitions.Count > 0
         ? string.Empty : LocExtension.Get("Emulation.Keyboard.SpecialKeysOnlyHint");
-    internal ImageSource? PresentationKeyboardArtwork => _settings.Keyboard?.DefaultVisualId is { } visualId
-        && ControllerArtworkCatalog.TryGetProfile(visualId, out var profile) ? profile.Artwork : null;
+    internal ImageSource? PresentationKeyboardArtwork =>
+        PeripheralSvgPreviewService.Create(_settings.Keyboard?.DefaultVisualId);
     internal event EventHandler? SettingsChanged;
     internal bool HasErrors => _keyboard?.HasErrors == true || _mouse?.HasErrors == true || _ports.Any(port => port.Bindings.HasErrors);
 
@@ -64,6 +68,7 @@ internal sealed class EmulationInputSettingsController
             _mouseDrawing = null;
             _ports = [];
             _portDefinitions = new Dictionary<int, EmulationControllerPort>();
+            _activePortPeripherals.Clear();
             _settings = _manager.DescribeInputSettings(configuration);
         }
         return tab switch
@@ -75,17 +80,40 @@ internal sealed class EmulationInputSettingsController
         };
     }
 
-    internal IEmulationConfiguration Apply(IEmulationConfiguration configuration)
+    internal IEmulationConfiguration Apply(
+        IEmulationConfiguration configuration)
     {
-        if (HasErrors) return configuration;
-        if (_loadedConfiguration is null || _loadedConfiguration.ModuleId != configuration.ModuleId
-            || _loadedConfiguration.MachineId != configuration.MachineId)
+        if (HasErrors)
             return configuration;
-        var keyboard = ReadKeyboardBindings(_settings.Keyboard, _keyboard);
-        var mouse = ReadBindings(_settings.Mouse, _mouse);
-        var ports = _ports.Count == 0 ? _settings.ControllerPorts : _ports.Select(ReadPort).ToArray();
-        _settings = new EmulationInputSettings(keyboard, mouse, ports);
-        return _manager.ApplyInputSettings(configuration, _settings);
+
+        if (_loadedConfiguration is null
+            || _loadedConfiguration.ModuleId != configuration.ModuleId
+            || _loadedConfiguration.MachineId != configuration.MachineId
+            || _loadedConfiguration.Id != configuration.Id)
+        {
+            return configuration;
+        }
+
+        var keyboard = ReadKeyboardBindings(
+            _settings.Keyboard,
+            _keyboard);
+
+        var mouse = ReadBindings(
+            _settings.Mouse,
+            _mouse);
+
+        var ports = _ports.Count == 0
+            ? _settings.ControllerPorts
+            : _ports.Select(ReadPort).ToArray();
+
+        _settings = new EmulationInputSettings(
+            keyboard,
+            mouse,
+            ports);
+
+        return _manager.ApplyInputSettings(
+            configuration,
+            _settings);
     }
 
     internal ValueTask SaveAsync(IEmulationConfiguration configuration, CancellationToken cancellationToken = default)
@@ -96,41 +124,76 @@ internal sealed class EmulationInputSettingsController
 
     private UIElement CreateKeyboardView()
     {
-        _keyboard = CreateEditor(_settings.Keyboard, allowIdentityKeyboardBindings: true);
-        ImageSource? artwork = null;
-        if (_settings.Keyboard?.DefaultVisualId is { } visualId
-            && ControllerArtworkCatalog.TryGetProfile(visualId, out var profile)) artwork = profile.Artwork;
-        return EmulationSettingsLayout.KeyboardSettingsPage(_keyboard, _settings.Keyboard?.Definitions.Count > 0 ? string.Empty : LocExtension.Get("Emulation.Keyboard.SpecialKeysOnlyHint"), keyboardArtwork: artwork);
+        _keyboard = CreateEditor(
+            _settings.Keyboard,
+            allowIdentityKeyboardBindings: true);
+
+        var artwork =
+            PeripheralSvgPreviewService.Create(
+                _settings.Keyboard?.DefaultVisualId);
+
+        return EmulationSettingsLayout.KeyboardSettingsPage(
+            _keyboard,
+            _settings.Keyboard?.Definitions.Count > 0
+                ? string.Empty
+                : LocExtension.Get(
+                    "Emulation.Keyboard.SpecialKeysOnlyHint"),
+            keyboardArtwork: artwork);
     }
 
-    private UIElement CreateMouseView(IReadOnlyList<EmulationSettingsControlField> fields)
+    private UIElement CreateMouseView(
+        IReadOnlyList<EmulationSettingsControlField> fields)
     {
         _mouse = CreateEditor(_settings.Mouse);
+
         ControllerVisualizer? visualizer = null;
+
         var mouseSettings = _settings.Mouse;
-        var visualId = mouseSettings?.DefaultVisualId;
-        if (mouseSettings is not null && visualId is not null
-            && mouseSettings.CompatibleVisualIds?.Contains(visualId) == true
-            && ControllerArtworkCatalog.TryGetProfile(visualId, out var profile))
+
+        var peripheralId =
+            mouseSettings?.DefaultVisualId;
+
+        if (mouseSettings is not null
+            && peripheralId is not null
+            && mouseSettings.CompatibleVisualIds?
+                .Contains(peripheralId) == true
+            && PeripheralSvgLayoutResolver
+                .IsAvailable(peripheralId))
         {
             var editor = _mouse;
-            var commandIds = mouseSettings.VisualCommandIds;
+
             visualizer = new ControllerVisualizer
             {
-                ArtworkProfile = profile,
-                VisualCommandIds = commandIds
+                Mode = PeripheralVisualizationMode.Emulated,
+                PeripheralId = peripheralId,
+
+                ControlBindings = mouseSettings.GetControlBindings(peripheralId)
             };
-            visualizer.VisualZoneClicked += control =>
+
+            visualizer.CommandClicked += commandId =>
             {
-                if (commandIds?.TryGetValue(control, out var commandId) == true)
-                    editor.SelectBinding(commandId);
+                editor.SelectBinding(commandId);
             };
-            var visualization = new EmulationBindingVisualizationController(editor, visualizer);
-            visualizer.Loaded += (_, _) => visualization.Start();
-            visualizer.Unloaded += (_, _) => visualization.Stop();
+
+            var visualization =
+                new EmulationBindingVisualizationController(
+                    editor,
+                    visualizer);
+
+            visualizer.Loaded += (_, _) =>
+                visualization.Start();
+
+            visualizer.Unloaded += (_, _) =>
+                visualization.Stop();
         }
+
         _mouseDrawing = visualizer;
-        return EmulationSettingsLayout.MouseSettingsPage(fields, null, _mouse, visualizer: visualizer);
+
+        return EmulationSettingsLayout.MouseSettingsPage(
+            fields,
+            null,
+            _mouse,
+            visualizer: visualizer);
     }
 
     private UIElement CreateControllersView(IReadOnlyList<EmulationSettingsControlField> fields)
@@ -156,6 +219,7 @@ internal sealed class EmulationInputSettingsController
 
     private EmulationControllerPortEditor CreatePort(EmulationControllerPort port)
     {
+        _activePortPeripherals[port.Number] = (port.SelectedControllerId, port.VisualId ?? port.ControllerChoices.FirstOrDefault(choice => choice.Id == port.SelectedControllerId)?.DefaultVisualId);
         var editor = EmulationControllerSettingsSection.CreatePort(port.Number,
             InputCaptureSources.Keyboard | InputCaptureSources.Mouse | InputCaptureSources.Controller, port.Bindings.PrefixKeyboardSource,
             LocExtension.Get("Emulation.Input.Actions"),
@@ -214,103 +278,219 @@ internal sealed class EmulationInputSettingsController
 
     private void UpdateControllerBindings(EmulationControllerPortEditor editor, string? preferredVisualId = null, string? preferredControllerId = null)
     {
-        var current = CapturePortBindings(editor);
-        if (editor.Type.SelectedItem is EmulationControllerCategoryChoiceView)
-        {
-            editor.Bindings.SetRows([], null, _moduleId);
-            UpdateControllerVisuals(editor, preferredVisualId, preferredControllerId);
-            UpdateControllerVisualProfile(editor);
-            return;
-        }
-        if (editor.Type.SelectedItem is not EmulationControllerChoiceView selected) return;
-        var definitions = selected.Choice.BindingDefinitions ?? [];
-        var visualId = preferredVisualId ?? editor.SelectedVisualId ?? selected.Choice.DefaultVisualId;
-        if (visualId is not null && selected.Choice.VisualBindingDefinitions?.TryGetValue(visualId, out var visualDefinitions) == true)
-            definitions = visualDefinitions;
-        editor.Bindings.SetRows(definitions, current, _moduleId);
-        UpdateControllerVisuals(editor, preferredVisualId);
+        CapturePortBindings(editor);
+        UpdateControllerVisuals(editor, preferredVisualId, preferredControllerId);
         UpdateControllerVisualProfile(editor);
     }
 
-    private static void UpdateControllerVisuals(EmulationControllerPortEditor editor, string? preferredVisualId = null, string? preferredControllerId = null)
+    private static void UpdateControllerVisuals(
+        EmulationControllerPortEditor editor,
+        string? preferredVisualId = null,
+        string? preferredControllerId = null)
     {
-        var selectedChoice = (editor.Type.SelectedItem as EmulationControllerChoiceView)?.Choice;
-        var profiles = ControllerArtworkCatalog.AvailableProfiles(selectedChoice?.CompatibleVisualIds);
-        var choices = profiles.Select(profile => new EmulationControllerVisualChoiceView(profile.VisualId,
-            LocExtension.Get(ControllerVisualResourceKeyPrefix + profile.VisualId), profile.Artwork)).ToArray();
-        if (editor.Type.SelectedItem is EmulationControllerCategoryChoiceView category)
+        var choices =
+            new List<EmulationControllerVisualChoiceView>();
+
+        void AddChoices(EmulationControllerChoice controller)
         {
-            choices = category.Choices.SelectMany(choice =>
+            var compatibleIds =
+                controller.CompatibleVisualIds ?? [];
+
+            if (compatibleIds.Count == 0)
             {
-                var compatible = ControllerArtworkCatalog.AvailableProfiles(choice.CompatibleVisualIds);
-                if (compatible.Count == 0)
-                    return new[] { new EmulationControllerVisualChoiceView(choice.Id, choice.InvariantDisplayValue ?? LocExtension.GetForModule(editor.ModuleId, choice.DisplayResourceKey), null) { ControllerChoice = choice } };
-                return compatible.Select(profile => new EmulationControllerVisualChoiceView(choice.Id + ":" + profile.VisualId,
-                    LocExtension.Get(ControllerVisualResourceKeyPrefix + profile.VisualId), profile.Artwork) { ControllerChoice = choice, VisualId = profile.VisualId });
-            }).ToArray();
+                choices.Add(new(
+                    controller.Id,
+                    controller.InvariantDisplayValue
+                        ?? LocExtension.GetForModule(
+                            editor.ModuleId,
+                            controller.DisplayResourceKey),
+                    controller,
+                    null));
+
+                return;
+            }
+
+            foreach (var peripheralId in
+                compatibleIds.Distinct(StringComparer.Ordinal))
+            {
+                var displayName = ResolveName(
+                    peripheralId,
+                    controller);
+
+                choices.Add(new(
+                    controller.Id + EmulationInputSettingsConstants.ControllerVisualChoiceKeySeparator + peripheralId,
+                    displayName,
+                    controller,
+                    peripheralId));
+            }
         }
-        var item = new FrameworkElementFactory(typeof(StackPanel));
-        item.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
-        var image = new FrameworkElementFactory(typeof(Image));
-        image.SetValue(FrameworkElement.WidthProperty, 56d);
-        image.SetValue(FrameworkElement.HeightProperty, 40d);
-        image.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 10, 0));
-        image.SetBinding(Image.SourceProperty, new Binding(nameof(EmulationControllerVisualChoiceView.Artwork)));
-        item.AppendChild(image);
-        var name = new FrameworkElementFactory(typeof(TextBlock));
-        name.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        name.SetBinding(FrameworkElement.ToolTipProperty, new Binding(nameof(EmulationControllerVisualChoiceView.Value)));
-        name.SetBinding(TextBlock.TextProperty, new Binding(nameof(EmulationControllerVisualChoiceView.Value)));
-        item.AppendChild(name);
-        editor.Visual.DisplayMemberPath = string.Empty;
-        editor.Visual.ItemTemplate = new DataTemplate { VisualTree = item };
+
+        string ResolveName(
+            string peripheralId,
+            EmulationControllerChoice controller)
+        {
+            if (PeripheralHardwareCatalog.TryGet(
+                    peripheralId,
+                    out var definition))
+            {
+                var name = definition.EffectiveDisplayName;
+
+                return name.IsInvariant
+                    ? name.Value
+                    : LocExtension.Get(name.Value);
+            }
+
+            var resourceKey =
+                EmulationInputSettingsConstants.ControllerVisualResourceKeyPrefix
+                + peripheralId;
+
+            var translated = LocExtension.Get(resourceKey);
+
+            if (!string.IsNullOrWhiteSpace(translated)
+                && translated != resourceKey)
+            {
+                return translated;
+            }
+
+            return controller.InvariantDisplayValue
+                ?? LocExtension.GetForModule(
+                    editor.ModuleId,
+                    controller.DisplayResourceKey);
+        }
+
+        switch (editor.Type.SelectedItem)
+        {
+            case EmulationControllerCategoryChoiceView category:
+
+                foreach (var controller in category.Choices)
+                    AddChoices(controller);
+
+                break;
+
+            case EmulationControllerChoiceView selected:
+
+                AddChoices(selected.Choice);
+
+                break;
+        }
+
+        editor.Visual.ItemTemplate = null;
+
+        editor.Visual.DisplayMemberPath =
+            nameof(EmulationControllerVisualChoiceView.Value);
+
+        editor.Visual.SelectedValuePath =
+            nameof(EmulationControllerVisualChoiceView.Key);
+
         editor.Visual.ItemsSource = choices;
 
-        var visualId = preferredVisualId;
-        if (string.IsNullOrWhiteSpace(visualId)
-            || choices.All(choice => !string.Equals(choice.Key, visualId, StringComparison.Ordinal)))
-            visualId = choices.Any(choice => string.Equals(choice.Key, selectedChoice?.DefaultVisualId, StringComparison.Ordinal)) ? selectedChoice?.DefaultVisualId : choices.FirstOrDefault()?.Key;
+        editor.Visual.SelectedItem =
+            choices.FirstOrDefault(choice =>
+                choice.ControllerChoice.Id == preferredControllerId
+                && choice.VisualId == preferredVisualId)
 
-        if (editor.Type.SelectedItem is EmulationControllerCategoryChoiceView)
-        {
-            editor.Visual.SelectedItem = choices.FirstOrDefault(choice => choice.ControllerChoice?.Id == preferredControllerId && choice.VisualId == preferredVisualId)
-                ?? choices.FirstOrDefault(choice => choice.ControllerChoice is { } controller && controller.Id == preferredControllerId && choice.VisualId == controller.DefaultVisualId)
-                ?? choices.FirstOrDefault(choice => choice.ControllerChoice?.Id == preferredControllerId) ?? choices.FirstOrDefault();
-        }
-        else editor.Visual.SelectedValue = visualId;
-        editor.Visual.IsEnabled = choices.Length > 1;
+            ?? choices.FirstOrDefault(choice =>
+                choice.ControllerChoice.Id == preferredControllerId
+                && choice.VisualId
+                    == choice.ControllerChoice.DefaultVisualId)
+
+            ?? choices.FirstOrDefault(choice =>
+                choice.ControllerChoice.Id == preferredControllerId)
+
+            ?? choices.FirstOrDefault(choice =>
+                preferredVisualId is not null
+                && choice.VisualId == preferredVisualId)
+
+            ?? choices.FirstOrDefault(choice =>
+                choice.VisualId
+                    == choice.ControllerChoice.DefaultVisualId)
+
+            ?? choices.FirstOrDefault();
+
+        editor.Visual.IsEnabled = choices.Count > 1;
     }
 
-    private void UpdateControllerVisualProfile(EmulationControllerPortEditor editor)
+    private void UpdateControllerVisualProfile(
+        EmulationControllerPortEditor editor)
     {
         var current = CapturePortBindings(editor);
-        var selectedChoice = editor.SelectedControllerChoice;
-        var separateTab = editor.IsUsb && selectedChoice?.Id is "Keyboard" or "Mouse" or "NetPlayController";
-        var availability = new List<string>();
-        if (separateTab) availability.Add(LocExtension.Get(selectedChoice!.Id == "Mouse" ? "Emulation.Controller.ConfigureInMouseTab" : "Emulation.Controller.ConfigureInKeyboardTab"));
-        editor.Availability.Text = string.Join(Environment.NewLine, availability);
-        editor.Availability.Visibility = editor.Availability.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var selectedChoice =
+            editor.SelectedControllerChoice;
+
+        var peripheralId =
+            editor.SelectedVisualId;
+
+        var separateTab =
+            editor.IsUsb
+            && selectedChoice?.Id is
+                EmulationInputSettingsConstants.KeyboardControllerId or EmulationInputSettingsConstants.MouseControllerId or EmulationInputSettingsConstants.NetPlayControllerId;
+
+        editor.Availability.Text = separateTab
+            ? LocExtension.Get(
+                selectedChoice!.Id == EmulationInputSettingsConstants.MouseControllerId
+                    ? EmulationInputSettingsConstants.ConfigureInMouseTabResourceKey
+                    : EmulationInputSettingsConstants.ConfigureInKeyboardTabResourceKey)
+            : string.Empty;
+
+        editor.Availability.Visibility =
+            separateTab
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+        IReadOnlyList<InputBindingDefinition> definitions =
+            selectedChoice?.BindingDefinitions ?? [];
+
+        if (peripheralId is not null
+            && selectedChoice?.VisualBindingDefinitions?.TryGetValue(
+                peripheralId,
+                out var specificDefinitions) == true)
+        {
+            definitions = specificDefinitions;
+        }
+
+        var identity = (selectedChoice?.Id ?? string.Empty, peripheralId);
+        var previous = _activePortPeripherals[editor.Number];
+        if (previous != identity)
+        {
+            current = _portDefinitions[editor.Number].BindingProfiles
+                .FirstOrDefault(profile => profile.ControllerId == identity.Item1 && profile.VisualId == identity.Item2)?.Values
+                ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+        _activePortPeripherals[editor.Number] = identity;
+
+        editor.Bindings.SetRows(
+            definitions,
+            current,
+            _moduleId);
+
         editor.Bindings.IsEnabled = true;
-        editor.Bindings.Visibility = separateTab || selectedChoice?.BindingDefinitions?.Count is not > 0 ? Visibility.Collapsed : Visibility.Visible;
-        var outputs = editor.SelectedVisualId is { } outputVisual && selectedChoice?.VisualOutputDefinitions?.TryGetValue(outputVisual, out var definitionsForOutput) == true
-            ? definitionsForOutput : null;
-        editor.Outputs.SetDefinitions(outputs, _moduleId);
-        if (editor.Type.SelectedItem is EmulationControllerCategoryChoiceView && selectedChoice?.BindingDefinitions is { } bindings)
+
+        editor.Bindings.Visibility =
+            separateTab || definitions.Count == 0
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+        IReadOnlyList<EmulationControllerOutputDefinition>?
+            outputs = null;
+
+        if (peripheralId is not null
+            && selectedChoice?.VisualOutputDefinitions?.TryGetValue(
+                peripheralId,
+                out var specificOutputs) == true)
         {
-            if (editor.SelectedVisualId is { } selectedVisual && selectedChoice.VisualBindingDefinitions?.TryGetValue(selectedVisual, out var visualBindings) == true) bindings = visualBindings;
-            editor.Bindings.SetRows(bindings, current, _moduleId);
+            outputs = specificOutputs;
         }
-        if (editor.SelectedVisualId is { } visualId
-            && ControllerArtworkCatalog.TryGetProfile(visualId, out var profile))
-        {
-            if (editor.Type.SelectedItem is not EmulationControllerCategoryChoiceView && selectedChoice?.VisualBindingDefinitions?.TryGetValue(visualId, out var definitions) == true)
-            {
-                editor.Bindings.SetRows(definitions, current, _moduleId);
-            }
-            editor.SetVisualProfile(profile, selectedChoice?.VisualCommandIds);
-            return;
-        }
-        editor.SetVisualProfile(null, selectedChoice?.VisualCommandIds);
+
+        editor.Outputs.SetDefinitions(
+            outputs,
+            _moduleId);
+
+        editor.SetPeripheral(
+            peripheralId,
+            selectedChoice?.GetControlBindings(peripheralId)
+                ?? []);
+
     }
 
     private static EmulationInputBindingSet? ReadBindings(EmulationInputBindingSet? original, InputBindingEditor? editor) => original is null || editor is null ? original : original with
@@ -353,15 +533,24 @@ internal sealed class EmulationInputSettingsController
     private IReadOnlyDictionary<string, string> CapturePortBindings(EmulationControllerPortEditor editor)
     {
         var port = _portDefinitions[editor.Number];
-        var values = new Dictionary<string, string>(port.Bindings.Values, StringComparer.Ordinal);
-        foreach (var row in editor.Bindings.Rows)
-            values[row.Id] = NormalizeSourceBinding(row.Binding);
-        _portDefinitions[editor.Number] = port with { Bindings = port.Bindings with { Values = values } };
+        var values = editor.Bindings.Rows.ToDictionary(
+            row => row.Id, row => NormalizeSourceBinding(row.Binding), StringComparer.Ordinal);
+        var identity = _activePortPeripherals[editor.Number];
+        var profiles = port.BindingProfiles
+            .Where(profile => profile.ControllerId != identity.ControllerId || profile.VisualId != identity.VisualId)
+            .Append(new EmulationControllerBindingProfile(identity.ControllerId, identity.VisualId, values))
+            .ToArray();
+        _portDefinitions[editor.Number] = port with
+        {
+            Bindings = port.Bindings with { Values = values },
+            BindingProfiles = profiles
+        };
         return values;
     }
 
     private EmulationControllerPort ReadPort(EmulationControllerPortEditor editor)
     {
+        var values = CapturePortBindings(editor);
         var original = _portDefinitions[editor.Number];
         var selected = editor.SelectedControllerChoice;
         var choice = selected?.Id ?? string.Empty;
@@ -369,7 +558,7 @@ internal sealed class EmulationInputSettingsController
         {
             Definitions = editor.SelectedVisualId is { } visualId && selected?.VisualBindingDefinitions?.TryGetValue(visualId, out var definitions) == true
                 ? definitions : selected?.BindingDefinitions ?? original.Bindings.Definitions,
-            Values = CapturePortBindings(editor)
+            Values = values
         };
         return original with
         {

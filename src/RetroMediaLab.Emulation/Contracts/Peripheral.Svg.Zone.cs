@@ -3,15 +3,14 @@ namespace RetroMediaLab.Emulation.Contracts;
 public sealed record PeripheralSvgZone
 {
     public IReadOnlyList<string> ElementIds
-        { get; init; } = [];
+    { get; init; } = [];
 
     public IReadOnlyList<string> HighlightElementIds
-        { get; init; } = [];
+    { get; init; } = [];
 
     public IReadOnlyList<string> HitTestElementIds
-        { get; init; } = [];
+    { get; init; } = [];
 
-    public IReadOnlyList<string> AnimatedElementIds
-        { get; init; } = [];
-
+    public IReadOnlyList<PeripheralSvgAnimation> Animations
+    { get; init; } = [];
 }

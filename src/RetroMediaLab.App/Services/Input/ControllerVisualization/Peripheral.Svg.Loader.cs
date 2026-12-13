@@ -1,25 +1,23 @@
 using System.IO;
-using SkiaSharp;
+using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using Svg.Skia;
 
 namespace RetroMediaLab.App.Services.Input.ControllerVisualization;
 
 internal static class PeripheralSvgLoader
 {
-    internal static SKSvg? Load(string? peripheralId)
+    internal static SKSvg? Load(
+        PeripheralSvgLayout? layout)
     {
-        var path =
-            PeripheralSvgResourceResolver.Resolve(
-                peripheralId);
-
-        if (path is null)
+        if (layout is null)
             return null;
 
         var svg = new SKSvg();
 
         try
         {
-            using var stream = File.OpenRead(path);
+            using var stream =
+                File.OpenRead(layout.ResourcePath);
 
             svg.Load(stream);
 
@@ -33,6 +31,7 @@ internal static class PeripheralSvgLoader
         catch
         {
             svg.Dispose();
+
             throw;
         }
     }

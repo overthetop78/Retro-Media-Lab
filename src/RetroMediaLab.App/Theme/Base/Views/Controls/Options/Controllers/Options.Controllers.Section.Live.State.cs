@@ -1,13 +1,7 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
-using RetroMediaLab.App.ViewModels.Input;
+using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.App.Presenters.Input;
 using RetroMediaLab.App.Localization.Extensions;
-using RetroMediaLab.App.Services.Logging;
-using System.Collections.ObjectModel;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Threading;
 
 namespace RetroMediaLab.App.Views.Controls.Options;
 
@@ -16,69 +10,140 @@ public partial class OptionsControllersSection
     internal async Task RefreshLiveStateAsync()
     {
         var device = _selectedDevice;
+
         if (device is null)
         {
             ClearControls();
-            Visualizer.State = null;
+
+            Visualizer.SvgState =
+                PeripheralSvgState.Empty;
+
             return;
         }
-        if (_refreshingState) return;
+
+        if (_refreshingState)
+            return;
+
         _refreshingState = true;
+
         try
         {
-            var state = await Task.Run(() => _source.ReadState(device.Id));
-            if (_selectedDevice?.Id != device.Id) return;
+            var state = await Task.Run(
+                () => _source.ReadState(device.Id));
+
+            if (_selectedDevice?.Id != device.Id)
+                return;
+
             ApplyLiveState(state);
         }
         catch (Exception exception)
         {
-            LogOnce(exception, "Reading GameInput controller state");
-            DetectionStatus.Text = LocExtension.Get("Controllers.ReadFailed");
+            Visualizer.SvgState =
+                PeripheralSvgState.Empty;
+
+            LogOnce(
+                exception,
+                "Reading GameInput controller state");
+
+            DetectionStatus.Text =
+                LocExtension.Get(
+                    "Controllers.ReadFailed");
         }
-        finally { _refreshingState = false; }
+        finally
+        {
+            _refreshingState = false;
+        }
     }
 
     private void RefreshLiveState()
     {
         var device = _selectedDevice;
+
         if (device is null)
         {
             ClearControls();
-            Visualizer.State = null;
+
+            Visualizer.SvgState =
+                PeripheralSvgState.Empty;
+
             return;
         }
-        if (_refreshingState) return;
+
+        if (_refreshingState)
+            return;
+
         _refreshingState = true;
+
         try
         {
-            var state = _source.ReadState(device.Id);
-            if (_selectedDevice?.Id != device.Id) return;
+            var state = _source.ReadState(
+                device.Id);
+
+            if (_selectedDevice?.Id != device.Id)
+                return;
+
             ApplyLiveState(state);
         }
         catch (Exception exception)
         {
-            LogOnce(exception, "Reading GameInput controller state");
-            DetectionStatus.Text = LocExtension.Get("Controllers.ReadFailed");
+            Visualizer.SvgState =
+                PeripheralSvgState.Empty;
+
+            LogOnce(
+                exception,
+                "Reading GameInput controller state");
         }
-        finally { _refreshingState = false; }
+        finally
+        {
+            _refreshingState = false;
+        }
     }
 
-    private void ApplyLiveState(GameInputLiveState state)
+    private void ApplyLiveState(
+        GameInputLiveState state)
     {
         _lastState = state;
-        Visualizer.State = state;
+
+        Visualizer.SvgState =
+            _physicalMapping is not null
+
+                ? new PeripheralSvgState
+                {
+                    PhysicalValues =
+                        _physicalProjection.Project(
+                            state,
+                            _physicalMapping)
+                }
+
+                : PeripheralSvgState.Empty;
+
         _controlRows.Update(state);
-        AnalogValuesList.ItemsSource = GameInputDescriptorPresenter.Analog(state);
-        if (DetectionStatus.Text == LocExtension.Get("Controllers.ReadFailed")) UpdateDetectionStatus();
+
+        AnalogValuesList.ItemsSource =
+            GameInputDescriptorPresenter.Analog(
+                state);
+
+        if (DetectionStatus.Text ==
+            LocExtension.Get(
+                "Controllers.ReadFailed"))
+        {
+            UpdateDetectionStatus();
+        }
+
         _lastLoggedFailure = null;
     }
 
-    private void RebuildControlLabels(GameInputLiveState state) => _controlRows.RefreshLabels(state);
+    private void RebuildControlLabels(
+        GameInputLiveState state)
+    {
+        _controlRows.RefreshLabels(state);
+    }
 
     private void ClearControls()
     {
         _controlRows.Clear();
-        AnalogValuesList.ItemsSource = Array.Empty<ControllerAnalogRow>();
-    }
 
+        AnalogValuesList.ItemsSource =
+            Array.Empty<ControllerAnalogRow>();
+    }
 }

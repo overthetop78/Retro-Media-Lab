@@ -1,7 +1,8 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Constants;
+using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Contracts;
 using RetroMediaLab.Infrastructure.Hardware.Input.Dictionaries.Peripherals;
 using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
-using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Presenters.Input;
 using RetroMediaLab.App.Functions.Input.Controllers;
@@ -143,7 +144,13 @@ public partial class OptionsControllersSection
         GameInputDeviceDescriptor? device)
     {
         _selectedDevice = device;
+
         _lastState = null;
+
+        _physicalMapping = null;
+
+        Visualizer.SvgState =
+            PeripheralSvgState.Empty;
 
         TestStatusText.Text = string.Empty;
 
@@ -162,7 +169,7 @@ public partial class OptionsControllersSection
                 ModelSelector.SelectedIndex = -1;
 
                 Visualizer.PeripheralId = null;
-                Visualizer.State = null;
+                UpdatePhysicalMapping(null);
             }
             else
             {
@@ -198,6 +205,7 @@ public partial class OptionsControllersSection
                                 StringComparison.Ordinal));
 
                 Visualizer.PeripheralId = peripheralId;
+                UpdatePhysicalMapping(peripheralId);
 
                 LoadAnalogDeadZones(device);
             }
@@ -372,6 +380,30 @@ public partial class OptionsControllersSection
         UpdateRumbleControls();
         CapabilitiesList.ItemsSource = GameInputDescriptorPresenter.Capabilities(device);
         IdentityDetailsText.Text = GameInputDescriptorPresenter.Identity(device);
+    }
+
+    private void UpdatePhysicalMapping(
+        string? peripheralId)
+    {
+        _physicalMapping = null;
+
+        Visualizer.SvgState =
+            PeripheralSvgState.Empty;
+
+        if (string.IsNullOrWhiteSpace(
+                peripheralId))
+        {
+            return;
+        }
+
+        if (PeripheralHardwareCatalog.TryGetPhysicalMapping(
+                peripheralId,
+                PeripheralPhysicalBackendIds.GameInput,
+                null,
+                out var mapping))
+        {
+            _physicalMapping = mapping;
+        }
     }
 
 }

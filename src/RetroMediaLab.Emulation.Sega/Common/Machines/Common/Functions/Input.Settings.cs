@@ -45,7 +45,7 @@ internal static partial class InputSettingsFunctions
                     .. SegaSpecializedInputCommands.Definitions(PeripheralCategory.SegaTerebiOekaki)!
                         .Where(definition => definition.OppositeDirectionId is not null)],
                 new Dictionary<string, string>(input.MouseBindings ?? new Dictionary<string, string>())
-                    { [TerebiStylusAction] = input.TerebiStylusBinding ?? InputSettingsFunctionsConstants.MouseLeft },
+                { [TerebiStylusAction] = input.TerebiStylusBinding ?? InputSettingsFunctionsConstants.MouseLeft },
                 EmulationInputSource.Mouse | EmulationInputSource.Keyboard | EmulationInputSource.Controller, true);
         var configured = input.Controllers ?? [];
         var topology = SegaInputTopology.Applies(configuration) ? SegaInputTopology.Ports(configuration) : null;
@@ -64,6 +64,7 @@ internal static partial class InputSettingsFunctions
                 new EmulationInputBindingSet(SessionControllerDefinitions(configuration, type, identity), current?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
                 DeadZonePercent: current?.DeadZonePercent ?? 0, VisualId: visualId)
             {
+                BindingProfiles = current?.BindingProfiles ?? [],
                 DisplayNumber = index + 1,
                 DisplayName = configuration.Model == ModelConstants.Pico && topology is not null
                     ? SegaInputCommandIds.PicoName
@@ -89,7 +90,8 @@ internal static partial class InputSettingsFunctions
             ControllerCatalog.Normalize(model, Enum.TryParse<PeripheralCategory>(port.SelectedControllerId, true, out var type) ? type : PeripheralCategory.None),
             port.PhysicalDeviceId,
             EmulationSdk.InputProcessing.CopyNonEmptyBindings(port.Bindings.Values),
-            port.VisualId, OutputBindings: port.OutputBindings, DeadZonePercent: port.DeadZonePercent)).ToArray();
+            port.VisualId, OutputBindings: port.OutputBindings, DeadZonePercent: port.DeadZonePercent)
+        { BindingProfiles = port.BindingProfiles }).ToArray();
         var controllers = (current.Controllers ?? []).Where(binding => !changed.Any(item => item.Port == binding.Port))
             .Concat(changed).OrderBy(binding => binding.Port).ToArray();
         var adjustedConfiguration = configuration with
@@ -365,6 +367,7 @@ internal static partial class InputSettingsFunctions
         CompatibleVisualIds: CompatibleVisualIds(type), DefaultVisualId: DefaultVisualId(type),
         VisualCommandIds: VisualCommandIds(type))
     {
+        PeripheralControlBindings = BuildPeripheralControlBindings(type),
         Category = type switch
         {
             PeripheralCategory.None => PeripheralHardwareCategory.None,

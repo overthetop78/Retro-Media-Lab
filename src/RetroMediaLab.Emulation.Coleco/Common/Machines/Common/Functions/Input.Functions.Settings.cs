@@ -9,10 +9,18 @@ internal static class InputSettingsFunctions
 
     internal static IReadOnlyDictionary<string, EmulationKey> KeyboardDefaults { get; } = new Dictionary<string, EmulationKey>
     {
-        ["Smart1"] = EmulationKey.F1, ["Smart2"] = EmulationKey.F2, ["Smart3"] = EmulationKey.F3,
-        ["Smart4"] = EmulationKey.F4, ["Smart5"] = EmulationKey.F5, ["Smart6"] = EmulationKey.F6,
-        ["Undo"] = EmulationKey.F7, ["WildCard"] = EmulationKey.F8, ["Move"] = EmulationKey.PageUp,
-        ["Store"] = EmulationKey.PageDown, ["Clear"] = EmulationKey.End, ["Print"] = EmulationKey.F10
+        ["Smart1"] = EmulationKey.F1,
+        ["Smart2"] = EmulationKey.F2,
+        ["Smart3"] = EmulationKey.F3,
+        ["Smart4"] = EmulationKey.F4,
+        ["Smart5"] = EmulationKey.F5,
+        ["Smart6"] = EmulationKey.F6,
+        ["Undo"] = EmulationKey.F7,
+        ["WildCard"] = EmulationKey.F8,
+        ["Move"] = EmulationKey.PageUp,
+        ["Store"] = EmulationKey.PageDown,
+        ["Clear"] = EmulationKey.End,
+        ["Print"] = EmulationKey.F10
     };
 
     internal static IReadOnlyDictionary<string, string> KeyboardBindings(InputConfiguration input, MachineModel model) =>
@@ -39,7 +47,7 @@ internal static class InputSettingsFunctions
         }).ToArray();
     }
 
-    private static readonly IReadOnlyDictionary<EmulationControllerVisualControl,string> VisualCommands = new Dictionary<EmulationControllerVisualControl,string>
+    private static readonly IReadOnlyDictionary<EmulationControllerVisualControl, string> VisualCommands = new Dictionary<EmulationControllerVisualControl, string>
     {
         [EmulationControllerVisualControl.DirectionUp] = "Up",
         [EmulationControllerVisualControl.DirectionDown] = "Down",
@@ -163,7 +171,8 @@ internal static class InputSettingsFunctions
             var peripheral = binding?.Peripheral ?? PeripheralCategory.Standard;
             return new EmulationControllerPort(index + 1, choices, peripheral.ToString(), binding?.DeviceId,
                 new(mapper?.DescribeInput(configuration, index, peripheral).Select(action => action.Definition).ToArray() ?? [], binding?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
-                binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, binding?.VisualId) { OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
+                binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, binding?.VisualId)
+            { BindingProfiles = binding?.BindingProfiles ?? [], OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
         }).ToArray();
         return new(keyboard, null, ports);
     }
@@ -174,7 +183,7 @@ internal static class InputSettingsFunctions
         {
             if (!Enum.TryParse<PeripheralCategory>(port.SelectedControllerId, out var peripheral)
                 || !Peripherals(configuration).Contains(peripheral)) throw new ArgumentException(nameof(settings));
-            return new ControllerBinding(port.Number - 1, peripheral, port.PhysicalDeviceId, port.Bindings.Values, port.DeadZonePercent, port.VisualId, OutputBindings: port.OutputBindings);
+            return new ControllerBinding(port.Number - 1, peripheral, port.PhysicalDeviceId, port.Bindings.Values, port.DeadZonePercent, port.VisualId, OutputBindings: port.OutputBindings) { BindingProfiles = port.BindingProfiles };
         }).ToArray();
         var result = configuration with { Input = new(settings.Keyboard?.Values ?? configuration.Input.KeyboardBindings, controllers) };
         ConfigurationFunctions.Validate(result);

@@ -84,25 +84,44 @@ public sealed class Windows31ModuleInputTests(StaExecutionScenarios sta)
     });
 
     [Fact]
-    public Task DrawingUsesExistingArtworkAndRestoresOwnershipWhenDetached() => sta.Run(() =>
+    public Task DrawingSynchronizesSvgPresentationAndDetachesWithoutOwningSource() => sta.Run(() =>
     {
         var editor = new InputBindingEditor();
-        var artwork = new System.Windows.Media.DrawingImage();
-        var profile = new RetroMediaLab.App.Contracts.Input.ControllerArtworkProfile("memory", artwork, []);
-        var original = new RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer { ArtworkProfile = profile };
-        using var view = new InputDrawingView(original, editor, _ => throw new InvalidOperationException());
-        var drawing = Assert.IsType<RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer>(view.Content);
-        Assert.Same(profile, drawing.ArtworkProfile);
-        original.Visibility = Visibility.Collapsed;
-        Assert.Equal(Visibility.Collapsed, view.Visibility);
-        original.VisualCommandIds = new Dictionary<EmulationControllerVisualControl, string> { [EmulationControllerVisualControl.PrimaryAction] = "action" };
-        Assert.Same(original.VisualCommandIds, drawing.VisualCommandIds);
-        view.Dispose();
-        Assert.Same(profile, original.ArtworkProfile);
-        original.Visibility = Visibility.Visible;
-        Assert.Equal(Visibility.Collapsed, view.Visibility);
-        Assert.Null(drawing.ArtworkProfile);
-        Assert.Null(view.Content);
+        var original = new RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer
+        {
+            PeripheralId = RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.MegaDrive6,
+            Mode = RetroMediaLab.App.Enums.Input.ControllerVisualization.PeripheralVisualizationMode.Emulated,
+            ControlBindings = [new PeripheralControlBinding("a", "action")]
+        };
+        var view = new InputDrawingView(original, editor, _ => throw new InvalidOperationException());
+        try
+        {
+            var drawing = Assert.IsType<RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer>(view.Content);
+            Assert.Equal(original.PeripheralId, drawing.PeripheralId);
+            Assert.Same(original.ControlBindings, drawing.ControlBindings);
+            Assert.Equal(original.Mode, drawing.Mode);
+            var state = new RetroMediaLab.App.Contracts.Input.ControllerVisualization.PeripheralSvgState
+            {
+                CommandValues = new Dictionary<string, float> { ["action"] = 1f }
+            };
+            original.SvgState = state;
+            Assert.Same(state, drawing.SvgState);
+            original.Visibility = Visibility.Collapsed;
+            Assert.Equal(Visibility.Collapsed, view.Visibility);
+            view.Dispose();
+            Assert.Same(state, original.SvgState);
+            Assert.Null(view.Content);
+            Assert.Null(drawing.PeripheralId);
+            original.SvgState = RetroMediaLab.App.Contracts.Input.ControllerVisualization.PeripheralSvgState.Empty;
+            Assert.NotSame(original.SvgState, state);
+            Assert.Same(RetroMediaLab.App.Contracts.Input.ControllerVisualization.PeripheralSvgState.Empty, drawing.SvgState);
+        }
+        finally
+        {
+            view.Dispose();
+            original.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+            editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+        }
     });
 
     [Fact]

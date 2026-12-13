@@ -527,3 +527,70 @@ Infrastructure compile pour ses deux cibles en Debug et Release avec zéro erreu
 Le script Debug complet a réussi. Le conditionnement Release a nécessité une reprise après disparition de fichiers de publication pendant des restaurations concurrentes ; cette concurrence a été arrêtée. Les sorties d’App et des deux modules manquants ont été republiées et remises en place, sans modification du script. Les exécutables, les 24 manifestes et les 24 DLL de modules ont été vérifiés dans les deux distributions. Les versions des dépendances des sorties réutilisées ne sont cependant pas toutes uniformes : la distribution Debug doit encore être reconditionnée avant d’être considérée comme validée en exécution. Le seul constat de présence des fichiers n’est pas présenté comme une validation des machines.
 
 Les résultats fonctionnels ci-dessus concernent les tests exécutés, sans mesure FPS ni affirmation de gain de performances. Le lot graphique reste ouvert au point 12.43 : moteur, sélection d’éléments, animation et surbrillance SVG ne sont pas encore fournis/raccordés. Aucun ancien fichier graphique encore utilisé n’est supprimé pour masquer cette limite. Aucun commit de clôture complète du chantier graphique n’est revendiqué.
+
+## Étape 13 — Sélection et préparation des interactions SVG (état avant 13.11)
+
+Les dix fichiers désignés sont renommés avec des points, sans changement des noms de types. Les choix de périphériques et leurs commandes restent disponibles sans image. Les définitions de commandes et de sorties propres à chaque identifiant sont sélectionnées indépendamment du rendu. Apply vérifie aussi l'identifiant de configuration, en plus du module et de la machine. Un clic graphique sélectionne la commande sans lancer sa capture.
+
+La prévisualisation évalue les expressions composites par le résolveur SDK à cinq arguments. Le contrôleur neutre est EmulationControllerState.Empty. Selon la décision utilisateur, PhysicalMouse reçoit l'instantané complet, avec Pointers, pour préserver les identifiants des souris individuelles ; les boutons de la souris agrégée ne remplacent pas ceux des souris affectées.
+
+PeripheralSvgInteraction et son constructeur regroupent les identifiants SVG par commande et position, avec déduplication sensible à la casse. Les listes de sélection et de surbrillance utilisent ElementIds lorsqu'elles sont absentes. Aucune zone sans définition n'est inventée. Le moteur de rendu SVG complet reste à fournir ; les anciens fichiers graphiques encore utilisés ne sont pas supprimés. Les clés de traduction existantes sont réutilisées, sans nouveau texte d'affichage.
+
+Validation ciblée : 17/17 contrôles réussis en Debug et Release (expressions composites, souris individuelles, configuration, commandes sans image et interactions SVG). Les cinq parcours locaux donnent 4/5 dans chaque configuration : SG-1000, USB Sony et les deux parcours d'axes groupés passent. ColecoCategoriesSelectNativeDevicesAndPreserveStoredIdentifiers échoue car Keypad1 reste dans les valeurs après sélection du volant. CapturePortBindings conserve les anciennes valeurs et est inchangé ; l'antériorité de cet échec n'est pas affirmée sans exécution de la référence. L'assertion reste intacte ; la décision de correction ou de report est demandée. Les trois échecs d'axes legacy exclus du lot ne sont pas relancés.
+
+Le SDK compile en Debug et Release sans avertissement. La compilation ciblée App Release donne zéro erreur et zéro avertissement. Les projets de tests émettent leurs avertissements existants. Aucune mesure de performances ni validation de machine complète n'est revendiquée pour ce lot.
+
+## Étape 13.11–13.85 — Visualiseur SVG générique et affectations isolées
+
+Base du worktree : `ea3c2b5d7`. Les blocs fournis sont intégrés dans leur ordre, y compris les corrections successives de la composition et du résolveur. Le plan de refonte utilisateur reste inchangé. Le point Coleco laissé en attente dans l'état précédent est corrigé selon la décision utilisateur.
+
+### Affectations par configuration, port et périphérique
+
+`EmulationControllerBindingProfile` conserve un identifiant de contrôleur, un identifiant de modèle éventuel et ses valeurs de commandes. `EmulationControllerPort.BindingProfiles` transporte ces profils. Les configurations Sega et Coleco les conservent dans leurs propres contrats, sans référence à Infrastructure.
+
+Le contrôleur App mémorise le périphérique auquel appartiennent les lignes affichées. `CapturePortBindings()` enregistre uniquement ces lignes dans son profil ; un changement de sélection charge le profil du nouveau périphérique. Les anciennes commandes restent sauvegardées mais ne figurent plus parmi les valeurs actives du nouveau périphérique. Le retour sur le précédent restaure ses affectations. Les profils appartiennent au port dans la configuration, sans cache partagé entre instances.
+
+Le test Coleco original conserve son assertion d'absence de Keypad1 sur le volant et passe désormais. L'ancien test SG-1000 demandait au contraire la copie automatique du pad vers le joystick : cette assertion est remplacée conformément à la nouvelle règle utilisateur, avec vérification du profil archivé et de sa restauration après sérialisation JSON. Un test SDK/App autonome vérifie également deux ports indépendants et le refus d'appliquer les éditeurs d'une autre configuration.
+
+### Rendu et interactions
+
+Le visualiseur principal utilise uniquement les définitions matérielles, les associations de commandes, les identifiants SVG et leurs valeurs. Les anciens partials de dessin spécialisés sont remplacés par `Controller.Visualizer.Svg.cs` et `Controller.Visualizer.Animation.cs`.
+
+Un résultat unique `PeripheralSvgLayout` contient la définition graphique et le chemin du SVG. Le résolveur suit les LayoutId sans modifier l'identité matérielle, détecte les cycles et limite les ressources aux fichiers SVG du répertoire autorisé. Le chargeur reçoit ce résultat ; l'ancien résolveur de ressources séparé est supprimé. L'image et les interactions proviennent ainsi de la même définition.
+
+Les formes simples, les groupes et leurs transformations sont lus depuis le SVG. Le hit-testing utilise leurs géométries, conserve ControlId et PositionId et distingue les positions d'une même croix. En mode émulé, le clic sélectionne la commande sans lancer sa capture. Les quatre thèmes synchronisent PeripheralId, ControlBindings, Mode et SvgState et détachent leurs événements à la fermeture. Leurs vues détenues sont libérées sans détruire le visualiseur source emprunté.
+
+Les animations supportent translation, rotation, échelle et opacité. Chaque composition repart du document original ; ses géométries servent également au hit-testing. Les remplissages et l'ordre du SVG restent à la charge de Svg.Skia. Une image statique est réutilisée jusqu'au redimensionnement ou au changement d'animation ; un état animé identique ne recompose pas le document. Les ressources natives sont libérées lors du remplacement, du déchargement et d'un échec d'initialisation.
+
+Les identifiants XML, diagnostics et paramètres graphiques identifiables ajoutés sont dans les constantes. Aucun nouveau texte utilisateur ni nouveau système de traduction n'est introduit.
+
+### Acquisition et associations
+
+Les projections physiques restent dans Infrastructure. GameInputLiveState est conservé : ses contrôles, commutateurs et états de gamepad sont convertis en sources physiques, puis en PeripheralControlValue. La projection vers un Span fourni n'alloue pas ; la projection GameInput alloue encore son tableau d'instantané et certaines chaînes, conformément au code fourni.
+
+Le catalogue d'associations physiques est volontairement vide : aucun VID/PID, bouton ou axe n'est inventé. Les identifiants de backend SDL/RawGameController sont déclarés mais leur raccordement à ces nouvelles associations n'est pas fourni. Les listes de contrôles détectés restent utilisables sans SVG ni association physique.
+
+Le SDK transporte PeripheralControlBinding et expose GetControlBindings(). Les associations Sega fournies conservent les commandes actuelles pour les manettes Mega Drive, Dreamcast et Saturn désignées. Les sticks analogiques et périphériques spécialisés non fournis ne sont pas complétés arbitrairement. Les contrats et identifiants restent dans le SDK ; le dictionnaire et l'acquisition restent dans Infrastructure.
+
+### Validation ciblée
+
+Application : compilation ciblée Debug et Release, zéro erreur et zéro avertissement. Sega : zéro erreur et zéro avertissement dans les deux configurations. Coleco : compilation réussie dans les deux configurations avec son avertissement CA1416 dans `Emulators/Common/Interop/Factories/MachineFactory.cs`, hors des modifications. Les projets de tests conservent leurs avertissements existants.
+
+Dans chaque configuration, 53 contrôles du groupe SVG/options/thèmes passent, dont un contrôle temporaire de composition et de mesure. Les cinq parcours locaux sont validés : Coleco, USB Sony, les deux sélections d'axes groupés et SG-1000. En Debug, les quatre premiers ont passé ensemble ; le contrôle SG-1000 a ensuite été adapté à la nouvelle exigence d'isolation et a passé séparément. En Release, les cinq passent ensemble.
+
+Le contrôle temporaire utilise un SVG synthétique 100 × 60 : l'élément déplacé est dessiné à sa nouvelle position, son ancienne position est transparente, ses géométries suivent et le retour au repos n'accumule aucune transformation. Le SVG est supprimé dans finally ; le fichier de test temporaire est supprimé après utilisation. Les 52 contrôles permanents du groupe et les cinq parcours locaux restent. Les trois échecs d'axes legacy exclus du lot ne sont pas relancés. Aucun jeu ni matériel physique n'est déclaré validé par ces tests.
+
+Mesure synthétique sur .NET 10/Windows : 20 compositions de chauffe, 200 mises à jour alternées avec composition XML, lecture des géométries et rasterisation 100 × 60 ; 100 000 contrôles d'état inchangé après initialisation de l'égalité des records.
+
+| Opération | Debug | Release | Allocation managée |
+| --- | ---: | ---: | ---: |
+| État changé : composition + géométries + rendu | 592,408 µs/mise à jour | 399,468 µs/mise à jour | 51 938 octets/mise à jour |
+| État inchangé : contrôle du cache d'animation | 84,75 ns/contrôle | 9,84 ns/contrôle | 0 octet après initialisation |
+
+Ce sont des coûts descriptifs d'un SVG synthétique, sans référence avant/après équivalente et sans gain revendiqué. La recomposition complète reste coûteuse ; aucune optimisation par couches n'est ajoutée dans ce lot.
+
+### Limites conservées
+
+Les fichiers SVG des modèles, le remplissage vérifié des associations physiques et le raccordement des autres modules ne sont pas fournis. Le hit-testing des références use, viewBox imbriquées, masques, clipping et styles complexes reste limité. Les animations pilotées par les sorties matérielles ne sont pas raccordées. Les anciens profils/catalogues graphiques et convertisseurs dont la migration est annoncée comme restant à fournir ne sont pas supprimés globalement ; ils ne constituent pas le moteur du nouveau visualiseur.
+
+Le remplacement des thèmes est réalisé à partir de leurs consommateurs existants selon le contrat 13.84. Aucune clôture de l'ensemble du système de périphériques ni validation complète des modèles réels n'est revendiquée.

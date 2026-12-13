@@ -127,8 +127,11 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
             var first = controller.PresentationPorts[0];
             first.Type.SelectedItem = first.Type.Items.OfType<EmulationControllerCategoryChoiceView>()
                 .Single(category => category.Choices.Any(choice => choice.Id == joystick));
-            Assert.Equal("Keyboard:Up", first.Bindings.Rows.Single(row => row.Id == action).Binding);
+            // A newly selected joystick must not inherit the pad's assignment.
+            Assert.Empty(first.Bindings.Rows.Single(row => row.Id == action).Binding);
             var saved = Assert.IsType<RetroMediaLab.Emulation.Sega.Common.Machines.Common.Contracts.MachineConfiguration>(controller.Apply(configuration));
+            Assert.Equal("Keyboard:Up", Assert.Single(saved.Input!.Controllers!.First().BindingProfiles,
+                profile => profile.ControllerId == joypad).Values[action]);
             var json = System.Text.Json.JsonSerializer.Serialize(saved);
             var restored = System.Text.Json.JsonSerializer.Deserialize<RetroMediaLab.Emulation.Sega.Common.Machines.Common.Contracts.MachineConfiguration>(json)!;
             reloaded = controller.CreateContent(EmulationMachineTab.Controllers, restored, []);

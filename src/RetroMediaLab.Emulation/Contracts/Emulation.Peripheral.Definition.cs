@@ -14,19 +14,28 @@ public sealed record EmulationPeripheralDefinition(
     public PeripheralDirection Direction { get; init; }
         = PeripheralDirection.Input;
 
-    public bool IsSupportedByEmulator { get; init; } = true;
+    public bool IsSupportedByEmulator { get; init; }
+        = true;
 
     public IReadOnlyList<EmulationControllerOutputDefinition>
-        OutputDefinitions { get; init; } = [];
+        OutputDefinitions
+    { get; init; } = [];
 
     public IReadOnlyList<EmulationPeripheralAxisDefinition>
-        AxisDefinitions { get; init; } = [];
+        AxisDefinitions
+    { get; init; } = [];
 
     public EmulationPeripheralPointerSettings?
-        DefaultPointerSettings { get; init; }
+        DefaultPointerSettings
+    { get; init; }
 
     public string? VisualId { get; init; }
 
+    public IReadOnlyList<PeripheralControlBinding>
+        ControlBindings
+    { get; init; } = [];
+
     public IReadOnlyList<EmulationPeripheralPort>
-        ChildPorts { get; init; } = [];
+        ChildPorts
+    { get; init; } = [];
 }

@@ -1,5 +1,7 @@
-using RetroMediaLab.Infrastructure.Hardware.Input.Interfaces;
+using RetroMediaLab.Infrastructure.Hardware.Input.Contracts;
 using RetroMediaLab.Infrastructure.Hardware.Input.Services;
+using RetroMediaLab.App.Enums.Input.ControllerVisualization;
+using RetroMediaLab.Infrastructure.Hardware.Input.Interfaces;
 using RetroMediaLab.App.Services.Input.Controllers;
 
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
@@ -17,6 +19,13 @@ namespace RetroMediaLab.App.Views.Controls.Options;
 
 public partial class OptionsControllersSection : UserControl
 {
+    private readonly GameInputPeripheralProjection
+        _physicalProjection = new();
+
+    private PeripheralPhysicalMapping?
+        _physicalMapping;
+
+
     private readonly DispatcherTimer _timer;
     private readonly IGameInputControllerSource _source;
     private readonly Action<Exception, string> _errorLogger;
@@ -51,6 +60,7 @@ public partial class OptionsControllersSection : UserControl
                 ErrorLog.Write(exception, context));
 
         InitializeComponent();
+        Visualizer.Mode = PeripheralVisualizationMode.Physical;
 
         ControlsGrid.ItemsSource = _controlRows.Items;
 
@@ -136,4 +146,5 @@ public partial class OptionsControllersSection : UserControl
     private async void Detect_Click(object sender, RoutedEventArgs e) => await RefreshDevicesAsync(force: true);
 
     private sealed record ModelChoice(string? PeripheralId, string DisplayName);
+    internal GameInputLiveState? PresentationLiveState => _lastState;
 }

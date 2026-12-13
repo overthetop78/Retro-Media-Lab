@@ -158,23 +158,27 @@ public sealed class Windows31OptionsPagesTests(StaExecutionScenarios sta)
         Assert.False(source.PresentationVisibility);
         var drawing = Field<ControllerVisualizer>(view, "Visualizer");
         Assert.NotSame(source.Visualizer, drawing);
-        source.Visualizer.Model = ControllerVisualModel.XboxOne;
-        Assert.Equal(source.Visualizer.Model, drawing.Model);
+        source.Visualizer.PeripheralId = RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.XboxOne;
+        Assert.Equal(source.Visualizer.PeripheralId, drawing.PeripheralId);
         Field<ComboBox>(view, "DeviceSelector").SelectedIndex = 1;
         Assert.Equal(1, source.DeviceSelector.SelectedIndex);
         await source.RefreshLiveStateAsync();
-        Assert.Equal(source.Visualizer.State, drawing.State);
+        Assert.Same(source.Visualizer.SvgState, drawing.SvgState);
         Field<Slider>(view, "StickDeadZoneSlider").Value = 12;
         Field<Slider>(view, "StickDeadZoneSlider").RaiseEvent(FocusLost(view, source));
         Assert.Contains("two", profiles.Saved);
         source.AnalogDeadZonePanel.Visibility = Visibility.Collapsed;
         Assert.Equal(Visibility.Collapsed, Field<TabItem>(view, "AnalogTab").Visibility);
         Assert.Equal(source.ModelSelectorPanel.Visibility, Field<Grid>(view, "ModelSelectorPanel").Visibility);
-        var before = drawing.Model;
+        var before = source.Visualizer.SvgState;
         view.Dispose();
         Assert.Null(source.PresentationVisibility);
-        source.Visualizer.Model = before == ControllerVisualModel.XboxOne ? ControllerVisualModel.GenericGamepad : ControllerVisualModel.XboxOne;
-        Assert.Equal(before, drawing.Model);
+        source.Visualizer.SvgState = new RetroMediaLab.App.Contracts.Input.ControllerVisualization.PeripheralSvgState
+        {
+            CommandValues = new Dictionary<string, float> { ["changed"] = 1f }
+        };
+        Assert.Null(drawing.PeripheralId);
+        Assert.NotSame(source.Visualizer.SvgState, drawing.SvgState);
         Assert.Equal(1, input.Started);
     });
 
