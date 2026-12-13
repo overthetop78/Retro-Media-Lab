@@ -10,9 +10,9 @@ using System.Windows.Controls;
 
 namespace RetroMediaLab.App.Views.Controls.Emulation.Input;
 
-internal sealed class EmulationControllerPortEditor
+internal sealed class EmulationControllerPortEditor : IDisposable
 {
-    private readonly EmulationBindingVisualizationController
+    private readonly EmulationPeripheralPreviewController
         _visualizationController;
 
     internal EmulationControllerPortEditor(
@@ -63,13 +63,9 @@ internal sealed class EmulationControllerPortEditor
         };
 
         _visualizationController =
-            new EmulationBindingVisualizationController(
+            new EmulationPeripheralPreviewController(
                 Bindings,
                 Visualizer);
-
-        Visualizer.Loaded += VisualizerLoaded;
-
-        Visualizer.Unloaded += VisualizerUnloaded;
 
         Bindings.ConfigurePresentation(
             actionLabel,
@@ -79,16 +75,6 @@ internal sealed class EmulationControllerPortEditor
             captureSources,
             prefixKeyboardSource);
     }
-
-    private void VisualizerLoaded(
-        object sender,
-        RoutedEventArgs args)
-        => _visualizationController.Start();
-
-    private void VisualizerUnloaded(
-        object sender,
-        RoutedEventArgs args)
-        => _visualizationController.Stop();
 
     internal int Number { get; }
 
@@ -168,4 +154,8 @@ internal sealed class EmulationControllerPortEditor
 
             Availability = Availability
         };
+    public void Dispose()
+    {
+        _visualizationController.Dispose();
+    }
 }

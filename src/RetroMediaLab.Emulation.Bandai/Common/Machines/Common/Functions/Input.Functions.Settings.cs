@@ -30,7 +30,7 @@ internal static class InputSettingsFunctions
         var port = new EmulationControllerPort(ControllerConstants.FirstPort + BufferConstants.IndexIncrement,
             choices, peripheral.ToString(), current?.DeviceId,
             new EmulationInputBindingSet(definitions, current?.Mappings ?? new Dictionary<string, string>(), EmulationInputSource.Keyboard | EmulationInputSource.Mouse | EmulationInputSource.Controller, true),
-            current?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, visualId) { OutputBindings = current?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
+            current?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, visualId) { BindingProfiles = current?.BindingProfiles ?? [], OutputBindings = current?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
         return new(null, null, Enumerable.Range(ControllerConstants.FirstPort, CommonControllerFunctions.PortCount(configuration)).Select(index => port with { Number = index + BufferConstants.IndexIncrement }).ToArray());
     }
 
@@ -41,7 +41,7 @@ internal static class InputSettingsFunctions
             if (!Enum.TryParse<PeripheralCategory>(port.SelectedControllerId, true, out var peripheral)
                 || peripheral != ConfigurationFunctions.DefaultPeripheral(configuration.Model))
                 throw new ArgumentException(ErrorMessages.UnsupportedControllerDevice, nameof(settings));
-            return new ControllerBinding(port.Number - BufferConstants.IndexIncrement, peripheral, port.PhysicalDeviceId, port.Bindings.Values, port.DeadZonePercent, port.VisualId, OutputBindings: port.OutputBindings);
+            return new ControllerBinding(port.Number - BufferConstants.IndexIncrement, peripheral, port.PhysicalDeviceId, port.Bindings.Values, port.DeadZonePercent, port.VisualId, OutputBindings: port.OutputBindings) { BindingProfiles = port.BindingProfiles };
         }).ToArray();
         var result = configuration with { Input = new InputConfiguration(controllers) };
         ConfigurationFunctions.Validate(result);

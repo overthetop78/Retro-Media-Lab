@@ -131,7 +131,7 @@ public sealed partial class ControllerVisualizer
         {
             ArgumentNullException.ThrowIfNull(value);
 
-            if (ReferenceEquals(_state, value))
+            if (PeripheralSvgStateComparison.AreEqual(_state, value))
                 return;
 
             _state = value;
@@ -175,7 +175,7 @@ public sealed partial class ControllerVisualizer
 
 
     internal bool HasArtwork
-        => _svg?.Picture is not null;
+        => CurrentPicture is not null;
 
     private void OnLoaded(
         object sender,

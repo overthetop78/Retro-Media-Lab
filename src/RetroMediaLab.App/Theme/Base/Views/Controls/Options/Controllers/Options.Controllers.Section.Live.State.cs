@@ -106,6 +106,8 @@ public partial class OptionsControllersSection
 
         Visualizer.SvgState =
             _physicalMapping is not null
+            && Visualizer.IsVisible
+            && Visualizer.HasArtwork
 
                 ? new PeripheralSvgState
                 {

@@ -65,6 +65,7 @@ internal static partial class InputSettingsFunctions
             IsUsb = usb,
             DisplayName = usb ? "USB " + (relativeUsbPort + 1) : adapter?.GetControllerPortDisplayName(configuration, index),
             DisplayNumber = usb ? null : adapter?.GetControllerPortDisplayNumber(configuration, index),
+            BindingProfiles = current?.BindingProfiles ?? [],
             OutputBindings = ValidOutputBindings(configuration, type, current?.VisualId, current?.OutputBindings)
         };
     }

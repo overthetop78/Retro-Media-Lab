@@ -47,7 +47,7 @@ internal static partial class InputSettingsFunctions
                 throw new ArgumentOutOfRangeException(nameof(port.SelectedControllerId), port.SelectedControllerId, null);
             return new ControllerBinding(index, type, port.PhysicalDeviceId,
                 EmulationSdk.InputProcessing.CopyNonEmptyBindings(port.Bindings.Values),
-                port.VisualId, ValidOutputBindings(configuration, type, port.VisualId, port.OutputBindings), DeadZonePercent: port.DeadZonePercent);
+                port.VisualId, ValidOutputBindings(configuration, type, port.VisualId, port.OutputBindings), DeadZonePercent: port.DeadZonePercent) { BindingProfiles = port.BindingProfiles };
         }).ToArray();
         if (configuration.Model == ModelConstants.PlayStation3)
             controllers = controllers.Concat((current.Controllers ?? [])
@@ -68,7 +68,7 @@ internal static partial class InputSettingsFunctions
                             throw new ArgumentOutOfRangeException(nameof(port.SelectedControllerId));
                         return new ControllerBinding(ControllerCatalog.UsbPortIndex(configuration, port.Number - 1), type, port.PhysicalDeviceId,
                             EmulationSdk.InputProcessing.CopyNonEmptyBindings(port.Bindings.Values),
-                            port.VisualId, ValidOutputBindings(configuration, type, port.VisualId, port.OutputBindings), DeadZonePercent: port.DeadZonePercent);
+                            port.VisualId, ValidOutputBindings(configuration, type, port.VisualId, port.OutputBindings), DeadZonePercent: port.DeadZonePercent) { BindingProfiles = port.BindingProfiles };
                     }).ToArray() : current.UsbBindings
             }
         };

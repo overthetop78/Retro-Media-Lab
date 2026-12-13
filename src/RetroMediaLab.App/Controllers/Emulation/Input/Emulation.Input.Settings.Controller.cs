@@ -31,6 +31,7 @@ internal sealed class EmulationInputSettingsController
     private InputBindingEditor? _keyboard;
     private InputBindingEditor? _mouse;
     private ControllerVisualizer? _mouseDrawing;
+    private EmulationPeripheralPreviewController? _mousePreview;
     private IReadOnlyList<EmulationControllerPortEditor> _ports = [];
     private Dictionary<int, EmulationControllerPort> _portDefinitions = new();
     private readonly Dictionary<int, (string ControllerId, string? VisualId)> _activePortPeripherals = new();
@@ -60,6 +61,9 @@ internal sealed class EmulationInputSettingsController
     {
         if (!ReferenceEquals(_loadedConfiguration, configuration))
         {
+            _mousePreview?.Dispose();
+            _mousePreview = null;
+            foreach (var port in _ports) port.Dispose();
             _loadedConfiguration = configuration;
             _moduleId = configuration.ModuleId;
             _machineId = configuration.MachineId;
@@ -144,6 +148,8 @@ internal sealed class EmulationInputSettingsController
     private UIElement CreateMouseView(
         IReadOnlyList<EmulationSettingsControlField> fields)
     {
+        _mousePreview?.Dispose();
+        _mousePreview = null;
         _mouse = CreateEditor(_settings.Mouse);
 
         ControllerVisualizer? visualizer = null;
@@ -175,16 +181,7 @@ internal sealed class EmulationInputSettingsController
                 editor.SelectBinding(commandId);
             };
 
-            var visualization =
-                new EmulationBindingVisualizationController(
-                    editor,
-                    visualizer);
-
-            visualizer.Loaded += (_, _) =>
-                visualization.Start();
-
-            visualizer.Unloaded += (_, _) =>
-                visualization.Stop();
+            _mousePreview = new EmulationPeripheralPreviewController(editor, visualizer);
         }
 
         _mouseDrawing = visualizer;
@@ -198,6 +195,7 @@ internal sealed class EmulationInputSettingsController
 
     private UIElement CreateControllersView(IReadOnlyList<EmulationSettingsControlField> fields)
     {
+        foreach (var port in _ports) port.Dispose();
         _portDefinitions = _settings.ControllerPorts.ToDictionary(port => port.Number);
         _ports = _settings.ControllerPorts.Select(CreatePort).ToArray();
         var section = new EmulationControllerSettingsSection();

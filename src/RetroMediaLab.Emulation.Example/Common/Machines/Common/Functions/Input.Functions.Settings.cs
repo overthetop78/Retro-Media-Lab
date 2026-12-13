@@ -73,7 +73,7 @@ internal static class InputSettingsFunctions
             return new EmulationControllerPort(index + 1, choices, peripheral.ToString(), binding?.DeviceId,
                 new EmulationInputBindingSet(ControllerDefinitions(peripheral), binding?.Mappings ?? new Dictionary<string, string>(), sources, true),
                 binding?.DeadZonePercent ?? ControllerConstants.DefaultDeadZonePercent, binding?.VisualId)
-            { IsUsb = usbPorts.Contains(index), OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
+            { IsUsb = usbPorts.Contains(index), BindingProfiles = binding?.BindingProfiles ?? [], OutputBindings = binding?.OutputBindings ?? new Dictionary<string, EmulationControllerOutputBinding>() };
         }).ToArray();
         return new(keyboard, mouse, ports);
     }
@@ -93,7 +93,7 @@ internal static class InputSettingsFunctions
         {
             if (!Enum.TryParse<PeripheralCategory>(port.SelectedControllerId, out var peripheral) || !Enum.IsDefined(peripheral)) throw new ArgumentException(nameof(settings));
             return new ControllerBinding(port.Number - 1, peripheral, port.PhysicalDeviceId, new Dictionary<string, string>(port.Bindings.Values), port.DeadZonePercent, port.VisualId,
-                new Dictionary<string, EmulationControllerOutputBinding>(port.OutputBindings));
+                new Dictionary<string, EmulationControllerOutputBinding>(port.OutputBindings)) { BindingProfiles = port.BindingProfiles };
         }).ToArray();
         var result = configuration with { Input = configuration.Input with
         {

@@ -54,10 +54,7 @@ internal partial class ModuleInputView : UserControl, IDisposable
                 }
                 else if (source.PresentationMouseDrawing is { } original)
                 {
-                    var drawing = new InputDrawingView(original, editor, control =>
-                    {
-                        editor.SelectBinding(control);
-                    })
+                    var drawing = new PeripheralSvgView(original, editor)
                     { Height = 130 };
                     parts.Add(drawing);
                     DrawingHost.Content = drawing;

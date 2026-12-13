@@ -29,30 +29,18 @@ public sealed partial class ControllerVisualizer
     private void InitializeAnimations()
     {
         ReleaseAnimations();
-
-        bool hasAnimations = false;
+        if (_svg?.Picture is null || _layout is null)
+            return;
 
         foreach (var command in _commands)
         {
-            if (command.Interaction.Animations.Count > 0)
-            {
-                hasAnimations = true;
-                break;
-            }
+            if (command.Interaction.Animations.Count == 0)
+                continue;
+
+            _animationComposer = new PeripheralSvgAnimationComposer(_layout.ResourcePath);
+            UpdateAnimations();
+            return;
         }
-
-        if (!hasAnimations)
-            return;
-
-        if (_layout is null)
-            return;
-
-        _animationComposer =
-            new PeripheralSvgAnimationComposer(
-                _layout.ResourcePath);
-
-        UpdateAnimations();
-
     }
 
     private float ReadCommandValue(

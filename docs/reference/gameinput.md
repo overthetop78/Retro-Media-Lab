@@ -594,3 +594,82 @@ Ce sont des coûts descriptifs d'un SVG synthétique, sans référence avant/apr
 Les fichiers SVG des modèles, le remplissage vérifié des associations physiques et le raccordement des autres modules ne sont pas fournis. Le hit-testing des références use, viewBox imbriquées, masques, clipping et styles complexes reste limité. Les animations pilotées par les sorties matérielles ne sont pas raccordées. Les anciens profils/catalogues graphiques et convertisseurs dont la migration est annoncée comme restant à fournir ne sont pas supprimés globalement ; ils ne constituent pas le moteur du nouveau visualiseur.
 
 Le remplacement des thèmes est réalisé à partir de leurs consommateurs existants selon le contrat 13.84. Aucune clôture de l'ensemble du système de périphériques ni validation complète des modèles réels n'est revendiquée.
+
+## Étape 14 — États identiques et persistance des autres modules
+
+Référence examinée : `447fabfe7`. La revue fournie confirme l'architecture et demande de comparer les valeurs graphiques avant publication, de vérifier les anciens consommateurs et d'étendre la persistance des profils aux autres modules.
+
+`PeripheralSvgStateComparison.AreEqual()` compare les commandes par identifiant, indépendamment de l'ordre du dictionnaire, puis les valeurs physiques dans leur ordre, avec ControlId et PositionId. Le setter du visualiseur ne publie plus PresentationChanged et ne déclenche plus les animations pour un état équivalent. La création des instantanés en amont reste inchangée. Les cinq tests de comparaison fournis sont complétés par un contrôle du nombre réel de publications du visualiseur.
+
+La recherche des consommateurs ne trouve aucun usage de l'ancien convertisseur, de ses mappings ou de ControllerVisualInput depuis les présentateurs, services et contrôleurs App. Les profils PNG ne dépendent pas de ces classes. Le convertisseur, ses mappings, ControllerVisualInput, ControllerVisualState, ControllerVisualControl et leurs constantes sont supprimés sous leurs noms à points. Le test de l'ancienne conversion graphique est remplacé par deux contrôles du mapper GameInput courant : conservation des index et positions diagonales, effacement des anciennes valeurs, axes et bits individuels du gamepad. Les profils et le catalogue PNG restent conservés : leurs données n'ont pas toutes été transférées et aucune conversion automatique de leurs zones en caractéristiques matérielles n'est réalisée.
+
+La persistance BindingProfiles est raccordée aux contrats, aux descriptions SDK et à l'application des réglages dans Acorn, Amstrad, Apple, Atari, Bandai, Commodore, Epoch, Example, Fairchild, Mattel, Microsoft, NEC, Nintendo, Panasonic, Philips, Sharp, Sinclair, SNK, Sony, Thomson et Watara. Le raccordement Sony couvre aussi les ports USB synthétiques. Les contrats modifiés sont renommés Controller.Contracts.cs, sans changement des noms de types ni des noms JSON existants. Sega et Coleco étaient déjà raccordés. Wenquxing ne décrit aucun port de contrôleur et ne nécessite pas de nouveau stockage de profil de port.
+
+Le contrôle de persistance parcourt les 24 modules et toutes leurs machines déclarées, injecte un profil sauvegardé distinct des valeurs actives, applique les réglages, sérialise la configuration dans son type concret, la relit puis vérifie la restitution de chaque profil et son absence des commandes actives. Il ne lance aucun cœur, jeu, BIOS ni périphérique physique. Les 24 cas passent en Debug et Release ; Wenquxing vérifie explicitement l'absence de port. Aucun dossier de données n'est créé par ces contrôles.
+
+Les contrôles SVG et GameInput donnent 12 réussites par configuration : cinq comparaisons, une publication, deux projections GameInput, la synchronisation Windows 3.1 et trois mesures temporaires. En Debug, le groupe comparaison/publication/synchronisation/mesure passe avec dix cas, puis les deux contrôles GameInput passent séparément. En Release, les douze passent ensemble. Le test temporaire de mesure est ensuite supprimé ; neuf contrôles permanents restent pour ce groupe. Les assertions fonctionnelles existantes ne sont pas affaiblies.
+
+Mesures de comparaison d'états équivalents, avec dictionnaires distincts et aucune valeur physique : 10 000 comparaisons de chauffe, puis 100 000 comparaisons. Les clés et instantanés sont construits avant la mesure.
+
+| Nombre de commandes | Debug | Release | Allocation par comparaison |
+| ---: | ---: | ---: | ---: |
+| 0 | 58,46 ns | 9,91 ns | 0 octet |
+| 16 | 2 786,45 ns | 2 222,51 ns | 56 octets |
+| 64 | 9 356,22 ns | 5 564,57 ns | 56 octets |
+
+L'énumération du dictionnaire par son interface alloue 56 octets pour les états non vides. Le code fourni est conservé sans optimisation supplémentaire. Le test du visualiseur démontre que deux états équivalents ne déclenchent qu'une publication et qu'une valeur différente en déclenche une nouvelle ; ces mesures ne constituent pas une comparaison FPS avant/après ni une mesure du gain global de l'interface.
+
+La compilation des 24 modules et de l'application réussit dans les deux configurations. Les avertissements interop CA1416 et ceux des projets de tests restent hors périmètre. Une invocation concurrente de deux builds WPF a provoqué des erreurs de verrouillage des ressources générées ; elle est arrêtée, puis la compilation est reprise séquentiellement, sans modification du code ni désactivation de contrôle pour contourner ces erreurs.
+
+## Points 13.86–13.91 — Nommage des vues et prévisualisation facultative
+
+Le raccordement des thèmes déjà présent dans 447fabfe7 est conservé : Mode, PeripheralId, ControlBindings et SvgState sont transmis au visualiseur du thème, et le monitoring est arrêté lorsque la vue est masquée. Aucun second raccordement ni alias de compatibilité n'est ajouté.
+
+Dans Orbit, Windows31, Windows95 et WindowsXP, le fichier Input.Drawing.View.cs devient Peripheral.Svg.View.cs et le type devient PeripheralSvgView. Le constructeur et son champ utilisent selectCommand ; ZoneClicked transmet un commandId à ce callback. Les consommateurs des quatre thèmes et le test Windows 3.1 utilisent le nouveau type. Le test existant Windows 3.1 et trois contrôles complémentaires des autres thèmes vérifient la synchronisation, le détachement des événements et la conservation de la source empruntée après fermeture. Les quatre cas passent en Debug et Release.
+
+Emulation.Binding.Visualization.Controller.cs devient Emulation.Peripheral.Preview.Controller.cs, avec le type et le constructeur EmulationPeripheralPreviewController. Toutes ses références sont actualisées, y compris l'éditeur de port, les paramètres d'émulation et les quatre vues des thèmes ; aucun ancien type n'est conservé.
+
+Update() retourne avant l'acquisition physique si le visualiseur n'est pas chargé, visible et doté d'un SVG. Dans les options des périphériques physiques, ApplyLiveState() conserve la lecture et l'affichage du tableau, mais ne projette les valeurs graphiques que si une association existe et qu'un SVG est affiché. Sinon, l'état graphique est vide.
+
+Le contrôle autonome PeripheralPreviewWithoutArtworkTests force une association physique synthétique sans SVG, injecte un bouton pressé via la source de test et vérifie que le tableau et PresentationLiveState reçoivent toujours cet état tandis que PhysicalValues reste vide. Les contrôles finaux des options, de cette absence de SVG, des quatre thèmes et des paramètres Windows 3.1 donnent 18 réussites dans chaque configuration. Aucun jeu ni périphérique hôte réel n'est utilisé par ces contrôles.
+
+La compilation ciblée finale de l'application réussit en Debug et Release avec zéro erreur et zéro avertissement. Les modules déjà validés au point 14 ne sont pas reconstruits pour ces renommages App. La recherche des anciens noms InputDrawingView et EmulationBindingVisualizationController dans les sources, XAML et projets ne trouve aucune référence restante. Les chemins sans points cités au point 13.87 ne sont ni recréés ni utilisés pour le nettoyage.
+
+Aucun gain de performances n'est annoncé pour ces gardes et renommages : les validations contrôlent le comportement et les appels évités dans le code, sans mesure avant/après de l'interface complète. Le plan de refonte et les règles Git restent inchangés.
+
+## Points 13.92–13.102 — Finalisation du socle commun
+
+EmulationPeripheralPreviewController devient IDisposable et possède seul le cycle de vie du polling graphique : Loaded, Unloaded, IsVisibleChanged et PresentationChanged. Son timer n'est actif que pour un visualiseur chargé, visible et doté d'une image. L'arrêt efface l'état graphique ; Dispose détache les événements et le tick. La fréquence configurée reste 33 ms.
+
+L'éditeur de port devient IDisposable. Le contrôleur de paramètres libère la prévisualisation précédente de la souris et les prévisualisations des anciens ports lors du remplacement d'une configuration ou de la reconstruction des éditeurs. Les thèmes n'ont plus de méthodes Start/Stop, d'abonnements Loaded/Unloaded/IsVisibleChanged ou de méthode UpdateMonitoring pour gérer le polling eux-mêmes.
+
+Les quatre PeripheralSvgView reçoivent uniquement la source et l'InputBindingEditor. Leur gestionnaire CommandClicked appelle directement SelectBinding(), sans callback supplémentaire et sans capture automatique. Les champs sont _source, _visualizer, _previewController, _editor, _bindings et _disposed. Les huit consommateurs des thèmes et les tests utilisent ce constructeur à deux arguments ; aucun alias ni ancien type n'est ajouté.
+
+HasArtwork utilise CurrentPicture : une composition dynamique effectivement chargée constitue aussi une image disponible. InitializeAnimations() libère la composition précédente, puis ne crée aucun compositeur tant que l'image statique n'est pas chargée, que la disposition manque ou qu'aucune commande ne porte d'animation.
+
+### Validation du périmètre 13.101
+
+App compile en Debug et Release avec zéro erreur et zéro avertissement. Les 52 contrôles permanents demandés et les 12 contrôles pertinents ajoutés depuis ce groupe sont validés dans les deux configurations, soit 64 contrôles permanents. Les cinq parcours locaux SG-1000, Coleco, USB Sony et les deux sélections d'axes groupés passent dans les deux configurations. Les projets de tests conservent leurs avertissements préexistants.
+
+Le premier passage permanent a révélé quatre attentes de tests devenues incompatibles avec Stop() : elles demandaient de conserver un état actif dans un visualiseur non chargé et sans SVG. Les tests de ce cas vérifient désormais l'état graphique vide et la conservation de la source empruntée, conformément au code fourni. La transmission intacte de l'état quand l'image est chargée est vérifiée séparément dans les quatre thèmes, sans modifier la logique de production pour satisfaire l'ancienne attente. Les 60 autres contrôles permanents déjà passés ne sont pas relancés ; les quatre cas concernés passent après cette adaptation de contexte.
+
+Un fichier de validation temporaire dans le projet de tests existant couvre sept cas supplémentaires dans chaque configuration. Il utilise un SVG synthétique et des fenêtres WPF hors écran, sans lancer l'application principale ni un cœur d'émulation. Chaque fenêtre est fermée dans finally, le dispatcher est laissé vider sa file et les ressources graphiques sont libérées. Le fichier SVG est supprimé dans finally ; le fichier source de ces sept contrôles est supprimé après utilisation.
+
+| Critère | Vérification réalisée |
+| --- | --- |
+| Sans SVG | Choix et commandes d'affectation accessibles, tableau physique conservé |
+| SVG statique | Pixels de rendu, géométrie et cible de sélection |
+| SVG animé | Déplacement réel des pixels et des zones de hit-testing, absence de l'ancienne représentation |
+| Vue masquée | Timer arrêté dans Base et les quatre thèmes |
+| Vue réaffichée | Timer réactivé et nouvel état transmis |
+| Sélection SVG | Événement de commande après résolution de cible ; ligne sélectionnée, aucune capture clavier démarrée |
+| Périphérique précédent | Affectations restaurées après changement et sérialisation JSON |
+| Autre configuration | Refus de réutiliser les éditeurs d'une autre identité de configuration |
+| Fermeture | Timer arrêté, image libérée, source empruntée conservée et fenêtres fermées |
+| Disponibilité réelle | Une composition valide est reconnue même sans picture statique ; aucune animation créée sans picture statique chargée |
+
+Pour rendre les contrôles de cycle de vie déterministes sans acquérir les entrées physiques de l'hôte, le test vérifie d'abord l'intervalle de production de 33 ms puis éloigne le tick du timer qu'il possède. Il contrôle ses transitions d'activation et d'arrêt, sans prétendre mesurer un taux réel d'acquisition ou un gain CPU. Les associations et définitions synthétiques restent locales au test et ne remplissent pas le catalogue de production.
+
+Le socle est validé au périmètre fourni. Aucune nouvelle abstraction ni optimisation graphique n'est ajoutée. Le prochain lot concerne le catalogue unique Infrastructure, ses fabricants/références/révisions, commandes, axes, positions et sorties, leurs associations et les véritables modèles SVG avec leurs animations. La suppression exhaustive des anciens catalogues PNG n'est pas déclarée achevée ; leurs données non transférées restent conservées pour ce prochain chantier. Le plan utilisateur reste inchangé.
+
+Le script normalisé `scripts/local-building.cmd --building=debug --modules=0` termine avec succès. L'exécutable `build/Debug/Retro Media Lab/retromedialab.exe` est présent. Cette distribution inclut Example, sans modules d'émulation supplémentaires ; elle ne constitue pas un nouveau benchmark ni une validation des jeux. Aucun commit n'est créé pour cette finalisation.

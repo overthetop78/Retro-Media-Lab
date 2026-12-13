@@ -87,25 +87,35 @@ public sealed class Windows31ModuleInputTests(StaExecutionScenarios sta)
     public Task DrawingSynchronizesSvgPresentationAndDetachesWithoutOwningSource() => sta.Run(() =>
     {
         var editor = new InputBindingEditor();
+        editor.SetRows([new InputBindingDefinition("action", "Common.Save", "")], new Dictionary<string, string>());
         var original = new RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer
         {
             PeripheralId = RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.MegaDrive6,
             Mode = RetroMediaLab.App.Enums.Input.ControllerVisualization.PeripheralVisualizationMode.Emulated,
             ControlBindings = [new PeripheralControlBinding("a", "action")]
         };
-        var view = new InputDrawingView(original, editor, _ => throw new InvalidOperationException());
+        var view = new PeripheralSvgView(original, editor);
         try
         {
             var drawing = Assert.IsType<RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer>(view.Content);
             Assert.Equal(original.PeripheralId, drawing.PeripheralId);
             Assert.Same(original.ControlBindings, drawing.ControlBindings);
             Assert.Equal(original.Mode, drawing.Mode);
+            var clicked = (Action<string>)typeof(RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer)
+                .GetField("CommandClicked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .GetValue(drawing)!;
+            clicked("action");
+            Assert.Same(Assert.Single(editor.Rows), Assert.IsType<ListBox>(editor.FindName("BindingsList")).SelectedItem);
+            Assert.False(editor.CaptureKeyboardKeyDown(Key.F8, ModifierKeys.None));
             var state = new RetroMediaLab.App.Contracts.Input.ControllerVisualization.PeripheralSvgState
             {
                 CommandValues = new Dictionary<string, float> { ["action"] = 1f }
             };
             original.SvgState = state;
-            Assert.Same(state, drawing.SvgState);
+            // No SVG is loaded here: Stop clears only the owned graphical state.
+            Assert.False(drawing.HasArtwork);
+            Assert.Empty(drawing.SvgState.CommandValues);
+            Assert.Same(state, original.SvgState);
             original.Visibility = Visibility.Collapsed;
             Assert.Equal(Visibility.Collapsed, view.Visibility);
             view.Dispose();
