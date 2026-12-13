@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Contracts.Input.Emulation;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Services;
@@ -86,7 +87,7 @@ internal static class BindingsAndFeedbackScenarios
         var snapshots=new[] {new List<EmulationInputSnapshot>(),new List<EmulationInputSnapshot>()};
         var states=new[] {RetroMediaLab.Emulation.Enums.EmulationMachineState.Running,RetroMediaLab.Emulation.Enums.EmulationMachineState.Running};
         var active=true; var selected=0; var reads=0; var focus=0;
-        var physical=new RetroMediaLab.App.Services.Input.GameInput.GameInputPhysicalState(new HashSet<RetroMediaLab.Emulation.Enums.EmulationKey>{RetroMediaLab.Emulation.Enums.EmulationKey.A},new(12,-3,2,true,false,false),[]);
+        var physical=new RetroMediaLab.App.Contracts.Input.Emulation.EmulationHostInputState(new HashSet<RetroMediaLab.Emulation.Enums.EmulationKey>{RetroMediaLab.Emulation.Enums.EmulationKey.A},new(12,-3,2,true,false,false),[]);
         var machines=Enumerable.Range(0,2).Select(index=>
         {
             var input=RetroMediaLab.Tests.Application.TestInfrastructure.ControlledDependencies.Simulate<RetroMediaLab.Emulation.Interfaces.IEmulationInput>((method,args)=>method.Name switch

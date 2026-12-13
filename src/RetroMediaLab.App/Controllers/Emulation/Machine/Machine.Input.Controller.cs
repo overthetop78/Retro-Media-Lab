@@ -1,3 +1,6 @@
+using RetroMediaLab.App.Contracts.Input.Emulation;
+using RetroMediaLab.App.Services.Input.Controllers;
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Constants.Emulation;
 using RetroMediaLab.App.Constants.Input.Windows;
@@ -42,7 +45,7 @@ internal sealed class MachineInputController : IDisposable
     private readonly Func<bool> _isActive;
     private IReadOnlyList<KeyboardShortcutBinding> _keyboardShortcuts;
     private readonly IRelativeMouseCapture _pointerCapture;
-    private readonly Func<GameInputPhysicalState> _readPhysicalInput;
+    private readonly Func<EmulationHostInputState> _readPhysicalInput;
     private readonly Action<FrameworkElement, IntPtr> _focus;
     private readonly bool _automaticPolling;
     private bool _hasMidiShortcuts;
@@ -83,7 +86,7 @@ internal sealed class MachineInputController : IDisposable
     internal MachineInputController(EmulationMachinePresentation view, FrameworkElement inputView, IntPtr inputHandle,
         Func<IEmulatedMachine> machine, IReadOnlyList<GlobalShortcutBinding> globalShortcuts,
         Func<string, Task> executeShortcut, Func<bool> isActive,
-        IRelativeMouseCapture? pointerCapture = null, Func<GameInputPhysicalState>? readPhysicalInput = null,
+        IRelativeMouseCapture? pointerCapture = null, Func<EmulationHostInputState>? readPhysicalInput = null,
         Action<FrameworkElement, IntPtr>? focus = null, bool automaticPolling = true, IGameInputControllerSource? feedbackSource = null,
         Func<IntPtr>? inputHandleProvider = null,
         IReadOnlyList<GlobalShortcutBinding>? osdShortcuts = null, Func<bool>? isFullscreen = null,
@@ -91,9 +94,9 @@ internal sealed class MachineInputController : IDisposable
         Func<long>? inputClock = null)
     {
         _view = view;
-        _feedback = new MachineControllerFeedbackController(feedbackSource ?? GameInputControllerSource.Instance);
+        _feedback = new MachineControllerFeedbackController(feedbackSource ?? WindowsControllerSource.Instance);
         _pointerCapture = pointerCapture ?? new RelativeMouseCapture();
-        _readPhysicalInput = readPhysicalInput ?? GameInputControllerReader.ReadPhysicalInput;
+        _readPhysicalInput = readPhysicalInput ?? WindowsEmulationInputReader.ReadPhysicalInput;
         _focus = focus ?? RelativeMouseCapture.Focus;
         _automaticPolling = automaticPolling;
         _inputView = inputView;
@@ -628,7 +631,7 @@ internal sealed class MachineInputController : IDisposable
                 _keysHeldAtOsdClose.Add(mapped);
     }
 
-    private EmulationPointerState ConsumeOsdSources(GlobalShortcutBinding shortcut, GameInputPhysicalState physical,
+    private EmulationPointerState ConsumeOsdSources(GlobalShortcutBinding shortcut, EmulationHostInputState physical,
         EmulationPointerState pointer)
     {
         ConsumeOsdKeys(shortcut);
@@ -673,7 +676,7 @@ internal sealed class MachineInputController : IDisposable
             if (binding.SourceBinding is null) _activeShortcuts.Remove(binding.Action);
     }
 
-    private HashSet<EmulationKey> OsdShortcutKeys(GameInputPhysicalState physical)
+    private HashSet<EmulationKey> OsdShortcutKeys(EmulationHostInputState physical)
     {
         var keys = new HashSet<EmulationKey>(physical.Keys);
         // Les événements de la fenêtre restent des entrées hôte, même quand l’OSD les consomme.
@@ -685,7 +688,7 @@ internal sealed class MachineInputController : IDisposable
         return keys;
     }
 
-    private EmulationInputSnapshot OsdShortcutSnapshot(GameInputPhysicalState physical)
+    private EmulationInputSnapshot OsdShortcutSnapshot(EmulationHostInputState physical)
     {
         var controllers = _midiShortcuts is null ? physical.Controllers
             : [.. physical.Controllers, .. _midiShortcuts.ReadControllers()];

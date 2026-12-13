@@ -1,3 +1,5 @@
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows;
+using RetroMediaLab.App.Services.Input.Controllers;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.App.Constants.Input.GameInput;
 using RetroMediaLab.Infrastructure.Hardware.Input.Calibration;
@@ -118,7 +120,14 @@ public partial class App : Application
         ThemeManager.ConfigureEditions(_themeEditions);
         ThemeManager.Apply(settings.ThemeDesign, settings.Theme);
         SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
-        GameInputControllerSource.Instance.StartMonitoring();
+        WindowsInputAcquisition.ConfigureDispatcher(action =>
+        {
+            if (Dispatcher.CheckAccess())
+                action();
+            else
+                Dispatcher.Invoke(action);
+        });
+        WindowsControllerSource.Instance.StartMonitoring();
         MainWindow = new MainWindow(null, initialSettings: settings);
         try
         {
@@ -151,7 +160,6 @@ public partial class App : Application
         catch (Exception error) { System.Diagnostics.Trace.TraceError(error.ToString()); }
         try { RetroMediaLab.App.Services.Emulation.EmulationVideoPresentationProfiles.Store.FlushPending(); }
         catch (Exception error) { System.Diagnostics.Trace.TraceError(error.ToString()); }
-        GameInputControllerSource.Instance.StopMonitoring();
         SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
         DispatcherUnhandledException -= OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
@@ -159,11 +167,16 @@ public partial class App : Application
         }
         finally
         {
-            try { _keyboardShortcutGuard?.Dispose(); }
+            try { WindowsControllerSource.Instance.StopMonitoring(); }
             finally
             {
-                _keyboardShortcutGuard = null;
-                base.OnExit(e);
+                WindowsInputAcquisition.ConfigureDispatcher(static action => action());
+                try { _keyboardShortcutGuard?.Dispose(); }
+                finally
+                {
+                    _keyboardShortcutGuard = null;
+                    base.OnExit(e);
+                }
             }
         }
     }

@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Contracts.Input.Emulation;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -43,7 +44,7 @@ public sealed class AcornSessionInputRouteTests(StaExecutionScenarios sta)
         {
             controller = new MachineInputController(view, new Border(), IntPtr.Zero, () => machine, [],
                 _ => Task.CompletedTask, () => true, new PointerCapture(),
-                () => new GameInputPhysicalState(new HashSet<EmulationKey>(), EmulationInputSnapshot.Empty.Pointer, []),
+                () => new EmulationHostInputState(new HashSet<EmulationKey>(), EmulationInputSnapshot.Empty.Pointer, []),
                 (_, _) => { }, automaticPolling: false);
             controller.SetPowered(true);
             controller.HandleKeyDown(Key.F8, ModifierKeys.None);
@@ -141,7 +142,7 @@ public sealed class AcornSessionInputRouteTests(StaExecutionScenarios sta)
             Path.Combine(Path.GetTempPath(), "rml-input-" + Guid.NewGuid().ToString("N")), inputMapper: new AcornEmuMachineFactory());
         var view = new MachineView();
         MachineInputController? controller = null;
-        var physical = new GameInputPhysicalState(new HashSet<EmulationKey>(), EmulationInputSnapshot.Empty.Pointer, []);
+        var physical = new EmulationHostInputState(new HashSet<EmulationKey>(), EmulationInputSnapshot.Empty.Pointer, []);
         try
         {
             machine.StartAsync().AsTask().GetAwaiter().GetResult();

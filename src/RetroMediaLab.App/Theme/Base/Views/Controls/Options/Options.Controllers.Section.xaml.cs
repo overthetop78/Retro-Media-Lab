@@ -1,3 +1,5 @@
+using RetroMediaLab.App.Interfaces.Input.Controllers;
+using RetroMediaLab.App.Services.Input.Controllers;
 using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.ViewModels.Input;
@@ -32,7 +34,7 @@ public partial class OptionsControllersSection : UserControl
     private DateTime _nextDevicePollUtc;
     private string? _lastLoggedFailure;
 
-    public OptionsControllersSection() : this(GameInputControllerSource.Instance) { }
+    public OptionsControllersSection() : this(WindowsControllerSource.Instance) { }
 
     internal OptionsControllersSection(IGameInputControllerSource source, Action<Exception, string>? errorLogger = null, IControllerProfileStore? profiles = null, Func<int, Task>? delay = null)
     {

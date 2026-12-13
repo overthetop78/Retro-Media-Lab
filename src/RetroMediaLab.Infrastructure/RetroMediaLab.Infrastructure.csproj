@@ -17,7 +17,9 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-    <Compile Remove="Hardware\Input\Windows\RawGameController\**\*.cs" />
+    <Compile Remove="Hardware\Input\Windows\RawGameController\Services\**\*.cs" />
+    <Compile Remove="Hardware\Input\Windows\RawGameController\Contracts\Raw.Game.Controller.Device.cs" />
+    <Compile Remove="Hardware\Input\Windows\Services\Windows.Input.Acquisition*.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Hardware\Input\SDL\Assets\gamecontrollerdb.txt" LogicalName="RetroMediaLab.Infrastructure.Hardware.Input.SDL.Assets.gamecontrollerdb.txt" />

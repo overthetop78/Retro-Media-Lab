@@ -183,10 +183,44 @@ internal static class RawGameControllerFallback
 
     private static GameInputStandardCapabilities EmptyCapabilities() => new(GameInputGamepadButtons.None, 0, 0, false, false, false, false, false, false, false, 0, new Dictionary<GameInputKind, IReadOnlyList<byte>>(), new Dictionary<GameInputKind, IReadOnlyList<byte>>());
 
-    private static RawGameControllerState ReadState(RawGameControllerDevice device)
+    private static RawGameControllerState ReadState(
+        RawGameControllerDevice device)
     {
-        var available = TryRead(device, out var buttons, out var switches, out var axes, out var timestamp);
-        return new RawGameControllerState(device.Descriptor.Id, buttons, switches, axes, timestamp, device.DatabaseEntry, available);
+        var available = TryRead(
+            device,
+            out var buttons,
+            out var switches,
+            out var axes,
+            out var timestamp);
+
+        if (!available)
+        {
+            return new RawGameControllerState(
+                device.Descriptor.Id,
+                [],
+                [],
+                [],
+                timestamp,
+                device.DatabaseEntry,
+                false);
+        }
+
+        var positions =
+            new GameInputSwitchPosition[switches.Length];
+
+        for (var index = 0; index < switches.Length; index++)
+        {
+            positions[index] = Convert(switches[index]);
+        }
+
+        return new RawGameControllerState(
+            device.Descriptor.Id,
+            buttons,
+            positions,
+            axes,
+            timestamp,
+            device.DatabaseEntry,
+            true);
     }
     private static GameInputLiveState ReadDetailed(RawGameControllerDevice device)
     {

@@ -1,12 +1,12 @@
 using RetroMediaLab.Infrastructure.Hardware.Input.SDL;
-using Windows.Gaming.Input;
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 
 namespace RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;
 
 internal readonly record struct RawGameControllerState(
     string DeviceId,
     bool[] Buttons,
-    GameControllerSwitchPosition[] Switches,
+    GameInputSwitchPosition[] Switches,
     double[] Axes,
     ulong Timestamp,
     SdlControllerDatabaseEntry? DatabaseEntry,

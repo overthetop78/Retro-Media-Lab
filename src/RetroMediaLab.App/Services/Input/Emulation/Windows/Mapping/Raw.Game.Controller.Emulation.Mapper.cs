@@ -2,9 +2,9 @@ using C = RetroMediaLab.App.Constants.Input.GameInput.RawGameControllerMappingCo
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Infrastructure.Hardware.Input.SDL;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;
-using Windows.Gaming.Input;
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 
-namespace RetroMediaLab.App.Services.Input.GameInput;
+namespace RetroMediaLab.App.Services.Input.Emulation.Windows;
 
 internal static class RawGameControllerEmulationMapper
 {
@@ -36,7 +36,7 @@ internal static class RawGameControllerEmulationMapper
         };
     }
 
-    private static void AddMappedControls(IDictionary<string, float> values, SdlControllerDatabaseEntry? entry, IReadOnlyList<bool> buttons, IReadOnlyList<GameControllerSwitchPosition> switches, IReadOnlyList<double> axes)
+    private static void AddMappedControls(IDictionary<string, float> values, SdlControllerDatabaseEntry? entry, IReadOnlyList<bool> buttons, IReadOnlyList<GameInputSwitchPosition> switches, IReadOnlyList<double> axes)
     {
         if (entry is null) return;
         foreach (var mapping in entry.Mappings)
@@ -59,7 +59,7 @@ internal static class RawGameControllerEmulationMapper
         _ => null
     };
 
-    private static float ReadMappedValue(string source, IReadOnlyList<bool> buttons, IReadOnlyList<GameControllerSwitchPosition> switches, IReadOnlyList<double> axes)
+    private static float ReadMappedValue(string source, IReadOnlyList<bool> buttons, IReadOnlyList<GameInputSwitchPosition> switches, IReadOnlyList<double> axes)
     {
         var value = source.Trim();
         if (value.Length > 1 && value[0] == 'b' &&
@@ -80,7 +80,7 @@ internal static class RawGameControllerEmulationMapper
         return 0f;
     }
 
-    private static bool HatMatches(GameControllerSwitchPosition position, int mask) => (mask & C.UpHatMask) != 0 && HasDirection(position, C.Up) || (mask & C.RightHatMask) != 0 && HasDirection(position, C.Right) || (mask & C.DownHatMask) != 0 && HasDirection(position, C.Down) || (mask & C.LeftHatMask) != 0 && HasDirection(position, C.Left);
+    private static bool HatMatches(GameInputSwitchPosition position, int mask) => (mask & C.UpHatMask) != 0 && HasDirection(position, C.Up) || (mask & C.RightHatMask) != 0 && HasDirection(position, C.Right) || (mask & C.DownHatMask) != 0 && HasDirection(position, C.Down) || (mask & C.LeftHatMask) != 0 && HasDirection(position, C.Left);
 
     private static short MappedAxis(SdlControllerDatabaseEntry? entry, IReadOnlyList<double> axes, string name)
     {
@@ -103,7 +103,7 @@ internal static class RawGameControllerEmulationMapper
         return (short)Math.Clamp(Math.Round((axes[index] * 2d - 1d) * short.MaxValue), short.MinValue, short.MaxValue);
     }
 
-    private static void AddSwitches(IDictionary<string, float> values, IReadOnlyList<GameControllerSwitchPosition> switches)
+    private static void AddSwitches(IDictionary<string, float> values, IReadOnlyList<GameInputSwitchPosition> switches)
     {
         for (var index = 0; index < switches.Count; index++)
         {
@@ -118,17 +118,17 @@ internal static class RawGameControllerEmulationMapper
         }
     }
 
-    private static bool HasDirection(GameControllerSwitchPosition position, string direction) =>
+    private static bool HasDirection(GameInputSwitchPosition position, string direction) =>
         direction switch
         {
-            C.Up => position is GameControllerSwitchPosition.Up or
-                GameControllerSwitchPosition.UpLeft or GameControllerSwitchPosition.UpRight,
-            C.Down => position is GameControllerSwitchPosition.Down or
-                GameControllerSwitchPosition.DownLeft or GameControllerSwitchPosition.DownRight,
-            C.Left => position is GameControllerSwitchPosition.Left or
-                GameControllerSwitchPosition.UpLeft or GameControllerSwitchPosition.DownLeft,
-            C.Right => position is GameControllerSwitchPosition.Right or
-                GameControllerSwitchPosition.UpRight or GameControllerSwitchPosition.DownRight,
+            C.Up => position is GameInputSwitchPosition.Up or
+                GameInputSwitchPosition.UpLeft or GameInputSwitchPosition.UpRight,
+            C.Down => position is GameInputSwitchPosition.Down or
+                GameInputSwitchPosition.DownLeft or GameInputSwitchPosition.DownRight,
+            C.Left => position is GameInputSwitchPosition.Left or
+                GameInputSwitchPosition.UpLeft or GameInputSwitchPosition.DownLeft,
+            C.Right => position is GameInputSwitchPosition.Right or
+                GameInputSwitchPosition.UpRight or GameInputSwitchPosition.DownRight,
             _ => false
         };
 

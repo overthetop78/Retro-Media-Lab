@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using System.IO;
 using System.Text.Json;
@@ -25,7 +26,7 @@ internal static class ControllerBindingNames
         lock (Gate)
             if (Names().Count == 0) return controllers;
 
-        var devices = GameInputControllerReader.GetConnectedControllerDetailsCached();
+        var devices = WindowsEmulationInputReader.GetConnectedControllerDetailsCached();
         Dictionary<string, string[]> aliasesById;
         lock (Gate)
         {

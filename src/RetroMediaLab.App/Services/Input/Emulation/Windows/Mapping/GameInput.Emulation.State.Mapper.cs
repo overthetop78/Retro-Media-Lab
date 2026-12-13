@@ -3,7 +3,7 @@ using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Constants.Input.GameInput;
 using RetroMediaLab.Emulation;
 
-namespace RetroMediaLab.App.Services.Input.GameInput;
+namespace RetroMediaLab.App.Services.Input.Emulation.Windows;
 
 internal static class GameInputEmulationStateMapper
 {

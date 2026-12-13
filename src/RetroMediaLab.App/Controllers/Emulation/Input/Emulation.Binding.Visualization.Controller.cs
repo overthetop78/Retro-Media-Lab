@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.App.Constants.Input.Bindings;
 using RetroMediaLab.App.Contracts.Input;
@@ -47,7 +48,7 @@ internal sealed class EmulationBindingVisualizationController
 
     private void Update(object? sender, EventArgs args)
     {
-        var controllers = GameInputControllerReader.ReadAll();
+        var controllers = WindowsEmulationInputReader.ReadAll();
         var values = _bindings.Rows.ToDictionary(row => row.Id, row => BindingValue(row.Binding, controllers), StringComparer.Ordinal);
         _visualizer.VisualState = new ControllerVisualState
         {

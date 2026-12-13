@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.App.Services.Input.GameInput;
 using System.Runtime.InteropServices;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;

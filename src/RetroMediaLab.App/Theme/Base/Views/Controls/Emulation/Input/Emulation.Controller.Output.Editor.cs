@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Controllers;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using OutputChoice = RetroMediaLab.App.Functions.Emulation.Controllers.ControllerOutputChoices.OutputChoice;
 using RumbleDeviceChoice = RetroMediaLab.App.Functions.Emulation.Controllers.ControllerOutputChoices.RumbleDeviceChoice;
@@ -23,7 +24,7 @@ internal sealed class EmulationControllerOutputEditor : StackPanel
 
     internal EmulationControllerOutputEditor(IGameInputControllerSource? source = null)
     {
-        _source = source ?? GameInputControllerSource.Instance;
+        _source = source ?? WindowsControllerSource.Instance;
         Visibility = Visibility.Collapsed;
         Margin = new Thickness(0, 8, 0, 0);
     }

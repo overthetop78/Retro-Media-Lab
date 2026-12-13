@@ -410,3 +410,38 @@ Un contrôle temporaire Windows a exécuté dans chaque configuration : démarra
 Le cache WinRT était vide lors des premières captures de démarrage, avant stabilisation de l’énumération Windows. Le contrôle distingue donc l’énumération directe de Windows du cache du lecteur et utilise le rafraîchissement explicite existant après disponibilité de l’énumération. Aucun délai arbitraire, boucle de réessai ou nouveau comportement de repli n’a été ajouté à la production. Les callbacks de branchement/débranchement GameInput conservent leur chemin existant ; aucune déconnexion physique forcée ni action sur une manette n’a été demandée.
 
 Aucun gain de performances n’est revendiqué pour cette extraction. Pas de nouvelle campagne FPS ou d’émulateur ; les mesures intrinsèques précédentes restent consignées dans ce document.
+
+## Étapes 8 à 10 : coordination Windows et projection App — 13 décembre 2026
+
+Référence avant : `cf2f75da06a01253992254194039d3ff36281756`. Après : worktree des étapes 8, 9 et 10, avec le remplacement explicite du point 8.2 demandé par l’utilisateur.
+
+### Répartition des responsabilités
+
+`Hardware/Input/Windows/Services/Windows.Input.Acquisition*.cs` coordonne les moteurs existants GameInput et RawGameController : instantanés, énumération, fusion/dédoublonnage des descripteurs, détails, rafraîchissement et vibrations. Aucun nouveau moteur ni dépendance WPF/SDK/App n’est ajouté dans Infrastructure. Le délégué de passage sur le Dispatcher est fourni au démarrage par App ; l’arrêt du moniteur et le détachement du délégué sont garantis dans le `finally` de fermeture.
+
+Les deux nouveaux contrats Windows et `Raw.Game.Controller.State.cs` sont compilés pour `net10.0` et `net10.0-windows10.0.19041.0`. Seuls les services RawGameController, son contrat Device contenant un objet WinRT et les services `Windows.Input.Acquisition*.cs` sont exclus de la cible portable. Le contrôle des éléments `Compile` évalués par MSBuild confirme cette répartition dans les deux cibles.
+
+`RawGameControllerState.Switches` expose désormais `GameInputSwitchPosition[]`. La conversion réutilise la méthode existante dans l’acquisition WinRT. Le mapper App n’importe plus `Windows.Gaming.Input` et conserve ses conditions directionnelles, sa quantification SDL, ses axes et ses gâchettes. Une lecture indisponible renvoie les tableaux vides du code fourni.
+
+App ne pilote plus la sélection des deux acquisitions physiques : `WindowsEmulationInputReader` projette leurs résultats et applique la calibration aux mêmes points ; `WindowsEmulationInputMapper` conserve la déduplication des touches, la saturation des déplacements et l’identification des souris. Le contrat devient `EmulationHostInputState`, la source `WindowsControllerSource`. Les anciens fichiers/types sont supprimés sans alias. L’interface `IControllerProfileStore` et son implémentation sont séparées, sans changement du stockage. Les fichiers consommateurs touchés utilisent le nommage à points. Aucun module d’émulation n’est modifié.
+
+### Validation
+
+Infrastructure (deux cibles) et App : Debug et Release, zéro erreur et zéro avertissement. Les 88 tests ciblés permanents passent dans chaque configuration : 61 entrées/calibration/vibrations, dix de présentation, cinq diagnostics, neuf états physiques, trois acquisition/mappage/architecture. Les avertissements préexistants propres aux projets de tests restent hors périmètre.
+
+Un contrôle temporaire du coordinateur a exécuté dans chaque configuration le démarrage, le rafraîchissement via le délégué, la lecture normale/détaillée et clavier-souris, puis l’arrêt dans un `finally`. Résultats : un descripteur, un contrôleur GameInput, aucun repli WinRT supplémentaire, un état détaillé et six sources de pointeur ; absence de doublons et arrêt effectif du worker/libération de GameInput vérifiés. Les neuf valeurs directionnelles WinRT sont également comparées à la conversion de production. Les sources temporaires de contrôle et de mesure ont été supprimées.
+
+### Coût isolé de la conversion WinRT
+
+La tentative de mesure du chemin complet de lecture avant modification n’a trouvé aucun périphérique dans l’énumération WinRT immédiate, en Debug comme en Release. Elle n’est donc pas une mesure de performances exploitable et n’indique pas une panne du périphérique. Le contrôle final du coordinateur ci-dessus trouve bien le contrôleur via GameInput.
+
+Mesure de substitution limitée au traitement supplémentaire : ancien chemin retournant le tableau directionnel existant, contre allocation d’un tableau `GameInputSwitchPosition` et conversion de ses éléments. Même boucle/banc dans les deux cas, 40 000 appels de chauffe, cinq séries de 200 000 appels, `Stopwatch` et allocations du thread courant. La méthode de conversion de production est appelée par un délégué préparé hors mesure ; son coût d’appel est inclus et peut différer de l’inlining du chemin réel. Ces chiffres ne représentent ni la lecture WinRT complète, ni le coût global des acquisitions, ni les FPS.
+
+| Configuration / directions | Avant min / médiane / max (ns) | Après min / médiane / max (ns) | Surcoût médian | Avant → après octets |
+|---|---:|---:|---:|---:|
+| Debug / 1 | 7,76 / 7,96 / 8,13 | 18,30 / 22,41 / 43,92 | +14,45 ns (+181,53 %) | 0 → 32 |
+| Release / 1 | 9,83 / 9,98 / 10,28 | 22,18 / 31,35 / 67,37 | +21,37 ns (+214,13 %) | 0 → 32 |
+| Debug / 4 | 7,95 / 8,04 / 8,22 | 47,44 / 49,75 / 63,92 | +41,71 ns (+518,78 %) | 0 → 40 |
+| Release / 4 | 9,52 / 9,67 / 9,70 | 75,09 / 94,85 / 103,14 | +85,18 ns (+880,87 %) | 0 → 40 |
+
+Le tableau de conversion ajoute donc une allocation mesurée ; aucune neutralité des allocations n’est revendiquée. La dispersion et le protocole synthétique limitent l’interprétation des temps. Le coût total sur un périphérique WinRT reste à mesurer lorsqu’une référence avant/après de lecture complète est disponible. Aucune optimisation supplémentaire ni nouvelle campagne de jeux n’est effectuée.

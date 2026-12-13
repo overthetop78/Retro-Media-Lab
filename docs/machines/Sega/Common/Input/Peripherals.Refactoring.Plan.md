@@ -49,6 +49,7 @@ Le module décrit les limites réelles, les compatibilités par port et les rela
 Infrastructure / acquisition matérielle hôte
     ├── API spécifiques au système d'exploitation
     ├── détection des périphériques physiques
+    ├── coordination et dédoublonnage des acquisitions GameInput/WinRT
     ├── lecture des commandes et états physiques
     └── communication avec les sorties matérielles
                     ↓
@@ -76,6 +77,14 @@ App / interface utilisateur
 ```
 
 App construit l'interface à partir des descriptions du SDK. Les modules ne choisissent pas les appareils hôtes, ne connaissent pas les modèles de manettes Windows et ne basculent pas automatiquement de source selon le dernier mouvement. Chips ne dépend ni d'App ni de GameInput. La traduction des caractères du clavier hôte reste dans App et le traitement de la matrice/clavier invité dans l'émulation.
+
+### Acquisition Windows — étapes 8 à 10
+
+`WindowsInputAcquisition` centralise les moteurs GameInput et RawGameController existants dans Infrastructure : énumération, instantanés, dédoublonnage, lecture détaillée, rafraîchissement et vibrations. App fournit le mécanisme de passage sur son Dispatcher et le détache à la fermeture ; Infrastructure ne référence pas WPF.
+
+Les contrats `WindowsControllerSnapshot`, `WindowsPhysicalInputState` et `RawGameControllerState` restent disponibles pour les deux cibles d’Infrastructure. Les directions WinRT sont converties dans Infrastructure vers `GameInputSwitchPosition`. Seuls le contrat contenant le périphérique WinRT natif et les services Windows concernés sont exclus de `net10.0`.
+
+Dans App, `WindowsEmulationInputReader` projette les instantanés physiques vers les commandes SDK et applique la calibration existante ; `WindowsEmulationInputMapper` convertit le clavier et agrège les pointeurs en conservant leurs identifiants. `WindowsControllerSource` raccorde les consommateurs existants. `EmulationHostInputState` ne dépend pas de WinRT. L’interface de stockage des profils et son implémentation sont séparées sans changement de persistance. Aucun module d’émulation n’est modifié par ces étapes.
 
 ### 3.1. Contrats à concevoir/réutiliser
 

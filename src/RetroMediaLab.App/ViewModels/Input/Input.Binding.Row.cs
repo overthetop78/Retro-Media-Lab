@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.App.ViewModels;
 using RetroMediaLab.App.Constants.Input.Bindings;
 using RetroMediaLab.App.Contracts.Input;
@@ -64,7 +65,7 @@ public sealed class InputBindingRow(string id, string label, string binding, str
         {
             var deviceId = EmulationSdk.InputProcessing.ParseControllerDeviceId(_binding);
             if (string.IsNullOrWhiteSpace(deviceId)) return string.Empty;
-            return MidiShortcutInput.DeviceName(deviceId) ?? GameInputControllerReader.GetControllerName(deviceId) ?? deviceId;
+            return MidiShortcutInput.DeviceName(deviceId) ?? WindowsEmulationInputReader.GetControllerName(deviceId) ?? deviceId;
         }
     }
     public Visibility ControllerDeviceNameVisibility => string.IsNullOrWhiteSpace(ControllerDeviceName) ? Visibility.Collapsed : Visibility.Visible;

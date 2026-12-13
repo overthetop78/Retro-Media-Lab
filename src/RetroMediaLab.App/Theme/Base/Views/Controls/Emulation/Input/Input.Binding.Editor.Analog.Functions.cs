@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Controllers;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Functions.Input.Bindings;
 using RetroMediaLab.App.Localization.Extensions;
@@ -11,7 +12,7 @@ namespace RetroMediaLab.App.Views.Controls.Emulation.Input;
 
 public partial class InputBindingEditor
 {
-    internal IGameInputControllerSource AnalogControllerSource { get; set; } = GameInputControllerSource.Instance;
+    internal IGameInputControllerSource AnalogControllerSource { get; set; } = WindowsControllerSource.Instance;
     private readonly List<(ComboBox Selector, IReadOnlyDictionary<string, InputBindingRow> Rows)> _analogSelectors = [];
     private bool _updatingAnalog;
 

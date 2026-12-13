@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.App.Services.Input.GameInput;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
@@ -5,7 +6,7 @@ using RetroMediaLab.Infrastructure.Hardware.Input.SDL;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.RawGameController;
 using RetroMediaLab.Tests.Application.TestInfrastructure;
-using Windows.Gaming.Input;
+using RetroMediaLab.Infrastructure.Hardware.Input.Windows;
 
 namespace RetroMediaLab.Tests.Interface;
 
@@ -22,7 +23,7 @@ public sealed class GameInputAcquisitionTests(StaExecutionScenarios sta)
             ["righttrigger"] = "b0", ["dpup"] = "h0.1", ["dpright"] = "h0.2"
         });
         var physical = new RawGameControllerState("raw", [true, false],
-            [GameControllerSwitchPosition.UpRight], [0, .5, 1, .75], 7, database, true);
+            [GameInputSwitchPosition.UpRight], [0, .5, 1, .75], 7, database, true);
         var state = RawGameControllerEmulationMapper.Map(physical);
         Assert.Equal("raw", state.DeviceId);
         Assert.Equal(0u, state.Buttons);
@@ -49,12 +50,12 @@ public sealed class GameInputAcquisitionTests(StaExecutionScenarios sta)
     public Task PhysicalSnapshotPreservesKeyboardMouseAggregationAndDeviceIds() => sta.Run(() =>
     {
         var controller = new EmulationControllerState(1, 2, 3, 4, 5, 6, 7) { DeviceId = "controller" };
-        var snapshot = new GameInputPhysicalInputState(
+        var snapshot = new WindowsPhysicalInputState(
             [new GameInputKeyState { VirtualKey = 65 }, new GameInputKeyState { VirtualKey = 65 }],
             [new GameInputMouseReading("first", (long)int.MaxValue + 4, -5, 2, 120, GameInputMouseButtons.Left),
              new GameInputMouseReading("second", -4, 9, -1, 240, GameInputMouseButtons.Right)],
             [], []);
-        var state = GameInputEmulationInputReader.Read(snapshot, new[] { controller });
+        var state = WindowsEmulationInputMapper.Map(snapshot, new[] { controller });
         Assert.Contains(EmulationKey.A, state.Keys);
         Assert.Single(state.Keys);
         Assert.Equal(int.MaxValue, state.Pointer.DeltaX);

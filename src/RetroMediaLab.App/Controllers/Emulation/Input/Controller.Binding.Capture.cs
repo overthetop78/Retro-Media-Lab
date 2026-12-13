@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Constants.Input.Bindings;
 using RetroMediaLab.App.Constants.Input.Controllers;
@@ -10,8 +11,8 @@ namespace RetroMediaLab.App.Controllers.Emulation.Input;
 
 internal sealed class ControllerBindingCapture
 {
-    private IReadOnlyList<EmulationControllerState> _controllerBaseline = GameInputControllerReader.ReadAll();
-    private IReadOnlyList<GameInputLiveState> _controllerDetailedBaseline = GameInputControllerReader.ReadAllDetailedStates();
+    private IReadOnlyList<EmulationControllerState> _controllerBaseline = WindowsEmulationInputReader.ReadAll();
+    private IReadOnlyList<GameInputLiveState> _controllerDetailedBaseline = WindowsEmulationInputReader.ReadAllDetailedStates();
     private readonly IReadOnlyList<EmulationControllerState> _controllerAxisBaseline;
     private readonly IReadOnlyList<GameInputLiveState> _controllerDetailedAxisBaseline;
 
@@ -24,8 +25,8 @@ internal sealed class ControllerBindingCapture
     internal void Poll(HashSet<string> pressedSources, HashSet<string> capturedSources,
         Func<string, bool> captureSource, Action<string> deviceCaptured)
     {
-        var states = GameInputControllerReader.ReadAll();
-        var detailedStates = GameInputControllerReader.ReadAllDetailedStates();
+        var states = WindowsEmulationInputReader.ReadAll();
+        var detailedStates = WindowsEmulationInputReader.ReadAllDetailedStates();
         foreach (var source in pressedSources.Where(source => source.StartsWith(InputBindingSyntaxConstants.ControllerPrefix, StringComparison.OrdinalIgnoreCase)
             && !MidiShortcutInput.IsMidiSource(source)).ToArray())
         {

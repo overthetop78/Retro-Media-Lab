@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.Emulation.Windows;
 using RetroMediaLab.VideoPresentation.Windows.Presenters.Emulation.Machine;
 using RetroMediaLab.App.Services.Dialogs;
 using RetroMediaLab.Infrastructure.Settings.Emulation;
@@ -1008,6 +1009,6 @@ internal sealed partial class MachineController : UserControl, IAsyncDisposable
             var present = _session.MountedMedia.Any(media => media.Slot == device.Slot) || !device.IsRemovable;
             led.Fill = active ? Brushes.LimeGreen : present ? Brushes.ForestGreen : Brushes.Gray;
         }
-        _commands.SetInputStatus(_input.IsPointerCaptured, GameInputControllerReader.ReadAll().Any(state => state != EmulationControllerState.Empty));
+        _commands.SetInputStatus(_input.IsPointerCaptured, WindowsEmulationInputReader.ReadAll().Any(state => state != EmulationControllerState.Empty));
     }
 }
