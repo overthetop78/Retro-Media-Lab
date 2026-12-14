@@ -1,10 +1,12 @@
-using RetroMediaLab.Chips.Controllers.Sega.Modem;
+using RetroMediaLab.Network.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 using RetroMediaLab.Chips.Controllers.Sega.GAPS;
 using RetroMediaLab.Chips.Network.Realtek.RTL8139;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 
-internal sealed partial class Bba : IBbaPeripheral, IRtl8139Bus
+internal sealed partial class Bba : IRtl8139Bus
 {
     private readonly IBbaHost _host;
     private readonly Gaps _gaps;

@@ -17,6 +17,11 @@ public sealed partial class Mce
 
     public Mce(IMceBus bus, MceRevision revision)
     {
+        if (revision is not (MceRevision.Mce1 or MceRevision.Mce2 or MceRevision.Mce3))
+        {
+            throw new ArgumentOutOfRangeException(nameof(revision));
+        }
+
         Revision = revision;
         _bus = bus;
         WordRam = [_wordRam1M.AsMemory(0, WordRamBankSize), _wordRam1M.AsMemory(WordRamBankSize, WordRamBankSize)];

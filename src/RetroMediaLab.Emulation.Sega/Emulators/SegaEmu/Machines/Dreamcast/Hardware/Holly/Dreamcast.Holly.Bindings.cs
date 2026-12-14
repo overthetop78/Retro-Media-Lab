@@ -3,8 +3,9 @@ using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.Common.Timing;
-using RetroMediaLab.Chips.Controllers.Sega.Modem;
+using RetroMediaLab.Network.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -33,16 +34,16 @@ internal sealed unsafe class DreamcastHollyHost(Action requestReset) : IHollyHos
     public void RequestReset() => requestReset();
     public void Verify(bool condition) => Sh4Machine.Verify(condition);
     public void Fail(string message) => Sh4Machine.Die(message);
-    public void InitializeSystemPorts() => DreamcastModem.Init();
+    public void InitializeSystemPorts() => DreamcastNetwork.Modem.Initialize();
     public void ResetSystemPorts(bool hard)
     {
-        ModemBbaPort.ResetBroadbandAdapter(hard);
-        DreamcastModem.Reset();
+        DreamcastNetwork.ResetBroadbandAdapter(hard);
+        DreamcastNetwork.Modem.Reset();
     }
     public void TerminateSystemPorts()
     {
-        ModemBbaPort.TerminateBroadbandAdapter();
-        DreamcastModem.Term();
+        DreamcastNetwork.TerminateBroadbandAdapter();
+        DreamcastNetwork.Modem.Terminate();
     }
     public void BindSoundInterrupt(Action<bool>? callback) => AicaInterface.MainInterruptChanged = callback;
     public void SynchronizeExternalInterrupts() => AicaInterface.SynchronizeMainInterrupt();
@@ -57,8 +58,8 @@ internal sealed unsafe class DreamcastHollyHost(Action requestReset) : IHollyHos
         _externalInterrupts = callback;
         _inputLatch = inputLatch;
         _vblankOut = vblankOut;
-        ModemBbaPort.PciInterruptChanged = callback is null ? null : OnPciInterrupt;
-        ModemBbaPort.ExpansionInterruptChanged = callback is null ? null : OnExpansionInterrupt;
+        DreamcastNetwork.PciInterruptChanged = callback is null ? null : OnPciInterrupt;
+        DreamcastNetwork.ExpansionInterruptChanged = callback is null ? null : OnExpansionInterrupt;
         PvrMachineLink.BindSignals(callback is null ? null : OnPvrInterrupt,
             callback is null ? null : OnInputLatch, callback is null ? null : OnVblankOut);
     }

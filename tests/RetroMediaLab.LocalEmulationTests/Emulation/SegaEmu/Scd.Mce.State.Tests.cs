@@ -1,3 +1,6 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Boards;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Factories;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware;
 using System.Reflection;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
@@ -145,14 +148,59 @@ public sealed partial class ScdCdcBindingTests
                     Assert.Equal(revision.Mce, settings.CdMceRevision);
                     Assert.Equal(revision.Profile, settings.CdDataControllerProfile);
                     Assert.Equal(1, settings.add_on);
-                    using var machine = Create(settings.CdDataControllerProfile, mceRevision: settings.CdMceRevision!.Value);
-                    Assert.Equal(revision.Mce, machine.Controller.Revision);
+                    var resources = new MachineResources(settings, new byte[320 * 240 * 4],
+                        320, 240, 320 * 4, 48000, _ => null,
+                        (_, _) => throw new InvalidOperationException(), CancellationToken.None);
+                    var board = BoardFactory.Create(model, resources);
+                    try
+                    {
+                        var machine = Assert.IsType<Scd>(typeof(SegaBoard).GetProperty("_cd", flags)!.GetValue(board));
+                        Assert.Equal(revision.Mce, machine.Controller.Revision);
+                        Assert.Equal(revision.Profile, machine.DataController.Profile);
+                        Assert.Same(machine, typeof(SegaBoard).GetField("_cdComponent", flags)!.GetValue(board));
+                    }
+                    finally
+                    {
+                        board.Dispose();
+                    }
                 }
                 finally
                 {
                     core.Dispose();
                 }
             }
+        }
+    }
+    [Fact]
+    public void DisablingMegaCdClearsThePreviousMceSelection()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var core = new ManagedCore();
+        try
+        {
+            var configuration = new MachineConfiguration(ModelConstants.MegaDrive, CoreConstants.Id,
+                new Dictionary<string, string>
+                {
+                    [SettingsConstants.MegaCdEnabled] = bool.TrueString,
+                    [SettingsConstants.MegaCdRevision] = MegaCdHardwareRevisions.Board8378952Mce3Id
+                });
+            typeof(ManagedCore).GetField("_configuration", flags)!.SetValue(core, configuration);
+            var settings = (SystemConfiguration)typeof(ManagedCore).GetMethod("CreateSettings", flags)!.Invoke(core, null)!;
+            Assert.Equal(MceRevision.Mce3, settings.CdMceRevision);
+            configuration = configuration with
+            {
+                Options = new Dictionary<string, string>
+                {
+                    [SettingsConstants.MegaCdEnabled] = bool.FalseString
+                }
+            };
+            typeof(ManagedCore).GetField("_configuration", flags)!.SetValue(core, configuration);
+            typeof(ManagedCore).GetMethod("FillSettings", flags)!.Invoke(core, [settings]);
+            Assert.Null(settings.CdMceRevision);
+        }
+        finally
+        {
+            core.Dispose();
         }
     }
 }

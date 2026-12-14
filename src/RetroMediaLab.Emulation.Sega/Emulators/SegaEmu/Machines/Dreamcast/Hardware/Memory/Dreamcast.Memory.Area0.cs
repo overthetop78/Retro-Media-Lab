@@ -6,8 +6,9 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Controllers.Sega.Modem;
+using RetroMediaLab.Network.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Chips.Memory.Flash;
 
@@ -86,7 +87,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                     if (system == Sh4PlatformSystem.Dreamcast)
                     {
                         if (!DreamcastOptions.EmulateBba.Value)
-                            return T.CreateTruncating(DreamcastModem.ReadMemArea0_006(address, size));
+                            return T.CreateTruncating(DreamcastNetwork.Modem.Read(address, size));
                         return T.Zero;
                     }
                     if (system == Sh4PlatformSystem.Atomiswave)
@@ -110,7 +111,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                 if (system == Sh4PlatformSystem.SystemSp)
                     return T.CreateTruncating(DreamcastArcadeDevices.Require(system).ReadExternalMemory(address, size));
                 if (DreamcastOptions.EmulateBba.Value)
-                    return T.CreateTruncating(ModemBbaPort.ReadBroadbandMemory(address, size));
+                    return T.CreateTruncating(DreamcastNetwork.ReadBroadbandMemory(address, size));
                 return T.Zero;
         }
         Trace.TraceInformation($"Read from area0<{size}> not implemented [Unassigned], addr={address:x}");
@@ -181,7 +182,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                     if (system == Sh4PlatformSystem.Dreamcast)
                     {
                         if (!DreamcastOptions.EmulateBba.Value)
-                            DreamcastModem.WriteMemArea0_006(address, value, size);
+                            DreamcastNetwork.Modem.Write(address, value, size);
                         return;
                     }
                     if (system == Sh4PlatformSystem.Atomiswave)
@@ -215,7 +216,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                 else if (system == Sh4PlatformSystem.SystemSp)
                     DreamcastArcadeDevices.Require(system).WriteExternalMemory(address, value, size);
                 else if (DreamcastOptions.EmulateBba.Value)
-                    ModemBbaPort.WriteBroadbandMemory(address, value, size);
+                    DreamcastNetwork.WriteBroadbandMemory(address, value, size);
                 return;
         }
         Trace.TraceInformation($"Write to area0_32 not implemented [Unassigned], addr={address:x},data={value:x},size={size}");

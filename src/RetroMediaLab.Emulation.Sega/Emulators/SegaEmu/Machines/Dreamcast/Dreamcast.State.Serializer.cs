@@ -75,7 +75,7 @@ internal static partial class DreamcastStateSerializer
         DreamcastNetwork.ResetBroadbandAdapter(true);
         if (DreamcastOptions.EmulateBba.Value)
             DreamcastNetwork.DeserializeBroadbandAdapter(reader, version);
-        DreamcastNetwork.DeserializeModem(reader, version);
+        DreamcastNetwork.DeserializeModem(reader);
         Sh4Machine.DeserializeTimerAndMmu(reader, version);
         GdRom.Media.Deserialize(reader, version >= (int)DreamcastStateVersion.V46);
         deserializer.Skip(16 * sizeof(uint) + 2 * 69, DreamcastStateVersion.V40);
@@ -124,16 +124,16 @@ internal sealed partial class DreamcastStateDeserializer
         : this(OpenState(data), rollback, true)
     {
         Version = (DreamcastStateVersion)Reader.ReadInt32();
-        if (Version < DreamcastStateVersion.V16)
-            throw new DreamcastStateException("Unsupported version");
+        if (Version < DreamcastStateVersion.V65)
+            throw new DreamcastStateException(UnsupportedVersion);
         if (Version > DreamcastStateVersion.Current)
-            throw new DreamcastStateException("Version too recent");
+            throw new DreamcastStateException(VersionTooRecent);
 
         if (Version >= DreamcastStateVersion.V42 && Sh4Machine.Platform.IsConsole)
         {
             uint ramSize = Reader.ReadUInt32();
             if (ramSize != Sh4Machine.Platform.RamSize)
-                throw new DreamcastStateException("Selected RAM Size doesn't match Save State");
+                throw new DreamcastStateException(IncompatibleRamSize);
         }
     }
 

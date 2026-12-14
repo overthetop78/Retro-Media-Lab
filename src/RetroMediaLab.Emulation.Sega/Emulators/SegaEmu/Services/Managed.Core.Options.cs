@@ -57,8 +57,13 @@ internal sealed partial class ManagedCore
         bool hasMegaCd = ModelConstants.HasMegaCd(model) || ModelConstants.IsMegaDriveFamily(model) && _configuration.MegaCdEnabled;
         if (hasMegaCd)
         {
-            settings.CdDataControllerProfile = _configuration.MegaCdRevision.Profile;
-            settings.CdMceRevision = _configuration.MegaCdRevision.Mce;
+            var revision = _configuration.MegaCdRevision;
+            settings.CdDataControllerProfile = revision.Profile;
+            settings.CdMceRevision = revision.Mce;
+        }
+        else
+        {
+            settings.CdMceRevision = null;
         }
         settings.HasExtensionPort = ModelConstants.IsMegaDriveFamily(model)
             && _configuration.HasMegaDriveExtensionPort;

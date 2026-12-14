@@ -1,0 +1,44 @@
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+internal static class DreamcastNetworkDiagnostics
+{
+internal const string StartThreadMessage0 = "HDR-0113";
+internal const string StartThreadMessage1 = "HDR-0091";
+internal const string StartThreadMessage2 = "HDR-0040";
+internal const string StartThreadMessage3 = "T34201M";
+internal const string StopMessage4 = "DCNet disconnected";
+internal const string RunAsyncMessage5 = "AP discovery failed: ";
+internal const string RunAsyncMessage6 = "Connected to DCNet with Ethernet";
+internal const string RunAsyncMessage7 = "Connected to DCNet with modem";
+internal const string RunAsyncMessage8 = "DCNet connection error: ";
+internal const string RunAsyncMessage9 = "Can't connect to DCNet";
+internal const string RunAsyncMessage10 = "DCNet socket error: ";
+internal const string ReceiveEthernetAsyncMessage11 = "Invalid Ethernet frame size: ";
+internal const string SelectAccessPointMessage12 = "AP ";
+internal const string SelectAccessPointMessage13 = " (";
+internal const string SelectAccessPointMessage14 = "): no answer";
+internal const string SelectAccessPointMessage15 = "): ping ";
+internal const string SelectAccessPointMessage16 = " ms (";
+internal const string SelectAccessPointMessage17 = " pings)";
+internal const string PostMessage18 = "Dropped out frame. Increase send buffer size";
+internal const string PostMessage19 = "PPP output buffer overflow";
+internal const string PppMessage20 = "WIRESHARK_DUMP";
+internal const string ConfigureDcNetMessage21 = "Invalid Ethernet MAC address.";
+internal const string ConfigureDcNetMessage22 = "PicoTCP is not available in this build.";
+internal const string ConfigureIpv4Message23 = "Reservations require an internal DHCP server.";
+internal const string ConfigureIpv4Message24 = "NAT port forwarding requires a gateway.";
+internal const string ConfigureIpv4Message25 = "DHCP and the Internet gateway require distinct addresses on the same subnet.";
+internal const string ConfigureIpv4Message26 = "Invalid DHCP range.";
+internal const string ConfigureIpv4Message27 = "Invalid DNS address.";
+internal const string ConfigureBridgeMessage28 = "An Ethernet switch is required for the bridge.";
+internal const string ParseBridgeIpv4Message29 = "A bridge gateway requires a static IPv4 address and an IPv4 gateway.";
+internal const string ParseBridgeIpv4Message30 = "The bridge IPv4 address must be a unicast host on the subnet.";
+internal const string WriteBridgeIpv4Message31 = "The Dreamcast firmware could not store its IPv4 configuration.";
+internal const string ConfigureTcpTunnelMessage32 = "An Ethernet switch is required for the TCP tunnel.";
+internal const string ConfigureTcpTunnelMessage33 = "Expected a TCP peer IP address and a nonzero port.";
+internal const string ConfigureUdpTunnelMessage34 = "An Ethernet switch is required for the UDP tunnel.";
+internal const string ConfigureUdpTunnelMessage35 = "Expected a local IP address and a nonzero UDP port.";
+internal const string ConfigureUdpTunnelMessage36 = "Expected a peer IP address and a nonzero UDP port.";
+internal const string ConfigureTcpListenerMessage37 = "Expected a local IP address and a nonzero TCP port.";
+internal const string ReadCidrMessage38 = "Expected an IPv4 address with a CIDR prefix.";
+internal const string StartMessage39 = "Dreamcast network service is not configured.";
+}

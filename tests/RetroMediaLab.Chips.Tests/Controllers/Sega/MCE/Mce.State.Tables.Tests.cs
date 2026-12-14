@@ -165,4 +165,14 @@ public sealed class MceStateTablesTests
         Assert.Equal(0xbu, bank == 0 ? chip.ReadDot0Byte(1) : chip.ReadDot1Byte(1));
         Assert.Equal(0xa0bu, bank == 0 ? chip.ReadDot0Word(0) : chip.ReadDot1Word(0));
     }
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(255)]
+    public void ConstructionRejectsUnknownMceRevisions(int revision)
+    {
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Mce(new MegaCdChipBus(), (MceRevision)revision));
+        Assert.Equal("revision", exception.ParamName);
+    }
 }

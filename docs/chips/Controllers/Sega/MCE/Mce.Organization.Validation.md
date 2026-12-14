@@ -194,3 +194,22 @@ dotnet test tests/RetroMediaLab.Tests/RetroMediaLab.Tests.csproj -c <configurati
 ```
 
 Les projets de tests réutilisent les dépendances compilées dans la même configuration. Aucun build global de tous les modules n'est lancé. Les campagnes MCE et Scd réussies ne sont pas relancées après le seul raccordement graphique du champ ; ce raccordement utilise ses propres tests.
+## Dernières corrections — audit 5a7fd66e
+
+Le constructeur MCE refuse désormais toute révision autre que MCE1, MCE2 ou MCE3 avec `ArgumentOutOfRangeException(nameof(revision))`. Ce contrôle est limité à la construction. Le moteur, les contextes et les algorithmes restent inchangés.
+
+`FillSettings()` résout la révision une seule fois pour renseigner le CDC et le MCE. Lorsque l'extension Mega-CD n'est plus active, il remet `CdMceRevision` à `null`, y compris si l'objet de paramètres conserve une ancienne sélection.
+
+Le test existant des six configurations compatibles traverse maintenant `BoardFactory.Create()`, le constructeur réel de `SegaBoard` et sa propriété de composition `_cd`. Il vérifie la révision MCE et le profil CDC du composant effectivement conservé dans `_cdComponent`. Il ne construit plus directement Scd pour cette vérification. Les cartes et les cœurs sont libérés dans leurs blocs `finally`. Aucun BIOS n'est chargé, aucun firmware de remplacement n'est exécuté et aucun démarrage de jeu n'est revendiqué : cette validation contrôle l'assemblage matériel.
+
+Les cas supplémentaires couvrent les révisions invalides 0, 4 et 255 et la désactivation d'une extension après sélection MCE3. Les sources et associations matérielles restent celles de la section précédente ; elles ne font pas l'objet d'une nouvelle vérification indépendante dans ce correctif.
+
+Le document brut `Mce.Organization.Audit.md` est supprimé. Ses informations utiles — corrections effectuées, références et mesures — sont déjà consolidées ci-dessus. Il n'est pas remplacé par une autre copie de conversation. Les résultats des sections précédentes demeurent historiques ; les résultats de ce dernier correctif sont indiqués séparément ci-dessous.
+| Validation de ce dernier correctif | Debug | Release |
+| --- | --- | --- |
+| Compilation Chips et Emulation.Sega | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Tests MCE | 19/19 | 19/19 |
+| Tests Scd / CDC / MCE, assemblage réel inclus | 8/8 | 8/8 |
+| Allocation pendant les changements de cartographie | 0 octet | 0 octet |
+
+Les commandes ciblées sont celles consignées précédemment, avec les filtres MCE et ScdCdcBindingTests. Les tests d'interface, le SDK et l'application ne sont pas relancés : leurs fichiers ne changent pas dans ce dernier correctif. Les avertissements préexistants du projet général LocalEmulationTests sont inchangés. Aucun benchmark ni campagne FPS n'est relancé.

@@ -55,7 +55,8 @@ internal enum DreamcastStateVersion : int
     V62,
     V63,
     V64,
-    Current = V64,
+    V65,
+    Current = V65,
     Next = Current + 1,
 }
 

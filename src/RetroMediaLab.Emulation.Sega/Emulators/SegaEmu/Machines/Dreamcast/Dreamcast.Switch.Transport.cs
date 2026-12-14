@@ -1,11 +1,13 @@
 using System.Net.NetworkInformation;
-using RetroMediaLab.Chips.Controllers.Sega.Modem;
+using RetroMediaLab.Network.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
 using RetroMediaLab.Network;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 internal sealed class DreamcastSwitchTransport(EthernetSwitch ethernetSwitch, PhysicalAddress address, Action<bool> setNetworkState)
-    : IModemBbaNetworkService
+    : INetworkSession
 {
     private const int ReceiveBatchSize = 32;
     private const int MinimumFrameLength = 14;
@@ -44,7 +46,7 @@ internal sealed class DreamcastSwitchTransport(EthernetSwitch ethernetSwitch, Ph
         if (_port is not { } port)
             return;
         for (int i = 0; i < ReceiveBatchSize && port.TryReceive(out var frame); i++)
-            ModemBbaPort.ReceiveBroadbandFrame(frame.Span);
+            DreamcastNetwork.ReceiveBroadbandFrame(frame.Span);
     }
 
     public void WriteModem(byte value) { }
