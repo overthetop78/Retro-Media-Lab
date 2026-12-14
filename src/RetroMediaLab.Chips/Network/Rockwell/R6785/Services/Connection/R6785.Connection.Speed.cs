@@ -177,7 +177,8 @@ public sealed partial class R6785
             _txRxRatio = (float)speed / rxSpeed;
         }
 
-        Trace.TraceInformation($"{SetModemSpeedFromConfMessage2}{(Registers.ASYN != 0 ? SetModemSpeedFromConfMessage3 : SetModemSpeedFromConfMessage4)}{SetModemSpeedFromConfMessage5}{rxSpeed}{SetModemSpeedFromConfMessage6}{speed}{SetModemSpeedFromConfMessage7}");
+        if (DiagnosticsEnabled)
+            Trace.TraceInformation($"{SetModemSpeedFromConfMessage2}{(Registers.ASYN != 0 ? SetModemSpeedFromConfMessage3 : SetModemSpeedFromConfMessage4)}{SetModemSpeedFromConfMessage5}{rxSpeed}{SetModemSpeedFromConfMessage6}{speed}{SetModemSpeedFromConfMessage7}");
         return speed != 0;
     }
 }

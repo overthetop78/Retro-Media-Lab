@@ -5,6 +5,7 @@ public sealed partial class R6785
 {
     private void NormalDefaultRegs()
     {
+        _statusDirty = true;
         Debug.Assert(_state == R6785OperatingState.Normal);
         Array.Clear(Registers.Data);
         R6785Registers.PowerOnDspRam.CopyTo(DspRam);
@@ -30,6 +31,7 @@ public sealed partial class R6785
 
     public void SetReset(bool asserted)
     {
+        _statusDirty = true;
         if (asserted)
         {
             Array.Clear(Registers.Data);

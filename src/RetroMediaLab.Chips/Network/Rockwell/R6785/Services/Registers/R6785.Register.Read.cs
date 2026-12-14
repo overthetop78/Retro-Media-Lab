@@ -10,7 +10,7 @@ public sealed partial class R6785
         switch (_state)
         {
             case R6785OperatingState.Normal:
-                RefreshStatus();
+                RefreshNormalStatus();
                 byte data = Registers.Data[register];
                 if (register == 0)
                 {
@@ -32,10 +32,12 @@ public sealed partial class R6785
                         Registers.SECRXB = data;
                     }
 
-                    Debug.WriteLine($"{ReadRegisterMessage26}{data:x}");
+                    if (DiagnosticsEnabled)
+                        Debug.WriteLine($"{ReadRegisterMessage26}{data:x}");
                 }
                 else if (register == 0x17)
-                    Debug.WriteLine($"{ReadRegisterMessage27}{data:x}");
+                    if (DiagnosticsEnabled)
+                        Debug.WriteLine($"{ReadRegisterMessage27}{data:x}");
                 return data;
             case R6785OperatingState.ControllerTest:
             case R6785OperatingState.DspTest:
@@ -54,6 +56,14 @@ public sealed partial class R6785
     {
         if (_state != R6785OperatingState.Normal)
             return;
+        RefreshNormalStatus();
+    }
+
+    private void RefreshNormalStatus()
+    {
+        if (!_statusDirty)
+            return;
+        _statusDirty = false;
         SetStatusBit(R6785Registers.CarrierStatusRegister, R6785Registers.CTSShift, Registers.RTS != 0 && _connectState == R6785ConnectionState.Connected);
         SetStatusBit(R6785Registers.ToneStatusRegister, R6785Registers.TONEAShift, _connectState is R6785ConnectionState.Disconnected or R6785ConnectionState.NegotiationComplete);
         SetStatusBit(R6785Registers.ToneStatusRegister, R6785Registers.TONEBShift, _connectState is R6785ConnectionState.Disconnected or R6785ConnectionState.NegotiationComplete);

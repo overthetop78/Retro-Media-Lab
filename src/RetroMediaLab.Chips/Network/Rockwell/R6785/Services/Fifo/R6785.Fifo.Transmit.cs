@@ -14,6 +14,7 @@ public sealed partial class R6785
             if (_connectState == R6785ConnectionState.Disconnected)
             {
                 Trace.TraceInformation(TransmitMessage25);
+                _statusDirty = true;
                 _connectState = R6785ConnectionState.Dialing;
                 Registers.SECRXB = 0;
             }
@@ -24,6 +25,7 @@ public sealed partial class R6785
         {
             _bus.Write(unchecked((byte)data));
             Registers.TDBE = 0;
+            _statusDirty = true;
             _txFifoSize += 1f;
             if (Registers.FIFOEN != 0)
             {

@@ -25,6 +25,7 @@ public sealed partial class R6785
                         if (_lastDialTime != 0 && _bus.NowTicks - _lastDialTime >= (ulong)_bus.ClockFrequency)
                         {
                             Debug.WriteLine(AdvanceMessage8);
+                            _statusDirty = true;
                             _connectState = R6785ConnectionState.Ringing;
                             ScheduleCallback(DialPollDelayMilliseconds);
                         }
@@ -39,7 +40,8 @@ public sealed partial class R6785
                     case R6785ConnectionState.Ringing:
                     case R6785ConnectionState.NegotiationComplete:
                         _lastDialTime = 0;
-                        Debug.WriteLine($"{AdvanceMessage9}{(_connectState == R6785ConnectionState.Ringing ? AdvanceMessage10 : AdvanceMessage11)}{AdvanceMessage12}");
+                        if (DiagnosticsEnabled)
+                            Debug.WriteLine($"{AdvanceMessage9}{(_connectState == R6785ConnectionState.Ringing ? AdvanceMessage10 : AdvanceMessage11)}{AdvanceMessage12}");
                         Registers.NEWS = 1;
                         if (Registers.DATA == 0 && _connectState == R6785ConnectionState.Ringing)
                         {
@@ -56,6 +58,7 @@ public sealed partial class R6785
                         SetStatusBit(R6785Registers.CarrierStatusRegister, R6785Registers.RIShift, false);
                         SetStatusBit(R6785Registers.ToneStatusRegister, R6785Registers.ATV25Shift, false);
                         callbackCycles = _bus.ClockFrequency / 1000 * 500;
+                        _statusDirty = true;
                         _connectState = R6785ConnectionState.PreConnected;
                         break;
                     case R6785ConnectionState.PreConnected:
@@ -108,6 +111,7 @@ public sealed partial class R6785
                         if (!validConfig)
                         {
                             Registers.ABCODE = 1;
+                            _statusDirty = true;
                             _connectState = R6785ConnectionState.Disconnected;
                         }
                         else
@@ -118,6 +122,7 @@ public sealed partial class R6785
                                 SetStatusBit(R6785Registers.CarrierStatusRegister, R6785Registers.RTSDTShift, true);
                             SetStatusBit(R6785Registers.CarrierStatusRegister, R6785Registers.FEDShift, true);
                             _bus.SetLineState(true);
+                            _statusDirty = true;
                             _connectState = R6785ConnectionState.Connected;
                         }
 
@@ -135,10 +140,13 @@ public sealed partial class R6785
                         break;
                     case R6785ConnectionState.Connected:
                         callbackCycles = _cyclesPerByte;
+                        if (_txFifoSize != 0f)
+                            _statusDirty = true;
                         _txFifoSize = Math.Max(_txFifoSize - _txRxRatio, 0f);
                         Registers.TDBE = (byte)(_txFifoSize == 0f ? 1 : 0);
                         if (_v8bisEnabled && _bus.NegotiationCompleted)
                         {
+                            _statusDirty = true;
                             _connectState = R6785ConnectionState.NegotiationComplete;
                             _v8bisEnabled = false;
                             ConfigureStreams();

@@ -8,6 +8,7 @@ public sealed partial class R6785
     {
         if (reader.ReadInt32() != ContextVersion || reader.ReadByte() != (byte)Revision)
             throw new ChipException(ChipError.InvalidContext, nameof(R6785));
+        _statusDirty = true;
         reader.BaseStream.ReadExactly(Registers.Data);
         reader.BaseStream.ReadExactly(DspRam);
         reader.BaseStream.ReadExactly(_dspHighBytes);

@@ -12,22 +12,28 @@ public sealed partial class R6785
         {
             case R6785Registers.TransmitControlRegister:
                 Registers.RTSDT = (byte)(Registers.RTSDE != 0 && _connectState == R6785ConnectionState.Connected ? 1 : 0);
-                Debug.WriteLine($"{NormalWriteMessage28}{Registers.Data[register]:x}");
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage28}{Registers.Data[register]:x}");
                 break;
             case R6785Registers.FramingControlRegister:
-                Debug.WriteLine($"{NormalWriteMessage29}{Registers.PEN}");
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage29}{Registers.PEN}");
                 if (Registers.PEN != 0)
                     Trace.TraceWarning(NormalWriteMessage30);
                 if (Registers.HDLC != 0)
                     Trace.TraceWarning(NormalWriteMessage31);
                 break;
             case R6785Registers.ProtocolControlRegister:
-                Debug.WriteLine($"{NormalWriteMessage32}{Registers.TPDM}{NormalWriteMessage33}{Registers.ASYN}{NormalWriteMessage34}{Registers.V54T}{NormalWriteMessage35}{Registers.V54A}{NormalWriteMessage35}{Registers.V54P}{NormalWriteMessage36}{Registers.RTS}");
+                if (((old ^ data) & R6785Registers.RTSMask) != 0)
+                    _statusDirty = true;
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage32}{Registers.TPDM}{NormalWriteMessage33}{Registers.ASYN}{NormalWriteMessage34}{Registers.V54T}{NormalWriteMessage35}{Registers.V54A}{NormalWriteMessage35}{Registers.V54P}{NormalWriteMessage36}{Registers.RTS}");
                 if (((old ^ data) & 0x80) != 0)
                     ConfigureStreams();
                 break;
             case R6785Registers.ConnectionControlRegister:
-                Debug.WriteLine($"{NormalWriteMessage37}{Registers.Data[register]:x}");
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage37}{Registers.Data[register]:x}");
                 CheckStartHandshake();
                 if (_connectState == R6785ConnectionState.Connected)
                 {
@@ -49,13 +55,15 @@ public sealed partial class R6785
                 Transmit(data);
                 break;
             case R6785Registers.ParityStatusRegister:
-                Debug.WriteLine($"{NormalWriteMessage40}{Registers.PARSL}");
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage40}{Registers.PARSL}");
                 break;
             case R6785Registers.AbortCodeRegister:
                 WriteDownloadControl(data);
                 break;
             case R6785Registers.PowerControlRegister:
-                Debug.WriteLine($"{NormalWriteMessage41}{Registers.Data[register]:x}");
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage41}{Registers.Data[register]:x}");
                 CheckStartHandshake();
                 break;
             case R6785Registers.MemoryDataLowRegister:
@@ -63,7 +71,8 @@ public sealed partial class R6785
             case R6785Registers.MemoryDataHighRegister:
                 break;
             case R6785Registers.SoftResetControlRegister:
-                Debug.WriteLine($"{NormalWriteMessage42}{Registers.Data[register]:x}");
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage42}{Registers.Data[register]:x}");
                 if (_connectState == R6785ConnectionState.Connected && Registers.SCIBE != 0)
                     Trace.TraceWarning(NormalWriteMessage43);
                 break;
@@ -76,7 +85,8 @@ public sealed partial class R6785
                 break;
             case R6785Registers.HostInterruptControlRegister:
                 if (old != Registers.Data[register])
-                    Debug.WriteLine($"{NormalWriteMessage44}{Registers.Data[register]:x}");
+                    if (DiagnosticsEnabled)
+                        Debug.WriteLine($"{NormalWriteMessage44}{Registers.Data[register]:x}");
                 if (Registers.NCIE == 0)
                     Registers.NCIA = 0;
                 if (Registers.NEWC != 0)
@@ -95,7 +105,8 @@ public sealed partial class R6785
                         Registers.NEWC = 0;
                         if (Registers.NCIE != 0)
                             Registers.NCIA = 1;
-                        Debug.WriteLine($"{NormalWriteMessage46}{Registers.CONF:x}");
+                        if (DiagnosticsEnabled)
+                            Debug.WriteLine($"{NormalWriteMessage46}{Registers.CONF:x}");
                     }
 
                     if (Registers.CONF == 0x81 && !_v8bisEnabled)
@@ -114,8 +125,13 @@ public sealed partial class R6785
                 if (Registers.NEWS == 0)
                     Registers.NSIA = 0;
                 break;
+            case R6785Registers.ModulationControlRegister:
+                if (((old ^ data) & R6785Registers.FIFOENMask) != 0)
+                    _statusDirty = true;
+                goto default;
             default:
-                Debug.WriteLine($"{NormalWriteMessage47}{register:x2}{NormalWriteMessage48}{data:x}");
+                if (DiagnosticsEnabled)
+                    Debug.WriteLine($"{NormalWriteMessage47}{register:x2}{NormalWriteMessage48}{data:x}");
                 break;
         }
 
