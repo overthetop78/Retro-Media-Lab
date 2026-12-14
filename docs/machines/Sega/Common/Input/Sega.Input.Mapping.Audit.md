@@ -370,6 +370,16 @@ Empreintes SHA-256 module : avant `2D7CDB37F6D32D115004C75A9E2E91508425B79952A5B
 
 La topologie réutilisée et l'entrée inchangée n'allouent plus ; le chemin changeant alloue encore environ 4 372 octets/appel. Aucun gain global en jeu revendiqué. Les sources du banc, ses DLL de référence, sorties et résultats temporaires sont supprimés après cette consolidation ; les tests autonomes permanents sont conservés.
 
+## Problèmes d'interface signalés — 14 décembre 2026
+
+Constats utilisateur à traiter ; causes non diagnostiquées et absence de nouvelle validation visuelle :
+
+- Présentation des manettes insatisfaisante, éléments mal placés et éléments jugés inutiles.
+- Liste des touches clavier incomplète.
+- Affichage des touches pressées pendant l'émulation lent et incorrect.
+
+L'utilisateur demande uniquement leur consignation à ce stade. Aucune inspection automatisée de l'interface ni correction graphique n'est effectuée pour ce signalement.
+
 ## Classification et seuils de prévisualisation — points 17.85 à 17.94
 
 Référence du worktree : `1a0018801`, avec les protections SDK des points 17.76–17.84 encore non commitées. Source utilisateur : bloc joint « 17.85 — Corriger le seuil d'activation du visualiseur » et complément 17.91–17.94.

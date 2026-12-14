@@ -1,6 +1,6 @@
+using CommonControllerFunctions = RetroMediaLab.Emulation.Nec.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation.Interfaces;
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Sony.Common.Functions.CoreHostFunctions;
-using CommonControllerFunctions = RetroMediaLab.Emulation.Sony.Common.Functions.ControllerFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Nec.Common.Functions.CoreHostFunctions;
 
 using System.IO;
 using System.Collections.Concurrent;
@@ -12,10 +12,31 @@ using System.Text.Json;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Functions;
 
-namespace RetroMediaLab.Emulation.Sony.Common.Services;
+namespace RetroMediaLab.Emulation.Nec.Common.Services;
 
 internal sealed class ProcessCore : IEmulatorCore
 {
+    /// <summary>Configuration empruntée pour résoudre les règles du transport de cette session.</summary>
+    private MachineConfiguration? _policyConfiguration;
+    /// <summary>Adaptation Common empruntée, résolue une seule fois après réception de la configuration.</summary>
+    private IEmulatorRuntimePolicy? _runtimePolicy;
+    /// <summary>Indique que la présence ou absence de politique a déjà été consultée.</summary>
+    private bool _runtimePolicyResolved;
+    /// <summary>Consulte la politique sans recréer le catalogue à chaque commande ni posséder de cœur supplémentaire.</summary>
+    private IEmulatorRuntimePolicy? RuntimePolicy
+    {
+        get
+        {
+            if (!_runtimePolicyResolved && _policyConfiguration is not null)
+            {
+                _runtimePolicy = new Engine().SelectedAdapter(_policyConfiguration) as IEmulatorRuntimePolicy;
+                _runtimePolicyResolved = true;
+            }
+            return _runtimePolicy;
+        }
+    }
+    private HostCommand _pendingCommand;
+
     /// <inheritdoc/>
     public bool SupportsPointerCapture => true;
     /// <inheritdoc/>
@@ -45,8 +66,20 @@ internal sealed class ProcessCore : IEmulatorCore
         return System.Text.Json.JsonSerializer.Deserialize<DiskStatus>(Response.ReadString(), CommonCoreHostFunctions.JsonOptions) ?? throw new InvalidDataException();
     }
 
+    /// <inheritdoc/>
+    public bool ShutdownRequested { get; private set; }
+
+    /// <summary>Dernier instantané des effets validés reçus du processus du cœur.</summary>
+    public IReadOnlyList<ControllerFeedbackState> ControllerFeedback { get; private set; } = [];
+
     private readonly string _hostExecutablePath;
     private readonly string? _corePath;
+    private readonly string _hostCommand;
+    private readonly string _pipePrefix;
+    private readonly string _videoMapPrefix;
+    private readonly string _displayName;
+    private readonly string _errorPrefix;
+    private string Error(string name, params object[] arguments) => ExceptionText.Get(_errorPrefix + "." + name, arguments);
     private readonly ConcurrentQueue<AudioChunk> _audio = new();
     private NamedPipeServerStream? _pipe;
     private BinaryReader? _responseReader;
@@ -61,15 +94,19 @@ internal sealed class ProcessCore : IEmulatorCore
     private MachineConfiguration? _configuration;
     private string? _sessionDirectory;
     private string? _saveDirectory;
-    private IEmulatorRuntimePolicy? _runtimePolicy;
-    private IEmulatorRuntimePolicy? RuntimePolicy => _configuration is null ? null : _runtimePolicy ??= new Engine().SelectedAdapter(_configuration) as IEmulatorRuntimePolicy;
-    private TimeSpan _requestTimeout = TimeSpan.FromSeconds(CoreHostConstants.ResponseTimeoutSeconds);
 
-    internal ProcessCore(string hostExecutablePath, string? corePath = null)
+    internal ProcessCore(string hostExecutablePath, string? corePath = null,
+        string? hostCommand = null, string? pipePrefix = null, string? videoMapPrefix = null,
+        string? displayName = null, string errorPrefix = "Emulation.Error.Core")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hostExecutablePath);
         _hostExecutablePath = Path.GetFullPath(hostExecutablePath);
         _corePath = corePath;
+        _hostCommand = hostCommand ?? CoreHostConstants.CommandLineArgument;
+        _pipePrefix = pipePrefix ?? CoreHostConstants.PipePrefix;
+        _videoMapPrefix = videoMapPrefix ?? CoreHostConstants.VideoMapPrefix;
+        _displayName = displayName ?? CoreHostConstants.HostName;
+        _errorPrefix = errorPrefix;
     }
 
     public VideoFrame? LatestVideoFrame { get; private set; }
@@ -77,14 +114,12 @@ internal sealed class ProcessCore : IEmulatorCore
     public IReadOnlyList<CoreOption> Options { get; private set; } = [];
     public IReadOnlyList<string> Diagnostics { get; private set; } = [];
     public IReadOnlyDictionary<int, bool> LedStates { get; private set; } = new Dictionary<int, bool>();
-    public bool ShutdownRequested { get; private set; }
-    public IReadOnlyList<ControllerFeedbackState> ControllerFeedback { get; private set; } = [];
     public string CoreName { get; private set; } = string.Empty;
     public string CoreVersion { get; private set; } = string.Empty;
     public IReadOnlySet<string> SupportedContentExtensions { get; private set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public string CoreSha256 { get; private set; } = string.Empty;
-    public double FramesPerSecond { get; private set; } = VideoConstants.DefaultFramesPerSecond;
-    public int SampleRate { get; private set; } = AudioConstants.DefaultSampleRate;
+    public double FramesPerSecond { get; private set; } = 50;
+    public int SampleRate { get; private set; } = 44100;
     public int DiskCount { get; private set; }
     public int CurrentDiskIndex { get; private set; } = -1;
 
@@ -93,24 +128,25 @@ internal sealed class ProcessCore : IEmulatorCore
 
     public void Initialize(MachineConfiguration configuration, string sessionDirectory, string? saveDirectory = null)
     {
+        _policyConfiguration = configuration;
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_initialized) throw new InvalidOperationException(Error(CoreErrorResourceKeys.ProcessAlreadyInitialized));
+        if (_initialized) throw new InvalidOperationException(Error("ProcessAlreadyInitialized"));
         if (!File.Exists(_hostExecutablePath))
-            throw new FileNotFoundException(Error(CoreErrorResourceKeys.HostExecutableNotFound), _hostExecutablePath);
+            throw new FileNotFoundException(Error("HostExecutableNotFound"), _hostExecutablePath);
 
         _configuration = configuration;
         _sessionDirectory = Path.GetFullPath(sessionDirectory);
         _saveDirectory = saveDirectory is null ? null : Path.GetFullPath(saveDirectory);
-        var pipeName = $"{CoreHostConstants.PipePrefix}{Guid.NewGuid():N}";
-        var videoMapName = $"{CoreHostConstants.VideoMapPrefix}{Guid.NewGuid():N}";
-        _videoMemory = MemoryMappedFile.CreateNew(videoMapName, CommonCoreHostFunctions.Protocol.VideoMapCapacity, MemoryMappedFileAccess.ReadWrite);
+        var pipeName = $"{_pipePrefix}{Guid.NewGuid():N}";
+        var videoMapName = $"{_videoMapPrefix}{Guid.NewGuid():N}";
+        _videoMemory = RetroMediaLab.Emulation.EmulationSdk.CreateSharedVideoMemory(videoMapName, CommonCoreHostFunctions.Protocol.VideoMapCapacity);
         try
         {
             _videoMap = _videoMemory.CreateViewAccessor(0, CommonCoreHostFunctions.Protocol.VideoMapCapacity, MemoryMappedFileAccess.ReadWrite);
             _pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, CoreHostConstants.PipeBufferSize, CoreHostConstants.PipeBufferSize);
             var startInfo = CommonCoreHostFunctions.Protocol.CreateHostStartInfo(_hostExecutablePath,
-                Path.GetDirectoryName(_hostExecutablePath)!, CoreHostConstants.CommandLineArgument, pipeName, videoMapName);
-            _process = CommonCoreHostFunctions.Protocol.StartHostProcess(startInfo, () => new InvalidOperationException(Error(CoreErrorResourceKeys.ProcessStartFailed)));
+                Path.GetDirectoryName(_hostExecutablePath)!, _hostCommand, pipeName, videoMapName);
+            _process = CommonCoreHostFunctions.Protocol.StartHostProcess(startInfo, () => new InvalidOperationException(Error("ProcessStartFailed")));
             _hostProcessId = _process.Id;
             _hostProcessFaulted = false;
             CommonCoreHostFunctions.Protocol.WaitForConnection(_pipe, TimeSpan.FromMilliseconds(CoreHostConstants.ConnectionTimeoutMilliseconds));
@@ -129,16 +165,16 @@ internal sealed class ProcessCore : IEmulatorCore
             SupportsSaveStates = Response.ReadBoolean();
             ReadRuntimeStatus(Response);
             Options = JsonSerializer.Deserialize<IReadOnlyList<CoreOption>>(Response.ReadString(), CommonCoreHostFunctions.JsonOptions) ?? [];
-            Options = RuntimePolicy?.NormalizeRuntimeOptions(configuration, Options) ?? Options;
             Diagnostics = JsonSerializer.Deserialize<IReadOnlyList<string>>(Response.ReadString(), CommonCoreHostFunctions.JsonOptions) ?? [];
             CoreName = Response.ReadString();
             CoreVersion = Response.ReadString();
             SupportedContentExtensions = Response.ReadString().Split('|', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
             DiskCount = Response.ReadInt32();
             CurrentDiskIndex = Response.ReadInt32();
-            LedStates = CommonCoreHostFunctions.ReadLedStates(Response);
+            LedStates = CommonCoreHostFunctions.Protocol.ReadLedStates(Response, _displayName);
             ShutdownRequested = Response.ReadBoolean();
             ControllerFeedback = CommonCoreHostFunctions.Protocol.ReadControllerFeedback(Response);
+            Options = RuntimePolicy?.NormalizeRuntimeOptions(configuration, Options) ?? Options;
             _initialized = true;
         }
         finally
@@ -153,8 +189,9 @@ internal sealed class ProcessCore : IEmulatorCore
         CommonCoreHostFunctions.WriteInput(_writer!, _input.Consume());
         CommonCoreHostFunctions.Protocol.WriteAudioBufferStatus(_writer!, OutputAudioStatus);
         CompleteRequest();
-        LatestVideoFrame = CommonCoreHostFunctions.ReadSharedFrame(Response, _videoMap ?? throw new InvalidOperationException(Error(CoreErrorResourceKeys.VideoBufferUnavailable))) ?? LatestVideoFrame;
-        foreach (var chunk in CommonCoreHostFunctions.ReadAudio(Response))
+        LatestVideoFrame = CommonCoreHostFunctions.Protocol.ReadSharedFrame(Response,
+            _videoMap ?? throw new InvalidOperationException(Error("VideoBufferUnavailable")), _displayName) ?? LatestVideoFrame;
+        foreach (var chunk in CommonCoreHostFunctions.Protocol.ReadAudio(Response, _displayName))
         {
             LatestAudioChunk = chunk;
             _audio.Enqueue(chunk);
@@ -167,15 +204,15 @@ internal sealed class ProcessCore : IEmulatorCore
         CurrentDiskIndex = Response.ReadInt32();
         if (Response.ReadBoolean())
             Diagnostics = JsonSerializer.Deserialize<IReadOnlyList<string>>(Response.ReadString(), CommonCoreHostFunctions.JsonOptions) ?? [];
-        LedStates = CommonCoreHostFunctions.ReadLedStates(Response);
+        LedStates = CommonCoreHostFunctions.Protocol.ReadLedStates(Response, _displayName);
         ShutdownRequested = Response.ReadBoolean();
         ControllerFeedback = CommonCoreHostFunctions.Protocol.ReadControllerFeedback(Response);
     }
 
     public void HardReset()
     {
-        var configuration = _configuration ?? throw new InvalidOperationException(Error(CoreErrorResourceKeys.ProcessNotInitialized));
-        var sessionDirectory = _sessionDirectory ?? throw new InvalidOperationException(Error(CoreErrorResourceKeys.ProcessNotInitialized));
+        var configuration = _configuration ?? throw new InvalidOperationException(Error("ProcessNotInitialized"));
+        var sessionDirectory = _sessionDirectory ?? throw new InvalidOperationException(Error("ProcessNotInitialized"));
         var saveDirectory = _saveDirectory;
         ReleaseHost();
         Initialize(configuration, sessionDirectory, saveDirectory);
@@ -188,6 +225,14 @@ internal sealed class ProcessCore : IEmulatorCore
         StringRequest(HostCommand.InsertMedia, JsonSerializer.Serialize(media with { Path = Path.GetFullPath(media.Path) }, CommonCoreHostFunctions.JsonOptions));
         if ((media.SlotIndex ?? media.MountOrder) < DiskCount) CurrentDiskIndex = media.SlotIndex ?? media.MountOrder;
     }
+    public void SetControllerPortDevice(int port, PeripheralCategory peripheral)
+    {
+        Begin(HostCommand.SetControllerPortDevice);
+        _writer!.Write(port);
+        _writer.Write((int)peripheral);
+        CompleteRequest();
+    }
+
     public void EjectMedia(EmulationMediaSlot slot)
     {
         Begin(HostCommand.EjectMedia);
@@ -208,7 +253,7 @@ internal sealed class ProcessCore : IEmulatorCore
     {
         Begin(HostCommand.SaveState);
         CompleteRequest();
-        return CommonCoreHostFunctions.ReadBytes(Response);
+        return CommonCoreHostFunctions.Protocol.ReadBytes(Response, _displayName);
     }
 
     public void LoadState(ReadOnlySpan<byte> state)
@@ -226,21 +271,11 @@ internal sealed class ProcessCore : IEmulatorCore
         CompleteRequest();
     }
 
-    public void SetControllerPortDevice(int port, PeripheralCategory type)
-    {
-        var configuration = _configuration ?? throw new InvalidOperationException(Error(CoreErrorResourceKeys.ProcessNotInitialized));
-        CommonControllerFunctions.Validate(configuration, port, type);
-        Begin(HostCommand.SetControllerPortDevice);
-        _writer!.Write(port);
-        _writer.Write((int)type);
-        CompleteRequest();
-        _configuration = CommonControllerFunctions.WithControllerType(configuration, port, type);
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        ControllerFeedback = [];
         ReleaseHost();
     }
 
@@ -252,7 +287,7 @@ internal sealed class ProcessCore : IEmulatorCore
             {
                 try
                 {
-                    _requestTimeout = RequestTimeoutFor(HostCommand.Dispose, TimeSpan.FromSeconds(CoreHostConstants.ResponseTimeoutSeconds));
+                    _pendingCommand = HostCommand.Dispose;
                     CommonCoreHostFunctions.WriteRequestHeader(_writer!, HostCommand.Dispose);
                     CompleteRequest();
                 }
@@ -268,30 +303,29 @@ internal sealed class ProcessCore : IEmulatorCore
             CommonCoreHostFunctions.Protocol.DisposeTransportIgnoringErrors(_videoMemory); _videoMemory = null;
             var process = _process;
             _process = null;
-            try
+            if (process is not null)
             {
-                if (process is not null)
+                try
+                {
                     CommonCoreHostFunctions.Protocol.WaitForHostExit(process, graceful: true, CoreHostConstants.GracefulExitTimeoutMilliseconds);
+                }
+                catch (Exception) { }
+                finally { CommonCoreHostFunctions.Protocol.DisposeTransportIgnoringErrors(process); }
             }
-            finally
-            {
-                CommonCoreHostFunctions.Protocol.DisposeTransportIgnoringErrors(process);
-                while (_audio.TryDequeue(out _)) { }
-                LatestVideoFrame = null;
-                LatestAudioChunk = null;
-                Options = [];
-                Diagnostics = [];
-                ShutdownRequested = false;
-                ControllerFeedback = [];
-                LedStates = new Dictionary<int, bool>();
-                DiskCount = 0;
-                CurrentDiskIndex = -1;
-                _input.Reset();
-                _initialized = false;
-                _connectionFailed = false;
-            }
+            while (_audio.TryDequeue(out _)) { }
+            LatestVideoFrame = null;
+            LatestAudioChunk = null;
+            Options = [];
+            Diagnostics = [];
+            LedStates = new Dictionary<int, bool>();
+            DiskCount = 0;
+            CurrentDiskIndex = -1;
+            _input.Reset();
+            _initialized = false;
+            _connectionFailed = false;
         }
     }
+
     private void StringRequest(HostCommand command, string value)
     {
         Begin(command);
@@ -308,13 +342,12 @@ internal sealed class ProcessCore : IEmulatorCore
     private void Begin(HostCommand command)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_connectionFailed) throw new InvalidOperationException(Error(CoreErrorResourceKeys.ProcessUnavailable));
+        if (_connectionFailed) throw new InvalidOperationException(Error("ProcessUnavailable"));
         if (command != HostCommand.Initialize && !_initialized)
-            throw new InvalidOperationException(Error(CoreErrorResourceKeys.ProcessNotInitialized));
-        _requestTimeout = RequestTimeoutFor(command, TimeSpan.FromSeconds(CoreHostConstants.ResponseTimeoutSeconds));
+            throw new InvalidOperationException(Error("ProcessNotInitialized"));
+        _pendingCommand = command;
         CommonCoreHostFunctions.WriteRequestHeader(_writer!, command);
     }
-
 
     private void CompleteRequest()
     {
@@ -334,13 +367,13 @@ internal sealed class ProcessCore : IEmulatorCore
             _connectionFailed = true;
             _hostProcessFaulted = true;
             TerminateProcess();
-            throw new InvalidOperationException(timedOut ? Error(CoreErrorResourceKeys.ProcessTimeout) : Error(CoreErrorResourceKeys.ProcessCommunicationFailed, exit), error);
+            throw new InvalidOperationException(timedOut ? Error("ProcessTimeout") : Error("ProcessCommunicationFailed", exit), error);
         }
     }
 
     private Task<byte[]> ReadResponseAsync() =>
-        CommonCoreHostFunctions.Protocol.ReadResponseAsync(_pipe!, _requestTimeout,
-            CancellationToken.None, length => Error(CoreErrorResourceKeys.InvalidResponseLength, length));
+        CommonCoreHostFunctions.Protocol.ReadResponseAsync(_pipe!, RequestTimeoutFor(_pendingCommand, TimeSpan.FromSeconds(CoreHostConstants.ResponseTimeoutSeconds)),
+            CancellationToken.None, length => Error("InvalidResponseLength", length));
 
     private void TerminateProcess()
     {
@@ -353,12 +386,11 @@ internal sealed class ProcessCore : IEmulatorCore
         {
             CommonCoreHostFunctions.Protocol.WaitForHostExit(process, graceful: false, CoreHostConstants.GracefulExitTimeoutMilliseconds);
         }
+        catch (Exception) { }
         finally { CommonCoreHostFunctions.Protocol.DisposeTransportIgnoringErrors(process); }
     }
 
-    private string Error(string key, params object[] arguments) => ErrorMessages.ForEmulator(_configuration?.EmulatorId, key, arguments);
-
-    private BinaryReader Response => _responseReader ?? throw new InvalidOperationException(Error(CoreErrorResourceKeys.HostResponseUnavailable));
+    private BinaryReader Response => _responseReader ?? throw new InvalidOperationException(Error("HostResponseUnavailable"));
 
     /// <inheritdoc/>
     public int MinimumAudioLatencyMilliseconds { get; private set; }
@@ -393,10 +425,12 @@ internal sealed class ProcessCore : IEmulatorCore
     /// <param name="command">Commande dont le transport attend la réponse.</param>
     /// <param name="fallback">Délai du transport utilisé lorsque le profil ne définit aucune adaptation.</param>
     /// <returns>Délai de cette attente ; la consultation ne lance ni ne détruit de ressource.</returns>
-    private TimeSpan RequestTimeoutFor(HostCommand command, TimeSpan fallback) => _configuration is null ? fallback : RuntimePolicy?.GetHostCommandTimeout(_configuration, (byte)command, fallback) ?? fallback;
+    private TimeSpan RequestTimeoutFor(HostCommand command, TimeSpan fallback) => _policyConfiguration is null ? fallback : RuntimePolicy?.GetHostCommandTimeout(_policyConfiguration, (byte)command, fallback) ?? fallback;
     /// <summary>Restitue les codes publics du diagnostic reçu sans charger son type d’exception.</summary>
     private static void ThrowRemoteError(HostError error)
     {
+        if (error.Type == typeof(CoreMediaRequiredException).FullName && error.Category == EmulationMessageCategory.Media && error.Code == EmulationMessageCode.RequiredMediaMissing)
+            throw new CoreMediaRequiredException(error.Message);
         if (error.Category is { } category && error.Code is { } code)
             throw CommonCoreHostFunctions.Messages.CreateError(category, code, new InvalidOperationException(error.Message));
         throw new InvalidOperationException(error.Message);

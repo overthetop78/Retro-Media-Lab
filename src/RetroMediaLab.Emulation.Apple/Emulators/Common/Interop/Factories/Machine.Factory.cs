@@ -1,39 +1,25 @@
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Epoch.Common.Functions.CoreHostFunctions;
-using CommonFirmwareInspection = RetroMediaLab.Emulation.Epoch.Common.Machines.Common.Functions.FirmwareFunctions;
-using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Epoch.Common.Machines.Common.Functions.StorageSettingsFunctions;
-using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Epoch.Common.Machines.Common.Functions.MediaRuntimeFunctions;
-using CoreReleaseFunctions = RetroMediaLab.Emulation.Epoch.Common.Functions.CoreReleaseFunctions;
+using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Apple.Common.Machines.Common.Functions.StorageSettingsFunctions;
+using CoreReleaseFunctions = RetroMediaLab.Emulation.Apple.Common.Functions.CoreReleaseFunctions;
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Epoch.Emulators.Common.Contracts;
-using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Constants;
-using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Dictionaries;
-using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Functions;
-using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Services;
+using RetroMediaLab.Emulation.Apple.Emulators.Common.Contracts;
+using RetroMediaLab.Emulation.Apple.Emulators.Common.Functions;
+using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Constants;
+using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Dictionaries;
+using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Functions;
+using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Services;
 using System.IO;
 
-namespace RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Factories;
+namespace RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Factories;
 
-internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter
+internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter, IEmulatorContentFormats
 {
     /// <inheritdoc/>
-    public virtual void PrepareFirmware(MachineConfiguration configuration, string systemDirectory) => RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Functions.FirmwareRuntimeFunctions.Prepare(configuration, systemDirectory);
-
-
-    /// <inheritdoc/>
-    public abstract IReadOnlyList<InputActionDefinition> DescribeInput(MachineConfiguration configuration, int port, PeripheralCategory peripheral);
-
-    /// <inheritdoc/>
-    public virtual MachineConfiguration SelectConfiguration(MachineConfiguration configuration)
+    /// <remarks>Le firmware de ce backend est intégré ; les adaptations à firmware sélectionnable redéfinissent cette inspection.</remarks>
+    public virtual ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken)
     {
-        var core = configuration.Core;
-        var options = CommonCoreHostFunctions.OptionProcessing.FilterForEmulator(CoreOptionValidationFunctions.ForCore(core).Select(option => option.Key), configuration.Options, SettingsConstants.AudioOutput, SettingsConstants.AudioLatency, VideoAudioSettingsConstants.AudioVolumeOption);
-        var controllers = configuration.Input.Controllers?.Select(binding => InputSettingsFunctions.Peripherals(core).Contains(binding.Peripheral) ? binding : binding with { Peripheral = PeripheralCategory.Standard }).ToArray();
-        var result = configuration with { Core = core, Options = options, Input = configuration.Input with { Controllers = controllers } };
-        return result;
+        cancellationToken.ThrowIfCancellationRequested();
+        return ValueTask.FromResult<IReadOnlyList<EmulationFirmwareCandidate>>([]);
     }
-
-    /// <inheritdoc/>
-    public virtual async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken) => [await CommonFirmwareInspection.ScanFileAsync(path, configuration.Model, cancellationToken).ConfigureAwait(false)];
 
     /// <inheritdoc/>
     public virtual EmulationStorageSettings DescribeStorage(MachineConfiguration configuration) => CommonStorageSettingsFunctions.Describe(configuration);
@@ -43,16 +29,13 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
 
 
     /// <inheritdoc/>
-    public virtual bool RequiresMediaRestart(MachineConfiguration configuration, EmulationMediaSlot slot, string? path) => CommonMediaRuntimeFunctions.RequiresMediaRestart(slot);
-
-    /// <inheritdoc/>
-    public abstract EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration);
+    public virtual bool SupportsPointerCapture(MachineConfiguration configuration) => InputSettingsFunctions.SupportsPointer(configuration);
 
     /// <inheritdoc/>
     public abstract IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration, EmulatorManagementContext? context = null);
 
     /// <inheritdoc/>
-    public virtual bool SupportsPointerCapture(MachineConfiguration configuration) => false;
+    public abstract void ValidateConfiguration(MachineConfiguration configuration);
 
     private IReadOnlyDictionary<string, CoreRelease> _availableReleases = new Dictionary<string, CoreRelease>(StringComparer.Ordinal);
 
@@ -60,6 +43,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
     public Emulator Emulator => CatalogEntry.Emulator;
     public string EmulatorId => CatalogEntry.Id;
     public string EmulatorKey => Emulator.ToString();
+    public IReadOnlyList<string> GetMediaDependencies(string path) => MediaDependencyFunctions.GetPaths(path);
     public EmulationEmulatorDefinition Definition => CoreCatalog.GetDefinition(CatalogEntry);
 
     public bool TryHandleHostCommand(IReadOnlyList<string> arguments, out int exitCode)
@@ -131,8 +115,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
                 Path.Combine(context.SessionsDirectory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)),
                 audioOutputFactory: configuration.AudioEnabled ? context.AudioOutputFactory : null,
                 saveDirectory: saveDirectory,
-                coreFactory: () => new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator),
-                inputMapper: this, runtimePolicy: this);
+                coreFactory: () => { if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(); return new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator); }, inputMapper: this, runtimePolicy: this);
             completed = true;
             return machine;
         }
@@ -158,7 +141,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
     /// <summary>Fournit les commandes du clavier principal par les définitions Common du modèle.</summary>
     /// <param name="configuration">Configuration empruntée du profil et du backend.</param>
     /// <returns>Définitions existantes ; liste vide sans clavier principal.</returns>
-    public virtual IReadOnlyList<InputBindingDefinition> GetKeyboardDefinitions(MachineConfiguration configuration) => [];
+    public virtual IReadOnlyList<InputBindingDefinition> GetKeyboardDefinitions(MachineConfiguration configuration) => InputSettingsFunctions.KeyboardDefinitions(configuration);
 
     /// <summary>Conserve les associations Common lorsque le backend ne demande aucune adaptation supplémentaire.</summary>
     /// <param name="configuration">Configuration empruntée à transmettre sans mutation.</param>

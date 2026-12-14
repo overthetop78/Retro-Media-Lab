@@ -1,25 +1,47 @@
-using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Apple.Common.Machines.Common.Functions.StorageSettingsFunctions;
-using CoreReleaseFunctions = RetroMediaLab.Emulation.Apple.Common.Functions.CoreReleaseFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Coleco.Common.Functions.CoreHostFunctions;
+using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Coleco.Common.Machines.Common.Functions.StorageSettingsFunctions;
+using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Coleco.Common.Machines.Common.Functions.MediaRuntimeFunctions;
+using CoreReleaseFunctions = RetroMediaLab.Emulation.Coleco.Common.Functions.CoreReleaseFunctions;
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Apple.Emulators.Common.Contracts;
-using RetroMediaLab.Emulation.Apple.Emulators.Common.Functions;
-using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Constants;
-using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Dictionaries;
-using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Functions;
-using RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Services;
+using RetroMediaLab.Emulation.Coleco.Emulators.Common.Contracts;
+using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Constants;
+using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Dictionaries;
+using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Functions;
+using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Services;
 using System.IO;
 
-namespace RetroMediaLab.Emulation.Apple.Emulators.Common.Interop.Factories;
+namespace RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Factories;
 
-internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter, IEmulatorContentFormats
+internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter, IEmulatorSettings, IEmulatorStorageSettings
 {
     /// <inheritdoc/>
-    /// <remarks>Le firmware de ce backend est intégré ; les adaptations à firmware sélectionnable redéfinissent cette inspection.</remarks>
-    public virtual ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken)
+    public virtual IReadOnlyList<EmulationSettingsBlock> GetMachineSettingsBlocks(MachineConfiguration configuration, EmulatorManagementContext? context = null) => DescribeSettings(configuration, context).Where(block => block.Tab != EmulationMachineTab.Storage).ToArray();
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<EmulationSettingsField> GetStorageDeviceConfigurationFields(MachineConfiguration configuration, EmulationMediaCategory category) => category == EmulationMediaCategory.CartridgeSlot ? DescribeSettings(configuration).Where(block => block.Tab == EmulationMachineTab.Storage).SelectMany(block => block.Fields).ToArray() : [];
+
+    /// <inheritdoc/>
+    public virtual void PrepareFirmware(MachineConfiguration configuration, string systemDirectory) => RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Functions.FirmwareRuntimeFunctions.Prepare(configuration, systemDirectory);
+
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<PeripheralCategory> GetPeripherals(MachineConfiguration configuration);
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<InputActionDefinition> DescribeInput(MachineConfiguration configuration, int port, PeripheralCategory peripheral);
+
+    /// <inheritdoc/>
+    public virtual MachineConfiguration SelectConfiguration(MachineConfiguration configuration)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        return ValueTask.FromResult<IReadOnlyList<EmulationFirmwareCandidate>>([]);
+        var core = configuration.Core;
+        var options = CommonCoreHostFunctions.OptionProcessing.FilterForEmulator(CoreOptionValidationFunctions.ForCore(core).Select(option => option.Key), configuration.Options, SettingsConstants.AudioOutput, SettingsConstants.AudioLatency, VideoAudioSettingsConstants.AudioVolumeOption);
+        var controllers = configuration.Input.Controllers?.Select(binding => InputSettingsFunctions.Peripherals(configuration).Contains(binding.Peripheral) ? binding : binding with { Peripheral = PeripheralCategory.Standard }).ToArray();
+        var result = configuration with { Core = core, Options = options, Input = configuration.Input with { Controllers = controllers } };
+        return result;
     }
+
+    /// <inheritdoc/>
+    public virtual async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken) => [await RetroMediaLab.Emulation.Coleco.Common.Machines.Common.Functions.FirmwareFunctions.ScanFileAsync(path, configuration.Model, cancellationToken).ConfigureAwait(false)];
 
     /// <inheritdoc/>
     public virtual EmulationStorageSettings DescribeStorage(MachineConfiguration configuration) => CommonStorageSettingsFunctions.Describe(configuration);
@@ -29,13 +51,16 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
 
 
     /// <inheritdoc/>
-    public virtual bool SupportsPointerCapture(MachineConfiguration configuration) => InputSettingsFunctions.SupportsPointer(configuration);
+    public virtual bool RequiresMediaRestart(MachineConfiguration configuration, EmulationMediaSlot slot, string? path) => CommonMediaRuntimeFunctions.RequiresMediaRestart(slot);
+
+    /// <inheritdoc/>
+    public abstract EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration);
 
     /// <inheritdoc/>
     public abstract IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration, EmulatorManagementContext? context = null);
 
     /// <inheritdoc/>
-    public abstract void ValidateConfiguration(MachineConfiguration configuration);
+    public virtual bool SupportsPointerCapture(MachineConfiguration configuration) => false;
 
     private IReadOnlyDictionary<string, CoreRelease> _availableReleases = new Dictionary<string, CoreRelease>(StringComparer.Ordinal);
 
@@ -43,7 +68,6 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
     public Emulator Emulator => CatalogEntry.Emulator;
     public string EmulatorId => CatalogEntry.Id;
     public string EmulatorKey => Emulator.ToString();
-    public IReadOnlyList<string> GetMediaDependencies(string path) => MediaDependencyFunctions.GetPaths(path);
     public EmulationEmulatorDefinition Definition => CoreCatalog.GetDefinition(CatalogEntry);
 
     public bool TryHandleHostCommand(IReadOnlyList<string> arguments, out int exitCode)
@@ -115,7 +139,8 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
                 Path.Combine(context.SessionsDirectory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)),
                 audioOutputFactory: configuration.AudioEnabled ? context.AudioOutputFactory : null,
                 saveDirectory: saveDirectory,
-                coreFactory: () => new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator), inputMapper: this, runtimePolicy: this);
+                coreFactory: () => { if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(); return new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator); },
+                inputMapper: this, runtimePolicy: this);
             completed = true;
             return machine;
         }

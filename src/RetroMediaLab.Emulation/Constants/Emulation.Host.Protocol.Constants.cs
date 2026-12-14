@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Constants;
 
 internal static class EmulationHostProtocolConstants
 {
+    internal const string SharedVideoFilePrefix = "rml.video.";
     internal const byte SoftResetCommand = 16;
 
     internal const byte HardResetCommand = 3;

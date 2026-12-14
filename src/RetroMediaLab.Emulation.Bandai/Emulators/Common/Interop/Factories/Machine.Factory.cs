@@ -1,47 +1,20 @@
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Coleco.Common.Functions.CoreHostFunctions;
-using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Coleco.Common.Machines.Common.Functions.StorageSettingsFunctions;
-using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Coleco.Common.Machines.Common.Functions.MediaRuntimeFunctions;
-using CoreReleaseFunctions = RetroMediaLab.Emulation.Coleco.Common.Functions.CoreReleaseFunctions;
+using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Bandai.Common.Machines.Common.Functions.StorageSettingsFunctions;
+using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Bandai.Common.Machines.Common.Functions.MediaRuntimeFunctions;
+using CoreReleaseFunctions = RetroMediaLab.Emulation.Bandai.Common.Functions.CoreReleaseFunctions;
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Coleco.Emulators.Common.Contracts;
-using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Constants;
-using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Dictionaries;
-using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Functions;
-using RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Services;
+using RetroMediaLab.Emulation.Bandai.Emulators.Common.Contracts;
+using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Constants;
+using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Dictionaries;
+using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Functions;
+using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Services;
 using System.IO;
 
-namespace RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Factories;
+namespace RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Factories;
 
-internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter, IEmulatorSettings, IEmulatorStorageSettings
+internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter
 {
     /// <inheritdoc/>
-    public virtual IReadOnlyList<EmulationSettingsBlock> GetMachineSettingsBlocks(MachineConfiguration configuration, EmulatorManagementContext? context = null) => DescribeSettings(configuration, context).Where(block => block.Tab != EmulationMachineTab.Storage).ToArray();
-
-    /// <inheritdoc/>
-    public virtual IReadOnlyList<EmulationSettingsField> GetStorageDeviceConfigurationFields(MachineConfiguration configuration, EmulationMediaCategory category) => category == EmulationMediaCategory.CartridgeSlot ? DescribeSettings(configuration).Where(block => block.Tab == EmulationMachineTab.Storage).SelectMany(block => block.Fields).ToArray() : [];
-
-    /// <inheritdoc/>
-    public virtual void PrepareFirmware(MachineConfiguration configuration, string systemDirectory) => RetroMediaLab.Emulation.Coleco.Emulators.Common.Interop.Functions.FirmwareRuntimeFunctions.Prepare(configuration, systemDirectory);
-
-
-    /// <inheritdoc/>
-    public abstract IReadOnlyList<PeripheralCategory> GetPeripherals(MachineConfiguration configuration);
-
-    /// <inheritdoc/>
-    public abstract IReadOnlyList<InputActionDefinition> DescribeInput(MachineConfiguration configuration, int port, PeripheralCategory peripheral);
-
-    /// <inheritdoc/>
-    public virtual MachineConfiguration SelectConfiguration(MachineConfiguration configuration)
-    {
-        var core = configuration.Core;
-        var options = CommonCoreHostFunctions.OptionProcessing.FilterForEmulator(CoreOptionValidationFunctions.ForCore(core).Select(option => option.Key), configuration.Options, SettingsConstants.AudioOutput, SettingsConstants.AudioLatency, VideoAudioSettingsConstants.AudioVolumeOption);
-        var controllers = configuration.Input.Controllers?.Select(binding => InputSettingsFunctions.Peripherals(configuration).Contains(binding.Peripheral) ? binding : binding with { Peripheral = PeripheralCategory.Standard }).ToArray();
-        var result = configuration with { Core = core, Options = options, Input = configuration.Input with { Controllers = controllers } };
-        return result;
-    }
-
-    /// <inheritdoc/>
-    public virtual async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken) => [await RetroMediaLab.Emulation.Coleco.Common.Machines.Common.Functions.FirmwareFunctions.ScanFileAsync(path, configuration.Model, cancellationToken).ConfigureAwait(false)];
+    public virtual async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken) => [await RetroMediaLab.Emulation.Bandai.Common.Machines.Common.Functions.FirmwareFunctions.ScanFileAsync(path, cancellationToken).ConfigureAwait(false)];
 
     /// <inheritdoc/>
     public virtual EmulationStorageSettings DescribeStorage(MachineConfiguration configuration) => CommonStorageSettingsFunctions.Describe(configuration);
@@ -52,9 +25,6 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
 
     /// <inheritdoc/>
     public virtual bool RequiresMediaRestart(MachineConfiguration configuration, EmulationMediaSlot slot, string? path) => CommonMediaRuntimeFunctions.RequiresMediaRestart(slot);
-
-    /// <inheritdoc/>
-    public abstract EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration);
 
     /// <inheritdoc/>
     public abstract IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration, EmulatorManagementContext? context = null);
@@ -120,7 +90,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
 
     public IReadOnlyList<EmulationMedia> ResolveConfiguredMedia(MachineConfiguration configuration) => configuration.Media.Select(EmulationMediaConversionFunctions.ToCommon).ToArray();
 
-    public IReadOnlyDictionary<string, string> GetRuntimeOptions(MachineConfiguration configuration) => configuration.Options;
+    public virtual IReadOnlyDictionary<string, string> GetRuntimeOptions(MachineConfiguration configuration) => configuration.Options;
 
     public Machine Create(MachineConfiguration configuration, EmulatorCreationContext context)
     {
@@ -139,8 +109,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
                 Path.Combine(context.SessionsDirectory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)),
                 audioOutputFactory: configuration.AudioEnabled ? context.AudioOutputFactory : null,
                 saveDirectory: saveDirectory,
-                coreFactory: () => new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator),
-                inputMapper: this, runtimePolicy: this);
+                coreFactory: () => { if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(); return new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator); }, inputMapper: this, runtimePolicy: this);
             completed = true;
             return machine;
         }
@@ -166,7 +135,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
     /// <summary>Fournit les commandes du clavier principal par les définitions Common du modèle.</summary>
     /// <param name="configuration">Configuration empruntée du profil et du backend.</param>
     /// <returns>Définitions existantes ; liste vide sans clavier principal.</returns>
-    public virtual IReadOnlyList<InputBindingDefinition> GetKeyboardDefinitions(MachineConfiguration configuration) => InputSettingsFunctions.KeyboardDefinitions(configuration);
+    public virtual IReadOnlyList<InputBindingDefinition> GetKeyboardDefinitions(MachineConfiguration configuration) => [];
 
     /// <summary>Conserve les associations Common lorsque le backend ne demande aucune adaptation supplémentaire.</summary>
     /// <param name="configuration">Configuration empruntée à transmettre sans mutation.</param>

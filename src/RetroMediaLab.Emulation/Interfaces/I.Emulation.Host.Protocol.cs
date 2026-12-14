@@ -2,7 +2,6 @@ using System.IO;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.IO.MemoryMappedFiles;
-using System.Runtime.Versioning;
 using System.Text.Json;
 
 namespace RetroMediaLab.Emulation.Interfaces;
@@ -163,13 +162,12 @@ public interface IEmulationHostProtocol
     /// <param name="run">Callback qui emprunte la vue uniquement pendant son exécution.</param>
     /// <remarks>La vue puis le segment sont libérés après le callback, y compris si celui-ci échoue.
     /// Le callback ne détruit pas les objets empruntés et ne les conserve pas après son retour.</remarks>
-    [SupportedOSPlatform("windows")]
     void WithSharedVideoMap(string videoMapName, long viewOffset, Action<MemoryMappedViewAccessor> run);
 
     /// <summary>Exécute le callback avec le mode existant de suppression des boîtes d’erreur Windows.</summary>
     /// <param name="run">Action de l’hôte à exécuter sans conserver sa référence.</param>
-    /// <remarks>Le mode d’erreur précédent est restauré dans finally, même après une exception du callback.</remarks>
-    [SupportedOSPlatform("windows")]
+    /// <remarks>Sous Windows, le mode précédent est restauré dans finally, même après une exception.
+    /// Sur les autres plateformes, exécute directement le callback sans appeler kernel32.</remarks>
     void WithSuppressedErrorDialogs(Action run);
     /// <summary>Convertit une valeur de protocole vers un standard vidéo connu.</summary>
     /// <param name="value">Valeur reçue dans le bloc de statut du cœur.</param>
@@ -404,7 +402,6 @@ public interface IEmulationHostProtocol
     /// <param name="writer">Rédacteur binaire emprunté, positionné au début des données à écrire.</param>
     /// <param name="frame">Image à publier, ou null lorsque le cœur n’a pas produit de nouvelle image.</param>
     /// <param name="video">Rédacteur de mémoire vidéo emprunté, possédé et libéré par la session.</param>
-    [SupportedOSPlatform("windows")]
     void WriteResizableSharedFrame(BinaryWriter writer, VideoFrame? frame, IEmulationSharedVideoWriter video);
 
     /// <summary>Lit une description d’image et adapte la vue de mémoire partagée lorsque sa génération change.</summary>
@@ -413,7 +410,6 @@ public interface IEmulationHostProtocol
     /// <param name="view">Vue possédée par l’appelant ; l’ancienne vue est libérée lors de son remplacement.</param>
     /// <param name="activeName">Nom de la génération actuellement ouverte, actualisé avec le segment.</param>
     /// <param name="minimumSlotCapacity">Capacité minimale d’un emplacement vidéo, en octets.</param>
-    [SupportedOSPlatform("windows")]
     VideoFrame? ReadResizableSharedFrame(BinaryReader reader, ref MemoryMappedFile? memory, ref MemoryMappedViewAccessor? view, ref string? activeName, int minimumSlotCapacity);
     /// <summary>Lit l’instantané audio après les entrées d’une requête de frame.</summary>
     /// <param name="reader">Lecteur emprunté, positionné sur la présence du statut.</param>

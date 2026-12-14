@@ -1,10 +1,16 @@
 using System.Buffers;
+using System.IO;
+using System.IO.MemoryMappedFiles;
 
 namespace RetroMediaLab.Emulation;
 
 /// <summary>Accès aux services du SDK par leurs contrats publics, sans connaissance de l’identité des modules.</summary>
 public static class EmulationSdk
 {
+    /// <summary>Crée la mémoire vidéo partagée ; le propriétaire la libère dans son finally.</summary>
+    /// <remarks>Mapping nommé sous Windows, fichier mappé temporaire ailleurs. Le fichier est supprimé à la libération.</remarks>
+    public static MemoryMappedFile CreateSharedVideoMemory(string name, long capacity)
+        => EmulationHostProtocolFunctions.CreateSharedVideoMemory(name, capacity);
     /// <summary>Catalogue matériel commun fourni par l’hôte.</summary>
     public static IPeripheralHardwareCatalog? PeripheralHardwareCatalog { get; set; }
 

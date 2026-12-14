@@ -1,20 +1,39 @@
-using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Bandai.Common.Machines.Common.Functions.StorageSettingsFunctions;
-using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Bandai.Common.Machines.Common.Functions.MediaRuntimeFunctions;
-using CoreReleaseFunctions = RetroMediaLab.Emulation.Bandai.Common.Functions.CoreReleaseFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Fairchild.Common.Functions.CoreHostFunctions;
+using CommonFirmwareInspection = RetroMediaLab.Emulation.Fairchild.Common.Machines.Common.Functions.FirmwareFunctions;
+using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Fairchild.Common.Machines.Common.Functions.StorageSettingsFunctions;
+using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Fairchild.Common.Machines.Common.Functions.MediaRuntimeFunctions;
+using CoreReleaseFunctions = RetroMediaLab.Emulation.Fairchild.Common.Functions.CoreReleaseFunctions;
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Bandai.Emulators.Common.Contracts;
-using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Constants;
-using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Dictionaries;
-using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Functions;
-using RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Services;
+using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Contracts;
+using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Constants;
+using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Dictionaries;
+using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Functions;
+using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Services;
 using System.IO;
 
-namespace RetroMediaLab.Emulation.Bandai.Emulators.Common.Interop.Factories;
+namespace RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Factories;
 
 internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter
 {
     /// <inheritdoc/>
-    public virtual async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken) => [await RetroMediaLab.Emulation.Bandai.Common.Machines.Common.Functions.FirmwareFunctions.ScanFileAsync(path, cancellationToken).ConfigureAwait(false)];
+    public virtual void PrepareFirmware(MachineConfiguration configuration, string systemDirectory) => RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Functions.FirmwareRuntimeFunctions.Prepare(configuration, systemDirectory);
+
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<InputActionDefinition> DescribeInput(MachineConfiguration configuration, int port, PeripheralCategory peripheral);
+
+    /// <inheritdoc/>
+    public virtual MachineConfiguration SelectConfiguration(MachineConfiguration configuration)
+    {
+        var core = configuration.Core;
+        var options = CommonCoreHostFunctions.OptionProcessing.FilterForEmulator(CoreOptionValidationFunctions.ForCore(core).Select(option => option.Key), configuration.Options, SettingsConstants.AudioOutput, SettingsConstants.AudioLatency, VideoAudioSettingsConstants.AudioVolumeOption);
+        var controllers = configuration.Input.Controllers?.Select(binding => InputSettingsFunctions.Peripherals(core).Contains(binding.Peripheral) ? binding : binding with { Peripheral = PeripheralCategory.Standard }).ToArray();
+        var result = configuration with { Core = core, Options = options, Input = configuration.Input with { Controllers = controllers } };
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public virtual async ValueTask<IReadOnlyList<EmulationFirmwareCandidate>> ScanFirmwareFileAsync(MachineConfiguration configuration, string path, CancellationToken cancellationToken) => [await CommonFirmwareInspection.ScanFileAsync(path, configuration.Model, cancellationToken).ConfigureAwait(false)];
 
     /// <inheritdoc/>
     public virtual EmulationStorageSettings DescribeStorage(MachineConfiguration configuration) => CommonStorageSettingsFunctions.Describe(configuration);
@@ -25,6 +44,9 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
 
     /// <inheritdoc/>
     public virtual bool RequiresMediaRestart(MachineConfiguration configuration, EmulationMediaSlot slot, string? path) => CommonMediaRuntimeFunctions.RequiresMediaRestart(slot);
+
+    /// <inheritdoc/>
+    public abstract EmulationInputSnapshot MapInput(EmulationInputSnapshot snapshot, MachineConfiguration configuration);
 
     /// <inheritdoc/>
     public abstract IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration, EmulatorManagementContext? context = null);
@@ -90,7 +112,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
 
     public IReadOnlyList<EmulationMedia> ResolveConfiguredMedia(MachineConfiguration configuration) => configuration.Media.Select(EmulationMediaConversionFunctions.ToCommon).ToArray();
 
-    public virtual IReadOnlyDictionary<string, string> GetRuntimeOptions(MachineConfiguration configuration) => configuration.Options;
+    public IReadOnlyDictionary<string, string> GetRuntimeOptions(MachineConfiguration configuration) => configuration.Options;
 
     public Machine Create(MachineConfiguration configuration, EmulatorCreationContext context)
     {
@@ -109,7 +131,8 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
                 Path.Combine(context.SessionsDirectory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)),
                 audioOutputFactory: configuration.AudioEnabled ? context.AudioOutputFactory : null,
                 saveDirectory: saveDirectory,
-                coreFactory: () => new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator), inputMapper: this, runtimePolicy: this);
+                coreFactory: () => { if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(); return new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator); },
+                inputMapper: this, runtimePolicy: this);
             completed = true;
             return machine;
         }

@@ -8,6 +8,15 @@ function Get-RetroMediaLabFileHashes {
                 [StringComparer]::OrdinalIgnoreCase)
         }
         $null = $hashes[$file.Name].Add((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash)
+        if ($file.Extension -ieq '.dll') {
+            try {
+                $identity = [Reflection.AssemblyName]::GetAssemblyName($file.FullName).FullName
+                $null = $hashes[$file.Name].Add("assembly:$identity")
+            }
+            catch [BadImageFormatException] {
+                # Native libraries are compared by their content only.
+            }
+        }
     }
     return $hashes
 }
@@ -27,6 +36,15 @@ function Copy-RetroMediaLabComponentFiles {
         if (-not $isExternalAsset -and $source.Name -notin $RequiredFiles -and $SharedHashes.ContainsKey($source.Name)) {
             $sourceHash = (Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash
             if ($SharedHashes[$source.Name].Contains($sourceHash)) { continue }
+            if ($source.Extension -ieq '.dll') {
+                try {
+                    $identity = [Reflection.AssemblyName]::GetAssemblyName($source.FullName).FullName
+                    if ($SharedHashes[$source.Name].Contains("assembly:$identity")) { continue }
+                }
+                catch [BadImageFormatException] {
+                    # Preserve different native libraries.
+                }
+            }
         }
         $destinationRoot = if ($isExternalAsset -and -not [string]::IsNullOrWhiteSpace($AssetsDestinationDirectory)) { $AssetsDestinationDirectory } else { $DestinationDirectory }
         $target = Join-Path $destinationRoot $relativePath

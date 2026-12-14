@@ -1,6 +1,6 @@
-using CommonControllerFunctions = RetroMediaLab.Emulation.Nintendo.Common.Functions.ControllerFunctions;
+using CommonControllerFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.ControllerFunctions;
 using RetroMediaLab.Emulation.Interfaces;
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Nintendo.Common.Functions.CoreHostFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Sega.Common.Functions.CoreHostFunctions;
 
 using System.IO;
 using System.Collections.Concurrent;
@@ -12,7 +12,7 @@ using System.Text.Json;
 using RetroMediaLab.Emulation;
 using RetroMediaLab.Emulation.Functions;
 
-namespace RetroMediaLab.Emulation.Nintendo.Common.Services;
+namespace RetroMediaLab.Emulation.Sega.Common.Services;
 
 internal sealed class ProcessCore : IEmulatorCore
 {
@@ -126,7 +126,7 @@ internal sealed class ProcessCore : IEmulatorCore
         _saveDirectory = saveDirectory is null ? null : Path.GetFullPath(saveDirectory);
         var pipeName = $"{CoreHostConstants.PipePrefix}{Guid.NewGuid():N}";
         var videoMapName = $"{CoreHostConstants.VideoMapPrefix}{Guid.NewGuid():N}";
-        _videoMemory = MemoryMappedFile.CreateNew(videoMapName, CommonCoreHostFunctions.Protocol.VideoMapCapacity, MemoryMappedFileAccess.ReadWrite);
+        _videoMemory = RetroMediaLab.Emulation.EmulationSdk.CreateSharedVideoMemory(videoMapName, CommonCoreHostFunctions.Protocol.VideoMapCapacity);
         try
         {
             _videoMap = _videoMemory.CreateViewAccessor(0, CommonCoreHostFunctions.Protocol.VideoMapCapacity, MemoryMappedFileAccess.ReadWrite);
@@ -209,7 +209,7 @@ internal sealed class ProcessCore : IEmulatorCore
     public void InsertMedia(MediaConfiguration media)
     {
         StringRequest(HostCommand.InsertMedia, JsonSerializer.Serialize(media with { Path = Path.GetFullPath(media.Path) }, CommonCoreHostFunctions.JsonOptions));
-        if (media.MountOrder < DiskCount) CurrentDiskIndex = media.MountOrder;
+        if (media.Slot.Index < DiskCount) CurrentDiskIndex = media.Slot.Index;
     }
     public void SetControllerPortDevice(int port, PeripheralCategory peripheral)
     {

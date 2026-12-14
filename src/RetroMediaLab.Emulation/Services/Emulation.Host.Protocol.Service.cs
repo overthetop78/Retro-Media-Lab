@@ -3,7 +3,6 @@ using RetroMediaLab.Emulation.Contracts;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.IO.MemoryMappedFiles;
-using System.Runtime.Versioning;
 using System.Text.Json;
 
 namespace RetroMediaLab.Emulation.Services;
@@ -83,12 +82,10 @@ internal sealed class EmulationHostProtocolService : IEmulationHostProtocol
         => EmulationHostProtocolFunctions.Region(nativeRegion);
 
     /// <inheritdoc/>
-    [SupportedOSPlatform("windows")]
     public void WithSharedVideoMap(string videoMapName, long viewOffset, Action<MemoryMappedViewAccessor> run)
         => EmulationHostProtocolFunctions.WithSharedVideoMap(videoMapName, viewOffset, run);
 
     /// <inheritdoc/>
-    [SupportedOSPlatform("windows")]
     public void WithSuppressedErrorDialogs(Action run)
         => EmulationHostProtocolFunctions.WithSuppressedErrorDialogs(run);
     /// <inheritdoc/>
@@ -213,12 +210,10 @@ internal sealed class EmulationHostProtocolService : IEmulationHostProtocol
         => EmulationHostProtocolFunctions.CalculateVideoSlotCapacity(frameLength, minimumSlotCapacity, hostName);
 
     /// <inheritdoc/>
-    [SupportedOSPlatform("windows")]
     public void WriteResizableSharedFrame(BinaryWriter writer, VideoFrame? frame, IEmulationSharedVideoWriter video)
         => EmulationHostProtocolFunctions.WriteResizableSharedFrame(writer, frame, video);
 
     /// <inheritdoc/>
-    [SupportedOSPlatform("windows")]
     public VideoFrame? ReadResizableSharedFrame(BinaryReader reader, ref MemoryMappedFile? memory, ref MemoryMappedViewAccessor? view, ref string? activeName, int minimumSlotCapacity)
         => EmulationHostProtocolFunctions.ReadResizableSharedFrame(reader, ref memory, ref view, ref activeName, minimumSlotCapacity);
     /// <inheritdoc/>

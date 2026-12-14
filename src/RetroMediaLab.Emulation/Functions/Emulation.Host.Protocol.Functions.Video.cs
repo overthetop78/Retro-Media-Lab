@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Numerics;
-using System.Runtime.Versioning;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Services;
 
@@ -18,10 +17,9 @@ internal static partial class EmulationHostProtocolFunctions
     }
 
     /// <summary>Ouvre et libère la mémoire vidéo et sa vue autour du callback qui les emprunte.</summary>
-    [SupportedOSPlatform("windows")]
     internal static void WithSharedVideoMap(string videoMapName, long viewOffset, Action<MemoryMappedViewAccessor> run)
     {
-        using var videoMemory = MemoryMappedFile.OpenExisting(videoMapName, MemoryMappedFileRights.ReadWrite);
+        using var videoMemory = OpenSharedVideoMemory(videoMapName, MemoryMappedFileAccess.ReadWrite);
         using var videoMap = videoMemory.CreateViewAccessor(viewOffset, EmulationHostProtocolConstants.VideoMapCapacity,
             MemoryMappedFileAccess.ReadWrite);
         run(videoMap);
@@ -37,7 +35,6 @@ internal static partial class EmulationHostProtocolFunctions
     }
 
     /// <summary>Écrit une image dans l’écrivain vidéo emprunté et transmet le nom et les dimensions du slot.</summary>
-    [SupportedOSPlatform("windows")]
     internal static void WriteResizableSharedFrame(BinaryWriter writer, VideoFrame? frame, IEmulationSharedVideoWriter video)
     {
         writer.Write(frame is not null);
@@ -62,7 +59,6 @@ internal static partial class EmulationHostProtocolFunctions
     }
 
     /// <summary>Remplace si nécessaire les références de mémoire possédées par l’appelant, puis lit et valide l’image.</summary>
-    [SupportedOSPlatform("windows")]
     internal static VideoFrame? ReadResizableSharedFrame(BinaryReader reader, ref MemoryMappedFile? memory, ref MemoryMappedViewAccessor? view, ref string? activeName, int minimumSlotCapacity)
     {
         if (!reader.ReadBoolean()) return null;
@@ -74,10 +70,24 @@ internal static partial class EmulationHostProtocolFunctions
             throw new InvalidDataException(EmulationHostProtocolConstants.InvalidSharedVideoMetadata);
         if (!string.Equals(mapName, activeName, StringComparison.Ordinal))
         {
-            view?.Dispose();
-            memory?.Dispose();
-            memory = MemoryMappedFile.OpenExisting(mapName, MemoryMappedFileRights.Read);
-            view = memory.CreateViewAccessor(0, checked((long)slotCapacity * EmulationHostProtocolConstants.VideoSlotCount), MemoryMappedFileAccess.Read);
+            var previousView = view;
+            var previousMemory = memory;
+            view = null;
+            memory = null;
+            activeName = null;
+            try { previousView?.Dispose(); }
+            finally { previousMemory?.Dispose(); }
+            var nextMemory = OpenSharedVideoMemory(mapName, MemoryMappedFileAccess.Read);
+            try
+            {
+                view = nextMemory.CreateViewAccessor(0, checked((long)slotCapacity * EmulationHostProtocolConstants.VideoSlotCount), MemoryMappedFileAccess.Read);
+                memory = nextMemory;
+            }
+            catch
+            {
+                nextMemory.Dispose();
+                throw;
+            }
             activeName = mapName;
         }
         var width = reader.ReadInt32();

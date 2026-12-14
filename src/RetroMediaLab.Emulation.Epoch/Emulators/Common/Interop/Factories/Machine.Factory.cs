@@ -1,22 +1,22 @@
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Fairchild.Common.Functions.CoreHostFunctions;
-using CommonFirmwareInspection = RetroMediaLab.Emulation.Fairchild.Common.Machines.Common.Functions.FirmwareFunctions;
-using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Fairchild.Common.Machines.Common.Functions.StorageSettingsFunctions;
-using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Fairchild.Common.Machines.Common.Functions.MediaRuntimeFunctions;
-using CoreReleaseFunctions = RetroMediaLab.Emulation.Fairchild.Common.Functions.CoreReleaseFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Epoch.Common.Functions.CoreHostFunctions;
+using CommonFirmwareInspection = RetroMediaLab.Emulation.Epoch.Common.Machines.Common.Functions.FirmwareFunctions;
+using CommonStorageSettingsFunctions = RetroMediaLab.Emulation.Epoch.Common.Machines.Common.Functions.StorageSettingsFunctions;
+using CommonMediaRuntimeFunctions = RetroMediaLab.Emulation.Epoch.Common.Machines.Common.Functions.MediaRuntimeFunctions;
+using CoreReleaseFunctions = RetroMediaLab.Emulation.Epoch.Common.Functions.CoreReleaseFunctions;
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Contracts;
-using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Constants;
-using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Dictionaries;
-using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Functions;
-using RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Services;
+using RetroMediaLab.Emulation.Epoch.Emulators.Common.Contracts;
+using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Constants;
+using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Dictionaries;
+using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Functions;
+using RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Services;
 using System.IO;
 
-namespace RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Factories;
+namespace RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Factories;
 
 internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmulatorAdapter
 {
     /// <inheritdoc/>
-    public virtual void PrepareFirmware(MachineConfiguration configuration, string systemDirectory) => RetroMediaLab.Emulation.Fairchild.Emulators.Common.Interop.Functions.FirmwareRuntimeFunctions.Prepare(configuration, systemDirectory);
+    public virtual void PrepareFirmware(MachineConfiguration configuration, string systemDirectory) => RetroMediaLab.Emulation.Epoch.Emulators.Common.Interop.Functions.FirmwareRuntimeFunctions.Prepare(configuration, systemDirectory);
 
 
     /// <inheritdoc/>
@@ -131,7 +131,7 @@ internal abstract class MachineFactory(EmulatorCatalogEntry catalogEntry) : IEmu
                 Path.Combine(context.SessionsDirectory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat)),
                 audioOutputFactory: configuration.AudioEnabled ? context.AudioOutputFactory : null,
                 saveDirectory: saveDirectory,
-                coreFactory: () => new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator),
+                coreFactory: () => { if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(); return new ProcessCore(context.HostExecutablePath, context.CorePath, Emulator); },
                 inputMapper: this, runtimePolicy: this);
             completed = true;
             return machine;

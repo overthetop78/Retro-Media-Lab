@@ -25,10 +25,10 @@ internal class EmulationSharedVideoWriter(string namePrefix, Func<int, int> capa
         Dispose();
         Name = namePrefix + separator + Guid.NewGuid().ToString(nameFormat);
         SlotCapacity = required;
-        _memory = MemoryMappedFile.CreateNew(Name, checked((long)SlotCapacity * EmulationHostProtocolConstants.VideoSlotCount), MemoryMappedFileAccess.ReadWrite);
         var completed = false;
         try
         {
+            _memory = EmulationSdk.CreateSharedVideoMemory(Name, checked((long)SlotCapacity * EmulationHostProtocolConstants.VideoSlotCount));
             View = _memory.CreateViewAccessor(0, checked((long)SlotCapacity * EmulationHostProtocolConstants.VideoSlotCount), MemoryMappedFileAccess.ReadWrite);
             completed = true;
         }
