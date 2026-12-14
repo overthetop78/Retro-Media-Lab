@@ -25,7 +25,8 @@ internal abstract unsafe partial class MapleBaseMie
 
     protected virtual partial void Handle86Subcommand()
     {
-        Debug.WriteLine($"BaseMIE: Unhandled JVS command (0x86) subcode {DmaBufferIn[0]:x}");
+        EnsureReadable(1);
+        Debug.WriteLine($"{MapleFrameDiagnostics.BaseMIEUnhandledJVSCommandXSubcodeFormatPart0}{DmaBufferIn[0]:x}");
         Reply((byte)MDRE_UnknownCmd);
     }
 
@@ -50,6 +51,8 @@ internal sealed unsafe partial class MapleMieImpl
                 case 0x17: subcode = 0x13; break;
             }
         }
+        Validate86Subcommand(subcode);
+
         byte node = 0;
         byte* command = null;
         uint length = 0;
@@ -76,7 +79,7 @@ internal sealed unsafe partial class MapleMieImpl
             case 0x13:
                 if (length > 0 && node is > 0 and <= 0x1f)
                 {
-                    Debug.WriteLine($"JVS node {node}: Storing {length} cmd bytes");
+                    Debug.WriteLine($"{MapleFrameDiagnostics.JVSNodeStoringCmdBytesFormatPart0}{node}{MapleFrameDiagnostics.JVSNodeStoringCmdBytesFormatPart1}{length}{MapleFrameDiagnostics.JVSNodeStoringCmdBytesFormatPart2}");
                     _repeatRequests[node - 1, 0] = (byte)length;
                     new ReadOnlySpan<byte>(command, (int)length).CopyTo(
                         System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref _repeatRequests[node - 1, 1], (int)length));
@@ -160,7 +163,7 @@ internal sealed unsafe partial class MapleMieImpl
             {
                 int address = DmaBufferIn[1];
                 int size = DmaBufferIn[2];
-                Debug.WriteLine($"EEprom write {address:x8} {size:x8}");
+                Debug.WriteLine($"{MapleFrameDiagnostics.EEpromWriteFormatPart0}{address:x8}{MapleFrameDiagnostics.HexByteFormatPart0}{size:x8}");
                 address %= _eeprom.Length;
                 size = Math.Min(_eeprom.Length - address, size);
                 new ReadOnlySpan<byte>(DmaBufferIn + 4, size).CopyTo(_eeprom.AsSpan(address));
@@ -170,10 +173,10 @@ internal sealed unsafe partial class MapleMieImpl
                     try
                     {
                         File.WriteAllBytes(path, _eeprom);
-                        Debug.WriteLine($"Saved EEPROM to {path}");
+                        Debug.WriteLine($"{MapleFrameDiagnostics.SavedEEPROMToFormatPart0}{path}");
                     }
-                    catch (IOException) { Trace.TraceWarning($"EEPROM SAVE FAILED to {path}"); }
-                    catch (UnauthorizedAccessException) { Trace.TraceWarning($"EEPROM SAVE FAILED to {path}"); }
+                    catch (IOException) { Trace.TraceWarning($"{MapleFrameDiagnostics.EEPROMSAVEFAILEDToFormatPart0}{path}"); }
+                    catch (UnauthorizedAccessException) { Trace.TraceWarning($"{MapleFrameDiagnostics.EEPROMSAVEFAILEDToFormatPart0}{path}"); }
                 }
                 Reply((byte)MDRS_JVSReply, 1);
                 WBytes(_eeprom.AsSpan(0, 4));
@@ -213,18 +216,18 @@ internal sealed unsafe partial class MapleMieImpl
                 W8(0);
                 break;
             case 0x41:
-                Debug.WriteLine("JVS: RS422 reset");
+                Debug.WriteLine(MapleFrameDiagnostics.JVSRSResetFormat);
                 if (_serialPipe is not null)
                     while (_serialPipe.Available() != 0)
                         _serialPipe.Read();
                 break;
             case 0x47:
-                Debug.WriteLine($"JVS: RS422 send {DmaBufferIn[4]:x2}");
+                Debug.WriteLine($"{MapleFrameDiagnostics.JVSRSSendFormatPart0}{DmaBufferIn[4]:x2}");
                 _serialPipe?.Write(DmaBufferIn[4]);
                 break;
             case 0x4d:
                 int available = _serialPipe is null ? 0 : Math.Min(_serialPipe.Available(), 0xfe);
-                Debug.WriteLine($"JVS: RS422 receive {available} bytes");
+                Debug.WriteLine($"{MapleFrameDiagnostics.JVSRSReceiveBytesFormatPart0}{available}{MapleFrameDiagnostics.JVSRSReceiveBytesFormatPart1}");
                 Reply((byte)MDRS_JVSReply, (byte)(1 + (available + 3) / 4));
                 W8(0);
                 W8(0);
@@ -238,7 +241,7 @@ internal sealed unsafe partial class MapleMieImpl
             case 0x4f:
                 break;
             default:
-                Debug.WriteLine($"JVS: Unknown 0x86 sub-command {subcode:x}");
+                Debug.WriteLine($"{MapleFrameDiagnostics.JVSUnknownXSubcommandFormatPart0}{subcode:x}");
                 Reply((byte)MDRE_UnknownCmd);
                 break;
         }

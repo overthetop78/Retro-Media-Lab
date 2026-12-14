@@ -1,5 +1,7 @@
 # Séparation architecturale Maple
 
+Les résultats ci-dessous retracent les lots architecturaux. Les cinq échecs DMA mentionnés dans cet historique sont désormais corrigés dans le lot de sécurisation des trames : l'initialisation SB_MDAPRO du test synthétique est rétablie et les validations ciblées passent. Le bilan actuel figure dans `Maple.Frames.Validation.md`.
+
 ## État actuel — correction de la frontière Holly / Maple
 
 La revue de `852815ef3`, conservée dans `Maple.Architecture.Review.md`, remplace la frontière du premier lot décrite plus bas. Le dossier `Chips/Controllers/Sega/Maple` est supprimé : protocole, messages, types, bases de périphériques et topologie du bus appartiennent désormais à SegaEmu.

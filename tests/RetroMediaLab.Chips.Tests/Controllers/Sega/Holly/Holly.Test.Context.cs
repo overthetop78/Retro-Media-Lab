@@ -93,7 +93,8 @@ internal sealed unsafe class HollyTestGraphics : IHollyPvrDevice
 
 internal sealed class HollyTestMaple : IHollyMapleBus
 {
-    public IHollyMapleDevice? ResolveDevice(uint bus, uint recipient, out uint port) { port = 0; return null; }
+    internal IHollyMapleDevice? Device { get; set; }
+    public IHollyMapleDevice? ResolveDevice(uint bus, uint recipient, out uint port) { port = 0; return Device; }
     public IHollyMapleDevice? GetMainDevice(uint bus) => null;
     public void PrepareTransfer() { }
     public void Reset(bool hard) { }

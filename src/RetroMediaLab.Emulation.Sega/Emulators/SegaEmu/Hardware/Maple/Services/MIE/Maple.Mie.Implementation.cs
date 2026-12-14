@@ -24,11 +24,11 @@ internal sealed unsafe partial class MapleMieImpl : MapleMie
 
     private bool _derby;
 
-    private readonly byte[,] _repeatRequests = new byte[32, 256];
+    private readonly byte[,] _repeatRequests = new byte[JvsNodeCount, JvsCommandCapacity];
 
-    private readonly byte[,] _receiveBuffer = new byte[32, 258];
+    private readonly byte[,] _receiveBuffer = new byte[JvsNodeCount, JvsReceiveCapacity];
 
-    private readonly uint[] _receiveLength = new uint[32];
+    private readonly uint[] _receiveLength = new uint[JvsNodeCount];
 
     private readonly byte[] _eeprom = new byte[128];
 

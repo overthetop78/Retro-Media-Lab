@@ -13,6 +13,59 @@ public sealed unsafe class HollyMapleDmaTests
     private const uint Completed = 1u << (int)HollyInterruptId.MapleDma;
 
     [Fact]
+    public void ResetProtectionRemainsClosedUntilTheGuestProgramsItsRange()
+    {
+        using var machine = Create(Address);
+        const uint value = 0x11223344;
+        const uint overrun = 1u << ((int)HollyInterruptId.MapleOverrun & 0xff);
+        Assert.Equal(0x7f00u, machine.Chip.SB_MDAPRO);
+        machine.Chip.MapleDma.ReserveDmaReply(Address, 1)[0] = value;
+        machine.Chip.SB_MDST = 1;
+        machine.Host.Events[machine.Chip.MapleEventId](0, 0, 0, 0);
+        Assert.Equal(overrun, machine.Chip.SB_ISTERR & overrun);
+        Assert.Equal(0u, machine.Host.Read32WithoutMmu(Address));
+
+        machine.Chip.Write(HollyChip.SB_MDAPRO_addr, 0x0000007f);
+        Assert.Equal(0x7f00u, machine.Chip.SB_MDAPRO);
+        machine.Chip.Write(HollyChip.SB_MDAPRO_addr, 0x6155007f);
+        Assert.Equal(0x7fu, machine.Chip.SB_MDAPRO);
+        machine.Chip.Write(HollyChip.SB_ISTERR_addr, overrun);
+        machine.Chip.MapleDma.ReserveDmaReply(Address, 1)[0] = value;
+        machine.Chip.SB_MDST = 1;
+        machine.Host.Events[machine.Chip.MapleEventId](0, 0, 0, 0);
+        Assert.Equal(0u, machine.Chip.SB_ISTERR & overrun);
+        Assert.Equal(value, machine.Host.Read32WithoutMmu(Address));
+        Assert.Equal(Completed, machine.Chip.SB_ISTNRM & Completed);
+    }
+
+    [Theory]
+    [InlineData(3u)]
+    [InlineData(1025u)]
+    [InlineData(uint.MaxValue)]
+    public void InvalidDeviceReplyLengthAbortsBeforePublishing(uint length)
+    {
+        using var machine = Create(Address);
+        machine.Maple.Device = new InvalidReply(length);
+        machine.Chip.SB_MMSEL = 1;
+        uint* ram = (uint*)machine.Host.Ram;
+        ram[0] = Last;
+        ram[1] = Address + 0x2000;
+        ram[2] = 1;
+        machine.Chip.Write(HollyChip.SB_MDST_addr, 1);
+        Assert.Equal(0u, machine.Chip.SB_MDST);
+        Assert.Equal(1u << ((int)HollyInterruptId.MapleOverrun & 0xff), machine.Chip.SB_ISTERR);
+        Assert.Equal(0u, machine.Chip.SB_ISTNRM & Completed);
+        Assert.Empty(machine.Chip.MapleDma.DmaOut);
+        Assert.Equal(0u, machine.Host.Read32WithoutMmu(Address + 0x2000));
+    }
+
+    private sealed class InvalidReply(uint length) : IHollyMapleDevice
+    {
+        public uint RawDma(uint* input, uint inputLength, uint* output) => length;
+        public bool GetLightGunPosition() => false;
+    }
+
+    [Fact]
     public void ProtectionAppliesToTheReplyAndNotTheCommandTable()
     {
         using var machine = Create(Address);

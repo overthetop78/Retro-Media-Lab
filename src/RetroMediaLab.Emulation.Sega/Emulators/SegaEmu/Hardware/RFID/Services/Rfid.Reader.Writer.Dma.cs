@@ -1,31 +1,28 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
-using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol;
-using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDevices;
-using System.Diagnostics;
-using System.IO;
-using System.Numerics;
-using System.Text;
-
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.RFID;
 
 internal sealed unsafe partial class MapleRfidReaderWriterImpl
 {
-
-    public override uint RawDma(uint* input, uint inputLength, uint* output)
+    public override uint RawDma(
+        uint* input,
+        uint inputLength,
+        uint* output)
     {
-        uint length = base.RawDma(input, inputLength, output);
-        byte* bytes = (byte*)output;
-        if (bytes[0] == 0xfe)
+        uint length = base.RawDma(
+            input, inputLength, output);
+
+        if (length < sizeof(uint))
+            return length;
+
+        uint header = output[0];
+
+        if ((header & RfidReplyByteMask) == RfidSwapReplyCode)
         {
-            byte sender = bytes[1];
-            bytes[1] = bytes[2];
-            bytes[2] = sender;
+            output[0] =
+                (header & RfidReplyPreservedMask)
+                | ((header & RfidReplySenderMask) << RfidReplyAddressShift)
+                | ((header & RfidReplyRecipientMask) >> RfidReplyAddressShift);
         }
+
         return length;
     }
-
 }

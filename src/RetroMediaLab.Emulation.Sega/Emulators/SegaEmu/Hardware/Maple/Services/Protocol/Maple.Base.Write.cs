@@ -1,51 +1,97 @@
 using System.Runtime.CompilerServices;
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 public abstract unsafe partial class MapleBase
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void EnsureWritable(uint length)
+    {
+        long remaining = DmaBufferOutEnd - DmaBufferOut;
 
+        if (remaining < 0 || (ulong)remaining < length)
+            ThrowWriteOverflow();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowWriteOverflow()
+    {
+        throw new MapleFrameException(
+            MapleFrameDiagnostics.MapleOutputBufferOverflow);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void W8(uint value)
     {
+        EnsureWritable(sizeof(byte));
+
         *DmaBufferOut = (byte)value;
+
         DmaBufferOut++;
         (*DmaCountOut)++;
     }
 
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void W16(uint value)
     {
-        Unsafe.WriteUnaligned(DmaBufferOut, (ushort)value);
-        DmaBufferOut += 2;
-        *DmaCountOut += 2;
+        EnsureWritable(sizeof(ushort));
+
+        Unsafe.WriteUnaligned(
+            DmaBufferOut, (ushort)value);
+
+        DmaBufferOut += sizeof(ushort);
+        *DmaCountOut += sizeof(ushort);
     }
 
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void W32(uint value)
     {
-        Unsafe.WriteUnaligned(DmaBufferOut, value);
-        DmaBufferOut += 4;
-        *DmaCountOut += 4;
-    }
+        EnsureWritable(sizeof(uint));
 
+        Unsafe.WriteUnaligned(DmaBufferOut, value);
+
+        DmaBufferOut += sizeof(uint);
+        *DmaCountOut += sizeof(uint);
+    }
 
     protected void WBytes(ReadOnlySpan<byte> source)
     {
-        foreach (byte value in source)
-            W8(value);
-    }
+        uint length = (uint)source.Length;
 
+        EnsureWritable(length);
+
+        source.CopyTo(
+            new Span<byte>(DmaBufferOut, source.Length));
+
+        DmaBufferOut += length;
+        *DmaCountOut += length;
+    }
 
     protected void WString(string value, uint length)
     {
         uint size = (uint)value.Length;
-        Sh4Machine.Verify(length >= size, "length >= size");
-        length -= size;
-        foreach (char character in value)
-            W8(character);
-        while (length-- != 0)
-            W8(' ');
-    }
 
+        if (size > length)
+            throw new MapleFrameException(
+                MapleFrameDiagnostics.MapleStringExceedsItsFieldLength);
+
+        EnsureWritable(length);
+
+        byte* destination = DmaBufferOut;
+
+        for (int i = 0; i < value.Length; i++)
+            destination[i] = (byte)value[i];
+
+        int padding = (int)(length - size);
+
+        if (padding != 0)
+        {
+            new Span<byte>(
+                destination + value.Length,
+                padding).Fill(MapleFrameConstants.StringPadding);
+        }
+
+        DmaBufferOut += length;
+        *DmaCountOut += length;
+    }
 }

@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
@@ -26,15 +25,40 @@ internal sealed unsafe partial class MapleExternalStatefulPeripheral(
         }
     }
 
-
     protected override uint Dma(uint command)
     {
-        var request = new ReadOnlySpan<byte>(DmaBufferIn, (int)ReadCount);
-        var response = new Span<byte>(DmaBufferOut, (HollyMapleDma.DmaOutputWordCount - 1) * sizeof(uint));
-        byte result = device.Reply(PlayerNumber, (byte)command, request, response, out int length, out bool relay);
-        *DmaCountOut = (uint)length;
+        var request = new ReadOnlySpan<byte>(
+            DmaBufferIn,
+            (int)ReadCount);
+
+        int capacity = checked(
+            (int)(DmaBufferOutEnd - DmaBufferOut));
+
+        var response = new Span<byte>(
+            DmaBufferOut,
+            capacity);
+
+        byte result = device.Reply(
+            PlayerNumber,
+            (byte)command,
+            request,
+            response,
+            out int length,
+            out bool relay);
+
+        if ((uint)length > (uint)capacity
+            || (length & MapleFrameConstants.WordAlignmentMask) != 0)
+        {
+            throw new MapleFrameException(
+                MapleFrameDiagnostics.InvalidStatefulPeripheralResponseLength);
+        }
+
+        DmaBufferOut += length;
+        *DmaCountOut += (uint)length;
+
         if (relay)
             RelayMapleLink();
+
         return result;
     }
 

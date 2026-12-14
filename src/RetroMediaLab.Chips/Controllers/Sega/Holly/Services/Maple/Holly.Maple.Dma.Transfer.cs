@@ -104,6 +104,13 @@ public sealed unsafe partial class HollyMapleDma
                                 data = input;
                             }
                             outputLength = device.RawDma(data, payloadLength * sizeof(uint), output);
+
+                            if (outputLength > DmaOutputWordCount * sizeof(uint)
+                                || (outputLength & (sizeof(uint) - 1)) != 0)
+                            {
+                                AbortDma(MapleOverrun);
+                                return;
+                            }
                         }
                         transferIn += payloadLength * sizeof(uint) + 3;
                         transferOut += outputLength + 3;

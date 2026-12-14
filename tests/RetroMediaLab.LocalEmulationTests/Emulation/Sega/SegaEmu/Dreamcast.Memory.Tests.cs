@@ -15,7 +15,7 @@ using Vk = Silk.NET.Vulkan;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
-[Collection("AICA hardware")]
+[Collection("Dreamcast boot")]
 public sealed class DreamcastMemoryTests
 {
     [Theory]

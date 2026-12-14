@@ -10,6 +10,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
+[Collection("Dreamcast boot")]
 public sealed partial class DreamcastBootTests
 {
     [Fact]
@@ -54,6 +55,8 @@ public sealed partial class DreamcastBootTests
         uint reply = wrap ? 0x0CFFFFE0u : 0x0C003000u;
         const uint status = 0xA05F6900;
         const uint mapleEnd = 1u << 12;
+        const uint mapleProtection = 0xA05F6C8C;
+        const uint mapleAccessibleRam = 0x6155007F;
         WithSyntheticBoot([0xAFFE, 0x0009], false, core =>
         {
             var bus = Sh4FirmwareContext.Active;
@@ -69,6 +72,8 @@ public sealed partial class DreamcastBootTests
                 0x80010000, reply + 160, 0x00406001]);
             for (int i = 0; i < commands.Count; i++)
                 bus.WriteMemory32(table + (uint)(i * 4), commands[i]);
+            // The synthetic firmware does not perform the BIOS DMA-area initialization.
+            bus.WriteMemory32(mapleProtection, mapleAccessibleRam);
             bus.WriteMemory32(0xA05F6C04, table);
             bus.WriteMemory32(0xA05F6C10, fromVblank ? 1u : 0u);
             bus.WriteMemory32(0xA05F6C14, 1);

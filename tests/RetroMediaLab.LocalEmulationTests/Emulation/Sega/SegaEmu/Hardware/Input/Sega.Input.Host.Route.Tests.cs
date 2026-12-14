@@ -16,6 +16,7 @@ using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Functions;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu.Hardware.Input;
 
+[Collection("Dreamcast boot")]
 public sealed partial class SegaInputHostRouteTests
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
