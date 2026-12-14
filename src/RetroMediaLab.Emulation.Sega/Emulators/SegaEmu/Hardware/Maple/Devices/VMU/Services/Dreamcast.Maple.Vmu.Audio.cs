@@ -1,6 +1,3 @@
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
-using System.IO;
-
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 internal partial class DreamcastMapleVmu

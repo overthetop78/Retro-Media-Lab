@@ -336,3 +336,54 @@ Les builds stricts conservent DEBUG/TRACE en Debug et TRACE en Release. Les bina
 Le garde `_dreamcastInUse` de ManagedCore interdit actuellement deux cœurs Dreamcast simultanés. Il ne rend pas les états précédents indépendants. Leur isolation complète nécessiterait un chantier de raccordement de machine distinct ; elle n'est ni réalisée ni déclarée acquise ici. Le contrôle n'a pas établi un nouveau défaut fonctionnel à corriger dans ces états en dehors de cette limite architecturale. Holly conserve ses propres instances, sans dépendance vers ces états SegaEmu.
 
 Tous les tests ciblés du complément sont réussis. Aucun commit créé automatiquement.
+
+## Organisation complète après bda652200 — 14 décembre 2026
+
+La demande est conservée dans `Maple.Organization.Plan.md`. La référence de code est `bda652200` ; la version après correspond au worktree restructuré, non commité. Les 103 fichiers Maple deviennent 123 fichiers : responsabilités communes, Arcade, Input et Link séparées ; MIE regroupé sous Devices/MIE ; variantes Dreamcast réparties par périphérique ; VMU locale et VMU liée séparées. Les services de configuration, de contexte et les digests communs restent à leur emplacement demandé.
+
+Le namespace commun est conservé. Aucun alias, adaptateur de compatibilité ou nouvel algorithme n'est ajouté. Les types partiels nécessaires aux extractions restent les mêmes types. Les constantes MIE, identités et diagnostics sont répartis sans changer leurs symboles ni leurs valeurs. Le diagnostic `MDRS_JVSNone` reste commun.
+
+Une comparaison Roslyn des séquences de tokens, indexées par type propriétaire, retrouve exactement les **681 membres** avant/après : méthodes, constructeurs, champs, propriétés et énumérations. Elle couvre notamment les réponses et méthodes de sérialisation ; les constructeurs primaires et héritages VMU sont conservés lors de l'extraction de la classe entière. Les valeurs des énumérations et formats de contexte ne changent pas. Les branches conditionnelles sont déplacées avec leur texte original. Les imports inutilisés sont retirés après diagnostic sémantique CS8019, avec conservation explicite de System.IO pour le dump optionnel du firmware MIE et le nouveau fichier VMU lié. Les anciens dossiers vides disparaissent.
+
+Le diff de production reste exclusivement sous SegaEmu/Hardware/Maple : aucune modification de Holly, SH-4, GameInput, JVS ou RFID. Holly ne reçoit aucune dépendance vers SegaEmu.
+
+### Validation ciblée
+
+| Contrôle | Debug | Release |
+| --- | --- | --- |
+| Compilation Chips | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Compilation SegaEmu | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Tests Holly ordinaires | 59/59 | 59/59 |
+| Tests Holly STRICT_MODE | 59/59 | 59/59 |
+| Tests Maple, VMU, routage hôte | 194/194 | 194/194 |
+| Lecture manette | 0 octet/appel | 0 octet/appel |
+
+Le mode strict conserve DEBUG/TRACE en Debug et TRACE en Release ; les binaires Chips ordinaires sont reconstruits après ce contrôle. Les avertissements préexistants du projet LocalEmulationTests sont inchangés. Aucun test permanent n'est supprimé ou modifié. Les tests existants vérifient les paquets, contextes, bornes et raccordements concernés ; les quatre réponses d'identification publiées par Holly sont également comparées sur tous leurs octets à la réponse RawDma attendue. Cela ne constitue pas un oracle matériel exhaustif de tous les périphériques.
+
+### Mesures de la seule version restructurée
+
+Références historiques conservées, sans reconstruction ni nouvelle exécution avant modification. Même environnement .NET/x64, tiering désactivé ; deux processus par configuration, 20 000 appels de chauffe puis sept séries de 100 000 appels. Chaque valeur P1/P2 ci-dessous est une médiane indépendante. Le gain de temps est `(référence − courant) / référence × 100` ; une valeur négative indique un coût supérieur.
+
+| Opération | Configuration | Référence (ns) | Courant P1 / P2 (ns) | Gain P1 / P2 | Octets/appel |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Lecture manette | Debug | 329,971 | 341,861 / 329,506 | −3,60 % / +0,14 % | 0 |
+| Lecture manette | Release | 68,974 | 77,049 / 69,268 | −11,71 % / −0,43 % | 0 |
+| Holly quatre trames | Debug | 4 154,51 | 3 863,284 / 3 927,545 | +7,01 % / +5,46 % | 0 |
+| Holly quatre trames | Release | 562,95 | 529,528 / 539,491 | +5,94 % / +4,17 % | 0 |
+| RBytes 512 | Debug | 65,02 | 46,830 / 44,927 | +27,98 % / +30,90 % | 0 |
+| RBytes 512 | Release | 16,02 | 12,304 / 12,081 | +23,20 % / +24,59 % | 0 |
+
+| Opération | Configuration | Minimum P1 / P2 (ns) | Moyenne P1 / P2 (ns) | Maximum P1 / P2 (ns) |
+| --- | --- | ---: | ---: | ---: |
+| Lecture manette | Debug | 316,534 / 303,048 | 338,622 / 328,676 | 361,608 / 349,196 |
+| Lecture manette | Release | 69,594 / 67,976 | 77,996 / 72,105 | 91,954 / 82,940 |
+| Holly quatre trames | Debug | 3 778,898 / 3 872,153 | 3 876,342 / 3 956,481 | 3 970,469 / 4 029,626 |
+| Holly quatre trames | Release | 520,779 / 510,829 | 542,317 / 541,113 | 583,134 / 589,992 |
+| RBytes 512 | Debug | 43,957 / 43,443 | 49,434 / 46,755 | 61,646 / 55,595 |
+| RBytes 512 | Release | 12,173 / 11,824 | 12,627 / 12,090 | 14,146 / 12,601 |
+
+La lecture manette réutilise le test permanent et son empreinte complète : `3279279980370915456`, identique aux mesures de référence. Le paquet neutre reste identique octet par octet. Les deux autres mesures réutilisent les projets et fixtures existants avec une méthode temporaire : vraie primitive RBytes, buffers épinglés, remise des compteurs et contrôle des 512 octets ; vrai DMA Holly avec quatre demandes d'identification, callback de publication et vérification des quatre réponses complètes. Empreintes de travail stables P1/P2 : `536900000` pour RBytes, `1315333748400000` pour les en-têtes Holly. Les contrôles complets des copies et réponses sont hors de leur boucle chronométrée.
+
+**Limite de comparaison :** l'ancien exécutable temporaire de mesure RBytes/Holly a été supprimé au lot précédent. Ces deux mesures reprennent sa charge décrite mais pas son exécutable exact : les différences d'enveloppe, d'empreinte et de fixture interdisent d'attribuer leurs écarts à la réorganisation. Elles ne démontrent donc aucun gain d'optimisation. Pour la lecture manette, le premier passage Release est plus lent ; le second rejoint la référence à 0,43 % près. La dispersion et l'absence de passage contemporain de l'ancienne version ne permettent pas d'affirmer une régression reproductible, ni de garantir une égalité stricte des performances. Aucun algorithme n'est modifié pour compenser ces écarts.
+
+Une première mise au point de la méthode temporaire Holly utilisait Assert.Equal dans la boucle et mesurait ses allocations : ce résultat est exclu. Le contrôle sans allocation le remplace dans le banc uniquement. Les sources temporaires de mesure et d'analyse sont supprimées après consolidation. Aucune campagne de jeux n'est relancée pour ce lot architectural ; les résultats machine précédents restent disponibles plus haut.

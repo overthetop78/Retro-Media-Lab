@@ -1,4 +1,3 @@
-using System.IO;
 using RetroMediaLab.Chips.Controllers.Sega.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;

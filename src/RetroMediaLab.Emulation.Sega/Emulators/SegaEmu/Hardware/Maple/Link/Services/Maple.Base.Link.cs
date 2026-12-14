@@ -1,0 +1,67 @@
+using System.Diagnostics;
+
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
+
+public abstract unsafe partial class MaplePeripheralBase : MapleBase
+{
+    protected bool RelayMapleLink()
+    {
+        var link = MapleLink.GetMapleLink(BusId, BusPort);
+        return link is null || link.Send(*InMessage);
+    }
+
+}
+
+internal abstract partial class BaseMapleLink : MapleLink, IDisposable
+{
+    protected virtual void GameTermination()
+    {
+    }
+
+}
+
+internal abstract partial class BaseMapleLink
+{
+    protected BaseMapleLink(bool storageSupported)
+    {
+        StorageSupported = storageSupported;
+        Listen(EventHandler);
+        if (IsGameStarted)
+            VmuStorage = storageSupported && UsePhysicalVmuMemory;
+    }
+
+
+    public virtual void Dispose() => Unlisten(EventHandler);
+
+
+    protected virtual void GameStarted()
+    {
+        VmuStorage = StorageSupported && UsePhysicalVmuMemory && IsConnected;
+    }
+
+
+    private void EventHandler(MapleLinkEvent kind)
+    {
+        switch (kind)
+        {
+            case MapleLinkEvent.Start:
+                GameStarted();
+                break;
+            case MapleLinkEvent.Terminate:
+                GameTermination();
+                break;
+            case MapleLinkEvent.LoadState:
+                if (VmuStorage)
+                {
+                    Trace.TraceWarning("State loaded but VMU has storage enabled");
+                    DisableStorage();
+                }
+                break;
+        }
+    }
+
+
+    internal override bool HandleGetLastError(in MapleMessage message) => true;
+
+}
