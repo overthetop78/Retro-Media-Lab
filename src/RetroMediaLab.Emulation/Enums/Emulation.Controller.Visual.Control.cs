@@ -195,4 +195,6 @@ public enum EmulationControllerVisualControl
     RightTetherRetract,
     CrossfaderLeft,
     CrossfaderRight,
+    Share,
+    ZButton,
 }

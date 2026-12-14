@@ -177,12 +177,38 @@ internal static partial class InputSettingsFunctions
             }
         };
 
-    private static EmulationControllerChoice Choice(PeripheralCategory type, Model model) => new(
-        type.ToString(), ControllerResourceKey(type, model),
-        BindingDefinitions: ControllerDefinitions(type, model),
-        CompatibleVisualIds: CompatibleVisualIds(type, model),
-        DefaultVisualId: DefaultVisualId(type, model),
-        VisualCommandIds: VisualCommandIds(type, model)) { Category = type == PeripheralCategory.None ? PeripheralHardwareCategory.None : PeripheralHardwareCategory.Gamepad };
+    private static EmulationControllerChoice Choice(
+        PeripheralCategory type,
+        Model model)
+    {
+        return new EmulationControllerChoice(
+            type.ToString(),
+            ControllerResourceKey(type, model),
+
+            BindingDefinitions:
+                ControllerDefinitions(type, model),
+
+            CompatibleVisualIds:
+                CompatibleVisualIds(type, model),
+
+            DefaultVisualId:
+                DefaultVisualId(type, model),
+
+            VisualCommandIds:
+                VisualCommandIds(type, model))
+        {
+            Category = type == PeripheralCategory.None
+
+                ? PeripheralHardwareCategory.None
+
+                : PeripheralHardwareCategory.Gamepad,
+
+            PeripheralControlBindings =
+                BuildPeripheralControlBindings(
+                    type,
+                    model)
+        };
+    }
 
     /// <summary>Décrit les touches du clavier principal selon les règles matérielles déjà utilisées.</summary>
     /// <param name="configuration">Profil et associations empruntés à consulter.</param>

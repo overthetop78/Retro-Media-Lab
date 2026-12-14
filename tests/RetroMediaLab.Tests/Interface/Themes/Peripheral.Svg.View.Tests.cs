@@ -23,7 +23,8 @@ public sealed class PeripheralSvgViewTests(StaExecutionScenarios sta)
             Mode = PeripheralVisualizationMode.Emulated,
             PeripheralId = PeripheralHardwareIds.MegaDrive6,
             ControlBindings = [new("a", "action")],
-            BitmapCommands = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, string> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = "action" }
+            BitmapCommands = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, string> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = "action" },
+            BitmapPhysicalBindings = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, RetroMediaLab.Emulation.Contracts.PeripheralControlBinding> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = new("physical-a", "a") }
         };
         var editor = new InputBindingEditor();
         editor.SetRows([new RetroMediaLab.Emulation.Contracts.InputBindingDefinition("action", "Common.Save", "")], new Dictionary<string, string>());
@@ -42,6 +43,7 @@ public sealed class PeripheralSvgViewTests(StaExecutionScenarios sta)
             Assert.Equal(source.PeripheralId, drawing.PeripheralId);
             Assert.Same(source.ControlBindings, drawing.ControlBindings);
             Assert.Same(source.BitmapCommands, drawing.BitmapCommands);
+            Assert.Same(source.BitmapPhysicalBindings, drawing.BitmapPhysicalBindings);
             var clicked = (Action<string>)typeof(ControllerVisualizer)
                 .GetField("CommandClicked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .GetValue(drawing)!;
@@ -58,9 +60,11 @@ public sealed class PeripheralSvgViewTests(StaExecutionScenarios sta)
             Assert.Null(view.Content);
             Assert.Same(active, source.SvgState);
             Assert.Null(drawing.PeripheralId);
+            Assert.Null(drawing.BitmapPhysicalBindings);
             source.SvgState = PeripheralSvgState.Empty;
             source.PeripheralId = PeripheralHardwareIds.MegaDrive3;
             Assert.Null(drawing.PeripheralId);
+            Assert.Null(drawing.BitmapPhysicalBindings);
         }
         finally
         {

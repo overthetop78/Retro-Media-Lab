@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Tyčinky</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Spouštěče</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Vnější mrtvá zóna</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Směrová podložka</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Kříže</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Kruh</value></data>
+  <data name="Controllers.Hardware.Square"><value>Čtvercové</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Trojúhelník</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Tlačítko Touchpad</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Tlačítko mikrofonu</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analogová tyč X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analogová tyč Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L spouštění kliknutím</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R tlačítko spouštění</value></data>
 </root>

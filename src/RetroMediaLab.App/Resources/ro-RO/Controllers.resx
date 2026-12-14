@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone"><value>Sticks</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Declanșatoare</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Zona de pescuit a Uniunii Europene</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Pad direcţional</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Cross</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Cerc</value></data>
+  <data name="Controllers.Hardware.Square"><value>Piață</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Triunghi</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Buton touchpad</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Buton mut Microfon</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Stick analogic X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Stick analogic Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L clic pe declanșare</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Clic pe trăgaciul R</value></data>
 </root>

@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>sticks</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Triggere</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Udvendig død zone</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Retningsblok</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Kryds</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Circle</value></data>
+  <data name="Controllers.Hardware.Square"><value>Square</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Trekantsweather forecast</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Touchpad knap</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Mikrofonknap til stumme</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analog stick X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analog stick Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L-udløserklik</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R-udløserklik</value></data>
 </root>

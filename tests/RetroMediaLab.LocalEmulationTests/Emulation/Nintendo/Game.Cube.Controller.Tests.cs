@@ -10,6 +10,28 @@ namespace RetroMediaLab.Tests.Emulation.Nintendo;
 
 public sealed class GameCubeControllerTests
 {
+    [Theory]
+    [InlineData(PeripheralHardwareIds.NintendoGameCubePad)]
+    [InlineData(PeripheralHardwareIds.NintendoGameCubeWaveBird)]
+    public void HardwareBindingsPreserveHalfPressuresAndSeparateZ(string peripheralId)
+    {
+        var settings = InputSettingsFunctions.Describe(new MachineConfiguration(ModelConstants.GameCube, string.Empty));
+        foreach (var port in settings.ControllerPorts)
+        {
+            var choice = Assert.Single(port.ControllerChoices, item => item.Id == PeripheralCategory.Joystick.ToString());
+            var bindings = choice.GetControlBindings(peripheralId);
+            Assert.Equal(22, bindings.Count);
+            var commands = choice.BindingDefinitions!.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            Assert.All(bindings, binding => Assert.Contains(binding.CommandId, commands));
+            Assert.Equal(.5f, Assert.Single(bindings, binding => binding.CommandId == InputSettingsFunctionsConstants.GameCubeLHalf).Scale);
+            Assert.Equal(.5f, Assert.Single(bindings, binding => binding.CommandId == InputSettingsFunctionsConstants.GameCubeRHalf).Scale);
+            Assert.Equal(InputSettingsFunctionsConstants.GameCubeZ, Assert.Single(bindings, binding => binding.ControlId == PeripheralControlIds.Z).CommandId);
+            Assert.DoesNotContain(bindings, binding => binding.ControlId is PeripheralControlIds.LeftTriggerClick or PeripheralControlIds.RightTriggerClick);
+            Assert.Contains(EmulationControllerVisualControl.RightStickUp, choice.VisualCommandIds!.Keys);
+            Assert.DoesNotContain(EmulationControllerVisualControl.CUp, choice.VisualCommandIds.Keys);
+        }
+    }
+
     private const int FirstPortIndex = 0;
     private const uint ExpectedButtons = (1u << 0) | (1u << 1) | (1u << 3) | (1u << 4) | (1u << 8) | (1u << 9) | (1u << 11) | (1u << 12) | (1u << 13) | (1u << 14) | (1u << 15);
     private const string KeyboardA = "Keyboard:A";

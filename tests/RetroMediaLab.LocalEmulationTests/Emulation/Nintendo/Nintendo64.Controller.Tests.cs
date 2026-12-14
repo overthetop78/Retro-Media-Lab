@@ -135,4 +135,112 @@ public sealed class Nintendo64ControllerTests
         Assert.Equal(default, mapped.Controllers[FirstPortIndex].LeftY);
         Assert.Equal(default, mapped.Controllers[FirstPortIndex].RightX);
     }
+    [Fact]
+    public void Nintendo64PublishesEveryHardwareBinding()
+    {
+        var settings = InputSettingsFunctions.Describe(
+            new MachineConfiguration(
+                ModelConstants.Nintendo64,
+                string.Empty));
+
+        foreach (var port in settings.ControllerPorts)
+        {
+            var choice = Assert.Single(
+                port.ControllerChoices,
+                item => item.Id ==
+                    PeripheralCategory.Joystick.ToString());
+
+            var bindings = choice.GetControlBindings(
+                PeripheralHardwareIds.Nintendo64Pad);
+
+            Assert.Equal(18, bindings.Count);
+
+            var commands = choice.BindingDefinitions!
+                .Select(item => item.Id)
+                .ToHashSet(StringComparer.Ordinal);
+
+            Assert.All(
+                bindings,
+                binding => Assert.Contains(
+                    binding.CommandId,
+                    commands));
+
+            Assert.Equal(
+                bindings.Count,
+                bindings
+                    .Select(binding => (
+                        binding.ControlId,
+                        binding.PositionId))
+                    .Distinct()
+                    .Count());
+        }
+    }
+
+    [Fact]
+    public void Nintendo64CButtonsRemainIndependent()
+    {
+        var settings = InputSettingsFunctions.Describe(
+            new MachineConfiguration(
+                ModelConstants.Nintendo64,
+                string.Empty));
+
+        var choice = Assert.Single(
+            settings.ControllerPorts[0].ControllerChoices,
+            item => item.Id ==
+                PeripheralCategory.Joystick.ToString());
+
+        var bindings = choice.GetControlBindings(
+            PeripheralHardwareIds.Nintendo64Pad);
+
+        string[] controls =
+        [
+            PeripheralControlIds.CUp,
+            PeripheralControlIds.CDown,
+            PeripheralControlIds.CLeft,
+            PeripheralControlIds.CRight
+        ];
+
+        foreach (var controlId in controls)
+        {
+            var binding = Assert.Single(
+                bindings,
+                item => item.ControlId == controlId);
+
+            Assert.Null(binding.PositionId);
+        }
+    }
+
+    [Fact]
+    public void Nintendo64AnalogStickHasNoClickBinding()
+    {
+        var settings = InputSettingsFunctions.Describe(
+            new MachineConfiguration(
+                ModelConstants.Nintendo64,
+                string.Empty));
+
+        var choice = Assert.Single(
+            settings.ControllerPorts[0].ControllerChoices,
+            item => item.Id ==
+                PeripheralCategory.Joystick.ToString());
+
+        var bindings = choice.GetControlBindings(
+            PeripheralHardwareIds.Nintendo64Pad);
+
+        Assert.DoesNotContain(
+            bindings,
+            item => item.ControlId ==
+                PeripheralControlIds.LeftStickClick);
+
+        Assert.Equal(
+            2,
+            bindings.Count(item =>
+                item.ControlId ==
+                    PeripheralControlIds.LeftStickX));
+
+        Assert.Equal(
+            2,
+            bindings.Count(item =>
+                item.ControlId ==
+                    PeripheralControlIds.LeftStickY));
+    }
 }

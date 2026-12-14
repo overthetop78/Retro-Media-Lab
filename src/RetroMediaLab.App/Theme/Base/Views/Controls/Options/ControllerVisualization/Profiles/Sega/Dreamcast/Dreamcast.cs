@@ -38,6 +38,11 @@ internal static partial class ControllerArtworkCatalog
 
     private static ProfileDefinition CreateDreamcast() => new(ControllerArtworkFileNames.Dreamcast,
             [
+            new(EmulationControllerVisualControl.StickUp, ControllerVisualZoneShape.JoystickDirection, 18.5d, 21d, 13d, 13d),
+            new(EmulationControllerVisualControl.StickDown, ControllerVisualZoneShape.JoystickDirection, 18.5d, 21d, 13d, 13d),
+            new(EmulationControllerVisualControl.StickLeft, ControllerVisualZoneShape.JoystickDirection, 18.5d, 21d, 13d, 13d),
+            new(EmulationControllerVisualControl.StickRight, ControllerVisualZoneShape.JoystickDirection, 18.5d, 21d, 13d, 13d),
+
                 new(EmulationControllerVisualControl.DirectionUp, ControllerVisualZoneShape.DirectionalPad, 18d, 40d, 13d, 16d),
                 new(EmulationControllerVisualControl.DirectionDown, ControllerVisualZoneShape.DirectionalPad, 18d, 40d, 13d, 16d),
                 new(EmulationControllerVisualControl.DirectionLeft, ControllerVisualZoneShape.DirectionalPad, 18d, 40d, 13d, 16d),

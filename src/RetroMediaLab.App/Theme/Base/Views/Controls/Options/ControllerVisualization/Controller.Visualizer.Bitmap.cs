@@ -2,6 +2,8 @@ using static RetroMediaLab.App.Constants.Input.ControllerVisualization.Periphera
 using RetroMediaLab.App.Contracts.Input;
 using RetroMediaLab.App.Services.Input.ControllerVisualization;
 using RetroMediaLab.Emulation.Enums;
+using RetroMediaLab.Emulation.Contracts;
+using RetroMediaLab.App.Enums.Input.ControllerVisualization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -34,6 +36,35 @@ public sealed partial class ControllerVisualizer
         }
     }
 
+    private IReadOnlyDictionary<
+        EmulationControllerVisualControl,
+        PeripheralControlBinding>?
+            _bitmapPhysicalBindings;
+
+    internal IReadOnlyDictionary<
+        EmulationControllerVisualControl,
+        PeripheralControlBinding>?
+            BitmapPhysicalBindings
+    {
+        get => _bitmapPhysicalBindings;
+
+        set
+        {
+            if (ReferenceEquals(
+                    _bitmapPhysicalBindings,
+                    value))
+            {
+                return;
+            }
+
+            _bitmapPhysicalBindings = value;
+
+            RebuildBitmapElements();
+
+            NotifyPresentationChanged();
+        }
+    }
+
     private void LoadBitmapArtwork()
     {
         if (!PeripheralArtworkResolver.TryGetBitmap(
@@ -47,12 +78,16 @@ public sealed partial class ControllerVisualizer
 
         RebuildBitmapElements();
 
+        RebuildBitmapAnalogSticks();
+
         InvalidateVisual();
     }
 
     private void ReleaseBitmapArtwork()
     {
         _bitmapProfile = null;
+
+        _bitmapAnalogSticks = [];
     }
 
     private void RebuildBitmapElements()
@@ -60,13 +95,33 @@ public sealed partial class ControllerVisualizer
         if (_bitmapProfile is null)
             return;
 
-        _commandGeometries = _bitmapCommands is not null
+        _hoveredTarget = null;
 
-            ? PeripheralBitmapGeometryBuilder.Build(
-                _bitmapProfile.Zones,
-                _bitmapCommands)
+        Cursor = null;
 
-            : [];
+        if (_mode == PeripheralVisualizationMode.Physical)
+        {
+            _commandGeometries =
+                _bitmapPhysicalBindings is not null
+
+                    ? PeripheralBitmapGeometryBuilder.BuildPhysical(
+                        _bitmapProfile.Zones,
+                        _bitmapPhysicalBindings)
+
+                    : [];
+
+            return;
+        }
+
+        _commandGeometries =
+            _bitmapCommands is not null
+
+                ? PeripheralBitmapGeometryBuilder.Build(
+                    _bitmapProfile.Zones,
+                    _bitmapCommands,
+                    _controlBindings)
+
+                : [];
     }
 
     private Rect GetBitmapBounds()
@@ -126,5 +181,7 @@ public sealed partial class ControllerVisualizer
             bounds);
 
         DrawArtworkInteractions(drawingContext);
+
+        DrawBitmapAnalogSticks(drawingContext);
     }
 }

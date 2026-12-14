@@ -12,6 +12,10 @@ public sealed partial class ControllerVisualizer
     private IReadOnlyList<PeripheralSvgCommandGeometry>
         _commandGeometries = [];
 
+    private double _interactionPenScale = double.NaN;
+    private Pen? _activeInteractionPen;
+    private Pen? _hoverInteractionPen;
+
     private static readonly Brush ActiveHighlight =
         CreateBrush(
             Color.FromArgb(ActiveAlpha, ActiveRed, ActiveGreen, ActiveBlue));
@@ -91,6 +95,52 @@ public sealed partial class ControllerVisualizer
         return matrix;
     }
 
+    private void EnsureInteractionPens(double scale)
+    {
+        if (_interactionPenScale == scale
+            && _activeInteractionPen is not null
+            && _hoverInteractionPen is not null)
+        {
+            return;
+        }
+
+        double thickness = scale > 0d
+            ? HighlightStrokeWidth / scale
+            : HighlightStrokeWidth;
+
+        _activeInteractionPen =
+            new Pen(ActiveBorder, thickness);
+
+        _hoverInteractionPen =
+            new Pen(HoverBorder, thickness);
+
+        _activeInteractionPen.Freeze();
+
+        _hoverInteractionPen.Freeze();
+
+        _interactionPenScale = scale;
+    }
+
+    private float ReadArtworkInteractionValue(
+        PeripheralSvgCommandGeometry command)
+    {
+        if (_bitmapProfile is not null
+            && IsBitmapAnalogTrigger(command.ControlId))
+        {
+            return ReadAnalogControlValue(
+                command.ControlId);
+        }
+
+        return _mode == PeripheralVisualizationMode.Physical
+
+            ? _state.GetPhysicalValue(
+                command.ControlId,
+                command.PositionId)
+
+            : _state.GetValue(
+                command.CommandId);
+    }
+
     private void DrawArtworkInteractions(
         DrawingContext drawingContext)
     {
@@ -98,6 +148,12 @@ public sealed partial class ControllerVisualizer
             return;
 
         var matrix = GetArtworkTransform();
+
+        double scale = Math.Max(
+            Math.Abs(matrix.M11),
+            Math.Abs(matrix.M22));
+
+        EnsureInteractionPens(scale);
 
         drawingContext.PushTransform(
             new MatrixTransform(matrix));
@@ -108,18 +164,12 @@ public sealed partial class ControllerVisualizer
                             command.CommandId, command.ControlId, command.PositionId);
 
 
-            float value =
-                _mode == PeripheralVisualizationMode.Physical
-
-                    ? _state.GetPhysicalValue(
-                        command.ControlId,
-                        command.PositionId)
-
-                    : _state.GetValue(
-                        command.CommandId);
+            float value = ReadArtworkInteractionValue(command);
 
             bool active =
-                Math.Abs(value) > ActivationThreshold;
+                !command.SuppressActiveHighlight
+                && float.IsFinite(value)
+                && Math.Abs(value) > ActivationThreshold;
 
 
             if (!hovered && !active)
@@ -129,25 +179,34 @@ public sealed partial class ControllerVisualizer
                 ? ActiveHighlight
                 : HoverHighlight;
 
-            var border = active
-                ? ActiveBorder
-                : HoverBorder;
+            var pen = active
 
-            double scale = Math.Max(
-                Math.Abs(matrix.M11),
-                Math.Abs(matrix.M22));
+                ? _activeInteractionPen!
 
-            var pen = new Pen(
-                border,
-                scale > 0 ? HighlightStrokeWidth / scale : HighlightStrokeWidth);
+                : _hoverInteractionPen!;
+
+            bool analogTrigger =
+                _bitmapProfile is not null
+                && IsBitmapAnalogTrigger(command.ControlId);
 
             foreach (var geometry in
                 command.HighlightGeometries)
             {
-                drawingContext.DrawGeometry(
-                    fill,
-                    pen,
-                    geometry);
+                if (analogTrigger && active)
+                {
+                    DrawAnalogTrigger(
+                        drawingContext,
+                        geometry,
+                        value,
+                        pen);
+                }
+                else
+                {
+                    drawingContext.DrawGeometry(
+                        fill,
+                        pen,
+                        geometry);
+                }
             }
         }
 

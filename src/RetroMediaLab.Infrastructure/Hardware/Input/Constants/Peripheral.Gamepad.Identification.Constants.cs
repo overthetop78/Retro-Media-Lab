@@ -7,6 +7,8 @@ internal static class PeripheralGamepadIdentificationConstants
     internal const string PdpManufacturer = "PDP";
     internal const string UnknownManufacturer = "Unknown";
     internal const string Xbox360Name = "Xbox 360 Controller";
+    internal const string XboxOneName = "Xbox One Controller";
+    internal const string XboxOneMachine = "Xbox One";
     internal const string XboxSeriesName = "Xbox Series Controller";
     internal const string XboxRematchCoreName = "Xbox Rematch Core";
     internal const string DualShock4Name = "DualShock 4";
@@ -31,4 +33,16 @@ internal static class PeripheralGamepadIdentificationConstants
     internal const ushort MegaDrive6UsbReplicaProductId = 0xE501;
     internal const ushort Nintendo64UsbReplicaVendorId = 0x0079;
     internal const ushort Nintendo64UsbReplicaProductId = 0x0006;
+    internal const string SegaManufacturer = "Sega";
+    internal const string DreamcastName = "Dreamcast Controller";
+    internal const string DreamcastMachine = "Dreamcast";
+    internal const string SaturnName = "Saturn Control Pad";
+    internal const string Saturn3DName = "Saturn 3D Control Pad";
+    internal const string SaturnMachine = "Saturn";
+    internal const string NintendoManufacturer = "Nintendo";
+    internal const string Nintendo64Name = "Nintendo 64 Controller";
+    internal const string Nintendo64Machine = "Nintendo 64";
+    internal const string GameCubeName = "GameCube Controller";
+    internal const string GameCubeMachine = "GameCube";
+    internal const string WaveBirdName = "WaveBird Wireless Controller";
 }

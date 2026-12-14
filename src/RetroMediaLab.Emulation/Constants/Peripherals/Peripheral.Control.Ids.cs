@@ -59,4 +59,14 @@ public static class PeripheralControlIds
     public const string Pressure = "pressure";
     public const string TiltX = "tilt-x";
     public const string TiltY = "tilt-y";
+    public const string Share = "share";
+    public const string TouchPad = "touch-pad";
+    public const string TouchPadClick = "touch-pad-click";
+    public const string MicrophoneMute = "microphone-mute";
+    public const string CUp = "c-up";
+    public const string CDown = "c-down";
+    public const string CLeft = "c-left";
+    public const string CRight = "c-right";
+    public const string LeftTriggerClick = "left-trigger-click";
+    public const string RightTriggerClick = "right-trigger-click";
 }

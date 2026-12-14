@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Stäbe</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Auslöser</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Äußere Totzone</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Richtbremse</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Kreuzung</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Kreis</value></data>
+  <data name="Controllers.Hardware.Square"><value>Quadrat</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Dreieck</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Touchpad-Taste</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Mikrofon-Stummschaltfläche</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analogstift X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analogstift Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L Triggerklick</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R Triggerklick</value></data>
 </root>

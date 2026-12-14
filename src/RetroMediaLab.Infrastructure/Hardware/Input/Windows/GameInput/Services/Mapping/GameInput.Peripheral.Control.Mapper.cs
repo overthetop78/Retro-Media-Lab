@@ -53,6 +53,29 @@ internal static class GameInputPeripheralControlMapper
                 gamepad,
                 destination);
         }
+
+        MapSystemButtons(state.SystemButtons, destination);
+    }
+
+    private static void MapSystemButtons(
+        GameInputSystemButtons buttons,
+        Dictionary<string, float> destination)
+    {
+        destination[
+            PeripheralPhysicalSourceIds.GamepadGuide] =
+
+            (buttons & GameInputSystemButtons.Guide) != 0
+
+                ? 1f
+                : 0f;
+
+        destination[
+            PeripheralPhysicalSourceIds.GamepadShare] =
+
+            (buttons & GameInputSystemButtons.Share) != 0
+
+                ? 1f
+                : 0f;
     }
 
     private static void MapGamepad(

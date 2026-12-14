@@ -1,5 +1,6 @@
 using RetroMediaLab.App.Contracts.Input;
 using RetroMediaLab.App.Views.Controls.Options.ControllerVisualization;
+using RetroMediaLab.Infrastructure.Hardware.Input.Dictionaries.Peripherals;
 
 namespace RetroMediaLab.App.Services.Input.ControllerVisualization;
 
@@ -14,24 +15,27 @@ internal static class PeripheralArtworkResolver
             || TryGetBitmap(peripheralId, out _);
     }
 
-    internal static bool TryGetBitmap(
-        string? peripheralId,
-        out ControllerArtworkProfile? profile)
+    internal static bool TryGetBitmap(string? peripheralId, out ControllerArtworkProfile? profile)
     {
         profile = null;
-
         if (string.IsNullOrWhiteSpace(peripheralId))
             return false;
 
-        if (!ControllerArtworkCatalog.TryGetProfile(
-                peripheralId,
-                out var result))
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        while (!string.IsNullOrWhiteSpace(peripheralId) && visited.Add(peripheralId))
         {
-            return false;
+            if (ControllerArtworkCatalog.TryGetProfile(peripheralId, out var result))
+            {
+                profile = result;
+                return true;
+            }
+
+            if (!PeripheralHardwareCatalog.TryGet(peripheralId, out var definition))
+                return false;
+
+            peripheralId = definition.LayoutId;
         }
 
-        profile = result;
-
-        return true;
+        return false;
     }
 }

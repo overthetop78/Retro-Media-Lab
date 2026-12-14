@@ -209,8 +209,22 @@ internal static class GameInputControllerStateReader
             if (entry.Descriptor.StandardCapabilities.HasFlightStick &&
                 reading.GetFlightStickState(out var flightValue)) flight = flightValue;
             GameInputGamepadState? gamepad = null;
-            if (entry.Descriptor.StandardCapabilities.HasGamepad &&
-                reading.GetGamepadState(out var gamepadValue)) gamepad = gamepadValue;
+            if (entry.Descriptor.StandardCapabilities.HasGamepad
+                && reading.GetGamepadState(out var gamepadValue))
+            {
+                gamepad = gamepadValue;
+            }
+            else if (entry.Mapper is not null
+                     && (axes.Length > 0
+                         || buttons.Length > 0
+                         || switches.Length > 0))
+            {
+                gamepad = GameInputGamepadStateMapper.Map(
+                    entry.Mapper,
+                    axes,
+                    buttons,
+                    switches);
+            }
             GameInputRacingWheelState? wheel = null;
             if (entry.Descriptor.StandardCapabilities.HasRacingWheel &&
                 reading.GetRacingWheelState(out var wheelValue)) wheel = wheelValue;

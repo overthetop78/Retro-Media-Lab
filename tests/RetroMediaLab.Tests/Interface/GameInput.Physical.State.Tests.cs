@@ -9,6 +9,63 @@ namespace RetroMediaLab.Tests.Interface;
 [Collection("WPF")]
 public sealed class GameInputPhysicalStateTests
 {
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    public void DetailedReaderUsesDirectStateOrExistingMapperOnlyWhenAvailable(bool direct, bool hasMapper, bool hasArrays)
+    {
+        int mapperCalls = 0;
+        var mapper = ControlledDependencies.Simulate<IGameInputMapper>((method, args) =>
+        {
+            mapperCalls++;
+            if (method.Name == "GetGamepadAxisMappingInfo")
+            {
+                args[1] = new GameInputAxisMapping { ControllerElementKind = GameInputElementKind.Axis, ControllerIndex = 0 };
+                return (GameInputGamepadAxes)args[0]! == GameInputGamepadAxes.LeftThumbstickX;
+            }
+            if (method.Name == "GetGamepadButtonMappingInfo")
+            {
+                args[1] = new GameInputButtonMapping { ControllerElementKind = GameInputElementKind.Button, ControllerIndex = 2 };
+                return (GameInputGamepadButtons)args[0]! == GameInputGamepadButtons.A;
+            }
+            throw new InvalidOperationException(method.Name);
+        });
+        var directState = new GameInputGamepadState { LeftThumbstickX = .9f, Buttons = GameInputGamepadButtons.B };
+        var reading = Reading(direct ? directState : null);
+        var descriptor = DeviceListScenarios.Device("detailed");
+        var entry = new GameInputDeviceEntry(descriptor.Id, descriptor.ProductName,
+            GameInputKind.Gamepad | (hasArrays ? GameInputKind.Controller : 0), null!, IntPtr.Zero, hasMapper ? mapper : null, true, descriptor);
+        var released = new List<object>();
+        var previous = GameInputDiagnostics.LastDetailedRead;
+        try
+        {
+            var result = GameInputControllerStateReader.ReadDetailed(Input(reading), entry, new Dictionary<string, byte[]>(),
+                new Dictionary<string, GameInputSystemButtons>(), _ => false,
+                value => { if (value is not null) released.Add(value); });
+            if (direct)
+            {
+                Assert.Equal(directState, result.Gamepad);
+                Assert.Equal(0, mapperCalls);
+            }
+            else if (hasMapper && hasArrays)
+            {
+                Assert.True(mapperCalls > 0);
+                Assert.True(result.Gamepad.HasValue);
+                Assert.Equal(-.5f, result.Gamepad.Value.LeftThumbstickX);
+                Assert.Equal(GameInputGamepadButtons.A, result.Gamepad.Value.Buttons);
+            }
+            else
+            {
+                Assert.Null(result.Gamepad);
+                Assert.Equal(0, mapperCalls);
+            }
+            Assert.Same(reading, Assert.Single(released));
+        }
+        finally { GameInputDiagnostics.LastDetailedRead = previous; }
+    }
+
     [Fact]
     public void NativeArraysPreserveButtonsAxesAndSwitches()
     {

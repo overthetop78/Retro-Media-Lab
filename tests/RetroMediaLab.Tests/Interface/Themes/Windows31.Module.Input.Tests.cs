@@ -93,7 +93,8 @@ public sealed class Windows31ModuleInputTests(StaExecutionScenarios sta)
             PeripheralId = RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.MegaDrive6,
             Mode = RetroMediaLab.App.Enums.Input.ControllerVisualization.PeripheralVisualizationMode.Emulated,
             ControlBindings = [new PeripheralControlBinding("a", "action")],
-            BitmapCommands = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, string> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = "action" }
+            BitmapCommands = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, string> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = "action" },
+            BitmapPhysicalBindings = new Dictionary<RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl, RetroMediaLab.Emulation.Contracts.PeripheralControlBinding> { [RetroMediaLab.Emulation.Enums.EmulationControllerVisualControl.FaceA] = new("physical-a", "a") }
         };
         var view = new PeripheralArtworkView(original, editor);
         try
@@ -102,6 +103,7 @@ public sealed class Windows31ModuleInputTests(StaExecutionScenarios sta)
             Assert.Equal(original.PeripheralId, drawing.PeripheralId);
             Assert.Same(original.ControlBindings, drawing.ControlBindings);
             Assert.Same(original.BitmapCommands, drawing.BitmapCommands);
+            Assert.Same(original.BitmapPhysicalBindings, drawing.BitmapPhysicalBindings);
             Assert.Equal(original.Mode, drawing.Mode);
             var clicked = (Action<string>)typeof(RetroMediaLab.App.Views.Controls.Options.ControllerVisualizer)
                 .GetField("CommandClicked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
@@ -124,6 +126,7 @@ public sealed class Windows31ModuleInputTests(StaExecutionScenarios sta)
             Assert.Same(state, original.SvgState);
             Assert.Null(view.Content);
             Assert.Null(drawing.PeripheralId);
+            Assert.Null(drawing.BitmapPhysicalBindings);
             original.SvgState = RetroMediaLab.App.Contracts.Input.ControllerVisualization.PeripheralSvgState.Empty;
             Assert.NotSame(original.SvgState, state);
             Assert.Same(RetroMediaLab.App.Contracts.Input.ControllerVisualization.PeripheralSvgState.Empty, drawing.SvgState);

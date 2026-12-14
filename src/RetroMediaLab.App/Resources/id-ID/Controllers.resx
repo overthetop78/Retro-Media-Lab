@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Tongkat</value></data>
   <data name="Controllers.TriggerDeadZone"><value>Triggers</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Zona mati luar</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Tabung direksi</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Silang</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Lingkaran</value></data>
+  <data name="Controllers.Hardware.Square"><value>Kotak</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Segitiga</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Tombol pad sentuh</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Tombol bisu Mikrofon</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analog stick X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analog tetap Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>Klik pemicu L</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Klik pemicu R</value></data>
 </root>

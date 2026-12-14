@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Joysticks</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Gâchettes</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Zone morte extérieure</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Croix directionnelle</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Croix</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Cercle</value></data>
+  <data name="Controllers.Hardware.Square"><value>Carré</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Triangle</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Pavé tactile</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Clic du pavé tactile</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Coupure du microphone</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Stick analogique X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Stick analogique Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>Contact de fin de course L</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Contact de fin de course R</value></data>
 </root>

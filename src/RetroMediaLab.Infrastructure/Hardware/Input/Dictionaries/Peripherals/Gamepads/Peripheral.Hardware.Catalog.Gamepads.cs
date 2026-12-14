@@ -18,6 +18,8 @@ public static partial class PeripheralHardwareCatalog
                 PeripheralGamepadIdentificationConstants.MicrosoftManufacturer,
                 PeripheralHardwareCategory.Gamepad)
             {
+                Controls = CreateStandardGamepadControls(),
+
                 AssociatedMachines =
                 [
                     new(PeripheralGamepadIdentificationConstants.MicrosoftManufacturer, PeripheralGamepadIdentificationConstants.Xbox360Machine)
@@ -34,6 +36,23 @@ public static partial class PeripheralHardwareCatalog
             });
 
         definitions.Add(
+            PeripheralHardwareIds.XboxOne,
+            new PeripheralHardwareDefinition(
+                PeripheralHardwareIds.XboxOne,
+                PeripheralGamepadIdentificationConstants.XboxOneName,
+                PeripheralGamepadIdentificationConstants.MicrosoftManufacturer,
+                PeripheralHardwareCategory.Gamepad)
+            {
+                Controls = CreateStandardGamepadControls(),
+
+                AssociatedMachines =
+                [
+                    new(PeripheralGamepadIdentificationConstants.MicrosoftManufacturer,
+                        PeripheralGamepadIdentificationConstants.XboxOneMachine)
+                ]
+            });
+
+        definitions.Add(
             PeripheralHardwareIds.XboxSeries,
             new PeripheralHardwareDefinition(
                 PeripheralHardwareIds.XboxSeries,
@@ -41,6 +60,8 @@ public static partial class PeripheralHardwareCatalog
                 PeripheralGamepadIdentificationConstants.MicrosoftManufacturer,
                 PeripheralHardwareCategory.Gamepad)
             {
+                Controls = CreateStandardGamepadControls(supportsShare: true),
+
                 AssociatedMachines =
                 [
                     new(PeripheralGamepadIdentificationConstants.MicrosoftManufacturer, PeripheralGamepadIdentificationConstants.XboxSeriesXMachine),
@@ -65,6 +86,8 @@ public static partial class PeripheralHardwareCatalog
                 PeripheralGamepadIdentificationConstants.PdpManufacturer,
                 PeripheralHardwareCategory.Gamepad)
             {
+                Controls = CreateStandardGamepadControls(supportsShare: true),
+
                 Identities =
                 [
                     new()
@@ -84,6 +107,8 @@ public static partial class PeripheralHardwareCatalog
                 PeripheralGamepadIdentificationConstants.SonyManufacturer,
                 PeripheralHardwareCategory.Gamepad)
             {
+                Controls = CreateSonyGamepadControls(dualSense: false),
+
                 AssociatedMachines =
                 [
                     new(PeripheralGamepadIdentificationConstants.SonyManufacturer, PeripheralGamepadIdentificationConstants.PlayStation4Machine)
@@ -115,6 +140,8 @@ public static partial class PeripheralHardwareCatalog
                 PeripheralGamepadIdentificationConstants.SonyManufacturer,
                 PeripheralHardwareCategory.Gamepad)
             {
+                Controls = CreateSonyGamepadControls(dualSense: true),
+
                 AssociatedMachines =
                 [
                     new(PeripheralGamepadIdentificationConstants.SonyManufacturer, PeripheralGamepadIdentificationConstants.PlayStation5Machine)

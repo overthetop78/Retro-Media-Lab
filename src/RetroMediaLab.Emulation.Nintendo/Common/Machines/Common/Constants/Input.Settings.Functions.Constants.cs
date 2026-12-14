@@ -87,4 +87,5 @@ internal static class InputSettingsFunctionsConstants
     internal const string ResourceMouseButtonRight = "Emulation.Mouse.Button.Right";
     internal const string MouseLeft = "Mouse:Left";
     internal const string MouseRight = "Mouse:Right";
+    internal const float GameCubeHalfPressureScale = 0.5f;
 }

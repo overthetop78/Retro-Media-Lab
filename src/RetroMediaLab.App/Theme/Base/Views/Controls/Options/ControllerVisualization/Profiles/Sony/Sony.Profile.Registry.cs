@@ -54,8 +54,6 @@ internal static partial class ControllerArtworkCatalog
         profiles[PeripheralHardwareIds.SonyJustifier] = CreateSonyJustifier();
         profiles[PeripheralHardwareIds.SonyDualShock2] = CreateSonyDualShock2();
         profiles[PeripheralHardwareIds.SonyDualShock3] = CreateSonyDualShock3();
-        profiles[PeripheralHardwareIds.SonyDualShock4] = CreateSonyDualShock4();
-        profiles[PeripheralHardwareIds.SonyDualSense] = CreateSonyDualSense();
         profiles[PeripheralHardwareIds.SonyPsp1000] = CreateSonyPsp1000();
         profiles[PeripheralHardwareIds.SonyPsp2000] = CreateSonyPsp2000();
         profiles[PeripheralHardwareIds.SonyPsp3000] = CreateSonyPsp3000();

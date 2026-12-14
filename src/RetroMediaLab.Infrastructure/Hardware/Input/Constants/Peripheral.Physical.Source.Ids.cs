@@ -28,6 +28,12 @@ public static class PeripheralPhysicalSourceIds
 
     public const string GamepadRightTrigger =
         "gamepad:right-trigger";
+    public const string GamepadGuide =
+        "gamepad:system:guide";
+
+    public const string GamepadShare =
+        "gamepad:system:share";
+
     public const string Separator = ":";
     public const string Up = "up";
     public const string Down = "down";

@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Pegatinas</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Los desencadenantes</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Zona de muertos</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Almohadilla de dirección</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Cruz</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Circle</value></data>
+  <data name="Controllers.Hardware.Square"><value>Plaza</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Triángulo</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Botón táctil</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Botón mudo de micrófono</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Pergamino analógico X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analógico de palo Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L botón de activación</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R de activación</value></data>
 </root>

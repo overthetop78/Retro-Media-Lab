@@ -41,7 +41,8 @@ internal sealed class PeripheralArtworkView : UserControl, IDisposable
         if (_disposed)
             return;
 
-        _visualizer.Mode = _source.Mode;
+        _visualizer.Mode =
+            _source.Mode;
 
         _visualizer.PeripheralId =
             _source.PeripheralId;
@@ -51,6 +52,9 @@ internal sealed class PeripheralArtworkView : UserControl, IDisposable
 
         _visualizer.BitmapCommands =
             _source.BitmapCommands;
+
+        _visualizer.BitmapPhysicalBindings =
+            _source.BitmapPhysicalBindings;
 
         _visualizer.SvgState =
             _source.SvgState;
@@ -72,6 +76,7 @@ internal sealed class PeripheralArtworkView : UserControl, IDisposable
                 finally
                 {
                     _visualizer.BitmapCommands = null;
+                    _visualizer.BitmapPhysicalBindings = null;
                     _visualizer.ControlBindings = [];
                     _visualizer.PeripheralId = null;
                     _visualizer.SvgState = PeripheralSvgState.Empty;

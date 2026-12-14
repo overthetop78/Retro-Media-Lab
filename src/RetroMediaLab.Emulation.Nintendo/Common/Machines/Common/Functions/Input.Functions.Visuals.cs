@@ -91,18 +91,18 @@ internal static partial class InputSettingsFunctions
             [EmulationControllerVisualControl.StickDown] = InputSettingsFunctionsConstants.GameCubeStickDown,
             [EmulationControllerVisualControl.StickLeft] = InputSettingsFunctionsConstants.GameCubeStickLeft,
             [EmulationControllerVisualControl.StickRight] = InputSettingsFunctionsConstants.GameCubeStickRight,
-            [EmulationControllerVisualControl.CUp] = InputSettingsFunctionsConstants.GameCubeCUp,
-            [EmulationControllerVisualControl.CDown] = InputSettingsFunctionsConstants.GameCubeCDown,
-            [EmulationControllerVisualControl.CLeft] = InputSettingsFunctionsConstants.GameCubeCLeft,
-            [EmulationControllerVisualControl.CRight] = InputSettingsFunctionsConstants.GameCubeCRight,
+            [EmulationControllerVisualControl.RightStickUp] = InputSettingsFunctionsConstants.GameCubeCUp,
+            [EmulationControllerVisualControl.RightStickDown] = InputSettingsFunctionsConstants.GameCubeCDown,
+            [EmulationControllerVisualControl.RightStickLeft] = InputSettingsFunctionsConstants.GameCubeCLeft,
+            [EmulationControllerVisualControl.RightStickRight] = InputSettingsFunctionsConstants.GameCubeCRight,
             [EmulationControllerVisualControl.PrimaryAction] = EmulationControllerCommandIds.B,
             [EmulationControllerVisualControl.SecondaryAction] = EmulationControllerCommandIds.A,
             [EmulationControllerVisualControl.TertiaryAction] = EmulationControllerCommandIds.Y,
             [EmulationControllerVisualControl.QuaternaryAction] = EmulationControllerCommandIds.X,
             [EmulationControllerVisualControl.Start] = EmulationControllerCommandIds.Start,
-            [EmulationControllerVisualControl.LeftShoulder] = InputSettingsFunctionsConstants.GameCubeL,
-            [EmulationControllerVisualControl.RightShoulder] = InputSettingsFunctionsConstants.GameCubeR,
-            [EmulationControllerVisualControl.RightTrigger] = InputSettingsFunctionsConstants.GameCubeZ
+            [EmulationControllerVisualControl.LeftTrigger] = InputSettingsFunctionsConstants.GameCubeL,
+            [EmulationControllerVisualControl.RightTrigger] = InputSettingsFunctionsConstants.GameCubeR,
+            [EmulationControllerVisualControl.ZButton] = InputSettingsFunctionsConstants.GameCubeZ
         };
 
     private static IReadOnlyDictionary<EmulationControllerVisualControl, string>
@@ -124,6 +124,7 @@ internal static partial class InputSettingsFunctions
             [EmulationControllerVisualControl.CRight] = InputSettingsFunctionsConstants.Nintendo64CRight,
             [EmulationControllerVisualControl.LeftShoulder] = EmulationControllerCommandIds.L,
             [EmulationControllerVisualControl.RightShoulder] = EmulationControllerCommandIds.R,
+            [EmulationControllerVisualControl.ZButton] = EmulationControllerCommandIds.L2,
             [EmulationControllerVisualControl.Start] = EmulationControllerCommandIds.Start
         };
 

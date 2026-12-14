@@ -121,6 +121,7 @@ internal static partial class ControllerArtworkCatalog
         profiles[PeripheralHardwareIds.DreamcastTwinStick] = CreateDreamcastTwinStick();
         profiles[PeripheralHardwareIds.FlightStick] = CreateFlightStick();
         profiles[PeripheralHardwareIds.RacingWheel] = CreateRacingWheel();
+        RegisterStandardGamepadProfiles(profiles);
         return profiles;
     }
 }

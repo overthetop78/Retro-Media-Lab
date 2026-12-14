@@ -5,4 +5,6 @@ public sealed record PeripheralControlBinding(
     string CommandId)
 {
     public string? PositionId { get; init; }
+
+    public float Scale { get; init; } = 1f;
 }

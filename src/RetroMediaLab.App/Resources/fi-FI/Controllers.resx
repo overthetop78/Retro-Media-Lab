@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Tarrat</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Laukaisimet</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Ulkoinen kuollut alue</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Suuntausalusta</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Risti</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Ympyrä</value></data>
+  <data name="Controllers.Hardware.Square"><value>Neliö</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Kolmio</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Kosketusalusta</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Kosketuspainike</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Mikrofonin mykkä painike</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analoginen tikku X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analoginen tikku Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L- liipaisinpainike</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R-liipaisin napsauta</value></data>
 </root>

@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone"><value>Sticks</value></data>
   <data name="Controllers.TriggerDeadZone"><value>Triggers</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Yttre döda zonen</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Riktningsdyna</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors Kors</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Cirkel</value></data>
+  <data name="Controllers.Hardware.Square"><value>Square Square</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Triangeln</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Touchpad knapp</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Mikrofon mute knapp</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analog stick X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analog stick Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L trigger click</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R trigger click</value></data>
 </root>

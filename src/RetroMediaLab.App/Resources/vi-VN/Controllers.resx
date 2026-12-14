@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Chấm</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>bộ gây nên</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Vùng chết ngoài</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Màu:</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Qua</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Tròn</value></data>
+  <data name="Controllers.Hardware.Square"><value>Hình vuông</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Tam giác</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Nút nhấn</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Nút âm thanh nhỏ</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Thanh toán X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Dấu phân tích Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>Tôi gây ra nhắp vào</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Nhấn vào nút gây nên</value></data>
 </root>

@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>棍子( 棍子 )</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>触发器</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>外死亡区</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>方向垫</value></data>
+  <data name="Controllers.Hardware.Cross"><value>十字形线</value></data>
+  <data name="Controllers.Hardware.Circle"><value>圆形</value></data>
+  <data name="Controllers.Hardware.Square"><value>平方边</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>三角形</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>触摸盘</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>触摸板按钮</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>微声按钮</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>类似棒 X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>类似棒 Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L 触发点</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R 触发点</value></data>
 </root>

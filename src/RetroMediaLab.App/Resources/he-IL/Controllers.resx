@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>מקלות</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>טריגר</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>אזור מת</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>ריצוף</value></data>
+  <data name="Controllers.Hardware.Cross"><value>צלב צלב</value></data>
+  <data name="Controllers.Hardware.Circle"><value>מעגל מעגל</value></data>
+  <data name="Controllers.Hardware.Square"><value>Square Square</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>משולש משולש</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>כפתור Touchpad</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>כפתור Microphone</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>אנליסט דבק X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>אנליסט דבק Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>לחץ על</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>לחץ על</value></data>
 </root>

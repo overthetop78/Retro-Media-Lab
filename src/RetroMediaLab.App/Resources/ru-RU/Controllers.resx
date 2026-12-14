@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>палки</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>триггеры</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Внешняя мертвая зона</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Направленная площадка</value></data>
+  <data name="Controllers.Hardware.Cross"><value>крест</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Круг</value></data>
+  <data name="Controllers.Hardware.Square"><value>Площадь</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Треугольник</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Тачпад</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Кнопка тачпада</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Кнопка отключения микрофона</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Аналоговая палочка X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Аналоговая палочка Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L триггер кликнуть</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R - триггер щелкнуть</value></data>
 </root>

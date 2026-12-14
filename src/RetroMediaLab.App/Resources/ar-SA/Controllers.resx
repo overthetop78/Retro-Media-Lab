@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>عصا</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>المصاريف</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>المنطقة الخالية من الأسلحة</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>الرصيف المباشر</value></data>
+  <data name="Controllers.Hardware.Cross"><value>الصليب</value></data>
+  <data name="Controllers.Hardware.Circle"><value>الدائرة</value></data>
+  <data name="Controllers.Hardware.Square"><value>Square</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>المثلث</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>توشباد</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>زر التسرب</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>زر الطين الميكروفون</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Alog stick X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>عصا الأنالوك</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>نقرة الزناد</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>نقرة الزناد</value></data>
 </root>

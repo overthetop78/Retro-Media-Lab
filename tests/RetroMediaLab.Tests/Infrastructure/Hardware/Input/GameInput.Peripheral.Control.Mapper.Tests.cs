@@ -5,6 +5,40 @@ namespace RetroMediaLab.Tests.Infrastructure.Hardware.Input;
 
 public sealed class GameInputPeripheralControlMapperTests
 {
+    [Theory]
+    [InlineData(-0.75f, 0.6f)]
+    [InlineData(0.75f, -0.6f)]
+    public void SignedAxesAndSystemButtonsReachIndependentPhysicalPositions(float x, float y)
+    {
+        var state = GameInputLiveState.Empty("device") with
+        {
+            SystemButtons = GameInputSystemButtons.Guide | GameInputSystemButtons.Share,
+            Gamepad = new GameInputGamepadState { LeftThumbstickX = x, LeftThumbstickY = y, RightThumbstickX = -x, RightThumbstickY = -y }
+        };
+        var sources = new Dictionary<string, float>();
+        GameInputPeripheralControlMapper.Map(state, sources);
+        Assert.True(RetroMediaLab.Infrastructure.Hardware.Input.Dictionaries.Peripherals.PeripheralHardwareCatalog.TryGetPhysicalMapping(
+            RetroMediaLab.Emulation.Constants.PeripheralHardwareIds.XboxSeries, PeripheralPhysicalBackendIds.GameInput, null, out var mapping));
+        var values = new RetroMediaLab.Infrastructure.Hardware.Input.Contracts.PeripheralControlValue[mapping!.Controls.Count];
+        RetroMediaLab.Infrastructure.Hardware.Input.Services.PeripheralPhysicalControlProjection.Project(mapping.Controls, sources, values);
+        float Value(string id, string? position = null) => Assert.Single(values, value => value.ControlId == id && value.PositionId == position).Value;
+        Assert.Equal(x, Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.LeftStickX));
+        Assert.Equal(y, Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.LeftStickY));
+        Assert.Equal(Math.Max(0, -x), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.LeftStickX, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Left));
+        Assert.Equal(Math.Max(0, x), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.LeftStickX, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Right));
+        Assert.Equal(Math.Max(0, y), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.LeftStickY, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Up));
+        Assert.Equal(Math.Max(0, -y), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.LeftStickY, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Down));
+        Assert.Equal(Math.Max(0, x), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.RightStickX, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Left));
+        Assert.Equal(Math.Max(0, -x), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.RightStickX, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Right));
+        Assert.Equal(Math.Max(0, -y), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.RightStickY, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Up));
+        Assert.Equal(Math.Max(0, y), Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.RightStickY, RetroMediaLab.Emulation.Constants.PeripheralControlIds.Down));
+        Assert.Equal(1, Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.Home));
+        Assert.Equal(1, Value(RetroMediaLab.Emulation.Constants.PeripheralControlIds.Share));
+        GameInputPeripheralControlMapper.Map(GameInputLiveState.Empty("device"), sources);
+        Assert.Equal(0, sources[PeripheralPhysicalSourceIds.GamepadGuide]);
+        Assert.Equal(0, sources[PeripheralPhysicalSourceIds.GamepadShare]);
+    }
+
     [Fact]
     public void RawControlsKeepIndexesAndDiagonalPositionsAndClearPreviousValues()
     {
@@ -27,7 +61,9 @@ public sealed class GameInputPeripheralControlMapperTests
         Assert.Equal(0f, values["switch:1:down"]);
         Assert.Equal(0f, values["switch:1:left"]);
         GameInputPeripheralControlMapper.Map(GameInputLiveState.Empty("device"), values);
-        Assert.Empty(values);
+        Assert.Equal(2, values.Count);
+        Assert.Equal(0f, values[PeripheralPhysicalSourceIds.GamepadGuide]);
+        Assert.Equal(0f, values[PeripheralPhysicalSourceIds.GamepadShare]);
     }
 
     [Fact]

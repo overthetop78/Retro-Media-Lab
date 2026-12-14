@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Kije</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Podnośniki</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Strefa śmierci zewnętrznej</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Podkładka kierunkowa</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Krzyż</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Koło</value></data>
+  <data name="Controllers.Hardware.Square"><value>Kwadrat</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Trójkąt</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Przycisk przyciskowy</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Przycisk mikrofonu wyciszający</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Pasek analogowy X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Patyk analogowy Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L przycisk wyzwalający</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R przycisk myszy</value></data>
 </root>

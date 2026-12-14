@@ -2,6 +2,7 @@ using RetroMediaLab.Infrastructure.Hardware.Input.Windows.GameInput;
 using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.App.Presenters.Input;
 using RetroMediaLab.App.Localization.Extensions;
+using RetroMediaLab.App.Constants.Input.Controllers;
 
 namespace RetroMediaLab.App.Views.Controls.Options;
 
@@ -26,24 +27,32 @@ public partial class OptionsControllersSection
 
         _refreshingState = true;
 
+        int selectionVersion = _physicalSelectionVersion;
+
         try
         {
             var state = await Task.Run(
                 () => _source.ReadState(device.Id));
 
-            if (_selectedDevice?.Id != device.Id)
+            if (selectionVersion != _physicalSelectionVersion
+                || _selectedDevice?.Id != device.Id)
+            {
                 return;
+            }
 
             ApplyLiveState(state);
         }
         catch (Exception exception)
         {
+            if (selectionVersion != _physicalSelectionVersion)
+                return;
+
             Visualizer.SvgState =
                 PeripheralSvgState.Empty;
 
             LogOnce(
                 exception,
-                "Reading GameInput controller state");
+                ControllerStateDiagnostics.ReadingGameInputState);
 
             DetectionStatus.Text =
                 LocExtension.Get(
@@ -91,7 +100,7 @@ public partial class OptionsControllersSection
 
             LogOnce(
                 exception,
-                "Reading GameInput controller state");
+                ControllerStateDiagnostics.ReadingGameInputState);
         }
         finally
         {

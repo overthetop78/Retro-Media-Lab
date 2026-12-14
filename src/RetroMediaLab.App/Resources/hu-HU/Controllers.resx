@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone"><value>Sticks</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Rugók</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Külső holtzóna</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Irányjelző lap</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Kereszt</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Kör</value></data>
+  <data name="Controllers.Hardware.Square"><value>Négyzet</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Háromszög</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Touchpad gomb</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Mikrofon néma gomb</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analóg bot X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analóg pálca Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>Az L indító kattintás</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R indító kattintás</value></data>
 </root>

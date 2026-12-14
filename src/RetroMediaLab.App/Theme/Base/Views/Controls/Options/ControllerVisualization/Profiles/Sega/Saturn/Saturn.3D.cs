@@ -6,7 +6,10 @@ internal static partial class ControllerArtworkCatalog
 {
     private static ProfileDefinition CreateSaturn3D() => new(ControllerArtworkFileNames.Saturn3dControlPad,
             [
-                new(EmulationControllerVisualControl.LeftStick, ControllerVisualZoneShape.Ellipse, 12d, 25d, 25d, 23d),
+                new(EmulationControllerVisualControl.StickUp, ControllerVisualZoneShape.JoystickDirection, 12d, 25d, 25d, 23d),
+                new(EmulationControllerVisualControl.StickDown, ControllerVisualZoneShape.JoystickDirection, 12d, 25d, 25d, 23d),
+                new(EmulationControllerVisualControl.StickLeft, ControllerVisualZoneShape.JoystickDirection, 12d, 25d, 25d, 23d),
+                new(EmulationControllerVisualControl.StickRight, ControllerVisualZoneShape.JoystickDirection, 12d, 25d, 25d, 23d),
                 new(EmulationControllerVisualControl.DirectionUp, ControllerVisualZoneShape.DirectionalPad, 18d, 51d, 19d, 18d),
                 new(EmulationControllerVisualControl.DirectionDown, ControllerVisualZoneShape.DirectionalPad, 18d, 51d, 19d, 18d),
                 new(EmulationControllerVisualControl.DirectionLeft, ControllerVisualZoneShape.DirectionalPad, 18d, 51d, 19d, 18d),

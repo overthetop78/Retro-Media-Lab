@@ -24,14 +24,24 @@ internal sealed class EmulationPeripheralPreviewController
 
     private readonly DispatcherTimer _timer;
 
+    private readonly Func<int> _getDeadZonePercent;
+    private readonly Func<string?> _getPhysicalDeviceId;
+    private readonly int _portIndex;
+
     private bool _disposed;
 
     internal EmulationPeripheralPreviewController(
         InputBindingEditor bindings,
-        ControllerVisualizer visualizer)
+        ControllerVisualizer visualizer,
+        Func<int>? getDeadZonePercent = null,
+        Func<string?>? getPhysicalDeviceId = null,
+        int portIndex = -1)
     {
         _bindings = bindings;
         _visualizer = visualizer;
+        _getDeadZonePercent = getDeadZonePercent ?? (() => 0);
+        _getPhysicalDeviceId = getPhysicalDeviceId ?? (() => null);
+        _portIndex = portIndex;
 
         _timer = new DispatcherTimer(
             DispatcherPriority.Input,
@@ -41,6 +51,7 @@ internal sealed class EmulationPeripheralPreviewController
         };
 
         _timer.Tick += Update;
+        _bindings.BindingsChanged += OnBindingsChanged;
 
         _visualizer.Loaded += OnLoaded;
         _visualizer.Unloaded += OnUnloaded;
@@ -49,6 +60,18 @@ internal sealed class EmulationPeripheralPreviewController
 
         RefreshMonitoring();
     }
+
+    private void OnBindingsChanged(object? sender, EventArgs args)
+    {
+        if (_disposed)
+            return;
+
+        _visualizer.SvgState = PeripheralSvgState.Empty;
+        RefreshMonitoring();
+    }
+
+    private static float NormalizeCommandPressure(float value)
+        => float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : 0f;
 
     private bool CanMonitor =>
         !_disposed
@@ -118,9 +141,9 @@ internal sealed class EmulationPeripheralPreviewController
             Controllers = physical.Controllers
         };
 
-        var mouse =
-            EmulationSdk.InputProcessing.PhysicalMouse(
-                snapshot);
+        int deadZone = Math.Clamp(_getDeadZonePercent(), 0, 100);
+        var controller = EmulationSdk.InputProcessing.ResolveController(
+            _getPhysicalDeviceId(), snapshot.Controllers, _portIndex);
 
         var values = new Dictionary<string, float>(
             _bindings.Rows.Count,
@@ -128,18 +151,17 @@ internal sealed class EmulationPeripheralPreviewController
 
         foreach (var row in _bindings.Rows)
         {
-            values[row.Id] =
-                string.IsNullOrWhiteSpace(row.Binding)
+            if (string.IsNullOrWhiteSpace(row.Binding))
+            {
+                values[row.Id] = 0f;
+                continue;
+            }
 
-                    ? 0f
-
-                    : EmulationSdk.InputProcessing
-                        .InputSourcePressure(
-                            row.Binding,
-                            EmulationControllerState.Empty,
-                            snapshot.Controllers,
-                            snapshot.Keys,
-                            mouse);
+            var source = EmulationSdk.InputProcessing.ResolveSourceController(
+                row.Binding, snapshot.Controllers, controller);
+            float value = EmulationSdk.InputProcessing.MappedInputMagnitude(
+                row.Binding, source, snapshot, deadZone);
+            values[row.Id] = NormalizeCommandPressure(value);
         }
 
         _visualizer.SvgState =
@@ -162,6 +184,7 @@ internal sealed class EmulationPeripheralPreviewController
         _visualizer.PresentationChanged -= OnPresentationChanged;
 
         _timer.Tick -= Update;
+        _bindings.BindingsChanged -= OnBindingsChanged;
 
         Stop();
     }

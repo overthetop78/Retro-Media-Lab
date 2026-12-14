@@ -1,3 +1,4 @@
+using RetroMediaLab.App.Services.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Constants;
 using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.Infrastructure.Hardware.Input.Contracts;
@@ -143,6 +144,11 @@ public partial class OptionsControllersSection
     private void SelectDevice(
         GameInputDeviceDescriptor? device)
     {
+        unchecked
+        {
+            _physicalSelectionVersion++;
+        }
+
         _selectedDevice = device;
 
         _lastState = null;
@@ -390,20 +396,25 @@ public partial class OptionsControllersSection
         Visualizer.SvgState =
             PeripheralSvgState.Empty;
 
-        if (string.IsNullOrWhiteSpace(
-                peripheralId))
-        {
-            return;
-        }
+        Visualizer.BitmapPhysicalBindings = null;
 
-        if (PeripheralHardwareCatalog.TryGetPhysicalMapping(
+        if (string.IsNullOrWhiteSpace(peripheralId))
+            return;
+
+        if (!PeripheralHardwareCatalog.TryGetPhysicalMapping(
                 peripheralId,
                 PeripheralPhysicalBackendIds.GameInput,
                 null,
                 out var mapping))
         {
-            _physicalMapping = mapping;
+            return;
         }
+
+        _physicalMapping = mapping;
+
+        Visualizer.BitmapPhysicalBindings =
+            PeripheralBitmapPhysicalBindings.Resolve(
+                peripheralId);
     }
 
 }

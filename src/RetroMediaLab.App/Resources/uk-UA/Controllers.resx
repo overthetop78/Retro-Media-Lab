@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>липкі</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Тригери</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Зовнішня зона мертвих</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Прямокутний колодка</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Панчохи</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Голосування</value></data>
+  <data name="Controllers.Hardware.Square"><value>Квадратура</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Трюх</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Сенсор</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Кнопка сенсорної панелі</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Мікрофон мута кнопка</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Аналоговий палицю X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Аналоговий палицю Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L тригер натисніть</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Р пускач натисніть</value></data>
 </root>

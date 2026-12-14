@@ -137,6 +137,8 @@ internal static partial class InputSettingsFunctions
                         EmulationControllerCommandIds.R2)
                 ]);
 
+                AddLeftAnalogStick(bindings);
+
                 break;
 
             case PeripheralCategory.SegaSaturnController:
@@ -186,10 +188,50 @@ internal static partial class InputSettingsFunctions
                         EmulationControllerCommandIds.R2)
                 ]);
 
+                if (type == PeripheralCategory.SegaSaturnThreeDControlPad)
+                {
+                    AddLeftAnalogStick(bindings);
+                }
+
                 break;
         }
 
         return bindings.AsReadOnly();
+    }
+
+    private static void AddLeftAnalogStick(
+        List<PeripheralControlBinding> bindings)
+    {
+        bindings.AddRange(
+        [
+            new(
+                PeripheralControlIds.LeftStickX,
+                EmulationControllerCommandIds.LeftStickLeft)
+            {
+                PositionId = PeripheralControlIds.Left
+            },
+
+            new(
+                PeripheralControlIds.LeftStickX,
+                EmulationControllerCommandIds.LeftStickRight)
+            {
+                PositionId = PeripheralControlIds.Right
+            },
+
+            new(
+                PeripheralControlIds.LeftStickY,
+                EmulationControllerCommandIds.LeftStickUp)
+            {
+                PositionId = PeripheralControlIds.Up
+            },
+
+            new(
+                PeripheralControlIds.LeftStickY,
+                EmulationControllerCommandIds.LeftStickDown)
+            {
+                PositionId = PeripheralControlIds.Down
+            }
+        ]);
     }
 
     private static void AddDirectionalPad(

@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Stokken</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Drempels</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Buitenste dode zone</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Richtingsvlak</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Kruis</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Cirkel</value></data>
+  <data name="Controllers.Hardware.Square"><value>Vierkant</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Driehoek</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Touchpad</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Touchpad-knop</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Microfoon-dempknop</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Analoge stick X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Analoge stick Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L trigger klik</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R trigger klik</value></data>
 </root>

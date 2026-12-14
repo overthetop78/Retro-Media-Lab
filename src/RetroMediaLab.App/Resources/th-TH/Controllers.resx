@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>ไม้บรรทัด</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>ตัวกระตุ้น</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>เขตเวลาที่ใกล้หมด</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>แผ่นกํากับ</value></data>
+  <data name="Controllers.Hardware.Cross"><value>เส้นต่อเนื่อง</value></data>
+  <data name="Controllers.Hardware.Circle"><value>เส้นต่อเนื่อง</value></data>
+  <data name="Controllers.Hardware.Square"><value>จัตุรัส</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>สามเหลี่ยม</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>หมัด</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>ปุ่มจับ</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>ปุ่มรับสัญญาณสัญญาณ ไมโครโฟน</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>แท่งแอนาล็อก X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>แท่ง Analog</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>คลิกเพื่อเรียกตัวทํางาน</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>คลิกที่ปุ่ม กระตุ้น</value></data>
 </root>

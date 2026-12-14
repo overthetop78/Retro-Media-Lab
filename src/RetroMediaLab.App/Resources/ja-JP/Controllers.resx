@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>スティック</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>トリガ</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>外出死んだ地帯</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>方向パッド</value></data>
+  <data name="Controllers.Hardware.Cross"><value>クロワシ</value></data>
+  <data name="Controllers.Hardware.Circle"><value>サークル</value></data>
+  <data name="Controllers.Hardware.Square"><value>スクエア</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>トライアングル</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>タッチパッド</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>タッチパッドボタン</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>マイクロフォンのミュート ボタン</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>アナログスティックX</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>アナログスティック Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>Lトリガー クリック</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Rトリガー クリック</value></data>
 </root>

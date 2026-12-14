@@ -40,6 +40,7 @@ public partial class OptionsControllersSection : UserControl
     private bool _refreshingState;
     private bool _testingRumble;
     private int _deviceRefreshVersion;
+    private int _physicalSelectionVersion;
     private DateTime _nextDevicePollUtc;
     private string? _lastLoggedFailure;
 

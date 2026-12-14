@@ -65,7 +65,10 @@ internal sealed class EmulationControllerPortEditor : IDisposable
         _visualizationController =
             new EmulationPeripheralPreviewController(
                 Bindings,
-                Visualizer);
+                Visualizer,
+                () => DeadZonePercent,
+                () => PhysicalDeviceId,
+                Number - 1);
 
         Bindings.ConfigurePresentation(
             actionLabel,

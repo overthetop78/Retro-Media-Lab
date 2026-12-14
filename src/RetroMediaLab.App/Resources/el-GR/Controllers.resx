@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>Στικ</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>Ενεργοποιητές</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>Εξωτερική νεκρή ζώνη</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>Κατευθυντική βάση</value></data>
+  <data name="Controllers.Hardware.Cross"><value>Σταυρός</value></data>
+  <data name="Controllers.Hardware.Circle"><value>Κύκλος</value></data>
+  <data name="Controllers.Hardware.Square"><value>Τετράγωνο</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>Τρίγωνο</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>Επιθέματα αφής</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>Κουμπί touchpad</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>Κουμπί σίγασης μικροφώνου</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>Αναλογική ράβδος X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>Αναλογικό ραβδί Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>Κλικ ενεργοποίησης L</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>Κλικ ενεργοποίησης R</value></data>
 </root>

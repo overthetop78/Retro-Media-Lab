@@ -105,4 +105,16 @@
   <data name="Controllers.StickDeadZone" xml:space="preserve"><value>팟캐스트</value></data>
   <data name="Controllers.TriggerDeadZone" xml:space="preserve"><value>팟캐스트</value></data>
   <data name="Controllers.OuterDeadZone" xml:space="preserve"><value>외부 죽은 지역</value></data>
+  <data name="Controllers.Hardware.DirectionalPad"><value>방향 패드</value></data>
+  <data name="Controllers.Hardware.Cross"><value>의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의 의</value></data>
+  <data name="Controllers.Hardware.Circle"><value>팟캐스트</value></data>
+  <data name="Controllers.Hardware.Square"><value>의 특징</value></data>
+  <data name="Controllers.Hardware.Triangle"><value>팟캐스트</value></data>
+  <data name="Controllers.Hardware.TouchPad"><value>터치패드</value></data>
+  <data name="Controllers.Hardware.TouchPadClick"><value>터치패드 버튼</value></data>
+  <data name="Controllers.Hardware.MicrophoneMute"><value>마이크 mute 버튼</value></data>
+  <data name="Controllers.Hardware.AnalogStickX"><value>아날로그 스틱 X</value></data>
+  <data name="Controllers.Hardware.AnalogStickY"><value>아날로그 스틱 Y</value></data>
+  <data name="Controllers.Hardware.LeftTriggerClick"><value>L 트리거 클릭</value></data>
+  <data name="Controllers.Hardware.RightTriggerClick"><value>R 트리거 클릭</value></data>
 </root>

@@ -8,4 +8,7 @@ internal sealed record PeripheralSvgCommandGeometry(
     string? PositionId,
     IReadOnlyList<Geometry> HitTestGeometries,
     IReadOnlyList<Geometry> HighlightGeometries,
-    IReadOnlyList<PeripheralSvgAnimationGeometry> Animations);
+    IReadOnlyList<PeripheralSvgAnimationGeometry> Animations)
+{
+    internal bool SuppressActiveHighlight { get; init; }
+}

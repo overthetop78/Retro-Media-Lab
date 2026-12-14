@@ -141,6 +141,22 @@ internal static partial class InputSettingsFunctions
             commands[EmulationControllerVisualControl.PrimaryAction] = EmulationControllerCommandIds.B;
             commands[EmulationControllerVisualControl.SecondaryAction] = EmulationControllerCommandIds.A;
         }
+        if (type is
+            PeripheralCategory.SegaDreamcastController
+            or PeripheralCategory.SegaSaturnThreeDControlPad)
+        {
+            commands[EmulationControllerVisualControl.StickUp] =
+                EmulationControllerCommandIds.LeftStickUp;
+
+            commands[EmulationControllerVisualControl.StickDown] =
+                EmulationControllerCommandIds.LeftStickDown;
+
+            commands[EmulationControllerVisualControl.StickLeft] =
+                EmulationControllerCommandIds.LeftStickLeft;
+
+            commands[EmulationControllerVisualControl.StickRight] =
+                EmulationControllerCommandIds.LeftStickRight;
+        }
         return commands;
     }
 
