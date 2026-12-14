@@ -7,7 +7,7 @@ namespace RetroMediaLab.Chips.Tests.Shared.Controllers;
 public sealed class MegaCdChipBus : ILc8951Bus, IMceBus
 {
     private Mce? _controller;
-    public Mce Controller => _controller ??= new(this);
+    public Mce Controller => _controller ??= new(this, MceRevision.Mce2);
     private readonly Action<uint>?[] _routes;
     public MegaCdChipBus() => _routes = [null, DmaPcm, DmaProgramRam, DmaWordRam0, DmaWordRam1, DmaWordRam2M];
     public int CurrentCycle => SubCycles;

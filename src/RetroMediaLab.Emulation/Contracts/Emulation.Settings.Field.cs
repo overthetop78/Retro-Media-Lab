@@ -32,4 +32,6 @@ public sealed record EmulationSettingsField(
 {
     /// <summary>Présente un champ texte sur plusieurs lignes sans modifier son format de persistance.</summary>
     public bool IsMultiline { get; init; }
+
+    public bool RequiresExplicitSelection { get; init; }
 }

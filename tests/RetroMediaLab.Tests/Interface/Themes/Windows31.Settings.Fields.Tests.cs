@@ -153,6 +153,46 @@ public sealed class Windows31SettingsFieldsTests(StaExecutionScenarios sta)
         Assert.Null(directoryView.Content);
     });
 
+    [Fact]
+    public Task ExplicitHardwareSelectionDoesNotReplaceMissingOrOldValues() => sta.Run(() =>
+    {
+        var choices = new[]
+        {
+            new RetroMediaLab.App.Contracts.Emulation.Settings.EmulationSettingsChoiceView(new("board-1", "", "Board 1"), "Board 1"),
+            new RetroMediaLab.App.Contracts.Emulation.Settings.EmulationSettingsChoiceView(new("board-2", "", "Board 2"), "Board 2"),
+            new RetroMediaLab.App.Contracts.Emulation.Settings.EmulationSettingsChoiceView(new("board-3", "", "Board 3"), "Board 3")
+        };
+        foreach (string value in new[] { string.Empty, "old-board", "board-2" })
+        foreach (bool radio in new[] { false, true })
+        foreach (bool required in new[] { false, true })
+        {
+            FrameworkElement? control = null;
+            try
+            {
+                var field = Field(EmulationSettingsEditor.Selection, value) with
+                {
+                    RequiresExplicitSelection = required,
+                    UseRadioButtons = radio
+                };
+                control = EmulationSettingsFieldControlFunctions.CreateSelection(field, choices);
+                string? expected = value == "board-2" ? value : required ? null : "board-1";
+                if (control is ComboBox combo)
+                {
+                    Assert.Equal(expected, (combo.SelectedItem as RetroMediaLab.App.Contracts.Emulation.Settings.EmulationSettingsChoiceView)?.Choice.Id);
+                }
+                else
+                {
+                    var radios = Assert.IsType<WrapPanel>(control).Children.OfType<RadioButton>();
+                    Assert.Equal(expected, radios.SingleOrDefault(button => button.IsChecked == true)?.Tag is RetroMediaLab.App.Contracts.Emulation.Settings.EmulationSettingsChoiceView selected ? selected.Choice.Id : null);
+                }
+            }
+            finally
+            {
+                if (control is ComboBox combo) combo.ItemsSource = null;
+                if (control is Panel panel) { panel.Children.Clear(); panel.Tag = null; }
+            }
+        }
+    });
     private static EmulationSettingsField Field(EmulationSettingsEditor editor, string value)
         => new("field", EmulationMachineTab.General, "block", "Emulation.Machine.Model", editor, value);
 }

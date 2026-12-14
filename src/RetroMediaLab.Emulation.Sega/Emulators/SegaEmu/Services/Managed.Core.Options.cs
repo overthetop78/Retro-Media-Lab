@@ -54,8 +54,12 @@ internal sealed partial class ManagedCore
     private void FillSettings(SystemConfiguration settings)
     {
         string model = _configuration!.Model;
-        bool hasMegaCd = ModelConstants.HasMegaCd(model) || model == ModelConstants.MegaDrive && _configuration.MegaCdEnabled;
-        if (hasMegaCd) settings.CdDataControllerProfile = _configuration.MegaCdRevision.Profile;
+        bool hasMegaCd = ModelConstants.HasMegaCd(model) || ModelConstants.IsMegaDriveFamily(model) && _configuration.MegaCdEnabled;
+        if (hasMegaCd)
+        {
+            settings.CdDataControllerProfile = _configuration.MegaCdRevision.Profile;
+            settings.CdMceRevision = _configuration.MegaCdRevision.Mce;
+        }
         settings.HasExtensionPort = ModelConstants.IsMegaDriveFamily(model)
             && _configuration.HasMegaDriveExtensionPort;
         settings.UsePowerBaseConverter = GetSelectedMasterSystemConverter() is not null;
@@ -218,7 +222,7 @@ internal sealed partial class ManagedCore
     private byte PrepareMegaCdBios(MachineConfiguration configuration)
     {
         if (!ModelConstants.HasMegaCd(configuration.Model) &&
-            !(configuration.Model == ModelConstants.MegaDrive && configuration.MegaCdEnabled)) return 0;
+            !(ModelConstants.IsMegaDriveFamily(configuration.Model) && configuration.MegaCdEnabled)) return 0;
         string destination = Path.Combine(_systemDirectory, Constants.FirmwareConstants.MegaCdFile);
         if (!File.Exists(destination))
         {

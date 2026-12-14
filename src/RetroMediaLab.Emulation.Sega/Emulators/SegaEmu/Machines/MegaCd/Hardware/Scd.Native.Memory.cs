@@ -38,22 +38,22 @@ internal sealed partial class Scd
     private Action<uint, uint> _mappedZbankUnusedW = null!;
     private void InitializeNativeMemoryDelegates()
     {
-        _mappedCellRam0Read16 = cell_ram_0_read16;
-        _mappedCellRam0Read8 = cell_ram_0_read8;
-        _mappedCellRam0Write16 = cell_ram_0_write16;
-        _mappedCellRam0Write8 = cell_ram_0_write8;
-        _mappedCellRam1Read16 = cell_ram_1_read16;
-        _mappedCellRam1Read8 = cell_ram_1_read8;
-        _mappedCellRam1Write16 = cell_ram_1_write16;
-        _mappedCellRam1Write8 = cell_ram_1_write8;
-        _mappedDotRam0Read16 = dot_ram_0_read16;
-        _mappedDotRam0Read8 = dot_ram_0_read8;
-        _mappedDotRam0Write16 = dot_ram_0_write16;
-        _mappedDotRam0Write8 = dot_ram_0_write8;
-        _mappedDotRam1Read16 = dot_ram_1_read16;
-        _mappedDotRam1Read8 = dot_ram_1_read8;
-        _mappedDotRam1Write16 = dot_ram_1_write16;
-        _mappedDotRam1Write8 = dot_ram_1_write8;
+        _mappedCellRam0Read16 = _mce.ReadCell0Word;
+        _mappedCellRam0Read8 = _mce.ReadCell0Byte;
+        _mappedCellRam0Write16 = _mce.WriteCell0Word;
+        _mappedCellRam0Write8 = _mce.WriteCell0Byte;
+        _mappedCellRam1Read16 = _mce.ReadCell1Word;
+        _mappedCellRam1Read8 = _mce.ReadCell1Byte;
+        _mappedCellRam1Write16 = _mce.WriteCell1Word;
+        _mappedCellRam1Write8 = _mce.WriteCell1Byte;
+        _mappedDotRam0Read16 = _mce.ReadDot0Word;
+        _mappedDotRam0Read8 = _mce.ReadDot0Byte;
+        _mappedDotRam0Write16 = _mce.WriteDot0Word;
+        _mappedDotRam0Write8 = _mce.WriteDot0Byte;
+        _mappedDotRam1Read16 = _mce.ReadDot1Word;
+        _mappedDotRam1Read8 = _mce.ReadDot1Byte;
+        _mappedDotRam1Write16 = _mce.WriteDot1Word;
+        _mappedDotRam1Write8 = _mce.WriteDot1Byte;
         _mappedM68kReadBus16 = m68k_read_bus_16;
         _mappedM68kReadBus8 = m68k_read_bus_8;
         _mappedM68kUnused16W = m68k_unused_16_w;
@@ -74,7 +74,7 @@ internal sealed partial class Scd
         _nativeWordWrite8 = word_ram_s68k_write_byte; _nativeWordWrite16 = word_ram_s68k_write_word;
         _nativeProgramWrite8 = _mce.WriteProgramByte; _nativeProgramWrite16 = _mce.WriteProgramWord;
     }
-    internal int NativeWriteProtection => scd_regs[1].High << 9;
+    internal int NativeWriteProtection => _mce.Registers[1].High << 9;
     private CartridgeMemoryBank NativeReadBank(int page)
     {
         var bank = sub_memory_map[page];

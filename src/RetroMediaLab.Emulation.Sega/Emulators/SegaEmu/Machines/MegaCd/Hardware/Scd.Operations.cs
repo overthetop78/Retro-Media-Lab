@@ -474,7 +474,7 @@ internal sealed partial class Scd
             }
             }
             cdc_init();
-            gfx_init();
+            _mce.Initialize();
             cycles_per_line = unchecked((uint)((unchecked((float)(3420)) * (unchecked((float)(50000000)) / unchecked((float)(system_clock))))));
             _mce.InitializeMemory();
             ClearBackupRam();
@@ -532,7 +532,7 @@ internal sealed partial class Scd
             drive_cycles = ((cd_cycles - unchecked((uint)(sub.cycles))) * unchecked((uint)(3)));
             cdd_reset();
             cdc_reset();
-            gfx_reset();
+            _mce.Reset();
             pcm_reset();
         }
     }
@@ -546,7 +546,7 @@ internal sealed partial class Scd
             do {
             s68k_run_cycles = unchecked((int)((unchecked((uint)(s68k_end_cycles)) - cd_cycles)));
             _cdc.AdvanceDecoder(unchecked((int)cd_cycles));
-            if (timer > 0 && timer < s68k_run_cycles) s68k_run_cycles = timer;
+            if (_mce.Timer > 0 && _mce.Timer < s68k_run_cycles) s68k_run_cycles = _mce.Timer;
             s68k_run_cycles = _cdc.CyclesUntilDecoderEvent(unchecked((int)cd_cycles), s68k_run_cycles);
             if (s68k_run_cycles < unchecked((int)(unchecked((uint)s68k_end_cycles) - cd_cycles))) {
             m68k_end_cycles = unchecked((int)((((cd_cycles + unchecked((uint)(s68k_run_cycles))) * unchecked((uint)(3420))) / cycles_per_line)));
@@ -560,10 +560,10 @@ internal sealed partial class Scd
             if ((drive_cycles >= unchecked((uint)((500000 * 4))))) {
             drive_cycles -= unchecked((uint)((500000 * 4)));
             cdd_update();
-            if (((unchecked((int)(scd_regs[(int)((55 >> 1))].Low)) & 4) != 0)) {
-            pending |= unchecked((byte)((1 << 4)));
-            if (((unchecked((int)(scd_regs[(int)((50 >> 1))].Low)) & 16) != 0)) {
-            s68k_update_irq(unchecked((uint)(((unchecked((int)(pending)) & unchecked((int)(scd_regs[(int)((50 >> 1))].Low))) >> 1))));
+            if (((unchecked((int)(_mce.Registers[(int)((55 >> 1))].Low)) & 4) != 0)) {
+            _mce.PendingInterrupts |= unchecked((byte)((1 << 4)));
+            if (((unchecked((int)(_mce.Registers[(int)((50 >> 1))].Low)) & 16) != 0)) {
+            s68k_update_irq(unchecked((uint)(((unchecked((int)(_mce.PendingInterrupts)) & unchecked((int)(_mce.Registers[(int)((50 >> 1))].Low))) >> 1))));
             }
             }
             }
@@ -573,8 +573,8 @@ internal sealed partial class Scd
             if ((cdc_dma != null)) {
             cdc_dma_update(cd_cycles);
             }
-            if (((unchecked((int)(scd_regs[(int)((88 >> 1))].High)) & 128) != 0)) {
-            gfx_update(unchecked((int)(cd_cycles)));
+            if (((unchecked((int)(_mce.Registers[(int)((88 >> 1))].High)) & 128) != 0)) {
+            _mce.Update(unchecked((int)(cd_cycles)));
             }
         }
     }
@@ -585,7 +585,7 @@ internal sealed partial class Scd
             _mce.RebaseStopwatch(cycles);
 
             sub.cycles -= unchecked((int)(cycles));
-            gfx_cycles -= cycles;
+            _mce.Cycles -= cycles;
             _cdc.RebaseCycles(unchecked((int)cycles));
             main.poll_cycle = unchecked((uint)(0));
             sub.poll_cycle = unchecked((uint)(0));
@@ -597,9 +597,9 @@ internal sealed partial class Scd
         unchecked
         {
             int i = default;
-            memory_map[(int)((unchecked((int)(cd_boot)) + 2))].@base = (new ArrayPointer<byte>(prg_ram) + ((unchecked((int)(scd_regs[(int)((3 >> 1))].Low)) & 192) << 11));
+            memory_map[(int)((unchecked((int)(cd_boot)) + 2))].@base = (new ArrayPointer<byte>(prg_ram) + ((unchecked((int)(_mce.Registers[(int)((3 >> 1))].Low)) & 192) << 11));
             memory_map[(int)((unchecked((int)(cd_boot)) + 3))].@base = (memory_map[(int)((unchecked((int)(cd_boot)) + 2))].@base + 65536);
-            if (((unchecked((int)(scd_regs[(int)(0)].Low)) & 3) != 1)) {
+            if (((unchecked((int)(_mce.Registers[(int)(0)].Low)) & 3) != 1)) {
             memory_map[(int)((unchecked((int)(cd_boot)) + 2))].read8 = (memory_map[(int)((unchecked((int)(cd_boot)) + 3))].read8 = null);
             memory_map[(int)((unchecked((int)(cd_boot)) + 2))].read16 = (memory_map[(int)((unchecked((int)(cd_boot)) + 3))].read16 = null);
             memory_map[(int)((unchecked((int)(cd_boot)) + 2))].write8 = (memory_map[(int)((unchecked((int)(cd_boot)) + 3))].write8 = null);
@@ -614,8 +614,8 @@ internal sealed partial class Scd
             zbank_memory_map[(int)((unchecked((int)(cd_boot)) + 2))].read = (zbank_memory_map[(int)((unchecked((int)(cd_boot)) + 3))].read = _mappedZbankUnusedR);
             zbank_memory_map[(int)((unchecked((int)(cd_boot)) + 2))].write = (zbank_memory_map[(int)((unchecked((int)(cd_boot)) + 3))].write = _mappedZbankUnusedW);
             }
-            if (((unchecked((int)(scd_regs[(int)((3 >> 1))].Low)) & 4) != 0)) {
-            if (((unchecked((int)(scd_regs[(int)((3 >> 1))].Low)) & 1) != 0)) {
+            if (((unchecked((int)(_mce.Registers[(int)((3 >> 1))].Low)) & 4) != 0)) {
+            if (((unchecked((int)(_mce.Registers[(int)((3 >> 1))].Low)) & 1) != 0)) {
             for (i = (unchecked((int)(cd_boot)) + 32); (i < (unchecked((int)(cd_boot)) + 34)); i++) {
             memory_map[(int)(i)].@base = (word_ram[(int)(1)] + ((i & 1) << 16));
             memory_map[(int)(i)].read8 = null;
@@ -679,7 +679,7 @@ internal sealed partial class Scd
             }
             }
             } else {
-            if (((unchecked((int)(scd_regs[(int)((3 >> 1))].Low)) & 1) != 0)) {
+            if (((unchecked((int)(_mce.Registers[(int)((3 >> 1))].Low)) & 1) != 0)) {
             for (i = (unchecked((int)(cd_boot)) + 32); (i < (unchecked((int)(cd_boot)) + 36)); i++) {
             memory_map[(int)(i)].@base = (new ArrayPointer<byte>(word_ram_2M) + ((i & 3) << 16));
             memory_map[(int)(i)].read8 = null;

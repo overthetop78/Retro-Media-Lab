@@ -1,4 +1,5 @@
 using System.IO;
+using RetroMediaLab.Chips.Controllers.Sega.MCE;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
@@ -15,27 +16,28 @@ public sealed partial class ScdCdcBindingTests
     [Fact]
     public void DocumentedRevisionsSelectTheActualControllerProfile()
     {
-        foreach (var sample in new[]
+        foreach (var revision in MegaCdHardwareRevisions.Original.Concat(MegaCdHardwareRevisions.Second))
         {
-            (ModelConstants.MegaCd, MegaCdHardwareRevisions.OriginalId, Lc8951Profile.Lc8951),
-            (ModelConstants.MegaCdSecond, MegaCdHardwareRevisions.FunaiId, Lc8951Profile.Lc89515),
-            (ModelConstants.MegaCdSecond, MegaCdHardwareRevisions.SonyId, Lc8951Profile.Lc89515)
-        })
-        {
-            var configuration = new MachineConfiguration(sample.Item1, CoreConstants.Id,
-                new Dictionary<string, string> { [SettingsConstants.MegaCdRevision] = sample.Item2 });
-            Assert.Equal(sample.Item3, configuration.MegaCdRevision.Profile);
-            using var machine = Create(configuration.MegaCdRevision.Profile);
-            Assert.Equal(sample.Item3, machine.DataController.Profile);
+            bool second = MegaCdHardwareRevisions.Second.Contains(revision);
+            var configuration = new MachineConfiguration(second ? ModelConstants.MegaCdSecond : ModelConstants.MegaCd, CoreConstants.Id,
+                new Dictionary<string, string> { [SettingsConstants.MegaCdRevision] = revision.Id });
+            Assert.Equal(revision.Profile, configuration.MegaCdRevision.Profile);
+            Assert.Equal(revision.Mce, configuration.MegaCdRevision.Mce);
+            using var machine = Create(revision.Profile, mceRevision: revision.Mce);
+            Assert.Equal(revision.Profile, machine.DataController.Profile);
+            Assert.Equal(revision.Mce, machine.Controller.Revision);
             machine.DataController.Reset(); machine.DataController.WriteRegister(14, 0x10);
-            Assert.Equal(sample.Item3 == Lc8951Profile.Lc89515, machine.DataController.BitClockInverted);
+            Assert.Equal(revision.Profile == Lc8951Profile.Lc89515, machine.DataController.BitClockInverted);
             byte[] state = new byte[Lc8951.ContextSize]; machine.DataController.SaveContext(state);
-            using var other = Create(sample.Item3 == Lc8951Profile.Lc8951 ? Lc8951Profile.Lc89515 : Lc8951Profile.Lc8951);
+            using var other = Create(revision.Profile == Lc8951Profile.Lc8951 ? Lc8951Profile.Lc89515 : Lc8951Profile.Lc8951);
             Assert.False(other.DataController.CanLoadContext(state));
         }
-        Assert.Throws<ArgumentException>(() => MegaCdHardwareRevisions.Resolve(MegaCdHardwareRevisions.SonyId, false));
+        Assert.Throws<ArgumentException>(() => MegaCdHardwareRevisions.Resolve(MegaCdHardwareRevisions.Sega1716528CId, false));
+        Assert.Throws<ArgumentException>(() => MegaCdHardwareRevisions.Resolve(null, false));
+        Assert.Throws<ArgumentException>(() => MegaCdHardwareRevisions.Resolve("mega-cd-original", false));
+        Assert.Throws<ArgumentException>(() => MegaCdHardwareRevisions.Resolve("mega-cd-ii-funai", true));
+        Assert.Throws<ArgumentException>(() => MegaCdHardwareRevisions.Resolve("mega-cd-ii-sony", true));
     }
-
     [Fact]
     public void DestinationsAndContextIdentifiersRemainCompatible()
     {
@@ -94,8 +96,8 @@ public sealed partial class ScdCdcBindingTests
         Assert.Equal(4, chip.DataAddress.Word);
     }
 
-    private static Scd Create(Lc8951Profile profile = Lc8951Profile.Lc8951) => new(new Host(), new CartridgeAddressSpace(), new BandLimitedBuffer(4096),
-        new BandLimitedBuffer(4096), _ => null, CancellationToken.None, profile);
+    private static Scd Create(Lc8951Profile profile = Lc8951Profile.Lc8951, CartridgeAddressSpace? addressSpace = null, MceRevision mceRevision = MceRevision.Mce2) => new(new Host(), addressSpace ?? new CartridgeAddressSpace(), new BandLimitedBuffer(4096),
+        new BandLimitedBuffer(4096), _ => null, CancellationToken.None, mceRevision, profile);
 
     private sealed class Host : IScdHost
     {

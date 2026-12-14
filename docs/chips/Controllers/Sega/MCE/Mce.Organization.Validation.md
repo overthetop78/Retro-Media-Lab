@@ -123,3 +123,74 @@ En interprétation, aucun bloc natif 68000 n'est exécuté. En dynarec, les comp
 Un contrôle complémentaire de 120 images avec une entrée constante 36 a aussi été essayé sur la version courante. Il retrouve 128 455 200 cycles et les mêmes empreintes dans les quatre modes (`430A6F5BD309CA037DBFA8F25E0F7AC3997E4AF4D42996CEDD08E310C0C011DD` vidéo, `3EF628633A491CD822D75BE8D8CEEE69F3E9D950DF8FFECEBEDFFBDCDC36FBDF` PCM), mais pas celles de l'ancien scénario fonctionnel. La séquence historique `Input(true, frame)` n'a pas été reproduite exactement par cette entrée constante ; cette tentative ne constitue donc pas une comparaison avant/après valide et n'est pas comptée comme preuve d'identité historique. Aucune modification de production n'est faite pour adapter le résultat à ce contrôle. L'identité avec les anciennes empreintes de ce scénario reste non certifiée ; l'identité entre les quatre configurations et les restaurations courantes est, elle, vérifiée.
 
 Les sources temporaires de mesures, leur inclusion dans le projet de tests et leurs résultats de travail ont été retirés après consolidation. Les sauvegardes, BIOS, médias et références historiques sont conservés.
+
+## Correctif de l'audit c539b960 — identification et raccordements
+
+Les résultats précédents restent les références historiques du lot initial. Le présent correctif ne relance ni leurs mesures de référence ni la campagne FPS.
+
+### Révisions physiques
+
+Le constructeur `Mce(IMceBus, MceRevision)` exige une révision explicite, exposée par `Revision`. Aucun choix générique ne figure dans l'énumération ni dans le catalogue. Le moteur demeure commun : aucune différence d'algorithme, de fréquence, de registre ou de temporisation n'est inventée entre les révisions. La révision décrit l'assemblage sélectionné et n'est pas ajoutée au contexte graphique de 28 octets.
+
+| Carte | MCE | Référence MCE | CDC sélectionné | Autres composants identifiés |
+| --- | --- | --- | --- | --- |
+| 837-8015 | MCE1 | 315-5477 | LC8951 | PCM 315-5476 |
+| 837-8015-01 | MCE2 | 315-5548 | LC8951 | PCM 315-5476A |
+| 837-8952, montage MCE2 | MCE2 | 315-5548 | LC8951 | PCM 315-5476A ; bascule externe IC17 |
+| 837-8952, montage MCE3 | MCE3 | 315-5632 | LC8951 | PCM 315-5476A ; IC17 absent |
+| BE2200G02A01 | MCE2 | 315-5548 | LC89515 | PCM 315-5476A, carte auxiliaire |
+| BE2200G02A02 | MCE3 | 315-5632 | LC89515 | Carte auxiliaire PCM |
+| BE2200G02B02 | MCE3 | 315-5632 | LC89515 | Carte auxiliaire PCM |
+| BE2200G02C02 | MCE3 | 315-5632 | LC89515 | Logique auxiliaire intégrée à la carte |
+| BE2200G02C22 | MCE3 | 315-5632 | LC89515 | Consolidation des DAC/amplificateurs, 315-5619 |
+| 171-6528C | MCE3 | 315-5632 | LC89515 | Carte de contrôle du lecteur séparée |
+
+Le choix CDC conserve les deux profils déjà pris en charge : LC8951 pour les cartes de première génération et LC89515 pour celles de seconde génération. Le PCM continue d'utiliser l'implémentation RF5C164 existante : aucun nouveau profil PCM ou modèle de DAC n'est inventé. Les références exactes non établies pour chaque processeur, lecteur ou sous-carte ne sont pas ajoutées au catalogue.
+
+Sources :
+
+- [Board-Folk, schémas et tableau comparatif des cartes Mega-CD](https://github.com/Board-Folk/MegaCD-Main-BD) : quatre montages des cartes 837-8015, 837-8015-01 et 837-8952, références MCE/PCM et logique externe. L'adaptation hypothétique MCE3 sur 837-8015, donnée comme non confirmée par cette source, n'est pas enregistrée.
+- [ConsoleMods, révisions de cartes Sega CD](https://consolemods.org/wiki/Genesis:Sega_CD_Model_Differences) : cinq cartes FUNAI et la carte Sega 171-6528C, exception MCE2 de BE2200G02A01, consolidation et organisation du lecteur.
+- [Manuel Sega CD, liste des composants de la carte export](https://retrotechwiki.com/Sega_CD_Service_Manual) : LC8951, MCE2 315-5548 et RF5C164A.
+- [Identification des composants Sega CD 2](https://retrotechwiki.com/Sega_CD_%28Model_2%29) : tableau des circuits, dont le décodeur LC89515 à IC106.
+- [Manuel Sega CD 2 et suppléments](https://consolemods.org/wiki/images/2/27/Model_2_Sega_CD_Service_Manual_and_Supplements.pdf) : référence documentaire des profils de seconde génération déjà utilisés par le catalogue CDC ; ce PDF n'a pas pu être rouvert par l'outil web pendant ce correctif.
+
+Les identifiants `mega-cd-original`, `mega-cd-ii-funai` et `mega-cd-ii-sony` sont supprimés sans alias ni migration, conformément à la dernière instruction utilisateur. Un identifiant absent, ancien, inconnu ou appartenant à l'autre famille de cartes est refusé. Le champ SDK porte RequiresExplicitSelection = true. L'affichage commun respecte cette exigence, dans les listes comme les boutons radio, au lieu de choisir la première carte quand l'identifiant ne correspond à aucun choix. Les autres champs conservent leur comportement existant. Une révision précise doit être sélectionnée avant le démarrage.
+
+Le chemin configuration → paramètres SegaEmu → assemblage Scd → Mce transmet la révision choisie. Il couvre les machines déjà présentes : Mega-CD, Mega-CD II, Mega-CD + 32X, Mega Drive, Mega Drive II et 32X avec extension Mega-CD activée. Les familles intégrées CDX, Wondermega, X'Eye ou LaserActive ne sont pas ajoutées : aucun modèle correspondant n'est présent dans le catalogue SegaEmu examiné. Pour chaque famille compatible, le sous-modèle de l'extension détermine les cartes disponibles ; aucune région de BIOS ne sert à deviner le MCE.
+
+### Raccordements et nettoyage
+
+Les seize délégués Cell/Dot mis en cache ciblent directement les méthodes MCE, sans relais Scd. Le cache reste propre à chaque instance. Les seize méthodes de transmission sont supprimées. Les références `gfx_init/reset/update`, `gfx_cycles`, `scd_regs`, `stopwatch`, `timer`, `pending` et `dmna` dans les partials Scd sont remplacées par les accès directs au MCE ; les alias privés correspondants disparaissent.
+
+La destruction détache les délégués Z80 ciblant Scd ou son MCE, comme sur le bus principal. Les conversions identitaires, parenthèses redondantes et variable de boucle partagée de `Scd.Mce.Memory.Mapping.cs` sont retirées sans modifier les pages ni les données transférées.
+
+### Validation ciblée du correctif
+
+| Contrôle | Debug | Release |
+| --- | --- | --- |
+| Compilation Chips et Emulation.Sega | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Compilation SDK et App, raccordement de la sélection explicite | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Tests permanents MCE, filtre des deux classes MCE | 16/16 | 16/16 |
+| Tests Scd / CDC / MCE | 7/7 | 7/7 |
+| Tests du contrôle de réglages Windows31SettingsFieldsTests | 5/5 | 5/5 |
+| Allocation pendant les changements de cartographie | 0 octet | 0 octet |
+
+Les 16 cas sont le décompte réellement exécuté des deux classes permanentes MCE dans ce correctif ; le chiffre 17 du bilan initial n'est pas réutilisé comme résultat courant. Les sept tests de raccordement vérifient les profils CDC, les dix variantes de cartes, leur transmission pour les six configurations de machines, les contextes, la stabilité des délégués et les accès directs Cell/Dot des deux banques. Ils vérifient aussi la suppression des références de délégués principaux et Z80 après `Dispose()`.
+
+Aucune campagne de jeu, mesure de référence, optimisation du moteur MCE, modification de traduction ou modification d'un moteur tiers n'est effectuée. Les nouveaux libellés sont des références matérielles invariantes, servies par le mécanisme de noms invariants existant. Aucun gain de performances supplémentaire n'est annoncé sans mesure. Les avertissements préexistants du projet général LocalEmulationTests sont conservés sans suppression de diagnostics.
+Le contrôle d'affichage a nécessité un ajout limité au contrat SDK : `EmulationSettingsField.RequiresExplicitSelection`, désactivé par défaut. Seul le champ de révision Mega-CD l'active. `CreateSelection()` laisse alors les listes et les boutons radio sans choix lorsque la valeur est absente ou invalide. Les réglages non concernés continuent de sélectionner leur premier choix selon leur comportement précédent. Les fichiers SDK, App et test concernés sont renommés à points.
+
+La classe existante `Windows31SettingsFieldsTests` vérifie les valeurs absentes, anciennes et valides, sous forme de liste et de boutons radio, avec et sans sélection explicite. Aucun projet de test ni acquisition physique n'est ajouté. Les contrôles construits par le nouveau test sont détachés dans un bloc `finally` ; le Dispatcher et l'application de ressources restent gérés par la fixture STA existante.
+
+Commandes de validation ciblée, exécutées avec `Debug` puis `Release` :
+
+```powershell
+dotnet build src/RetroMediaLab.Emulation.Sega/RetroMediaLab.Emulation.Sega.csproj -c <configuration> --no-restore -v quiet
+dotnet build src/RetroMediaLab.App/RetroMediaLab.App.csproj -c <configuration> --no-restore -p:BuildProjectReferences=false -v quiet
+dotnet test tests/RetroMediaLab.Chips.Tests/RetroMediaLab.Chips.Tests.csproj -c <configuration> --no-restore -p:BuildProjectReferences=false --filter 'FullyQualifiedName~MceStateTablesTests|FullyQualifiedName~MceWordRamDmaTests' -v quiet
+dotnet test tests/RetroMediaLab.LocalEmulationTests/RetroMediaLab.LocalEmulationTests.csproj -c <configuration> --no-restore -p:BuildProjectReferences=false --filter FullyQualifiedName~ScdCdcBindingTests -v quiet
+dotnet test tests/RetroMediaLab.Tests/RetroMediaLab.Tests.csproj -c <configuration> --no-restore -p:BuildProjectReferences=false --filter FullyQualifiedName~Windows31SettingsFieldsTests -v quiet
+```
+
+Les projets de tests réutilisent les dépendances compilées dans la même configuration. Aucun build global de tous les modules n'est lancé. Les campagnes MCE et Scd réussies ne sont pas relancées après le seul raccordement graphique du champ ; ce raccordement utilise ses propres tests.

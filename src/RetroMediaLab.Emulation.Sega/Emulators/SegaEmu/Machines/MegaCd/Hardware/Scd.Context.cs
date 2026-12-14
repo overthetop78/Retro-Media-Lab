@@ -35,13 +35,13 @@ internal sealed partial class Scd
     {
         if (state.Length < ContextSize) throw new ArgumentException(MegaCdMediaDiagnostics.ContextTooShort, nameof(state));
         int offset = 0;
-        foreach (Register16 register in scd_regs) Put16(state, ref offset, register.Word);
-        Put32(state, ref offset, cd_cycles); Put32(state, ref offset, unchecked((uint)stopwatch)); Put32(state, ref offset, unchecked((uint)timer));
-        state[offset++] = pending; state[offset++] = dmna;
+        foreach (Register16 register in _mce.Registers) Put16(state, ref offset, register.Word);
+        Put32(state, ref offset, cd_cycles); Put32(state, ref offset, unchecked((uint)_mce.Stopwatch)); Put32(state, ref offset, unchecked((uint)_mce.Timer));
+        state[offset++] = _mce.PendingInterrupts; state[offset++] = _mce.PendingDmna;
         offset += _mce.SaveContext(state[offset..]); offset += _cdc.SaveContext(state[offset..]);
         offset += _cdd.SaveContext(state[offset..]); offset += _pcm.SaveContext(state[offset..]);
         prg_ram.CopyTo(state[offset..]); offset += prg_ram.Length;
-        byte[] wordRam = (scd_regs[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;
+        byte[] wordRam = (_mce.Registers[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;
         wordRam.CopyTo(state[offset..]); offset += wordRam.Length;
         SavePolling(state, ref offset, main); SavePolling(state, ref offset, sub);
         Put16(state, ref offset, BinaryPrimitives.ReadUInt16LittleEndian(memory_map[cd_boot].Data.Span[0x72..]));
@@ -57,13 +57,13 @@ internal sealed partial class Scd
         bool previous = version.Length > 15 && version[11] == '1' && version[13] == '7' && version[15] == '5';
         if (!CanLoadContext(state)) throw new ArgumentException(MegaCdMediaDiagnostics.InvalidContext, nameof(state));
         int offset = 0;
-        for (int i = 0; i < scd_regs.Length; i++) scd_regs[i].Word = Get16(state, ref offset);
-        cd_cycles = Get32(state, ref offset); stopwatch = unchecked((int)Get32(state, ref offset)); timer = unchecked((int)Get32(state, ref offset));
-        pending = state[offset++]; dmna = state[offset++];
+        for (int i = 0; i < _mce.Registers.Length; i++) _mce.Registers[i].Word = Get16(state, ref offset);
+        cd_cycles = Get32(state, ref offset); _mce.Stopwatch = unchecked((int)Get32(state, ref offset)); _mce.Timer = unchecked((int)Get32(state, ref offset));
+        _mce.PendingInterrupts = state[offset++]; _mce.PendingDmna = state[offset++];
         offset += _mce.LoadContext(state[offset..]); offset += _cdc.LoadContext(state[offset..]);
         offset += _cdd.LoadContext(state[offset..], version); offset += _pcm.LoadContext(state[offset..]);
         state.Slice(offset, prg_ram.Length).CopyTo(prg_ram); offset += prg_ram.Length;
-        byte[] wordRam = (scd_regs[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;
+        byte[] wordRam = (_mce.Registers[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;
         state.Slice(offset, wordRam.Length).CopyTo(wordRam); offset += wordRam.Length;
         RestoreMemoryMap();
         LoadPolling(state, ref offset, ref main); LoadPolling(state, ref offset, ref sub);

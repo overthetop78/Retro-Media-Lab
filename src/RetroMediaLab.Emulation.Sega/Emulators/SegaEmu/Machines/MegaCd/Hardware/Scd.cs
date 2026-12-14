@@ -53,16 +53,11 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private byte[] _wordRam1M => _mce.WordRam1M;
     private Memory<byte>[] _wordPages => _mce.WordRam;
     private readonly BytePageMap word_ram;
-    private Register16[] scd_regs => _mce.Registers;
     private readonly CartridgeMemoryBank[] memory_map, sub_memory_map;
     private readonly CartridgeZ80Bank[] zbank_memory_map;
     private uint cycles_per_line;
     private uint cd_cycles { get => _mce.ElapsedCycles; set => _mce.ElapsedCycles = value; }
-    private int stopwatch { get => _mce.Stopwatch; set => _mce.Stopwatch = value; }
-    private int timer { get => _mce.Timer; set => _mce.Timer = value; }
     private byte hardware_type, cd_boot;
-    private byte pending { get => _mce.PendingInterrupts; set => _mce.PendingInterrupts = value; }
-    private byte dmna { get => _mce.PendingDmna; set => _mce.PendingDmna = value; }
     private ref Cpu68000State main => ref _host.MainState;
     private ref Cpu68000State sub => ref _cpu.State;
     private double system_clock => _host.MasterClock;
@@ -71,14 +66,13 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private Action<uint>? cdc_halted_dma { get => _cdc.HaltedDma; set => _cdc.HaltedDma = value; }
     private uint drive_cycles { get => _cdd.Cycles; set => _cdd.Cycles = value; }
     private ArrayPointer<ushort> drive_fader => new(_cdd.Fader);
-    private uint gfx_cycles { get => _mce.Cycles; set => _mce.Cycles = value; }
 
     public Cpu68000<MegaCdCpuBus> Cpu => _cpu;
     public Lc8951 DataController => _cdc;
     public CdDrive Drive => _cdd;
     public Mce Controller => _mce;
     public Pcm PcmChip => _pcm;
-    public Register16[] Registers => scd_regs;
+    public Register16[] Registers => _mce.Registers;
     internal CartridgeMemoryBank[] SubMemoryMap => sub_memory_map;
     public Memory<byte> BootRom => bootrom;
     public Memory<byte> ProgramRam => prg_ram;
@@ -87,19 +81,20 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     public byte[] WordRam2M => word_ram_2M;
     public byte Boot { get => cd_boot; set => cd_boot = value; }
     public byte HardwareType { get => hardware_type; set => hardware_type = value; }
-    public byte PendingInterrupts { get => pending; set => pending = value; }
-    public byte PendingDmna { get => dmna; set => dmna = value; }
+    public byte PendingInterrupts { get => _mce.PendingInterrupts; set => _mce.PendingInterrupts = value; }
+    public byte PendingDmna { get => _mce.PendingDmna; set => _mce.PendingDmna = value; }
     public uint Cycles { get => cd_cycles; set => cd_cycles = value; }
     public uint CyclesPerLine => cycles_per_line;
-    public int Stopwatch { get => stopwatch; set => stopwatch = value; }
+    public int Stopwatch { get => _mce.Stopwatch; set => _mce.Stopwatch = value; }
 
     public Scd(IScdHost host, CartridgeAddressSpace addressSpace, BlipBuffer pcmOutput, BlipBuffer cdOutput,
-        Func<string, Stream?> openFile, CancellationToken cancellation, Lc8951Profile dataControllerProfile = Lc8951Profile.Lc8951)
+        Func<string, Stream?> openFile, CancellationToken cancellation, MceRevision mceRevision,
+        Lc8951Profile dataControllerProfile = Lc8951Profile.Lc8951)
     {
         _host = host; memory_map = addressSpace.Main; zbank_memory_map = addressSpace.Z80;
         sub_memory_map = new CartridgeMemoryBank[256];
         for (int i = 0; i < sub_memory_map.Length; i++) sub_memory_map[i] = new();
-        _mce = new(this);
+        _mce = new(this, mceRevision);
         word_ram = new(_wordPages);
         InitializeNativeMemoryDelegates();
         _cpu = Functions.CpuConfigurationFunctions.CreateSecondary(new(sub_memory_map, _host, level => _mce.AcknowledgeInterrupt((int)level), this));
@@ -130,31 +125,12 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     private void cdc_reset() => _cdc.Reset();
     private void cdc_dma_init() => _cdc.InitializeDma();
     private void cdc_dma_update(uint cycles) => _cdc.UpdateDma(cycles);
-    private void gfx_init() => _mce.Initialize();
-    private void gfx_reset() => _mce.Reset();
-    private void gfx_update(int cycles) => _mce.Update(cycles);
     private void cdd_reset() => _cdd.Reset();
     private void cdd_update() => _cdd.Update();
     private void cdd_process() => _cdd.ProcessCommand();
     private void pcm_reset() => _pcm.Reset();
     private byte pcm_read(uint address, uint cycles) => _pcm.Read(address, cycles);
     private void pcm_write(uint address, byte data, uint cycles) => _pcm.Write(address, data, cycles);
-    private uint cell_ram_0_read8(uint address) => _mce.ReadCell0Byte(address);
-    private uint cell_ram_0_read16(uint address) => _mce.ReadCell0Word(address);
-    private uint cell_ram_1_read8(uint address) => _mce.ReadCell1Byte(address);
-    private uint cell_ram_1_read16(uint address) => _mce.ReadCell1Word(address);
-    private uint dot_ram_0_read8(uint address) => _mce.ReadDot0Byte(address);
-    private uint dot_ram_0_read16(uint address) => _mce.ReadDot0Word(address);
-    private uint dot_ram_1_read8(uint address) => _mce.ReadDot1Byte(address);
-    private uint dot_ram_1_read16(uint address) => _mce.ReadDot1Word(address);
-    private void cell_ram_0_write8(uint address, uint data) => _mce.WriteCell0Byte(address, data);
-    private void cell_ram_0_write16(uint address, uint data) => _mce.WriteCell0Word(address, data);
-    private void cell_ram_1_write8(uint address, uint data) => _mce.WriteCell1Byte(address, data);
-    private void cell_ram_1_write16(uint address, uint data) => _mce.WriteCell1Word(address, data);
-    private void dot_ram_0_write8(uint address, uint data) => _mce.WriteDot0Byte(address, data);
-    private void dot_ram_0_write16(uint address, uint data) => _mce.WriteDot0Word(address, data);
-    private void dot_ram_1_write8(uint address, uint data) => _mce.WriteDot1Byte(address, data);
-    private void dot_ram_1_write16(uint address, uint data) => _mce.WriteDot1Word(address, data);
     private void ClearBackupRam() => Array.Clear(bram);
     private void ClearMainPolling() { main.poll_pc = main.poll_cycle = main.poll_detected = 0; }
     private void ClearSubPolling() { sub.poll_pc = sub.poll_cycle = sub.poll_detected = 0; }
@@ -165,8 +141,8 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
     public void DmaPcm(uint length)
     {
         int source = _cdc.DataAddress.Word & 0x3fff;
-        int destination = (scd_regs[0x0a >> 1].Word << 2) & 0xfff;
-        scd_regs[0x0a >> 1].Word = unchecked((ushort)(scd_regs[0x0a >> 1].Word + (length >> 2)));
+        int destination = (_mce.Registers[0x0a >> 1].Word << 2) & 0xfff;
+        _mce.Registers[0x0a >> 1].Word = unchecked((ushort)(_mce.Registers[0x0a >> 1].Word + (length >> 2)));
         _cdc.DataAddress.Word = unchecked((ushort)(_cdc.DataAddress.Word + length));
         while (length != 0)
         {
@@ -210,8 +186,8 @@ internal sealed partial class Scd : ILc8951Bus, ICddBus, IMceBus, IDisposable
             }
             foreach (CartridgeZ80Bank bank in zbank_memory_map)
             {
-                if (ReferenceEquals(bank.read?.Target, this)) bank.read = null;
-                if (ReferenceEquals(bank.write?.Target, this)) bank.write = null;
+                if (ReferenceEquals(bank.read?.Target, this) || ReferenceEquals(bank.read?.Target, _mce)) bank.read = null;
+                if (ReferenceEquals(bank.write?.Target, this) || ReferenceEquals(bank.write?.Target, _mce)) bank.write = null;
             }
             }
         }

@@ -1,4 +1,11 @@
+using System.Reflection;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
+using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Constants;
+using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Contracts;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using System.Buffers.Binary;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 using RetroMediaLab.Chips.Controllers.Sega.MCE;
 
 namespace RetroMediaLab.LocalEmulationTests.Emulation.SegaEmu;
@@ -50,5 +57,102 @@ public sealed partial class ScdCdcBindingTests
         Assert.Equal(context.Length, machine.LoadContext(context, "GENPLUS-GX 1.7.4"));
         byte[] restored = new byte[context.Length]; machine.SaveContext(restored);
         Assert.Equal(context, restored);
+    }
+    [Fact]
+    public void CellAndDotMappingsTargetTheMceAndDetachOnDispose()
+    {
+        var addressSpace = new CartridgeAddressSpace();
+        var machine = Create(addressSpace: addressSpace);
+        try
+        {
+            for (int bank = 0; bank < 2; bank++)
+            {
+                machine.ApplyMemoryMapping(bank == 0
+                    ? MceMemoryMapping.MainCellRamBank0
+                    : MceMemoryMapping.MainCellRamBank1);
+                machine.ApplyMemoryMapping(bank == 0
+                    ? MceMemoryMapping.SubDotRamBank0
+                    : MceMemoryMapping.SubDotRamBank1);
+                for (int page = 34; page < 36; page++)
+                {
+                    var main = addressSpace.Main[page];
+                    Assert.Same(machine.Controller, main.read8!.Target);
+                    Assert.Same(machine.Controller, main.read16!.Target);
+                    Assert.Same(machine.Controller, main.write8!.Target);
+                    Assert.Same(machine.Controller, main.write16!.Target);
+                    Assert.Equal($"ReadCell{bank}Byte", main.read8.Method.Name);
+                    Assert.Equal($"ReadCell{bank}Word", main.read16.Method.Name);
+                    Assert.Equal($"WriteCell{bank}Byte", main.write8.Method.Name);
+                    Assert.Equal($"WriteCell{bank}Word", main.write16.Method.Name);
+                    Assert.Same(main.read8, addressSpace.Z80[page].read);
+                    Assert.Same(main.write8, addressSpace.Z80[page].write);
+                }
+                for (int page = 8; page < 12; page++)
+                {
+                    var sub = machine.SubMemoryMap[page];
+                    Assert.Same(machine.Controller, sub.read8!.Target);
+                    Assert.Same(machine.Controller, sub.read16!.Target);
+                    Assert.Same(machine.Controller, sub.write8!.Target);
+                    Assert.Same(machine.Controller, sub.write16!.Target);
+                    Assert.Equal($"ReadDot{bank}Byte", sub.read8.Method.Name);
+                    Assert.Equal($"ReadDot{bank}Word", sub.read16.Method.Name);
+                    Assert.Equal($"WriteDot{bank}Byte", sub.write8.Method.Name);
+                    Assert.Equal($"WriteDot{bank}Word", sub.write16.Method.Name);
+                }
+            }
+        }
+        finally
+        {
+            machine.Dispose();
+        }
+        for (int page = 34; page < 36; page++)
+        {
+            Assert.Null(addressSpace.Main[page].read8);
+            Assert.Null(addressSpace.Main[page].read16);
+            Assert.Null(addressSpace.Main[page].write8);
+            Assert.Null(addressSpace.Main[page].write16);
+            Assert.Null(addressSpace.Z80[page].read);
+            Assert.Null(addressSpace.Z80[page].write);
+        }
+    }
+    [Fact]
+    public void EveryCompatibleMachinePassesItsSelectedBoardToSegaEmu()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        foreach (string model in new[]
+        {
+            ModelConstants.MegaCd, ModelConstants.MegaCdSecond,
+            ModelConstants.MegaCdThirtyTwoX, ModelConstants.MegaDrive,
+            ModelConstants.MegaDriveII, ModelConstants.ThirtyTwoX
+        })
+        {
+            foreach (var revision in MegaCdHardwareRevisions.Original.Concat(MegaCdHardwareRevisions.Second))
+            {
+                bool second = MegaCdHardwareRevisions.Second.Contains(revision);
+                if (model == ModelConstants.MegaCdSecond && !second) continue;
+                var configuration = new MachineConfiguration(model, CoreConstants.Id,
+                    new Dictionary<string, string>
+                    {
+                        [SettingsConstants.MegaCdRevision] = revision.Id,
+                        [SettingsConstants.MegaCdModel] = second ? ModelConstants.MegaCdII : ModelConstants.MegaCdI,
+                        [SettingsConstants.MegaCdEnabled] = bool.TrueString
+                    });
+                var core = new ManagedCore();
+                try
+                {
+                    typeof(ManagedCore).GetField("_configuration", flags)!.SetValue(core, configuration);
+                    var settings = (SystemConfiguration)typeof(ManagedCore).GetMethod("CreateSettings", flags)!.Invoke(core, null)!;
+                    Assert.Equal(revision.Mce, settings.CdMceRevision);
+                    Assert.Equal(revision.Profile, settings.CdDataControllerProfile);
+                    Assert.Equal(1, settings.add_on);
+                    using var machine = Create(settings.CdDataControllerProfile, mceRevision: settings.CdMceRevision!.Value);
+                    Assert.Equal(revision.Mce, machine.Controller.Revision);
+                }
+                finally
+                {
+                    core.Dispose();
+                }
+            }
+        }
     }
 }

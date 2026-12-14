@@ -13,8 +13,11 @@ public sealed partial class Mce
     private uint SubStopped { get => _bus.SubStopped; set => _bus.SubStopped = value; }
     public uint Cycles { get => _graphicsState.Cycles; set => _graphicsState.Cycles = value; }
 
-    public Mce(IMceBus bus)
+    public MceRevision Revision { get; }
+
+    public Mce(IMceBus bus, MceRevision revision)
     {
+        Revision = revision;
         _bus = bus;
         WordRam = [_wordRam1M.AsMemory(0, WordRamBankSize), _wordRam1M.AsMemory(WordRamBankSize, WordRamBankSize)];
         _wordRam = new(WordRam);

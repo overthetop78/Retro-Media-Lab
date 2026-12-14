@@ -53,8 +53,8 @@ internal static partial class SettingsDescriptionFunctions
             {
                 hardwareFields.Add(Select(SettingsConstants.MegaCdRevision, EmulationMachineTab.General,
                     SettingsDescriptionFunctionsConstants.Hardware, SettingsDescriptionFunctionsConstants.HardwareRevisionResource,
-                    configuration.MegaCdRevision.Id,
-                    configuration.MegaCdRevisions.Select(revision => Invariant(revision.Id, revision.Name)), true));
+                    options.GetValueOrDefault(SettingsConstants.MegaCdRevision, string.Empty),
+                    configuration.MegaCdRevisions.Select(revision => Invariant(revision.Id, revision.Name)), true) with { RequiresExplicitSelection = true });
                 biosOptions.Add(Toggle(SettingsConstants.MegaCdRegionFree, EmulationMachineTab.Cpu,
                         SettingsDescriptionFunctionsConstants.Firmware, "Emulation.Sega.MegaCd.RegionFree",
                         options.GetValueOrDefault(SettingsConstants.MegaCdRegionFree) is "enabled" or "True"));

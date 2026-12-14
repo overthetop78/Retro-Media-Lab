@@ -1,5 +1,6 @@
 using RetroMediaLab.Chips.Video.Sega.VDP;
 using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
+using RetroMediaLab.Chips.Controllers.Sega.MCE;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
@@ -20,6 +21,7 @@ internal sealed class SystemConfiguration
     public byte CdCartridgeId = 6;
     public bool PrecacheCd;
     public Lc8951Profile CdDataControllerProfile;
+    public MceRevision? CdMceRevision;
     public bool UsePowerBaseConverter;
     public bool Enable32X;
     public bool AllowAutomatic32X = true;

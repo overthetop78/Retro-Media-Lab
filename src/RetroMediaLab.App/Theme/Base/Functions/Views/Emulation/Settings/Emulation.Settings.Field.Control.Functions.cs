@@ -30,11 +30,11 @@ internal static partial class EmulationSettingsFieldControlFunctions
         {
             var radios = new WrapPanel();
             var group = Guid.NewGuid().ToString();
-            var selected = choices.FirstOrDefault(choice => choice.Choice.Id == field.Value) ?? choices[0];
+            var selected = choices.FirstOrDefault(choice => choice.Choice.Id == field.Value) ?? (field.RequiresExplicitSelection ? null : choices[0]);
             foreach (var choice in choices)
             {
                 var radio = new RadioButton { Content = new TextBlock { Text = choice.DisplayName, TextWrapping = TextWrapping.Wrap }, Tag = choice,
-                    GroupName = group, IsChecked = choice.Choice.Id == selected.Choice.Id,
+                    GroupName = group, IsChecked = choice.Choice.Id == selected?.Choice.Id,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 18, 4) };
                 System.Windows.Automation.AutomationProperties.SetName(radio, choice.DisplayName);
                 radios.Children.Add(radio);
@@ -44,7 +44,7 @@ internal static partial class EmulationSettingsFieldControlFunctions
             return radios;
         }
         var selection = new ComboBox { ItemsSource = choices,
-            SelectedItem = choices.FirstOrDefault(choice => choice.Choice.Id == field.Value) ?? choices.FirstOrDefault() };
+            SelectedItem = choices.FirstOrDefault(choice => choice.Choice.Id == field.Value) ?? (field.RequiresExplicitSelection ? null : choices.FirstOrDefault()) };
         var text = new FrameworkElementFactory(typeof(TextBlock));
         text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(EmulationSettingsChoiceView.DisplayName)));
         text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);

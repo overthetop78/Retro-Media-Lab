@@ -152,7 +152,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
             }
             if (_disks.Count != 0 && ModelConstants.IsMegaDriveFamily(configuration.Model)
                 && !ModelConstants.HasMegaCd(configuration.Model)
-                && !(configuration.Model == ModelConstants.MegaDrive && configuration.MegaCdEnabled))
+                && !(ModelConstants.IsMegaDriveFamily(configuration.Model) && configuration.MegaCdEnabled))
                 throw new InvalidDataException(ErrorMessages.MediaRefused());
             _diskIndex = _disks.Count == 0 ? -1 : 0;
             _contentPath = _masterSystemCartridge ?? _masterSystemSegaCard ?? cartridge?.Path ?? _disks.FirstOrDefault() ?? string.Empty;
