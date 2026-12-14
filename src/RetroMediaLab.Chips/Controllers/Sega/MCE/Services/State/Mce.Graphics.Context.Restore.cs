@@ -1,25 +1,23 @@
-using RetroMediaLab.Chips.Common.Memory;
-using RetroMediaLab.Chips.Common.Registers;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.MCE;
-public sealed partial class MceGraphics
+public sealed partial class Mce
 {
     public int LoadContext(ReadOnlySpan<byte> state)
     {
         if (state.Length < ContextSize)
-            throw new ArgumentException("GFX context buffer is too short.", nameof(state));
-        gfx.cycles = BinaryPrimitives.ReadUInt32LittleEndian(state);
-        gfx.cyclesPerLine = BinaryPrimitives.ReadUInt32LittleEndian(state[4..]);
-        gfx.dotMask = BinaryPrimitives.ReadUInt32LittleEndian(state[8..]);
-        gfx.stampShift = state[12];
-        gfx.mapShift = state[13];
-        gfx.bufferOffset = BinaryPrimitives.ReadUInt16LittleEndian(state[14..]);
-        gfx.bufferStart = BinaryPrimitives.ReadUInt32LittleEndian(state[16..]);
-        gfx.tracePtrOffset = (int)(BinaryPrimitives.ReadUInt32LittleEndian(state[20..]) & 0x3fff8) / 2;
-        uint map = BinaryPrimitives.ReadUInt32LittleEndian(state[24..]);
-        map &= unchecked((uint)~((1 << (2 * gfx.mapShift + 1)) - 1)) & 0x3ffff;
-        gfx.mapPtrOffset = (int)map / 2;
+            throw new ArgumentException(MceDiagnostics.GraphicsContextTooShort, nameof(state));
+        _graphicsState.Cycles = BinaryPrimitives.ReadUInt32LittleEndian(state[CyclesOffset..]);
+        _graphicsState.CyclesPerLine = BinaryPrimitives.ReadUInt32LittleEndian(state[CyclesPerLineOffset..]);
+        _graphicsState.DotMask = BinaryPrimitives.ReadUInt32LittleEndian(state[DotMaskOffset..]);
+        _graphicsState.StampShift = state[StampShiftOffset];
+        _graphicsState.MapShift = state[MapShiftOffset];
+        _graphicsState.BufferOffset = BinaryPrimitives.ReadUInt16LittleEndian(state[BufferOffsetOffset..]);
+        _graphicsState.BufferStart = BinaryPrimitives.ReadUInt32LittleEndian(state[BufferStartOffset..]);
+        _graphicsState.TracePointerOffset = (int)(BinaryPrimitives.ReadUInt32LittleEndian(state[TracePointerOffset..]) & TracePointerMask) / 2;
+        uint map = BinaryPrimitives.ReadUInt32LittleEndian(state[MapPointerOffset..]);
+        map &= unchecked((uint)~((1 << (2 * _graphicsState.MapShift + 1)) - 1)) & MapPointerMask;
+        _graphicsState.MapPointerOffset = (int)map / 2;
         return ContextSize;
     }
 }

@@ -28,15 +28,9 @@ internal abstract partial class SegaBoard : ICpuZ80NativeMemoryBus
     private ArrayPointer<short> input_analog => new(_input.AnalogInputs);
     private Action<uint>? cdc_dma { get => _cd.DataController.ActiveDma; set => _cd.DataController.ActiveDma = value; }
     private Action<uint>? cdc_halted_dma { get => _cd.DataController.HaltedDma; set => _cd.DataController.HaltedDma = value; }
-    private Action<uint> prg_ram_dma_w => _cd.ProgramDmaCallback;
-    private Action<uint> word_ram_2M_dma_w => _cd.WordRam2MDmaCallback;
     private byte cd_boot { get => _cdComponent?.Boot ?? 0; set { if (value != 0 || _cdComponent is not null) { _cd.Boot = value; _cdCartridge.Boot = value; } } }
-    private byte cd_pending { get => _cd.PendingInterrupts; set => _cd.PendingInterrupts = value; }
-    private byte cd_dmna { get => _cd.PendingDmna; set => _cd.PendingDmna = value; }
-    private int cd_stopwatch { get => _cd.Stopwatch; set => _cd.Stopwatch = value; }
     private uint cd_cycles { get => _cd.Cycles; set => _cd.Cycles = value; }
     private uint cd_cycles_per_line => _cd.CyclesPerLine;
-    private uint gfx_cycles { get => _cd.Graphics.Cycles; set => _cd.Graphics.Cycles = value; }
     private byte ym2413 => unchecked((byte)config.Sound.Ym2413Mode);
     private uint psg_preamp => config.Sound.PsgPreamp;
     private int HasSvp => _md.Svp is null ? 0 : 1;
@@ -90,8 +84,6 @@ internal abstract partial class SegaBoard : ICpuZ80NativeMemoryBus
     private void s68k_run(uint cycles) { if (_useNative68000Blocks) _cd.Cpu.RunNative(cycles); else if (_useDynamicCpuBlocks) _cd.Cpu.RunDynamic(cycles); else _cd.Cpu.Run(cycles); }
     private void s68k_pulse_reset() => _cd.Cpu.Reset();
     private void s68k_pulse_halt() => _cd.Cpu.Halt();
-    private void s68k_clear_halt() => _cd.Cpu.ClearHalt();
-    private void s68k_clear_wait() => _cd.Cpu.ClearWait();
     private void s68k_update_irq(uint mask) => _cd.UpdateSubIrq(mask);
     private void z80_run(uint cycles) { if (UseNativeZ80) _z80.RunNative(cycles); else if (_useDynamicCpuBlocks) _z80.RunDynamic(cycles); else _z80.Run(cycles); }
     private void z80_reset() => _z80.Reset();

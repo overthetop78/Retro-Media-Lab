@@ -13,7 +13,7 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardwar
 
 internal sealed partial class Scd
 {
-    private static int FixedContextSize => 512 + 14 + MceGraphics.ContextSize + Lc8951.ContextSize + CdDrive.ContextSize + Pcm.ContextSize + 0x80000 + 0x40000 + 24 + 2 + Cpu68000<MegaCdCpuBus>.ContextSize;
+    private static int FixedContextSize => 512 + 14 + Mce.ContextSize + Lc8951.ContextSize + CdDrive.ContextSize + Pcm.ContextSize + 0x80000 + 0x40000 + 24 + 2 + Cpu68000<MegaCdCpuBus>.ContextSize;
     public int ContextSize => FixedContextSize + (cd_boot == 0 ? 0 : _host.MdCartridgeContextSize);
     private static void Put32(Span<byte> state, ref int offset, uint value)
     { BinaryPrimitives.WriteUInt32LittleEndian(state[offset..], value); offset += 4; }
@@ -38,7 +38,7 @@ internal sealed partial class Scd
         foreach (Register16 register in scd_regs) Put16(state, ref offset, register.Word);
         Put32(state, ref offset, cd_cycles); Put32(state, ref offset, unchecked((uint)stopwatch)); Put32(state, ref offset, unchecked((uint)timer));
         state[offset++] = pending; state[offset++] = dmna;
-        offset += _gfx.SaveContext(state[offset..]); offset += _cdc.SaveContext(state[offset..]);
+        offset += _mce.SaveContext(state[offset..]); offset += _cdc.SaveContext(state[offset..]);
         offset += _cdd.SaveContext(state[offset..]); offset += _pcm.SaveContext(state[offset..]);
         prg_ram.CopyTo(state[offset..]); offset += prg_ram.Length;
         byte[] wordRam = (scd_regs[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;
@@ -50,7 +50,7 @@ internal sealed partial class Scd
         return offset;
     }
     internal bool CanLoadContext(ReadOnlySpan<byte> state) => state.Length >= ContextSize
-        && _cdc.CanLoadContext(state[(MegaCdCdcConstants.CdcContextPrefixSize + MceGraphics.ContextSize)..]);
+        && _cdc.CanLoadContext(state[(MegaCdCdcConstants.CdcContextPrefixSize + Mce.ContextSize)..]);
 
     public int LoadContext(ReadOnlySpan<byte> state, string version)
     {
@@ -60,7 +60,7 @@ internal sealed partial class Scd
         for (int i = 0; i < scd_regs.Length; i++) scd_regs[i].Word = Get16(state, ref offset);
         cd_cycles = Get32(state, ref offset); stopwatch = unchecked((int)Get32(state, ref offset)); timer = unchecked((int)Get32(state, ref offset));
         pending = state[offset++]; dmna = state[offset++];
-        offset += _gfx.LoadContext(state[offset..]); offset += _cdc.LoadContext(state[offset..]);
+        offset += _mce.LoadContext(state[offset..]); offset += _cdc.LoadContext(state[offset..]);
         offset += _cdd.LoadContext(state[offset..], version); offset += _pcm.LoadContext(state[offset..]);
         state.Slice(offset, prg_ram.Length).CopyTo(prg_ram); offset += prg_ram.Length;
         byte[] wordRam = (scd_regs[0x03 >> 1].Low & 4) != 0 ? _wordRam1M : word_ram_2M;

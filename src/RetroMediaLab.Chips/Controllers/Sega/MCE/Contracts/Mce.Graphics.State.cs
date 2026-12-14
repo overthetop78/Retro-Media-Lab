@@ -1,29 +1,23 @@
 using RetroMediaLab.Chips.Common.Memory;
-using RetroMediaLab.Chips.Common.Registers;
-using System.Buffers.Binary;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.MCE;
-public sealed partial class MceGraphics
+public sealed partial class Mce
 {
     private sealed class MceGraphicsState
     {
-        public uint cycles;
-        public uint cyclesPerLine;
-        public uint dotMask;
-        public int tracePtrOffset;
-        public ArrayPointer<ushort> tracePtr { get => new ArrayPointer<byte>(_ram).Cast<ushort>() + tracePtrOffset; set => tracePtrOffset = value - new ArrayPointer<byte>(_ram).Cast<ushort>(); }
+        public uint Cycles;
+        public uint CyclesPerLine;
+        public uint DotMask;
+        public int TracePointerOffset;
+        public ArrayPointer<ushort> TracePointer { get => new ArrayPointer<byte>(_ram).Cast<ushort>() + TracePointerOffset; set => TracePointerOffset = value - new ArrayPointer<byte>(_ram).Cast<ushort>(); }
 
-        public int mapPtrOffset;
-        public ArrayPointer<ushort> mapPtr { get => new ArrayPointer<byte>(_ram).Cast<ushort>() + mapPtrOffset; set => mapPtrOffset = value - new ArrayPointer<byte>(_ram).Cast<ushort>(); }
+        public int MapPointerOffset;
+        public ArrayPointer<ushort> MapPointer { get => new ArrayPointer<byte>(_ram).Cast<ushort>() + MapPointerOffset; set => MapPointerOffset = value - new ArrayPointer<byte>(_ram).Cast<ushort>(); }
 
-        public byte stampShift;
-        public byte mapShift;
-        public ushort bufferOffset;
-        public uint bufferStart;
-        public readonly ushort[] lut_offset = new ushort[32768];
-        public readonly byte[] lut_prio = new byte[262144];
-        public readonly byte[] lut_pixel = new byte[512];
-        public readonly byte[] lut_cell = new byte[256];
+        public byte StampShift;
+        public byte MapShift;
+        public ushort BufferOffset;
+        public uint BufferStart;
         private readonly byte[] _ram;
         public MceGraphicsState(byte[] ram)
         {

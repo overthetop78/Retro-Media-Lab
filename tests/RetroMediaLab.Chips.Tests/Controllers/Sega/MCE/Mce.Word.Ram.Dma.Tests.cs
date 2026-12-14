@@ -9,7 +9,7 @@ public sealed class MceWordRamDmaTests
     public void DotWritesMaskEveryByteForBothBanksAndAllPriorities()
     {
         var bus = new MegaCdChipBus();
-        var chip = new MceGraphics(bus);
+        var chip = bus.Controller;
         chip.Initialize();
         for (int priority = 0; priority < 4; priority++)
         for (int bank = 0; bank < 2; bank++)
@@ -52,7 +52,7 @@ public sealed class MceWordRamDmaTests
             var bus = new MegaCdChipBus();
             for (int i = 0; i < bus.CdcBytes.Length; i++)
                 bus.CdcBytes[i] = (byte)(i * 13 + (i >> 8));
-            var chip = new MceGraphics(bus);
+            var chip = bus.Controller;
             int capacity = bank == 2 ? 0x40000 : 0x20000;
             byte[] expected = new byte[capacity];
             int source = sample.source & 0x3ffe;
@@ -80,7 +80,7 @@ public sealed class MceWordRamDmaTests
     public void BankRemappingUsesCurrentSharedWindow()
     {
         var bus = new MegaCdChipBus();
-        var chip = new MceGraphics(bus);
+        var chip = bus.Controller;
         Memory<byte> original = bus.WordRam[0];
         byte[] backing = new byte[0x20020];
         bus.WordRam[0] = backing.AsMemory(16, 0x20000);
@@ -91,7 +91,7 @@ public sealed class MceWordRamDmaTests
         Assert.All(original.ToArray(), value => Assert.Equal(0, value));
         Assert.All(backing.AsSpan(0, 16).ToArray(), value => Assert.Equal(0, value));
         chip.Cycles = 123456;
-        byte[] context = new byte[MceGraphics.ContextSize];
+        byte[] context = new byte[Mce.ContextSize];
         Assert.Equal(28, chip.SaveContext(context));
         chip.Cycles = 0;
         Assert.Equal(28, chip.LoadContext(context));

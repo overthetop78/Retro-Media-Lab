@@ -1,15 +1,18 @@
-using RetroMediaLab.Chips.Common.Memory;
-using RetroMediaLab.Chips.Common.Registers;
-using System.Buffers.Binary;
-
 namespace RetroMediaLab.Chips.Controllers.Sega.MCE;
-public sealed partial class MceGraphics
+public sealed partial class Mce
 {
-    public const int ContextSize = 28;
-    private const int DotBank0 = 0, DotBank1 = 1;
-    private const uint DotAddressMask = 0x1ffff;
-    private const int PixelMask = 0x0f, HighPixelMask = 0xf0;
-    private const int PixelBits = 4, PackedPixelAddressShift = 1, WordRamByteOrderXor = 1;
-    private const int PriorityRegister = 1, PriorityRegisterShift = 3, PriorityMask = 3;
-    private const int PriorityTableShift = 16, PreviousPixelTableShift = 8;
+    private const int PixelPriorityTableSize = 262144;
+    private const int PackedPixelValues = 256;
+    private const int StampCellTableSize = 256;
+    private const int StampPixelTableSize = 512;
+    private const int PriorityUnderwriteOffset = 0x10000;
+    private const int PriorityOverwriteOffset = 0x20000;
+    private const int PriorityKeepOffset = 0x30000;
+    private const int PixelMask = 0x0F;
+    private const int HighPixelMask = 0xF0;
+    private const int PixelBits = 4;
+    private const int PackedPixelAddressShift = 1;
+    private const int PriorityMask = 3;
+    private const int PriorityTableShift = 16;
+    private const int PreviousPixelTableShift = 8;
 }

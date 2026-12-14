@@ -10,7 +10,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 
 namespace RetroMediaLab.LocalEmulationTests.Emulation.SegaEmu;
 
-public sealed class ScdCdcBindingTests
+public sealed partial class ScdCdcBindingTests
 {
     [Fact]
     public void DocumentedRevisionsSelectTheActualControllerProfile()
@@ -115,5 +115,8 @@ public sealed class ScdCdcBindingTests
         public int LoadMdCartridgeContext(ReadOnlySpan<byte> state) => 0;
         public bool MegaSdEnabled => false;
         public void UpdateMegaSdCdda(uint samples) { }
+        public void SynchronizeSubCpu() { }
+        public void DetectMainPolling(uint mask) { }
+        public void SynchronizeMainPolling(uint mask) { }
     }
 }
