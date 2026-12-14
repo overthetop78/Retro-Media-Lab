@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
@@ -12,7 +11,7 @@ public abstract unsafe partial class MapleHostedPeripheral(MapleDeviceType type)
 {
     public sealed override MapleDeviceType DeviceType => type;
 
-    protected sealed override void OnSetup() => Initialize();
+    protected internal sealed override void OnSetup() => Initialize();
 
     public sealed override bool LinkStatus() => IsLinkReady();
 

@@ -1,10 +1,8 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
-using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1, Size = 1024)]
 public unsafe struct MapleMessage
@@ -19,7 +17,7 @@ public unsafe struct MapleMessage
 
     public void PushData<T>(T value) where T : unmanaged
     {
-        Sh4HostRuntime.Verify(sizeof(T) >= 4, "sizeof(T) >= 4");
+        Sh4Machine.Verify(sizeof(T) >= 4, "sizeof(T) >= 4");
         PushData(new ReadOnlySpan<byte>(&value, sizeof(T)));
     }
 

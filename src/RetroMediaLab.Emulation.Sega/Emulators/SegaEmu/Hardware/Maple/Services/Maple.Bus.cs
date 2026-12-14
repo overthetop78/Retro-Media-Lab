@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
@@ -29,7 +29,7 @@ public static partial class MapleMachine
         }
         private readonly uint[] LastKeys = new uint[MapleBusConstants.PortCount];
 
-        public MapleDevice? ResolveDevice(uint bus, uint recipient, out uint port)
+        public IHollyMapleDevice? ResolveDevice(uint bus, uint recipient, out uint port)
         {
             port = 5;
             MapleDevice? device = MapleInterface.Devices[bus, 5];
@@ -43,7 +43,7 @@ public static partial class MapleMachine
             return device;
         }
 
-        public MapleDevice? GetMainDevice(uint bus) => MapleInterface.Devices[bus, 5];
+        public IHollyMapleDevice? GetMainDevice(uint bus) => MapleInterface.Devices[bus, 5];
 
         public void PrepareTransfer()
         {

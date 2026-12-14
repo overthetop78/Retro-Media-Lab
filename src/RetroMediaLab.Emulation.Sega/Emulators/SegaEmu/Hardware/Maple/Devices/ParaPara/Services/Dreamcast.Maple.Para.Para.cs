@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 using System.Runtime.InteropServices;
 

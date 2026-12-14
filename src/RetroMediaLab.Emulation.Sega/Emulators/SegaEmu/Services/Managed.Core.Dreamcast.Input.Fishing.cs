@@ -1,5 +1,4 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Constants;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Services;

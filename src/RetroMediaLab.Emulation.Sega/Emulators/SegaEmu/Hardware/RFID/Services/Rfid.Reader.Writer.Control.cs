@@ -1,10 +1,9 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
-using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDevices;
 using System.Diagnostics;
 using System.IO;
@@ -33,7 +32,7 @@ internal sealed unsafe partial class MapleRfidReaderWriterImpl
     }
 
 
-    protected override void OnSetup()
+    protected internal override void OnSetup()
     {
         Array.Clear(_cardData);
         _transientData = false;

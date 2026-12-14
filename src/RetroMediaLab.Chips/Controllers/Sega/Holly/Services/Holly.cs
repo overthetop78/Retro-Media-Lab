@@ -1,6 +1,5 @@
 using System.IO;
 using System.Runtime.ExceptionServices;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
 
@@ -14,7 +13,7 @@ public sealed partial class Holly : IDisposable
     internal HollyPvrDma PvrDma { get; }
     internal HollyMapleDma MapleDma { get; }
 
-    public Holly(IHollyHost host, IHollyPvrDevice graphics, IMapleBus maple)
+    public Holly(IHollyHost host, IHollyPvrDevice graphics, IHollyMapleBus maple)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(graphics);

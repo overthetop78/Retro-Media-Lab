@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.Common.Timing;
 using RetroMediaLab.Chips.Controllers.Sega.Holly;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using HollyChip = RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
 
 namespace RetroMediaLab.Chips.Tests.Controllers.Sega.Holly;
@@ -92,10 +91,10 @@ internal sealed unsafe class HollyTestGraphics : IHollyPvrDevice
     public void WriteTexture32(uint address, uint value) { }
 }
 
-internal sealed class HollyTestMaple : IMapleBus
+internal sealed class HollyTestMaple : IHollyMapleBus
 {
-    public MapleDevice? ResolveDevice(uint bus, uint recipient, out uint port) { port = 0; return null; }
-    public MapleDevice? GetMainDevice(uint bus) => null;
+    public IHollyMapleDevice? ResolveDevice(uint bus, uint recipient, out uint port) { port = 0; return null; }
+    public IHollyMapleDevice? GetMainDevice(uint bus) => null;
     public void PrepareTransfer() { }
     public void Reset(bool hard) { }
     public void Terminate() { }

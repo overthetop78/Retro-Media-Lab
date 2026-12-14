@@ -1,6 +1,6 @@
 
 
-namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 public static partial class MapleProtocol
 {

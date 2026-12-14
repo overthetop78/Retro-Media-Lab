@@ -1,9 +1,8 @@
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;

@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.Common.Registers;
 
 namespace RetroMediaLab.Chips.Controllers.Sega.Holly;

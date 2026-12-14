@@ -1,10 +1,6 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
-using System.IO;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 public abstract unsafe partial class MapleBase
 {
@@ -34,8 +30,8 @@ public abstract unsafe partial class MapleBase
         uint outputLength = 0;
         uint response = Dma(command, input + 1, inputLength - 4, output + 1, ref outputLength);
         if ((recipient & 0x20) != 0)
-            recipient |= MapleDeviceHelper.GetAttachedDevices(Bus, BusId);
-        Sh4HostRuntime.Verify((byte)(outputLength / 4) * 4 == outputLength, "output frame length");
+            recipient |= Bus.GetAttachedDevices(BusId);
+        Sh4Machine.Verify((byte)(outputLength / 4) * 4 == outputLength, "output frame length");
         output[0] = response | (sender << 8) | (recipient << 16) | ((outputLength / 4) << 24);
         return outputLength + 4;
     }

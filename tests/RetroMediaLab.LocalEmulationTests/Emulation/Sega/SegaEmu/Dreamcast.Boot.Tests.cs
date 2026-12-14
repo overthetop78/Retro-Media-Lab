@@ -5,7 +5,6 @@ using System.Buffers.Binary;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using System.IO;
 using System.Reflection;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 

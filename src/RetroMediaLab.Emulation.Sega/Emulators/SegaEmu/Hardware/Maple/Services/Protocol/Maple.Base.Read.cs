@@ -1,10 +1,6 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
-using System.IO;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 public abstract unsafe partial class MapleBase
 {

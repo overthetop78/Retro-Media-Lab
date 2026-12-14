@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
@@ -30,7 +30,7 @@ internal sealed unsafe partial class MapleExternalStatefulPeripheral(
     protected override uint Dma(uint command)
     {
         var request = new ReadOnlySpan<byte>(DmaBufferIn, (int)ReadCount);
-        var response = new Span<byte>(DmaBufferOut, (MapleBusConstants.DmaOutputWordCount - 1) * sizeof(uint));
+        var response = new Span<byte>(DmaBufferOut, (HollyMapleDma.DmaOutputWordCount - 1) * sizeof(uint));
         byte result = device.Reply(PlayerNumber, (byte)command, request, response, out int length, out bool relay);
         *DmaCountOut = (uint)length;
         if (relay)

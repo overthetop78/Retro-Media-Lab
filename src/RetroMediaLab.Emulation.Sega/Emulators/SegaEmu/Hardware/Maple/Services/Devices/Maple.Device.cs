@@ -1,16 +1,9 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Video.NEC.PowerVr2;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
-using System.Buffers.Binary;
-using System.Diagnostics;
 using System.IO;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.Maple;
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
-public abstract unsafe partial class MapleDevice : IDisposable
+public abstract unsafe partial class MapleDevice : IDisposable, IHollyMapleDevice
 {
     public byte MaplePort;
 
@@ -47,10 +40,6 @@ public abstract unsafe partial class MapleDevice : IDisposable
 
     public virtual bool LinkStatus() => true;
 
-}
-
-public abstract partial class MapleDevice
-{
     public void Setup(uint bus, uint port = 5, int playerNumber = -1)
     {
         MaplePort = (byte)((bus << 6) | (1u << (int)port));

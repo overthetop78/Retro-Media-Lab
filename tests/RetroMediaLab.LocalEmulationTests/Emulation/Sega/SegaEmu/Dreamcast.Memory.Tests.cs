@@ -61,8 +61,8 @@ public sealed class DreamcastMemoryTests
                     {
                         for (uint word = 0; word < 256; word++) writer.Write(word);
                         writer.Write(0x0C002000u); writer.Write(1u); writer.Write(0x12345678u);
-                        for (int port = 0; port < RetroMediaLab.Chips.Controllers.Sega.Maple.MapleBusConstants.PortCount * 6; port++)
-                            writer.Write((byte)RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType.None);
+                        for (int port = 0; port < RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleBusConstants.PortCount * 6; port++)
+                            writer.Write((byte)RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType.None);
                     }
                 }
             }

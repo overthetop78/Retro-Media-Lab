@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using static RetroMediaLab.Chips.Controllers.Sega.Holly.HollyInterruptId;
 using static RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
 
@@ -87,7 +86,7 @@ public sealed unsafe partial class HollyMapleDma
                     uint command = frameHeader & HollyBusConstants.ByteMask;
                     uint recipient = (frameHeader >> 8) & HollyBusConstants.ByteMask;
 
-                    MapleDevice? device = _holly.Maple.ResolveDevice(bus, recipient, out uint port);
+                    IHollyMapleDevice? device = _holly.Maple.ResolveDevice(bus, recipient, out uint port);
 
                     if (device is not null)
                     {
@@ -136,7 +135,7 @@ public sealed unsafe partial class HollyMapleDma
 
                 case MaplePattern.SdckbOccupy:
                 {
-                    MapleDevice? device = _holly.Maple.GetMainDevice((header1 >> 16) & 3);
+                    IHollyMapleDevice? device = _holly.Maple.GetMainDevice((header1 >> 16) & 3);
                     if (device is not null)
                     {
                         SdckbOccupied = SdckbOccupied || device.GetLightGunPosition();

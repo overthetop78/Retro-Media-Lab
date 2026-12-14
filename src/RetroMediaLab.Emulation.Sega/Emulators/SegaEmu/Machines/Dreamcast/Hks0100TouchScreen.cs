@@ -1,5 +1,4 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;

@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
+using RetroMediaLab.Chips.Controllers.Sega.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
@@ -15,6 +15,6 @@ internal sealed unsafe partial class MapleExternalRawPeripheral(MapleDeviceType 
 
     public override uint RawDma(uint* input, uint inputLength, uint* output) =>
         (uint)handler(PlayerNumber, new ReadOnlySpan<uint>(input, (int)(inputLength / sizeof(uint))),
-            new Span<uint>(output, MapleBusConstants.DmaOutputWordCount));
+            new Span<uint>(output, HollyMapleDma.DmaOutputWordCount));
 
 }

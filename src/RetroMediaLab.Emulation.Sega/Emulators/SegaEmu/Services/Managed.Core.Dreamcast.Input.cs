@@ -1,6 +1,5 @@
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Diagnostics;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Emulation.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;

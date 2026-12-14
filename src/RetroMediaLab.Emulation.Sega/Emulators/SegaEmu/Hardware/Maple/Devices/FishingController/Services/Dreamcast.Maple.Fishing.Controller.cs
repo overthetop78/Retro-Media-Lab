@@ -1,6 +1,5 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
-using static RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol;
+using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol;
 using System.Buffers.Binary;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;

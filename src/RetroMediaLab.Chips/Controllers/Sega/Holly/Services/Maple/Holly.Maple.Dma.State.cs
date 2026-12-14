@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
 using static RetroMediaLab.Chips.Controllers.Sega.Holly.HollyInterruptId;
 using static RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
 

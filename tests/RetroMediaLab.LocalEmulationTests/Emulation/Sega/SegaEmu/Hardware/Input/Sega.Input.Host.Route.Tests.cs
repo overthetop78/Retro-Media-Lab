@@ -65,7 +65,7 @@ public sealed partial class SegaInputHostRouteTests
             typeof(ManagedCore).GetMethod("PollDreamcastInput", Private)!.Invoke(core, null);
             byte[] packet = new byte[12];
             RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.DreamcastMapleController.ReplyAsciiStick(
-                0, RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
+                0, RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
             Assert.Equal(packet.Length, length);
             Assert.Equal(unchecked((ushort)~expected), System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(4)));
         }
@@ -77,8 +77,8 @@ public sealed partial class SegaInputHostRouteTests
     {
         var configuration = CoreSettingsFunctions.Configure(new("Dreamcast", "segaemu", Input: new(Controllers:
             [new(0, PeripheralCategory.SegaDreamcastController), new(1, PeripheralCategory.SegaDreamcastMouse)])));
-        var previous = (RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType[])RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.MainDevices.Clone();
-        var expansions = (RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType[,])RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.ExpansionDevices.Clone();
+        var previous = (RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType[])RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.MainDevices.Clone();
+        var expansions = (RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType[,])RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.ExpansionDevices.Clone();
         var context = RetroMediaLab.Chips.CPU.Hitachi.SH4.Sh4DreamcastRuntime.Context;
         nuint previousAddress = context.NativeAddress;
         nint buffer = 0;
@@ -92,12 +92,12 @@ public sealed partial class SegaInputHostRouteTests
             typeof(ManagedCore).GetField("_configuration", Private)!.SetValue(core, configuration);
             typeof(ManagedCore).GetMethod("ConfigureDreamcastPorts", Private)!.Invoke(core, null);
             core.SetControllerPortDevice(0, PeripheralCategory.SegaDreamcastKeyboard);
-            Assert.Equal(RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType.Keyboard,
+            Assert.Equal(RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType.Keyboard,
                 RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.MainDevices[0]);
-            Assert.Equal(RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType.Mouse,
+            Assert.Equal(RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType.Mouse,
                 RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.MainDevices[1]);
             core.SetControllerPortDevice(0, PeripheralCategory.None);
-            Assert.Equal(RetroMediaLab.Chips.Controllers.Sega.Maple.MapleDeviceType.None,
+            Assert.Equal(RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleDeviceType.None,
                 RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleSettings.MainDevices[0]);
         }
         finally
@@ -205,7 +205,7 @@ public sealed partial class SegaInputHostRouteTests
             Assert.Equal(0u, RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleMachine.ReadControllerInput(0).Keys & 0x10000);
             byte[] packet = new byte[12];
             RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.DreamcastMapleLightGun.Reply(
-                0, RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
+                0, RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
             Assert.Equal(packet.Length, length);
             Assert.Equal(0, System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(4)) & 4);
         }
@@ -239,7 +239,7 @@ public sealed partial class SegaInputHostRouteTests
                 typeof(ManagedCore).GetMethod("PollDreamcastInput", Private)!.Invoke(core, null);
                 byte[] packet = new byte[12];
                 new RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.DreamcastMapleFishingController().Reply(
-                    0, RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
+                    0, RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
                 Assert.Equal(packet.Length, length);
                 Assert.Equal(expected, packet[7]);
                 Assert.All(packet[8..], value => Assert.Equal(128, value));
@@ -271,7 +271,7 @@ public sealed partial class SegaInputHostRouteTests
             typeof(ManagedCore).GetMethod("PollDreamcastInput", Private)!.Invoke(core, null);
             byte[] packet = new byte[12];
             RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.DreamcastMapleController.ReplyMaracas(
-                0, RetroMediaLab.Chips.Controllers.Sega.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
+                0, RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleProtocol.MDCF_GetCondition, packet, out int length);
             Assert.Equal(packet.Length, length);
             Assert.Equal(unchecked((ushort)~expected), System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(4)));
         }
