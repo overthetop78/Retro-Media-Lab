@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Input;
@@ -95,7 +96,7 @@ internal sealed partial class ManagedCore
         if (_configuration.Model == ModelConstants.Dreamcast)
         {
             ConfigureDreamcastPorts();
-            RetroMediaLab.Chips.Controllers.Sega.Maple.MapleMachine.ReconnectPort(port);
+            RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleMachine.ReconnectPort(port);
             return;
         }
         var input = _system!.Input;

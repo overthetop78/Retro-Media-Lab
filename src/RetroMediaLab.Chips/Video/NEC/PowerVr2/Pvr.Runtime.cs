@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
+
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
@@ -74,8 +74,8 @@ internal static partial class PvrRuntime
     internal static Sh4Executor Sh4Executor => _getExecutor();
     internal static string ContentGameId => Sh4DreamcastRuntime.Content.GameId;
     internal static bool FastForwardMode => Sh4DreamcastRuntime.FastForwardMode;
-    internal static bool IsLightgunGame => MapleSettings.Input.LightGunGame;
-    internal static bool IsFourPlayerGame => MapleSettings.Input.FourPlayerGames;
+    internal static bool IsLightgunGame => PvrMachineLink.IsLightGunGame;
+    internal static bool IsFourPlayerGame => PvrMachineLink.IsFourPlayerGame;
 
     internal static void BindMachine(Action vblank, Func<Sh4Executor> getExecutor)
     {

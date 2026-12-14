@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.Common.Memory;
@@ -68,7 +69,7 @@ internal sealed unsafe class DreamcastHollyHost(Action requestReset) : IHollyHos
     private void OnVblankOut()
     {
         _vblankOut?.Invoke();
-        RetroMediaLab.Chips.Controllers.Sega.Maple.MapleMachine.NotifyVBlank();
+        RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple.MapleMachine.NotifyVBlank();
     }
 
     private void OnPvrInterrupt(PvrInterrupt interrupt, bool secondary)

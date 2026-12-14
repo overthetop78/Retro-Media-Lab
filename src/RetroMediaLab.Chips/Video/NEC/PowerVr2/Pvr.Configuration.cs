@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.Maple;
+
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.Video.NEC.PowerVr2;
@@ -74,5 +74,4 @@ public static class PvrConfiguration
     internal static bool FastForwardMode => Sh4DreamcastRuntime.FastForwardMode;
     internal static bool IsArcade => Sh4DreamcastRuntime.Platform.IsArcade;
     internal static bool IsNaomi2 => Sh4DreamcastRuntime.Platform.IsNaomi2;
-    internal static MapleDeviceType[] MapleMainDevices => MapleSettings.MainDevices;
 }

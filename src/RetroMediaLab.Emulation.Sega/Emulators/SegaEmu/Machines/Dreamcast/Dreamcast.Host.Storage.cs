@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using System.Diagnostics;
 using System.IO;
 using RetroMediaLab.Chips.Controllers.Sega.Maple;
