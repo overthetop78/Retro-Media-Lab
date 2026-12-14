@@ -130,6 +130,7 @@ public sealed class PeripheralBitmapAnalogTests(StaExecutionScenarios sta)
     });
 
     [Theory]
+    [InlineData(.005f, .2)]
     [InlineData(.25f, 10)]
     [InlineData(.5f, 20)]
     [InlineData(2f, 40)]
@@ -142,7 +143,43 @@ public sealed class PeripheralBitmapAnalogTests(StaExecutionScenarios sta)
         var clipped = Assert.IsType<DrawingGroup>(group.Children[0]);
         Assert.Same(geometry, clipped.ClipGeometry);
         var fill = Assert.IsType<GeometryDrawing>(Assert.Single(clipped.Children));
-        Assert.Equal(new Rect(10, 60 - height, 20, height), fill.Geometry.Bounds);
+        Assert.Equal(10, fill.Geometry.Bounds.X);
+        Assert.Equal(20, fill.Geometry.Bounds.Width);
+        Assert.Equal(60 - height, fill.Geometry.Bounds.Y, 6);
+        Assert.Equal(height, fill.Geometry.Bounds.Height, 6);
+    });
+
+    [Theory]
+    [InlineData(.005f, true)]
+    [InlineData(0f, false)]
+    [InlineData(-.005f, false)]
+    [InlineData(float.NaN, false)]
+    public Task TriggerInteractionDoesNotAddASecondDeadZone(float value, bool active) => sta.Run(() =>
+    {
+        var view = new ControllerVisualizer
+        {
+            Mode = PeripheralVisualizationMode.Physical,
+            SvgState = new PeripheralSvgState { PhysicalValues = [new("trigger", null, value)] }
+        };
+        var type = typeof(ControllerVisualizer);
+        var geometry = new RectangleGeometry(new Rect(0, 0, 20, 40));
+        type.GetField("_peripheralDefinition", Private)!.SetValue(view,
+            new PeripheralHardwareDefinition("test", "Test", "Test", PeripheralHardwareCategory.Gamepad)
+            { Controls = [new("trigger", new("Trigger"), PeripheralControlKind.Axis) { AxisRange = PeripheralAxisRange.Unipolar }] });
+        type.GetField("_bitmapProfile", Private)!.SetValue(view,
+            new RetroMediaLab.App.Contracts.Input.ControllerArtworkProfile("test", new DrawingImage(), []));
+        try
+        {
+            type.GetField("_commandGeometries", Private)!.SetValue(view,
+                new[] { new PeripheralSvgCommandGeometry("command", "trigger", null, [geometry], [geometry], []) });
+            var group = new DrawingGroup();
+            using (var context = group.Open())
+                type.GetMethod("DrawArtworkInteractions", Private)!.Invoke(view, [context]);
+            bool HasGeometry(Drawing drawing) => drawing is GeometryDrawing
+                || drawing is DrawingGroup nested && nested.Children.Any(HasGeometry);
+            Assert.Equal(active, HasGeometry(group));
+        }
+        finally { type.GetMethod("ReleaseArtwork", Private)!.Invoke(view, null); }
     });
 
     [Fact]

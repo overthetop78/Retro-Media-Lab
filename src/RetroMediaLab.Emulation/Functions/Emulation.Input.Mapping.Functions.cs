@@ -377,7 +377,15 @@ internal static class EmulationInputMappingFunctions
     }
 
     /// <summary>Seuil de magnitude partagé par les associations et les projections analogiques.</summary>
-    internal static float ApplyDeadZone(float value, int percent) => value <= percent / 100f ? 0f : Math.Clamp(value, 0f, 1f);
+    internal static float ApplyDeadZone(float value, int percent)
+    {
+        if (!float.IsFinite(value))
+            return 0f;
+
+        return value <= percent / 100f
+            ? 0f
+            : Math.Clamp(value, 0f, 1f);
+    }
 
     internal static EmulationControllerState ApplyDeadZones(EmulationControllerState controller, int percent) =>
         controller with
@@ -424,7 +432,8 @@ internal static class EmulationInputMappingFunctions
         if (name is EmulationInputMappingConstants.LeftTrigger or EmulationControllerCommandIds.L2
             or EmulationInputMappingConstants.RightTrigger or EmulationControllerCommandIds.R2)
         {
-            if (controller.Controls.TryGetValue(name, out var pressure)) return Math.Clamp(pressure, 0f, 1f);
+            if (controller.Controls.TryGetValue(name, out var pressure))
+                return float.IsFinite(pressure) ? Math.Clamp(pressure, 0f, 1f) : 0f;
             var trigger = name is EmulationInputMappingConstants.LeftTrigger or EmulationControllerCommandIds.L2 ? controller.LeftTrigger : controller.RightTrigger;
             if (trigger > 0) return (float)trigger / short.MaxValue;
         }
@@ -432,10 +441,12 @@ internal static class EmulationInputMappingFunctions
             return (controller.Buttons & (1u << button)) != 0 ? 1f : 0f;
         if (name.EndsWith(EmulationInputMappingConstants.PositiveSuffix, StringComparison.OrdinalIgnoreCase)
             && controller.Controls.TryGetValue(name[..^EmulationInputMappingConstants.PositiveSuffix.Length], out var positive))
-            return IsGenericAxisDirection(name) ? Math.Clamp(positive * 2f - 1f, 0f, 1f) : positive;
+            return !float.IsFinite(positive) ? 0f
+                : IsGenericAxisDirection(name) ? Math.Clamp(positive * 2f - 1f, 0f, 1f) : positive;
         if (name.EndsWith(EmulationInputMappingConstants.NegativeSuffix, StringComparison.OrdinalIgnoreCase)
             && controller.Controls.TryGetValue(name[..^EmulationInputMappingConstants.NegativeSuffix.Length], out var negative))
-            return IsGenericAxisDirection(name) ? Math.Clamp(1f - negative * 2f, 0f, 1f) : -negative;
+            return !float.IsFinite(negative) ? 0f
+                : IsGenericAxisDirection(name) ? Math.Clamp(1f - negative * 2f, 0f, 1f) : -negative;
         if (controller.Controls.TryGetValue(name, out var value)) return value;
         return name switch
         {
@@ -455,6 +466,9 @@ internal static class EmulationInputMappingFunctions
 
     internal static bool IsControllerSourcePressed(string source, EmulationControllerState controller, float value)
     {
+        if (!float.IsFinite(value))
+            return false;
+
         var name = SourceControlName(source);
         if (IsGenericAxisDirection(name))
             return value > EmulationInputMappingConstants.PressedThreshold;
@@ -543,7 +557,9 @@ internal static class EmulationInputMappingFunctions
         if (rawStick || Math.Abs(pressure) > 1f)
             pressure /= short.MaxValue;
 
-        return Math.Clamp(pressure, 0f, 1f);
+        return float.IsFinite(pressure)
+            ? Math.Clamp(pressure, 0f, 1f)
+            : 0f;
     }
 
     internal static float PreparedControllerPressure(
@@ -556,6 +572,9 @@ internal static class EmulationInputMappingFunctions
         if (source.AxisControlId is { } axisId
             && controller.Controls.TryGetValue(axisId, out var axisValue))
         {
+            if (!float.IsFinite(axisValue))
+                return 0f;
+
             float pressure;
 
             if (source.IsGenericAxis)
@@ -574,7 +593,9 @@ internal static class EmulationInputMappingFunctions
                     pressure /= short.MaxValue;
             }
 
-            return Math.Clamp(pressure, 0f, 1f);
+            return float.IsFinite(pressure)
+                ? Math.Clamp(pressure, 0f, 1f)
+                : 0f;
         }
 
         return ControllerControlPressure(name, controller);

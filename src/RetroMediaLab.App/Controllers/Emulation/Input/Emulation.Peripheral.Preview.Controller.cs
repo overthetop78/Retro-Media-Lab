@@ -1,4 +1,5 @@
 using RetroMediaLab.Emulation.Contracts;
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.App.Constants.Emulation;
 using RetroMediaLab.App.Contracts.Input.ControllerVisualization;
 using RetroMediaLab.App.Services.Input.Emulation.Windows;
@@ -29,6 +30,10 @@ internal sealed class EmulationPeripheralPreviewController
     private readonly int _portIndex;
 
     private bool _disposed;
+
+    private PeripheralHardwareDefinition? _classifiedDefinition;
+    private IReadOnlyList<PeripheralControlBinding>? _classifiedBindings;
+    private readonly HashSet<string> _digitalCommands = new(StringComparer.Ordinal);
 
     internal EmulationPeripheralPreviewController(
         InputBindingEditor bindings,
@@ -72,6 +77,79 @@ internal sealed class EmulationPeripheralPreviewController
 
     private static float NormalizeCommandPressure(float value)
         => float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : 0f;
+
+    private bool IsDigitalCommand(string commandId)
+    {
+        var definition = _visualizer.PeripheralDefinition;
+
+        if (definition is null)
+            return false;
+
+        bool found = false;
+
+        foreach (var binding in _visualizer.ControlBindings)
+        {
+            if (binding.CommandId != commandId)
+                continue;
+
+            bool resolved = false;
+
+            foreach (var control in definition.Controls)
+            {
+                if (control.Id != binding.ControlId)
+                    continue;
+
+                if (control.IsPressureSensitive)
+                    return false;
+
+                if (control.Kind is not
+                    (PeripheralControlKind.Button
+                    or PeripheralControlKind.Key
+                    or PeripheralControlKind.Switch))
+                {
+                    return false;
+                }
+
+                resolved = true;
+                found = true;
+                break;
+            }
+
+            if (!resolved)
+                return false;
+        }
+
+        return found;
+    }
+
+    private void EnsureCommandClassification()
+    {
+        var definition = _visualizer.PeripheralDefinition;
+        var bindings = _visualizer.ControlBindings;
+
+        if (ReferenceEquals(_classifiedDefinition, definition)
+            && ReferenceEquals(_classifiedBindings, bindings))
+        {
+            return;
+        }
+
+        _digitalCommands.Clear();
+
+        if (definition is not null)
+        {
+            foreach (var binding in bindings)
+            {
+                if (_digitalCommands.Contains(binding.CommandId))
+                    continue;
+
+                if (IsDigitalCommand(binding.CommandId))
+                    _digitalCommands.Add(binding.CommandId);
+            }
+        }
+
+        _classifiedDefinition = definition;
+        _classifiedBindings = bindings;
+    }
 
     private bool CanMonitor =>
         !_disposed
@@ -149,6 +227,8 @@ internal sealed class EmulationPeripheralPreviewController
             _bindings.Rows.Count,
             StringComparer.Ordinal);
 
+        EnsureCommandClassification();
+
         foreach (var row in _bindings.Rows)
         {
             if (string.IsNullOrWhiteSpace(row.Binding))
@@ -159,8 +239,11 @@ internal sealed class EmulationPeripheralPreviewController
 
             var source = EmulationSdk.InputProcessing.ResolveSourceController(
                 row.Binding, snapshot.Controllers, controller);
-            float value = EmulationSdk.InputProcessing.MappedInputMagnitude(
-                row.Binding, source, snapshot, deadZone);
+            float value = _digitalCommands.Contains(row.Id)
+                ? EmulationSdk.InputProcessing.IsMappedInputPressed(
+                    row.Binding, source, snapshot) ? 1f : 0f
+                : EmulationSdk.InputProcessing.MappedInputMagnitude(
+                    row.Binding, source, snapshot, deadZone);
             values[row.Id] = NormalizeCommandPressure(value);
         }
 
@@ -185,6 +268,10 @@ internal sealed class EmulationPeripheralPreviewController
 
         _timer.Tick -= Update;
         _bindings.BindingsChanged -= OnBindingsChanged;
+
+        _digitalCommands.Clear();
+        _classifiedDefinition = null;
+        _classifiedBindings = null;
 
         Stop();
     }

@@ -370,6 +370,82 @@ Empreintes SHA-256 module : avant `2D7CDB37F6D32D115004C75A9E2E91508425B79952A5B
 
 La topologie réutilisée et l'entrée inchangée n'allouent plus ; le chemin changeant alloue encore environ 4 372 octets/appel. Aucun gain global en jeu revendiqué. Les sources du banc, ses DLL de référence, sorties et résultats temporaires sont supprimés après cette consolidation ; les tests autonomes permanents sont conservés.
 
+## Classification et seuils de prévisualisation — points 17.85 à 17.94
+
+Référence du worktree : `1a0018801`, avec les protections SDK des points 17.76–17.84 encore non commitées. Source utilisateur : bloc joint « 17.85 — Corriger le seuil d'activation du visualiseur » et complément 17.91–17.94.
+
+La prévisualisation classe les commandes depuis leurs associations et les capacités matérielles, sans liste de marques. Les boutons, touches et commutateurs non sensibles à la pression utilisent `IsMappedInputPressed()` et publient zéro ou un. Les axes et commandes sensibles à la pression conservent `MappedInputMagnitude()` et la zone morte propre au port. Une association absente, non résolue ou mixte n'est pas déclarée numérique ; les surfaces tactiles et capteurs conservent leur chemin existant. Les commandes GameCube LHalf/RHalf restent analogiques.
+
+Le cache contient les identifiants numériques dans un `HashSet` ordinal. Il est reconstruit uniquement lorsque la référence de la définition matérielle ou celle des associations change ; la publication de `SvgState` ne l'invalide pas. Les consommateurs concernés remplacent leurs collections d'associations. La modification sur place d'une collection ou d'une définition reste hors de ce contrat d'invalidation. `Dispose()` vide le cache et libère ses références avant l'arrêt de la prévisualisation. Aucun timer supplémentaire ni acquisition supplémentaire n'est ajouté.
+
+Le rendu PNG des gâchettes unipolaires accepte désormais toute pression finie strictement positive après la zone morte. Le seuil graphique de 1 % ne supprime plus une pression de 0,5 %. Le remplissage reste proportionnel et découpé par la géométrie ; zéro, les valeurs négatives et non finies restent inactifs. Les autres interactions conservent leur seuil et les directions de stick leur suppression de surbrillance.
+
+### Validation ciblée
+
+App compile en Debug et Release avec zéro erreur et zéro avertissement. Les 81 cas fonctionnels des classes `PeripheralPreviewPressureTests` et `PeripheralBitmapAnalogTests` passent dans chaque configuration. Ils couvrent notamment les types numériques/analogiques, les boutons sensibles à la pression, les associations mixtes ou introuvables, le remplacement indépendant des associations et de la définition, la disparition de celle-ci, la conservation du cache lors d'une publication d'état, sa libération, les seuils SDK déjà validés et le dessin effectif d'une gâchette à 0,5 %. Une collection instrumentée vérifie l'absence de nouveau parcours lorsque les références restent identiques. L'avertissement CS0649 préexistant du projet de tests reste inchangé. Aucun jeu ni appareil physique n'est retesté.
+
+### Coût intrinsèque du cache
+
+Comparaison dans la même assembly entre la méthode de parcours fournie au point 17.86 et `EnsureCommandClassification()` suivi des recherches dans le cache du point 17.91. Ce n'est pas une comparaison de FPS ni du coût complet de `Update()`. Jeu identique de 19 commandes de la définition Xbox Series existante, dont 13 numériques ; égalité des classifications vérifiée. Délégués liés aux méthodes réelles avant mesure, objets et cache préparés hors mesure, 20 000 actualisations de chauffe, huit échantillons de 20 000 actualisations par chemin, ordre A/B/B/A répété, `DOTNET_TieredCompilation=0` dans les processus de mesure uniquement. Une actualisation classe les 19 commandes. Allocations relevées sur le thread courant. Le premier relevé Debug, perturbé par une compilation Release simultanée, n'est pas retenu ; le relevé ci-dessous est exécuté sans compilation concurrente.
+
+| Configuration | Médiane avant → après (ns/actualisation) | Réduction du coût | Octets/actualisation avant → après |
+|---|---:|---:|---:|
+| Debug | 6 729,13 → 260,26 | 96,13 % | 1 368 → 0 |
+| Release | 3 972,76 → 181,37 | 95,43 % | 1 368 → 0 |
+
+| Configuration | Avant min / moyenne / max (ns) | Après min / moyenne / max (ns) |
+|---|---:|---:|
+| Debug | 6 635,82 / 6 761,66 / 6 944,31 | 259,19 / 261,48 / 266,06 |
+| Release | 3 938,78 / 3 983,67 / 4 063,03 | 175,59 / 184,11 / 204,26 |
+
+Le zéro allocation concerne l'entretien et la consultation du cache déjà construit, pas sa reconstruction ni la création des états graphiques. Le contrôle temporaire de mesure, ajouté dans la classe existante, a été retiré après consolidation ; aucun projet ni banc supplémentaire n'est conservé. Aucun gain du rendu complet n'est revendiqué.
+
+## Projection préparée et appuis numériques invalides — points 17.81 à 17.84
+
+La surcharge numérique `IsControllerSourcePressed(source, controller, value)` rejette désormais les valeurs non finies avant toute comparaison. Les règles de seuil existantes restent inchangées pour les boutons, axes génériques et axes natifs. Aucun nouveau contrat ou allocation explicite n'est ajouté.
+
+Les trois cas fournis de projection sont ajoutés au projet LocalEmulationTests existant : ils passent réellement par `Prepare()`, la création de l'état de frame et `Project()` avec NaN ou les deux infinis dans un axe de contrôleur, puis contrôlent la neutralité sur les deux ports. Les trois cas numériques fournis vérifient les API de pression/appui et le mapping numérique. Ils contrôlent aussi directement la surcharge recevant la valeur, sur une gâchette, un bouton, un axe générique et un axe natif : les protections déjà ajoutées au lecteur de pression ne peuvent ainsi masquer une absence de garde dans la nouvelle surcharge.
+
+Six contrôles de limites valides complètent la validation : seuil strict de 0,5 pour un bouton et un axe générique, seuil natif de 14 000 pour un stick. Les valeurs égales au seuil restent inactives ; celles immédiatement supérieures restent actives. Les résultats attendus existants ne sont pas modifiés.
+
+Validation Debug et Release : le SDK compile avec zéro erreur et zéro avertissement. Les 54 cas ciblés de pressions/prévisualisation et les dix cas de projection préparée passent dans chaque configuration (Debug : pressions en groupes 48 + 6). Les tests permanents sont ajoutés aux deux fichiers existants, sans nouveau projet, banc ou dépendance. Les avertissements préexistants des projets de tests restent inchangés. Aucun essai de jeu ni nouveau profil matériel n'est ajouté. Aucune nouvelle mesure de performance n'est revendiquée pour cette garde numérique ; les mesures des trois fonctions de pression précédentes restent consignées ci-dessous.
+
+## Pressions SDK non finies — points 17.76 à 17.80
+
+Référence avant modification : `1a0018801`. Le SDK neutralise désormais les pressions non finies dans `ControllerControlPressure()`, les valeurs d'axes et résultats de calcul non finis dans `PreparedControllerPressure()`, ainsi que les entrées non finies de la surcharge flottante `ApplyDeadZone()`. Les valeurs valides conservent leurs plages et la zone morte reste un seuil sans remise à l'échelle.
+
+Le test fourni pour `+∞` a révélé une cause supplémentaire en amont : `ControllerControlValue()` appliquait déjà `Math.Clamp()` aux gâchettes et aux directions d'axes génériques, transformant l'infini positif en pression de 100 % avant la garde ajoutée à la fonction appelante. Ces trois branches contrôlent donc également la finitude de la valeur brute avant leur transformation. L'attente du test reste 0 ; elle n'est pas modifiée pour accepter une activation invalide. Aucun nouveau contrat ni allocation explicite n'est ajouté.
+
+### Validation
+
+Le SDK compile en Debug et Release avec zéro erreur et zéro avertissement. Les 45 contrôles ciblés réussissent dans chaque configuration : les dix cas fournis, douze cas d'axes précompilés couvrant NaN et les deux infinis dans les deux sens et les deux conventions d'axe, cinq cas de pressions finies/débordement calculé, trois cas supplémentaires d'axes génériques directs et les quinze cas de prévisualisation déjà présents. Le débordement de la formule d'un axe générique précompilé est également neutralisé. L'avertissement CS0649 préexistant du projet de tests reste inchangé. Aucune campagne de jeux n'est lancée.
+
+### Coût intrinsèque avant/après
+
+Même banc temporaire avant puis après modification, dans le projet de tests existant, sans réimplémentation des fonctions mesurées : appels directs aux trois méthodes réelles. Environnement `DOTNET_TieredCompilation=0` limité aux processus de mesure, 20 000 appels de chauffe, neuf passages de 200 000 opérations par fonction, même jeu cyclique de valeurs finies (0,05, 0,10, 0,35, 1). La première fonction lit `LeftTrigger`, la deuxième un axe générique positif `Axis0`, la troisième applique une zone morte de 10 %. Les données et objets sont préparés hors mesure ; chaque appel passe par le même délégué avant/après et les résultats sont consommés. Les allocations sont relevées par `GC.GetAllocatedBytesForCurrentThread()`. Il s'agit de mesures locales, sans conversion en impact FPS.
+
+| Configuration | Fonction | Médiane avant → après (ns/appel) | Hausse observée |
+|---|---|---:|---:|
+| Debug | ControllerControlPressure | 71,82 → 100,63 ; contrôle supplémentaire 83,01 | +40,11 % ; +15,58 % |
+| Debug | PreparedControllerPressure | 106,35 → 110,26 ; contrôle supplémentaire 108,90 | +3,68 % ; +2,40 % |
+| Debug | ApplyDeadZone(float) | 6,01 → 8,04 ; contrôle supplémentaire 8,14 | +33,78 % ; +35,44 % |
+| Release | ControllerControlPressure | 40,89 → 41,11 | +0,54 % |
+| Release | PreparedControllerPressure | 82,62 → 83,73 | +1,34 % |
+| Release | ApplyDeadZone(float) | 2,05 → 2,19 | +6,83 % |
+
+| Configuration/fonction | Avant min / moyenne / max (ns) | Après min / moyenne / max (ns) |
+|---|---:|---:|
+| Debug/direct | 71,03 / 72,00 / 73,35 | 77,56 / 95,58 / 115,09 |
+| Debug/précompilé | 105,36 / 107,70 / 115,56 | 107,58 / 110,06 / 114,33 |
+| Debug/zone morte | 5,97 / 6,21 / 7,10 | 7,98 / 8,16 / 8,65 |
+| Release/direct | 39,16 / 41,55 / 44,44 | 39,48 / 41,48 / 46,45 |
+| Release/précompilé | 82,08 / 83,11 / 85,03 | 83,40 / 85,25 / 90,73 |
+| Release/zone morte | 2,05 / 2,06 / 2,08 | 2,05 / 2,16 / 2,35 |
+
+Contrôle supplémentaire Debug, motivé uniquement par la forte dispersion du premier relevé direct : min/moyenne/max de 77,80/84,54/99,56 ns pour la pression directe, 106,11/108,67/112,12 ns pour le chemin précompilé et 8,10/8,23/8,81 ns pour la zone morte. Les deux relevés après correction sont conservés : aucun n'est écarté pour améliorer le résultat annoncé. Les hausses de temps restent des observations sur ce banc ; la dispersion du chemin direct Debug et les faibles écarts Release ne permettent pas d'attribuer précisément chaque variation aux gardes. La protection est conservée pour son effet fonctionnel démontré.
+
+Tous les passages avant/après relèvent 0 octet alloué par appel pour les trois méthodes. Le fichier du banc temporaire est supprimé après consolidation ; les tests de non-régression restent dans le fichier permanent existant. Aucun changement de production n'est ajouté pour mesurer les fonctions.
+
 ## Zone morte du port dans la prévisualisation — points 17.72 à 17.73
 
 La prévisualisation utilise maintenant les méthodes communes du SDK : `ResolveController()`, `ResolveSourceController()` puis `MappedInputMagnitude()`. La zone morte est consultée à chaque actualisation, limitée à 0–100 %, et appliquée avant la normalisation de la pression publiée. L'ancienne variable locale de souris n'est plus nécessaire ; l'instantané complet conserve ses souris individuelles. Aucun calcul de zone morte n'est réimplémenté dans App et le SDK n'est pas modifié.

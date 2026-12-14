@@ -166,10 +166,16 @@ public sealed partial class ControllerVisualizer
 
             float value = ReadArtworkInteractionValue(command);
 
+            bool analogTrigger =
+                _bitmapProfile is not null
+                && IsBitmapAnalogTrigger(command.ControlId);
+
             bool active =
                 !command.SuppressActiveHighlight
                 && float.IsFinite(value)
-                && Math.Abs(value) > ActivationThreshold;
+                && (analogTrigger
+                    ? value > 0f
+                    : Math.Abs(value) > ActivationThreshold);
 
 
             if (!hovered && !active)
@@ -184,10 +190,6 @@ public sealed partial class ControllerVisualizer
                 ? _activeInteractionPen!
 
                 : _hoverInteractionPen!;
-
-            bool analogTrigger =
-                _bitmapProfile is not null
-                && IsBitmapAnalogTrigger(command.ControlId);
 
             foreach (var geometry in
                 command.HighlightGeometries)

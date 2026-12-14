@@ -16,6 +16,224 @@ namespace RetroMediaLab.Tests.Interface.ControllerVisualization;
 [Collection("WPF")]
 public sealed class PeripheralPreviewPressureTests(StaExecutionScenarios sta)
 {
+    [Theory]
+    [InlineData(PeripheralControlKind.Button, false, true)]
+    [InlineData(PeripheralControlKind.Key, false, true)]
+    [InlineData(PeripheralControlKind.Switch, false, true)]
+    [InlineData(PeripheralControlKind.Button, true, false)]
+    [InlineData(PeripheralControlKind.Axis, false, false)]
+    [InlineData(PeripheralControlKind.TouchSurface, false, false)]
+    [InlineData(PeripheralControlKind.MotionSensor, false, false)]
+    public Task ClassificationUsesHardwareKindAndPressureSensitivity(
+        PeripheralControlKind kind, bool pressureSensitive, bool digital) => sta.Run(() =>
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var editor = new InputBindingEditor();
+        var visualizer = new ControllerVisualizer
+        {
+            ControlBindings = [new("control", "command")]
+        };
+        var preview = new EmulationPeripheralPreviewController(editor, visualizer);
+        try
+        {
+            typeof(ControllerVisualizer).GetField("_peripheralDefinition", flags)!.SetValue(visualizer,
+                new PeripheralHardwareDefinition("test", "Test", "Test", PeripheralHardwareCategory.Gamepad)
+                {
+                    Controls = [new("control", new("Control"), kind) { IsPressureSensitive = pressureSensitive }]
+                });
+            typeof(EmulationPeripheralPreviewController).GetMethod("EnsureCommandClassification", flags)!.Invoke(preview, null);
+            var commands = (HashSet<string>)typeof(EmulationPeripheralPreviewController).GetField("_digitalCommands", flags)!.GetValue(preview)!;
+            Assert.Equal(digital, commands.Contains("command"));
+            Assert.DoesNotContain("missing", commands);
+        }
+        finally
+        {
+            preview.Dispose();
+            editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+            visualizer.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+        }
+    });
+
+    [Fact]
+    public Task ClassificationCacheTracksDefinitionsAndBindingsButNotPublishedState() => sta.Run(() =>
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var editor = new InputBindingEditor();
+        var visualizer = new ControllerVisualizer();
+        var preview = new EmulationPeripheralPreviewController(editor, visualizer);
+        var type = typeof(EmulationPeripheralPreviewController);
+        var ensure = type.GetMethod("EnsureCommandClassification", flags)!.CreateDelegate<Action>(preview);
+        var commands = (HashSet<string>)type.GetField("_digitalCommands", flags)!.GetValue(preview)!;
+        var definitionField = typeof(ControllerVisualizer).GetField("_peripheralDefinition", flags)!;
+        var definition = new PeripheralHardwareDefinition("test", "Test", "Test", PeripheralHardwareCategory.Gamepad)
+        {
+            Controls = [new("button", new("Button"), PeripheralControlKind.Button), new("axis", new("Axis"), PeripheralControlKind.Axis)]
+        };
+        var bindings = new CountingBindings([new("button", "fire"), new("button", "fire"), new("axis", "analog"), new("missing", "unresolved")]);
+        try
+        {
+            visualizer.ControlBindings = bindings;
+            definitionField.SetValue(visualizer, definition);
+            ensure();
+            Assert.Equal("fire", Assert.Single(commands));
+            int enumerations = bindings.Enumerations;
+            visualizer.SvgState = new PeripheralSvgState { CommandValues = new Dictionary<string, float> { ["fire"] = 1 } };
+            ensure();
+            Assert.Equal(enumerations, bindings.Enumerations);
+
+            visualizer.ControlBindings = [new("button", "new-fire"), new("button", "mixed"), new("axis", "mixed")];
+            ensure();
+            Assert.Equal("new-fire", Assert.Single(commands));
+            definitionField.SetValue(visualizer, definition with { Controls = [new("button", new("Pressure"), PeripheralControlKind.Button) { IsPressureSensitive = true }] });
+            ensure();
+            Assert.Empty(commands);
+            definitionField.SetValue(visualizer, null);
+            ensure();
+            Assert.Empty(commands);
+            definitionField.SetValue(visualizer, definition);
+            ensure();
+            Assert.Equal("new-fire", Assert.Single(commands));
+            preview.Dispose();
+            Assert.Empty(commands);
+            Assert.Null(type.GetField("_classifiedDefinition", flags)!.GetValue(preview));
+            Assert.Null(type.GetField("_classifiedBindings", flags)!.GetValue(preview));
+        }
+        finally
+        {
+            preview.Dispose();
+            editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+            visualizer.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+        }
+    });
+
+    private sealed class CountingBindings(IReadOnlyList<PeripheralControlBinding> bindings)
+        : IReadOnlyList<PeripheralControlBinding>
+    {
+        internal int Enumerations { get; private set; }
+        public int Count => bindings.Count;
+        public PeripheralControlBinding this[int index] => bindings[index];
+        public IEnumerator<PeripheralControlBinding> GetEnumerator()
+        {
+            Enumerations++;
+            return bindings.GetEnumerator();
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Theory]
+    [InlineData("Controller:ButtonA", .5f, false)]
+    [InlineData("Controller:ButtonA", .5001f, true)]
+    [InlineData("Controller:Axis0Positive", .5f, false)]
+    [InlineData("Controller:Axis0Positive", .5001f, true)]
+    [InlineData("Controller:LeftStickRight", 14000f, false)]
+    [InlineData("Controller:LeftStickRight", 14001f, true)]
+    public void FiniteDigitalThresholdsRemainUnchanged(string source, float value, bool expected)
+    {
+        Assert.Equal(expected, EmulationSdk.InputProcessing.IsControllerSourcePressed(source, EmulationControllerState.Empty, value));
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void InvalidAnalogPressureCannotActivateDigitalCommand(float value)
+    {
+        var controller = EmulationControllerState.Empty with
+        {
+            Controls = new EmulationControllerControls(new Dictionary<string, float> { ["LeftTrigger"] = value })
+        };
+        var processing = EmulationSdk.InputProcessing;
+        Assert.False(processing.IsControllerSourcePressed("Controller:LeftTrigger", controller));
+        Assert.False(processing.IsMappedInputPressed("Controller:LeftTrigger", controller,
+            EmulationInputSnapshot.Empty with { Controllers = [controller] }));
+        foreach (var source in new[] { "Controller:LeftTrigger", "Controller:ButtonA", "Controller:Axis0Positive", "Controller:LeftStickRight" })
+            Assert.False(processing.IsControllerSourcePressed(source, controller, value));
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void InvalidGenericAxesCannotBecomeAnActivePressureBeforeSanitization(float value)
+    {
+        var controller = EmulationControllerState.Empty with
+        {
+            Controls = new EmulationControllerControls(new Dictionary<string, float> { ["Axis0"] = value })
+        };
+        Assert.Equal(0f, EmulationSdk.InputProcessing.ControllerSourcePressure("Controller:Axis0Positive", controller));
+        Assert.Equal(0f, EmulationSdk.InputProcessing.ControllerSourcePressure("Controller:Axis0Negative", controller));
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void InvalidControllerPressureRemainsInactive(float pressure)
+    {
+        var controller = EmulationControllerState.Empty with
+        {
+            Controls = new EmulationControllerControls(new Dictionary<string, float> { ["LeftTrigger"] = pressure })
+        };
+        var snapshot = EmulationInputSnapshot.Empty with { Controllers = [controller] };
+        var processing = EmulationSdk.InputProcessing;
+        Assert.Equal(0f, processing.ControllerSourcePressure("Controller:LeftTrigger", controller));
+        Assert.Equal(0f, processing.MappedInputMagnitude("Controller:LeftTrigger", controller, snapshot, 10));
+    }
+
+    [Theory]
+    [InlineData(float.NaN, 0, 0f)]
+    [InlineData(float.PositiveInfinity, 0, 0f)]
+    [InlineData(float.NegativeInfinity, 0, 0f)]
+    [InlineData(.05f, 10, 0f)]
+    [InlineData(.10f, 10, 0f)]
+    [InlineData(.35f, 10, .35f)]
+    [InlineData(1f, 10, 1f)]
+    public void DeadZoneRejectsInvalidPressureWithoutRescaling(float pressure, int deadZone, float expected)
+    {
+        Assert.Equal(expected, EmulationSdk.InputProcessing.ApplyDeadZone(pressure, deadZone));
+    }
+
+    [Theory]
+    [InlineData(float.NaN, false, 1)]
+    [InlineData(float.NaN, false, -1)]
+    [InlineData(float.NaN, true, 1)]
+    [InlineData(float.NaN, true, -1)]
+    [InlineData(float.PositiveInfinity, false, 1)]
+    [InlineData(float.PositiveInfinity, false, -1)]
+    [InlineData(float.PositiveInfinity, true, 1)]
+    [InlineData(float.PositiveInfinity, true, -1)]
+    [InlineData(float.NegativeInfinity, false, 1)]
+    [InlineData(float.NegativeInfinity, false, -1)]
+    [InlineData(float.NegativeInfinity, true, 1)]
+    [InlineData(float.NegativeInfinity, true, -1)]
+    public void PreparedAxesRejectInvalidValuesInBothDirections(float value, bool generic, int direction)
+    {
+        var controller = EmulationControllerState.Empty with
+        {
+            Controls = new EmulationControllerControls(new Dictionary<string, float> { ["Axis0"] = value })
+        };
+        var source = new EmulationPeripheralInputSource(EmulationPeripheralInputSourceKind.Controller,
+            ControlId: "Axis0Positive", AxisControlId: "Axis0", AxisDirection: direction, IsGenericAxis: generic);
+        Assert.Equal(0f, RetroMediaLab.Emulation.Functions.EmulationInputMappingFunctions.PreparedControllerPressure(source, controller));
+    }
+
+    [Theory]
+    [InlineData(.75f, true, 1, .5f)]
+    [InlineData(.25f, true, -1, .5f)]
+    [InlineData(.35f, false, 1, .35f)]
+    [InlineData(-.35f, false, -1, .35f)]
+    [InlineData(float.MaxValue, true, 1, 0f)]
+    public void PreparedAxesPreserveFinitePressureAndRejectComputedOverflow(float value, bool generic, int direction, float expected)
+    {
+        var controller = EmulationControllerState.Empty with
+        {
+            Controls = new EmulationControllerControls(new Dictionary<string, float> { ["Axis0"] = value })
+        };
+        var source = new EmulationPeripheralInputSource(EmulationPeripheralInputSourceKind.Controller,
+            ControlId: "Axis0Positive", AxisControlId: "Axis0", AxisDirection: direction, IsGenericAxis: generic);
+        Assert.Equal(expected, RetroMediaLab.Emulation.Functions.EmulationInputMappingFunctions.PreparedControllerPressure(source, controller));
+    }
+
     [Fact]
     public void PortFallbackAndExplicitSourcesRemainIndependent()
     {

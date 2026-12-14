@@ -1,6 +1,3 @@
-using static RetroMediaLab.App.Constants.Input
-    .ControllerVisualization.PeripheralSvgConstants;
-
 using System.Windows;
 using System.Windows.Media;
 
@@ -19,7 +16,7 @@ public sealed partial class ControllerVisualizer
 
         value = Math.Clamp(value, 0f, 1f);
 
-        if (value <= ActivationThreshold)
+        if (value <= 0f)
             return;
 
         var bounds = geometry.Bounds;

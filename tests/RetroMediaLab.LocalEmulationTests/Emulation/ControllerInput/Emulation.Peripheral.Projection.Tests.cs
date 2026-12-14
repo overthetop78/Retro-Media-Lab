@@ -6,6 +6,29 @@ namespace RetroMediaLab.Tests.Emulation.ControllerInput;
 
 public sealed class EmulationPeripheralProjectionTests
 {
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void InvalidPreparedAnalogAxisRemainsNeutral(float value)
+    {
+        var processing = EmulationSdk.PeripheralProcessing;
+        var frame = processing.CreateFrameState(Prepare(EmulationInputAxisMode.Analog, "Controller:pad:Axis0"));
+        processing.Project(frame, EmulationInputSnapshot.Empty with
+        {
+            Controllers =
+            [
+                EmulationControllerState.Empty with
+                {
+                    DeviceId = "pad",
+                    Controls = new(new Dictionary<string, float> { ["Axis0"] = value })
+                }
+            ]
+        });
+        Assert.Equal(0f, frame.Ports[0].GetAxis("X"));
+        Assert.Equal(0f, frame.Ports[1].GetAxis("X"));
+    }
+
     private static IReadOnlyList<EmulationPeripheralPreparedPort> Prepare(EmulationInputAxisMode mode, string source, int sensitivity = 100)
     {
         var device = new EmulationPeripheralDefinition("Device", "Device",
