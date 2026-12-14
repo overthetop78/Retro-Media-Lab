@@ -1,16 +1,17 @@
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Amstrad.Common.Functions.CoreHostFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Commodore.Common.Functions.CoreHostFunctions;
 using RetroMediaLab.Emulation;
 using System.IO;
 using System.Text.Json;
 using RetroMediaLab.Emulation.Functions;
 
-namespace RetroMediaLab.Emulation.Amstrad.Common.Services;
+namespace RetroMediaLab.Emulation.Commodore.Common.Services;
 
 internal sealed class ConfigurationStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
-        WriteIndented = ConfigurationStoreConstants.WriteIndentedJson
+        WriteIndented = ConfigurationStoreConstants.WriteIndentedJson,
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
     };
     private readonly string _directory;
     private readonly string _pathBase;
@@ -37,12 +38,20 @@ internal sealed class ConfigurationStore
 
     private MachineConfiguration StorePaths(MachineConfiguration configuration) => configuration with
     {
+        FirmwarePaths = configuration.FirmwarePaths?.ToDictionary(pair => pair.Key, pair => StorePath(pair.Value)!, StringComparer.Ordinal),
+        InitialDiskPath = StorePath(configuration.InitialDiskPath),
+        Floppies = configuration.Floppies?.Select(floppy => floppy with { Path = StorePath(floppy.Path)! }).ToArray(),
         Media = configuration.Media?.Select(media => media with { Path = StorePath(media.Path)! }).ToArray()
     };
 
     private MachineConfiguration ResolvePaths(MachineConfiguration configuration) => configuration with
     {
-        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).ToArray()
+        FirmwarePaths = configuration.FirmwarePaths?.ToDictionary(pair => pair.Key, pair => ResolvePath(pair.Value)!, StringComparer.Ordinal),
+        InitialDiskPath = EmulationSdk.ConfigurationFiles.MediaExists(ResolvePath(configuration.InitialDiskPath))
+            ? ResolvePath(configuration.InitialDiskPath) : null,
+        Floppies = configuration.Floppies?.Select(floppy => floppy with { Path = ResolvePath(floppy.Path)! })
+            .Where(floppy => EmulationSdk.ConfigurationFiles.MediaExists(floppy.Path)).ToArray(),
+        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray()
     };
 
     private string? StorePath(string? path)

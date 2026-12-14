@@ -1,10 +1,10 @@
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Nintendo.Common.Functions.CoreHostFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Nec.Common.Functions.CoreHostFunctions;
 using RetroMediaLab.Emulation;
 using System.IO;
 using System.Text.Json;
 using RetroMediaLab.Emulation.Functions;
 
-namespace RetroMediaLab.Emulation.Nintendo.Common.Services;
+namespace RetroMediaLab.Emulation.Nec.Common.Services;
 
 internal sealed class ConfigurationStore
 {
@@ -22,6 +22,8 @@ internal sealed class ConfigurationStore
         _pathBase = Path.GetFullPath(pathBase ?? directory);
     }
 
+    public string MemoryDirectory(Guid id) => Path.Combine(_directory, id.ToString(ConfigurationStoreConstants.MachineIdentifierFormat), ConfigurationStoreConstants.MemoryDirectoryName);
+
     public Task<IReadOnlyList<MachineConfiguration>> LoadAllAsync(CancellationToken cancellationToken = default)
         => CommonCoreHostFunctions.ConfigurationFiles.ReadDocumentsAsync(_directory, ConfigurationStoreConstants.MachineFileName,
             static json => JsonSerializer.Deserialize<MachineConfiguration>(json, JsonOptions),
@@ -38,12 +40,14 @@ internal sealed class ConfigurationStore
     private MachineConfiguration StorePaths(MachineConfiguration configuration) => configuration with
     {
         Media = configuration.Media?.Select(media => media with { Path = StorePath(media.Path)! }).ToArray(),
+        FirmwarePath = StorePath(configuration.FirmwarePath),
         FirmwarePaths = configuration.FirmwarePaths?.ToDictionary(item => item.Key, item => StorePath(item.Value)!, StringComparer.Ordinal)
     };
 
     private MachineConfiguration ResolvePaths(MachineConfiguration configuration) => configuration with
     {
-        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).ToArray(),
+        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray(),
+        FirmwarePath = ResolvePath(configuration.FirmwarePath),
         FirmwarePaths = configuration.FirmwarePaths?.ToDictionary(item => item.Key, item => ResolvePath(item.Value)!, StringComparer.Ordinal)
     };
 

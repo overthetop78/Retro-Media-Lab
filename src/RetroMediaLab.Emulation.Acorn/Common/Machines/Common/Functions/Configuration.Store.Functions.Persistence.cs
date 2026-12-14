@@ -1,12 +1,9 @@
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Apple.Common.Constants;
-using RetroMediaLab.Emulation.Apple.Common.Machines.Common.Contracts;
-using RetroMediaLab.Emulation.Apple.Common.Machines.Common.Enums;
 using System.IO;
 using System.Text.Json;
 using RetroMediaLab.Emulation.Functions;
 
-namespace RetroMediaLab.Emulation.Apple.Common.Machines.Common.Functions;
+namespace RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Functions;
 
 internal static class ConfigurationStoreFunctions
 {
@@ -54,7 +51,7 @@ internal static class ConfigurationStoreFunctions
             document.Media.Select(media => media with
             {
                 Path = ResolvePath(media.Path, pathBase)!
-            }).ToArray(),
+            }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray(),
             document.Options,
             document.Input,
             document.Id,
@@ -74,8 +71,7 @@ internal static class ConfigurationStoreFunctions
         =>
             EmulationSdk.ConfigurationFiles.WriteDocumentAsync(path, document, JsonOptions, cancellationToken);
 
-    private static FolderConfiguration StoreFolders(FolderConfiguration folders, string pathBase) => new(StorePath(folders.Shared, pathBase), StorePath(folders.Floppies, pathBase), StorePath(folders.HardDisks, pathBase), StorePath(folders.States, pathBase), StorePath(folders.Captures, pathBase));
+    private static FolderConfiguration StoreFolders(FolderConfiguration folders, string pathBase) => new(StorePath(folders.Shared, pathBase), StorePath(folders.Floppies, pathBase), StorePath(folders.States, pathBase), StorePath(folders.Captures, pathBase));
 
-    private static FolderConfiguration ResolveFolders(FolderConfiguration folders, string pathBase) =>
-        new(ResolvePath(folders.Shared, pathBase), ResolvePath(folders.Floppies, pathBase), ResolvePath(folders.HardDisks, pathBase), ResolvePath(folders.States, pathBase), ResolvePath(folders.Captures, pathBase));
+    private static FolderConfiguration ResolveFolders(FolderConfiguration folders, string pathBase) => new(ResolvePath(folders.Shared, pathBase), ResolvePath(folders.Floppies, pathBase), ResolvePath(folders.States, pathBase), ResolvePath(folders.Captures, pathBase));
 }

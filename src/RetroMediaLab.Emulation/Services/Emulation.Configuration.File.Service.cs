@@ -6,6 +6,8 @@ namespace RetroMediaLab.Emulation.Services;
 internal sealed class EmulationConfigurationFileService : IEmulationConfigurationFiles
 {
     /// <inheritdoc/>
+    public bool MediaExists(string? path) => ConfigurationFileAccessFunctions.MediaExists(path);
+    /// <inheritdoc/>
     public void WriteDocument<T>(string path, T document, JsonSerializerOptions options, string temporarySuffix) => ConfigurationFileAccessFunctions.WriteDocumentAtomically(path, document, options, temporarySuffix);
 
     /// <inheritdoc/>

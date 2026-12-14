@@ -7,6 +7,7 @@ namespace RetroMediaLab.Emulation.Functions;
 
 internal static class ConfigurationFileAccessFunctions
 {
+    internal static bool MediaExists(string? path) => File.Exists(path) || Directory.Exists(path);
     private const int DefaultReplacementRetryCount = 5;
     private const int DefaultReplacementRetryDelayMilliseconds = 25;
 

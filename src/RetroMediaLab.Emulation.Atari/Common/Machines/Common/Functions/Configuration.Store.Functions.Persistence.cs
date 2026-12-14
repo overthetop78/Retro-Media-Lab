@@ -1,12 +1,8 @@
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Mattel.Common.Constants;
-using RetroMediaLab.Emulation.Mattel.Common.Machines.Common.Contracts;
-using RetroMediaLab.Emulation.Mattel.Common.Machines.Common.Enums;
-using System.IO;
 using System.Text.Json;
 using RetroMediaLab.Emulation.Functions;
 
-namespace RetroMediaLab.Emulation.Mattel.Common.Machines.Common.Functions;
+namespace RetroMediaLab.Emulation.Atari.Common.Machines.Common.Functions;
 
 internal static class ConfigurationStoreFunctions
 {
@@ -33,7 +29,7 @@ internal static class ConfigurationStoreFunctions
         new Dictionary<string, string>(configuration.Options),
         configuration.Input,
         StoreFolders(configuration.Folders, pathBase),
-        configuration.AudioEnabled, configuration.ConfiguredSlots);
+        configuration.AudioEnabled);
 
     internal static MachineConfiguration FromDocument(ConfigurationDocument document, string pathBase)
     {
@@ -42,9 +38,9 @@ internal static class ConfigurationStoreFunctions
         if (document.Id == Guid.Empty)
             throw new InvalidDataException();
         if (document.Firmwares is null || document.Media is null || document.Options is null
-            || document.Input is null || document.Folders is null || document.ConfiguredSlots is null)
+            || document.Input is null || document.Folders is null)
             throw new InvalidDataException();
-        if (!Enum.IsDefined(document.Model) || !Enum.IsDefined(document.Core))
+        if (!EmulatorCatalog.GetAll(document.Model.ToString()).Any(entry => entry.Id == EmulatorCatalog.Get(document.Core).Id))
             throw new InvalidDataException();
         return new MachineConfiguration(document.Model,
             document.Firmwares.Select(firmware => firmware with
@@ -54,14 +50,14 @@ internal static class ConfigurationStoreFunctions
             document.Media.Select(media => media with
             {
                 Path = ResolvePath(media.Path, pathBase)!
-            }).ToArray(),
+            }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray(),
             document.Options,
             document.Input,
             document.Id,
             document.SchemaVersion,
             document.AudioEnabled,
             ResolveFolders(document.Folders, pathBase),
-            document.Core, document.ConfiguredSlots);
+            document.Core);
     }
 
     internal static string? StorePath(string? path, string pathBase)
@@ -74,8 +70,15 @@ internal static class ConfigurationStoreFunctions
         =>
             EmulationSdk.ConfigurationFiles.WriteDocumentAsync(path, document, JsonOptions, cancellationToken);
 
-    private static FolderConfiguration StoreFolders(FolderConfiguration folders, string pathBase) => new(StorePath(folders.Shared, pathBase), StorePath(folders.Cartridges, pathBase), StorePath(folders.Saves, pathBase), StorePath(folders.States, pathBase), StorePath(folders.Captures, pathBase));
+    private static FolderConfiguration StoreFolders(FolderConfiguration folders, string pathBase) =>
+        new(StorePath(folders.Shared, pathBase), StorePath(folders.Floppies, pathBase),
+            StorePath(folders.Tapes, pathBase), StorePath(folders.Cartridges, pathBase),
+            StorePath(folders.CompactDiscs, pathBase), StorePath(folders.HardDisks, pathBase),
+            StorePath(folders.States, pathBase), StorePath(folders.Captures, pathBase));
 
     private static FolderConfiguration ResolveFolders(FolderConfiguration folders, string pathBase) =>
-        new(ResolvePath(folders.Shared, pathBase), ResolvePath(folders.Cartridges, pathBase), ResolvePath(folders.Saves, pathBase), ResolvePath(folders.States, pathBase), ResolvePath(folders.Captures, pathBase));
+        new(ResolvePath(folders.Shared, pathBase), ResolvePath(folders.Floppies, pathBase),
+            ResolvePath(folders.Tapes, pathBase), ResolvePath(folders.Cartridges, pathBase),
+            ResolvePath(folders.CompactDiscs, pathBase), ResolvePath(folders.HardDisks, pathBase),
+            ResolvePath(folders.States, pathBase), ResolvePath(folders.Captures, pathBase));
 }

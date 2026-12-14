@@ -37,7 +37,7 @@ internal static class ConfigurationStoreFunctions
             throw new InvalidDataException();
         var result = new MachineConfiguration(document.Model,
             document.Firmwares.Select(item => item with { Path = EmulationSdk.ConfigurationFiles.ResolvePath(item.Path, pathBase)! }).ToArray(),
-            document.Media.Select(item => item with { Path = EmulationSdk.ConfigurationFiles.ResolvePath(item.Path, pathBase)! }).ToArray(),
+            document.Media.Select(item => item with { Path = EmulationSdk.ConfigurationFiles.ResolvePath(item.Path, pathBase)! }).Where(item => EmulationSdk.ConfigurationFiles.MediaExists(item.Path)).ToArray(),
             ConvertDevicePaths(document.Options, pathBase, forStorage: false), document.Input, document.Id, document.SchemaVersion, document.AudioEnabled, ResolveFolders(document.Folders, pathBase), document.Core, document.ConfiguredSlots);
         ConfigurationFunctions.Validate(result);
         return result;

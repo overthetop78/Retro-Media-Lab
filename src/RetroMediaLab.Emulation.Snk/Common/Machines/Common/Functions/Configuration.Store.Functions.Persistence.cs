@@ -1,11 +1,8 @@
 using RetroMediaLab.Emulation;
-using RetroMediaLab.Emulation.Functions;
-using RetroMediaLab.Emulation.Panasonic.Common.Constants;
-using RetroMediaLab.Emulation.Panasonic.Common.Machines.Common.Contracts;
 using System.IO;
 using System.Text.Json;
 
-namespace RetroMediaLab.Emulation.Panasonic.Common.Machines.Common.Functions;
+namespace RetroMediaLab.Emulation.Snk.Common.Machines.Common.Functions;
 internal static class ConfigurationStoreFunctions
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -18,32 +15,37 @@ internal static class ConfigurationStoreFunctions
         configuration.Id,
         configuration.Model,
         configuration.Core,
-        new FirmwareConfiguration(configuration.Firmware.Images.ToDictionary(image => image.Key, image => StorePath(image.Value, pathBase)!)),
+        configuration.Firmwares.Select(firmware => firmware with { Path = StorePath(firmware.Path, pathBase)! }).ToArray(),
         configuration.Media.Select(media => media with { Path = StorePath(media.Path, pathBase)! }).ToArray(),
         new Dictionary<string, string>(configuration.Options),
         configuration.Input,
+        StoreFolders(configuration.Folders, pathBase),
         configuration.AudioEnabled,
-        configuration.ConfiguredSlots
+        configuration.ConfiguredSlots,
+        StorePath(configuration.InitialContent, pathBase)
     );
     internal static MachineConfiguration FromDocument(ConfigurationDocument document, string pathBase)
     {
         if (document.SchemaVersion != ConfigurationStoreConstants.CurrentSchemaVersion || document.Id == Guid.Empty)
             throw new InvalidDataException();
-        if (document.Firmware is null || document.Firmware.Images is null || document.Media is null || document.Options is null || document.Input is null || document.ConfiguredSlots is null)
+        if (document.Firmwares is null || document.Media is null || document.Options is null || document.Input is null || document.Folders is null || document.ConfiguredSlots is null)
             throw new InvalidDataException();
         if (!Enum.IsDefined(document.Model) || !Enum.IsDefined(document.Core))
             throw new InvalidDataException();
         return new MachineConfiguration(
             document.Model,
-            new FirmwareConfiguration(document.Firmware.Images.ToDictionary(image => image.Key, image => ResolvePath(image.Value, pathBase)!)),
-            document.Media.Select(media => media with { Path = ResolvePath(media.Path, pathBase)! }).ToArray(),
+            document.Firmwares.Select(firmware => firmware with { Path = ResolvePath(firmware.Path, pathBase)! }).ToArray(),
+            document.Media.Select(media => media with { Path = ResolvePath(media.Path, pathBase)! }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray(),
             document.Options,
             document.Input,
             document.Id,
             document.SchemaVersion,
             document.AudioEnabled,
+            ResolveFolders(document.Folders, pathBase),
             document.Core,
-            document.ConfiguredSlots
+            document.ConfiguredSlots,
+            EmulationSdk.ConfigurationFiles.MediaExists(ResolvePath(document.InitialContent, pathBase))
+                ? ResolvePath(document.InitialContent, pathBase) : null
         );
     }
 
@@ -56,4 +58,6 @@ internal static class ConfigurationStoreFunctions
     internal static Task WriteDocumentAtomicallyAsync(string path, ConfigurationDocument document, CancellationToken cancellationToken)
         =>
             EmulationSdk.ConfigurationFiles.WriteDocumentAsync(path, document, JsonOptions, cancellationToken);
+    private static FolderConfiguration StoreFolders(FolderConfiguration folders, string pathBase) => new(StorePath(folders.Saves, pathBase));
+    private static FolderConfiguration ResolveFolders(FolderConfiguration folders, string pathBase) => new(ResolvePath(folders.Saves, pathBase));
 }

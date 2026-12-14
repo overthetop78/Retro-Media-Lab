@@ -36,7 +36,7 @@ internal static class ConfigurationStoreFunctions
         return new MachineConfiguration(
             document.Model,
             new FirmwareConfiguration(document.Firmware.Images.ToDictionary(image => image.Key, image => ResolvePath(image.Value, pathBase)!)),
-            document.Media.Select(media => media with { Path = ResolvePath(media.Path, pathBase)! }).ToArray(),
+            document.Media.Select(media => media with { Path = ResolvePath(media.Path, pathBase)! }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray(),
             document.Options,
             document.Input,
             document.Id,

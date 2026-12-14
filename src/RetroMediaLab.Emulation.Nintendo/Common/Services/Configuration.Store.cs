@@ -1,10 +1,10 @@
-using CommonCoreHostFunctions = RetroMediaLab.Emulation.Microsoft.Common.Functions.CoreHostFunctions;
+using CommonCoreHostFunctions = RetroMediaLab.Emulation.Nintendo.Common.Functions.CoreHostFunctions;
 using RetroMediaLab.Emulation;
 using System.IO;
 using System.Text.Json;
 using RetroMediaLab.Emulation.Functions;
 
-namespace RetroMediaLab.Emulation.Microsoft.Common.Services;
+namespace RetroMediaLab.Emulation.Nintendo.Common.Services;
 
 internal sealed class ConfigurationStore
 {
@@ -37,12 +37,14 @@ internal sealed class ConfigurationStore
 
     private MachineConfiguration StorePaths(MachineConfiguration configuration) => configuration with
     {
-        Media = configuration.Media?.Select(media => media with { Path = StorePath(media.Path)! }).ToArray()
+        Media = configuration.Media?.Select(media => media with { Path = StorePath(media.Path)! }).ToArray(),
+        FirmwarePaths = configuration.FirmwarePaths?.ToDictionary(item => item.Key, item => StorePath(item.Value)!, StringComparer.Ordinal)
     };
 
     private MachineConfiguration ResolvePaths(MachineConfiguration configuration) => configuration with
     {
-        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).ToArray()
+        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray(),
+        FirmwarePaths = configuration.FirmwarePaths?.ToDictionary(item => item.Key, item => ResolvePath(item.Value)!, StringComparer.Ordinal)
     };
 
     private string? StorePath(string? path)

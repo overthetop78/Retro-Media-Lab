@@ -2,7 +2,7 @@ using RetroMediaLab.Emulation;
 using System.IO;
 using System.Text.Json;
 
-namespace RetroMediaLab.Emulation.Sharp.Common.Machines.Common.Functions;
+namespace RetroMediaLab.Emulation.Sinclair.Common.Machines.Common.Functions;
 internal static class ConfigurationStoreFunctions
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -21,7 +21,8 @@ internal static class ConfigurationStoreFunctions
         configuration.Input,
         StoreFolders(configuration.Folders, pathBase),
         configuration.AudioEnabled,
-        configuration.ConfiguredSlots
+        configuration.ConfiguredSlots,
+        StorePath(configuration.InitialContent, pathBase)
     );
     internal static MachineConfiguration FromDocument(ConfigurationDocument document, string pathBase)
     {
@@ -34,7 +35,7 @@ internal static class ConfigurationStoreFunctions
         return new MachineConfiguration(
             document.Model,
             document.Firmwares.Select(firmware => firmware with { Path = ResolvePath(firmware.Path, pathBase)! }).ToArray(),
-            document.Media.Select(media => media with { Path = ResolvePath(media.Path, pathBase)! }).ToArray(),
+            document.Media.Select(media => media with { Path = ResolvePath(media.Path, pathBase)! }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray(),
             document.Options,
             document.Input,
             document.Id,
@@ -42,7 +43,9 @@ internal static class ConfigurationStoreFunctions
             document.AudioEnabled,
             ResolveFolders(document.Folders, pathBase),
             document.Core,
-            document.ConfiguredSlots
+            document.ConfiguredSlots,
+            EmulationSdk.ConfigurationFiles.MediaExists(ResolvePath(document.InitialContent, pathBase))
+                ? ResolvePath(document.InitialContent, pathBase) : null
         );
     }
 
@@ -55,20 +58,6 @@ internal static class ConfigurationStoreFunctions
     internal static Task WriteDocumentAtomicallyAsync(string path, ConfigurationDocument document, CancellationToken cancellationToken)
         =>
             EmulationSdk.ConfigurationFiles.WriteDocumentAsync(path, document, JsonOptions, cancellationToken);
-    private static FolderConfiguration StoreFolders(FolderConfiguration folders, string pathBase) => new(
-        StorePath(folders.Shared, pathBase),
-        StorePath(folders.Floppies, pathBase),
-        StorePath(folders.HardDisks, pathBase),
-        StorePath(folders.Saves, pathBase),
-        StorePath(folders.States, pathBase),
-        StorePath(folders.Captures, pathBase)
-    );
-    private static FolderConfiguration ResolveFolders(FolderConfiguration folders, string pathBase) => new(
-        ResolvePath(folders.Shared, pathBase),
-        ResolvePath(folders.Floppies, pathBase),
-        ResolvePath(folders.HardDisks, pathBase),
-        ResolvePath(folders.Saves, pathBase),
-        ResolvePath(folders.States, pathBase),
-        ResolvePath(folders.Captures, pathBase)
-    );
+    private static FolderConfiguration StoreFolders(FolderConfiguration folders, string pathBase) => new(StorePath(folders.Saves, pathBase));
+    private static FolderConfiguration ResolveFolders(FolderConfiguration folders, string pathBase) => new(ResolvePath(folders.Saves, pathBase));
 }

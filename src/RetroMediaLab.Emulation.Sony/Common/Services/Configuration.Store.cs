@@ -42,7 +42,7 @@ internal sealed class ConfigurationStore
 
     private MachineConfiguration ResolvePaths(MachineConfiguration configuration) => configuration with
     {
-        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).ToArray()
+        Media = configuration.Media?.Select(media => media with { Path = ResolvePath(media.Path)! }).Where(media => EmulationSdk.ConfigurationFiles.MediaExists(media.Path)).ToArray()
     };
 
     private string? StorePath(string? path)
