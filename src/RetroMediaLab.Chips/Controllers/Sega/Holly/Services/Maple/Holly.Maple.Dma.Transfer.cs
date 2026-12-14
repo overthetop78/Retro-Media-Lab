@@ -115,7 +115,8 @@ public sealed unsafe partial class HollyMapleDma
                         transferIn += payloadLength * sizeof(uint) + 3;
                         transferOut += outputLength + 3;
 #if STRICT_MODE
-                        if (!CheckMdapro(unchecked(header2 + outputLength - 1)))
+                        if (outputLength != 0
+                            && !CheckMdapro(unchecked(header2 + outputLength - 1)))
                         {
                             _holly.Interrupts.RaiseInterrupt(MapleOverrun);
                             _holly.SB_MDST = 0;

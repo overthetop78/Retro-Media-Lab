@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Xunit.Abstractions;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.JVS;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.RFID;
@@ -8,12 +9,16 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.RFID;
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu.Hardware.Maple;
 
 [Collection("Dreamcast boot")]
-public sealed unsafe class MapleFrameTests : IDisposable
+public sealed unsafe partial class MapleFrameTests : IDisposable
 {
     private readonly Func<(bool Slave, int DrivingSimSlave)>? _previousArcadeSettings = MapleSettings.ReadArcadeSettings;
     private readonly byte[]? _previousEeprom = MapleDevices.Eeprom;
 
-    public MapleFrameTests() => MapleSettings.ReadArcadeSettings = static () => (true, 0);
+    public MapleFrameTests(ITestOutputHelper output)
+    {
+        _output = output;
+        MapleSettings.ReadArcadeSettings = static () => (true, 0);
+    }
 
     public void Dispose()
     {

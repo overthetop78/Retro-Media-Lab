@@ -45,7 +45,7 @@ public sealed unsafe class HollyMapleDmaTests
     public void InvalidDeviceReplyLengthAbortsBeforePublishing(uint length)
     {
         using var machine = Create(Address);
-        machine.Maple.Device = new InvalidReply(length);
+        machine.Maple.Device = new ReplyLengthDevice(length);
         machine.Chip.SB_MMSEL = 1;
         uint* ram = (uint*)machine.Host.Ram;
         ram[0] = Last;
@@ -59,7 +59,32 @@ public sealed unsafe class HollyMapleDmaTests
         Assert.Equal(0u, machine.Host.Read32WithoutMmu(Address + 0x2000));
     }
 
-    private sealed class InvalidReply(uint length) : IHollyMapleDevice
+    [Fact]
+    public void EmptyReplyAtProtectionStartDoesNotValidateAnInexistentLastByte()
+    {
+        using var machine = Create(Address);
+        const uint reply = 0x0d000000;
+        machine.Maple.Device = new ReplyLengthDevice(0);
+        machine.Chip.SB_MMSEL = 1;
+        machine.Chip.Write(HollyChip.SB_MDAPRO_addr, 0x61555050);
+        uint* ram = (uint*)machine.Host.Ram;
+        ram[0] = Last;
+        ram[1] = reply;
+        ram[2] = 1;
+        machine.Host.GetMemoryPointer(reply, sizeof(uint))[0] = 0xa5;
+        machine.Chip.Write(HollyChip.SB_MDST_addr, 1);
+        Assert.Equal(1u, machine.Chip.SB_MDST);
+        Assert.Equal(0u, machine.Chip.SB_ISTERR);
+        var pending = Assert.Single(machine.Chip.MapleDma.DmaOut);
+        Assert.Equal(0, pending.Count);
+        machine.Host.Events[machine.Chip.MapleEventId](0, 0, 0, 0);
+        Assert.Equal(0xa5, machine.Host.GetMemoryPointer(reply, sizeof(uint))[0]);
+        Assert.Equal(0u, machine.Chip.SB_MDST);
+        Assert.Equal(Completed, machine.Chip.SB_ISTNRM & Completed);
+        Assert.Equal(0u, machine.Chip.SB_ISTERR);
+    }
+
+    private sealed class ReplyLengthDevice(uint length) : IHollyMapleDevice
     {
         public uint RawDma(uint* input, uint inputLength, uint* output) => length;
         public bool GetLightGunPosition() => false;

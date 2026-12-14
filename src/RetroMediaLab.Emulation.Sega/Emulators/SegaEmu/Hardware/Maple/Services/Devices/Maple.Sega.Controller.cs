@@ -14,6 +14,8 @@ namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
 internal abstract partial class MapleSegaController : MaplePeripheralBase
 {
+    private readonly PlainJoystickState _joystickState = new();
+
     protected virtual uint GetCapabilities() => 0xfe060f00;
 
 
@@ -77,13 +79,16 @@ internal abstract partial class MapleSegaController : MaplePeripheralBase
                 return MDRS_DeviceStatus;
 
             case MDCF_GetCondition:
-                PlainJoystickState state = new();
+            {
+                PlainJoystickState state = _joystickState;
+                state.Reset();
                 Config.GetInput(state);
                 W32(MFID_0_Input);
                 W16(GetButtonState(state));
                 for (int i = 0; i < 6; i++)
                     W8(GetAnalogAxis(i, state));
                 return MDRS_DataTransfer;
+            }
 
             case MDC_DeviceReset:
             case MDC_DeviceKill:

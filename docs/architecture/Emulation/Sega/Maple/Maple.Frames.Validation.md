@@ -1,5 +1,7 @@
 # Maple — sécurisation et copies groupées des trames
 
+Les mesures du premier lot sont conservées ci-dessous. Le complément au contrôle de `0245ea4ca`, en fin de document, supprime ensuite les 104 octets par lecture de `MapleSegaController` et traite la réponse DMA vide en mode strict.
+
 ## Référence et périmètre
 
 Validation du 14 décembre 2026. Référence avant modification : `5aad9d47b6ec284d1d2f66b1df75a56d735dc0a8`. Après : worktree issu de cette référence, décrit ci-dessous ; aucun commit automatique.
@@ -269,3 +271,68 @@ Aucune baisse observée sur ces passages. La dispersion Release dynarec et la di
 | --- | --- | --- |
 | Debug | 1660E8F86DE98BF51AE8A9F33AFC3C6FDD24AC4949478EC79053D86225DEE52F | True |
 | Release | CA4C0F2FCC33E61FAC358B3DE0D3AF29326A54386D445ABCD7B0FDFC3CEA1A81 | False |
+
+## Complément — contrôle de 0245ea4ca
+
+Revue fournie conservée dans `Maple.Controller.Review.md`. Ce complément se limite à la lecture de manette sans allocation, à la réponse DMA vide sous STRICT_MODE et à l'examen des états statiques ; les copies mémoire et les timings DMA ne sont pas remaniés.
+
+### État de manette réutilisé
+
+Chaque `MapleSegaController` possède son propre `PlainJoystickState`. Cette instance et ses deux tableaux sont créés une seule fois avec le périphérique. `Reset()` rétablit les touches à `uint.MaxValue`, tous les axes à la valeur neutre et toutes les gâchettes à zéro avant chaque `GetInput()`. Les tableaux sont conservés ; l'état temporaire ne rejoint ni un stockage statique ni le format de contexte.
+
+Les tests permanents vérifient le reset intégral sans remplacement des tableaux, l'indépendance de deux périphériques et les axes/gâchettes non renseignés par une configuration partielle Atomiswave. Le paquet neutre GetCondition conserve son en-tête, ses boutons, ses gâchettes et ses axes ; il reste identique après 700 000 lectures.
+
+### Temps et allocations
+
+La référence est reprise du bilan existant, sans reconstruction ni nouvelle campagne avant. Mesure actuelle dans le projet de tests existant, `DOTNET_TieredCompilation=0`, 20 000 appels de chauffe puis sept échantillons de 100 000 appels. Le chemin complet RawDma est exécuté avec buffers épinglés et empreinte de tous les octets retournés. Aucun seuil de temps n'est imposé au test ; seule l'absence d'allocation est une assertion permanente.
+
+| Build | Référence documentée | Actuel médiane | Réduction du temps | Allocations avant → après |
+| --- | ---: | ---: | ---: | ---: |
+| Debug | 372,880 ns | 329,971 ns | 11,51 % | 104 → 0 octet/op |
+| Release | 96,310 ns | 68,974 ns | 28,38 % | 104 → 0 octet/op |
+
+| Build | Minimum | Moyenne | Maximum |
+| --- | ---: | ---: | ---: |
+| Debug | 311,006 ns | 333,841 ns | 360,730 ns |
+| Release | 67,635 ns | 72,012 ns | 83,468 ns |
+
+Les pourcentages comparent ces relevés actuels aux valeurs documentées du précédent banc. Le contrôle permanent réemploie la même opération, les mêmes tailles et les mêmes règles de chauffe et de tiering ; il ne constitue pas un nouveau passage A/B apparié avec l'ancien exécutable. La suppression des 104 octets est directement vérifiée par `GC.GetAllocatedBytesForCurrentThread()` sur chaque échantillon.
+
+Le raccordement Dreamcast normal sélectionne `DreamcastMapleController.Reply` via `MapleExternalPeripheral`. Le chemin optimisé `MapleSegaController` est notamment utilisé par `MapleAtomiswaveController`. Il ne faut donc pas présenter ce gain local comme un gain FPS Taxi 2. La campagne machine précédente et ses réserves restent acquises ; elle n'est pas rejouée pour ce complément.
+
+### Réponse DMA vide
+
+Sous STRICT_MODE, le calcul du dernier octet protégé n'est effectué que si `outputLength != 0`. Les bornes de réponse et les autres contrôles mémoire restent actifs.
+
+Le test permanent place une réponse vide exactement au début de la plage autorisée : l'adresse fictive de dernier octet aurait été juste avant cette plage. Il vérifie l'absence de MapleOverrun, une réponse en attente de zéro mot, l'absence d'écriture RAM et la publication de la fin DMA. Le même test est exécuté avec et sans STRICT_MODE.
+
+### Validation du complément
+
+| Contrôle | Debug | Release |
+| --- | --- | --- |
+| Compilation Chips ordinaire | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Compilation SegaEmu | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Compilation Chips STRICT_MODE | 0 erreur, 0 avertissement | 0 erreur, 0 avertissement |
+| Tests Holly ordinaires | 59/59 | 59/59 |
+| Tests Holly STRICT_MODE | 59/59 | 59/59 |
+| Tests Maple, VMU et routage | 194/194 | 194/194 |
+
+Les builds stricts conservent DEBUG/TRACE en Debug et TRACE en Release. Les binaires ordinaires sont reconstruits après ce contrôle ; le worktree ne reste pas avec un build strict imposé. Aucun fichier de GameInput, du CPU SH-4 ou des cartes JVS n'est modifié. Aucun nouveau projet ni outil temporaire n'est créé : les cas et la mesure d'allocation sont permanents dans les projets existants.
+
+### Examen des états statiques SegaEmu
+
+| Fichier ou groupe | État observé | Conséquence |
+| --- | --- | --- |
+| `Maple.Configuration.cs` | `InputState` et ses tableaux par port sont statiques | Entrées partagées à l'échelle de l'assemblage machine |
+| `Maple.Interface.cs` | Table `Devices` et échéance `_reconnectTime` statiques | Topologie et reconnexion non isolées entre deux machines |
+| `Maple.Bus.cs` | Bus singleton ; son instance garde `LastKeys` | Historique des touches arcade attaché au bus partagé ; Reset délègue à MapleInterface sans effacement explicite de ce tableau |
+| `Maple.Settings.cs` | Types de périphériques, extensions, indicateurs, digests et fournisseur de réglages globaux | Configuration de machine partagée |
+| `Maple.Machine.Binding.cs`, `Maple.Host.Storage.cs`, `Maple.Haptics.cs`, `Maple.Network.Output.cs` | Résolveurs et callbacks statiques | Raccordements hôtes globaux ; le cycle de vie ManagedCore détache plusieurs de ces raccordements lors de DisposeDreamcast |
+| `Maple.Link.Registry.cs`, `Maple.Link.cs`, `Maple.Link.Events.cs`, `Maple.Link.Host.cs` | Registre des liens, événements, état de démarrage et callbacks statiques | Liaisons partagées ; le verrou du registre protège ses accès, pas une séparation par machine |
+| `Dreamcast.Maple.Vmu.Audio.cs` | `Beep` et `SoundEnabled` statiques | État sonore VMU partagé ; les tables d'atténuation et de forme d'onde sont en lecture après leur construction |
+| `Maple.Mie.Base.Firmware.cs` | Firmware mutable propre à chaque instance ; identifiant constant partagé | L'isolation du firmware du lot précédent est conservée |
+| `Maple.Sega.Controller.cs` | `_joystickState` propre à chaque périphérique | Pas de nouvel état statique introduit par ce complément |
+
+Le garde `_dreamcastInUse` de ManagedCore interdit actuellement deux cœurs Dreamcast simultanés. Il ne rend pas les états précédents indépendants. Leur isolation complète nécessiterait un chantier de raccordement de machine distinct ; elle n'est ni réalisée ni déclarée acquise ici. Le contrôle n'a pas établi un nouveau défaut fonctionnel à corriger dans ces états en dehors de cette limite architecturale. Holly conserve ses propres instances, sans dépendance vers ces états SegaEmu.
+
+Tous les tests ciblés du complément sont réussis. Aucun commit créé automatiquement.
