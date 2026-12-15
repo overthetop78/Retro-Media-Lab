@@ -1,12 +1,11 @@
 using RetroMediaLab.Chips.Controllers.Sega.SMPC;
-using PortData = RetroMediaLab.Chips.Controllers.Sega.SMPC.SmpcState.PortData;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
 public sealed class SaturnPeripheral
 {
-    public PortData Port1 { get; } = new();
-    public PortData Port2 { get; } = new();
+    public SmpcPortData Port1 { get; } = new();
+    public SmpcPortData Port2 { get; } = new();
 
     public SaturnPeripheral() => ResetPorts();
 
@@ -18,9 +17,9 @@ public sealed class SaturnPeripheral
         Port2.Size = 1;
     }
 
-    public static Memory<byte>? AddPad(PortData port) => AddPeripheral(port, SaturnPeripheralId.Pad);
+    public static Memory<byte>? AddPad(SmpcPortData port) => AddPeripheral(port, SaturnPeripheralId.Pad);
 
-    public static Memory<byte>?[] SetMultitap(PortData port, IReadOnlyList<SaturnPeripheralId?> slots)
+    public static Memory<byte>?[] SetMultitap(SmpcPortData port, IReadOnlyList<SaturnPeripheralId?> slots)
     {
         if (slots.Count != SaturnInputConstants.MultitapSlots || slots.Any(id => id == SaturnPeripheralId.Gun))
             throw new ArgumentException(nameof(slots));
@@ -34,7 +33,7 @@ public sealed class SaturnPeripheral
                 port.Data[offset++] = SaturnInputConstants.DisconnectedSlot;
                 continue;
             }
-            var single = new PortData();
+            var single = new SmpcPortData();
             single.Data[0] = 0xf0;
             single.Size = 1;
             var packet = AddPeripheral(single, id)!.Value;
@@ -46,7 +45,7 @@ public sealed class SaturnPeripheral
         return result;
     }
 
-    public static Memory<byte>? AddPeripheral(PortData port, SaturnPeripheralId id)
+    public static Memory<byte>? AddPeripheral(SmpcPortData port, SaturnPeripheralId id)
     {
         int peripheralCount = port.Data[0] & 0xF;
         int offset = 1;
@@ -169,7 +168,7 @@ public sealed class SaturnPeripheral
 
     public static SaturnPeripheralId GetId(ReadOnlySpan<byte> peripheral) => (SaturnPeripheralId)peripheral[0];
 
-    public static void Flush(PortData port)
+    public static void Flush(SmpcPortData port)
     {
         if (port.Data[1] == (byte)SaturnPeripheralId.Mouse)
         {

@@ -2,28 +2,11 @@ namespace RetroMediaLab.Chips.Controllers.Sega.SMPC;
 
 public sealed class SmpcState
 {
-    public enum Region : byte
-    {
-        AutoDetect = 0,
-        Japan = 1,
-        AsiaNtsc = 2,
-        NorthAmerica = 4,
-        CentralSouthAmericaNtsc = 5,
-        Korea = 6,
-        AsiaPal = 10,
-        Europe = 12,
-        CentralSouthAmericaPal = 13
-    }
 
-    public sealed class PortData
-    {
-        public int Offset;
-        public int Size;
-        public readonly byte[] Data = new byte[256];
-    }
 
-    internal readonly byte[] Registers = new byte[64];
-    internal readonly byte[] Smem = new byte[4];
+
+    internal readonly byte[] Registers = new byte[Smpc.RegisterCount];
+    internal readonly byte[] Smem = new byte[Smpc.SmemLength];
     internal byte DotSelect;
     internal byte MasterNmi;
     internal byte SoundReset;
@@ -34,24 +17,43 @@ public sealed class SmpcState
     internal byte Intback;
     internal byte IntbackInput0;
     internal byte FirstPeripheral;
-    internal Region RegionId;
-    internal Region RegionSetting;
+    internal SmpcRegion RegionId;
     internal int Timing;
-    internal readonly PortData Port1 = new();
-    internal readonly PortData Port2 = new();
-    internal bool ClockSync;
-    internal uint BaseTime;
-    internal readonly byte[] Rtc = new byte[7];
-    internal bool RtcValid;
-    internal long RtcMicroseconds;
-    internal bool RtcSetAwaitingCommit;
+    internal SmpcIntbackPhase IntbackPhase;
+    internal int IntbackElapsed;
+    internal byte IntbackPortModes;
+    internal bool PeripheralPortsLatched;
+    internal long ElapsedMicroseconds;
+    internal long LastVBlankIn = -1;
+    internal long VideoPeriod;
+    internal long CollectionStart = -1;
+    internal long CollectionScheduled = -1;
+    internal long CollectionDuration;
+    internal bool CollectionKnown;
+    internal readonly byte[] CommandInputs = new byte[Smpc.RtcDataLength];
+    internal byte ActiveCommand;
+    internal byte PendingCommand;
+    internal bool CommandActive;
+    internal bool HasPendingCommand;
+    internal bool CommandPublished;
+    internal byte ResetButtonFrames;
+    internal bool ResetButtonNmiSent;
+    internal bool ResetButtonPulse;
+    internal bool SlaveRunning;
+    internal bool CdRunning = true;
+    internal readonly SmpcPortData Port1 = new();
+    internal readonly SmpcPortData Port2 = new();
 
-    internal byte Command { get => Registers[15]; set => Registers[15] = value; }
-    internal Span<byte> Output => Registers.AsSpan(16, 32);
-    internal byte Status { get => Registers[48]; set => Registers[48] = value; }
-    internal byte StatusFlag { get => Registers[49]; set => Registers[49] = value; }
-    internal Span<byte> PortDataRegisters => Registers.AsSpan(58, 2);
-    internal Span<byte> DataDirection => Registers.AsSpan(60, 2);
-    internal byte IoSelect { get => Registers[62]; set => Registers[62] = value; }
-    internal byte ExternalLatchEnable { get => Registers[63]; set => Registers[63] = value; }
+    internal readonly byte[] PortDataLatches = new byte[Smpc.PeripheralPortCount];
+
+    internal readonly SmpcRtcState Rtc = new();
+
+    internal byte Command { get => Registers[Smpc.CommandRegisterIndex]; set => Registers[Smpc.CommandRegisterIndex] = value; }
+    internal Span<byte> Output => Registers.AsSpan(Smpc.OutputRegisterIndex, Smpc.OutputRegisterCount);
+    internal byte Status { get => Registers[Smpc.StatusRegisterIndex]; set => Registers[Smpc.StatusRegisterIndex] = value; }
+    internal byte StatusFlag { get => Registers[Smpc.StatusFlagRegisterIndex]; set => Registers[Smpc.StatusFlagRegisterIndex] = value; }
+    internal Span<byte> PortDataRegisters => Registers.AsSpan(Smpc.PortDataRegisterIndex, Smpc.PeripheralPortCount);
+    internal Span<byte> DataDirection => Registers.AsSpan(Smpc.DataDirectionRegisterIndex, Smpc.PeripheralPortCount);
+    internal byte IoSelect { get => Registers[Smpc.IoSelectRegisterIndex]; set => Registers[Smpc.IoSelectRegisterIndex] = value; }
+    internal byte ExternalLatchEnable { get => Registers[Smpc.ExternalLatchRegisterIndex]; set => Registers[Smpc.ExternalLatchRegisterIndex] = value; }
 }

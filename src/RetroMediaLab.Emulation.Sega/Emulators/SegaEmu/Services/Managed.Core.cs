@@ -230,12 +230,12 @@ internal sealed partial class ManagedCore : IEmulatorCore
         cartridge.Initialize(cartridgeType, null);
         InitializeSaturnControllers();
 
-        SmpcState.Region region = GetOption("region_detect") switch
+        SmpcRegion region = GetOption("region_detect") switch
         {
-            "ntsc-u" => SmpcState.Region.NorthAmerica,
-            "pal" => SmpcState.Region.Europe,
-            "ntsc-j" => SmpcState.Region.Japan,
-            _ => SmpcState.Region.AutoDetect
+            "ntsc-u" => SmpcRegion.NorthAmerica,
+            "pal" => SmpcRegion.Europe,
+            "ntsc-j" => SmpcRegion.Japan,
+            _ => SmpcRegion.AutoDetect
         };
         bool? pal = GetOption("vdp_mode") switch
         {

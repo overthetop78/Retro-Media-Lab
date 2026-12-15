@@ -94,7 +94,7 @@ internal sealed class SaturnMachine : IDisposable
     public SaturnMachine(
         Connections connections,
         MemoryConnections memory,
-        SmpcState.Region region,
+        SmpcRegion region,
         bool clockSync,
         uint baseTime,
         bool? pal,
@@ -200,17 +200,21 @@ internal sealed class SaturnMachine : IDisposable
                 Scu.SendVBlankIn, Scu.SendHBlankIn, Scu.SendVBlankOut,
                 () => _slaveRunning, _slave.SendInterrupt));
 
-            Smpc = new Smpc(new Smpc.Connections(
-                () => (SmpcState.Region)CdBlock.GetRegionId(),
-                () => CdBlock.GetInitialProgram(false), StartSlave,
-                StopSlave, _scspHost.StartSoundCpu, _scspHost.StopSoundCpu,
-                Vdp1.Reset, Vdp2.Reset, ResetScu, ResetScsp,
-                ChangeTiming, _master.Nmi, _master.SendInterrupt,
-                Scu.SendSystemManager, connections.FrameCounter, connections.MovieActive,
-                connections.Peripheral.Port1, connections.Peripheral.Port2,
+            _smpcRegion = region;
+            DateTime rtcTime = connections.MovieActive()
+                ? new DateTime(1998, 1, 1, 12, 0, 0).AddSeconds(connections.FrameCounter() / 60)
+                : clockSync && baseTime != 0
+                    ? DateTimeOffset.FromUnixTimeSeconds(baseTime).LocalDateTime
+                    : DateTime.Now;
+            Smpc = new Smpc(new SaturnSmpcBus(
+                StartSlave, StopSlave, _scspHost.StartSoundCpu, _scspHost.StopSoundCpu,
+                Vdp1.Reset, Vdp2.Reset, ResetScu, ResetScsp, _master.Nmi,
+                Scu.SendSystemManager,
                 () => SaturnPeripheral.Flush(connections.Peripheral.Port1),
                 () => SaturnPeripheral.Flush(connections.Peripheral.Port2),
-                connections.MarkFramePolled), region, clockSync, baseTime);
+                connections.MarkFramePolled, ChangeTiming, () => { },
+                SetCdRunning, () => _smpcResetRequested = true,
+                connections.Peripheral.Port1, connections.Peripheral.Port2), region, rtcTime);
 
             _memory.MappedMemoryInit(
                 _masterMemory, _master, _slaveMemory, _slave,
@@ -329,7 +333,32 @@ internal sealed class SaturnMachine : IDisposable
         _memory.BackupRamWritten = false;
     }
 
-    private void RecheckCdRegion() => Smpc?.RecheckRegion();
+    private readonly SmpcRegion _smpcRegion;
+    private bool _smpcResetRequested;
+    private bool _smpcCdRunning = true;
+
+    private void SetCdRunning(bool running)
+    {
+        if (!running)
+            CdBlock.Reset();
+        _smpcCdRunning = running;
+    }
+
+    private void RecheckCdRegion()
+    {
+        if (Smpc is null)
+            return;
+        var region = _smpcRegion;
+        if (region == SmpcRegion.AutoDetect)
+        {
+            region = (SmpcRegion)CdBlock.GetRegionId();
+            if (region == SmpcRegion.AutoDetect)
+                region = SmpcRegion.Japan;
+        }
+        else
+            CdBlock.GetInitialProgram(false);
+        Smpc.SetRegion(region);
+    }
 
     private void ReceiveCdda(ReadOnlySpan<byte> sector) => _cdAudio.ReceiveCdda(sector);
 
@@ -553,7 +582,9 @@ internal sealed class SaturnMachine : IDisposable
         ResetScsp();
         Vdp1.Reset();
         Vdp2.Reset();
+        RecheckCdRegion();
         Smpc.Reset();
+        _smpcCdRunning = true;
 
         _master.PowerOn(_masterMemory);
         if (_useCdBlockLle)
@@ -740,12 +771,13 @@ internal sealed class SaturnMachine : IDisposable
                 LineCount++;
                 if (LineCount == Vdp2.VBlankLineCount)
                 {
-                    Smpc.EndIntback();
+                    Smpc.NotifyVBlankIn();
                     Vdp2.VBlankIn();
                     _connections.ApplyCheats();
                 }
                 else if (LineCount == _maxLineCount)
                 {
+                    Smpc.NotifyVBlankOut();
                     Vdp2.VBlankOut(Smpc);
                     _connections.MpegCard.SetVideoInterrupt(Vdp2.Registers, Video);
                     LineCount = 0;
@@ -754,8 +786,14 @@ internal sealed class SaturnMachine : IDisposable
             }
 
             _usecFrac += usecIncrement;
-            Smpc.Execute((int)(_usecFrac >> TimingBits), LineCount);
-            CdBlock.Execute(_usecFrac >> TimingBits);
+            Smpc.Execute((int)(_usecFrac >> TimingBits));
+            if (_smpcResetRequested)
+            {
+                _smpcResetRequested = false;
+                ResetNoLoad();
+            }
+            if (_smpcCdRunning)
+                CdBlock.Execute(_usecFrac >> TimingBits);
             _usecFrac &= TimingMask;
 
             if (!_useScsp2 && !_useNewScsp)
@@ -782,7 +820,7 @@ internal sealed class SaturnMachine : IDisposable
                 _savedScspCycles -= scspIntegerPart << ScspFractionalBits;
             }
 
-            if (_useCdBlockLle)
+            if (_useCdBlockLle && _smpcCdRunning)
             {
                 _savedSh1Cycles += sh1CyclesPerDeciline;
                 uint sh1IntegerPart = _savedSh1Cycles >> ScspFractionalBits;

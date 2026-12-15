@@ -1,21 +1,29 @@
-
-
 namespace RetroMediaLab.Chips.Controllers.Sega.SMPC;
-
 
 public sealed partial class Smpc
 {
-
-    private readonly Connections _connections;
-    private readonly SmpcState _state = new();
+    private readonly ISmpcBus _bus;
+    private SmpcState _state = new();
     private bool _intbackWaitForLine;
+    private byte _lastContinueInput;
+    private uint _resetGeneration;
 
-    public Smpc(Connections connections, SmpcState.Region region, bool clockSync, uint baseTime)
+    public Smpc(ISmpcBus bus, SmpcRegion region, DateTime initialTime)
     {
-        _connections = connections;
-        _state.RegionSetting = region;
+        ArgumentNullException.ThrowIfNull(bus);
+        _bus = bus;
         _state.RegionId = region;
-        _state.ClockSync = clockSync;
-        _state.BaseTime = baseTime != 0 ? baseTime : unchecked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        Span<byte> rtc = _state.Rtc.Data;
+        rtc[0] = ToBcd(initialTime.Year / 100);
+        rtc[1] = ToBcd(initialTime.Year % 100);
+        rtc[2] = (byte)(((int)initialTime.DayOfWeek << 4) | initialTime.Month);
+        rtc[3] = ToBcd(initialTime.Day);
+        rtc[4] = ToBcd(initialTime.Hour);
+        rtc[5] = ToBcd(initialTime.Minute);
+        rtc[6] = ToBcd(initialTime.Second);
+        _state.Rtc.Valid = true;
+        _state.Ste = 1;
     }
+
+    private static byte ToBcd(int value) => (byte)(((value / 10) << 4) | value % 10);
 }

@@ -1,7 +1,4 @@
-
-
 namespace RetroMediaLab.Chips.Controllers.Sega.SMPC;
-
 
 public sealed partial class Smpc
 {
@@ -9,9 +6,10 @@ public sealed partial class Smpc
     // Mednafen smpc.cpp, CMD_SETTIME and RTC_IncTime.
     private void SetTime()
     {
-        _state.RtcMicroseconds = 0;
-        _state.RtcValid = true;
-        _state.Registers.AsSpan(0, 7).CopyTo(_state.Rtc);
+        _state.Rtc.Microseconds = 0;
+        _state.Rtc.Valid = true;
+        _state.Ste = 1;
+        _state.CommandInputs.AsSpan(0, RtcDataLength).CopyTo(_state.Rtc.Data);
     }
 
     private static int IncrementRtcBcd(byte value)
@@ -27,20 +25,20 @@ public sealed partial class Smpc
 
     private void IncrementRtcTime()
     {
-        Span<byte> rtc = _state.Rtc;
-        if (rtc[6] != 0x59)
+        Span<byte> rtc = _state.Rtc.Data;
+        if (rtc[6] != RtcLastSecond)
         {
             rtc[6] = unchecked((byte)IncrementRtcBcd(rtc[6]));
             return;
         }
         rtc[6] = 0;
-        if (rtc[5] != 0x59)
+        if (rtc[5] != RtcLastSecond)
         {
             rtc[5] = unchecked((byte)IncrementRtcBcd(rtc[5]));
             return;
         }
         rtc[5] = 0;
-        if (rtc[4] != 0x23)
+        if (rtc[4] != RtcLastHour)
         {
             rtc[4] = unchecked((byte)IncrementRtcBcd(rtc[4]));
             return;
@@ -52,8 +50,7 @@ public sealed partial class Smpc
         else
             rtc[2] += 0x10;
 
-        ReadOnlySpan<byte> monthDays = [0x10, 0x31, 0x28, 0x31, 0x30, 0x31, 0x30, 0x31,
-            0x31, 0x30, 0x31, 0x30, 0x31, 0xC1, 0xF5, 0xFF];
+        ReadOnlySpan<byte> monthDays = RtcMonthDays;
         int month = rtc[2] & 0x0F;
         int lastDay = monthDays[month];
         if (month == 2 && (rtc[1] & 0x1F) < 0x1A && ((rtc[1] + ((rtc[1] & 0x10) >> 3)) & 3) == 0)
