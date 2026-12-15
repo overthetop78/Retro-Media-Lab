@@ -204,3 +204,16 @@ Le script `scripts/temp/analyze-media-data.ps1` démarre chaque
 invocation `dotnet` sans créer de fenêtre, attend sa terminaison,
 arrête son arbre de processus si l'exécution est interrompue et libère l'objet processus avant de
 passer au média suivant. Ce contrat s'applique aussi aux erreurs de reconnaissance et de validation.
+
+## Méthodologie de profilage des optimisations RML
+
+Lorsque les mesures avant/après révèlent un surcoût inexpliqué, utiliser AMD uProf (`AMDuProfCLI.exe`) et PerfView avant de multiplier les benchmarks ou de modifier le code. AMD uProf est installé et opérationnel ; PerfView se trouve dans `C:\Tools\PerfView`. Ne pas refaire leur installation ni modifier les paramètres Windows pour les utiliser.
+
+- Comparer les mêmes données et états invités, moteurs, paramètres .NET et fenêtres de chauffe/mesure, en Debug et Release. Alterner A/B/B/A si nécessaire et isoler les modifications indépendantes.
+- Séparer les FPS sans instrumentation des captures de profilage. Borner la charge utile après la chauffe ; distinguer compilation initiale, exécution à chaud, allocations et GC.
+- Employer AMD uProf pour les coûts CPU et les compteurs matériels disponibles ; PerfView pour les piles et événements .NET, JIT, allocations et GC. Compléter par EventPipe et le désassemblage JIT lorsque les captures natives ne couvrent pas correctement le code managé.
+- Vérifier la couverture réelle des données. Une capture ETW réussie sans échantillons CPU n’est pas un profil CPU exploitable. Un symbole managé absent d’AMD n’établit pas un coût nul. Les temps échantillonnés ne donnent pas des nombres exacts d’appels.
+- Examiner d’abord les fonctions responsables du temps observé ; ne pas optimiser un autre composant pour compenser une régression non attribuée. Ne conserver une optimisation qu’après validation fonctionnelle et bénéfice mesuré.
+- Classer les captures dans `artifacts/Tests_Chips/.../Profiling` ou `artifacts/Tests_Machines/.../Profiling`, consolider les conclusions dans le rapport Markdown concerné et retirer les instruments temporaires. Fermer les cœurs, processus et sessions de profilage dans `finally`, y compris après un échec.
+
+WPR et xperf ne constituent pas les outils à relancer systématiquement : leurs difficultés précédentes ne justifient pas de remplacer les outils déjà disponibles ni de modifier le système.

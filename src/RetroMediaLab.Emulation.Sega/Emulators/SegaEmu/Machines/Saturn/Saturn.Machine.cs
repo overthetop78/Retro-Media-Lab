@@ -673,6 +673,17 @@ internal sealed class SaturnMachine : IDisposable
     private static uint GetCyclesPerLineDivision(uint clock, uint frames, uint lines, uint divisionsPerLine)
         => (uint)(((ulong)(clock / frames) << ScspFractionalBits) / (lines * divisionsPerLine));
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void LatchGunCoordinates(ReadOnlySpan<byte> port)
+    {
+        if (port[0] != SaturnInputConstants.GunHeader || port[1] != (byte)SaturnPeripheralId.Gun)
+            return;
+
+        Vdp2.SendExternalLatch(
+            BinaryPrimitives.ReadUInt16BigEndian(port.Slice(SaturnInputConstants.GunHorizontalOffset, sizeof(ushort))),
+            BinaryPrimitives.ReadUInt16BigEndian(port.Slice(SaturnInputConstants.GunVerticalOffset, sizeof(ushort))));
+    }
+
     public void ExecuteFrame()
     {
         bool oneFrameExecuted = false;
@@ -781,10 +792,11 @@ internal sealed class SaturnMachine : IDisposable
                     Vdp2.VBlankOut();
                     if ((Smpc.ExternalLatchEnable & SaturnInputConstants.ExternalLatchPort1) != 0)
                     {
-                        ReadOnlySpan<byte> port = _connections.Peripheral.Port1.Data;
-                        Vdp2.SendExternalLatch(
-                            BinaryPrimitives.ReadUInt16BigEndian(port.Slice(SaturnInputConstants.GunHorizontalOffset, sizeof(ushort))),
-                            BinaryPrimitives.ReadUInt16BigEndian(port.Slice(SaturnInputConstants.GunVerticalOffset, sizeof(ushort))));
+                        LatchGunCoordinates(_connections.Peripheral.Port1.Data);
+                    }
+                    if ((Smpc.ExternalLatchEnable & SaturnInputConstants.ExternalLatchPort2) != 0)
+                    {
+                        LatchGunCoordinates(_connections.Peripheral.Port2.Data);
                     }
                     _connections.MpegCard.SetVideoInterrupt(Vdp2.Registers, Video);
                     LineCount = 0;

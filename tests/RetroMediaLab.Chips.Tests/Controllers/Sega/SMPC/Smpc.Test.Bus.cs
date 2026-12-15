@@ -6,6 +6,7 @@ internal sealed class SmpcTestBus : ISmpcBus
 {
     internal readonly List<string> Signals = [];
     internal Action? Interrupt;
+    internal readonly List<(int Port, int Length)> Reads = [];
     public SmpcPortData Port1 { get; } = new();
     public SmpcPortData Port2 { get; } = new();
     public void SetMasterCpuRunning(bool running) => Signals.Add("master-on");
@@ -19,7 +20,8 @@ internal sealed class SmpcTestBus : ISmpcBus
     public void ReadPeripheralPort(int port, Span<byte> destination, out int length)
     {
         var source = port == 0 ? Port1 : Port2;
-        length = source.Size;
+        length = Math.Clamp(source.Size, 0, Math.Min(source.Data.Length, destination.Length));
+        Reads.Add((port, destination.Length));
         source.Data.AsSpan(0, length).CopyTo(destination);
     }
 

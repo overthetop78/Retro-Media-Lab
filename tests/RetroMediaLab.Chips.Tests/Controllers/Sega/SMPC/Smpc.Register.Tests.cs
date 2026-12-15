@@ -5,6 +5,27 @@ namespace RetroMediaLab.Chips.Tests.Controllers.Sega.SMPC;
 
 public sealed class SmpcRegisterTests
 {
+    [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(0, false, true)]
+    [InlineData(0, true, false)]
+    [InlineData(0, true, true)]
+    [InlineData(1, false, false)]
+    [InlineData(1, false, true)]
+    [InlineData(1, true, false)]
+    [InlineData(1, true, true)]
+    public void ExternalLatchRespectsEachPortsEffectiveThDirection(int port, bool direct, bool output)
+    {
+        var chip = new SmpcTestBus().Create();
+        byte bit = (byte)(1 << port);
+        chip.WriteByte(0x7F, 3);
+        chip.WriteByte(0x7D, direct ? bit : (byte)0);
+        chip.WriteByte(port == 0 ? 0x79u : 0x7Bu, output ? (byte)0x40 : (byte)0);
+        Assert.Equal(direct && output ? 3 ^ bit : 3, chip.ExternalLatchEnable);
+        chip.WriteByte(0x7F, (byte)(3 ^ bit));
+        Assert.Equal(3 ^ bit, chip.ExternalLatchEnable);
+    }
+
     [Fact]
     public void ReadOnlyRegistersAndSetOnlyFlagAreEnforced()
     {
@@ -52,5 +73,25 @@ public sealed class SmpcRegisterTests
         Assert.Equal(0x3A,chip.ReadByte(data));
         bus.Port1.Data[2]=bus.Port2.Data[2]=0x50;
         Assert.Equal(0x35,chip.ReadByte(data));
+    }
+    [Theory]
+    [InlineData(0x75, 0x79, 1)]
+    [InlineData(0x77, 0x7B, 2)]
+    public void IoSelectRetainsCpuLatchAndDirectionIndependently(uint data, uint direction, byte bit)
+    {
+        var bus = new SmpcTestBus();
+        bus.Port1.Data[0] = bus.Port2.Data[0] = 0xF0;
+        var chip = bus.Create();
+        chip.WriteByte(direction, 0x7F);
+        chip.WriteByte(data, 0x25);
+        Assert.Equal(0x7F, chip.ReadByte(data));
+        chip.WriteByte(0x7D, bit);
+        Assert.Equal(0x25, chip.ReadByte(data));
+        uint other = data == 0x75 ? 0x77u : 0x75u;
+        Assert.Equal(0x7F, chip.ReadByte(other));
+        chip.WriteByte(0x7D, (byte)(bit ^ 3));
+        Assert.Equal(0x7F, chip.ReadByte(data));
+        chip.WriteByte(0x7D, bit);
+        Assert.Equal(0x25, chip.ReadByte(data));
     }
 }

@@ -511,7 +511,7 @@ internal static partial class Sh2Interpreter
                         }
                         loopEnd = state.PC;
                         loopBegin = state.PC = unchecked(state.PC + (uint)(unchecked((sbyte)state.Instruction) << 1) + 4);
-                        state.Cycles += 3;
+                        state.Cycles += delayed ? 2u : 3u;
                         goto BranchingReached;
 
                     case 15:
@@ -526,7 +526,7 @@ internal static partial class Sh2Interpreter
                         }
                         loopEnd = state.PC;
                         loopBegin = state.PC = unchecked(state.PC + (uint)(unchecked((sbyte)state.Instruction) << 1) + 4);
-                        state.Cycles += 3;
+                        state.Cycles += delayed ? 2u : 3u;
                         goto BranchingReached;
 
                     default:

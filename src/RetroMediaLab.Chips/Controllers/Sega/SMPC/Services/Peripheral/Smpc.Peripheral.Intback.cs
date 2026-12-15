@@ -49,8 +49,8 @@ public sealed partial class Smpc
             destination.Size = 0;
             return false;
         }
-        _bus.ReadPeripheralPort(port, destination.Data, out int length);
-        destination.Size = Math.Clamp(length, 0, Math.Min(limit, destination.Data.Length));
+        _bus.ReadPeripheralPort(port, destination.Data.AsSpan(0, limit), out int length);
+        destination.Size = Math.Clamp(length, 0, limit);
         return true;
     }
 
