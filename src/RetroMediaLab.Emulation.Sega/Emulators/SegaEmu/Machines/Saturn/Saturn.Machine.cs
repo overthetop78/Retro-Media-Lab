@@ -129,8 +129,8 @@ internal sealed class SaturnMachine : IDisposable
             _memory.FormatBackupRam();
         _memory.BackupRamWritten = false;
 
-        Scu = new ScuInterpreter(
-            _masterMemory, connections.NotifySh2Write, _master.SendInterrupt,
+        Scu = new Scu(
+            new SaturnScuBus(_masterMemory, connections.NotifySh2Write, _master.SendInterrupt),
             useCdBlockLle || useScuDmaTiming);
 
         CdInitialization cd = connections.Cd;
@@ -271,13 +271,20 @@ internal sealed class SaturnMachine : IDisposable
             }
             finally
             {
-                Video?.Dispose();
+                try
+                {
+                    Video?.Dispose();
+                }
+                finally
+                {
+                    Scu?.Dispose();
+                }
             }
         }
     }
 
     public SaturnCdBlock CdBlock { get; }
-    public ScuInterpreter Scu { get; }
+    public Scu Scu { get; }
     public Scsp Scsp { get; }
     public SaturnVideoSoftware Video { get; }
     public Vdp1 Vdp1 { get; }

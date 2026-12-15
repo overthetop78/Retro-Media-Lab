@@ -68,7 +68,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
                 _cache = new Sh2Cache(core, this, master, addCycles);
         }
 
-        internal bool CheckWait(uint address, int size) =>
+        public bool CheckWait(uint address, int size) =>
             Sh2Interpreter.CheckWait(address, size, _checkABusWait, _waitAddressMask, _waitAddressValue);
 
         public bool CacheEmulationEnabled => core.CacheEmulationEnabled;

@@ -23,7 +23,7 @@ public sealed partial class SaturnMemory
         MemoryHandlers Scsp,
         Vdp1 Vdp1,
         Vdp2 Vdp2,
-        ScuInterpreter Scu,
+        Scu Scu,
         Scsp? SoundChip = null);
 
 }

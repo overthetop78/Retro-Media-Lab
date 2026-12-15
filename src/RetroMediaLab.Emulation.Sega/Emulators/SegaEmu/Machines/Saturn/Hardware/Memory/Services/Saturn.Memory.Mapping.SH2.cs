@@ -102,7 +102,7 @@ public sealed partial class SaturnMemory
                 vdp2.ColorRamReadLong, vdp2.ColorRamWriteLong));
             space.FillMemoryArea(0x5F8, 0x5FB, new MemoryHandlers(
                 vdp2.ReadByte, vdp2.WriteByte, vdp2.ReadWord, vdp2.WriteWord, vdp2.ReadLong, vdp2.WriteLong));
-            ScuInterpreter scu = peripherals.Scu;
+            Scu scu = peripherals.Scu;
             space.FillMemoryArea(0x5FE, 0x5FE, new MemoryHandlers(
                 scu.ReadByte, scu.WriteByte, scu.ReadWord, scu.WriteWord, scu.ReadLong, scu.WriteLong));
             space.FillMemoryArea(0x600, 0x7FF, new MemoryHandlers(
