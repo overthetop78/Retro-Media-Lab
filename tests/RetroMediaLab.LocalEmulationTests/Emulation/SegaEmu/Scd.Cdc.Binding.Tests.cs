@@ -1,5 +1,5 @@
 using System.IO;
-using RetroMediaLab.Chips.Controllers.Sega.MCE;
+using RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 using RetroMediaLab.Chips.Audio.Common.Resampling;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;

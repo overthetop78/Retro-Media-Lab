@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;

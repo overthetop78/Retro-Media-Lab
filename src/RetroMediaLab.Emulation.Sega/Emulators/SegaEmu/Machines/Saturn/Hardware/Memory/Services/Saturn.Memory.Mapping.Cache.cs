@@ -1,5 +1,5 @@
-using RetroMediaLab.Chips.Controllers.Sega.SMPC;
-using RetroMediaLab.Chips.Controllers.Sega.YGR;
+using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;

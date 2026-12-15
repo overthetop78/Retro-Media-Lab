@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Video.Sega.VDP;
 using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
-using RetroMediaLab.Chips.Controllers.Sega.MCE;
+using RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;

@@ -54,7 +54,7 @@ Le banc utilise les vraies primitives Maple et le contrôleur Holly par instance
 
 Les 33 résultats comparés concordent avant/après dans les deux configurations. Les réponses RawDma, MIE et RFID sont empreintées sur l'intégralité des octets retournés ; les primitives vérifient leurs valeurs et compteurs observés. Cela ne constitue pas un oracle exhaustif pour toutes les cartes JVS. La première validation était intrinsèque ; le complément machine demandé ensuite est consigné à la fin de ce document.
 
-Le banc et ses références temporaires ont été classés sous `artifacts/Tests_Chips/Controllers/Sega/Holly/Maple`, avec Baseline/Debug, Baseline/Release, Current/Debug, Current/Release, Benchmarks et Results. Ils sont supprimés après consolidation du présent document. Aucun fichier temporaire n'est nécessaire pour lire les résultats ci-dessous.
+Le banc et ses références temporaires ont été classés sous `artifacts/Tests_Chips/Controllers/NEC/Holly/Maple`, avec Baseline/Debug, Baseline/Release, Current/Debug, Current/Release, Benchmarks et Results. Ils sont supprimés après consolidation du présent document. Aucun fichier temporaire n'est nécessaire pour lire les résultats ci-dessous.
 
 ## Résultats avant/après
 
@@ -233,7 +233,7 @@ Restent hors de ce lot : la validation interne exhaustive de JvsIoBoard.Commands
 
 ## Complément demandé — validation de la machine Dreamcast
 
-La référence n'est ni reconstruite ni rejouée : les FPS et empreintes sont repris du tableau Taxi 2 PAL de `docs/chips/Controllers/Sega/Holly/Holly.Dma.Audit.md` (valeurs Après du lot Holly). Ce sont des valeurs historiques, pas une référence isolée du seul commit `5aad9d47`. Les écarts ne peuvent donc pas être attribués aux seules corrections Maple. La nouvelle comparaison A/B/B/A initialement prévue est remplacée par cette réutilisation, conformément à la décision utilisateur.
+La référence n'est ni reconstruite ni rejouée : les FPS et empreintes sont repris du tableau Taxi 2 PAL de `docs/chips/Controllers/NEC/Holly/Holly.Dma.Audit.md` (valeurs Après du lot Holly). Ce sont des valeurs historiques, pas une référence isolée du seul commit `5aad9d47`. Les écarts ne peuvent donc pas être attribués aux seules corrections Maple. La nouvelle comparaison A/B/B/A initialement prévue est remplacée par cette réutilisation, conformément à la décision utilisateur.
 
 Version actuelle uniquement : quatre processus, un par configuration. Même sauvegarde permanente `AAE776AD054A3BE7EE3827A11D1A1197B2C385F29F746AFE583787649656F580`, même image Taxi 2 PAL française du corpus `G:/Retro/Consoles/SEGA/Dreamcast`, BIOS `dc_boot.bin` et `dc_flash.bin` du dossier utilisateur `sega/Firmware`, masque hôte 1 maintenu, axes et gâchettes nuls. 50 images de chauffe et 200 mesurées. D3D11 sans OIT, rendu synchrone, aucune limitation ; tiering .NET par défaut. La session temporaire est vide au démarrage de chaque processus, donc sans cache applicatif initial. Les premiers passages partageant leur cache ont été écartés.
 

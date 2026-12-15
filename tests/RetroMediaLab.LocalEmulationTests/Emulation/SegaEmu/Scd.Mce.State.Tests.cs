@@ -9,7 +9,7 @@ using RetroMediaLab.Emulation.Sega.Common.Machines.Common.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 using System.Buffers.Binary;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
-using RetroMediaLab.Chips.Controllers.Sega.MCE;
+using RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 
 namespace RetroMediaLab.LocalEmulationTests.Emulation.SegaEmu;
 

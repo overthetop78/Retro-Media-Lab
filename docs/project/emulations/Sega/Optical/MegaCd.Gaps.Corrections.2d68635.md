@@ -8,7 +8,7 @@
   - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Media/Media.Engine.Disc.cs` : conserver seulement le raccordement Mega-CD et déléguer les traitements génériques au SDK.
   - [x] Modifier `src/RetroMediaLab.MediaEngine/Images/Reading/Optical/Optical.Disc.Session.cs` : libérer les références aux caches de lecture lors de Dispose.
 - [x] 2. Corriger Dot RAM MCE (point 3)
-  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/MCE/Services/Memory/Mce.Dot.Ram.Write.cs` : opérations partagées, masque de quartet, adresse calculée une fois, selon le code fourni.
+  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Fujitsu/MCE/Services/Memory/Mce.Dot.Ram.Write.cs` : opérations partagées, masque de quartet, adresse calculée une fois, selon le code fourni.
 - [x] 3. Corriger le reset GAPS (point 4)
   - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/GAPS/Services/Control/Gaps.Control.Reset.cs` : cohérence du décalage DMA et de la sortie IRQ ; conserver la RAM, documenter la réserve de la ligne PCI entrante.
 - [x] 4. Évaluer le calcul DMA CDC (point 5)
@@ -39,7 +39,7 @@ J'ai vérifié le commit [`2d68635`](https://github.com/overthetop78/Retro-Media
 | Composant     | Nouvel emplacement                    | Validation |
 | ------------- | ------------------------------------- | ---------- |
 | LC8951        | `Controllers/Sanyo/LC8951`            | Correct    |
-| MCE           | `Controllers/Sega/MCE`                | Correct    |
+| MCE           | `Controllers/Fujitsu/MCE`                | Correct    |
 | GAPS          | `Controllers/Sega/GAPS`               | Correct    |
 | CDD           | `SegaEmu/Machines/MegaCd/Hardware/CD` | Correct    |
 | CdTrack       | SegaEmu                               | Correct    |
@@ -74,7 +74,7 @@ Ils doivent être mutualisés dans MediaEngine, accessibles via les contrats d'E
 
 Fichier :
 
-`src/RetroMediaLab.Chips/Controllers/Sega/MCE/Services/Memory/Mce.Dot.Ram.Write.cs`
+`src/RetroMediaLab.Chips/Controllers/Fujitsu/MCE/Services/Memory/Mce.Dot.Ram.Write.cs`
 
 Dans les méthodes `dot_ram_0_write8()` et `dot_ram_1_write8()`, le quartet haut n'est pas masqué avant son décalage :
 
@@ -89,7 +89,7 @@ Il faut également mutualiser les opérations sur les deux banques et calculer l
 ### **Nouveau fichier complet**
 
 ```
-namespace RetroMediaLab.Chips.Controllers.Sega.MCE;
+namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 
 public sealed partial class MceGraphics
 {

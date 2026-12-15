@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 

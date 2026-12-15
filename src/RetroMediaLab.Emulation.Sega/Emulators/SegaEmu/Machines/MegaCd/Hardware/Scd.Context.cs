@@ -3,7 +3,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Buses;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
-using RetroMediaLab.Chips.Controllers.Sega.MCE;
+using RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Media;
 using Pcm = RetroMediaLab.Chips.Audio.Ricoh.RF5C164.Rf5c164;
 using System.Buffers.Binary;

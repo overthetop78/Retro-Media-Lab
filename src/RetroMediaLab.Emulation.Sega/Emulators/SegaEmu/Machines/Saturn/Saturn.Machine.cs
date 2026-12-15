@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
-using RetroMediaLab.Chips.Controllers.Sega.SCU;
-using RetroMediaLab.Chips.Controllers.Sega.SMPC;
-using RetroMediaLab.Chips.Controllers.Sega.YGR;
+using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
+using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;

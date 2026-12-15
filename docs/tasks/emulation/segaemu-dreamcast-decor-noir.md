@@ -193,7 +193,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Modifier `artifacts/.segaemu-dreamcast-smoke/Bench.csproj` pour exécuter la DLL via `dotnet` et comparer les deux versions sur des profils neufs. Les deux moteurs terminent 360 appels, publient une image de 640 × 480 et créent les deux VMU sur chaque version. L’arrêt est observé avec l’exécutable du banc. Le parcours RML reste à vérifier.
   - [x] Modifier `artifacts/.segaemu-dreamcast-smoke/Program.cs` pour valider le démarrage et l’arrêt via la fabrique SegaEmu utilisée par RML.
   - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleDevices.cs` pour rétablir la sélection des variantes Atomiswave avant les périphériques fournis par SegaEmu.
-  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Holly/Sh4AddressSpace.cs` pour effacer les références libérées et ignorer la déprotection avant le mappage de la VRAM.
+  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Sh4AddressSpace.cs` pour effacer les références libérées et ignorer la déprotection avant le mappage de la VRAM.
   - [x] Générer `build/Release/Retro Media Lab/retromedialab.exe` et son module `Modules/sega/retromedialab.emulation.sega.dll` avec les sources courantes.
 
 - [x] Raccorder la roue du lecteur GD-ROM.

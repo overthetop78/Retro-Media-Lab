@@ -1,5 +1,5 @@
-using HollyChip = RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi.Hardware.Serial;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Arcade;
 using System.Diagnostics;

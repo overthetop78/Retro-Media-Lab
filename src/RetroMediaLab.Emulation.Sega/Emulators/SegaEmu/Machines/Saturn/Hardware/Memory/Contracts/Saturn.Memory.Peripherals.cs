@@ -1,6 +1,6 @@
-using RetroMediaLab.Chips.Controllers.Sega.SCU;
-using RetroMediaLab.Chips.Controllers.Sega.SMPC;
-using RetroMediaLab.Chips.Controllers.Sega.YGR;
+using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
+using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2Bus.MemoryHandlers;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;

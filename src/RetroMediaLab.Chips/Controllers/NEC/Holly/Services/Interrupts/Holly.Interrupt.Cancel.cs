@@ -1,0 +1,26 @@
+using static RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
+
+namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
+
+public sealed unsafe partial class HollyInterruptController
+{
+    internal void CancelInterrupt(HollyInterruptId interrupt)
+    {
+        byte type = unchecked((byte)((uint)interrupt >> 8));
+        uint mask = ~(1u << unchecked((byte)interrupt));
+        switch (type)
+        {
+            case 0:
+                _holly.SB_ISTNRM &= mask;
+                break;
+            case 1:
+                _holly.SB_ISTEXT &= mask;
+                break;
+            case 2:
+                _holly.SB_ISTERR &= mask;
+                break;
+        }
+        UpdatePending();
+    }
+
+}

@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using GdRomDisc = RetroMediaLab.Emulation.Interfaces.IEmulationGdRomDisc;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Memory.Flash;

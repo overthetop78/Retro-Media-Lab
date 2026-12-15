@@ -62,7 +62,7 @@ Chemins à reprendre :
 - Dans ce même dossier : `Saturn.Cd.Block.Command.cs`, `Saturn.Cd.Block.Register.Read.cs`, `Saturn.Cd.Block.Register.Write.cs` et `Saturn.Cd.Block.Subchannel.cs`.
 - `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/Saturn.Machine.cs` : `ChangeTiming()` et `ExecuteFrame()`.
 
-Le détail du désassemblage, des budgets et des premiers relevés est conservé dans `docs/chips/Controllers/Sega/SMPC/Smpc.Organization.Validation.md`. Les DLL et traces de référence antérieures sont préservées pendant le diagnostic ouvert.
+Le détail du désassemblage, des budgets et des premiers relevés est conservé dans `docs/chips/Controllers/Hitachi/SMPC/Smpc.Organization.Validation.md`. Les DLL et traces de référence antérieures sont préservées pendant le diagnostic ouvert.
 
 ## Pistolet : validation restant à réaliser
 

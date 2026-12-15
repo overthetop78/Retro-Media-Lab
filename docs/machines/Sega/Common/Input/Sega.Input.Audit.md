@@ -3224,8 +3224,8 @@ Virtua Cop 2 : Start Application confirmé avec pad numérique (A), puis retour 
 - [ ] Créer Dreamcast/Results pour Debug/Release et SH-4 interpréteur/natif depuis les mêmes références, 50 images de chauffe et 200 mesurées ; consigner les moteurs réellement exécutés, images, PCM, cycles disponibles et restauration, puis supprimer les instruments temporaires à la clôture.
 
 ### Correction nécessaire au démarrage Dreamcast
-- [x] Modifier Chips/Controllers/Sega/Holly/Services/G2/Holly.G2.Dma.Suspend.cs pour canoniser les adresses des callbacks de suspension selon le masque du banc existant : l'accès miroir est déjà accepté par RegisterBank, mais le callback utilise son adresse non masquée comme indice.
-- [x] Compléter tests/RetroMediaLab.Chips.Tests/Controllers/Sega/Holly/Holly.G2.Dma.Tests.cs avec lecture/écriture des quatre canaux par les alias du bus, puis exécuter uniquement ces contrôles Debug/Release ; compiler le banc concerné et reprendre le jeu. Aucun changement de comportement DMA demandé.
+- [x] Modifier Chips/Controllers/NEC/Holly/Services/G2/Holly.G2.Dma.Suspend.cs pour canoniser les adresses des callbacks de suspension selon le masque du banc existant : l'accès miroir est déjà accepté par RegisterBank, mais le callback utilise son adresse non masquée comme indice.
+- [x] Compléter tests/RetroMediaLab.Chips.Tests/Controllers/NEC/Holly/Holly.G2.Dma.Tests.cs avec lecture/écriture des quatre canaux par les alias du bus, puis exécuter uniquement ces contrôles Debug/Release ; compiler le banc concerné et reprendre le jeu. Aucun changement de comportement DMA demandé.
 
 G2 : les huit alias des quatre registres SUSP reproduisent le débordement avant correction. Les callbacks canonisent maintenant l'adresse avec le masque déjà utilisé par RegisterBank avant de consulter les registres et de comparer les canaux. 19/19 contrôles G2 réussis en Debug et Release, dont ces huit alias. Le test distingue le bit de demande interne (0x01) du statut lisible (0x10), conformément au masque existant 0x30 ; aucun masque matériel modifié. Pas de gain de performances revendiqué. Banc Dreamcast compilé sans avertissement ni erreur.
 

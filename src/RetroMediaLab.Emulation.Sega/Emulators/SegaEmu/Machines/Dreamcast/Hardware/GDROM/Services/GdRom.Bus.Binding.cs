@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
 internal static unsafe partial class GdRom

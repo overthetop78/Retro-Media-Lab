@@ -5,7 +5,7 @@ using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi.Hardware.Serial;
-using HollyChip = RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 
 namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 

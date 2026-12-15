@@ -506,7 +506,7 @@ Aucune vérification préalable de `inputLength`. Aucune initialisation de limit
 
 ```
 using System.Runtime.CompilerServices;
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
@@ -650,7 +650,7 @@ public abstract unsafe partial class MapleBase
 
 **Chemin :**
 
-`src/RetroMediaLab.Chips/Controllers/Sega/Holly/Services/Maple/Holly.Maple.Dma.Transfer.cs`
+`src/RetroMediaLab.Chips/Controllers/NEC/Holly/Services/Maple/Holly.Maple.Dma.Transfer.cs`
 
 ### **Ancien bloc**
 
@@ -705,7 +705,7 @@ Une valeur négative retournée par le callback est convertie en entier non sign
 ### **Nouveau fichier complet**
 
 ```
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
@@ -1810,7 +1810,7 @@ Le périphérique ne dépend plus directement de `HollyMapleDma` pour connaître
 Supprimer son import s'il n'est plus utilisé :
 
 ```
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 ```
 
 ## **8. Maple.External.Peripheral.cs**

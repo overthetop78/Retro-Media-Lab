@@ -769,14 +769,14 @@ Les variantes `SB_ADTSEL = 1` et `SB_ADTSEL = 2` passent en Release. Avec la sé
     - [x] Modifier `docs/emulation/dreamcast-fps-apres-corrections-memoire.md` avec les résultats des tests de cycles et des mesures A/B en Debug.
     - [x] Retirer la table expérimentale de `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Cycles.cs` en l’absence de gain mesuré.
   - [x] Borner les copies DMA aux plages contiguës du bus.
-    - [x] Renommer le calcul de plage dans `src/RetroMediaLab.Chips/Controllers/Sega/Holly/Sh4AddressSpace.cs` pour le partager entre les deux extrémités d’une copie DMA.
+    - [x] Renommer le calcul de plage dans `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Sh4AddressSpace.cs` pour le partager entre les deux extrémités d’une copie DMA.
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Memory.cs` pour borner les copies à la plage source et à la plage destination et conserver les écritures MMIO.
     - [x] Modifier `tests/RetroMediaLab.Chips.Tests/SegaEmu/Dreamcast.Memory.Tests.cs` pour vérifier la source et la destination à la limite du miroir RAM.
     - [x] Créer `artifacts/dreamcast-dma-tests/DmaTests.csproj` pour exécuter les tests mémoire Dreamcast en Debug, puis supprimer ce projet temporaire et ses sorties.
-  - [x] Évaluer la spécialisation de la lecture 16 bits dans `src/RetroMediaLab.Chips/Controllers/Sega/Holly/Sh4AddressSpace.cs`.
-    - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Holly/Sh4AddressSpace.cs` pour spécialiser la lecture 16 bits en réutilisant le mapping, le masque et les gestionnaires existants.
+  - [x] Évaluer la spécialisation de la lecture 16 bits dans `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Sh4AddressSpace.cs`.
+    - [x] Modifier `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Sh4AddressSpace.cs` pour spécialiser la lecture 16 bits en réutilisant le mapping, le masque et les gestionnaires existants.
     - [x] Modifier `docs/emulation/dreamcast-fps-apres-corrections-memoire.md` avec le contrôle fonctionnel et la comparaison en interpréteur Debug.
-    - [x] Retirer la spécialisation de `src/RetroMediaLab.Chips/Controllers/Sega/Holly/Sh4AddressSpace.cs` après la comparaison sans gain.
+    - [x] Retirer la spécialisation de `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Sh4AddressSpace.cs` après la comparaison sans gain.
   - [x] Isoler le cache FPU par thread dans `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.CoreRegisters.cs`.
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.CoreRegisters.cs` pour initialiser et invalider le cache FPU sur le thread courant.
     - [x] Modifier `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/PvrRenderer.cs` pour rétablir le mode SH-4 après un rendu synchrone même si le rendu lève une exception.
@@ -859,7 +859,7 @@ Les variantes `SB_ADTSEL = 1` et `SB_ADTSEL = 2` passent en Release. Avec la sé
       - [x] Modifier `artifacts/dreamcast-video-paths/Measure-Ta.ps1` pour comparer la variante flottante avec le binaire du décodage.
       - [x] Modifier `docs/emulation/dreamcast-fps-apres-corrections-memoire.md` avec les résultats alternés et les contrôles du PCM et de l’image.
     - [x] Optimiser la lecture mémoire des opcodes.
-      - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Holly/Sh4AddressSpace.cs` pour spécialiser la lecture de 16 bits sur le chemin mesuré de lecture des opcodes, avec le même mapping et le même gestionnaire de secours.
+      - [x] Modifier `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Sh4AddressSpace.cs` pour spécialiser la lecture de 16 bits sur le chemin mesuré de lecture des opcodes, avec le même mapping et le même gestionnaire de secours.
       - [x] Modifier `artifacts/dreamcast-video-paths/Measure-Ta.ps1` pour comparer les binaires avant et après spécialisation sur les mêmes scènes.
       - [x] Modifier `docs/emulation/dreamcast-fps-apres-corrections-memoire.md` avec les résultats alternés et les contrôles du PCM et de l’image.
     - [x] Analyser la baisse DebugOptimized du décodage SH-4.
@@ -888,7 +888,7 @@ Les variantes `SB_ADTSEL = 1` et `SB_ADTSEL = 2` passent en Release. Avec la sé
     - [ ] Optimiser les traductions MMU sur une scène qui active la MMU.
       - [ ] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.MmuCore.cs` selon les indirections mesurées, en conservant permissions et remappages.
     - [ ] Optimiser les composants communs.
-      - [ ] Modifier les chemins mesurés dans `src/RetroMediaLab.Chips/Controllers/Sega/Holly/Holly.System.Bus.cs`, `Sh4.Scheduler.cs` ou `Sh4.DmaRegisters.cs` en préservant les interruptions et échéances.
+      - [ ] Modifier les chemins mesurés dans `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Holly.System.Bus.cs`, `Sh4.Scheduler.cs` ou `Sh4.DmaRegisters.cs` en préservant les interruptions et échéances.
     - [ ] Optimiser l’interpréteur ARM7.
       - [ ] Modifier `src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs` ou son fichier d’interprétation correspondant selon les coûts de dispatch, de registres et de mémoire mesurés.
     - [ ] Optimiser les dynarecs SH-4 et ARM7.

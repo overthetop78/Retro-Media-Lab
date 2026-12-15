@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.MCE;
+using RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 using RetroMediaLab.Chips.Common.Memory;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.MegaCd.Hardware;

@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
-using RetroMediaLab.Chips.Controllers.Sega.YGR;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Drive;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;

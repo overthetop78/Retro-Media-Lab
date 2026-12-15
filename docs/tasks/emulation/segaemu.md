@@ -1002,7 +1002,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 
 - [x] Retirer la journalisation Holly du chemin Debug courant.
   - [x] Modifier docs/emulation/dreamcast-fps.md avec le profil Debug et Release de Taxi 2.
-  - [x] Modifier src/RetroMediaLab.Chips/Controllers/Sega/Holly/Holly.System.Bus.cs pour réserver les traces des lectures et écritures au symbole HOLLY_REGISTER_TRACE. Les accès à Registers restent exécutés dans tous les builds.
+  - [x] Modifier src/RetroMediaLab.Chips/Controllers/NEC/Holly/Holly.System.Bus.cs pour réserver les traces des lectures et écritures au symbole HOLLY_REGISTER_TRACE. Les accès à Registers restent exécutés dans tous les builds.
   - [x] Créer les DLL et relevés Debug de comparaison sous artifacts/dreamcast-arm7-ab puis vérifier les images et le PCM. Supprimer les sorties de profilage après exploitation.
 
 - [x] Nettoyer les sorties des essais Holly.
@@ -1259,8 +1259,8 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 - [ ] Localiser le premier écart PCM entre moteurs SH-4 dans Space Channel 5.
   - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMemory.cs et Aica.cs pour comparer les écritures AICA et les échéances d’échantillonnage autour de l’appel 12 866. Reporter les résultats et retirer les sondes.
   - [x] Modifier temporairement src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaSoundGenerator.Channel.cs, AicaArmMemory.cs et AicaInterface.cs pour relever les transitions KeyOn/KeyOff, leur source et leur cycle autour de l’appel 12 866. Consigner le premier changement d’état et retirer les sondes.
-  - [x] Modifier temporairement src/RetroMediaLab.Chips/Controllers/Sega/Holly/Holly.Area0.cs et src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaArmMemory.Contracts.cs pour identifier la commande qui précède les KeyOn des canaux 50 et 51. Reporter son adresse, son contenu et son cycle dans docs/emulation/dreamcast-fps.md, puis retirer les sondes.
-  - [x] Modifier temporairement src/RetroMediaLab.Chips/Controllers/Sega/Holly/Holly.Area0.cs pour comparer le contenu actif de la file 0x012200 au signal 0x012400, puis retirer la sonde.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Controllers/NEC/Holly/Holly.Area0.cs et src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaArmMemory.Contracts.cs pour identifier la commande qui précède les KeyOn des canaux 50 et 51. Reporter son adresse, son contenu et son cycle dans docs/emulation/dreamcast-fps.md, puis retirer les sondes.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/Controllers/NEC/Holly/Holly.Area0.cs pour comparer le contenu actif de la file 0x012200 au signal 0x012400, puis retirer la sonde.
   - [x] Modifier temporairement artifacts/dreamcast-arm7-ab/SpaceChannelBench.cs pour comparer le PC et les cycles au chargement de l’état et à chaque appel précédant le premier paquet, puis restaurer le banc.
   - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interrupts.cs pour relever le vecteur et SPC au premier VBlank après reprise, comparer les chemins SH-4 à Flycast et reporter les écarts avant de retirer les sondes.
   - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.Interpreter.Execution.cs et Sh4.X64Recompiler.cs pour comparer les PC, coûts et changements du masque d’interruption jusqu’à 9 856 cycles après le chargement. Reporter la première divergence et retirer les sondes.

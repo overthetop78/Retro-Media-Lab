@@ -1,10 +1,10 @@
 using System.IO;
 using System.Reflection;
-using RetroMediaLab.Chips.Tests.Controllers.Sega.Holly;
-using HollyChip = RetroMediaLab.Chips.Controllers.Sega.Holly.Holly;
+using RetroMediaLab.Chips.Tests.Controllers.NEC.Holly;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Chips.Tests.SegaEmu;
 

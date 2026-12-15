@@ -47,10 +47,10 @@ Il lui faut uniquement un contrat de communication avec le périphérique.
 
 ### **Nouveau fichier**
 
-`Chips/Controllers/Sega/Holly/Interfaces/IHolly.Maple.Device.cs`
+`Chips/Controllers/NEC/Holly/Interfaces/IHolly.Maple.Device.cs`
 
 ```
-namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
+namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 public unsafe interface IHollyMapleDevice
 {
@@ -67,10 +67,10 @@ public unsafe interface IHollyMapleDevice
 
 Déplacer et renommer vers :
 
-`Chips/Controllers/Sega/Holly/Interfaces/IHolly.Maple.Bus.cs`
+`Chips/Controllers/NEC/Holly/Interfaces/IHolly.Maple.Bus.cs`
 
 ```
-namespace RetroMediaLab.Chips.Controllers.Sega.Holly;
+namespace RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 public interface IHollyMapleBus
 {
@@ -133,7 +133,7 @@ Le fonctionnement du DMA reste strictement identique.
 
 Pour simplifier les chemins :
 
-- **Holly** = `src/RetroMediaLab.Chips/Controllers/Sega/Holly/`
+- **Holly** = `src/RetroMediaLab.Chips/Controllers/NEC/Holly/`
 - **Maple** = `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Hardware/Maple/`
 
 | Fichier actuel dans Chips/Maple                  | Destination                              |
@@ -182,7 +182,7 @@ Dans Maple, créer :
 `Interfaces/IMaple.Bus.cs`
 
 ```
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
 
@@ -272,7 +272,7 @@ Ne pas les corriger dans ce lot. Ils feront partie de l'audit fonctionnel suivan
 
 ```
 RetroMediaLab.Chips/
-└── Controllers/Sega/Holly/
+└── Controllers/NEC/Holly/
     ├── Constants/
     ├── Enums/
     ├── Interfaces/

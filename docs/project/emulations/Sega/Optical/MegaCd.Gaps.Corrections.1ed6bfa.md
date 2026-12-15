@@ -5,7 +5,7 @@
 - [x] 1. LC8951
   - [x] Créer `src/RetroMediaLab.Chips/Controllers/Sanyo/LC8951/{Constants,Contracts,Interfaces,Services}` avec les fichiers Lc8951 par fonction de la revue ; répartir Cdc.cs/Operations/State/Clear et renommer Cdc, cdc_t, ICdcBus sans changer les algorithmes.
 - [x] 2. MCE
-  - [x] Créer `src/RetroMediaLab.Chips/Controllers/Sega/MCE/{Constants,Contracts,Interfaces,Services}` avec les fichiers Mce.Graphics et Mce.Word.Ram.Dma de la revue ; répartir Gfx.cs/Operations/State/Clear et renommer Gfx, gfx_t, IGfxBus sans changer les algorithmes.
+  - [x] Créer `src/RetroMediaLab.Chips/Controllers/Fujitsu/MCE/{Constants,Contracts,Interfaces,Services}` avec les fichiers Mce.Graphics et Mce.Word.Ram.Dma de la revue ; répartir Gfx.cs/Operations/State/Clear et renommer Gfx, gfx_t, IGfxBus sans changer les algorithmes.
 - [x] 3. CDD
   - [x] Déplacer et découper tous les fichiers CDD, CdTrack et ICdDriveMedia dans `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/CD/{Contracts,Interfaces,Services}` selon la revue, sans nouveau lecteur de conteneur.
 - [x] 4. Consommateurs et tests
@@ -22,7 +22,7 @@
   - [x] Modifier `GAPS/Services/State/Gaps.Context.Restore.cs` pour rétablir la ligne d'IRQ après restauration, sans changer le format ; vérifier son raccordement à RTL8139/Holly.
 - [x] 10. Vérifications finales ciblées
   - [x] Modifier `MCE/Services/Mce.Graphics.cs` pour conserver le champ Word RAM 2M dont la déclaration était dans le fichier DMA remplacé.
-  - [x] Créer `tests/RetroMediaLab.Chips.Tests/Shared/Controllers/MegaCd.Chip.Bus.cs`, `Controllers/Sanyo/LC8951/Lc8951.Dma.Tests.cs` et `Controllers/Sega/MCE/Mce.Word.Ram.Dma.Tests.cs` : fixture autonome, échéances DMA et oracle indépendant des transferts/bouclages.
+  - [x] Créer `tests/RetroMediaLab.Chips.Tests/Shared/Controllers/MegaCd.Chip.Bus.cs`, `Controllers/Sanyo/LC8951/Lc8951.Dma.Tests.cs` et `Controllers/Fujitsu/MCE/Mce.Word.Ram.Dma.Tests.cs` : fixture autonome, échéances DMA et oracle indépendant des transferts/bouclages.
   - [x] Modifier `tests/RetroMediaLab.Chips.Tests/Controllers/Sega/GAPS/Gaps.Dma.Tests.cs` et `tests/RetroMediaLab.LocalEmulationTests/Emulation/SegaEmu/Cdd.Media.Tests.cs` : tailles, registres, IRQ restaurée et refus de montage sans perte du média courant.
   - [x] Créer le banc temporaire `artifacts/megacd-gaps-1ed6bfa-check/Bench/` utilisant les sources de référence ; écrire les résultats fonctionnels, temps et allocations Debug/Release dans `artifacts/megacd-gaps-1ed6bfa-results/`, puis compléter ce document.
 
@@ -226,7 +226,7 @@ Il doit donc rester dans Chips, mais sous le nom du véritable circuit.
 
 Destination :
 
-`src/RetroMediaLab.Chips/Controllers/Sega/MCE/`
+`src/RetroMediaLab.Chips/Controllers/Fujitsu/MCE/`
 
 ```
 MCE/
@@ -293,7 +293,7 @@ Après renommage de `Gfx` en `MceGraphics` :
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.MCE;
+namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 
 public sealed partial class MceGraphics
 {

@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.SCU;
+using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 public sealed partial class SaturnMemory
 {

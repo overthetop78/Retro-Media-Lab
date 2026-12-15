@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.SMPC;
+using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;

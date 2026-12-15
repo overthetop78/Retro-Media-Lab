@@ -31,7 +31,7 @@ J'ai retrouvé le dépôt et la bonne branche :
 Et il y a une particularité importante : **le véritable contrôleur DMA Maple est déjà correctement placé dans Holly !**
 
 ```
-Controllers/Sega/Holly/
+Controllers/NEC/Holly/
 ├── Constants/
 │   └── Holly.Maple.Constants.cs
 ├── Enums/

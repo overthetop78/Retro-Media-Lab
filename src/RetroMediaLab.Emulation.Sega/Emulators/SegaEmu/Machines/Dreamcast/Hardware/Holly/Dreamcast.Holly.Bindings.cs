@@ -6,7 +6,7 @@ using RetroMediaLab.Chips.Common.Timing;
 using RetroMediaLab.Network.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Bba;
-using RetroMediaLab.Chips.Controllers.Sega.Holly;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;

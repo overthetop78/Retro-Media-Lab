@@ -36,10 +36,10 @@
 - [x] 7. Déplacer le contrat A-Bus
   - [x] Déplacer `Chips/Controllers/Sega/Interfaces/ISaturn.ABus.Device.cs` vers la mémoire Saturn dans SegaEmu après découplage ; modifier ses consommateurs.
 - [x] 8. Restructurer YGR
-  - [x] Créer `Chips/Controllers/Sega/YGR/Constants/Ygr.Constants.cs` et `Services/Ygr.*.cs` selon la référence ; supprimer `SaturnYgr.cs` et modifier les références au type `Ygr`.
+  - [x] Créer `Chips/Controllers/Hitachi/YGR/Constants/Ygr.Constants.cs` et `Services/Ygr.*.cs` selon la référence ; supprimer `SaturnYgr.cs` et modifier les références au type `Ygr`.
   - [x] Créer artifacts/saturn-chip-layout/Chip.Split.csproj et Chip.Split.cs : découpage Roslyn YGR/SMPC/SCU conservant les membres, résultats d’équivalence dans artifacts/saturn-chip-results ; supprimer l’outil après validation des trois composants.
 - [x] 9. Restructurer SMPC
-  - [x] Créer `Chips/Controllers/Sega/SMPC/Contracts/Smpc.*.cs` et `Services/Smpc.*.cs` selon la référence ; supprimer les fichiers remplacés et modifier les références à `Smpc` et `SmpcState`.
+  - [x] Créer `Chips/Controllers/Hitachi/SMPC/Contracts/Smpc.*.cs` et `Services/Smpc.*.cs` selon la référence ; supprimer les fichiers remplacés et modifier les références à `Smpc` et `SmpcState`.
 - [x] 10. Examiner puis restructurer SCU
   - [x] Modifier ce document avec les usages des deux moteurs, puis créer les fichiers SCU par responsabilité selon la référence, sans fusion ni suppression arbitraire.
 - [ ] 11. Valider HLE/LLE et CDDA
@@ -388,7 +388,7 @@ La classe imbriquée `Sh2MemoryMap` doit être dissociée de `SaturnMemory` : se
 
 Emplacement actuel correct :
 
-`Controllers/Sega/YGR/`
+`Controllers/Hitachi/YGR/`
 
 Nouveau découpage :
 
@@ -408,7 +408,7 @@ YGR/
 ```
 
 ```
-namespace RetroMediaLab.Chips.Controllers.Sega.YGR;
+namespace RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 
 public sealed partial class Ygr
 ```
@@ -419,7 +419,7 @@ Les références SH-1 et A-Bus sont légitimes : elles correspondent aux connexi
 
 Emplacement actuel correct :
 
-`Controllers/Sega/SMPC/`
+`Controllers/Hitachi/SMPC/`
 
 ```
 SMPC/
@@ -600,11 +600,11 @@ Le formateur Backup RAM existant est transmis au constructeur ; ses écritures r
   - [x] Modifier `src\RetroMediaLab.Chips\CPU\Motorola\M68000\SaturnC68kExecution.cs` si son en-tête contient cette référence.
   - [x] Modifier `src\RetroMediaLab.Chips\CPU\Motorola\M68000\SaturnC68k.cs` si son en-tête contient cette référence.
   - [x] Modifier `src\RetroMediaLab.Emulation.Sega\Emulators\Common\Interop\Dictionaries\CoreCatalog.cs` si son en-tête contient cette référence.
-  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Sega\YGR\SaturnYgr.cs` si son en-tête contient cette référence.
-  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Sega\SMPC\SaturnSmpcState.cs` si son en-tête contient cette référence.
-  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Sega\SMPC\SaturnSmpc.cs` si son en-tête contient cette référence.
-  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Sega\SCU\SaturnScuInterpreterState.cs` si son en-tête contient cette référence.
-  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Sega\SCU\SaturnScuInterpreter.cs` si son en-tête contient cette référence.
+  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Hitachi\YGR\SaturnYgr.cs` si son en-tête contient cette référence.
+  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Hitachi\SMPC\SaturnSmpcState.cs` si son en-tête contient cette référence.
+  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Hitachi\SMPC\SaturnSmpc.cs` si son en-tête contient cette référence.
+  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Yamaha\SCU\SaturnScuInterpreterState.cs` si son en-tête contient cette référence.
+  - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Yamaha\SCU\SaturnScuInterpreter.cs` si son en-tête contient cette référence.
   - [x] Modifier `src\RetroMediaLab.Chips\Controllers\Sega\Saturn.Memory.cs` si son en-tête contient cette référence.
   - [x] Modifier `src\RetroMediaLab.Chips\CPU\Hitachi\SH2\SaturnSh2State.cs` si son en-tête contient cette référence.
   - [x] Modifier `src\RetroMediaLab.Chips\CPU\Hitachi\SH2\SaturnSh2Idle.cs` si son en-tête contient cette référence.
@@ -651,16 +651,16 @@ Sh2Bus extrait et compilé. Les propriétés InstructionMemory, InstructionVdp1,
 - [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/Saturn.Memory.Mapping.Dma.cs` en `Memory.Mapping.Dma.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
 - [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/Saturn.Memory.Mapping.Instruction.cs` en `Memory.Mapping.Instruction.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
 - [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/Saturn.Memory.Mapping.SH1.cs` en `Memory.Mapping.SH1.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SCU/SaturnInterrupt.cs` en `Scu.Interrupt.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SCU/SaturnInterruptSources.cs` en `Scu.Interrupt.Sources.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SCU/SaturnScu.cs` en `Scu.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SCU/SaturnScuInterpreter.cs` en `Scu.Interpreter.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SCU/SaturnScuInterpreterState.cs` en `Scu.Interpreter.State.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SCU/SaturnScuRegisters.cs` en `Scu.Registers.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SCU/SaturnScuState.cs` en `Scu.State.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SMPC/SaturnSmpc.cs` en `Smpc.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/SMPC/SaturnSmpcState.cs` en `Smpc.State.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
-- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Sega/YGR/SaturnYgr.cs` en `Ygr.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/SaturnInterrupt.cs` en `Scu.Interrupt.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/SaturnInterruptSources.cs` en `Scu.Interrupt.Sources.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/SaturnScu.cs` en `Scu.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/SaturnScuInterpreter.cs` en `Scu.Interpreter.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/SaturnScuInterpreterState.cs` en `Scu.Interpreter.State.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/SaturnScuRegisters.cs` en `Scu.Registers.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Yamaha/SCU/SaturnScuState.cs` en `Scu.State.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Hitachi/SMPC/SaturnSmpc.cs` en `Smpc.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Hitachi/SMPC/SaturnSmpcState.cs` en `Smpc.State.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
+- [x] Renommer `src/RetroMediaLab.Chips/Controllers/Hitachi/YGR/SaturnYgr.cs` en `Ygr.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
 - [x] Renommer `src/RetroMediaLab.Chips/CPU/Hitachi/SH1/Saturn.Sh7034.cs` en `Sh7034.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
 - [x] Renommer `src/RetroMediaLab.Chips/CPU/Hitachi/SH1/SaturnSh7034State.cs` en `Sh7034.State.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
 - [x] Renommer `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Contracts/ISh2NativeMappedBus.cs` en `ISh2.Native.Mapped.Bus.cs`, corriger les références explicites et les types Chips préfixés Saturn correspondants.
@@ -750,7 +750,7 @@ SCU actif : 101/101 corps de méthodes identiques aux sources de c4bf12c9, aprè
 
 ### Validation du chemin conditionnel SCU
 
-- [x] Créer Chips/Controllers/Sega/SCU/Contracts/Scu.Dma.Memory.cs avec les délégués de buffer, copie CD et notification RAM sonore nécessaires au chemin OPTIMIZED_DMA. Modifier Scu.Interpreter.Dma.cs pour utiliser ces raccordements au lieu des anciens champs console supprimés du bus ; conserver les transferts existants.
+- [x] Créer Chips/Controllers/Yamaha/SCU/Contracts/Scu.Dma.Memory.cs avec les délégués de buffer, copie CD et notification RAM sonore nécessaires au chemin OPTIMIZED_DMA. Modifier Scu.Interpreter.Dma.cs pour utiliser ces raccordements au lieu des anciens champs console supprimés du bus ; conserver les transferts existants.
 - [x] Créer SegaEmu/Machines/Saturn/Hardware/Memory/Services/Saturn.Memory.Mapping.Scu.cs : fournir ces raccordements depuis les mémoires et périphériques de la machine ; modifier MappedMemoryInit pour les affecter. Compiler le symbole YAB_OPTIMIZED_DMA=true et consigner le résultat sans activer ce mode par défaut.
 
 

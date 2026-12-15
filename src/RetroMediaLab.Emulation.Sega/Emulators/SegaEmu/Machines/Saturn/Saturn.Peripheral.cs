@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.Sega.SMPC;
+using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 

@@ -10,7 +10,7 @@
 - [x] 3. TOC
   - [x] Modifier `Hardware/CD/Drive/Services/Saturn.Cd.Drive.Toc.cs` : parcourir les pistes réelles et utiliser le lead-out pour la dernière.
 - [x] 4. FIFO YGR
-  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/YGR/Services/Ygr.Fifo.cs` : protéger la capacité et préserver les lectures vides ; modifier `Ygr.Dma.cs` avec les conditions équivalentes proposées.
+  - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Hitachi/YGR/Services/Ygr.Fifo.cs` : protéger la capacité et préserver les lectures vides ; modifier `Ygr.Dma.cs` avec les conditions équivalentes proposées.
 - [x] 5. SCI SH7034
   - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH1/Sh7034.cs` : avancer le SCI par échéance avec la période actuelle, préserver les callbacks et comparer états et flux série à l'ancienne boucle ; retirer TickSerial si inutilisé.
 - [x] 6. DMA SH7034
@@ -230,7 +230,7 @@ Le chemin actif contient encore des contrôles redondants : leur suppression pou
 
 Fichier :
 
-`src/RetroMediaLab.Chips/Controllers/Sega/YGR/Services/Ygr.Fifo.cs`
+`src/RetroMediaLab.Chips/Controllers/Hitachi/YGR/Services/Ygr.Fifo.cs`
 
 Il existe un véritable problème ici.
 
@@ -258,7 +258,7 @@ Le circuit peut alors continuer à accepter des données alors que son tampon es
 ```
 using System.Diagnostics;
 
-namespace RetroMediaLab.Chips.Controllers.Sega.YGR;
+namespace RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 
 public sealed partial class Ygr
 {
@@ -306,12 +306,12 @@ Le rejet lorsque le FIFO est plein constitue ici une protection de cohérence de
 
 Fichier :
 
-`Controllers/Sega/YGR/Services/Ygr.Dma.cs`
+`Controllers/Hitachi/YGR/Services/Ygr.Dma.cs`
 
 ## **Code complet de remplacement**
 
 ```
-namespace RetroMediaLab.Chips.Controllers.Sega.YGR;
+namespace RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 
 public sealed partial class Ygr
 {

@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Sanyo.LC8951;
-using RetroMediaLab.Chips.Controllers.Sega.MCE;
+using RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
 
 namespace RetroMediaLab.Emulation.Sega.Common.Machines.Common.Constants;
 
