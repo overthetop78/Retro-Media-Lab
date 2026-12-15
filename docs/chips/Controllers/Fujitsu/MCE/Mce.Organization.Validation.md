@@ -213,3 +213,57 @@ Le document brut `Mce.Organization.Audit.md` est supprimé. Ses informations uti
 | Allocation pendant les changements de cartographie | 0 octet | 0 octet |
 
 Les commandes ciblées sont celles consignées précédemment, avec les filtres MCE et ScdCdcBindingTests. Les tests d'interface, le SDK et l'application ne sont pas relancés : leurs fichiers ne changent pas dans ce dernier correctif. Les avertissements préexistants du projet général LocalEmulationTests sont inchangés. Aucun benchmark ni campagne FPS n'est relancé.
+## Contrôle après nettoyage des constantes de registres — 15 décembre 2026
+
+Référence source : `bab653fee` ; courant : worktree, remplacement de `Mce.Register.Constants.cs` et `Mce.Control.Registers.cs`. Aucun algorithme supplémentaire modifié. Les valeurs historiques ci-dessous sont celles déjà consignées dans ce document ; aucun ancien module ni nouvelle référence avant modification n’est reconstruit.
+
+### Mesures MCE
+
+Windows x64, .NET 10.0.16, tiering désactivé. Bus `MegaCdChipBus` existant, MCE2, tableaux partagés initialisés avant chronométrage. Sept échantillons de 100 000 appels après 20 000 appels de chauffe ; `InitializeMemory` : 100 appels et 100 appels de chauffe. Délégué créé hors mesure ; durée de boucle et appel inclus, aucun retrait artificiel de leur coût. Lecture Cell/Dot : mot à adresse zéro ; lecture registre : `ReadSubWord(0xff8010)`. DMA : source et destination remises à zéro à chaque transfert complet de 2 048 octets, puis vérification des 2 048 octets inversés par mot hors mesure. Construction et allocations du bus hors mesure.
+
+| Opération | Debug min / moyenne / médiane / max, ns | Release min / moyenne / médiane / max, ns | Allocation/appel |
+| --- | ---: | ---: | ---: |
+| Initialize | 6.035 / 6.325 / 6.082 / 7.726 | 1.939 / 2.004 / 1.940 / 2.136 | 0 octet |
+| Reset | 3.488 / 3.822 / 3.498 / 4.838 | 1.724 / 1.733 / 1.724 / 1.786 | 0 octet |
+| ResetPeripheralRegisters | 17.975 / 19.299 / 18.776 / 23.586 | 3.199 / 3.531 / 3.335 / 4.268 | 0 octet |
+| ClearHardwareRegisters | 11.217 / 11.291 / 11.283 / 11.340 | 7.658 / 7.904 / 7.925 / 8.113 | 0 octet |
+| ResetMemoryControl | 3.180 / 3.369 / 3.183 / 4.309 | 1.935 / 2.399 / 2.258 / 2.955 | 0 octet |
+| ResetSubRegisters | 15.111 / 15.441 / 15.485 / 15.549 | 6.465 / 7.073 / 6.532 / 8.077 | 0 octet |
+| InitializeMemory | 9605.000 / 9888.429 / 9804.000 / 10251.000 | 9706.000 / 10251.429 / 9847.000 / 11625.000 | 0 octet |
+| CellRead | 128.268 / 129.841 / 129.242 / 134.060 | 4.365 / 4.641 / 4.447 / 5.643 | 0 octet |
+| DotRead | 66.472 / 66.812 / 66.653 / 67.166 | 3.017 / 3.080 / 3.045 / 3.269 | 0 octet |
+| RegisterRead | 13.747 / 13.968 / 13.764 / 15.034 | 5.621 / 5.653 / 5.641 / 5.716 | 0 octet |
+| Dma2048 | 152.380 / 153.499 / 152.936 / 157.573 | 70.949 / 72.584 / 71.393 / 75.175 | 0 octet |
+
+Comparaison descriptive aux médianes historiques (écart de durée = `(courant / historique − 1) × 100`) :
+
+| Opération | Debug historique → courant, ns | Écart | Release historique → courant, ns | Écart |
+| --- | ---: | ---: | ---: | ---: |
+| Reset | 7.305 → 3.498 | -52.11 % | 1.509 → 1.724 | +14.25 % |
+| CellRead | 103.314 → 129.242 | +25.10 % | 3.233 → 4.447 | +37.55 % |
+| DotRead | 68.329 → 66.653 | -2.45 % | 3.564 → 3.045 | -14.56 % |
+| RegisterRead | 12.434 → 13.764 | +10.70 % | 3.075 → 5.641 | +83.45 % |
+| Dma2048 | 167.563 → 152.936 | -8.73 % | 74.314 → 71.393 | -3.93 % |
+
+Les autres opérations n’ont pas de référence directement comparable. Les noms `Initialize` et `InitializeMemory` désignent deux méthodes distinctes. Les enveloppes sources historiques ont été supprimées : l’adresse exacte, les délégués et la disposition du code de l’ancien microbanc ne sont plus vérifiables. Les écarts Cell et registre (y compris les hausses) ne sont donc pas une mesure isolée du changement des constantes. Aucun gain ni régression intrinsèque attribuable au nettoyage n’est démontré. Les resets des registres, effectivement concernés, mesurent désormais directement leur coût sans allocation.
+
+### Mega-CD II — Final Fight CD PAL
+
+Même sauvegarde permanente `Input.McdII.FinalFight.Reference.state`, SHA-256 `68DA44A386C22AF2EDE7D35B5B3CF2041C9EB32D3A54D985D64E83FD40434826`. Même image CUE originale présente au chemin conservé par la référence. BIOS original lu directement dans `C:\Users\overt\AppData\Roaming\Retro Media Lab\Emulation\Machines\sega\Firmware\Mega CD - M2 V2.00.bin`, SHA-256 `FE608A2A07676A23AB5FD5EEE2F53C9E2526D69A28AA16CCD85C0EC42E6933CB`, vérifié avant chargement ; aucune copie. Configuration enregistrée réutilisée ; sélection matérielle explicite actuelle `mega-cd-be2200g02a02-mce3` (MCE3/LC89515), la référence ancienne ne conservant pas encore cette sélection.
+
+Assemblage réel `BoardFactory.Create`/`SegaBoard`, même framebuffer 1024 × 626, pitch 4096, audio 44 100 Hz, tiering désactivé. CPU 68000 interprétés ou natifs selon le mode demandé ; aucune compilation dynamique propre au MCE. À chaque passage : restauration de la sauvegarde, entrées neutres, 50 images de chauffe et 200 mesurées. Un passage préalable écarté puis cinq reprises. Chronométrage limité à `RunFrame`, empreintes hors intervalle, aucun build ni autre benchmark simultané. Les deux cœurs et cartes sont libérés dans `finally`.
+
+| Configuration | Historique → courant médian, FPS | Écart | Courant min / moyenne / max | Allocation par image |
+| --- | ---: | ---: | ---: | ---: |
+| Debug Interpreter | 39.43 → 39.08 | -0.88 % | 37.42 / 38.81 / 39.37 | 12627.88 octets |
+| Debug Dynarec | 50.85 → 49.75 | -2.16 % | 48.26 / 49.48 / 50.47 | 73614.24 octets |
+| Release Interpreter | 678.11 → 655.68 | -3.31 % | 578.00 / 637.33 / 662.32 | 1669.12 octets |
+| Release Dynarec | 515.09 → 496.94 | -3.52 % | 452.89 / 488.72 / 501.40 | 62699.80 octets |
+
+Les vingt reprises retrouvent les 214 092 000 cycles, l’état `F5D045EEA8CD9BF3C5CD4F6CDDFE7B0EE8B400F6F53D265A4B9191D6D565CAC3` et le framebuffer `C70255D0E7C9555D126A26E99627CE14AFAE1741E49A10C5C7F99CE549A6C9EC` historiques. Le PCM du dernier tampon complet de 9 600 échantillons, padding compris, vaut `5A2059194DA0B586B5597D9954FB30B990C60B84C99849C4886FA7D2C56C1716` dans les quatre modes et toutes les reprises ; cette convention ne reconstitue pas la collecte PCM de l’ancien lanceur et ne certifie pas son empreinte historique.
+
+Les médianes FPS sont légèrement inférieures aux anciennes, mais les plages se recouvrent dans les quatre configurations. Les sources du banc historique, sa sélection exacte de carte et son environnement de mesure ne sont plus entièrement reproductibles : cette comparaison ne démontre ni régression ni neutralité stricte du seul nettoyage. Aucun changement de production ni optimisation compensatoire n’est entrepris à partir de ces écarts. Aucun profileur lancé.
+
+Résultats JSON conservés dans `artifacts/Tests_Chips/Controllers/Fujitsu/MCE/Results/Mce.Current.{Debug,Release}.json` et `artifacts/Tests_Machines/Sega/MegaCd/Results/MegaCd.FinalFight.Mce.Current.{Debug,Release}.{Interpreter,Dynarec}.json`. Les sources, projets, binaires et objets temporaires créés pour ces contrôles sont retirés après consolidation ; les références préexistantes, BIOS, jeux et sauvegardes sont conservés.
+
+Compilation des lanceurs Debug/Release réussie. La restauration NuGet a signalé NU1900 (source de données de vulnérabilités inaccessible dans cet environnement) ; aucun diagnostic désactivé. Les DLL Chips utilisées par le lanceur machine et celles de la compilation ciblée courante ont des empreintes identiques. Aucun nouveau test permanent ni campagne d’autres jeux.

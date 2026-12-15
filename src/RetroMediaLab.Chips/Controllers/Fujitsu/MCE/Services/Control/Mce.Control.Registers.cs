@@ -1,4 +1,5 @@
 namespace RetroMediaLab.Chips.Controllers.Fujitsu.MCE;
+
 public sealed partial class Mce
 {
     public void InitializeMemory()
@@ -29,21 +30,22 @@ public sealed partial class Mce
 
     public void ResetPeripheralRegisters(int currentCycle)
     {
-        unchecked
-        {
-            _registers[((8 >> 1))].Word = unchecked((ushort)(65535));
-            _registers[((10 >> 1))].Word = unchecked((ushort)(65535));
-            _registers[((54 >> 1))].Word = unchecked((ushort)(256));
-            _registers[((64 >> 1))].Word = unchecked((ushort)(15));
-            _registers[((66 >> 1))].Word = unchecked((ushort)(65535));
-            _registers[((68 >> 1))].Word = unchecked((ushort)(65535));
-            _registers[((70 >> 1))].Word = unchecked((ushort)(65535));
-            _registers[((72 >> 1))].Word = unchecked((ushort)(65535));
-            _registers[((74 >> 1))].Word = unchecked((ushort)(65535));
-            _registers[((6 >> 1))].Low = unchecked((byte)(1));
-            Timer = 0;
-            Stopwatch = currentCycle;
-            PendingInterrupts = unchecked((byte)(0));
-        }
+        _registers[CdcHostDataRegister].Word = PeripheralResetWord;
+        _registers[TransferAddressRegister].Word = PeripheralResetWord;
+
+        _registers[CddControlRegister].Word = CddControlResetValue;
+
+        _registers[FontColorRegister].Word = FontColorResetValue;
+        _registers[FontDataRegister].Word = PeripheralResetWord;
+        _registers[FontOutput0Register].Word = PeripheralResetWord;
+        _registers[FontOutput1Register].Word = PeripheralResetWord;
+        _registers[FontOutput2Register].Word = PeripheralResetWord;
+        _registers[FontOutput3Register].Word = PeripheralResetWord;
+
+        _registers[CdcRegisterData].Low = CdcRegisterDataResetValue;
+
+        Timer = 0;
+        Stopwatch = currentCycle;
+        PendingInterrupts = 0;
     }
 }

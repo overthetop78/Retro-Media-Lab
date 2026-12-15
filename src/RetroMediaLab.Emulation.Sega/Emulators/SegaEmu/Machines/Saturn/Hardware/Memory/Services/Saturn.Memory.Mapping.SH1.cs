@@ -2,7 +2,7 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Services;
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
 using RetroMediaLab.Chips.Controllers.Sega;
 using System.Diagnostics;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
@@ -10,9 +10,9 @@ using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 public sealed partial class SaturnMemory
 {
-    public ISh7034 CreateSh7034(Ygr ygr, Action<int, int> interrupt) => new Sh7034<Sh1ExternalBus>(new(this, ygr), ygr.DreqAsserted, ClearSh1Dram, interrupt);
+    public ISh7034 CreateSh7034(SaturnYgrBus ygr, Action<int, int> interrupt) => new Sh7034<Sh1ExternalBus>(new(this, ygr), ygr.Chip.DreqAsserted, ClearSh1Dram, interrupt);
     public void ClearSh1Dram() => Sh1Dram.Clear();
-    private readonly struct Sh1ExternalBus(SaturnMemory memory, Ygr ygr) : ISh2Bus
+    private readonly struct Sh1ExternalBus(SaturnMemory memory, SaturnYgrBus ygr) : ISh2Bus
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public byte Read8(uint address)

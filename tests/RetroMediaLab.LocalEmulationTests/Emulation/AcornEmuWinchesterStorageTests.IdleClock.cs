@@ -9,7 +9,6 @@ using RetroMediaLab.Chips.Controllers.Adaptec.AIC250.Constants;
 using RetroMediaLab.Chips.Controllers.Adaptec.AIC300.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Enums;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Hardware.Winchester.ACB4000.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
 namespace RetroMediaLab.Tests.Emulation;

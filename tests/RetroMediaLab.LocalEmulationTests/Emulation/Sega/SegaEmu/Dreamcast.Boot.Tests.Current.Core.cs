@@ -983,7 +983,7 @@ public sealed partial class DreamcastBootTests
                 for (int i = 0; i < 4; i++)
                 {
                     string address = $"addr={0x500020 + i:x}";
-                    Assert.Single(lines.Where(line => line.Contains("Read from area0<1>") && line.Contains(address)));
+                    Assert.Single(lines, line => line.Contains("Read from area0<1>") && line.Contains(address));
                     Assert.Equal(i == 0 ? 0 : 1, lines.Count(line => line.Contains("Write to area0_32") &&
                         line.Contains(address) && line.Contains("size=1")));
                 }
@@ -4559,9 +4559,9 @@ public sealed partial class DreamcastBootTests
             Assert.NotNull(block);
             var operations = Assert.IsAssignableFrom<System.Collections.IEnumerable>(
                 block.GetType().GetProperty("Opcodes")!.GetValue(block));
-            object add = Assert.Single(operations.Cast<object>().Where(operation =>
+            object add = Assert.Single(operations.Cast<object>(), operation =>
                 operation.GetType().GetField("Operation", System.Reflection.BindingFlags.Instance
-                    | System.Reflection.BindingFlags.NonPublic)!.GetValue(operation)!.ToString() == "shop_fadd"));
+                    | System.Reflection.BindingFlags.NonPublic)!.GetValue(operation)!.ToString() == "shop_fadd");
             const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic;
             Assert.True((bool)add.GetType().GetField("HasFpscrEffects", fields)!.GetValue(add)!);

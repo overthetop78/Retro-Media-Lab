@@ -6,7 +6,7 @@ internal sealed class MemoryLogFiles : RetroMediaLab.Infrastructure.Processes.IL
 {
     public Dictionary<string,string> Files = [];
     public List<string> Calls = [];
-    public bool Fail;
+    public bool Fail { get; set; }
     private void Call(string action) { Calls.Add(action); if(Fail) throw new IOException("synthetic log failure"); }
     public void CreateDirectory(string path) => Call("directory");
     public bool Exists(string path) { Call("exists"); return Files.ContainsKey(path); }

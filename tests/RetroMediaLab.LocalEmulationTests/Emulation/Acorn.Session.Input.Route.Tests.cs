@@ -65,7 +65,7 @@ public sealed class AcornSessionInputRouteTests(StaExecutionScenarios sta)
     });
 
     [Fact]
-    public void BindingChangesReachTheExistingSessionWithoutRestartingItsCore()
+    public async Task BindingChangesReachTheExistingSessionWithoutRestartingItsCore()
     {
         var starts = 0;
         var mappings = new List<MachineConfiguration>();
@@ -107,7 +107,7 @@ public sealed class AcornSessionInputRouteTests(StaExecutionScenarios sta)
             Assert.Equal(0, starts);
             Assert.Equal(EmulationMachineState.Created, machine.State);
         }
-        finally { machine.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+        finally { await machine.DisposeAsync(); }
     }
 
     [Fact]

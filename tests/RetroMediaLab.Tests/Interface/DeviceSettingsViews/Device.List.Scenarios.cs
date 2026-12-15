@@ -16,7 +16,7 @@ internal static class DeviceListScenarios
         public IReadOnlyList<GameInputDeviceDescriptor> Devices = [Device("one"), Device("two")];
         public GameInputLiveState State = GameInputLiveState.Empty("one");
         public Action RefreshAction = () => { };
-        public Exception? ReadError;
+        public Exception? ReadError { get; set; }
         public int Started;
         public List<string> Reads = [];
         public List<(string Id, float Low, float High, float Left, float Right)> Rumbles = [];

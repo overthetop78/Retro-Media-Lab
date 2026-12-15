@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
@@ -26,7 +26,7 @@ public sealed partial class SaturnMemory
         if (address >= 0x4000000 && address <= 0x4FFFFFF)
             return cartridge.Cs1.ReadLong(address);
         if (address >= 0x5800000 && address <= 0x58FFFFF)
-            return peripherals.Ygr is Ygr ygr ? ygr.ABusReadLong(address) : peripherals.Cs2.ReadLong(address);
+            return peripherals.Ygr is SaturnYgrBus ygr ? ygr.ABusReadLong(address) : peripherals.Cs2.ReadLong(address);
         if (address >= 0x5A00000 && address <= 0x5AFFFFF)
             return peripherals.SoundRam.ReadLong(address);
         if (address >= 0x5B00000 && address <= 0x5BFFFFF)

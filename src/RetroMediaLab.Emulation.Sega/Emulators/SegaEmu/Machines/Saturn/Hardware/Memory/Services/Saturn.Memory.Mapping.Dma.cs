@@ -1,5 +1,4 @@
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;

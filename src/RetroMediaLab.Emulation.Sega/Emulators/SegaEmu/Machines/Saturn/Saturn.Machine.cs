@@ -1,7 +1,8 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Cartridge;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Audio;
@@ -157,7 +158,7 @@ internal sealed class SaturnMachine : IDisposable
                     Architecture.Arm64 => ScuDspExecutionMode.Arm64,
                     _ => throw new PlatformNotSupportedException()
                 };
-            Ygr? ygr = null;
+            SaturnYgrBus? ygr = null;
             if (_useCdBlockLle)
             {
                 if (sh1Rom is null || !_memory.LoadSh1Rom(sh1Rom))
@@ -171,12 +172,20 @@ internal sealed class SaturnMachine : IDisposable
                 }
 
                 _sh1 = new Sh2Core(cacheEmulationEnabled: true, dmaTimingEnabled: false);
-                ygr = new Ygr(connections.MpegCard.ReadWord, connections.MpegCard.WriteWord,
-                    () => _sh1Onchip!.Iprb, _sh1.SendInterrupt);
+                var ygrChip = new Ygr019a(
+                    () => _sh1!.SendInterrupt(
+                        SaturnYgrBus.CommandInterruptVector,
+                        (_sh1Onchip!.Iprb >> SaturnYgrBus.CommandInterruptPriorityShift)
+                            & SaturnYgrBus.InterruptPriorityMask),
+                    () => _sh1!.SendInterrupt(
+                        SaturnYgrBus.CdInterruptVector,
+                        _sh1Onchip!.Iprb & SaturnYgrBus.InterruptPriorityMask));
+                ygr = new SaturnYgrBus(ygrChip,
+                    connections.MpegCard.ReadWord, connections.MpegCard.WriteWord);
                 _sh1Onchip = _memory.CreateSh7034(ygr, _sh1.SendInterrupt);
                 connections.MpegCard.ConnectSh1(_sh1Onchip);
                 _sh1Memory = new Sh2Bus(_sh1, connections.NotifySh2Write, _sh1Onchip);
-                _cdDrive = new SaturnCdDrive(CdBlock, _sh1Onchip, _memory, ygr, ReceiveCdda);
+                _cdDrive = new SaturnCdDrive(CdBlock, _sh1Onchip, _memory, ygrChip, ReceiveCdda);
             }
 
             if (CdBlock.Initialize((int)cd.CartridgeType, cd.CoreId, cd.ImagePath, cd.MpegPath, cd.ModemIp, cd.ModemPort) != 0)

@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
 using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2Bus.MemoryHandlers;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
@@ -18,7 +18,7 @@ public sealed partial class SaturnMemory
     public sealed record Peripherals(
         Smpc Smpc,
         ISaturnABusDevice Cs2,
-        Ygr? Ygr,
+        SaturnYgrBus? Ygr,
         MemoryHandlers SoundRam,
         MemoryHandlers Scsp,
         Vdp1 Vdp1,

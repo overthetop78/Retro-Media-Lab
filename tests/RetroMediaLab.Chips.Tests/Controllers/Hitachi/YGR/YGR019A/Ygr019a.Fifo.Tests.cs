@@ -1,21 +1,21 @@
 using System.Reflection;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
 
-namespace RetroMediaLab.Chips.Tests.Controllers.Hitachi.YGR;
-public sealed class YgrFifoTests
+namespace RetroMediaLab.Chips.Tests.Controllers.Hitachi.YGR.YGR019A;
+public sealed class Ygr019aFifoTests
 {
     [Fact]
     public void OverflowDoesNotReplaceTheQueuedWords()
     {
-        Ygr chip = new(_ => 0, (_, _) =>
+        Ygr019a chip = new(() =>
         {
-        }, () => 0, (_, _) =>
+        }, () =>
         {
         });
-        var write = typeof(Ygr).GetMethod("WriteFifo", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Action<ushort>>(chip);
-        var read = typeof(Ygr).GetMethod("ReadFifo", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Func<ushort>>(chip);
-        var count = typeof(Ygr).GetField("_fifoCount", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        int capacity = ((ushort[])typeof(Ygr).GetField("_fifo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chip)!).Length;
+        var write = typeof(Ygr019a).GetMethod("WriteFifo", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Action<ushort>>(chip);
+        var read = typeof(Ygr019a).GetMethod("ReadFifo", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Func<ushort>>(chip);
+        var count = typeof(Ygr019a).GetField("_fifoCount", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        int capacity = ((ushort[])typeof(Ygr019a).GetField("_fifo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chip)!).Length;
         for (int i = 0; i < capacity; i++)
             write((ushort)i);
         write(0xFFFF);
@@ -30,15 +30,15 @@ public sealed class YgrFifoTests
     [Fact]
     public void RequestAndWaitMatchValidStateTruthTables()
     {
-        Ygr chip = new(_ => 0, (_, _) =>
+        Ygr019a chip = new(() =>
         {
-        }, () => 0, (_, _) =>
+        }, () =>
         {
         });
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var control = typeof(Ygr).GetField("_transferControl", flags)!;
-        var counter = typeof(Ygr).GetField("_fifoCount", flags)!;
-        int capacity = ((ushort[])typeof(Ygr).GetField("_fifo", flags)!.GetValue(chip)!).Length;
+        var control = typeof(Ygr019a).GetField("_transferControl", flags)!;
+        var counter = typeof(Ygr019a).GetField("_fifoCount", flags)!;
+        int capacity = ((ushort[])typeof(Ygr019a).GetField("_fifo", flags)!.GetValue(chip)!).Length;
         for (ushort value = 0; value < 8; value++)
             foreach (int count in new[]
             {
@@ -64,8 +64,8 @@ public sealed class YgrFifoTests
                 )
                 {
                     bool expected = (value & 4) != 0 && (size == 1 ? count == 0 : size == 2 ? count < 2 : true);
-                    Assert.Equal(expected, chip.CheckABusWait(0x05800000, size));
-                    Assert.False(chip.CheckABusWait(0x05801000, size));
+                    Assert.Equal(expected, chip.CheckFifoWait(0, size));
+                    Assert.False(chip.CheckFifoWait(4, size));
                 }
             }
     }

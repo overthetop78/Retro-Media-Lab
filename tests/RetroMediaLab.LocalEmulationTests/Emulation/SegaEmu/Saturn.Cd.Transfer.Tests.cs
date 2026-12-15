@@ -3,7 +3,8 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Drive;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.Media;
@@ -12,6 +13,94 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Me
 namespace RetroMediaLab.LocalEmulationTests.Emulation.SegaEmu;
 public sealed class SaturnCdTransferTests
 {
+    [Theory]
+    [InlineData(0x18u, 0x10u, 0)]
+    [InlineData(0x1Cu, 0x12u, 0)]
+    [InlineData(0x20u, 0x14u, 0)]
+    [InlineData(0x24u, 0x16u, 2)]
+    public void YgrHostMailboxMirrorsPreserveCommandsAndResponses(
+        uint host, uint local, int expectedInterrupts)
+    {
+        int interrupts = 0;
+        var chip = new Ygr019a(() => interrupts++, () => { });
+        var bus = new SaturnYgrBus(chip, _ => 0, (_, _) => { });
+        bus.ABusWriteWord(0x05800000 + host, 0x1234);
+        Assert.Equal(0x1234, bus.Sh1ReadWord(0x0A000000 + local));
+        bus.ABusWriteWord(0x05800002 + host, 0xABCD);
+        Assert.Equal(0xABCD, chip.LocalReadWord(local));
+        Assert.Equal(expectedInterrupts, interrupts);
+        bus.Sh1WriteWord(0x0A000000 + local, 0x5678);
+        Assert.Equal(0x5678, bus.ABusReadWord(0x05800000 + host));
+        Assert.Equal(0x5678, bus.ABusReadWord(0x05800002 + host));
+        Assert.Equal(0x56785678u, bus.ABusReadLong(0x05800000 + host));
+        if (local == 0x16)
+            Assert.Equal(2, chip.LocalReadWord(4));
+    }
+
+    [Fact]
+    public void YgrSaturnBusPreservesMpegRoutingAndIncompleteLongAccesses()
+    {
+        uint readAddress = 0, writeAddress = 0;
+        ushort written = 0;
+        var chip = new Ygr019a(() => { }, () => { });
+        var bus = new SaturnYgrBus(chip,
+            address => { readAddress = address; return 0xA55A; },
+            (address, value) => { writeAddress = address; written = value; });
+        Assert.Equal(0xA55A, bus.Sh1ReadWord(0x0A100010));
+        Assert.Equal(0x0A100010u, readAddress);
+        bus.Sh1WriteWord(0x0A100012, 0x1234);
+        Assert.Equal(0x0A100012u, writeAddress);
+        Assert.Equal(0x1234, written);
+        Assert.Equal(0u, bus.Sh1ReadLong(0x0A100010));
+        bus.Sh1WriteLong(0x0A100012, 0xFFFFFFFF);
+        Assert.Equal(0x1234, written);
+        bus.Sh1WriteWord(0x0A000008, 0xFFFF);
+        Assert.Equal(3, bus.Sh1ReadWord(0x0A000008));
+        bus.Sh1WriteWord(0x0A00000C, 0xBEEF);
+        Assert.Equal(0xBEEF, chip.Register0C);
+    }
+
+    [Fact]
+    public void YgrWaitWindowsAndFifoWordOrderingRemainUnchanged()
+    {
+        var chip = new Ygr019a(() => { }, () => { });
+        var bus = new SaturnYgrBus(chip, _ => 0, (_, _) => { });
+        bus.Sh1WriteWord(0x0A000002, 7);
+        Assert.True(bus.CheckABusWait(0x05800000, 1));
+        Assert.True(bus.CheckABusWait(0x05800002, 2));
+        Assert.False(bus.CheckABusWait(0x05800004, 1));
+        Assert.False(bus.CheckABusWait(0x05801000, 1));
+        bus.ABusWriteLong(0x05800000, 0x1234ABCD);
+        Assert.False(bus.CheckABusWait(0x05800000, 2));
+        Assert.Equal(0x1234ABCDu, bus.ABusReadLong(0x05800000));
+        Assert.True(bus.CheckABusWait(0x05800000, 1));
+        bus.Sh1WriteWord(0x0A000002, 3);
+        bus.ABusWriteWord(0x05800000, 0x5AA5);
+        bus.Sh1WriteWord(0x0A000002, 3);
+        Assert.Equal(0x5AA5, bus.ABusReadWord(0x05800000));
+    }
+
+    [Fact]
+    public void YgrInterruptSignalsAndHirqAcknowledgementPreservePendingBits()
+    {
+        int cdInterrupts = 0;
+        var chip = new Ygr019a(() => { }, () => cdInterrupts++);
+        var bus = new SaturnYgrBus(chip, _ => 0, (_, _) => { });
+        bus.Sh1WriteWord(0x0A00000A, 0xFFFF);
+        Assert.Equal(0x70, bus.ABusReadWord(0x0580000E));
+        chip.CdIrq(0x10);
+        Assert.Equal(1, cdInterrupts);
+        bus.Sh1WriteWord(0x0A000006, 0);
+        chip.CdIrq(1);
+        Assert.Equal(1, cdInterrupts);
+        bus.Sh1WriteWord(0x0A00001E, 0x1234);
+        bus.ABusWriteWord(0x0580000A, 0xFFFB);
+        Assert.Equal(0x1230, bus.ABusReadWord(0x05800008));
+        Assert.Equal(0x12301230u, bus.ABusReadLong(0x05800008));
+        bus.ABusWriteLong(0x0580000C, 0xABCD5678);
+        Assert.Equal(0x5678, bus.ABusReadWord(0x0580000C));
+    }
+
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
     private static void Put(object target, string field, object value) => target.GetType().GetField(field, Flags)!.SetValue(target, value);
     private static T Get<T>(object target, string field) => (T)target.GetType().GetField(field, Flags)!.GetValue(target)!;
@@ -120,9 +209,9 @@ public sealed class SaturnCdTransferTests
                 b.Size = -1;
             Area.Partitions[0].Size = -1;
             Put(Block, "_area", Area);
-            Ygr ygr = new(_ => 0, (_, _) =>
+            Ygr019a ygr = new(() =>
             {
-            }, () => 0, (_, _) =>
+            }, () =>
             {
             });
             Drive = new(Block, Chip, Memory, ygr, buffer => Audio.Add(buffer.ToArray()));

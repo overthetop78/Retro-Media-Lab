@@ -454,7 +454,7 @@ public sealed class AtaTests
     }
 
     [Fact]
-    public void ReadsWaitForAnIncompleteValueTaskSourceBeforeConsumingItsSector()
+    public async Task ReadsWaitForAnIncompleteValueTaskSourceBeforeConsumingItsSector()
     {
         using var disk = new Disk(sectorSize: 512, recordSize: 512);
         var delayed = new DeferredDisk(disk);
@@ -470,7 +470,7 @@ public sealed class AtaTests
         }
         finally
         {
-            foreach (var pending in delayed.Pending) pending.GetAwaiter().GetResult();
+            await Task.WhenAll(delayed.Pending);
         }
     }
 

@@ -136,8 +136,10 @@ public sealed class SettingsPresentationTests
         Assert.Contains(hdd.Slot, storage.ConfiguredSlots);
         Assert.Equal(EmulationStorageConfigurationKind.ManagedStorage, hdd.ConfigurationKind);
         Assert.Null(hdd.HardDiskFormats);
-        Assert.Equal(new[] { "rpcs3_disk_cache_size", "rpcs3_emulate_hdd_speed" }, hdd.ConfigurationFields!.Select(field => field.Id).Order());
-        var cache = hdd.ConfigurationFields.Single(field => field.Id == "rpcs3_disk_cache_size");
+        var hddFields = hdd.ConfigurationFields;
+        Assert.NotNull(hddFields);
+        Assert.Equal(new[] { "rpcs3_disk_cache_size", "rpcs3_emulate_hdd_speed" }, hddFields.Select(field => field.Id).Order());
+        var cache = Assert.Single(hddFields, field => field.Id == "rpcs3_disk_cache_size");
         Assert.Equal("Emulation.Storage.Cache.Unlimited", cache.Choices![0].DisplayResourceKey);
         Assert.Null(cache.Choices[0].InvariantDisplayValue);
         var fields = SettingsDescriptionFunctions.Create(configuration).SelectMany(block => block.Fields).ToArray();

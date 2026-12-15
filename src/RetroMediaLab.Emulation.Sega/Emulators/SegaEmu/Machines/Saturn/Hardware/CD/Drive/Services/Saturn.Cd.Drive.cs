@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using System.Diagnostics;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
@@ -15,7 +15,7 @@ internal sealed partial class SaturnCdDrive(
     SaturnCdBlock cdBlock,
     ISh7034 sh1,
     SaturnMemory memory,
-    Ygr ygr,
+    Ygr019a ygr,
     SaturnCdBlock.CddaReceiver receiveCdda) : ISerialDevice
 {
 

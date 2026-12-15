@@ -350,7 +350,7 @@ public sealed class ControllerNoneSelectionTests(StaExecutionScenarios sta, ITes
             selector.SelectedIndex = 1;
             Assert.All(editor.Rows, row => Assert.Empty(row.Binding));
             editor.SetRows([], null);
-            Assert.Empty(Descendants(editor).OfType<ComboBox>().Where(selector => selector.Name != "AvailableBindings"));
+            Assert.DoesNotContain(Descendants(editor).OfType<ComboBox>(), selector => selector.Name != "AvailableBindings");
         }
         finally { editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent)); }
         return Task.CompletedTask;

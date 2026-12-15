@@ -65,7 +65,7 @@ public sealed class SaturnScspHostTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void DspByteWritesDoNotQueueBackOntoTheWorker(bool threads)
+    public async Task DspByteWritesDoNotQueueBackOntoTheWorker(bool threads)
     {
         SaturnScspHost host = Create(threads);
         Task? write = null;
@@ -73,7 +73,12 @@ public sealed class SaturnScspHostTests
         try
         {
             write = Task.Run(() => { host.WriteByte(0x780, 0xAB); host.WriteByte(0x781, 0xCD); });
-            completed = write.Wait(TimeSpan.FromSeconds(2));
+            try
+            {
+                await write.WaitAsync(TimeSpan.FromSeconds(2));
+                completed = true;
+            }
+            catch (TimeoutException) { }
             Assert.True(completed, "DSP byte write deadlocked the SCSP2 worker.");
             Assert.Equal(0xABCD, host.Chip.ReadWord(0x780));
         }
@@ -82,7 +87,7 @@ public sealed class SaturnScspHostTests
             try { host.Dispose(); }
             finally
             {
-                try { write?.GetAwaiter().GetResult(); }
+                try { if (write is not null) await write; }
                 catch (ObjectDisposedException) when (!completed) { }
             }
         }

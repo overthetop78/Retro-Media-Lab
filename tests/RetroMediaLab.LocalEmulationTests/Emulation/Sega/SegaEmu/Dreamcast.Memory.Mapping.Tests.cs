@@ -237,7 +237,7 @@ public sealed class DreamcastMemoryMappingTests
 
     private sealed class MappingScope : IDisposable
     {
-        private readonly ISh4MemoryMap? _previous = Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap;
+        private readonly ISh4MemoryMap _previous = Sh4DreamcastRuntime.AddressSpace.ExternalMemoryMap;
         private readonly HollyChip _holly;
         internal DreamcastMemoryMap Map { get; } = new(new NaomiSerialIds());
         internal MappingScope()

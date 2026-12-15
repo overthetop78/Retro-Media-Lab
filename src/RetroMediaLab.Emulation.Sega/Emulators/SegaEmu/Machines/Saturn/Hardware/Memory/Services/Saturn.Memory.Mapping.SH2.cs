@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
-using RetroMediaLab.Chips.Controllers.Hitachi.YGR;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;
 using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Sh2Bus.MemoryHandlers;
 using System.IO;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
@@ -25,7 +25,7 @@ public sealed partial class SaturnMemory
         MapSh2(master, masterContext);
         MapSh2(slave, slaveContext);
         master.DmaSlaveCore = slave.Core;
-        Func<uint, int, bool> checkABusWait = peripherals.Ygr is Ygr activeYgr
+        Func<uint, int, bool> checkABusWait = peripherals.Ygr is SaturnYgrBus activeYgr
             ? activeYgr.CheckABusWait
             : static (_, _) => false;
         master.Initialize(master, checkABusWait, 0x0FF00000, 0x05800000);
@@ -65,7 +65,7 @@ public sealed partial class SaturnMemory
             ISaturnABusDevice cs2 = peripherals.Cs2;
             Func<uint, byte> readCs2Byte = cartridge.Cs2.ReadByte;
             Action<uint, byte> writeCs2Byte = cartridge.Cs2.WriteByte;
-            if (peripherals.Ygr is Ygr ygr)
+            if (peripherals.Ygr is SaturnYgrBus ygr)
             {
                 space.FillMemoryArea(0x580, 0x58F, new MemoryHandlers(
                     readCs2Byte, writeCs2Byte,
