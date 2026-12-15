@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.Controllers.Sega.SMPC;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.Controllers.Sega;
@@ -184,7 +183,7 @@ public sealed class Vdp2
         }
     }
 
-    public void VBlankOut(Smpc smpc)
+    public void VBlankOut()
     {
         _oddFrame = !_oddFrame;
         bool displayOn = (_registers.TVMD & 0x8000) != 0;
@@ -204,15 +203,12 @@ public sealed class Vdp2
 
         _connections.SendVBlankOut();
 
-        if ((_registers.EXTEN & 0x200) != 0 && (smpc.ExternalLatchEnable & 1) != 0)
-        {
-            ReadOnlySpan<byte> port = smpc.Port1Data;
-            SendExternalLatch((port[3] << 8) | port[4], (port[5] << 8) | port[6]);
-        }
     }
 
-    private void SendExternalLatch(int horizontal, int vertical)
+    public void SendExternalLatch(int horizontal, int vertical)
     {
+        if ((_registers.EXTEN & 0x200) == 0)
+            return;
         _registers.HCNT = unchecked((ushort)(horizontal << 1));
         _registers.VCNT = unchecked((ushort)vertical);
         _registers.TVSTAT |= 0x200;

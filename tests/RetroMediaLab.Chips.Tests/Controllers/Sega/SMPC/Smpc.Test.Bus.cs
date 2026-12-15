@@ -21,8 +21,9 @@ internal sealed class SmpcTestBus : ISmpcBus
         var source = port == 0 ? Port1 : Port2;
         length = source.Size;
         source.Data.AsSpan(0, length).CopyTo(destination);
-        if (port == 1) Signals.Add("latched");
     }
+
+    public void CompletePeripheralCollection() => Signals.Add("latched");
 
     internal Smpc Create() => new(this, SmpcRegion.Europe, new DateTime(2024, 2, 28, 23, 59, 59));
     internal static byte Output(Smpc chip, int index) => chip.ReadByte((uint)(0x21 + index * 2));

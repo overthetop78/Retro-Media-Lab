@@ -50,8 +50,9 @@ internal sealed class SaturnSmpcBus(
         length = Math.Clamp(source.Size, 0, Math.Min(source.Data.Length, destination.Length));
         source.Data.AsSpan(0, length).CopyTo(destination);
         if (port == 0) flushPort1();
-        else { flushPort2(); markFramePolled(); }
+        else flushPort2();
     }
+    public void CompletePeripheralCollection() => markFramePolled();
     public SmpcPortData Port1 => port1;
     public SmpcPortData Port2 => port2;
 }

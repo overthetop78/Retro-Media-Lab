@@ -28,12 +28,14 @@ public sealed partial class Smpc
     private void LatchPeripherals()
     {
         int modes = _state.IntbackPortModes;
-        LatchPeripheral(_state.Port1, 0, modes & PeripheralModeMask);
-        LatchPeripheral(_state.Port2, 1, (modes >> PeripheralModeShift) & PeripheralModeMask);
+        bool collected = LatchPeripheral(_state.Port1, 0, modes & PeripheralModeMask);
+        collected |= LatchPeripheral(_state.Port2, 1, (modes >> PeripheralModeShift) & PeripheralModeMask);
+        if (collected)
+            _bus.CompletePeripheralCollection();
         _state.PeripheralPortsLatched = true;
     }
 
-    private void LatchPeripheral(SmpcPortData destination, int port, int mode)
+    private bool LatchPeripheral(SmpcPortData destination, int port, int mode)
     {
         int limit = (SmpcPeripheralMode)mode switch
         {
@@ -42,8 +44,14 @@ public sealed partial class Smpc
             _ => 0
         };
         destination.Offset = 0;
+        if (limit == 0)
+        {
+            destination.Size = 0;
+            return false;
+        }
         _bus.ReadPeripheralPort(port, destination.Data, out int length);
         destination.Size = Math.Clamp(length, 0, Math.Min(limit, destination.Data.Length));
+        return true;
     }
 
     private static int CopyPeripheral(SmpcPortData port, Span<byte> output)

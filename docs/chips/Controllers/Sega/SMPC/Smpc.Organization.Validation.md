@@ -356,3 +356,18 @@ La session temporaire Smpc.Session, ses deux copies de travail (BRAM et BIOS), l
 Le controle automatique a refuse la suppression des huit copies DLL Baseline/Current, les considerant comme des references a conserver sans autorisation explicite. Elles restent dans artifacts/Tests_Chips/Controllers/Sega/SMPC/{Baseline,Current}/{Debug,Release}. Les JSON des mesures intrinseques et FPS sont egalement conserves comme preuves ; les valeurs utiles et leurs protocoles sont consolides dans ce document. Aucun contournement du refus n'a ete utilise.
 
 Le nettoyage de ces copies binaires reste donc ouvert. Aucun commit cree.
+
+## Corrections ciblées après audit du commit 4f306ea4
+
+- [x] Registres : SF ignore les écritures nulles ; CONT/BREAK ne modifie que les transactions INTBACK actives.
+- [x] GPIO : IOSEL sélectionne indépendamment le pilotage direct de chaque port. Les latches CPU restent conservés lorsque le SMPC possède le port et ne pilotent plus ses broches. Le mode HLE ne reproduit pas les formes d’onde internes du firmware de collecte.
+- [x] Collecte : les modes réservés ou désactivés ne lisent pas le port et ne consomment pas ses deltas. Une notification explicite termine la collecte si au moins un port a été lu, indépendamment du port 2.
+- [x] Latch externe : VDP2 reçoit uniquement les coordonnées depuis l’assemblage Saturn, après VBlankOut ; aucune dépendance vers SMPC. Le routage existant du premier port est conservé.
+- [x] Tests existants : attentes SF et sélection du mode direct ajustées ; notification du bus de test déplacée en fin de collecte.
+- [x] Compilation ciblée Debug et Release de Chips, SegaEmu et Chips.Tests : zéro erreur, zéro avertissement.
+
+Les tests fonctionnels ne sont pas réexécutés dans ce lot. La compilation des tests vérifie uniquement leur adaptation au contrat modifié ; elle ne constitue pas une validation des six comportements corrigés. Le contrôle du diff ne signale aucune erreur d’espacement. Aucun commit créé pour ces corrections.
+
+Aucune modification RTC ou des échéances INTBACK. Les mesures intrinsèques et FPS précédentes restent conservées ; aucune nouvelle campagne de jeux.
+
+Référence IOSEL : manuel Sega, accès directs SH-2 et sélection indépendante par port, https://www.infochunk.com/saturn/segahtml_en/hard/smpc/hon/p03_18.htm. Le logiciel doit sélectionner le mode INTBACK sans données pour un port géré directement.

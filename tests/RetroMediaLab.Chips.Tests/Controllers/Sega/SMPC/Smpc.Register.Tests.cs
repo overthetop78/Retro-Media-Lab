@@ -14,6 +14,9 @@ public sealed class SmpcRegisterTests
         Assert.Equal(0, chip.ReadByte(0x21));
         Assert.Equal(0, chip.ReadByte(0x61));
         chip.WriteByte(0x63, 0);
+        Assert.Equal(0, chip.ReadByte(0x63));
+        chip.WriteByte(0x63, 1);
+        chip.WriteByte(0x63, 0);
         Assert.Equal(1, chip.ReadByte(0x63));
         chip.WriteByte(0, 0xFF);
         Assert.Equal(0, chip.ReadByte(0));
@@ -30,6 +33,7 @@ public sealed class SmpcRegisterTests
         var bus = new SmpcTestBus();
         bus.Port1.Data[0] = bus.Port2.Data[0] = 0xF0;
         var chip = bus.Create();
+        chip.WriteByte(0x7D, (byte)(data == 0x75 ? 1 : 2));
         chip.WriteByte(direction, 0xFF);
         chip.WriteByte(data, 0xA5);
         Assert.Equal(0x25, chip.ReadByte(data));

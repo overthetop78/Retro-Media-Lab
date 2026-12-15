@@ -25,5 +25,7 @@ public sealed partial class Smpc
     private const uint Direction2Address = 0x7B;
     private const uint IoSelectAddress = 0x7D;
     private const uint ExternalLatchAddress = 0x7F;
+    private const byte StatusFlagSetMask = 1;
+    private const byte Port1SelectBit = 1, Port2SelectBit = 2;
     private const byte PortSelectMask = 3;
 }

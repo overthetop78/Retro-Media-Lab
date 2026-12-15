@@ -778,7 +778,14 @@ internal sealed class SaturnMachine : IDisposable
                 else if (LineCount == _maxLineCount)
                 {
                     Smpc.NotifyVBlankOut();
-                    Vdp2.VBlankOut(Smpc);
+                    Vdp2.VBlankOut();
+                    if ((Smpc.ExternalLatchEnable & SaturnInputConstants.ExternalLatchPort1) != 0)
+                    {
+                        ReadOnlySpan<byte> port = _connections.Peripheral.Port1.Data;
+                        Vdp2.SendExternalLatch(
+                            BinaryPrimitives.ReadUInt16BigEndian(port.Slice(SaturnInputConstants.GunHorizontalOffset, sizeof(ushort))),
+                            BinaryPrimitives.ReadUInt16BigEndian(port.Slice(SaturnInputConstants.GunVerticalOffset, sizeof(ushort))));
+                    }
                     _connections.MpegCard.SetVideoInterrupt(Vdp2.Registers, Video);
                     LineCount = 0;
                     oneFrameExecuted = true;

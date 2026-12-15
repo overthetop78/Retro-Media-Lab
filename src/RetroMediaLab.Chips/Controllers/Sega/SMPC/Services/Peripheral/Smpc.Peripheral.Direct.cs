@@ -2,17 +2,17 @@ namespace RetroMediaLab.Chips.Controllers.Sega.SMPC;
 
 public sealed partial class Smpc
 {
-    internal byte ExternalLatchEnable => (byte)(_state.ExternalLatchEnable
-        & (((_state.DataDirection[0] & PeripheralThMode) == 0 ? 1 : 0)
-        | ((_state.DataDirection[1] & PeripheralThMode) == 0 ? 2 : 0)));
-    internal ReadOnlySpan<byte> Port1Data => _bus.Port1.Data;
+    public byte ExternalLatchEnable => (byte)(_state.ExternalLatchEnable
+        & (((_state.IoSelect & Port1SelectBit) == 0 || (_state.DataDirection[0] & PeripheralThMode) == 0 ? Port1SelectBit : 0)
+        | ((_state.IoSelect & Port2SelectBit) == 0 || (_state.DataDirection[1] & PeripheralThMode) == 0 ? Port2SelectBit : 0)));
 
     private void UpdateDirectPort(int index)
     {
         var port = index == 0 ? _bus.Port1 : _bus.Port2;
         ReadOnlySpan<byte> data = port.Data;
-        byte direction = _state.DataDirection[index];
-        byte latch = _state.PortDataLatches[index];
+        bool direct = (_state.IoSelect & (1 << index)) != 0;
+        byte direction = direct ? _state.DataDirection[index] : (byte)0;
+        byte latch = direct ? _state.PortDataLatches[index] : (byte)0;
         byte pins = PeripheralPinMask;
         if (data[0] != PeripheralDisconnected)
         {

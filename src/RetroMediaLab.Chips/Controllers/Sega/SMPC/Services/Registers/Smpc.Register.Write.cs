@@ -13,30 +13,35 @@ public sealed partial class Smpc
         else if (address is Port1Address or Port2Address or Direction1Address or Direction2Address)
         {
             value &= PeripheralPinMask;
-            _state.Registers[address >> RegisterByteShift] = value;
+            if (address is Direction1Address or Direction2Address)
+                _state.Registers[address >> RegisterByteShift] = value;
         }
 
         switch (address)
         {
             case InputAddressStart:
                 bool continuation = ((value ^ _lastContinueInput) & IntbackContinueMask) != 0;
-                if (_state.IntbackPhase == SmpcIntbackPhase.WaitingForContinue
-                    && _state.FirstPeripheral != 0 && continuation)
-                    ContinueIntback();
-                else if ((value & IntbackBreakMask) != 0)
+                if (_state.IntbackPhase != SmpcIntbackPhase.Idle)
                 {
-                    EndIntback();
-                    _state.Status &= PeripheralModeBitsMask;
+                    if (_state.IntbackPhase == SmpcIntbackPhase.WaitingForContinue
+                        && _state.FirstPeripheral != 0 && continuation)
+                        ContinueIntback();
+                    else if ((value & IntbackBreakMask) != 0)
+                    {
+                        EndIntback();
+                        _state.Status &= PeripheralModeBitsMask;
+                    }
+                    else if (continuation)
+                        ContinueIntback();
                 }
-                else if (continuation)
-                    ContinueIntback();
                 _lastContinueInput = value;
                 return;
             case CommandAddress:
                 QueueCommand(value);
                 return;
             case StatusFlagAddress:
-                _state.StatusFlag = 1;
+                if ((value & StatusFlagSetMask) != 0)
+                    _state.StatusFlag = 1;
                 return;
             case Port1Address:
             case Port2Address:
@@ -52,6 +57,8 @@ public sealed partial class Smpc
                 break;
             case IoSelectAddress:
                 _state.IoSelect = (byte)(value & PortSelectMask);
+                UpdateDirectPort(0);
+                UpdateDirectPort(1);
                 break;
             case ExternalLatchAddress:
                 _state.ExternalLatchEnable = (byte)(value & PortSelectMask);
