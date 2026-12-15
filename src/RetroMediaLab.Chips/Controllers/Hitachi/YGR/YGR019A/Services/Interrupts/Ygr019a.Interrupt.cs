@@ -4,9 +4,14 @@ public sealed partial class Ygr019a
 {
     public void CdIrq(byte flags)
     {
-        _cdIrqFlags |= flags;
+        _cdIrqHigh |= (ushort)(flags & CdIrqValidMask);
 
-        if ((_cdIrqFlags & _hirqMask) != 0)
+        if ((_cdIrqHigh & _cdMaskHigh) != 0)
             requestCdInterrupt();
+    }
+
+    public void CompleteCdSector()
+    {
+        CdIrq(CdSectorDetectedFlag);
     }
 }

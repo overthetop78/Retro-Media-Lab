@@ -10,33 +10,56 @@ public sealed partial class Ygr019a
         {
             case LocalFifo:
                 WriteFifo(value);
+
+                if ((_transferControl &
+                    (TransferDirectionMask | TransferEnableMask))
+                    == (TransferDirectionMask | TransferEnableMask))
+                {
+                    _transferControl &=
+                        unchecked((ushort)~TransferEnableMask);
+                }
+
                 return;
 
             case LocalTransferControl:
-                if ((value & FifoResetMask) != 0)
+                _transferControl =
+                    (ushort)(value & TransferControlWriteMask);
+
+                if ((_transferControl & FifoResetMask) != 0)
                     ResetFifo();
 
-                _transferControl = value;
                 return;
 
-            case LocalMailboxStatus:
-                _mailboxStatus = value;
+            case LocalCdIrqLow:
+                _cdIrqLow =
+                    (ushort)(value & CdIrqLowWriteMask);
+
                 return;
 
-            case LocalCdIrqFlags:
-                _cdIrqFlags = value;
+            case LocalCdIrqHigh:
+                _cdIrqHigh &= value;
                 return;
 
-            case LocalRegister08:
-                _register08 = (ushort)(value & Register08WriteMask);
+            case LocalCdMaskLow:
+                _cdMaskLow =
+                    (ushort)(value & CdMaskLowWriteMask);
+
                 return;
 
-            case LocalHirqMask:
-                _hirqMask = (ushort)(value & LocalHirqMaskWriteMask);
+            case LocalCdMaskHigh:
+                _cdMaskHigh =
+                    (ushort)(value & CdMaskHighWriteMask);
+
                 return;
 
             case LocalRegister0C:
-                Register0C = value;
+                Register0C =
+                    (ushort)(value & Register0CWriteMask);
+
+                return;
+
+            case LocalRegister0E:
+                _register0E = value;
                 return;
 
             case LocalMailbox1:
@@ -55,12 +78,27 @@ public sealed partial class Ygr019a
                 _responseRegister4 = value;
                 return;
 
-            case LocalHirqSet:
-                _hirq |= value;
+            case LocalRegister18:
+                _register18 =
+                    (ushort)(value & Register18WriteMask);
+
                 return;
 
             case LocalRegister1A:
-                _register1A = value;
+                _register1A =
+                    (ushort)(value & Register1AWriteMask);
+
+                return;
+
+            case LocalRegister1C:
+                _register1C =
+                    (ushort)(value & Register1CWriteMask);
+
+                return;
+
+            case LocalHirqSet:
+                _hirq |= (ushort)(value & HirqValidMask);
+                UpdateHostInterrupt();
                 return;
         }
 

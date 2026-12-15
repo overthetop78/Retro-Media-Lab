@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
 using System.Reflection;
@@ -11,7 +12,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 
 namespace RetroMediaLab.LocalEmulationTests.Emulation.SegaEmu;
-public sealed class SaturnCdTransferTests
+public sealed partial class SaturnCdTransferTests
 {
     [Theory]
     [InlineData(0x18u, 0x10u, 0)]
@@ -22,7 +23,7 @@ public sealed class SaturnCdTransferTests
         uint host, uint local, int expectedInterrupts)
     {
         int interrupts = 0;
-        var chip = new Ygr019a(() => interrupts++, () => { });
+        var chip = new Ygr019a(() => interrupts++, () => { }, static _ => { });
         var bus = new SaturnYgrBus(chip, _ => 0, (_, _) => { });
         bus.ABusWriteWord(0x05800000 + host, 0x1234);
         Assert.Equal(0x1234, bus.Sh1ReadWord(0x0A000000 + local));
@@ -34,7 +35,7 @@ public sealed class SaturnCdTransferTests
         Assert.Equal(0x5678, bus.ABusReadWord(0x05800002 + host));
         Assert.Equal(0x56785678u, bus.ABusReadLong(0x05800000 + host));
         if (local == 0x16)
-            Assert.Equal(2, chip.LocalReadWord(4));
+            Assert.Equal(3, chip.LocalReadWord(4));
     }
 
     [Fact]
@@ -42,7 +43,7 @@ public sealed class SaturnCdTransferTests
     {
         uint readAddress = 0, writeAddress = 0;
         ushort written = 0;
-        var chip = new Ygr019a(() => { }, () => { });
+        var chip = new Ygr019a(() => { }, () => { }, static _ => { });
         var bus = new SaturnYgrBus(chip,
             address => { readAddress = address; return 0xA55A; },
             (address, value) => { writeAddress = address; written = value; });
@@ -57,13 +58,13 @@ public sealed class SaturnCdTransferTests
         bus.Sh1WriteWord(0x0A000008, 0xFFFF);
         Assert.Equal(3, bus.Sh1ReadWord(0x0A000008));
         bus.Sh1WriteWord(0x0A00000C, 0xBEEF);
-        Assert.Equal(0xBEEF, chip.Register0C);
+        Assert.Equal(3, chip.Register0C);
     }
 
     [Fact]
     public void YgrWaitWindowsAndFifoWordOrderingRemainUnchanged()
     {
-        var chip = new Ygr019a(() => { }, () => { });
+        var chip = new Ygr019a(() => { }, () => { }, static _ => { });
         var bus = new SaturnYgrBus(chip, _ => 0, (_, _) => { });
         bus.Sh1WriteWord(0x0A000002, 7);
         Assert.True(bus.CheckABusWait(0x05800000, 1));
@@ -84,10 +85,11 @@ public sealed class SaturnCdTransferTests
     public void YgrInterruptSignalsAndHirqAcknowledgementPreservePendingBits()
     {
         int cdInterrupts = 0;
-        var chip = new Ygr019a(() => { }, () => cdInterrupts++);
+        var chip = new Ygr019a(() => { }, () => cdInterrupts++, static _ => { });
         var bus = new SaturnYgrBus(chip, _ => 0, (_, _) => { });
         bus.Sh1WriteWord(0x0A00000A, 0xFFFF);
-        Assert.Equal(0x70, bus.ABusReadWord(0x0580000E));
+        Assert.Equal(0, bus.ABusReadWord(0x0580000E));
+        Assert.Equal(0x70, bus.Sh1ReadWord(0x0A00000A));
         chip.CdIrq(0x10);
         Assert.Equal(1, cdInterrupts);
         bus.Sh1WriteWord(0x0A000006, 0);
@@ -99,6 +101,45 @@ public sealed class SaturnCdTransferTests
         Assert.Equal(0x12301230u, bus.ABusReadLong(0x05800008));
         bus.ABusWriteLong(0x0580000C, 0xABCD5678);
         Assert.Equal(0x5678, bus.ABusReadWord(0x0580000C));
+    }
+
+    private sealed class InterruptScuBus : IScuBus
+    {
+        public byte ReadByte(uint address) => 0;
+        public ushort ReadWord(uint address) => 0;
+        public uint ReadLong(uint address) => 0;
+        public void WriteByte(uint address, byte value) { }
+        public void WriteWord(uint address, ushort value) { }
+        public void WriteLong(uint address, uint value) { }
+        public void NotifyMemoryWrite(uint address, uint length) { }
+        public void RaiseInterrupt(int vector, int level) { }
+        public bool CheckWait(uint address, int size) => false;
+    }
+
+    [Fact]
+    public void YgrHostLevelUsesExistingScuCdAcknowledgement()
+    {
+        var scu = new Scu(new InterruptScuBus(), false);
+        try
+        {
+            scu.Reset();
+            var chip = new Ygr019a(() => { }, () => { }, scu.SetCdInterruptLine);
+            chip.LocalWriteWord(0x1E, 1);
+            Assert.Equal(0u, scu.ReadLong(0xA4) & 0x10000);
+            chip.HostWriteWord(0x0C, 1);
+            Assert.Equal(0x10000u, scu.ReadLong(0xA4) & 0x10000);
+            chip.HostWriteWord(8, 0);
+            scu.WriteLong(0xA4, 0xFFFEFFFF);
+            scu.WriteLong(0xA8, 1);
+            Assert.Equal(0u, scu.ReadLong(0xA4) & 0x10000);
+            chip.LocalWriteWord(0x1E, 1);
+            Assert.Equal(0x10000u, scu.ReadLong(0xA4) & 0x10000);
+            chip.Reset();
+            scu.WriteLong(0xA4, 0xFFFEFFFF);
+            scu.WriteLong(0xA8, 1);
+            Assert.Equal(0u, scu.ReadLong(0xA4) & 0x10000);
+        }
+        finally { scu.Dispose(); }
     }
 
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -166,6 +207,8 @@ public sealed class SaturnCdTransferTests
         public readonly Sh1 Chip = new();
         public readonly SaturnMemory Memory = new();
         public readonly SaturnCdDrive Drive;
+        public readonly Ygr019a Ygr;
+        public Action? OnCdInterrupt;
         public readonly SaturnCdDriveState State;
         public bool Valid = true;
         public int Reads;
@@ -209,12 +252,10 @@ public sealed class SaturnCdTransferTests
                 b.Size = -1;
             Area.Partitions[0].Size = -1;
             Put(Block, "_area", Area);
-            Ygr019a ygr = new(() =>
+            Ygr = new(() =>
             {
-            }, () =>
-            {
-            });
-            Drive = new(Block, Chip, Memory, ygr, buffer => Audio.Add(buffer.ToArray()));
+            }, () => OnCdInterrupt?.Invoke(), static _ => { });
+            Drive = new(Block, Chip, Memory, Ygr, buffer => Audio.Add(buffer.ToArray()));
             State = Get<SaturnCdDriveState>(Drive, "_drive");
             State.NumTracks = 1;
             State.DiscFad = 150;
@@ -223,6 +264,54 @@ public sealed class SaturnCdTransferTests
         }
 
         public void Dispose() => Block.Dispose();
+    }
+
+    [Fact]
+    public void DriveResetOnlyResetsCommunicationAndKeepsChipState()
+    {
+        var f = new Fixture();
+        try
+        {
+            f.Ygr.LocalWriteWord(0x18, 0xFFFF);
+            f.Ygr.HostWriteWord(0x24, 0x1234);
+            f.Ygr.LocalWriteWord(0, 0xABCD);
+            var previous = f.State;
+            f.Drive.Reset();
+            Assert.NotSame(previous, Get<SaturnCdDriveState>(f.Drive, "_drive"));
+            Assert.Equal(0x3F, f.Ygr.LocalReadWord(0x18));
+            Assert.Equal(0x1234, f.Ygr.LocalReadWord(0x16));
+            Assert.Equal(0xABCD, f.Ygr.LocalReadWord(0));
+            Assert.Equal("Reset", Get<object>(f.Drive, "_communication").ToString());
+        }
+        finally { f.Dispose(); }
+    }
+
+    [Fact]
+    public void SectorCompletionSignalsCdAfterDmaAndReadAheadWithoutChangingPayload()
+    {
+        var f = new Fixture();
+        try
+        {
+            f.Chip.DmaChannel0WordCount = 1218;
+            f.Ygr.LocalWriteWord(0x0A, 0x10);
+            uint readAhead = 0;
+            int callbacks = 0;
+            f.Area.CdInterface = f.Area.CdInterface! with { ReadAheadFad = fad => readAhead = fad };
+            f.OnCdInterrupt = () =>
+            {
+                callbacks++;
+                Assert.Equal(1, f.Chip.Completed);
+                Assert.Equal(151u, f.State.DiscFad);
+                Assert.Equal(151u, readAhead);
+            };
+            Call(f.Drive, "DoDataRead");
+            Assert.Equal(1, callbacks);
+            Assert.Equal(0x10, f.Ygr.LocalReadWord(6));
+            for (int i = 0; i < 1218; i++)
+                Assert.Equal((ushort)((f.Raw[12 + i * 2] << 8) | f.Raw[13 + i * 2]),
+                    BitConverter.ToUInt16(f.Memory.Sh1Dram[(i * 2)..]));
+        }
+        finally { f.Dispose(); }
     }
 
     private static void SetFad(ref SaturnCdInterface.Toc10Entry entry, int fad)

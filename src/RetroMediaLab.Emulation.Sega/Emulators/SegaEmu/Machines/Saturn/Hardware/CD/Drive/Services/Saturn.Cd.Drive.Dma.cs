@@ -54,7 +54,7 @@ internal sealed partial class SaturnCdDrive
         if (_drive.DiscFad >= 150 && _drive.DiscFad < GetTrackStartFad(-1))
             CdInterface.ReadAheadFad(_drive.DiscFad);
 
-        ygr.CdIrq(0x10);
+        ygr.CompleteCdSector();
     }
 
     private static void CopyDmaWords(ReadOnlySpan<byte> source, Span<byte> ram, int destination)

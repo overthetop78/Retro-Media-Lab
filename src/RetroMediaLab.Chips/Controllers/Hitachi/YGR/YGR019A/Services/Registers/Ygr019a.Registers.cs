@@ -3,9 +3,11 @@ namespace RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
 public sealed partial class Ygr019a
 {
     private ushort _transferControl;
-    private ushort _cdIrqFlags;
-    private ushort _mailboxStatus;
-    private ushort _register08;
+
+    private ushort _cdIrqLow;
+    private ushort _cdIrqHigh;
+    private ushort _cdMaskLow;
+    private ushort _cdMaskHigh;
 
     private ushort _hirq;
     private ushort _hirqMask;
@@ -21,8 +23,11 @@ public sealed partial class Ygr019a
     private ushort _responseRegister4;
 
     private ushort _mpegRgb;
+
+    private ushort _register0E;
+    private ushort _register18;
     private ushort _register1A;
-    private ushort _register1C = 0;
+    private ushort _register1C;
 
     public ushort Register0C { get; private set; }
 }

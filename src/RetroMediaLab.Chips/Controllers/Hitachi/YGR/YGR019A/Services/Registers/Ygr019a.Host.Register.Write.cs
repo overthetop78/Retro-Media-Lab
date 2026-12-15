@@ -1,3 +1,4 @@
+
 namespace RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
 
 public sealed partial class Ygr019a
@@ -15,11 +16,13 @@ public sealed partial class Ygr019a
             case HostHirq:
             case HostHirqMirror:
                 _hirq &= value;
+                UpdateHostInterrupt();
                 return;
 
             case HostHirqMask:
             case HostHirqMaskMirror:
                 _hirqMask = value;
+                UpdateHostInterrupt();
                 return;
 
             case HostMailbox1:
@@ -40,6 +43,7 @@ public sealed partial class Ygr019a
             case HostMailbox4:
             case HostMailbox4Mirror:
                 _commandRegister4 = value;
+                _cdIrqLow |= MailboxCommandWrittenFlag;
                 requestCommandInterrupt();
                 return;
 
@@ -65,6 +69,7 @@ public sealed partial class Ygr019a
 
             case HostHirqMask:
                 _hirqMask = unchecked((ushort)value);
+                UpdateHostInterrupt();
                 return;
         }
     }

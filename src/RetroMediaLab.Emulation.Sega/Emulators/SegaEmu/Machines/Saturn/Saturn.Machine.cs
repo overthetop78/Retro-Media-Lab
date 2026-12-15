@@ -70,6 +70,7 @@ internal sealed class SaturnMachine : IDisposable
     private readonly ISh7034? _sh1Onchip;
     private readonly Sh2Bus? _sh1Memory;
     private readonly SaturnCdDrive? _cdDrive;
+    private readonly Ygr019a? _ygr;
     private readonly SaturnCdAudio _cdAudio;
     private readonly SaturnScspHost _scspHost;
     private readonly SaturnBios? _biosEmulator;
@@ -144,7 +145,7 @@ internal sealed class SaturnMachine : IDisposable
             cd.ReportInitializationError, RecheckCdRegion,
             cd.InitializeNetlink, cd.DeinitializeNetlink,
             cd.InitializeJapaneseModem, cd.DeinitializeJapaneseModem,
-            cd.ExecuteNetlink, cd.ExecuteJapaneseModem, ReceiveCdda, ClearCdda, Scu.SetCdInterruptLine));
+            cd.ExecuteNetlink, cd.ExecuteJapaneseModem, ReceiveCdda, ClearCdda, _useCdBlockLle ? static _ => { } : Scu.SetCdInterruptLine));
         _cdAudio = new SaturnCdAudio(useScsp2, CdBlock.SetAudioPlaying, CdBlock.SetTiming);
         bool initialized = false;
         try
@@ -179,7 +180,9 @@ internal sealed class SaturnMachine : IDisposable
                             & SaturnYgrBus.InterruptPriorityMask),
                     () => _sh1!.SendInterrupt(
                         SaturnYgrBus.CdInterruptVector,
-                        _sh1Onchip!.Iprb & SaturnYgrBus.InterruptPriorityMask));
+                        _sh1Onchip!.Iprb & SaturnYgrBus.InterruptPriorityMask),
+                    Scu.SetCdInterruptLine);
+                _ygr = ygrChip;
                 ygr = new SaturnYgrBus(ygrChip,
                     connections.MpegCard.ReadWord, connections.MpegCard.WriteWord);
                 _sh1Onchip = _memory.CreateSh7034(ygr, _sh1.SendInterrupt);
@@ -586,6 +589,7 @@ internal sealed class SaturnMachine : IDisposable
         _memory.ClearWorkRam();
 
         _sh1?.Reset();
+        _ygr?.Reset();
         CdBlock.Reset();
         ResetScu();
         ResetScsp();
@@ -608,7 +612,11 @@ internal sealed class SaturnMachine : IDisposable
     private void ResetScu()
     {
         Scu.Reset();
-        CdBlock.UpdateInterruptLine();
+
+        if (_ygr is not null)
+            _ygr.SynchronizeHostInterrupt();
+        else
+            CdBlock.UpdateInterruptLine();
     }
 
     public void ResetButton() => Smpc.ResetButton();

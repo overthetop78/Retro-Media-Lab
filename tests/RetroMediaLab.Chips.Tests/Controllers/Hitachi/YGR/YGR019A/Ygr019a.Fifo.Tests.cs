@@ -11,7 +11,7 @@ public sealed class Ygr019aFifoTests
         {
         }, () =>
         {
-        });
+        }, static _ => { });
         var write = typeof(Ygr019a).GetMethod("WriteFifo", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Action<ushort>>(chip);
         var read = typeof(Ygr019a).GetMethod("ReadFifo", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Func<ushort>>(chip);
         var count = typeof(Ygr019a).GetField("_fifoCount", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -34,7 +34,7 @@ public sealed class Ygr019aFifoTests
         {
         }, () =>
         {
-        });
+        }, static _ => { });
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var control = typeof(Ygr019a).GetField("_transferControl", flags)!;
         var counter = typeof(Ygr019a).GetField("_fifoCount", flags)!;
@@ -53,7 +53,8 @@ public sealed class Ygr019aFifoTests
             {
                 control.SetValue(chip, value);
                 counter.SetValue(chip, count);
-                Assert.Equal((value & 4) != 0 && count < capacity && ((value & 1) == 0 || count > 0), chip.DreqAsserted());
+                bool expectedDreq = (value & 4) != 0 && ((value & 1) != 0 ? count > 0 : count < capacity);
+                Assert.Equal(expectedDreq, chip.DreqAsserted());
                 foreach (int size in new[]
                 {
                     1,

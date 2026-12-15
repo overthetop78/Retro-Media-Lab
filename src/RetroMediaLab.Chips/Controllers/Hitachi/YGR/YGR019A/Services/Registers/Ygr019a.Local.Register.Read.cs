@@ -9,22 +9,36 @@ public sealed partial class Ygr019a
         switch (offset)
         {
             case LocalFifo:
+                if ((_transferControl &
+                    (TransferDirectionMask | TransferEnableMask))
+                    == TransferDirectionMask &&
+                    _fifoCount == 1)
+                {
+                    _transferControl |= TransferEnableMask;
+                }
+
                 return ReadFifo();
 
             case LocalTransferControl:
                 return _transferControl;
 
-            case LocalMailboxStatus:
-                return _mailboxStatus;
+            case LocalCdIrqLow:
+                return _cdIrqLow;
 
-            case LocalCdIrqFlags:
-                return _cdIrqFlags;
+            case LocalCdIrqHigh:
+                return _cdIrqHigh;
 
-            case LocalRegister08:
-                return _register08;
+            case LocalCdMaskLow:
+                return _cdMaskLow;
 
-            case LocalHirqMask:
-                return _hirqMask;
+            case LocalCdMaskHigh:
+                return _cdMaskHigh;
+
+            case LocalRegister0C:
+                return Register0C;
+
+            case LocalRegister0E:
+                return _register0E;
 
             case LocalMailbox1:
                 return _commandRegister1;
@@ -38,11 +52,17 @@ public sealed partial class Ygr019a
             case LocalMailbox4:
                 return _commandRegister4;
 
+            case LocalRegister18:
+                return _register18;
+
             case LocalRegister1A:
                 return _register1A;
 
             case LocalRegister1C:
                 return _register1C;
+
+            case LocalHirqSet:
+                return _hirq;
         }
 
         Debug.Assert(false);

@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
 
 public sealed partial class Ygr019a
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ushort HostReadWord(uint offset)
     {
         switch (offset)
@@ -34,7 +36,7 @@ public sealed partial class Ygr019a
 
             case HostMailbox4:
             case HostMailbox4Mirror:
-                _mailboxStatus |= MailboxResponseReadFlag;
+                _cdIrqLow |= MailboxResponseReadFlag;
                 return _responseRegister4;
 
             case HostMpegRgb:
@@ -77,7 +79,7 @@ public sealed partial class Ygr019a
                     | _responseRegister3;
 
             case HostMailbox4:
-                _mailboxStatus |= MailboxResponseReadFlag;
+                _cdIrqLow |= MailboxResponseReadFlag;
 
                 return ((uint)_responseRegister4 << WordBitCount)
                     | _responseRegister4;

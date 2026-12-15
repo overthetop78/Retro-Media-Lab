@@ -24,22 +24,35 @@ public sealed partial class Ygr019a
 
     private const uint LocalFifo = 0x00;
     private const uint LocalTransferControl = 0x02;
-    private const uint LocalMailboxStatus = 0x04;
-    private const uint LocalCdIrqFlags = 0x06;
-    private const uint LocalRegister08 = 0x08;
-    private const uint LocalHirqMask = 0x0A;
+    private const uint LocalCdIrqLow = 0x04;
+    private const uint LocalCdIrqHigh = 0x06;
+    private const uint LocalCdMaskLow = 0x08;
+    private const uint LocalCdMaskHigh = 0x0A;
     private const uint LocalRegister0C = 0x0C;
+    private const uint LocalRegister0E = 0x0E;
 
     private const uint LocalMailbox1 = 0x10;
     private const uint LocalMailbox2 = 0x12;
     private const uint LocalMailbox3 = 0x14;
     private const uint LocalMailbox4 = 0x16;
 
+    private const uint LocalRegister18 = 0x18;
     private const uint LocalRegister1A = 0x1A;
     private const uint LocalRegister1C = 0x1C;
     private const uint LocalHirqSet = 0x1E;
 
-    private const ushort Register08WriteMask = 0x0003;
-    private const ushort LocalHirqMaskWriteMask = 0x0070;
+    private const ushort TransferControlWriteMask = 0x000F;
+    private const ushort CdIrqLowWriteMask = 0x0003;
+    private const ushort CdMaskLowWriteMask = 0x0003;
+    private const ushort CdMaskHighWriteMask = 0x0070;
+
+    private const ushort Register0CWriteMask = 0x0003;
+    private const ushort Register18WriteMask = 0x003F;
+    private const ushort Register1AWriteMask = 0x00D7;
+    private const ushort Register1CWriteMask = 0x00FF;
+
+    private const ushort HirqValidMask = 0x3FFF;
+
+    private const ushort MailboxCommandWrittenFlag = 0x0001;
     private const ushort MailboxResponseReadFlag = 0x0002;
 }

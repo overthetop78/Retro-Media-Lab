@@ -198,3 +198,301 @@ Les mesures avant ont été obtenues avant l’annulation et restent une référ
 Le banc réutilisable reste dans Benchmarks/Ygr019a.Cd.Transfer.Benchmark.cs et son projet, à côté du banc du lot 1. Les DLL de référence sont conservées sous Baseline/{Debug,Release}/Ygr019a.Cd.Transfer.{Chips,Sega,Tests}.dll ; les JSON sous Results/Ygr019a.Cd.Transfer.Baseline.{Debug,Release}.json. Ces fichiers restent locaux et ignorés par Git. Leur utilité est la comparaison avant/après des prochains changements réels du transfert. Le banc de registres existant conserve ses éléments de compilation explicites pour pouvoir coexister avec ce second lanceur.
 
 Le lot suivant n’est pas anticipé : aucune implémentation de fonctionnalité matérielle manquante n’est engagée sans son périmètre et ses données.
+
+## Audit bbeb9b3cb — correctif d’inlining et de classement
+
+Cette section et le lot 3 ci-dessous décrivent le code courant ; les sections précédentes restent les résultats historiques des étapes initiales. Référence avant : `bbeb9b3cbea9e84c8f09230a740f74e385b7ee43`, sans inlining supplémentaire. Aucun commit créé automatiquement.
+
+### Mesure indépendante des attributs
+
+Les sept attributs proposés ont d’abord été appliqués seuls : HostReadWord/Long, HostWriteWord/Long, LocalReadWord, LocalWriteWord et CheckFifoWait. Aucun déplacement de méthode ni changement matériel pendant cette mesure. Même banc réutilisé ; ajout des lectures/écritures Host 32 bits, intrinsèques et routées, pour mesurer les deux méthodes longues. Les versions avant et après utilisent le même exécutable de banc dans chaque comparaison. A/B/B/A, neuf échantillons par processus, tiering désactivé ; les médianes réunissent dix-huit échantillons par version.
+
+| Attribut / chemin routé | Debug sans → sept attributs, ns | Release sans → sept attributs, ns |
+| --- | ---: | ---: |
+| SaturnHostRegisterRead | 5.998 → 6.316 | 4.193 → 3.522 |
+| SaturnHostRegisterWrite | 5.226 → 5.536 | 3.329 → 3.189 |
+| SaturnHostReadLong | 6.682 → 6.030 | 3.721 → 3.813 |
+| SaturnHostWriteLong | 4.880 → 4.956 | 2.394 → 2.555 |
+| SaturnLocalRegisterRead | 6.329 → 6.058 | 3.546 → 3.350 |
+| SaturnLocalRegisterWrite | 5.906 → 5.573 | 3.079 → 3.390 |
+| SaturnWaitInactive | 5.906 → 6.035 | 3.108 → 3.493 |
+
+Le contrôle JIT hors mesure confirme que les trois raccordements examinés en Debug (ABusReadWord, Sh1ReadWord, CheckABusWait) restent en MinOpts et contiennent les mêmes appels aux méthodes de la puce, avec ou sans attribut. Les écarts Debug ne prouvent donc pas un gain d’inlining. En Release, ABusReadWord passe d’un tail jump de 32 octets à un corps intégrant la lecture Host de 160 octets. Les désassemblages sont conservés dans Profiling/JIT ; aucune valeur chronométrée sous désassemblage n’est utilisée.
+
+Un second contrôle limité à HostReadWord et LocalReadWord donne en Release 3,993 → 3,593 ns pour la lecture Host (−10,02 %), mais 3,521 → 3,537 ns pour la lecture Local (+0,46 %). Le bénéfice Local n’est donc pas reproductible ; son attribut est finalement retiré. **Seul HostReadWord conserve AggressiveInlining dans le code livré.** Les cinq autres attributs proposés n’ont pas apporté de bénéfice suffisamment établi et restent retirés. Les blocs fonctionnels du lot suivant ne les réintroduisent pas automatiquement.
+
+CheckFifoWait est déplacé sans modification de corps dans Services/Fifo/Ygr019a.Fifo.Wait.cs. DreqAsserted reste seul dans Services/Dma/Ygr019a.Dma.Request.cs. WordTransferCount et LongTransferCount sont déplacés vers les constantes FIFO. Les cinq fichiers Saturn Host.Read/Write/Wait et Local.Read/Write sont renommés Saturn.Ygr.Bus.Host.Read/Write/Wait.cs et Saturn.Ygr.Bus.Local.Read/Write.cs, sans changement de type, namespace ou corps.
+
+Avant le lot matériel suivant, Chips/SegaEmu compilent en Debug/Release et les 2 tests YGR ainsi que les 28 tests Saturn passent dans chaque configuration. Le surcoût Debug de la séparation n’est pas résolu par les seuls attributs demandés : aucune optimisation Debug forcée, modification de compilation ou fusion des responsabilités n’est introduite.
+
+## Lot 3 corrigé — registres, interruptions et reset global
+
+Le premier texte du lot 3, qui proposait ReceiveCdSubcode, _cdSubcodeSymbol, _cdDecoderStatus et un symbole à l’offset 0x18, est écarté intégralement. Aucun de ces éléments ni cadencement de 7 350 événements/s n’est ajouté. Le port 0x18 reste un registre selon le complément fourni.
+
+Référence indépendante consultée : [Ymir, ygr.cpp](https://raw.githubusercontent.com/ymir-emu/Ymir/main/libs/ymir-core/src/ymir/hw/cdblock/ygr.cpp), accès normaux CDBReadWord/CDBWriteWord et Reset/SectorTransferDone. Les opérations debugger peek/poke ne sont pas transposées aux accès ordinaires de RML. Il s’agit d’un oracle d’implémentation LLE, pas d’une validation sur matériel réel. La documentation dev-notes liée par le complément n’a pas pu être ouverte ; le code source a été consulté directement.
+
+### Changements matériels appliqués
+
+Les huit remplacements et le nouveau reset fournis sont intégrés sous YGR019A. CDIRQL/CDIRQU et CDMSKL/CDMSKU remplacent les champs confondus antérieurs ; HIRQMASK reste indépendant du masque CD. Les écritures de CDIRQU acquittent par ET. Les écritures locales appliquent les masques fournis (TRCTL 000F, CDIRQL/CDMSKL 0003, CDMSKU 0070, REG0C 0003, REG18 003F, REG1A 00D7, REG1C 00FF). REG0E est stocké sur seize bits, REG0C et HIRQ deviennent lisibles. HIRQ assert est borné à 3FFF. Les écritures CR4 et lectures RR4 positionnent respectivement les deux bits du statut bas. Les accès Host 32 bits conservent leur sémantique RML, y compris les miroirs et l’ordre FIFO.
+
+CdIrq borne les événements à 0070 et teste seulement le masque CD haut. CompleteCdSector publie l’événement 0010. Le transfert accéléré conserve son corps : une seule ligne remplace CdIrq(0x10) par CompleteCdSector, sans nouvelle copie, FIFO, découpe de span ni moteur DMA. Le global Reset efface tous les registres et les mots FIFO, puis remet ses pointeurs à zéro ; le reset TRCTL continue de ne pas effacer le contenu FIFO. SaturnCdDrive.Reset appelle ce reset global avant de réinitialiser son état et sa communication. Le raccordement global Saturn existant reste inchangé.
+
+Les tests antérieurs sont corrigés uniquement pour les comportements remplacés, avec Ymir comme oracle : statut mailbox 0003, masque CD indépendant du masque Host et REG0C limité à 0003. Les nouveaux tests couvrent les masques, la stabilité des lectures, les événements commande/réponse, l’acquittement sélectif et le nouvel événement après acquittement, les événements CD masqués/autorisés, les deux resets et la remise à zéro complète sans interruption supplémentaire.
+
+### Validation finale
+
+| Validation | Debug | Release |
+| --- | ---: | ---: |
+| Compilation Chips et SegaEmu | Réussie | Réussie |
+| Tests intrinsèques YGR (2 précédents + 18 nouveaux cas) | 20/20 | 20/20 |
+| Transferts/raccordements Saturn (28 précédents + 2 nouveaux) | 30/30 | 30/30 |
+
+Les deux nouveaux cas Saturn vérifient le reset du circuit depuis le lecteur et l’ordre DMA0 terminé → FAD avancé → read-ahead → interruption CD, avec comparaison complète des 2 436 octets transférés, sous-canaux compris. Un test intrinsèque confirme l’absence d’allocation pendant 10 000 notifications CD. Aucun nouveau projet de tests ; aucune dépendance externe ni fichier créé par ces cas permanents. Les compilations ne signalent que les quatre NU1900 déjà décrits, sans avertissement de code nouveau.
+
+### Transfert complet avant/après
+
+Réutilisation du banc CD conservé : même fixture compilée et figée dans Baseline/*/Ygr019a.Cd.Transfer.Tests.dll pour les deux versions, mêmes secteurs synthétiques de 2 448 octets et mêmes 1 218 mots transférés (2 436 octets hors synchronisation). La fixture actuelle des nouveaux tests n’est pas utilisée pour la comparaison temporelle, afin de ne pas introduire ses nouveaux callbacks dans une seule version. Réinitialisation FAD incluse des deux côtés, oracle complet des octets hors mesure, ressources libérées dans finally. A/B/B/A, dix-huit échantillons par version issus de deux processus. Aucun build, test ou autre benchmark simultané.
+
+| Transfert | Debug avant → après, ns | Écart | Release avant → après, ns | Écart |
+| --- | ---: | ---: | ---: | ---: |
+| CompleteSector | 321.038 → 333.795 | +3.97 % | 173.442 → 167.015 | -3.71 % |
+| CompleteSectorWrapped | 358.910 → 347.885 | -3.07 % | 162.468 → 163.077 | +0.38 % |
+
+Les références initiales en passage simple (323,355/164,315 ns, ou 352,820/160,420 ns avec bouclage) restent conservées. Les références avant du tableau alterné sont rejouées depuis ces mêmes DLL, sans reconstruction. Les écarts mesurés sont présentés sans attribuer un gain aux corrections matérielles. Allocation : zéro octet par secteur pour les quatre charges avant/après. Le surcoût Debug mesuré reste visible.
+
+### Registres et raccordements, version finale
+
+Avant = bbeb9b3cb sans nouveaux attributs ; après = corrections matérielles et seul attribut HostReadWord conservé. Cette comparaison ne sert pas à attribuer un effet à l’inlining seul, déjà mesuré séparément ci-dessus. Même banc, charge, protocole et oracle FIFO. Toutes les lignes sont à zéro octet/opération.
+
+| Opération | Debug avant → après, ns | Écart | Release avant → après, ns | Écart |
+| --- | ---: | ---: | ---: | ---: |
+| FifoWrite | 3.048 → 3.958 | +29.83 % | 1.735 → 1.798 | +3.64 % |
+| FifoRead | 3.669 → 4.584 | +24.94 % | 1.691 → 1.672 | -1.10 % |
+| RegisterRead | 4.455 → 4.638 | +4.09 % | 3.514 → 3.564 | +1.41 % |
+| RegisterWrite | 3.327 → 3.096 | -6.93 % | 3.257 → 3.200 | -1.76 % |
+| HostReadLong | 3.758 → 3.850 | +2.45 % | 3.306 → 3.331 | +0.75 % |
+| HostWriteLong | 3.148 → 3.230 | +2.61 % | 2.380 → 2.495 | +4.84 % |
+| SaturnHostReadLong | 7.933 → 5.979 | -24.62 % | 3.748 → 3.738 | -0.25 % |
+| SaturnHostWriteLong | 5.354 → 4.876 | -8.94 % | 2.205 → 2.256 | +2.32 % |
+| LocalRegisterRead | 3.884 → 3.881 | -0.07 % | 3.272 → 2.872 | -12.25 % |
+| LocalRegisterWrite | 3.181 → 3.065 | -3.65 % | 2.835 → 2.602 | -8.20 % |
+| SaturnHostRegisterRead | 5.926 → 6.397 | +7.94 % | 4.219 → 3.505 | -16.93 % |
+| SaturnHostRegisterWrite | 5.856 → 5.219 | -10.88 % | 3.483 → 3.856 | +10.71 % |
+| SaturnLocalRegisterRead | 6.307 → 5.916 | -6.19 % | 3.677 → 3.488 | -5.13 % |
+| SaturnLocalRegisterWrite | 5.493 → 5.549 | +1.01 % | 3.106 → 3.209 | +3.31 % |
+| SaturnWaitInactive | 5.865 → 5.896 | +0.53 % | 3.216 → 3.432 | +6.71 % |
+| DreqInactive | 3.723 → 3.784 | +1.66 % | 3.043 → 2.845 | -6.49 % |
+| WaitInactive | 4.176 → 3.723 | -10.83 % | 3.073 → 3.109 | +1.18 % |
+| DreqActiveEmpty | 4.260 → 3.858 | -9.44 % | 2.815 → 2.809 | -0.24 % |
+| WaitActiveEmpty | 5.462 → 4.938 | -9.60 % | 2.899 → 3.083 | +6.37 % |
+| DreqActiveReady | 4.390 → 3.770 | -14.12 % | 2.615 → 2.629 | +0.52 % |
+| WaitActiveReadyLong | 5.300 → 4.843 | -8.62 % | 3.197 → 3.496 | +9.35 % |
+
+Statistiques détaillées des transferts et des cinq raccordements principaux (minimum / moyenne / médiane / maximum, ns) :
+
+| Charge / build / version | Statistiques |
+| --- | ---: |
+| CompleteSector / Debug / Before | 309.100 / 345.660 / 321.038 / 501.550 |
+| CompleteSector / Debug / After | 309.520 / 370.048 / 333.795 / 586.505 |
+| CompleteSectorWrapped / Debug / Before | 329.515 / 379.084 / 358.910 / 568.160 |
+| CompleteSectorWrapped / Debug / After | 324.110 / 347.497 / 347.885 / 379.955 |
+| CompleteSector / Release / Before | 159.290 / 180.451 / 173.442 / 225.105 |
+| CompleteSector / Release / After | 161.145 / 175.898 / 167.015 / 228.430 |
+| CompleteSectorWrapped / Release / Before | 158.880 / 164.615 / 162.468 / 175.610 |
+| CompleteSectorWrapped / Release / After | 158.330 / 164.865 / 163.077 / 181.960 |
+| SaturnHostRegisterRead / Debug / Before | 5.704 / 6.072 / 5.926 / 7.453 |
+| SaturnHostRegisterRead / Debug / After | 6.112 / 6.553 / 6.397 / 8.841 |
+| SaturnHostRegisterWrite / Debug / Before | 5.033 / 5.713 / 5.856 / 6.167 |
+| SaturnHostRegisterWrite / Debug / After | 4.982 / 5.300 / 5.219 / 6.014 |
+| SaturnLocalRegisterRead / Debug / Before | 5.531 / 6.281 / 6.307 / 7.394 |
+| SaturnLocalRegisterRead / Debug / After | 5.302 / 5.933 / 5.916 / 6.748 |
+| SaturnLocalRegisterWrite / Debug / Before | 5.115 / 5.674 / 5.493 / 6.731 |
+| SaturnLocalRegisterWrite / Debug / After | 4.819 / 5.546 / 5.549 / 6.736 |
+| SaturnWaitInactive / Debug / Before | 5.715 / 5.983 / 5.865 / 6.476 |
+| SaturnWaitInactive / Debug / After | 5.648 / 6.036 / 5.896 / 6.975 |
+| SaturnHostRegisterRead / Release / Before | 3.885 / 4.847 / 4.219 / 7.268 |
+| SaturnHostRegisterRead / Release / After | 3.456 / 3.581 / 3.505 / 4.054 |
+| SaturnHostRegisterWrite / Release / Before | 3.234 / 3.827 / 3.483 / 6.461 |
+| SaturnHostRegisterWrite / Release / After | 3.668 / 3.935 / 3.856 / 4.669 |
+| SaturnLocalRegisterRead / Release / Before | 3.476 / 3.748 / 3.677 / 4.424 |
+| SaturnLocalRegisterRead / Release / After | 3.237 / 3.648 / 3.488 / 5.987 |
+| SaturnLocalRegisterWrite / Release / Before | 3.021 / 3.218 / 3.106 / 3.647 |
+| SaturnLocalRegisterWrite / Release / After | 2.588 / 3.426 / 3.209 / 4.946 |
+| SaturnWaitInactive / Release / Before | 3.029 / 3.284 / 3.216 / 3.678 |
+| SaturnWaitInactive / Release / After | 3.235 / 3.760 / 3.432 / 5.096 |
+
+### Conservation et limites
+
+Racine inchangée : artifacts/Tests_Chips/Controllers/Hitachi/YGR/YGR019A. Les références originales, les DLL avant l’inlining et les DLL CD figées restent dans Baseline/Debug et Baseline/Release. Current/Debug et Current/Release contiennent désormais les DLL Chips/SegaEmu finales ; les versions intermédiaires Selected/Inlining restent identifiées pour la revue des mesures. Les deux projets de banc et leurs sources restent dans Benchmarks. Les passages et statistiques sont conservés dans Results ; ils ont une utilité identifiée pour reproduire les comparaisons A/B/B/A. Aucun artifact ajouté à Git.
+
+Les fichiers JSON Ygr019a.Inlining.*, Ygr019a.Selected.*, Ygr019a.Registers.* et Ygr019a.Registers.Cd.Transfer.* identifient les étapes ; le suffixe Selected désigne l’essai intermédiaire à deux attributs, pas le code final à un attribut. Les empreintes SHA-256 de chaque DLL mesurée sont incluses dans les JSON. Les synthèses numériques sont conservées dans Ygr019a.Audit.Comparison.json et ce document, qui ne dépend pas des journaux bruts.
+
+Le lot ne corrige ni DREQ, ni l’interruption externe hôte, ni les transactions locales 8/32 bits. Aucun sous-code individuel, CRC/EDC supplémentaire, contexte de sauvegarde ou modèle YGR022 n’est ajouté. Le SH7034 et MediaEngine restent inchangés. Aucun benchmark de jeu ou FPS Saturn n’est lancé. La validation fonctionnelle des cas exécutés réussit ; elle ne constitue ni une preuve sur matériel réel ni une disparition des surcoûts des raccordements Debug. Aucun autre inlining, aucune option de compilation forcée et aucune complexification supplémentaire pour les écarts subnanoseconde.
+
+## Lots 4 et 5 — DREQ, ligne hôte, TE et resets
+
+Les sections précédentes décrivent des étapes historiques. Le code courant ajoute les corrections ci-dessous, sans changer SCU, SH7034, MediaEngine ni la capacité FIFO de 4 096 mots. Base Git inchangée : `bbeb9b3cbea9e84c8f09230a740f74e385b7ee43`, puis worktree des lots 3, 4 et 5 exécutés successivement. Aucune sauvegarde Saturn partielle ni couche de compatibilité de constructeur créée.
+
+### Lot 4 et complément SCU
+
+DreqAsserted vérifie maintenant TE puis la condition propre à DIR : Local→Host autorisé si la FIFO n’est pas pleine ; Host→Local autorisé si elle n’est pas vide. La pleine FIFO Host→Local retourne donc true au lieu de false. L’oracle du test existant est corrigé selon la table matérielle fournie et Ymir UpdateFIFODREQ, sans toucher les autres attentes FIFO.
+
+Le premier callback hôte de type Action a été écarté avant application ; le contrat final est Action<bool>. UpdateHostInterrupt publie directement le niveau HIRQ & HIRQMASK, actif ou inactif, après écriture HIRQ Local, acquittement HIRQ Host, écriture HIRQMASK Host Word/Long, et reset global. Aucun niveau doublonné n’est stocké dans YGR. Tous les constructeurs de production et de tests sont adaptés au troisième callback obligatoire. Les snapshots antérieurs sont pris en charge seulement par le banc de comparaison ; aucun ancien constructeur n’est réintroduit en production.
+
+Saturn.Machine raccorde le YGR directement à Scu.SetCdInterruptLine, déjà disponible avant la construction du circuit. La connexion d’interruption de SaturnCdBlock conserve ce callback en HLE et devient une fonction vide en LLE, pour empêcher les registres HLE de piloter la ligne LLE. Les mécanismes de mémorisation, interdiction et acquittement existants du SCU sont réutilisés ; aucun second gestionnaire ni modification SCU.
+
+La validation intrinsèque couvre les niveaux false/true après masquage, démasquage, acquittement partiel/complet et reset, les écritures de masque 16/32 bits, l’indépendance des événements CD et l’absence d’allocation de publication. Le nouveau cas d’intégration raccorde YGR à un vrai Scu et vérifie IST/AIACK : émission, désactivation, acquittement, nouvel événement, puis absence de réactivation après reset YGR. Les appels mémoire et la livraison CPU du bus SCU sont neutres dans ce test : il vérifie le contrôleur, pas un programme invité.
+
+Au terme du lot 4 : compilations Chips/SegaEmu réussies, 24/24 tests YGR et 31/31 Saturn en Debug et Release. Mesure A/B/B/A sans campagne simultanée, neuf échantillons par processus de un million d’appels, même banc et même récepteur hôte vide ; le temps du traitement SCU/CPU n’est pas inclus dans le microbanc. Seule la nouvelle publication du niveau est incluse. Toutes les opérations restent à zéro octet/appel.
+
+| Opération | Debug avant → après, ns | Écart | Release avant → après, ns | Écart |
+| --- | ---: | ---: | ---: | ---: |
+| HirqAcknowledgePartial | 3.351 → 6.298 | +87.96 % | 3.440 → 3.669 | +6.67 % |
+| HirqMaskPending | 3.167 → 6.383 | +101.52 % | 2.463 → 3.233 | +31.25 % |
+| HirqMaskInactive | 3.256 → 6.412 | +96.97 % | 2.896 → 3.386 | +16.92 % |
+| HirqSetPending | 3.031 → 6.139 | +102.51 % | 2.842 → 2.817 | -0.90 % |
+| DreqInactive | 3.129 → 3.087 | -1.33 % | 3.474 → 2.653 | -23.63 % |
+| DreqActiveEmpty | 3.775 → 3.571 | -5.40 % | 4.274 → 2.739 | -35.91 % |
+| DreqActiveReady | 3.642 → 3.640 | -0.05 % | 3.796 → 2.729 | -28.10 % |
+| DreqHostToLocalFull | 3.369 → 3.824 | +13.50 % | 3.456 → 2.595 | -24.91 % |
+| DreqLocalToHostFull | 3.324 → 3.621 | +8.95 % | 2.887 → 2.653 | -8.08 % |
+
+Le surcoût des écritures HIRQ/HIRQMASK n’est pas masqué : ces écritures transmettent maintenant aussi les niveaux actifs/inactifs au récepteur, contrairement à la référence avant. Aucun filtrage par un second état mémorisé n’est introduit pour supprimer ces publications requises. Le microbanc confirme explicitement que le résultat pleine FIFO Host→Local passe de false à true. Les variations DREQ sont celles du prédicat logiciel corrigé, pas une accélération démontrée de la machine complète.
+
+### Lot 5 — opérations Local et reset de l’assemblage
+
+ReadFifo/WriteFifo restent génériques et les opérations Host restent inchangées. ReadLocalFifo active TE seulement pour DIR=1/TE=0 à la lecture du dernier mot. WriteLocalFifo écrit le mot puis désactive TE pour DIR=1/TE=1. Les registres Local seuls appellent ces opérations. Les deux helpers et leurs attributs AggressiveInlining sont ceux fournis pour la correction matérielle ; aucun changement d’options JIT/Debug.
+
+SaturnMachine conserve le circuit dans _ygr. ResetScu réinitialise le SCU puis republie la ligne depuis YGR en LLE ou depuis SaturnCdBlock en HLE. ResetNoLoad réinitialise le YGR avant le bloc CD et le SCU : l’ordre évite de republier d’anciens HIRQ pendant le reset global. SaturnCdDrive.Reset revient à son propre état de lecteur et de communication ; il ne réinitialise plus le circuit voisin. Le test antérieur de reset du lecteur est adapté à cette responsabilité explicitement corrigée, avec vérification que commandes, REG18 et FIFO restent conservés.
+
+Les nouveaux tests intrinsèques vérifient le dernier mot, l’absence d’effet TE sur un accès Host, l’écriture Local avec DIR=1/TE=1, la conservation de TE en DIR=0, et la republication du niveau courant. Les tests de reset SCU exécutent la vraie méthode privée ResetScu sur une vue de câblage non démarrée qui emprunte un Scu et un bloc CD réellement construits : ni CPU, ni BIOS, ni vidéo, ni thread d’émulation créé par cette vue. Ils opposent volontairement les demandes HLE et YGR pour vérifier la source sélectionnée, testent la republication après reset indépendant et la séquence reset YGR puis reset SCU. Les composants propriétaires sont libérés dans finally. L’ordre complet ResetNoLoad est contrôlé dans le diff ; aucun démarrage ni reset global d’une Saturn exécutant un jeu n’est revendiqué.
+
+Un premier nouveau test de séquence omettait le Reset initial du SCU avant de produire une demande et lisait donc un IST déjà délivré. Sa préparation est corrigée pour reproduire l’initialisation réelle du SCU, sans modifier la valeur attendue ni le code de production. Il passe après cette correction.
+
+| Validation finale | Debug | Release |
+| --- | ---: | ---: |
+| Compilation Chips/SegaEmu | Réussie | Réussie |
+| Tests intrinsèques YGR | 30/30 | 30/30 |
+| Transferts/raccordements Saturn | 34/34 | 34/34 |
+
+Les compilations ne signalent que les NU1900 déjà connus. Aucun avertissement de code nouveau, aucune assertion désactivée. Les accès SH7034 Read32/Write32 ont été relus et transmettent directement la transaction au bus externe : leur éventuel découpage selon le BSC reste au futur audit SH7034. Les quatre accès YGR Local 8/32 bits restent inchangés. Aucun contexte de sauvegarde YGR n’est inventé ; registres, FIFO et compteurs devront être traités par le futur chantier de sauvegarde commun, sans sérialiser callbacks ou niveau recalculable.
+
+### Coût des opérations FIFO Local
+
+Même banc conservé, mêmes DLL avant/après identifiées, .NET 10.0.16, tiering désactivé et A/B/B/A. Neuf échantillons de cent lots de 4 096 mots, un échantillon de chauffe, préparation FIFO/TRCTL hors chronométrage. Mesures via les vrais LocalReadWord/LocalWriteWord à l’offset zéro. En DIR=1, la transition TE survient au dernier mot de lecture ou au premier mot écrit du lot ; en DIR=0, TE reste inchangé. Le coût affiché est par mot et inclut le délégué, le dispatch de registre, le helper Local et la boucle ; ce n’est pas le seul coût de la transition TE. Aucun build ni test simultané.
+
+| Opération | Debug avant → après, ns | Écart | Release avant → après, ns | Écart |
+| --- | ---: | ---: | ---: | ---: |
+| LocalFifoReadLocalToHost | 7.650 → 11.961 | +56.35 % | 2.387 → 2.417 | +1.26 % |
+| LocalFifoReadHostToLocal | 6.224 → 11.441 | +83.82 % | 2.437 → 2.543 | +4.36 % |
+| LocalFifoWriteLocalToHost | 5.521 → 7.754 | +40.45 % | 1.978 → 2.426 | +22.65 % |
+| LocalFifoWriteHostToLocal | 5.460 → 7.515 | +37.64 % | 2.108 → 3.025 | +43.49 % |
+
+Allocation : zéro octet/opération pour toutes les charges. Le surcoût des helpers Local reste significatif en proportion ; aucune neutralité de performances ni bénéfice des deux nouveaux attributs n’est annoncé. Une décision utilisateur a été demandée avant d’ajuster le découpage fourni pour chercher à réduire ces appels. Les corrections TE fonctionnelles sont conservées en attendant.
+
+Statistiques détaillées (minimum / moyenne / médiane / maximum, ns) :
+
+| Lot / opération / build / version | Statistiques |
+| --- | ---: |
+| 4 / HirqAcknowledgePartial / Debug / Before | 3.080 / 3.464 / 3.351 / 4.196 |
+| 4 / HirqAcknowledgePartial / Debug / After | 5.864 / 6.324 / 6.298 / 7.032 |
+| 4 / HirqMaskPending / Debug / Before | 3.026 / 3.352 / 3.167 / 4.508 |
+| 4 / HirqMaskPending / Debug / After | 6.117 / 6.678 / 6.383 / 9.198 |
+| 4 / HirqMaskInactive / Debug / Before | 3.022 / 3.336 / 3.256 / 3.926 |
+| 4 / HirqMaskInactive / Debug / After | 5.801 / 6.607 / 6.412 / 10.268 |
+| 4 / HirqSetPending / Debug / Before | 2.804 / 3.112 / 3.031 / 3.885 |
+| 4 / HirqSetPending / Debug / After | 5.784 / 6.231 / 6.139 / 7.538 |
+| 4 / DreqInactive / Debug / Before | 3.022 / 3.511 / 3.129 / 5.701 |
+| 4 / DreqInactive / Debug / After | 3.022 / 3.254 / 3.087 / 3.770 |
+| 4 / DreqActiveEmpty / Debug / Before | 3.501 / 4.098 / 3.775 / 5.956 |
+| 4 / DreqActiveEmpty / Debug / After | 3.471 / 3.646 / 3.571 / 4.382 |
+| 4 / DreqActiveReady / Debug / Before | 3.501 / 3.869 / 3.642 / 5.184 |
+| 4 / DreqActiveReady / Debug / After | 3.479 / 3.849 / 3.640 / 5.215 |
+| 4 / DreqHostToLocalFull / Debug / Before | 3.239 / 3.393 / 3.369 / 3.690 |
+| 4 / DreqHostToLocalFull / Debug / After | 3.672 / 3.930 / 3.824 / 5.203 |
+| 4 / DreqLocalToHostFull / Debug / Before | 3.241 / 3.383 / 3.324 / 3.679 |
+| 4 / DreqLocalToHostFull / Debug / After | 3.474 / 3.697 / 3.621 / 4.048 |
+| 4 / HirqAcknowledgePartial / Release / Before | 2.804 / 3.975 / 3.440 / 6.087 |
+| 4 / HirqAcknowledgePartial / Release / After | 2.810 / 3.911 / 3.669 / 5.533 |
+| 4 / HirqMaskPending / Release / Before | 2.373 / 2.593 / 2.463 / 3.246 |
+| 4 / HirqMaskPending / Release / After | 3.022 / 3.528 / 3.233 / 5.523 |
+| 4 / HirqMaskInactive / Release / Before | 2.374 / 3.007 / 2.896 / 4.325 |
+| 4 / HirqMaskInactive / Release / After | 3.019 / 3.930 / 3.386 / 6.232 |
+| 4 / HirqSetPending / Release / Before | 2.592 / 3.066 / 2.842 / 4.450 |
+| 4 / HirqSetPending / Release / After | 2.593 / 2.858 / 2.817 / 3.288 |
+| 4 / DreqInactive / Release / Before | 2.804 / 3.490 / 3.474 / 4.282 |
+| 4 / DreqInactive / Release / After | 2.588 / 2.731 / 2.653 / 3.265 |
+| 4 / DreqActiveEmpty / Release / Before | 2.832 / 4.145 / 4.274 / 4.722 |
+| 4 / DreqActiveEmpty / Release / After | 2.589 / 2.944 / 2.739 / 4.344 |
+| 4 / DreqActiveReady / Release / Before | 2.589 / 3.817 / 3.796 / 5.364 |
+| 4 / DreqActiveReady / Release / After | 2.588 / 2.893 / 2.729 / 3.641 |
+| 4 / DreqHostToLocalFull / Release / Before | 2.804 / 3.578 / 3.456 / 4.718 |
+| 4 / DreqHostToLocalFull / Release / After | 2.373 / 2.579 / 2.595 / 2.954 |
+| 4 / DreqLocalToHostFull / Release / Before | 2.804 / 2.988 / 2.887 / 3.463 |
+| 4 / DreqLocalToHostFull / Release / After | 2.588 / 2.858 / 2.653 / 4.451 |
+| 5 / LocalFifoReadLocalToHost / Debug / Before | 7.299 / 7.777 / 7.650 / 8.802 |
+| 5 / LocalFifoReadLocalToHost / Debug / After | 11.348 / 13.292 / 11.961 / 20.263 |
+| 5 / LocalFifoReadHostToLocal / Debug / Before | 5.995 / 6.451 / 6.224 / 8.876 |
+| 5 / LocalFifoReadHostToLocal / Debug / After | 11.117 / 12.135 / 11.441 / 19.011 |
+| 5 / LocalFifoWriteLocalToHost / Debug / Before | 5.192 / 5.693 / 5.521 / 6.689 |
+| 5 / LocalFifoWriteLocalToHost / Debug / After | 7.289 / 8.439 / 7.754 / 12.563 |
+| 5 / LocalFifoWriteHostToLocal / Debug / Before | 5.199 / 5.799 / 5.460 / 7.037 |
+| 5 / LocalFifoWriteHostToLocal / Debug / After | 7.236 / 7.706 / 7.515 / 9.354 |
+| 5 / LocalFifoReadLocalToHost / Release / Before | 2.373 / 2.491 / 2.387 / 3.172 |
+| 5 / LocalFifoReadLocalToHost / Release / After | 2.371 / 2.551 / 2.417 / 3.623 |
+| 5 / LocalFifoReadHostToLocal / Release / Before | 2.372 / 2.558 / 2.437 / 3.053 |
+| 5 / LocalFifoReadHostToLocal / Release / After | 2.379 / 2.677 / 2.543 / 3.105 |
+| 5 / LocalFifoWriteLocalToHost / Release / Before | 1.942 / 2.001 / 1.978 / 2.258 |
+| 5 / LocalFifoWriteLocalToHost / Release / After | 2.381 / 2.645 / 2.426 / 3.742 |
+| 5 / LocalFifoWriteHostToLocal / Release / Before | 1.943 / 2.273 / 2.108 / 3.032 |
+| 5 / LocalFifoWriteHostToLocal / Release / After | 2.384 / 2.889 / 3.025 / 3.795 |
+
+### Références réutilisables
+
+Les snapshots avant lot 4 sont Baseline/{Debug,Release}/Ygr019a.Dreq.Chips.dll ; les snapshots après lot 4 restent Current/*/Ygr019a.Dreq.Chips.dll. Avant/après TE : Baseline/*/Ygr019a.TransferControl.Chips.dll et Current/*/Ygr019a.TransferControl.Chips.dll. Les DLL ordinaires de Current contiennent la dernière version finale et la DLL des tests correspondante. Ces différences sont nécessaires à la reproduction des comportements avant/après et identifiées par SHA-256 dans les JSON.
+
+Les résultats sont Ygr019a.Dreq.* et Ygr019a.LocalFifo.* dans Results, avec synthèse Ygr019a.Dma.Interrupt.Comparison.json. Le banc réutilisable accepte désormais un filtre facultatif après le chemin SegaEmu : Dreq,Hirq ou LocalFifo, pour ne pas rejouer toutes les charges sans changement. Il résout hors chronométrage les constructeurs des snapshots anciens à deux callbacks ou nouveaux à trois callbacks ; aucune compatibilité en production.
+
+Le banc CD existant reste disponible. Depuis le troisième callback obligatoire, utiliser une DLL de fixture compatible avec le binaire mesuré : Baseline/*/Ygr019a.Cd.Transfer.Tests.dll avec la référence CD ancienne, Current/*/RetroMediaLab.LocalEmulationTests.dll avec les DLL courantes. Les deux versions gardent leurs propres constructeurs ; aucun overload artificiel n’est ajouté pour le banc. Aucun benchmark CD supplémentaire ni campagne de jeux n’est lancé dans ces lots 4/5.
+
+
+## Optimisation ciblée du FIFO Local — intégration directe
+
+Les transitions TE sont intégrées directement dans les cases LocalFifo de LocalReadWord et LocalWriteWord. Les fichiers Ygr019a.Fifo.Local.Read.cs et Ygr019a.Fifo.Local.Write.cs sont supprimés. Les autres optimisations restent inchangées. Ce bilan remplace la décision en attente sur le surcoût des helpers du lot 5, sans effacer les mesures historiques.
+
+Protocole : A/B/B/A, snapshot avec helpers contre binaire final sans helpers ; même hôte, .NET 10.0.16, TieredCompilation=0, banc existant compilé en Release et DLL Chips Debug puis Release. Quatre chemins FIFO Local uniquement. Par passage : chauffe puis neuf échantillons de 409 600 opérations, préparation hors chronométrage. Médianes des 18 échantillons par version en ns/op.
+
+| Configuration | Opération | Helpers (ns) | Direct (ns) | Écart |
+|---|---|---:|---:|---:|
+| Debug | LocalFifoReadLocalToHost | 11.314 | 8.774 | -22.44 % |
+| Debug | LocalFifoReadHostToLocal | 11.175 | 8.767 | -21.55 % |
+| Debug | LocalFifoWriteLocalToHost | 10.357 | 5.656 | -45.39 % |
+| Debug | LocalFifoWriteHostToLocal | 8.016 | 7.186 | -10.35 % |
+| Release | LocalFifoReadLocalToHost | 4.440 | 2.637 | -40.61 % |
+| Release | LocalFifoReadHostToLocal | 2.625 | 2.606 | -0.69 % |
+| Release | LocalFifoWriteLocalToHost | 2.198 | 2.191 | -0.34 % |
+| Release | LocalFifoWriteHostToLocal | 2.190 | 2.825 | +29.03 % |
+
+Toutes les mesures sont à 0 octet/opération. Les faibles écarts ne constituent pas un gain démontré. Cette comparaison mesure le retrait des helpers, sans retirer les transitions TE : elle ne prétend pas retrouver partout les coûts historiques antérieurs à la correction matérielle.
+
+Compilations Chips Debug et Release réussies ; 8/8 tests FIFO dans chaque configuration. Transitions TE au dernier mot lu et au premier mot écrit, sens opposé et indépendance du port Host préservés. Aucune campagne machine ni autre optimisation. Avertissement NU1900 de consultation NuGet toujours présent.
+
+Références : Baseline/{Debug,Release}/Ygr019a.LocalFifo.Helpers.Chips.dll et Current/{Debug,Release}/Ygr019a.LocalFifo.Direct.Chips.dll. Les DLL ordinaires Current sont actualisées. Results/Ygr019a.LocalFifo.Direct.Comparison.json conserve SHA-256, minimum, moyenne, médiane, maximum et allocations ; les huit JSON de passages sont disponibles pour reproduction.
+
+
+### Contre-mesure et limite de validation
+
+Un second A/B/B/A du même binaire final donne les résultats suivants, avec le même protocole et toujours 0 octet/opération :
+
+| Configuration | Opération | Helpers (ns) | Direct (ns) | Écart |
+|---|---|---:|---:|---:|
+| Debug | LocalFifoReadLocalToHost | 11.356 | 10.383 | -8.57 % |
+| Debug | LocalFifoReadHostToLocal | 11.428 | 9.129 | -20.11 % |
+| Debug | LocalFifoWriteLocalToHost | 7.477 | 6.136 | -17.94 % |
+| Debug | LocalFifoWriteHostToLocal | 7.380 | 6.113 | -17.17 % |
+| Release | LocalFifoReadLocalToHost | 2.637 | 2.633 | -0.16 % |
+| Release | LocalFifoReadHostToLocal | 2.633 | 3.146 | +19.50 % |
+| Release | LocalFifoWriteLocalToHost | 2.171 | 2.770 | +27.59 % |
+| Release | LocalFifoWriteHostToLocal | 2.163 | 3.081 | +42.40 % |
+
+Le bénéfice Debug est retrouvé, mais les écarts Release ne sont pas stables. Le premier essai avant suppression des méthodes inutilisées donnait environ -18 % pour WriteHostToLocal ; les deux mesures du binaire final donnent au contraire +29 % puis +42 %. Les autres chemins Release varient également. Il serait incorrect de conclure à une optimisation validée en Release ou à une neutralité démontrée. La modification directe demandée est appliquée et les tests fonctionnels passent, mais la validation de performance Release reste ouverte. Aucune autre optimisation ni changement matériel introduit pour compenser. Les résultats Check et leur synthèse restent disponibles pour diagnostic ciblé.
