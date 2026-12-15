@@ -11,7 +11,7 @@ internal sealed partial class ManagedCore
 
     private bool ConfigureDreamcastExecution()
     {
-        DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory);
+        DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory, _firmwarePaths);
         bool useDynarec = DreamcastUseDynarec && GetOption(OptionConstants.DreamcastCpu) != OptionConstants.Interpreter;
         DreamcastOptions.DynarecEnabled.Configure(useDynarec);
         AicaMachine.ConfigureArm7(GetOption(OptionConstants.DreamcastArm7) != OptionConstants.Interpreter);

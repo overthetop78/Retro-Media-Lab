@@ -120,7 +120,7 @@ internal sealed partial class ManagedCore
             : _contentPath.Length == 0 ? (byte)1 : GetOption("bios") == "enabled" ? (byte)3 : (byte)0;
         if (Constants.OptionMachineConstants.MasterSystem.Contains(model))
         {
-            bool hasBios = File.Exists(Path.Combine(_systemDirectory, FirmwareFunctions.MasterSystemBiosFile(_configuration)));
+            bool hasBios = File.Exists(ResolveFirmwarePath(FirmwareFunctions.MasterSystemBiosFile(_configuration)));
             settings.bios = hasBios ? (_contentPath.Length == 0 ? (byte)1 : (byte)3) : (byte)0;
         }
         if (_contentPath.Length == 0 && settings.region_detect == 0)
@@ -132,7 +132,7 @@ internal sealed partial class ManagedCore
             };
             if (pattern is not null)
                 foreach (var (region, code) in new[] { ("U", 1), ("E", 2), ("J", 3) })
-                    if (File.Exists(Path.Combine(_systemDirectory, string.Format(CultureInfo.InvariantCulture, pattern, region))))
+                    if (File.Exists(ResolveFirmwarePath(string.Format(CultureInfo.InvariantCulture, pattern, region))))
                     { settings.region_detect = (byte)code; break; }
         }
         settings.force_dtack = GetOption("force_dtack") == "enabled" ? (byte)1 : (byte)0;
@@ -228,7 +228,7 @@ internal sealed partial class ManagedCore
     {
         if (!ModelConstants.HasMegaCd(configuration.Model) &&
             !(ModelConstants.IsMegaDriveFamily(configuration.Model) && configuration.MegaCdEnabled)) return 0;
-        string destination = Path.Combine(_systemDirectory, Constants.FirmwareConstants.MegaCdFile);
+        string destination = ResolveFirmwarePath(Constants.FirmwareConstants.MegaCdFile);
         if (!File.Exists(destination))
         {
             string? preferred = configuration.Options?.GetValueOrDefault(SettingsConstants.MegaDriveRegion)
@@ -239,7 +239,11 @@ internal sealed partial class ManagedCore
                 .OrderByDescending(item => item.Region == requested)
                 .FirstOrDefault();
             if (legacy.LegacyField is null) return 0;
-            File.Copy(configuration.FirmwarePaths![legacy.LegacyField], destination, overwrite: true);
+            var paths = new Dictionary<string, string>(_firmwarePaths, StringComparer.OrdinalIgnoreCase)
+            {
+                [Constants.FirmwareConstants.MegaCdFile] = configuration.FirmwarePaths![legacy.LegacyField]
+            };
+            _firmwarePaths = paths;
             byte detected = MegaCdBiosRegion(configuration.FirmwarePaths[legacy.LegacyField]);
             return detected != 0 ? detected : legacy.Region;
         }
@@ -283,6 +287,9 @@ internal sealed partial class ManagedCore
         1 => "NTSC-U", 2 => "PAL", 3 => "NTSC-J", _ => "AUTO"
     };
 
+    private string ResolveFirmwarePath(string filename) =>
+        _firmwarePaths.GetValueOrDefault(filename, string.Empty);
+
     private int LoadFirmware(int identifier, Memory<byte> destination)
     {
         byte hardware = (byte)identifier, region = (byte)(identifier >> 8);
@@ -299,7 +306,7 @@ internal sealed partial class ManagedCore
                 _ => region == SystemHardware.Usa ? "bios_U.sms" : region == SystemHardware.Europe ? "bios_E.sms" : "bios_J.sms"
             }
         };
-        string path = Path.Combine(_systemDirectory, filename);
+        string path = ResolveFirmwarePath(filename);
         if (!File.Exists(path)) return 0;
         Stream? stream = null;
         try

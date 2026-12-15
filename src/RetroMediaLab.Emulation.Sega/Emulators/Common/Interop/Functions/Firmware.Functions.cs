@@ -54,19 +54,28 @@ internal static class FirmwareFunctions
     internal static void Prepare(MachineConfiguration configuration, string systemDirectory)
     {
         CoreCatalog.Get(configuration.EmulatorId).PrepareSystem?.Invoke(configuration, systemDirectory);
-        var slots = Slots(configuration);
-        var prepared = new HashSet<string>(StringComparer.Ordinal);
-        void Copy(string path, FirmwareSlot slot)
+        foreach (var (file, path) in ResolvePaths(configuration))
         {
-            var destination = Path.Combine(systemDirectory, slot.FileName.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar));
+            var destination = Path.Combine(systemDirectory, file.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(path, destination, true);
+        }
+    }
+
+    internal static IReadOnlyDictionary<string, string> ResolvePaths(MachineConfiguration configuration)
+    {
+        var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var slots = Slots(configuration);
+        var prepared = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string path, FirmwareSlot slot)
+        {
+            paths[slot.FileName] = path;
             prepared.Add(slot.FieldId);
         }
         foreach (var slot in slots)
             if (configuration.FirmwarePaths?.GetValueOrDefault(slot.FieldId) is { } path)
             {
-                Copy(path, slot);
+                Add(path, slot);
                 if (configuration.EmulatorId == SegaEmu.Constants.CoreConstants.Id
                     && slot.FileName == SegaEmuFirmware.MasterSystemAutoFile)
                 {
@@ -74,7 +83,7 @@ internal static class FirmwareFunctions
                     var regions = SegaEmuFirmware.MasterSystemRegionalFiles.Where(file =>
                         firmware.ExpectedFileNames?.Contains(file, StringComparer.OrdinalIgnoreCase) == true).ToArray();
                     foreach (string file in firmware.IsKnown ? regions : ["bios_U.sms"])
-                        Copy(path, slot with { FileName = file });
+                        Add(path, slot with { FileName = file });
                 }
             }
 
@@ -86,6 +95,7 @@ internal static class FirmwareFunctions
                 foreach (var candidate in FirmwareConfigurationFunctions.Candidates(configuration.Model, FirmwareCatalog.Inspect(path), regionalSms))
                     if (candidate.Compatibility is EmulationFirmwareCompatibility.Official or EmulationFirmwareCompatibility.Compatible
                         && candidate.DestinationFieldId is { } field && !prepared.Contains(field))
-                        Copy(path, regionalSms.Single(slot => slot.FieldId == field));
+                        Add(path, regionalSms.Single(slot => slot.FieldId == field));
+        return paths;
     }
 }

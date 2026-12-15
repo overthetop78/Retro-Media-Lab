@@ -50,6 +50,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
     private bool _saturnScsp2;
     private int _saturnAudioFrames;
     private EmulationInputSnapshot _pendingInput = EmulationInputSnapshot.Empty, _polledInput = EmulationInputSnapshot.Empty;
+    private IReadOnlyDictionary<string, string> _firmwarePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     private string _contentPath = "", _contentDirectory = "", _systemDirectory = "", _saveDirectory = "";
     private int _diskIndex = -1, _bufferedAudioFrames;
     private bool _ejected, _disposed;
@@ -114,7 +115,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
             _systemDirectory = Path.Combine(sessionDirectory, "system");
             _saveDirectory = saveDirectory ?? Path.Combine(sessionDirectory, "saves");
             Directory.CreateDirectory(_contentDirectory); Directory.CreateDirectory(_systemDirectory); Directory.CreateDirectory(_saveDirectory);
-            Emulators.Common.Interop.Functions.FirmwareFunctions.Prepare(configuration, _systemDirectory);
+            _firmwarePaths = Emulators.Common.Interop.Functions.FirmwareFunctions.ResolvePaths(configuration);
             _megaCdBiosRegion = PrepareMegaCdBios(configuration);
             Stream? assembly = null;
             try { assembly = File.OpenRead(typeof(ManagedCore).Assembly.Location); CoreSha256 = Convert.ToHexString(SHA256.HashData(assembly)); }
@@ -243,7 +244,7 @@ internal sealed partial class ManagedCore : IEmulatorCore
             "60hz" => false,
             _ => null
         };
-        string mpegPath = Path.Combine(_systemDirectory, SegaEmuFirmware.SaturnMpegRomFileName);
+        string mpegPath = ResolveFirmwarePath(SegaEmuFirmware.SaturnMpegRomFileName);
         SaturnMachine.CdInitialization cd = new(
             cartridgeType, disc is null ? SaturnCdInterface.Dummy : SaturnCdInterface.Iso, disc,
             File.Exists(mpegPath) ? mpegPath : null, null, null,
@@ -287,12 +288,12 @@ internal sealed partial class ManagedCore : IEmulatorCore
         Stream? sh1Rom = null;
         try
         {
-            bios = OpenMedia(Path.Combine(_systemDirectory, SegaEmuFirmware.SaturnBiosFileName));
+            bios = OpenMedia(ResolveFirmwarePath(SegaEmuFirmware.SaturnBiosFileName));
             if (bios is null && useCdBlockLle)
                 throw new FileNotFoundException("Saturn BIOS", SegaEmuFirmware.SaturnBiosFileName);
             if (useCdBlockLle)
             {
-                string sh1Path = Path.Combine(_systemDirectory, SegaEmuFirmware.SaturnSh1RomFileName);
+                string sh1Path = ResolveFirmwarePath(SegaEmuFirmware.SaturnSh1RomFileName);
                 sh1Rom = OpenMedia(sh1Path) ?? throw new FileNotFoundException("Saturn SH-1 ROM", sh1Path);
             }
             backup = OpenMedia(SaturnBackupPath);

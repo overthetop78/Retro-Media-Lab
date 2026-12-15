@@ -12,12 +12,15 @@ internal sealed class DreamcastStorageException(string path, Exception? inner = 
 
 internal static class DreamcastHostStorage
 {
+    private static IReadOnlyDictionary<string, string> _firmwarePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     private static string _systemDirectory = "";
     private static string _contentDirectory = "";
     private static string _saveDirectory = "";
 
-    internal static void Configure(string systemDirectory, string contentDirectory, string saveDirectory)
+    internal static void Configure(string systemDirectory, string contentDirectory, string saveDirectory,
+        IReadOnlyDictionary<string, string>? firmwarePaths = null)
     {
+        _firmwarePaths = firmwarePaths ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         _systemDirectory = systemDirectory;
         _contentDirectory = contentDirectory;
         _saveDirectory = saveDirectory;
@@ -193,10 +196,6 @@ internal static class DreamcastHostStorage
             if (placeholder != -1)
                 name = name[..placeholder] + prefix + name[(placeholder + 1)..];
 
-            string systemPath = Path.Combine(_systemDirectory, name);
-            if (File.Exists(systemPath))
-                return systemPath;
-
             string writablePath = GetFlashSavePath("", name);
             if (File.Exists(writablePath))
                 return writablePath;
@@ -205,11 +204,12 @@ internal static class DreamcastHostStorage
             {
                 "dc_boot.bin" or "dc_bios.bin" => SegaEmuFirmware.DreamcastBootRom,
                 "dc_nvmem.bin" => SegaEmuFirmware.DreamcastFlashRom,
-                _ => ""
+                _ when name == Path.GetFileName(SegaEmuFirmware.DreamcastFlashRom) => SegaEmuFirmware.DreamcastFlashRom,
+                _ => name
             };
             if (firmwareFile.Length != 0)
             {
-                string firmwarePath = Path.Combine(_systemDirectory, firmwareFile);
+                string firmwarePath = _firmwarePaths.GetValueOrDefault(firmwareFile, string.Empty);
                 if (File.Exists(firmwarePath))
                     return firmwarePath;
             }
