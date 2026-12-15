@@ -57,6 +57,7 @@
   <data name="Emulation.Value.Scsp2"><value>SCSP2</value></data>
   <data name="Emulation.Value.ScspAccurate"><value>Accurate</value></data>
   <data name="Emulation.Sega.Audio.Dsp"><value>DSP</value></data>
+  <data name="Emulation.Sega.Scu.Dsp"><value>SCU DSP</value></data>
   <data name="Emulation.Option.segaemu.FmEngine"><value>FM emulation engine</value></data>
   <data name="Emulation.Option.segaemu.FmEngine.Description"><value>Select sample-based or cycle-based synthesis independently of the physical chip variant.</value></data>
   <data name="Emulation.Option.segaemu.FmVariant"><value>FM chip variant</value></data>

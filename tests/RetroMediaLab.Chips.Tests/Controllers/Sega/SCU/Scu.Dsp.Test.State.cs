@@ -4,7 +4,15 @@ using RetroMediaLab.Chips.Controllers.Sega.SCU;
 namespace RetroMediaLab.Chips.Tests.Controllers.Sega.SCU;
 internal static class ScuDspTestState
 {
-    internal static object Registers(Scu scu) => typeof(Scu).GetField("_dsp", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scu)!;
+    internal static object Owner(Scu scu) => typeof(Scu).GetField("_dsp", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scu)!;
+    internal static object Registers(Scu scu)
+    {
+        return typeof(Scu).GetField("_dspHardware", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scu)!;
+    }
+    private static void StoreRegisters(Scu scu, object state)
+    {
+        typeof(Scu).GetField("_dspHardware", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(scu, state);
+    }
     internal static long Value(Scu scu, string name)
     {
         object dsp = Registers(scu);
@@ -19,6 +27,7 @@ internal static class ScuDspTestState
         object state = field.GetValue(dsp)!;
         state.GetType().GetField("All")!.SetValue(state, value);
         field.SetValue(dsp, state);
+        StoreRegisters(scu, dsp);
     }
 
     internal static void Program(Scu scu, params uint[] words)
@@ -37,5 +46,6 @@ internal static class ScuDspTestState
         object value = field.GetValue(dsp)!;
         value.GetType().GetField("All")!.SetValue(value, flags);
         field.SetValue(dsp, value);
+        StoreRegisters(scu, dsp);
     }
 }

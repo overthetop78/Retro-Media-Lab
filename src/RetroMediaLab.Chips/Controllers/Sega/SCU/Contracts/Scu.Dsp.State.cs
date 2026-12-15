@@ -4,6 +4,7 @@ namespace RetroMediaLab.Chips.Controllers.Sega.SCU;
 public sealed partial class Scu
 {
     private uint _dspClockRemainder;
+    private DspHardwareState _dspHardware = new() { JumpAddress = uint.MaxValue };
     private struct ProgramControl
     {
         public uint All;
@@ -35,21 +36,6 @@ public sealed partial class Scu
     {
         public readonly uint[] ProgramRam = new uint[DspProgramWords];
         public readonly uint[, ] MD = new uint[DspDataBankCount, DspDataBankWords];
-        public ProgramControl ProgControlPort;
-        public byte PC;
-        public byte TOP;
-        public ushort LOP;
-        public uint JumpAddress = uint.MaxValue;
-        public bool JumpDelayed;
-        public long Multiply;
-        public byte DataRamPage;
-        public byte DataRamReadAddress;
-        public readonly byte[] CT = new byte[DspDataBankCount];
-        public int RX;
-        public int RY;
-        public uint RA0;
-        public uint WA0;
-        public DspValue AC, P, ALU;
     }
 
     private sealed record DspInterface(Action<uint> SetProgram, Action<uint> SetDataAddress, Action<uint> SetDataRamData, Action<uint> SetProgramControl, Func<uint> GetProgramControl, Func<uint> GetDataRam);

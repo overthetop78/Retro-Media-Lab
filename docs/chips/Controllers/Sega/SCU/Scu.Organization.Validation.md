@@ -302,3 +302,207 @@ Empreintes communes de la campagne Sonic R :
 **Maintien d'Interpreter par défaut.** Le natif x64 est fonctionnel et fidèle sur ce scénario, et gagne 4,85 % face à l'interpréteur courant en Debug ; il perd 1,70 % dans le même comparatif Release. La charge parallèle intrinsèque Release présente également un surcoût. Aucun bénéfice global Release ne justifie donc de remplacer le défaut actuel. Le natif reste disponible explicitement ; les autres plateformes ne sont pas déclarées validées.
 
 Le contrôle d'activité puis les quatre mesures courantes demandées et leurs deux références avant SCU sont effectués. Les 35 tests permanents acquis n'ont pas été relancés. Aucun commit n'est créé dans ce complément.
+
+## Corrections natives après c71e762c — bilan du 15 décembre 2026
+
+Référence : c71e762c2. Après : worktree non commité. Les résultats historiques précédents sont conservés ; les tableaux ci-dessous décrivent ce lot.
+
+### Réalisation
+
+Les chemins Contracts, Constants et Services ci-dessous sont relatifs à src/RetroMediaLab.Chips/Controllers/Sega/SCU.
+
+- [x] 1. État partagé
+  - [x] Créer Contracts/Scu.Dsp.Hardware.State.cs : structure séquentielle sans référence de 72 octets, directement dans Scu.
+  - [x] Modifier Contracts/Scu.Dsp.State.cs, Services/Dsp, Services/State/Scu.Context.cs et Services/Control/Scu.Control.Reset.cs : accès à cet état unique, RAM conservées dans leur propriétaire ; format binaire du contexte inchangé.
+  - [x] Modifier Scu.Dsp.Native.Operation.cs, Scu.Dsp.Native.Layout.cs, les trois compilateurs et Scu.Dsp.Native.Runtime.cs : pointeur épinglé, temporaires séparés, suppression des exports/imports de registres.
+- [x] 2. Allocation x64
+  - [x] Modifier Services/Dsp/Compilation/X64/Scu.Dsp.X64.Compiler.cs : valeurs matérielles conservées en registres, synchronisation aux évictions/sorties, neuf registres de cache et pointeur matériel conservé.
+  - [x] Créer Scu.Dsp.X64.Unwind.cs et Constants/Scu.Dsp.Native.Frame.Constants.cs : préserver les registres non volatils et fournir les métadonnées aux services communs Windows/Linux existants.
+- [x] 3. Traducteur
+  - [x] Modifier Services/Dsp/Compilation/Scu.Dsp.Native.Translation.cs : Multiply cohérent à l'entrée puis recalculé après modification de RX/RY, PC connus et analyse prudente des branches différées.
+  - [x] Modifier ce traducteur et Scu.Dsp.Native.Runtime.cs : contrôles de budget par groupes de quatre, blocs courts d'une instruction pour les petits budgets, DMA et breakpoints, sans duplication rapide/lente ni dépassement de budget.
+- [x] 4. Opérations composées
+  - [x] Modifier l'IR, le traducteur et les trois compilateurs pour SignExtend32, ExtractBit, RotateLeft32 et ReplaceBits ; réutiliser les émetteurs communs.
+- [x] 5. Multiplication x86
+  - [x] Ajouter MultiplySignedWide à Common/Dynarec/X86/Services/X86.Emitter.Arithmetic.cs : instruction IMUL EDX:EAX, nécessaire car seul le produit bas 32 bits était exposé.
+  - [x] Modifier Scu.Dsp.X86.Compiler.cs : produit signé 32×32 suivi du masque 48 bits, suppression des dix produits partiels. Aucun encodeur privé.
+- [x] 6. Invalidation
+  - [x] Modifier Scu.Dsp.Native.Runtime.cs, Scu.Dsp.Control.cs et la seule écriture programme de Scu.Dsp.Dma.Execution.cs : aucune invalidation sur valeur identique ; invalider les blocs longs couvrant le mot, y compris au bouclage, et le bloc court correspondant. Génération globale réservée au reset/restauration.
+- [x] 7. Intégration
+  - [x] Modifier les constantes d'options SegaEmu, Managed.Core.cs et Saturn.Machine.cs : option SCU DSP interpréteur/dynarec, choix x64/x86/ARM64 suivant le processeur hôte, libération dans le cycle de vie existant.
+  - [x] Modifier Resources/00-Base/Option.resx : libellé invariant SCU DSP. Réutiliser les traductions Interpreter/Dynarec existantes.
+  - [x] Compléter les tests SCU existants : disposition, budgets, produits/flags, invalidation et contextes. Ne créer aucun contexte Saturn partiel ; SupportsSaveStates reste faux.
+- [x] 8. Clôture
+  - [x] Compléter ce document avec les mesures et leurs réserves.
+  - [x] Supprimer Scu.Dsp.Measurement.Tests.cs et ses seules sorties/copies temporaires, puis reconstruire les assemblies de tests pour en retirer ce test temporaire.
+
+### État et comportement
+
+Disposition fixe : AC/P/ALU/Multiply à 0/8/16/24 ; RX/RY/RA0/WA0 à 32/36/40/44 ; PC/TOP/LOP à 48/49/50 ; contrôle à 52, saut à 56, délai à 60, CT0–3 à 61–64, page/adresse de lecture à 65/66. Taille 72, alignement maximal 8. Les RAM restent séparées.
+
+Le cache unique possède deux variantes par adresse : 32 instructions et une instruction. Les petits budgets reviennent au propriétaire puis utilisent la variante courte ; les DMA et breakpoints gardent leurs frontières observables. Le mot prélevé avant une écriture DMA est préservé. Aucun algorithme DMA, timer ou SH-2 n'est modifié.
+
+Les passes natives n'appellent pas le décodeur de l'interpréteur. Les services de mémoire exécutable et les émetteurs restent ceux de Common/Dynarec. Seule l'instruction x86 manquante a nécessité une extension commune.
+
+### Validation fonctionnelle
+
+71/71 tests permanents DSP/contextes passent en Debug et Release. Vérifications : registres, RAM, flags, interruptions, budgets pairs/impairs et 1 à 65 cycles, cibles internes, reset depuis callback, produits parallèles, contextes inter-moteurs, invalidation identique/modifiée et bouclage 255/0, fetch avant DMA, absence d'allocation chaude et isolation des instances.
+
+Chips et SegaEmu compilent en Debug et Release sans erreur ni avertissement. L'assemblage Saturn sélectionne effectivement le moteur depuis son option ; le banc ne le force plus par réflexion. Les ressources natives sont libérées par Scu.Dispose dans les finally existants.
+
+Windows x64 est exécuté et validé sur ces cas. Linux, exécution x86 et ARM64 restent reportés ; les huit encodages registres du produit x86 sont vérifiés, sans prétendre avoir exécuté ce backend.
+
+### Protocole intrinsèque final
+
+Deux contextes .NET non collectibles identiques, référence c71e762c et courant, tiering/PGO désactivés. Ordres de chargement/JIT A/B et B/A ; 64 appels de chauffe de 65 536 cycles, puis cinq séries A/B/B/A de 32 appels. Vingt mesures par version et charge. Une instruction DSP consomme deux cycles hôtes SCU dans ces programmes.
+
+La compilation initiale est mesurée séparément. Pendant les mesures chaudes : zéro octet alloué et identité de chaque entrée de cache avant/après, donc aucune recompilation. Les contextes binaires SCU complets concordent après chauffe et après mesure.
+
+Les références intrinsèques historiques utilisent une chauffe différente ; elles ne sont pas mélangées aux valeurs appariées suivantes. Gain = réduction du temps.
+
+| Configuration | Moteur | Charge | Avant ns/instruction | Après ns/instruction | Gain | Allocation après |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Debug | Interpréteur | NOP | 24,03 | 23,07 | 4,01 % | 0 o |
+| Debug | Interpréteur | ALU | 66,33 | 57,03 | 14,03 % | 0 o |
+| Debug | Interpréteur | Parallèle | 132,03 | 116,77 | 11,56 % | 0 o |
+| Debug | Interpréteur | Boucle | 41,44 | 36,26 | 12,50 % | 0 o |
+| Debug | x64 | NOP | 8,01 | 4,30 | 46,31 % | 0 o |
+| Debug | x64 | ALU | 14,13 | 9,80 | 30,63 % | 0 o |
+| Debug | x64 | Parallèle | 29,00 | 18,49 | 36,22 % | 0 o |
+| Debug | x64 | Boucle | 5,21 | 4,88 | 6,24 % | 0 o |
+| Release | Interpréteur | NOP | 6,30 | 6,41 | -1,89 % | 0 o |
+| Release | Interpréteur | ALU | 16,54 | 15,05 | 9,01 % | 0 o |
+| Release | Interpréteur | Parallèle | 23,46 | 20,75 | 11,55 % | 0 o |
+| Release | Interpréteur | Boucle | 7,41 | 7,18 | 3,06 % | 0 o |
+| Release | x64 | NOP | 5,07 | 2,39 | 52,87 % | 0 o |
+| Release | x64 | ALU | 10,80 | 7,55 | 30,13 % | 0 o |
+| Release | x64 | Parallèle | 24,49 | 16,18 | 33,93 % | 0 o |
+| Release | x64 | Boucle | 5,10 | 4,83 | 5,42 % | 0 o |
+
+Les gains sont démontrés sur ALU et parallèle dans les deux moteurs. Le NOP interprété Release conserve un surcoût médian d'environ 0,12 ns (1,89 %) ; il n'est pas masqué. La charge boucle est aussi sensible à la dispersion. Aucun gain universel n'est revendiqué.
+
+Dispersion, ns/instruction ; chaque cellule donne min / moyenne / max :
+
+| Configuration | Moteur | Charge | Avant | Après |
+| --- | --- | --- | --- | --- |
+| Debug | Interpréteur | NOP | 22,80 / 25,88 / 38,42 | 22,15 / 23,79 / 30,40 |
+| Debug | Interpréteur | ALU | 61,97 / 65,90 / 72,91 | 54,21 / 57,63 / 69,37 |
+| Debug | Interpréteur | Parallèle | 120,65 / 130,49 / 149,86 | 112,00 / 116,98 / 125,09 |
+| Debug | Interpréteur | Boucle | 39,14 / 41,92 / 44,86 | 33,06 / 36,53 / 44,54 |
+| Debug | x64 | NOP | 7,58 / 8,77 / 13,31 | 4,04 / 4,70 / 7,61 |
+| Debug | x64 | ALU | 13,31 / 14,62 / 19,79 | 8,92 / 10,23 / 16,41 |
+| Debug | x64 | Parallèle | 27,68 / 29,39 / 32,53 | 17,73 / 18,73 / 22,04 |
+| Debug | x64 | Boucle | 4,98 / 5,27 / 5,83 | 4,76 / 4,95 / 5,41 |
+| Release | Interpréteur | NOP | 6,00 / 6,50 / 8,45 | 6,26 / 6,57 / 7,25 |
+| Release | Interpréteur | ALU | 15,93 / 16,72 / 20,53 | 14,81 / 15,21 / 16,52 |
+| Release | Interpréteur | Parallèle | 22,15 / 23,58 / 26,26 | 19,62 / 21,24 / 24,86 |
+| Release | Interpréteur | Boucle | 7,15 / 7,62 / 9,13 | 6,67 / 7,28 / 8,29 |
+| Release | x64 | NOP | 4,85 / 5,21 / 5,88 | 2,26 / 2,38 / 2,55 |
+| Release | x64 | ALU | 10,37 / 11,11 / 15,91 | 7,26 / 7,84 / 10,50 |
+| Release | x64 | Parallèle | 23,57 / 24,88 / 29,96 | 15,57 / 16,72 / 22,48 |
+| Release | x64 | Boucle | 4,97 / 5,17 / 5,71 | 4,75 / 5,00 / 5,96 |
+
+Compilation initiale du premier bloc de 32 instructions, incluant la première compilation JIT du compilateur et la publication du code. Médiane des deux ordres ; ces deux échantillons donnent un ordre de grandeur, pas une preuve statistique autonome de gain de compilation.
+
+| Configuration | Charge | Avant ms | Après ms | Gain | Allocation avant → après |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Debug | NOP | 29,73 | 25,68 | 13,62 % | 294172 → 132088 o |
+| Debug | ALU | 31,87 | 30,80 | 3,35 % | 599024 → 372976 o |
+| Debug | Parallèle | 73,06 | 57,15 | 21,77 % | 1204792 → 817696 o |
+| Debug | Boucle | 32,46 | 25,76 | 20,62 % | 302768 → 154896 o |
+| Release | NOP | 49,13 | 53,82 | -9,54 % | 293804 → 131800 o |
+| Release | ALU | 48,22 | 58,51 | -21,34 % | 598656 → 372688 o |
+| Release | Parallèle | 59,89 | 69,70 | -16,38 % | 1204424 → 817408 o |
+| Release | Boucle | 51,59 | 59,07 | -14,49 % | 302400 → 154608 o |
+
+### Mesures intermédiaires motivant les choix
+
+Même chauffe et séries A/B/B/A, un ordre de chargement par étape. Médianes ns/instruction ; chaque ligne compare uniquement l'étape précédente. Ces DLL intermédiaires ne constituent pas de nouvelles références permanentes.
+
+| Étape | Configuration | Charge | Avant | Après | Gain |
+| --- | --- | --- | ---: | ---: | ---: |
+| Register.Cache | Debug | NOP | 7,16 | 6,32 | 11,75 % |
+| Register.Cache | Debug | ALU | 13,66 | 12,24 | 10,42 % |
+| Register.Cache | Debug | Parallel | 26,89 | 23,45 | 12,79 % |
+| Register.Cache | Debug | Loop | 6,22 | 5,53 | 11,17 % |
+| Register.Cache | Release | NOP | 5,65 | 4,92 | 13,03 % |
+| Register.Cache | Release | ALU | 12,31 | 11,11 | 9,73 % |
+| Register.Cache | Release | Parallel | 23,77 | 23,81 | -0,20 % |
+| Register.Cache | Release | Loop | 6,00 | 5,50 | 8,33 % |
+| Translation | Debug | NOP | 6,70 | 5,18 | 22,68 % |
+| Translation | Debug | ALU | 13,24 | 9,60 | 27,45 % |
+| Translation | Debug | Parallel | 25,20 | 22,48 | 10,79 % |
+| Translation | Debug | Loop | 5,99 | 5,14 | 14,20 % |
+| Translation | Release | NOP | 5,31 | 2,51 | 52,76 % |
+| Translation | Release | ALU | 11,04 | 8,99 | 18,55 % |
+| Translation | Release | Parallel | 24,21 | 21,43 | 11,48 % |
+| Translation | Release | Loop | 5,82 | 5,62 | 3,35 % |
+| Composed.Operations | Debug | NOP | 4,34 | 4,09 | 5,86 % |
+| Composed.Operations | Debug | ALU | 10,33 | 9,34 | 9,64 % |
+| Composed.Operations | Debug | Parallel | 22,57 | 19,13 | 15,25 % |
+| Composed.Operations | Debug | Loop | 5,03 | 4,78 | 4,89 % |
+| Composed.Operations | Release | NOP | 2,43 | 2,43 | -0,27 % |
+| Composed.Operations | Release | ALU | 8,07 | 7,56 | 6,31 % |
+| Composed.Operations | Release | Parallel | 19,70 | 15,52 | 21,24 % |
+| Composed.Operations | Release | Loop | 5,06 | 4,68 | 7,46 % |
+| Compact.Budget | Debug | NOP | 4,12 | 4,10 | 0,45 % |
+| Compact.Budget | Debug | ALU | 9,59 | 9,33 | 2,76 % |
+| Compact.Budget | Debug | Parallel | 18,67 | 17,74 | 5,03 % |
+| Compact.Budget | Debug | Loop | 5,09 | 5,26 | -3,36 % |
+| Compact.Budget | Release | NOP | 2,54 | 2,40 | 5,32 % |
+| Compact.Budget | Release | ALU | 7,94 | 7,63 | 3,98 % |
+| Compact.Budget | Release | Parallel | 16,39 | 16,02 | 2,30 % |
+| Compact.Budget | Release | Loop | 4,87 | 4,97 | -1,99 % |
+
+Essais retirés :
+- État imbriqué et alias ref : surcoût de l'interpréteur, notamment la boucle Debug ; remplacés par l'état directement dans Scu.
+- Duplication des groupes rapide/lent : la première fenêtre Sonic R Release native passait de 111,893 à 102,068 FPS. Les blocs courts distincts corrigent ce coût ; fenêtre finale 117,798 FPS.
+- Relais GetDspBlockCore : surcoût Debug ; remplacé par une méthode unique.
+- Retour anticipé NOP : améliore NOP mais dégrade le parallèle Debug de 8,01 %.
+- Chargements ALU déplacés par cas : gains Release, régressions Debug. Les deux essais ALU sont supprimés ; seul l'accès à l'état partagé diffère de l'interpréteur c71e762c.
+
+Contrôle JIT : aucune optimisation forcée du Debug. Tailles de code avant→après : ExecuteDspInterpreter 9198→8341 octets Debug et 3106→3022 Release ; ExecuteDspAlu 2125→1617 et 837→825 ; ReadDspGeneralSource 347→343 et 168→159. Le résultat ne dépend d'aucune résolution de traduction ni construction de chaîne dans les chemins d'exécution.
+
+### Invalidation ciblée
+
+Réécriture du mot 128 puis exécution de 16 instructions depuis PC=0 ; seize opérations par passage, quatre séries A/B/B/A. Coût complet incluant réarmement et exécution : l'ancien chemin recompile, le nouveau conserve le bloc. Ce n'est pas le coût d'une écriture RAM seule, ni un gain de FPS global.
+
+| Configuration | Mot | Avant µs/opération | Après µs/opération | Gain | Allocation avant → après |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Debug | identique | 2502,463 | 0,375 | 99,99 % | 254272 → 0 o |
+| Debug | modifié hors bloc | 2462,312 | 0,469 | 99,98 % | 254272 → 0 o |
+| Release | identique | 423,413 | 0,103 | 99,98 % | 253824 → 0 o |
+| Release | modifié hors bloc | 372,094 | 0,141 | 99,96 % | 253824 → 0 o |
+
+### Sonic R PAL
+
+Référence FPS acquise au commit c71e762c, réutilisée sans refaire la campagne avant. Même BIOS d'origine, image CUE, BRAM initiale, commandes et rejeu de 3690 images ; 50 images de chauffe et trois fenêtres appariées de 200 images. SH-2 interprété, CD Block HLE, SCSP Legacy et DSP SCSP interprété ; tiering/PGO désactivés. Le moteur SCU est le seul choix changé. Les premiers passages natifs avec duplication des budgets sont écartés. Les passages interpréteur restent valides : les essais ALU ultérieurs ont été retirés.
+
+| Configuration | SCU | Avant FPS | Après FPS | Gain | Fenêtres après |
+| --- | --- | ---: | ---: | ---: | --- |
+| Debug | Interpreter | 25,660 | 26,943 | 5,00 % | 21,998 / 26,943 / 29,881 |
+| Debug | X64 | 26,905 | 27,450 | 2,02 % | 22,919 / 27,450 / 30,906 |
+| Release | Interpreter | 135,739 | 133,703 | -1,50 % | 111,667 / 133,703 / 145,313 |
+| Release | X64 | 133,431 | 136,502 | 2,30 % | 117,798 / 136,502 / 150,694 |
+
+Vidéo initiale/finale et débuts/fins des trois fenêtres, PCM et tous les champs CPU primitifs concordent dans les quatre cellules. Le champ Cycles vaut 3 : ce sont des cycles résiduels, pas un compteur cumulatif d'instructions SH-2. Aucun nouveau compteur n'a été ajouté aux DLL mesurées.
+
+Les gains natifs sont observés sur les trois fenêtres dans les deux configurations. L'interpréteur Release perd 1,50 % dans ce passage ; cet écart faible n'est pas masqué et ne suffit pas à démontrer une régression globale. Pas de généralisation à d'autres jeux. Le défaut reste Interpreter ; le natif est sélectionnable explicitement.
+
+Identifiants des DLL effectivement chargées pour les FPS :
+| Configuration | Moteur | SHA-256 avant | SHA-256 après |
+| --- | --- | --- | --- |
+| Debug | Interpreter | 02D263BAE096361E9C1D4EA90DD03C8BEB21BCD47BC2B917ACAEFE0ABA9E3312 | 3955AABDA18D7B35DEFB717C8C34ECB320017E339414651D61FB6D4DDE140110 |
+| Debug | X64 | 02D263BAE096361E9C1D4EA90DD03C8BEB21BCD47BC2B917ACAEFE0ABA9E3312 | ADC34A108303B5BDF4D7AF833E0ACC4C73CB1E9CD0746BB39807E98D934827A4 |
+| Release | Interpreter | F3F2D22E9F70F1600FD6A9B7DD99D09DD75A9B75D9C066318507110B95749210 | 1BCEC3DCE8577FE5FD6B4AAFE24BFD72EC7BEEAEB1411AC06F1B63190DE66EBD |
+| Release | X64 | F3F2D22E9F70F1600FD6A9B7DD99D09DD75A9B75D9C066318507110B95749210 | 8E3E9A1D9EDB55FAC35E49431A0EE223197D9948F70850ED5E6BE40014EF5BC0 |
+
+La référence d'entrées et les empreintes communes Sonic R sont celles documentées dans la section historique ci-dessus. Les blocs courts portent le total du cache natif final à 209 entrées, contre 117 entrées longues auparavant ; la répartition finale longs/courts n'a pas été mesurée. Ce nombre n'est pas un compteur d'instructions DSP.
+
+Les champs publics CaptureContext/RestoreContext du SCU sont conservés et validés indépendamment. Aucune sauvegarde partielle Saturn n'est ajoutée. Les sauvegardes Saturn complètes restent un chantier distinct.
+
+Aucun commit créé. Le SMPC n'est pas modifié dans ce lot.
+
+DLL de la comparaison intrinsèque finale :
+- Debug : avant 02D263BAE096361E9C1D4EA90DD03C8BEB21BCD47BC2B917ACAEFE0ABA9E3312 ; après ECC86D25AE4F842B789605460273C51ECE0A2D78A35C9BF4E6A39DB49EEDAF32.
+- Release : avant F3F2D22E9F70F1600FD6A9B7DD99D09DD75A9B75D9C066318507110B95749210 ; après B9EF6EEE289984845D2E5B96DB96CBB307DA6767A1AC06085E6C617FA20F00ED.

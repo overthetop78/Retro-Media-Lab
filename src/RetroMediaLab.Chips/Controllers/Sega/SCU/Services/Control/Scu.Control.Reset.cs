@@ -21,9 +21,9 @@ public sealed partial class Scu
         Array.Clear(_dmaQueue);
         _timer1Running = false;
         _timer1CycleRemainder = 0;
-        _dsp.PC = 0;
-        _dsp.JumpAddress = uint.MaxValue;
-        _dsp.JumpDelayed = false;
+        _dspHardware.PC = 0;
+        _dspHardware.JumpAddress = uint.MaxValue;
+        _dspHardware.JumpDelayed = 0;
         _dspClockRemainder = 0;
         Array.Clear(_incrementFlags);
         _cdInterruptAsserted = false;
@@ -33,7 +33,7 @@ public sealed partial class Scu
         _registers.D0MD = _registers.D1MD = _registers.D2MD = 7;
         _registers.DSTP = 0;
         _registers.DSTA = 0;
-        _dsp.ProgControlPort.All = 0;
+        _dspHardware.ProgControlPort.All = 0;
         _registers.PDA = 0;
         _registers.T1MD = 0;
         _registers.IMS = 0xBFFF;

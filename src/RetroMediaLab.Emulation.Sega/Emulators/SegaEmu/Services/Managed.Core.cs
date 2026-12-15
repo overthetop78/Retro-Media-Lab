@@ -303,7 +303,8 @@ internal sealed partial class ManagedCore : IEmulatorCore
                 useScuDmaTiming: false, useNewScsp: false,
                 useThreads: numThreads > 1, numThreads: numThreads,
                 backupRam: backup, sh1Rom: sh1Rom, scspEngine: scspEngine,
-                useDspDynarec: GetOption("scsp_dsp") == "dynarec");
+                useDspDynarec: GetOption("scsp_dsp") == "dynarec",
+                useScuDspDynarec: GetOption(OptionConstants.ScuDsp) == OptionConstants.Dynarec);
         }
         finally
         {

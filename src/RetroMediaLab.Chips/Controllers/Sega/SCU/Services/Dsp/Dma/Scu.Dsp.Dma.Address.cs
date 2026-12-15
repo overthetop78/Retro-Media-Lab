@@ -16,13 +16,13 @@ public sealed partial class Scu
                 case 1:
                 case 4:
                 case 5:
-                    sc.RA0 += 1;
+                    _dspHardware.RA0 += 1;
                     break;
                 case 2:
                 case 3:
                 case 6:
                 case 7:
-                    sc.RA0 += dma.DspOrigCount;
+                    _dspHardware.RA0 += dma.DspOrigCount;
                     break;
                 default:
                     break;
@@ -35,31 +35,31 @@ public sealed partial class Scu
                 switch (dma.DspAddSetting)
                 {
                     case 0:
-                        sc.WA0 += 1;
+                        _dspHardware.WA0 += 1;
                         break;
                     case 1:
                         if (dma.DspOrigCount == 1 || dma.DspOrigCount == 2)
-                            sc.WA0 += 1;
+                            _dspHardware.WA0 += 1;
                         else
-                            sc.WA0 += (dma.DspOrigCount >> 1) + 1;
+                            _dspHardware.WA0 += (dma.DspOrigCount >> 1) + 1;
                         break;
                     case 2:
-                        sc.WA0 += dma.DspOrigCount;
+                        _dspHardware.WA0 += dma.DspOrigCount;
                         break;
                     case 3:
-                        sc.WA0 += (dma.DspOrigCount * 2) - 1;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 2) - 1;
                         break;
                     case 4:
-                        sc.WA0 += (dma.DspOrigCount * 4) - 3;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 4) - 3;
                         break;
                     case 5:
-                        sc.WA0 += (dma.DspOrigCount * 8) - 7;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 8) - 7;
                         break;
                     case 6:
-                        sc.WA0 += (dma.DspOrigCount * 16) - 15;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 16) - 15;
                         break;
                     case 7:
-                        sc.WA0 += (dma.DspOrigCount * 32) - 31;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 32) - 31;
                         break;
                     default:
                         break;
@@ -70,28 +70,28 @@ public sealed partial class Scu
                 switch (dma.DspAddSetting)
                 {
                     case 0:
-                        sc.WA0 += 1;
+                        _dspHardware.WA0 += 1;
                         break;
                     case 1:
-                        sc.WA0 += dma.DspOrigCount;
+                        _dspHardware.WA0 += dma.DspOrigCount;
                         break;
                     case 2:
-                        sc.WA0 += (dma.DspOrigCount * 2) - 1;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 2) - 1;
                         break;
                     case 3:
-                        sc.WA0 += (dma.DspOrigCount * 4) - 3;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 4) - 3;
                         break;
                     case 4:
-                        sc.WA0 += (dma.DspOrigCount * 8) - 7;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 8) - 7;
                         break;
                     case 5:
-                        sc.WA0 += (dma.DspOrigCount * 16) - 15;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 16) - 15;
                         break;
                     case 6:
-                        sc.WA0 += (dma.DspOrigCount * 32) - 31;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 32) - 31;
                         break;
                     case 7:
-                        sc.WA0 += (dma.DspOrigCount * 64) - 63;
+                        _dspHardware.WA0 += (dma.DspOrigCount * 64) - 63;
                         break;
                     default:
                         break;

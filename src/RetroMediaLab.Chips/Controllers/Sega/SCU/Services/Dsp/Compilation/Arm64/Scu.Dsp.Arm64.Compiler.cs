@@ -19,8 +19,20 @@ public sealed partial class Scu
             }
 
             code.Move((R)abi.IntegerArgument(0).Register, R.X9);
-            void Load(int slot, R register) => code.Load(R.X9, slot * sizeof(long), register);
-            void Store(int slot, R register = R.X10) => code.Store(register, R.X9, slot * sizeof(long));
+            void Load(int slot,R register)
+            {
+                if(!IsDspHardwareSlot(slot)) { code.Load(R.X9,DspWorkOffset(slot),register); return; }
+                var field=DspNativeHardwareFields[slot];
+                code.Load(R.X9,DspWorkOffset((int)DspSlot.Hardware),R.X13);
+                code.Load(R.X13,field.Offset,register,field.Size);
+                if(field.Signed) { code.ShiftLeft(register, DspSign32ExtensionShift, register); code.ShiftRight(register, DspSign32ExtensionShift, register, arithmetic: true); }
+            }
+            void Store(int slot,R register=R.X10)
+            {
+                if(!IsDspHardwareSlot(slot)) { code.Store(register,R.X9,DspWorkOffset(slot)); return; }
+                var field=DspNativeHardwareFields[slot]; code.Load(R.X9,DspWorkOffset((int)DspSlot.Hardware),R.X13);
+                code.Store(register,R.X13,field.Offset,field.Size);
+            }
             foreach (var op in translation.Operations)
             {
                 if (op.Op == DspNativeOp.Label)
@@ -44,6 +56,23 @@ public sealed partial class Scu
                     {
                         case DspNativeOp.Copy:
                             break;
+                        case DspNativeOp.SignExtend32:
+                            code.ShiftLeft(R.X10, DspSign32ExtensionShift, R.X10);
+                            code.ShiftRight(R.X10, DspSign32ExtensionShift, R.X10, arithmetic: true);
+                            break;
+                        case DspNativeOp.ExtractBit:
+                            code.ShiftRight(R.X10, (int)op.Value, R.X10);
+                            code.MoveImmediate(1, R.X11);
+                            code.And(R.X10, R.X11, R.X10);
+                            break;
+                        case DspNativeOp.RotateLeft32:
+                            code.Move(R.X10, R.X11);
+                            code.ShiftLeft(R.X10, (int)op.Value, R.X10);
+                            code.ShiftRight(R.X11, DspSign32ExtensionShift - (int)op.Value, R.X11);
+                            code.Or(R.X10, R.X11, R.X10);
+                            code.ShiftLeft(R.X10, DspSign32ExtensionShift, R.X10);
+                            code.ShiftRight(R.X10, DspSign32ExtensionShift, R.X10);
+                            break;
                         case DspNativeOp.Left:
                             code.ShiftLeft(R.X10, (int)op.Value, R.X10);
                             break;
@@ -59,6 +88,11 @@ public sealed partial class Scu
                             Load(op.Right, R.X11);
                             switch (op.Op)
                             {
+                                case DspNativeOp.ReplaceBits:
+                                    code.MoveImmediate(unchecked((ulong)~op.Value), R.X12);
+                                    code.And(R.X10, R.X12, R.X10);
+                                    code.Or(R.X10, R.X11, R.X10);
+                                    break;
                                 case DspNativeOp.Add:
                                     code.Add(R.X10, R.X11, R.X10);
                                     break;

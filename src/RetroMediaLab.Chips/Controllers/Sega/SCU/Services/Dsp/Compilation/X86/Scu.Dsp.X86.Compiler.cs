@@ -24,18 +24,38 @@ public sealed partial class Scu
             code.Push(R.Edi);
             code.Push(R.Ebp);
             code.Load(R.Esp, abi.IntegerArgument(0).StackOffset + 4 * sizeof(int), R.Esi);
-            void Load(int slot, R low = R.Eax, R high = R.Edx)
+            void Load(int slot,R low=R.Eax,R high=R.Edx)
             {
-                code.Load(R.Esi, slot * sizeof(long), low);
-                code.Load(R.Esi, slot * sizeof(long) + sizeof(int), high);
+                if(!IsDspHardwareSlot(slot)) { code.Load(R.Esi,DspWorkOffset(slot),low); code.Load(R.Esi,DspWorkOffset(slot)+sizeof(int),high); return; }
+                var field=DspNativeHardwareFields[slot];
+                code.Load(R.Esi,DspWorkOffset((int)DspSlot.Hardware),R.Edi);
+                if(field.Size>=sizeof(int)) code.Load(R.Edi,field.Offset,low);
+                else
+                {
+                    code.Load(R.Edi,field.Offset & ~(sizeof(int) - 1),low);
+                    if((field.Offset & (sizeof(int) - 1))!=0) code.ShiftRight(low,(byte)((field.Offset & (sizeof(int) - 1)) * DspBitsPerByte));
+                    code.BinaryImmediate(A.And,field.Size == sizeof(byte) ? byte.MaxValue : ushort.MaxValue,low);
+                }
+                if(field.Size==sizeof(long)) code.Load(R.Edi,field.Offset+sizeof(int),high);
+                else if(field.Signed) { code.Move(low,high); code.ShiftRight(high, DspRotateBitShift, true); }
+                else code.MoveImmediate(0,high);
             }
-
             void Store(int slot)
             {
-                code.Store(R.Eax, R.Esi, slot * sizeof(long));
-                code.Store(R.Edx, R.Esi, slot * sizeof(long) + sizeof(int));
+                if(!IsDspHardwareSlot(slot)) { code.Store(R.Eax,R.Esi,DspWorkOffset(slot)); code.Store(R.Edx,R.Esi,DspWorkOffset(slot)+sizeof(int)); return; }
+                var field=DspNativeHardwareFields[slot]; code.Load(R.Esi,DspWorkOffset((int)DspSlot.Hardware),R.Edi);
+                if(field.Size>=sizeof(int))
+                {
+                    code.Store(R.Eax,R.Edi,field.Offset); if(field.Size==sizeof(long)) code.Store(R.Edx,R.Edi,field.Offset+sizeof(int));
+                }
+                else
+                {
+                    int bits=(field.Offset & (sizeof(int) - 1)) * DspBitsPerByte; int mask=field.Size == sizeof(byte) ? byte.MaxValue : ushort.MaxValue;
+                    code.Load(R.Edi,field.Offset & ~(sizeof(int) - 1),R.Ecx); code.BinaryImmediate(A.And,~(mask<<bits),R.Ecx);
+                    code.Move(R.Eax,R.Ebx); code.BinaryImmediate(A.And,mask,R.Ebx); if(bits!=0) code.ShiftLeft(R.Ebx,(byte)bits);
+                    code.Binary(A.Or,R.Ebx,R.Ecx); code.Store(R.Ecx,R.Edi,field.Offset & ~(sizeof(int) - 1));
+                }
             }
-
             void Shift(bool left, int bits)
             {
                 if (bits == 0)
@@ -75,30 +95,10 @@ public sealed partial class Scu
                 }
             }
 
-            void Multiply(int left, int right)
+            void Multiply(int right)
             {
-                code.MoveImmediate(0, R.Edi);
-                code.MoveImmediate(0, R.Ebp);
-                for (int i = 0; i < 4; i++)
-                    for (int j = 0; j < 4 - i; j++)
-                    {
-                        code.Load(R.Esi, left * 8 + i / 2 * 4, R.Eax);
-                        if ((i & 1) != 0)
-                            code.ShiftRight(R.Eax, 16);
-                        code.BinaryImmediate(A.And, 0xffff, R.Eax);
-                        code.Load(R.Esi, right * 8 + j / 2 * 4, R.Ecx);
-                        if ((j & 1) != 0)
-                            code.ShiftRight(R.Ecx, 16);
-                        code.BinaryImmediate(A.And, 0xffff, R.Ecx);
-                        code.MultiplySigned(R.Ecx, R.Eax);
-                        code.MoveImmediate(0, R.Edx);
-                        Shift(true, 16 * (i + j));
-                        code.Binary(A.Add, R.Eax, R.Edi);
-                        code.Binary(A.AddCarry, R.Edx, R.Ebp);
-                    }
-
-                code.Move(R.Edi, R.Eax);
-                code.Move(R.Ebp, R.Edx);
+                Load(right, R.Ecx, R.Ebx);
+                code.MultiplySignedWide(R.Ecx);
             }
 
             foreach (var op in translation.Operations)
@@ -127,12 +127,28 @@ public sealed partial class Scu
                     {
                         case DspNativeOp.Copy:
                             break;
+                        case DspNativeOp.SignExtend32:
+                            code.Move(R.Eax, R.Edx);
+                            code.ShiftRight(R.Edx, DspRotateBitShift, arithmetic: true);
+                            break;
+                        case DspNativeOp.ExtractBit:
+                            Shift(false, (int)op.Value);
+                            code.BinaryImmediate(A.And, 1, R.Eax);
+                            code.MoveImmediate(0, R.Edx);
+                            break;
+                        case DspNativeOp.RotateLeft32:
+                            code.Move(R.Eax, R.Ecx);
+                            code.ShiftLeft(R.Eax, (byte)op.Value);
+                            code.ShiftRight(R.Ecx, (byte)(DspSign32ExtensionShift - op.Value));
+                            code.Binary(A.Or, R.Ecx, R.Eax);
+                            code.MoveImmediate(0, R.Edx);
+                            break;
                         case DspNativeOp.Left:
                         case DspNativeOp.Right:
                             Shift(op.Op == DspNativeOp.Left, (int)op.Value);
                             break;
                         case DspNativeOp.Multiply:
-                            Multiply(op.Left, op.Right);
+                            Multiply(op.Right);
                             break;
                         case DspNativeOp.JumpZero:
                         case DspNativeOp.JumpNonzero:
@@ -143,6 +159,12 @@ public sealed partial class Scu
                             Load(op.Right, R.Ecx, R.Ebx);
                             switch (op.Op)
                             {
+                                case DspNativeOp.ReplaceBits:
+                                    code.BinaryImmediate(A.And, ~(int)op.Value, R.Eax);
+                                    code.BinaryImmediate(A.And, (int)(~op.Value >> DspSign32ExtensionShift), R.Edx);
+                                    code.Binary(A.Or, R.Ecx, R.Eax);
+                                    code.Binary(A.Or, R.Ebx, R.Edx);
+                                    break;
                                 case DspNativeOp.Add:
                                     code.Binary(A.Add, R.Ecx, R.Eax);
                                     code.Binary(A.AddCarry, R.Ebx, R.Edx);
@@ -188,7 +210,7 @@ public sealed partial class Scu
                                 case DspNativeOp.WriteWord:
                                     code.ShiftLeft(R.Ecx, 2);
                                     code.Binary(A.Add, R.Ecx, R.Eax);
-                                    code.Load(R.Esi, op.Destination * sizeof(long), R.Edx);
+                                    code.Load(R.Esi, DspWorkOffset(op.Destination), R.Edx);
                                     code.Store(R.Edx, R.Eax, 0);
                                     continue;
                             }
@@ -200,7 +222,7 @@ public sealed partial class Scu
                 Store(op.Destination);
             }
 
-            code.Load(R.Esi, (int)DspSlot.Used * sizeof(long), R.Eax);
+            code.Load(R.Esi, DspWorkOffset((int)DspSlot.Used), R.Eax);
             code.Pop(R.Ebp);
             code.Pop(R.Edi);
             code.Pop(R.Ebx);

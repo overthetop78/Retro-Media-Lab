@@ -9,7 +9,7 @@ public sealed partial class Scu
             return;
         _registers.DSTA &= ~1u;
         _registers.DSTA &= ~0x700000u;
-        _dsp.ProgControlPort.T0 = 0;
+        _dspHardware.ProgControlPort.T0 = 0;
         DmaFinish(ref dma);
     }
 }

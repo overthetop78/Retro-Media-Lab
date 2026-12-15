@@ -49,23 +49,23 @@ public sealed partial class Scu
             writer.Write(value);
         foreach (uint value in _dsp.MD)
             writer.Write(value);
-        writer.Write(_dsp.ProgControlPort.All);
-        writer.Write(_dsp.PC);
-        writer.Write(_dsp.TOP);
-        writer.Write(_dsp.LOP);
-        writer.Write(_dsp.JumpAddress);
-        writer.Write(_dsp.JumpDelayed);
-        writer.Write(_dsp.Multiply);
-        writer.Write(_dsp.DataRamPage);
-        writer.Write(_dsp.DataRamReadAddress);
-        writer.Write(_dsp.CT);
-        writer.Write(_dsp.RX);
-        writer.Write(_dsp.RY);
-        writer.Write(_dsp.RA0);
-        writer.Write(_dsp.WA0);
-        writer.Write(_dsp.AC.All);
-        writer.Write(_dsp.P.All);
-        writer.Write(_dsp.ALU.All);
+        writer.Write(_dspHardware.ProgControlPort.All);
+        writer.Write(_dspHardware.PC);
+        writer.Write(_dspHardware.TOP);
+        writer.Write(_dspHardware.LOP);
+        writer.Write(_dspHardware.JumpAddress);
+        writer.Write(_dspHardware.JumpDelayed != 0);
+        writer.Write(_dspHardware.Multiply);
+        writer.Write(_dspHardware.DataRamPage);
+        writer.Write(_dspHardware.DataRamReadAddress);
+        for (int i = 0; i < DspDataBankCount; i++) writer.Write(System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, i));
+        writer.Write(_dspHardware.RX);
+        writer.Write(_dspHardware.RY);
+        writer.Write(_dspHardware.RA0);
+        writer.Write(_dspHardware.WA0);
+        writer.Write(_dspHardware.AC.All);
+        writer.Write(_dspHardware.P.All);
+        writer.Write(_dspHardware.ALU.All);
         writer.Write(_registers.NumberOfInterrupts);
         for (int i = 0; i < _registers.NumberOfInterrupts; i++)
         {
@@ -171,23 +171,23 @@ public sealed partial class Scu
         for (int bank = 0; bank < 4; bank++)
             for (int word = 0; word < 64; word++)
                 _dsp.MD[bank, word] = reader.ReadUInt32();
-        _dsp.ProgControlPort.All = reader.ReadUInt32();
-        _dsp.PC = reader.ReadByte();
-        _dsp.TOP = reader.ReadByte();
-        _dsp.LOP = reader.ReadUInt16();
-        _dsp.JumpAddress = reader.ReadUInt32();
-        _dsp.JumpDelayed = reader.ReadBoolean();
-        _dsp.Multiply = reader.ReadInt64();
-        _dsp.DataRamPage = reader.ReadByte();
-        _dsp.DataRamReadAddress = reader.ReadByte();
-        reader.BaseStream.ReadExactly(_dsp.CT);
-        _dsp.RX = reader.ReadInt32();
-        _dsp.RY = reader.ReadInt32();
-        _dsp.RA0 = reader.ReadUInt32();
-        _dsp.WA0 = reader.ReadUInt32();
-        _dsp.AC.All = reader.ReadInt64();
-        _dsp.P.All = reader.ReadInt64();
-        _dsp.ALU.All = reader.ReadInt64();
+        _dspHardware.ProgControlPort.All = reader.ReadUInt32();
+        _dspHardware.PC = reader.ReadByte();
+        _dspHardware.TOP = reader.ReadByte();
+        _dspHardware.LOP = reader.ReadUInt16();
+        _dspHardware.JumpAddress = reader.ReadUInt32();
+        _dspHardware.JumpDelayed = reader.ReadBoolean() ? (byte)1 : (byte)0;
+        _dspHardware.Multiply = reader.ReadInt64();
+        _dspHardware.DataRamPage = reader.ReadByte();
+        _dspHardware.DataRamReadAddress = reader.ReadByte();
+        reader.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref _dspHardware.CT0, DspDataBankCount));
+        _dspHardware.RX = reader.ReadInt32();
+        _dspHardware.RY = reader.ReadInt32();
+        _dspHardware.RA0 = reader.ReadUInt32();
+        _dspHardware.WA0 = reader.ReadUInt32();
+        _dspHardware.AC.All = reader.ReadInt64();
+        _dspHardware.P.All = reader.ReadInt64();
+        _dspHardware.ALU.All = reader.ReadInt64();
         _registers.NumberOfInterrupts = reader.ReadUInt32();
         if (_registers.NumberOfInterrupts > _registers.Interrupts.Length)
             throw new ChipException(ChipError.InvalidContext, nameof(Scu));

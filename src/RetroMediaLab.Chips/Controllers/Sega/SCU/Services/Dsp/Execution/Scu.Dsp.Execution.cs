@@ -9,7 +9,7 @@ public sealed partial class Scu
             uint timing = (uint)(total / DspClockDivider);
             _dspClockRemainder = (uint)(total % DspClockDivider);
             int dmaCycles = (int)cycles;
-            if (_dsp.ProgControlPort.EX != 0)
+            if (_dspHardware.ProgControlPort.EX != 0)
             {
                 if (_dspExecutionMode != ScuDspExecutionMode.Interpreter)
                     ExecuteDspCompiled(timing, ref dmaCycles);

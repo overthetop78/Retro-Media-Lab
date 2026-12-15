@@ -1,6 +1,12 @@
 namespace RetroMediaLab.Chips.Controllers.Sega.SCU;
 public sealed partial class Scu
 {
+    private const int DspBudgetGroupInstructions = 4;
+    private const int DspBlockVariants = 2;
+    private const int DspBitsPerByte = 8;
+    private const int DspHardwareStateBytes = 72;
+    private const int DspSign32ExtensionShift = 32;
+    private const int DspPendingBranchInstructions = 2;
     private const int DspNativeEndInterrupt = 1;
     private const int DspNativeDmaBase = 2;
     private const int DspNativeEnd = 11;

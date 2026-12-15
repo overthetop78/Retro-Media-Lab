@@ -90,8 +90,7 @@ public sealed partial class Scu
         {
             if (dma.DspBank > 3)
             {
-                InvalidateDspProgram();
-                sc.ProgramRam[dma.ProgramRamCounter] = _bus.ReadLong(dma.DspAddress);
+                WriteDspProgramWord(dma.ProgramRamCounter, _bus.ReadLong(dma.DspAddress));
                 dma.ProgramRamCounter = unchecked((byte)(dma.ProgramRamCounter + 1));
                 dma.DspAddress += (uint)dma.DspAdd << 1;
                 dma.Count--;

@@ -5,6 +5,34 @@ using RetroMediaLab.Chips.Controllers.Sega.SCU;
 namespace RetroMediaLab.Chips.Tests.Controllers.Sega.SCU;
 public sealed class ScuDspCompilationTests
 {
+    [Fact]
+    public void WideSignedX86MultiplyUsesImplicitEdxEaxEncoding()
+    {
+        var type = typeof(Scu).Assembly.GetType("RetroMediaLab.Chips.Common.Dynarec.X86+Emitter")!;
+        var method = type.GetMethod("MultiplySignedWide")!;
+        for (byte register = 0; register < 8; register++)
+        {
+            object emitter = Activator.CreateInstance(type, true)!;
+            method.Invoke(emitter, [Enum.ToObject(method.GetParameters()[0].ParameterType, register)]);
+            Assert.Equal(new byte[]{0xf7, (byte)(0xe8 | register)}, (byte[])type.GetMethod("ToArray")!.Invoke(emitter, null)!);
+        }
+    }
+
+    [Fact]
+    public void SharedHardwareLayoutHasFixedOffsetsAndNoManagedFields()
+    {
+        var type = typeof(Scu).GetNestedType("DspHardwareState", BindingFlags.NonPublic)!;
+        Assert.Equal(72, System.Runtime.InteropServices.Marshal.SizeOf(type));
+        string[] fields = ["AC", "P", "ALU", "Multiply", "RX", "RY", "RA0", "WA0", "PC", "TOP", "LOP", "ProgControlPort", "JumpAddress", "JumpDelayed", "CT0", "CT1", "CT2", "CT3", "DataRamPage", "DataRamReadAddress"];
+        int[] offsets = [0, 8, 16, 24, 32, 36, 40, 44, 48, 49, 50, 52, 56, 60, 61, 62, 63, 64, 65, 66];
+        for (int i = 0; i < fields.Length; i++)
+            Assert.Equal(offsets[i], (int)System.Runtime.InteropServices.Marshal.OffsetOf(type, fields[i]));
+        var containsReferences = typeof(System.Runtime.CompilerServices.RuntimeHelpers)
+            .GetMethod(nameof(System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences))!
+            .MakeGenericMethod(type);
+        Assert.False((bool)containsReferences.Invoke(null, null)!);
+    }
+
     private static byte[] Capture(Scu scu)
     {
         using var stream = new MemoryStream();
@@ -34,7 +62,8 @@ public sealed class ScuDspCompilationTests
         var random = new Random(seed);
         ScuDspTestState.Program(a, program);
         object state = ScuDspTestState.Registers(a);
-        var md = (uint[, ])state.GetType().GetField("MD")!.GetValue(state)!;
+        var owner = ScuDspTestState.Owner(a);
+        var md = (uint[, ])owner.GetType().GetField("MD")!.GetValue(owner)!;
         for (int bank = 0; bank < 4; bank++)
             for (int index = 0; index < 64; index++)
                 md[bank, index] = (uint)random.NextInt64(0, 1L << 32);
@@ -97,6 +126,47 @@ public sealed class ScuDspCompilationTests
  0x82000000 | ((uint)condition << 19) | 0x123, 0xd0000009 | ((uint)(condition == 0 ? 0 : condition | 64) << 19), 0x0000107f, // delay slot
  0xe8000000, // LPS
  0x00000000, 0xf8000000], condition, 2, 3, 1, 4, 17, 64);
+    }
+
+    [Fact]
+    public void GroupedBudgetsAndInternalTargetsPreserveEveryInstructionBoundary()
+    {
+        foreach (int target in new[]{1, 3, 7, 31})
+        {
+            uint[] program = new uint[64];
+            program[0] = 0xd0000000u | (uint)target;
+            program[1] = (4u << 23) | (4u << 17);
+            program[target] |= 2u << 23;
+            program[^1] = 0xf8000000;
+            Compare(program, target, Enumerable.Range(1, 65).Select(value => (uint)value).ToArray());
+        }
+    }
+
+    [Fact]
+    public void ProgramWritesInvalidateOnlyCoveringBlocksIncludingWrappedBlocks()
+    {
+        using var scu = new Scu(new ScuTestBus(), false) { DspExecutionMode = ScuDspExecutionMode.X64 };
+        scu.Reset();
+        var compile = typeof(Scu).GetMethod("GetDspBlock", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var write = typeof(Scu).GetMethod("WriteDspProgramWord", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var cacheField = typeof(Scu).GetField("_dspBlocks", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        foreach (byte address in new byte[]{0, 32, 224, 255})
+        {
+            object original = compile.Invoke(scu, [address, false])!;
+            write.Invoke(scu, [address, 0u]);
+            Assert.Same(original, compile.Invoke(scu, [address, false]));
+            object shortBlock = compile.Invoke(scu, [address, true])!;
+            write.Invoke(scu, [address, 0u]);
+            Assert.Same(shortBlock, compile.Invoke(scu, [address, true]));
+        }
+        write.Invoke(scu, [(byte)0, 0x90000007u]);
+        var cache = (Array)cacheField.GetValue(scu)!;
+        Assert.Null(cache.GetValue(0));
+        Assert.Null(cache.GetValue(255));
+        Assert.NotNull(cache.GetValue(32));
+        Assert.NotNull(cache.GetValue(224));
+        Assert.Null(cache.GetValue(256));
+        Assert.NotNull(cache.GetValue(256 + 255));
     }
 
     [Fact]
@@ -168,7 +238,8 @@ public sealed class ScuDspCompilationTests
             b.Reset();
             ScuDspTestState.Program(a, 0x98000400, 0x9c000800, 0xc0010003 | ((uint)operation << 10), 0, 0, 0xf8000000);
             object state = ScuDspTestState.Registers(a);
-            var md = (uint[, ])state.GetType().GetField("MD")!.GetValue(state)!;
+            var owner = ScuDspTestState.Owner(a);
+        var md = (uint[, ])owner.GetType().GetField("MD")!.GetValue(owner)!;
             md[0, 0] = 3;
             md[0, 1] = 0x12345678;
             md[0, 2] = 0xabcdef01;

@@ -12,6 +12,7 @@ using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD
 
 using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
@@ -110,7 +111,8 @@ internal sealed class SaturnMachine : IDisposable
         bool useQuickLoad = false,
         bool useScsp2 = false,
         ScspEngine? scspEngine = null,
-        bool useDspDynarec = false)
+        bool useDspDynarec = false,
+        bool useScuDspDynarec = false)
     {
         _connections = connections;
         _memory = memory.Memory;
@@ -146,6 +148,15 @@ internal sealed class SaturnMachine : IDisposable
         bool initialized = false;
         try
         {
+            Scu.DspExecutionMode = !useScuDspDynarec
+                ? ScuDspExecutionMode.Interpreter
+                : RuntimeInformation.ProcessArchitecture switch
+                {
+                    Architecture.X64 => ScuDspExecutionMode.X64,
+                    Architecture.X86 => ScuDspExecutionMode.X86,
+                    Architecture.Arm64 => ScuDspExecutionMode.Arm64,
+                    _ => throw new PlatformNotSupportedException()
+                };
             Ygr? ygr = null;
             if (_useCdBlockLle)
             {

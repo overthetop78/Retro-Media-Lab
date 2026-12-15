@@ -8,6 +8,12 @@ public sealed partial class Scu
         private int _maximum = (int)DspSlot.Count;
         private int _labels = 1;
         private int _increments;
+        private byte _pc;
+        private bool _knownPc;
+        private bool _multiplyDirty;
+        private bool _setsJump;
+        private int _possiblePending = DspPendingBranchInstructions;
+        private bool _checkPc = true;
         private int NewLabel() => _labels++;
         private void Emit(DspNativeOp op, int destination = 0, int left = 0, int right = 0, long value = 0) => _operations.Add(new(op, destination, left, right, value));
         private int Result(DspNativeOp op, int a = 0, int b = 0, long value = 0)
@@ -19,8 +25,13 @@ public sealed partial class Scu
         }
 
         private int K(long value) => Result(DspNativeOp.Constant, value: value);
-        private int Get(DspSlot slot) => Result(DspNativeOp.Copy, (int)slot);
-        private void Set(DspSlot slot, int value) => Emit(DspNativeOp.Copy, (int)slot, value);
+        private int Get(DspSlot slot) => slot == DspSlot.PC && _knownPc ? K(_pc) : Result(DspNativeOp.Copy, (int)slot);
+        private void Set(DspSlot slot, int value)
+        {
+            if (slot is DspSlot.RX or DspSlot.RY) _multiplyDirty = true;
+            if (slot == DspSlot.Jump) _setsJump = true;
+            Emit(DspNativeOp.Copy, (int)slot, value);
+        }
         private int Add(int a, int b) => Result(DspNativeOp.Add, a, b);
         private int Sub(int a, int b) => Result(DspNativeOp.Subtract, a, b);
         private int And(int a, long mask) => Result(DspNativeOp.And, a, K(mask));
@@ -29,51 +40,59 @@ public sealed partial class Scu
         private int Shl(int a, int bits) => Result(DspNativeOp.Left, a, value: bits);
         private int Shr(int a, int bits) => Result(DspNativeOp.Right, a, value: bits);
         private int Equal(int a, long b) => Result(DspNativeOp.Equal, a, K(b));
-        private int Bit(int a, int bit) => And(Shr(a, bit), 1);
-        private int Sign32(int a) => Sub(And(a, uint.MaxValue), Shl(Bit(a, 31), 32));
+        private int Bit(int a, int bit) => Result(DspNativeOp.ExtractBit, a, value: bit);
+        private int Sign32(int a) => Result(DspNativeOp.SignExtend32, a);
         private void Mark(int label) => Emit(DspNativeOp.Label, label);
         private void Jump(int label) => Emit(DspNativeOp.Jump, label);
         private void IfZero(int value, int label) => Emit(DspNativeOp.JumpZero, label, value);
         private void IfNonzero(int value, int label) => Emit(DspNativeOp.JumpNonzero, label, value);
-        internal static DspNativeTranslation Translate(Scu scu, byte start, uint? fetchedWord = null)
+        internal static DspNativeTranslation Translate(Scu scu, byte start, uint? fetchedWord = null, bool single = false)
         {
             var t = new DspNativeTranslator();
-            int[] entries = new int[DspCompiledBlockLength];
+            int[] entries = new int[single ? 1 : DspCompiledBlockLength];
             for (int i = 0; i < entries.Length; i++)
                 entries[i] = t.NewLabel();
             var targets = new HashSet<byte>();
-            for (int count = 0; count < DspCompiledBlockLength; count++)
+            var words = new uint[entries.Length];
+            for (int count = 0; count < words.Length; count++)
             {
                 byte pc = unchecked((byte)(start + count));
                 uint word = count == 0 && fetchedWord.HasValue ? fetchedWord.Value : scu._dsp.ProgramRam[pc];
-                t.Mark(entries[count]);
+                words[count] = word;
                 if (word >> DspInstructionClassShift == 13 && ((word >> 19) & 127) == 0)
                     targets.Add((byte)word);
                 if (word >> DspInstructionClassShift == 14 && (word & 0x08000000) != 0)
                     targets.Add(pc);
                 if (word >> DspInstructionGroupShift == 2 && ((word >> 26) & 15) == 12)
                     targets.Add((byte)word);
-                t._temporary = (int)DspSlot.Count;
-                t._increments = 0;
-                t.IfZero(t.Result(DspNativeOp.Less, t.Get(DspSlot.Used), t.Get(DspSlot.Budget)), DspNativeExitLabel);
-                t.IfZero(t.Equal(t.Get(DspSlot.PC), pc), DspNativeExitLabel);
-                if (word >> DspInstructionClassShift == 12)
+            }
+            for (int count = 0; count < words.Length;)
+            {
+                int length = Math.Min(DspBudgetGroupInstructions, words.Length - count);
+                for (int index = 1; index < length; index++)
                 {
-                    t.Set(DspSlot.DmaInstruction, t.K(word));
-                    t.Set(DspSlot.Reason, t.K(DecodeDma(word) + DspNativeDmaBase));
-                    t.Jump(DspNativeReturnLabel);
-                    continue;
+                    if (targets.Contains(unchecked((byte)(start + count + index))))
+                    {
+                        length = index;
+                        break;
+                    }
                 }
-
-                t.Alu(word >> DspAluShift);
-                t.Transfer(word);
-                if (word >> DspInstructionClassShift == 15)
-                    t.Jump(DspNativeReturnLabel);
-                else
-                    t.Finish();
+                byte pc = unchecked((byte)(start + count));
+                if (count == 0 || targets.Contains(pc))
+                {
+                    t._possiblePending = DspPendingBranchInstructions;
+                    t._checkPc = true;
+                }
+                t.Mark(entries[count]);
+                t._temporary = (int)DspSlot.Count;
+                t.IfZero(t.Result(DspNativeOp.Less, t.Add(t.Get(DspSlot.Used), t.K(length - 1)), t.Get(DspSlot.Budget)), DspNativeReturnLabel);
+                for (int index = 0; index < length; index++)
+                    t.Instruction(unchecked((byte)(pc + index)), words[count + index], count + index == 0 || targets.Contains(unchecked((byte)(pc + index))));
+                count += length;
             }
 
             t.Mark(DspNativeExitLabel);
+            t._knownPc = false;
             t._temporary = (int)DspSlot.Count;
             t.IfZero(t.Result(DspNativeOp.Less, t.Get(DspSlot.Used), t.Get(DspSlot.Budget)), DspNativeReturnLabel);
             t.IfZero(t.And(t.Get(DspSlot.Control), DspExecuteMask), DspNativeReturnLabel);
@@ -86,6 +105,32 @@ public sealed partial class Scu
 
             t.Mark(DspNativeReturnLabel);
             return new(t._operations.ToArray(), t._maximum);
+        }
+
+        private void Instruction(byte pc, uint word, bool entry)
+        {
+            _temporary = (int)DspSlot.Count;
+            _increments = 0;
+            _knownPc = false;
+            _multiplyDirty = entry;
+            _setsJump = false;
+            if (_checkPc)
+                IfZero(Equal(Get(DspSlot.PC), pc), DspNativeExitLabel);
+            _pc = pc;
+            _knownPc = true;
+            if (word >> DspInstructionClassShift == 12)
+            {
+                Set(DspSlot.DmaInstruction, K(word));
+                Set(DspSlot.Reason, K(DecodeDma(word) + DspNativeDmaBase));
+                Jump(DspNativeReturnLabel);
+                return;
+            }
+            Alu(word >> DspAluShift);
+            Transfer(word);
+            if (word >> DspInstructionClassShift == 15)
+                Jump(DspNativeReturnLabel);
+            else
+                Finish();
         }
 
         private static int DecodeDma(uint word)
@@ -132,10 +177,10 @@ public sealed partial class Scu
                 DspAluAdd or DspAluAdd48 => Add(left, right),
                 DspAluSubtract => Sub(left, right),
                 DspAluShiftRight => Or(Shr(left, 1), And(left, DspLowSignMask)),
-                DspAluRotateRight => Or(Shr(left, 1), Shl(And(left, 1), 31)),
+                DspAluRotateRight => Result(DspNativeOp.RotateLeft32, left, value: DspRotateBitShift),
                 DspAluShiftLeft => Shl(left, 1),
-                DspAluRotateLeft => Or(Shl(left, 1), Shr(left, 31)),
-                _ => Or(Shl(left, 8), Shr(left, 24))};
+                DspAluRotateLeft => Result(DspNativeOp.RotateLeft32, left, value: 1),
+                _ => Result(DspNativeOp.RotateLeft32, left, value: DspRotateByteShift)};
             int carry = op switch
             {
                 DspAluAdd => Bit(result, 32),
@@ -146,8 +191,7 @@ public sealed partial class Scu
                 DspAluRotateByte => Bit(left, 24),
                 _ => K(0)};
             result = And(result, wide ? DspValueMask : uint.MaxValue);
-            int flags = And(Get(DspSlot.Control), arithmetic ? ~(long)DspArithmeticFlagsMask : ~(long)DspLogicFlagsMask);
-            flags = Or(flags, Shl(carry, DspCarryFlagShift));
+            int flags = Shl(carry, DspCarryFlagShift);
             flags = Or(flags, Shl(Equal(result, 0), DspZeroFlagShift));
             flags = Or(flags, Shl(Bit(result, wide ? 47 : 31), DspSignFlagShift));
             if (arithmetic)
@@ -159,7 +203,7 @@ public sealed partial class Scu
                 flags = Or(flags, Shl(overflow, DspOverflowFlagShift));
             }
 
-            Set(DspSlot.Control, flags);
+            Set(DspSlot.Control, Result(DspNativeOp.ReplaceBits, Get(DspSlot.Control), flags, arithmetic ? DspArithmeticFlagsMask : DspLogicFlagsMask));
             Set(DspSlot.ALU, wide ? result : Or(And(a, DspUpperMask), result));
         }
 
@@ -345,8 +389,17 @@ public sealed partial class Scu
 
         private void Finish()
         {
-            Set(DspSlot.Multiply, And(Result(DspNativeOp.Multiply, Get(DspSlot.RX), Get(DspSlot.RY)), DspValueMask));
+            if (_multiplyDirty)
+                Set(DspSlot.Multiply, And(Result(DspNativeOp.Multiply, Get(DspSlot.RX), Get(DspSlot.RY)), DspValueMask));
             Set(DspSlot.PC, And(Add(Get(DspSlot.PC), K(1)), 255));
+            if (_setsJump) _possiblePending = DspPendingBranchInstructions;
+            _checkPc = _possiblePending != 0;
+            if (_possiblePending == 0)
+            {
+                Set(DspSlot.Used, Add(Get(DspSlot.Used), K(1)));
+                return;
+            }
+            _possiblePending--;
             int none = NewLabel(), arm = NewLabel(), done = NewLabel();
             IfNonzero(Equal(Get(DspSlot.Jump), uint.MaxValue), none);
             IfZero(Get(DspSlot.Delayed), arm);

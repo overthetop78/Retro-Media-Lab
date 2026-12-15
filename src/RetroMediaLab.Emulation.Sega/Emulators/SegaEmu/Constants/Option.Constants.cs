@@ -23,6 +23,8 @@ internal static class OptionConstants
     private const string DisabledResource = "Emulation.Value.Disabled";
     internal const string Interpreter = "interpreter";
     internal const string Dynarec = "dynarec";
+    internal const string ScuDsp = "scu_dsp";
+    private const string ScuDspLabel = "Emulation.Sega.Scu.Dsp";
     internal const string DreamcastModemRevision = "dreamcast_modem_revision";
     internal const string DreamcastModemRevisionKey = OptionPrefix + DreamcastModemRevision;
     internal const string EmulateBba = "emulate_bba";
@@ -225,6 +227,12 @@ internal static class OptionConstants
             Interpreter, Interpreter,
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Audio, RequiresRestart: true,
+            MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
+        new(
+            OptionPrefix + ScuDsp, ScuDspLabel, null, null,
+            Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true,
             MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
         new(
             "segaemu_scsp_engine", "Emulation.Option.segaemu.scsp_engine", null, null,

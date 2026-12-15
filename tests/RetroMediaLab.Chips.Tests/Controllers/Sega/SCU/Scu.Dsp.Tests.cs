@@ -76,7 +76,7 @@ public sealed class ScuDspTests
         object state = ScuDspTestState.Registers(scu);
         Assert.Equal(4, (int)state.GetType().GetField("RX")!.GetValue(state)!);
         Assert.Equal(4, (int)state.GetType().GetField("RY")!.GetValue(state)!);
-        Assert.Equal(1, ((byte[])state.GetType().GetField("CT")!.GetValue(state)!)[0]);
+        Assert.Equal(1, (int)(byte)state.GetType().GetField("CT0")!.GetValue(state)!);
         Assert.Equal(16L, ScuDspTestState.Value(scu, "AC"));
     }
 
@@ -102,6 +102,7 @@ public sealed class ScuDspTests
         object state = ScuDspTestState.Registers(scu);
         Assert.Equal((byte)0, (byte)state.GetType().GetField("PC")!.GetValue(state)!);
         scu.Execute(1);
+        state = ScuDspTestState.Registers(scu);
         Assert.Equal((byte)1, (byte)state.GetType().GetField("PC")!.GetValue(state)!);
         scu.Execute(2);
         Assert.Equal(0u, scu.ReadLong(0x80) & 0x10000);
@@ -126,6 +127,7 @@ public sealed class ScuDspTests
         ScuDspTestState.SetFlags(scu, flags);
         ScuDspTestState.Program(scu, 0xd0000000u | (0x43u << 19) | 3, 0x90000001, 0x90000002, 0xf0000000);
         scu.Execute(16);
+        state = ScuDspTestState.Registers(scu);
         Assert.Equal(!zero && !sign ? 1 : 2, (int)state.GetType().GetField("RX")!.GetValue(state)!);
     }
 

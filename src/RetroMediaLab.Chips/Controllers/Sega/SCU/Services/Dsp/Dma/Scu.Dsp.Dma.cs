@@ -20,8 +20,8 @@ public sealed partial class Scu
         _registers.DSTA |= 1;
         if (dma.DspBank < 4)
         {
-            dma.Ct = (byte)(_dsp.CT[dma.DspBank] & 0x3F);
-            _dsp.CT[dma.DspBank] = (byte)((dma.Ct + dma.Count) & 0x3F);
+            dma.Ct = (byte)(System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(dma.DspBank)) & 0x3F);
+            System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(dma.DspBank)) = (byte)((dma.Ct + dma.Count) & 0x3F);
         }
 
         for (int i = 0; i < _dmaQueue.Length; i++)
@@ -88,18 +88,18 @@ public sealed partial class Scu
             dma.DspAddSetting = (byte)((inst >> 15) & 0x07);
             dma.DspBank = (int)sel;
             dma.Count = dma.DspOrigCount = imm;
-            dma.DspAddress = _dsp.RA0 << 2;
+            dma.DspAddress = _dspHardware.RA0 << 2;
             dma.Status = DmaStatusQueued;
             dma.Level = 3;
-            SetDsta(_dsp.RA0 << 2);
+            SetDsta(_dspHardware.RA0 << 2);
             if (((inst >> 11) & 0x0F) != 0x08)
                 AdjustRa0Wa0(ref dma);
             ScuInsertDspDma(ref dma);
-            _dsp.ProgControlPort.T0 = 1;
+            _dspHardware.ProgControlPort.T0 = 1;
             return;
         }
 
-        aBusCheck = ((_dsp.RA0 << 2) & 0x0FF00000);
+        aBusCheck = ((_dspHardware.RA0 << 2) & 0x0FF00000);
         if (aBusCheck >= 0x02000000 && aBusCheck < 0x05900000)
         {
             if (add > 1)
@@ -109,24 +109,24 @@ public sealed partial class Scu
 
             for (i = 0; i < imm; i++)
             {
-                _dsp.MD[sel, _dsp.CT[sel] & 0x3F] = _bus.ReadLong((_dsp.RA0 << 2));
-                _dsp.CT[sel]++;
-                _dsp.CT[sel] &= 0x3F;
-                _dsp.RA0 += add;
+                _dsp.MD[sel, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) & 0x3F] = _bus.ReadLong((_dspHardware.RA0 << 2));
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) &= 0x3F;
+                _dspHardware.RA0 += add;
             }
         }
         else
         {
             for (i = 0; i < imm; i++)
             {
-                _dsp.MD[sel, _dsp.CT[sel] & 0x3F] = _bus.ReadLong((_dsp.RA0 << 2));
-                _dsp.CT[sel]++;
-                _dsp.CT[sel] &= 0x3F;
-                _dsp.RA0 += (add >> 1);
+                _dsp.MD[sel, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) & 0x3F] = _bus.ReadLong((_dspHardware.RA0 << 2));
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) &= 0x3F;
+                _dspHardware.RA0 += (add >> 1);
             }
         }
 
-        _dsp.ProgControlPort.T0 = 0;
+        _dspHardware.ProgControlPort.T0 = 0;
     }
 
     private void DspDma02(uint inst)
@@ -172,14 +172,14 @@ public sealed partial class Scu
             dma.DspBank = (int)sel;
             dma.DspAddSetting = (byte)((inst >> 15) & 0x07);
             dma.Count = dma.DspOrigCount = imm;
-            dma.DspAddress = _dsp.WA0 << 2;
+            dma.DspAddress = _dspHardware.WA0 << 2;
             dma.Status = DmaStatusQueued;
             dma.Level = 3;
             if (((inst >> 10) & 0x1F) != 0x14)
                 AdjustRa0Wa0(ref dma);
-            SetDsta(_dsp.WA0 << 2);
+            SetDsta(_dspHardware.WA0 << 2);
             ScuInsertDspDma(ref dma);
-            _dsp.ProgControlPort.T0 = 1;
+            _dspHardware.ProgControlPort.T0 = 1;
             return;
         }
 
@@ -187,28 +187,28 @@ public sealed partial class Scu
         {
             for (i = 0; i < imm; i++)
             {
-                uint value = _dsp.MD[sel, _dsp.CT[sel] & 0x3F];
-                uint address = (_dsp.WA0 << 2);
+                uint value = _dsp.MD[sel, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) & 0x3F];
+                uint address = (_dspHardware.WA0 << 2);
                 _bus.WriteLong(address, value);
-                _dsp.CT[sel]++;
-                _dsp.WA0 += add >> 1;
-                _dsp.CT[sel] &= 0x3F;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel))++;
+                _dspHardware.WA0 += add >> 1;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) &= 0x3F;
             }
         }
         else
         {
             for (i = 0; i < imm; i++)
             {
-                uint value = _dsp.MD[sel, _dsp.CT[sel] & 0x3F];
-                uint address = (_dsp.WA0 << 2);
+                uint value = _dsp.MD[sel, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) & 0x3F];
+                uint address = (_dspHardware.WA0 << 2);
                 _bus.WriteLong(address, value);
-                _dsp.CT[sel]++;
-                _dsp.CT[sel] &= 0x3F;
-                _dsp.WA0 += 1;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) &= 0x3F;
+                _dspHardware.WA0 += 1;
             }
         }
 
-        _dsp.ProgControlPort.T0 = 0;
+        _dspHardware.ProgControlPort.T0 = 0;
     }
 
     private static void DetermineABusAdd(ref QueuedDma dma, uint inst)
@@ -230,36 +230,36 @@ public sealed partial class Scu
         switch ((inst & 0x7))
         {
             case 0x00:
-                count = _dsp.MD[0, _dsp.CT[0] & 0x3F];
+                count = _dsp.MD[0, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0)) & 0x3F];
                 break;
             case 0x01:
-                count = _dsp.MD[1, _dsp.CT[1] & 0x3F];
+                count = _dsp.MD[1, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1)) & 0x3F];
                 break;
             case 0x02:
-                count = _dsp.MD[2, _dsp.CT[2] & 0x3F];
+                count = _dsp.MD[2, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2)) & 0x3F];
                 break;
             case 0x03:
-                count = _dsp.MD[3, _dsp.CT[3] & 0x3F];
+                count = _dsp.MD[3, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3)) & 0x3F];
                 break;
             case 0x04:
-                count = _dsp.MD[0, _dsp.CT[0] & 0x3F];
-                _dsp.CT[0]++;
-                _dsp.CT[0] &= 0x3F;
+                count = _dsp.MD[0, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0)) &= 0x3F;
                 break;
             case 0x05:
-                count = _dsp.MD[1, _dsp.CT[1] & 0x3F];
-                _dsp.CT[1]++;
-                _dsp.CT[1] &= 0x3F;
+                count = _dsp.MD[1, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1)) &= 0x3F;
                 break;
             case 0x06:
-                count = _dsp.MD[2, _dsp.CT[2] & 0x3F];
-                _dsp.CT[2]++;
-                _dsp.CT[2] &= 0x3F;
+                count = _dsp.MD[2, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2)) &= 0x3F;
                 break;
             case 0x07:
-                count = _dsp.MD[3, _dsp.CT[3] & 0x3F];
-                _dsp.CT[3]++;
-                _dsp.CT[3] &= 0x3F;
+                count = _dsp.MD[3, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3)) &= 0x3F;
                 break;
         }
 
@@ -292,7 +292,7 @@ public sealed partial class Scu
         }
 
         sel = (inst >> 8) & 3;
-        aBusCheck = ((_dsp.RA0 << 2) & 0x0FF00000);
+        aBusCheck = ((_dspHardware.RA0 << 2) & 0x0FF00000);
         if (aBusCheck >= 0x02000000 && aBusCheck < 0x05900000)
         {
             if (add > 1)
@@ -302,24 +302,24 @@ public sealed partial class Scu
 
             for (i = 0; i < count; i++)
             {
-                _dsp.MD[sel, _dsp.CT[sel] & 0x3F] = _bus.ReadLong((_dsp.RA0 << 2));
-                _dsp.CT[sel]++;
-                _dsp.CT[sel] &= 0x3F;
-                _dsp.RA0 += add;
+                _dsp.MD[sel, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) & 0x3F] = _bus.ReadLong((_dspHardware.RA0 << 2));
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) &= 0x3F;
+                _dspHardware.RA0 += add;
             }
         }
         else
         {
             for (i = 0; i < count; i++)
             {
-                _dsp.MD[sel, _dsp.CT[sel] & 0x3F] = _bus.ReadLong((_dsp.RA0 << 2));
-                _dsp.CT[sel]++;
-                _dsp.CT[sel] &= 0x3F;
-                _dsp.RA0 += (add >> 1);
+                _dsp.MD[sel, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) & 0x3F] = _bus.ReadLong((_dspHardware.RA0 << 2));
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) &= 0x3F;
+                _dspHardware.RA0 += (add >> 1);
             }
         }
 
-        _dsp.ProgControlPort.T0 = 0;
+        _dspHardware.ProgControlPort.T0 = 0;
     }
 
     private void DspDma04(uint inst)
@@ -331,36 +331,36 @@ public sealed partial class Scu
         switch ((inst & 0x7))
         {
             case 0x00:
-                count = _dsp.MD[0, _dsp.CT[0] & 0x3F];
+                count = _dsp.MD[0, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0)) & 0x3F];
                 break;
             case 0x01:
-                count = _dsp.MD[1, _dsp.CT[1] & 0x3F];
+                count = _dsp.MD[1, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1)) & 0x3F];
                 break;
             case 0x02:
-                count = _dsp.MD[2, _dsp.CT[2] & 0x3F];
+                count = _dsp.MD[2, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2)) & 0x3F];
                 break;
             case 0x03:
-                count = _dsp.MD[3, _dsp.CT[3] & 0x3F];
+                count = _dsp.MD[3, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3)) & 0x3F];
                 break;
             case 0x04:
-                count = _dsp.MD[0, _dsp.CT[0] & 0x3F];
-                _dsp.CT[0]++;
-                _dsp.CT[0] &= 0x3F;
+                count = _dsp.MD[0, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(0)) &= 0x3F;
                 break;
             case 0x05:
-                count = _dsp.MD[1, _dsp.CT[1] & 0x3F];
-                _dsp.CT[1]++;
-                _dsp.CT[1] &= 0x3F;
+                count = _dsp.MD[1, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(1)) &= 0x3F;
                 break;
             case 0x06:
-                count = _dsp.MD[2, _dsp.CT[2] & 0x3F];
-                _dsp.CT[2]++;
-                _dsp.CT[2] &= 0x3F;
+                count = _dsp.MD[2, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(2)) &= 0x3F;
                 break;
             case 0x07:
-                count = _dsp.MD[3, _dsp.CT[3] & 0x3F];
-                _dsp.CT[3]++;
-                _dsp.CT[3] &= 0x3F;
+                count = _dsp.MD[3, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3)) & 0x3F];
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3))++;
+                System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(3)) &= 0x3F;
                 break;
         }
 
@@ -401,56 +401,56 @@ public sealed partial class Scu
             dma.DspBank = (int)sel;
             dma.DspAddSetting = (byte)((inst >> 15) & 0x07);
             dma.Count = dma.DspOrigCount = count;
-            dma.DspAddress = _dsp.WA0 << 2;
+            dma.DspAddress = _dspHardware.WA0 << 2;
             dma.Status = DmaStatusQueued;
             dma.Level = 3;
             DetermineABusAdd(ref dma, inst);
             if (((inst >> 10) & 0x1F) != 0x1C)
                 AdjustRa0Wa0(ref dma);
-            SetDsta(_dsp.WA0 << 2);
+            SetDsta(_dspHardware.WA0 << 2);
             ScuInsertDspDma(ref dma);
-            _dsp.ProgControlPort.T0 = 1;
+            _dspHardware.ProgControlPort.T0 = 1;
             return;
         }
 
         for (i = 0; i < count; i++)
         {
-            uint value = _dsp.MD[sel, _dsp.CT[sel] & 0x3F];
-            uint address = (_dsp.WA0 << 2);
+            uint value = _dsp.MD[sel, System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) & 0x3F];
+            uint address = (_dspHardware.WA0 << 2);
             _bus.WriteLong(address, value);
-            _dsp.CT[sel]++;
-            _dsp.CT[sel] &= 0x3F;
-            _dsp.WA0 += add;
+            System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel))++;
+            System.Runtime.CompilerServices.Unsafe.Add(ref _dspHardware.CT0, (int)(sel)) &= 0x3F;
+            _dspHardware.WA0 += add;
         }
 
-        _dsp.ProgControlPort.T0 = 0;
+        _dspHardware.ProgControlPort.T0 = 0;
     }
 
     private void DspDma05(uint inst)
     {
-        uint saveRa0 = _dsp.RA0;
+        uint saveRa0 = _dspHardware.RA0;
         DspDma01(inst);
-        _dsp.RA0 = saveRa0;
+        _dspHardware.RA0 = saveRa0;
     }
 
     private void DspDma06(uint inst)
     {
-        uint saveWa0 = _dsp.WA0;
+        uint saveWa0 = _dspHardware.WA0;
         DspDma02(inst);
-        _dsp.WA0 = saveWa0;
+        _dspHardware.WA0 = saveWa0;
     }
 
     private void DspDma07(uint inst)
     {
-        uint saveRa0 = _dsp.RA0;
+        uint saveRa0 = _dspHardware.RA0;
         DspDma03(inst);
-        _dsp.RA0 = saveRa0;
+        _dspHardware.RA0 = saveRa0;
     }
 
     private void DspDma08(uint inst)
     {
-        uint saveWa0 = _dsp.WA0;
+        uint saveWa0 = _dspHardware.WA0;
         DspDma04(inst);
-        _dsp.WA0 = saveWa0;
+        _dspHardware.WA0 = saveWa0;
     }
 }

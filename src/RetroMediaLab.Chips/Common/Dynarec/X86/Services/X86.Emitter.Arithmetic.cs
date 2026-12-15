@@ -17,5 +17,6 @@ internal static partial class X86
         public void ShiftLeft(Register destination, byte count) { Reg(destination); if (count > 31) throw new ArgumentOutOfRangeException(nameof(count)); Byte(0xc1); ModRm(4, destination); Byte(count); }
         public void ShiftRight(Register destination, byte count, bool arithmetic = false) { Reg(destination); if (count > 31) throw new ArgumentOutOfRangeException(nameof(count)); Byte(0xc1); ModRm(arithmetic ? 7 : 5, destination); Byte(count); }
         public void MultiplySigned(Register source, Register destination) { Reg(source); Reg(destination); Byte(0x0f); Byte(0xaf); ModRm(Reg(destination), source); }
+        public void MultiplySignedWide(Register source) { Reg(source); Byte(0xf7); ModRm(5, source); }
     }
 }
