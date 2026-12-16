@@ -131,7 +131,8 @@ public sealed class StateTests
             s => s with { Writer = s.Writer with { WriteData = true } },
             s => s with { Writer = s.Writer with { RisingEdge = 1 } },
             s => s with { Writer = s.Writer with { FallingEdge = 1 } },
-            s => s with { WriteProtected = true, Writer = s.Writer with { Gate = true } },
+            s => s with { WriteProtected = true, Phase = Wd177xPhase.WriteLead, Writer = s.Writer with { Gate = true } },
+            s => s with { Reset = true, Phase = Wd177xPhase.WriteLead, Writer = s.Writer with { Gate = true } },
             s => s with { Phase = Wd177xPhase.ReadId, IdOffset = 6 },
             s => s with { Phase = Wd177xPhase.ReadData, Remaining = 0 },
             s => s with { Phase = Wd177xPhase.ReadDataCrc, Remaining = 0 },
@@ -143,6 +144,52 @@ public sealed class StateTests
             Assert.Throws<ArgumentException>(() => chip.RestoreState(mutate(state)));
             Assert.Equal(before, Serialize(chip));
         }
+        foreach (var phase in Enum.GetValues<Wd177xPhase>())
+        {
+            if (phase is Wd177xPhase.WriteGap or Wd177xPhase.WriteLead or Wd177xPhase.WriteMark
+                or Wd177xPhase.WriteData or Wd177xPhase.WriteCrc
+                or Wd177xPhase.WriteTail or Wd177xPhase.WriteFinish
+                or Wd177xPhase.WriteTrack)
+                continue;
+
+            var invalid = state with
+            {
+                Phase = phase,
+                Writer = state.Writer with { Gate = true }
+            };
+            Assert.Throws<ArgumentException>(() => chip.RestoreState(invalid));
+            Assert.Equal(before, Serialize(chip));
+        }
     }
 
+
+    [Theory]
+    [InlineData(false, Wd177xModel.Wd1770)]
+    [InlineData(true, Wd177xModel.Wd1770)]
+    [InlineData(false, Wd177xModel.Wd1772)]
+    [InlineData(true, Wd177xModel.Wd1772)]
+    public void TrackWriteResumesWithTheSamePulseTimes(bool mfm, Wd177xModel model)
+    {
+        var reference = new PinFixture(mfm, model);
+        var restored = new PinFixture(mfm, model);
+        foreach (var rig in new[] { reference, restored })
+        {
+            for (int i = 0; i < 2048; i++) rig.Write.Enqueue((byte)(i % 7 == 0 ? 0xf7 : i));
+            rig.Command(0xf8);
+            rig.Advance(3 * 16 * (mfm ? 16 : 32));
+            rig.Index();
+            rig.Advance(17);
+            Assert.True(rig.Chip.WriteGate);
+        }
+        ReinjectAfterChangingTheController(reference.Chip, restored.Chip);
+        var actual = new List<(ulong, bool)>();
+        var expected = new List<(ulong, bool)>();
+        reference.Chip.WriteDataChanged += (time, high) => expected.Add((time, high));
+        restored.Chip.WriteDataChanged += (time, high) => actual.Add((time, high));
+        foreach (var rig in new[] { reference, restored }) { rig.Advance(10000); rig.Index(); }
+        Assert.False(reference.Chip.Active);
+        Assert.Equal(expected, actual);
+        Assert.Equal(reference.Written, restored.Written);
+        Assert.Equal(Serialize(reference.Chip), Serialize(restored.Chip));
+    }
 }

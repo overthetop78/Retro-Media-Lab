@@ -96,20 +96,65 @@ internal sealed class MediaRuntimeFluxDisk : IMediaRuntimeDisk
         return result;
     }
 
-    public void WriteTrackWindow(int cylinder, int head, string encodingId, uint bitCellNanoseconds,
-        uint indexTimeNanoseconds, uint startNanoseconds, uint durationNanoseconds,
-        IReadOnlyList<uint> transitionOffsetsNanoseconds, IReadOnlyDictionary<string, int>? attributes = null,
+    public void WriteTrackWindow(
+        int cylinder,
+        int head,
+        string encodingId,
+        uint bitCellNanoseconds,
+        uint indexTimeNanoseconds,
+        uint startNanoseconds,
+        uint durationNanoseconds,
+        IReadOnlyList<uint> transitionOffsetsNanoseconds,
+        IReadOnlyDictionary<string, int>? attributes = null,
         bool includeEndingInstant = false)
     {
-        var source = ReadTrack(cylinder, head, encodingId, bitCellNanoseconds, indexTimeNanoseconds, attributes);
-        if (IsReadOnly) throw new UnauthorizedAccessException();
-        var changed = new MediaFluxTrackData(source.Revolutions.Select(revolution =>
-            MediaFluxTrackDataFunctions.ReplaceWindow(revolution, startNanoseconds, durationNanoseconds,
-                transitionOffsetsNanoseconds, includeEndingInstant)).ToArray());
-        if (durationNanoseconds == 0) return;
-        var replacement = FromRuntimeTrack(cylinder, head, changed);
+        ObjectDisposedException.ThrowIf(disposed, this);
+
+        if (IsReadOnly)
+            throw new UnauthorizedAccessException();
+
+        var source = ReadTrack(
+            cylinder,
+            head,
+            encodingId,
+            bitCellNanoseconds,
+            indexTimeNanoseconds,
+            attributes);
+
+        var revolutions =
+            new MediaFluxRevolutionData[source.Revolutions.Count];
+
+        for (var index = 0;
+            index < revolutions.Length;
+            index++)
+        {
+            revolutions[index] =
+                MediaFluxTrackDataFunctions.ReplaceWindowAtPeriod(
+                    source.Revolutions[index],
+                    indexTimeNanoseconds,
+                    startNanoseconds,
+                    durationNanoseconds,
+                    transitionOffsetsNanoseconds,
+                    includeEndingInstant);
+        }
+
+        if (durationNanoseconds == 0)
+            return;
+
+        var changed = new MediaFluxTrackData(revolutions)
+        {
+            EncodingId = source.EncodingId,
+            BitCellNanoseconds = source.BitCellNanoseconds
+        };
+
+        var replacement = FromRuntimeTrack(
+            cylinder,
+            head,
+            changed);
+
         tracks[(cylinder, head)] = replacement;
         cache[(cylinder, head)] = changed;
+
         HasChanges = true;
     }
 

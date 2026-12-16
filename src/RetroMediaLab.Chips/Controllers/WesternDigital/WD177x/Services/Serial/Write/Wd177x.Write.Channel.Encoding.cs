@@ -25,7 +25,7 @@ internal sealed partial class Wd177xWriteChannel
         return true;
     }
 
-    /// <summary>Octet fourni Ã  Write Track ; F7 occupe deux octets de piste et un seul octet CPU.</summary>
+    /// <summary>Octet fourni à Write Track ; F7 occupe deux octets de piste et un seul octet CPU.</summary>
     internal bool TryLoadFormat(byte value)
     {
         if (!_gate || !CanLoad) return false;
@@ -42,7 +42,7 @@ internal sealed partial class Wd177xWriteChannel
         ushort word;
         if (DoubleDensity && value == C.FormatA1)
         {
-            // Deux A1 dans la graine, puis le troisiÃ¨me rÃ©ellement dÃ©calÃ© : CDB4 en fin de mot.
+            // Deux A1 dans la graine, puis le troisième réellement décalé : CDB4 en fin de mot.
             _crc = C.MfmCrcBeforeSync;
             _previousData = true;
             word = C.MfmA1Word;
@@ -63,7 +63,7 @@ internal sealed partial class Wd177xWriteChannel
                     _crc = C.CrcInitial;
                 }
                 else if (value == C.IndexAddressMark) clocks = C.FmIndexClock;
-                // F5/F6 sont interdits dans la fiche en FM : aucun effet spÃ©cial n'est inventÃ©.
+                // F5/F6 sont interdits dans la fiche en FM : aucun effet spécial n'est inventé.
             }
             word = Encode(value, clocks);
         }

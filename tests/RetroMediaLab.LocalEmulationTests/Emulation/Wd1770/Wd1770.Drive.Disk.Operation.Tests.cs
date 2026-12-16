@@ -423,4 +423,124 @@ public sealed class AcornEmuWd1770Tests
         return -1;
     }
 
+
+    [Fact]
+    public void PhysicalRevolutionsAlternateAtTheirRecordedPeriodsWithoutReloading()
+    {
+        using var disk = new Disk();
+        disk.SetPhysicalTrack(0, 0, new([new(198_000_000, [1_000u, 197_999_000u]), new(202_000_000, [2_000u, 201_998_000u])]));
+        var drive = new Controller(_ => disk, ticksPerSecond: 8_000_000) { MotorOverride = true };
+        try
+        {
+            drive.Tick();
+            var first = drive.CaptureState();
+            Assert.Equal(198_000_000u, first.RevolutionPeriods![0]);
+            Assert.Equal(new uint[] { 1_000, 198_000_000 }, first.Pulses);
+            drive.Advance((int)((198_000_000 - first.Rotation[0]) / 125));
+            var second = drive.CaptureState();
+            Assert.Equal(1ul, second.RevolutionNumbers![0]);
+            Assert.Equal(0u, second.Rotation[0]);
+            Assert.Equal(202_000_000u, second.RevolutionPeriods![0]);
+            Assert.Equal(new uint[] { 2_000, 202_000_000 }, second.Pulses);
+            Assert.True(second.CarryPulse);
+            drive.Tick();
+            Assert.True(drive.CaptureState().ReadDataPin);
+            var saved = drive.CaptureState();
+            drive.Advance(10_000);
+            var continued = System.Text.Json.JsonSerializer.Serialize(drive.CaptureState());
+            drive.RestoreState(saved);
+            drive.Advance(10_000);
+            Assert.Equal(continued, System.Text.Json.JsonSerializer.Serialize(drive.CaptureState()));
+            var now = drive.CaptureState();
+            drive.Advance((int)((202_000_000 - now.Rotation[0]) / 125));
+            Assert.Equal(2ul, drive.CaptureState().RevolutionNumbers![0]);
+            Assert.Equal(198_000_000u, drive.CaptureState().RevolutionPeriods![0]);
+            Assert.Equal(1, disk.ReadTrackCalls);
+        }
+        finally { drive.Reset(); }
+    }
+
+    [Fact]
+    public void SideAndDriveChangesPreserveAnglesAndIndependentRotation()
+    {
+        using var first = new Disk();
+        using var second = new Disk();
+        first.SetPhysicalTrack(0, 0, new([new(198_000_000, [1000u])]));
+        first.SetPhysicalTrack(0, 1, new([new(202_000_000, [2000u])]));
+        second.SetPhysicalTrack(0, 0, new([new(200_000_000, [3000u])]));
+        var drive = new Controller(number => number == 0 ? first : second, ticksPerSecond: 8_000_000) { MotorOverride = true };
+        try
+        {
+            drive.Advance(100_000);
+            var before = drive.CaptureState();
+            drive.Side = 1;
+            drive.Synchronize();
+            drive.Tick();
+            var after = drive.CaptureState();
+            Assert.Equal((uint)((ulong)before.Rotation[0] * 202_000_000 / 198_000_000) + 125, after.Rotation[0]);
+            uint position = after.Rotation[0];
+            int calls = first.ReadTrackCalls;
+            drive.MediaChanged(1);
+            drive.Tick();
+            Assert.Equal(calls, first.ReadTrackCalls);
+            drive.Side = 0;
+            drive.Drive = 1;
+            drive.Tick();
+            Assert.Equal(125u, drive.CaptureState().Rotation[1]);
+            drive.Advance(100);
+            Assert.Equal(position + 125, drive.CaptureState().Rotation[0]);
+            drive.Drive = 0;
+            drive.Side = 1;
+            drive.Tick();
+            Assert.Equal(position + 250, drive.CaptureState().Rotation[0]);
+        }
+        finally { drive.Reset(); }
+    }
+
+    [Fact]
+    public void DrqAndIrqDoNotReloadAnUnchangedTrack()
+    {
+        using var disk = new Disk(71);
+        var drive = new Controller(_ => disk);
+        try
+        {
+            drive.Write(2, 0); drive.Write(0, 0x88);
+            Assert.Equal(256, Transfer(drive).Data.Length);
+            int calls = disk.ReadTrackCalls;
+            drive.Write(2, 0); drive.Write(0, 0x88);
+            Assert.Equal(256, Transfer(drive).Data.Length);
+            Assert.Equal(calls, disk.ReadTrackCalls);
+        }
+        finally { drive.Reset(); }
+    }
+
+    [Fact]
+    public void LegacyRotationStateKeepsItsPositionAndCanBeCapturedBeforeTheNextIndex()
+    {
+        using var disk = new Disk();
+        disk.SetPhysicalTrack(0, 0, new([new(198_000_000, [1000u]), new(202_000_000, [2000u])]));
+        var drive = new Controller(_ => disk, ticksPerSecond: 8_000_000) { MotorOverride = true };
+        try
+        {
+            drive.Advance(1000);
+            var legacy = drive.CaptureState() with
+            {
+                RevolutionNumbers = null,
+                RevolutionPeriods = null,
+                CachedDrive = -1,
+                CachedRevolutionPeriods = null,
+                CachedRevolutionPulses = null,
+                WritePeriod = 0
+            };
+            drive.RestoreState(legacy);
+            var captured = drive.CaptureState();
+            Assert.Equal(legacy.Rotation, captured.Rotation);
+            Assert.Equal(200_000_000u, captured.RevolutionPeriods![0]);
+            drive.RestoreState(captured);
+            Assert.Equal(System.Text.Json.JsonSerializer.Serialize(captured), System.Text.Json.JsonSerializer.Serialize(drive.CaptureState()));
+            drive.Advance((int)((200_000_000 - captured.Rotation[0]) / 125));
+            Assert.Equal(202_000_000u, drive.CaptureState().RevolutionPeriods![0]);
+        }
+        finally { drive.Reset(); }
+    }
 }

@@ -50,4 +50,15 @@ internal sealed record Wd1770DriveState
     public required bool WritingDensity { get; init; }
     public required ulong WriteStarted { get; init; }
     public required uint WritePhase { get; init; }
+    public ulong[]? RevolutionNumbers { get; init; }
+
+    public uint[]? RevolutionPeriods { get; init; }
+
+    public int CachedDrive { get; init; } = -1;
+
+    public uint[]? CachedRevolutionPeriods { get; init; }
+
+    public uint[][]? CachedRevolutionPulses { get; init; }
+
+    public uint WritePeriod { get; init; }
 }

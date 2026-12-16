@@ -195,4 +195,29 @@ public sealed class MediaRuntimeFluxDiskTests
         }
         finally { runtime?.Dispose(); }
     }
+
+    [Theory]
+    [InlineData(20u, 30u, false)]
+    [InlineData(90u, 30u, false)]
+    [InlineData(90u, 30u, true)]
+    public void WindowProjectionPreservesAngularPositionsAndUnwrittenTransitions(uint start, uint duration, bool includeEnd)
+    {
+        var original = new MediaFluxRevolutionData(200, [20u, 20u, 20u, 20u, 20u, 20u, 20u, 20u, 20u, 20u]);
+        var changed = MediaFluxTrackDataFunctions.ReplaceWindowAtPeriod(original, 100, start, duration, new uint[] { 5, 15, 25 }, includeEnd);
+        var expected = MediaFluxTrackDataFunctions.ReplaceWindow(original, start * 2, duration * 2, new uint[] { 10, 30, 50 }, includeEnd);
+        Assert.Equal(200u, changed.IndexTimeNanoseconds);
+        Assert.Equal(expected.FluxIntervalsNanoseconds, changed.FluxIntervalsNanoseconds);
+        var same = MediaFluxTrackDataFunctions.ReplaceWindowAtPeriod(original, 200, start, duration, new uint[] { 5, 15, 25 }, includeEnd);
+        Assert.Equal(MediaFluxTrackDataFunctions.ReplaceWindow(original, start, duration, new uint[] { 5, 15, 25 }, includeEnd).FluxIntervalsNanoseconds, same.FluxIntervalsNanoseconds);
+        Assert.Equal(new uint[] { 20, 20, 20, 20, 20, 20, 20, 20, 20, 20 }, original.FluxIntervalsNanoseconds);
+    }
+
+    [Fact]
+    public void AngularProjectionRejectsCollapsedTransitionsAndDurations()
+    {
+        var revolution = new MediaFluxRevolutionData(10, [2u, 4u]);
+        Assert.Throws<NotSupportedException>(() => MediaFluxTrackDataFunctions.ReplaceWindowAtPeriod(revolution, 100, 0, 50, new uint[] { 10, 11 }));
+        Assert.Throws<NotSupportedException>(() => MediaFluxTrackDataFunctions.ReplaceWindowAtPeriod(revolution, 100, 0, 1, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MediaFluxTrackDataFunctions.ReplaceWindowAtPeriod(revolution, 100, 0, 50, new uint[] { 51 }));
+    }
 }

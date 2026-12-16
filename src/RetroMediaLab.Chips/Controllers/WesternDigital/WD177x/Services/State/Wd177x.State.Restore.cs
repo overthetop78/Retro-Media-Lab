@@ -60,7 +60,18 @@ public sealed partial class Wd177x
                     || writer.WriteData
                     || writer.RisingEdge != 0
                     || writer.FallingEdge != 0))
-            || (writer.Gate && state.WriteProtected))
+            || (writer.Gate
+                && (state.WriteProtected
+                    || state.Reset
+                    || state.Phase is not (
+                        Phase.WriteGap
+                        or Phase.WriteLead
+                        or Phase.WriteMark
+                        or Phase.WriteData
+                        or Phase.WriteCrc
+                        or Phase.WriteTail
+                        or Phase.WriteFinish
+                        or Phase.WriteTrack))))
         {
             throw new ArgumentException(null, nameof(state));
         }

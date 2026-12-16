@@ -70,9 +70,13 @@ internal sealed class MemoryTrackDisk(byte seed = 0) : IEmulationDiskImage
         _tracks.Remove(((int)(index / (HeadCount * TrackSectors)), (int)(index / TrackSectors % HeadCount)));
         HasChanges = true;
     }
+    internal int ReadTrackCalls { get; private set; }
+    internal void SetPhysicalTrack(int cylinder, int head, EmulationDiskTrack track)
+        => _tracks[(cylinder, head)] = track;
     public EmulationDiskTrack ReadTrack(int cylinder, int head, string encodingId, uint bitCellNanoseconds,
         uint indexTimeNanoseconds, IReadOnlyDictionary<string, int>? attributes = null)
     {
+        ReadTrackCalls++;
         if (_tracks.TryGetValue((cylinder, head), out var track)) return track;
         // Changer DDEN sur le contrôleur ne transforme pas le codage déjà enregistré sur le média.
         var sectors = Enumerable.Range(0, TrackSectors).Select(number => new TrackSector(number,

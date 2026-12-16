@@ -130,4 +130,122 @@ public static class MediaFluxTrackDataFunctions
             throw new InvalidDataException("The neutral flux-track payload contains trailing data.");
         return new MediaFluxTrackData(revolutions);
     }
+    public static MediaFluxRevolutionData ReplaceWindowAtPeriod(
+        MediaFluxRevolutionData revolution,
+        uint sourcePeriodNanoseconds,
+        uint startNanoseconds,
+        uint durationNanoseconds,
+        IReadOnlyList<uint> transitionOffsetsNanoseconds,
+        bool includeEndingInstant = false)
+    {
+        ArgumentNullException.ThrowIfNull(revolution);
+        ArgumentNullException.ThrowIfNull(
+            transitionOffsetsNanoseconds);
+
+        ArgumentOutOfRangeException.ThrowIfZero(
+            sourcePeriodNanoseconds);
+
+        var targetPeriod =
+            revolution.IndexTimeNanoseconds;
+
+        if (sourcePeriodNanoseconds == targetPeriod)
+        {
+            return ReplaceWindow(
+                revolution,
+                startNanoseconds,
+                durationNanoseconds,
+                transitionOffsetsNanoseconds,
+                includeEndingInstant);
+        }
+
+        var sourceStart =
+            startNanoseconds % sourcePeriodNanoseconds;
+
+        var sourceEnd =
+            (ulong)sourceStart + durationNanoseconds;
+
+        var targetStart = ScaleFluxPosition(
+            sourceStart,
+            sourcePeriodNanoseconds,
+            targetPeriod);
+
+        var targetEnd = ScaleFluxPosition(
+            sourceEnd,
+            sourcePeriodNanoseconds,
+            targetPeriod);
+
+        var targetDuration = checked(
+            (uint)(targetEnd - targetStart));
+
+        if (durationNanoseconds != 0
+            && targetDuration == 0)
+        {
+            throw new NotSupportedException(
+                nameof(durationNanoseconds));
+        }
+
+        var offsets =
+            new uint[transitionOffsetsNanoseconds.Count];
+
+        uint previousSource = 0;
+        uint previousTarget = 0;
+
+        for (var index = 0;
+            index < offsets.Length;
+            index++)
+        {
+            var sourceOffset =
+                transitionOffsetsNanoseconds[index];
+
+            if (sourceOffset > durationNanoseconds
+                || (!includeEndingInstant
+                    && sourceOffset == durationNanoseconds)
+                || (index > 0
+                    && sourceOffset <= previousSource))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(transitionOffsetsNanoseconds));
+            }
+
+            var targetAbsolute = ScaleFluxPosition(
+                (ulong)sourceStart + sourceOffset,
+                sourcePeriodNanoseconds,
+                targetPeriod);
+
+            var targetOffset = checked(
+                (uint)(targetAbsolute - targetStart));
+
+            if ((index > 0
+                    && targetOffset <= previousTarget)
+                || (!includeEndingInstant
+                    && targetOffset == targetDuration))
+            {
+                throw new NotSupportedException(
+                    nameof(transitionOffsetsNanoseconds));
+            }
+
+            offsets[index] = targetOffset;
+
+            previousSource = sourceOffset;
+            previousTarget = targetOffset;
+        }
+
+        return ReplaceWindow(
+            revolution,
+            checked((uint)targetStart),
+            targetDuration,
+            offsets,
+            includeEndingInstant);
+    }
+
+    private static ulong ScaleFluxPosition(
+        ulong position,
+        uint sourcePeriod,
+        uint targetPeriod)
+    {
+        return checked((ulong)(
+            (UInt128)position
+            * targetPeriod
+            / sourcePeriod));
+    }
 }
