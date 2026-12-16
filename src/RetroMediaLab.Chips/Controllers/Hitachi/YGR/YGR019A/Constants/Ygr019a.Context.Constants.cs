@@ -1,0 +1,6 @@
+namespace RetroMediaLab.Chips.Controllers.Hitachi.YGR.YGR019A;
+
+public sealed partial class Ygr019a
+{
+    private const int ContextVersion = 1;
+}

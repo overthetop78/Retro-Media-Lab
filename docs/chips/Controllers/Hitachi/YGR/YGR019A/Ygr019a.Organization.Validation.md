@@ -496,3 +496,66 @@ Un second A/B/B/A du même binaire final donne les résultats suivants, avec le 
 | Release | LocalFifoWriteHostToLocal | 2.163 | 3.081 | +42.40 % |
 
 Le bénéfice Debug est retrouvé, mais les écarts Release ne sont pas stables. Le premier essai avant suppression des méthodes inutilisées donnait environ -18 % pour WriteHostToLocal ; les deux mesures du binaire final donnent au contraire +29 % puis +42 %. Les autres chemins Release varient également. Il serait incorrect de conclure à une optimisation validée en Release ou à une neutralité démontrée. La modification directe demandée est appliquée et les tests fonctionnels passent, mais la validation de performance Release reste ouverte. Aucune autre optimisation ni changement matériel introduit pour compenser. Les résultats Check et leur synthèse restent disponibles pour diagnostic ciblé.
+
+
+## Diagnostic JIT Release de LocalWriteWord
+
+Examen effectué sans modification de production ni recompilation, à partir des snapshots helpers et direct conservés. Banc existant, filtre LocalFifo, .NET 10.0.16 Windows x64, DOTNET_TieredCompilation=0, DOTNET_JitDisasm sur LocalWriteWord/WriteLocalFifo/WriteFifo. Les relevés indiquent FullOpts, sans PGO. Les temps de ces passages instrumentés ne sont pas utilisés comme nouvelles mesures de performance.
+
+Les corps natifs de LocalWriteWord sont identiques après retrait des commentaires JIT : mêmes instructions, labels, offsets et table de saut, 375 octets chacun. Le compteur des inlinees passe de deux à un hors single-block, mais aucun appel au helper Local ni à WriteFifo ne subsiste sur le chemin FIFO. La suppression du helper ne change donc pas les instructions de cette méthode dans cette configuration Release.
+
+Le switch utilise une table de saut. Le chemin FIFO conserve la garde de saturation, le contrôle des bornes du tableau, le stockage du mot, le bouclage par AND 0xFFF et les mises à jour des compteurs. Le bloc TRCTL est :
+
+```asm
+movzx rax, word ptr [rcx+0x34]
+mov edx, eax
+not edx
+and edx, 5
+jne SHORT G_M000_IG23
+and eax, 0xFFFB
+mov word ptr [rcx+0x34], ax
+```
+
+La branche évite le stockage lorsque DIR et TE ne sont pas simultanément actifs, notamment lorsque TE vaut déjà zéro. Dans le banc Host→Local, TE est remis à 1 avant chaque lot de 4096 écritures ; le stockage de remise à zéro ne se produit donc qu'au premier mot du lot. Le test de TRCTL reste exécuté à chaque écriture. Ce constat décrit le code généré, sans attribuer un coût en ns à chaque instruction.
+
+Conclusion : la différence des temps helpers/direct ne peut pas être imputée à un appel résiduel dans LocalWriteWord pour ces relevés. La disposition des adresses natives, le code appelant et les conditions de mesure ne sont pas contrôlés par cette comparaison textuelle ; leur influence reste une hypothèse. La cause des variations Release reste non démontrée. Aucune simplification supplémentaire appliquée, aucune validation globale de performance annoncée.
+
+Relevés réutilisables : Profiling/JIT/Ygr019a.LocalWriteWord.{Baseline,Current}.Release.asm dans le dossier du composant. Identités SHA-256 des DLL examinées :
+
+- Baseline : `604514600a5224e0f0aedf5a3f27747f41b9ba1a92b234df45bb1bf6cb907eca`
+- Current : `cd3a12aacd13d731c09d91f28d31277c3b9e5acdae7264dfbb6ab7beab3c8d89`
+
+
+## Lot 6 — Contexte autonome
+
+Base : commit 9fffd7e4a42ac289c0dfb5c0288beeb866ec034f, changements de contexte non committés lors de cette validation. Ajout des trois fichiers Constants/Ygr019a.Context.Constants.cs et Services/State/Ygr019a.Context.{Capture,Restore}.cs suivant les conventions BinaryWriter/BinaryReader et ChipException du composant. Aucun champ déplacé, aucun chemin FIFO modifié, aucun fichier SegaEmu modifié.
+
+Format little-endian version 1 : 4 octets de version, 42 octets pour les 21 registres, 12 octets pour les deux pointeurs et le compteur, 8192 octets pour la totalité de la FIFO, soit exactement 8250 octets. Les données résiduelles sont conservées même après reset FIFO. HIRQMASK garde ses 16 bits. Les pointeurs et le compteur sont validés indépendamment, sans relation arithmétique ajoutée. Les callbacks et les signaux calculables ne sont pas sérialisés.
+
+La restauration valide les valeurs puis lit le tampon complet sur la pile avant toute publication dans les champs. Une version ou des bits invalides produisent ChipException(InvalidContext) ; un flux tronqué produit EndOfStreamException. Ces échecs de lecture ne modifient pas le composant. Aucun callback pendant la restauration. Le niveau hôte ne sera resynchronisé que dans le cadre du futur assemblage global approprié, sans interruption artificielle ; aucun système de sauvegarde Saturn créé ici.
+
+### Validation fonctionnelle
+
+Compilation Chips et nouveaux tests en Debug et Release : 36/36 cas dans chaque configuration. Taille/version, disposition indépendante des 21 registres et identité binaire après restauration ; TRCTL DIR/TE/RES ; FIFO partielle, pleine, saturation, bouclage, résidus à vide et pointeur indépendant ; DREQ recalculé ; HIRQ actif sans callback ; version, registres et compteurs invalides ; troncatures dans les en-têtes et les données, avec cible préalablement remplie et inchangée après rejet.
+
+Deux préparations de tests ont été corrigées pour activer DIR avant les écritures Host, conformément au comportement existant ; les attentes et le code de production ne sont pas ajustés pour contourner ces échecs. Le test des miroirs de boîte aux lettres utilise les adresses des quatre registres distincts. Avertissement de compilation NU1900 inchangé : service de vulnérabilités NuGet inaccessible. Pas de nouvelle campagne FIFO ou FPS.
+
+### Mesures intrinsèques
+
+Banc existant Ygr019a.Benchmark, filtre Context ajouté, exécutable de mesure Release et DLL Chips Debug puis Release ; Windows x64, .NET 10.0.16, TieredCompilation=0. FIFO remplie de 4096 mots. MemoryStream préalloué à 8250 octets, BinaryReader et BinaryWriter et delegates créés hors mesure ; repositionnement du flux inclus. Une chauffe de 10000 opérations puis neuf échantillons de 10000 opérations par fonction. Les objets de flux sont libérés par using. Allocation courante mesurée avec GC.GetAllocatedBytesForCurrentThread. Pas de référence avant pour ces deux nouvelles méthodes, aucun gain revendiqué. La branche big-endian n'a pas été exécutée sur cet hôte little-endian.
+
+Valeurs en ns/op ; allocations en octets/op :
+
+| Configuration | Opération | Min | Moyenne | Médiane | Max | Allocation |
+|---|---|---:|---:|---:|---:|---:|
+| Debug | Capture | 241.20 | 257.69 | 243.27 | 317.54 | 0 |
+| Debug | Restore | 420.76 | 486.88 | 447.68 | 681.81 | 0 |
+| Release | Capture | 217.23 | 290.93 | 253.41 | 406.83 | 0 |
+| Release | Restore | 309.36 | 322.95 | 315.98 | 364.26 | 0 |
+
+La dispersion de la capture Release interdit de conclure à un ordre de performance Debug/Release à partir de ces seules mesures. Le résultat utile est le coût observé des opérations nouvelles et l'absence d'allocation managée propre ; la restauration utilise 8 Kio de pile.
+
+Banc réutilisé dans artifacts/Tests_Chips/Controllers/Hitachi/YGR/YGR019A/Benchmarks ; résultats Context.{Debug,Release}.json dans Results ; snapshots Ygr019a.Context.Chips.dll dans Current/{Debug,Release}. Les identités SHA-256 sont :
+
+- Debug : `12234E132680107BAA7CA7870148B420DA425A1A5C774C1DB924F10A798EBE45`
+- Release : `32F35810C7168559DF584F6B9590B9C3B458E89F6CB748B31B0AB492C324423A`
