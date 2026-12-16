@@ -16,14 +16,14 @@ public sealed class SequenceFailureTests
     {
         var rig = new PinFixture(mfm, model);
         rig.Command(0x1c);
-        rig.Advance(240_000);
+        rig.Advance(model == Wd177xModel.Wd1772 ? 120_000 : 240_000);
         for (var index = 0; index < 5; index++) rig.Index();
         Assert.True(rig.Chip.Active);
         rig.Index();
         Assert.False(rig.Chip.Active);
         Assert.Equal(16, rig.Chip.Read(0) & 0x18);
         rig.Command(0x1c);
-        rig.Advance(240_000);
+        rig.Advance(model == Wd177xModel.Wd1772 ? 120_000 : 240_000);
         rig.FeedId(badCrc: true);
         Assert.False(rig.Chip.Active);
         Assert.Equal(0x18, rig.Chip.Read(0) & 0x18);
@@ -186,4 +186,68 @@ public sealed class SequenceFailureTests
             Assert.Equal(!reset, rig.Chip.Irq);
         }
     }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ProtectionStopsEveryWriteStageWithoutFurtherPulses(bool mfm, Wd177xModel model)
+    {
+        foreach (byte command in new byte[] { 0xa8, 0xb8, 0xf8 })
+        foreach (int stage in new[] { 0, 1, 2 })
+        {
+            var rig = new PinFixture(mfm, model);
+            for (int i = 0; i < 2048; i++) rig.Write.Enqueue((byte)i);
+            rig.Command(command);
+            if (command == 0xf8)
+            {
+                if (stage > 0)
+                    rig.Advance(3 * 16 * (mfm ? 16 : 32));
+                if (stage == 2) rig.Index();
+            }
+            else if (stage > 0)
+            {
+                rig.FeedId();
+                if (stage == 2)
+                    for (int clock = 0; clock < 20000 && !rig.Chip.WriteGate; clock++) rig.Tick();
+            }
+            if (stage == 2) Assert.True(rig.Chip.WriteGate);
+            int pulses = 0;
+            rig.Chip.WriteDataChanged += (_, _) => pulses++;
+            rig.Chip.SetWriteProtected(true);
+            Assert.False(rig.Chip.WriteGate);
+            Assert.False(rig.Chip.Active);
+            Assert.False(rig.Chip.Drq);
+            Assert.True(rig.Chip.Irq);
+            Assert.NotEqual(0, rig.Chip.Read(0) & 0x40);
+            int stopped = pulses;
+            rig.Advance(2048);
+            Assert.Equal(stopped, pulses);
+        }
+        var reader = new PinFixture(mfm, model);
+        reader.Command(0x88);
+        reader.Chip.SetWriteProtected(true);
+        Assert.True(reader.Chip.Active);
+        Assert.False(reader.Chip.Irq);
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void CompletionClosesTheGateBeforeRaisingInterrupt(bool mfm, Wd177xModel model)
+    {
+        var rig = new PinFixture(mfm, model);
+        for (int i = 0; i < 128; i++) rig.Write.Enqueue((byte)i);
+        rig.Command(0xa8);
+        rig.FeedId();
+        bool interrupted = false;
+        rig.Chip.NmiChanged = high =>
+        {
+            if (high && rig.Chip.Irq)
+            {
+                interrupted = true;
+                Assert.False(rig.Chip.WriteGate);
+            }
+        };
+        rig.Advance(160000);
+        Assert.True(interrupted);
+    }
+
 }

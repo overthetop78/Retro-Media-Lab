@@ -20,7 +20,16 @@ public sealed partial class Wd177x
     /// <summary>Niveaux normalisés actifs des entrées du lecteur ; CLK est avancé par Tick/Advance.</summary>
     public void SetReadData(bool active) => _readData = active;
     public void SetTrackZero(bool active) => _trackZero = active;
-    public void SetWriteProtected(bool active) => _writeProtected = active;
+    public void SetWriteProtected(bool active)
+    {
+        _writeProtected = active;
+
+        if (!active || _reset)
+            return;
+
+        if (_phase >= Phase.SearchId && CommandWrites)
+            Complete(C.WriteProtected);
+    }
     public void SetReset(bool active)
     {
         if (active && !_reset) Reset();

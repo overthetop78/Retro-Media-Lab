@@ -83,4 +83,66 @@ public sealed class StateTests
     }
 
     private static byte[] Serialize(Wd177x chip) => JsonSerializer.SerializeToUtf8Bytes(chip.CaptureState());
+
+    [Theory]
+    [InlineData(Wd177xModel.Wd1770)]
+    [InlineData(Wd177xModel.Wd1772)]
+    public void InvalidStatesAreRejectedAtomically(Wd177xModel model)
+    {
+        var chip = new Wd177x(model);
+        var state = chip.CaptureState();
+        var before = Serialize(chip);
+        Func<Wd177xState, Wd177xState>[] mutations =
+        [
+            s => s with { FormatVersion = 0 },
+            s => s with { Model = (Wd177xModel)99 },
+            s => s with { Clock = 0 },
+            s => s with { Id = [] },
+            s => s with { Reader = null! },
+            s => s with { Writer = null! },
+            s => s with { Phase = (Wd177xPhase)99 },
+            s => s with { BusRegister = -1 },
+            s => s with { BusRegister = 4 },
+            s => s with { Timer = -1 },
+            s => s with { IdOffset = -1 },
+            s => s with { IdOffset = 7 },
+            s => s with { Remaining = -2 },
+            s => s with { Remaining = 1025 },
+            s => s with { SearchBytes = -1 },
+            s => s with { SearchBytes = 44 },
+            s => s with { WriteGapBytes = -1 },
+            s => s with { WriteGapBytes = 24 },
+            s => s with { Reader = s.Reader with { DoubleDensity = !s.Writer.DoubleDensity } },
+            s => s with { Reader = s.Reader with { WordBits = -1 } },
+            s => s with { Reader = s.Reader with { WordBits = 16 } },
+            s => s with { Reader = s.Reader with { SampleCountdown = -1 } },
+            s => s with { Reader = s.Reader with { SampleCountdown = 33 } },
+            s => s with { Reader = s.Reader with { Sampling = true, SampleCountdown = 0 } },
+            s => s with { Reader = s.Reader with { A1Run = -1 } },
+            s => s with { Reader = s.Reader with { A1Run = 4 } },
+            s => s with { Reader = s.Reader with { C2Run = -1 } },
+            s => s with { Reader = s.Reader with { C2Run = 4 } },
+            s => s with { Reader = s.Reader with { Shift = 1 } },
+            s => s with { Writer = s.Writer with { RemainingCells = -1 } },
+            s => s with { Writer = s.Writer with { RemainingCells = 33 } },
+            s => s with { Writer = s.Writer with { DataHistory = -1 } },
+            s => s with { Writer = s.Writer with { DataHistory = 4 } },
+            s => s with { Writer = s.Writer with { RemainingCells = 1 } },
+            s => s with { Writer = s.Writer with { WriteData = true } },
+            s => s with { Writer = s.Writer with { RisingEdge = 1 } },
+            s => s with { Writer = s.Writer with { FallingEdge = 1 } },
+            s => s with { WriteProtected = true, Writer = s.Writer with { Gate = true } },
+            s => s with { Phase = Wd177xPhase.ReadId, IdOffset = 6 },
+            s => s with { Phase = Wd177xPhase.ReadData, Remaining = 0 },
+            s => s with { Phase = Wd177xPhase.ReadDataCrc, Remaining = 0 },
+            s => s with { Phase = Wd177xPhase.ReadDataCrc, Remaining = 3 }
+        ];
+        Assert.Throws<ArgumentNullException>(() => chip.RestoreState(null!));
+        foreach (var mutate in mutations)
+        {
+            Assert.Throws<ArgumentException>(() => chip.RestoreState(mutate(state)));
+            Assert.Equal(before, Serialize(chip));
+        }
+    }
+
 }

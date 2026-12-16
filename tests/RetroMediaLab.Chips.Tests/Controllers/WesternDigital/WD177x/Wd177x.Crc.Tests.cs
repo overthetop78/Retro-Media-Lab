@@ -39,4 +39,17 @@ public sealed class CrcTests
         foreach (var value in bytes) crc = Wd177xCrc.Add(crc, value);
         return crc;
     }
+
+    [Fact]
+    public void EveryCrcAndByteMatchesTheBitwiseOracle()
+    {
+        for (int initial = 0; initial <= ushort.MaxValue; initial++)
+        for (int value = 0; value <= byte.MaxValue; value++)
+        {
+            ushort expected = (ushort)(initial ^ (value << 8));
+            for (int bit = 0; bit < 8; bit++)
+                expected = unchecked((ushort)((expected & 0x8000) != 0 ? (expected << 1) ^ 0x1021 : expected << 1));
+            Assert.Equal(expected, Wd177xCrc.Add((ushort)initial, (byte)value));
+        }
+    }
 }

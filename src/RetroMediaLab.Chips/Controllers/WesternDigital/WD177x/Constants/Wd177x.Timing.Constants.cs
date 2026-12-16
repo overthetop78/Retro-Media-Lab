@@ -11,7 +11,6 @@ public static partial class Wd177xConstants
     public const int FmDirectionClocks = 384;
     public const int MfmStepPulseClocks = 32;
     public const int FmStepPulseClocks = 64;
-    public const int VerifySettleMilliseconds = 30;
     public const int SiliconClock = 8_000_000;
     public const int HalfClocksPerClock = 2;
     public const int MfmCellClocks = 16;

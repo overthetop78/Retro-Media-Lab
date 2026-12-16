@@ -12,9 +12,9 @@ public sealed partial class Wd177x
         _phase = Phase.Idle;
         _timer = 0;
         _step = false;
-        SetInterrupts(true, false);
         _idleIndexes = 0;
         _writer.SetGate(false);
+        SetInterrupts(true, false);
         PublishDriveSignals();
     }
 }

@@ -45,6 +45,7 @@ public sealed partial class Wd177x
         if ((_command & C.VerifyFlag) == 0) { Complete(); return; }
         _verify = true;
         _phase = Phase.Settle;
-        _timer = Milliseconds(C.VerifySettleMilliseconds);
+        _timer = Milliseconds(_model == Wd177xModel.Wd1772
+            ? C.Wd1772SettleMilliseconds : C.Wd1770SettleMilliseconds);
     }
 }

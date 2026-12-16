@@ -6,30 +6,78 @@ internal sealed partial class Wd177xWriteChannel
 {
     internal void Tick()
     {
-        if (!_gate) { _halfClocks += C.HalfClocksPerClock; return; }
-        for (var half = 0; half < C.HalfClocksPerClock; half++)
+        if (!_gate)
+        {
+            _halfClocks += C.HalfClocksPerClock;
+            return;
+        }
+
+        var target = _halfClocks + C.HalfClocksPerClock;
+
+        if (target >= _halfClocks
+            && (_risingEdge == 0 || _risingEdge > target)
+            && (_fallingEdge == 0 || _fallingEdge > target)
+            && (_remainingCells == 0
+                || (_nextCell > target
+                    && _nextCell - target
+                        > C.PrecompensationHalfClocks)))
+        {
+            _halfClocks = target;
+            return;
+        }
+
+        TickActive();
+    }
+
+    private void TickActive()
+    {
+        for (var half = 0;
+             half < C.HalfClocksPerClock;
+             half++)
         {
             _halfClocks++;
-            if (_risingEdge != 0 && _halfClocks == _risingEdge)
+
+            if (_risingEdge != 0
+                && _halfClocks == _risingEdge)
             {
                 _risingEdge = 0;
                 SetWriteData(true);
             }
-            if (_fallingEdge != 0 && _halfClocks == _fallingEdge)
+
+            if (_fallingEdge != 0
+                && _halfClocks == _fallingEdge)
             {
                 _fallingEdge = 0;
                 SetWriteData(false);
             }
-            if (!_gate || _remainingCells == 0) continue;
-            if (_halfClocks == _nextCell - C.PrecompensationHalfClocks) PreparePulse();
-            if (_halfClocks != _nextCell) continue;
+
+            if (!_gate || _remainingCells == 0)
+                continue;
+
+            if (_halfClocks ==
+                _nextCell - C.PrecompensationHalfClocks)
+            {
+                PreparePulse();
+            }
+
+            if (_halfClocks != _nextCell)
+                continue;
+
             _remainingCells--;
-            var bit = (_word >> _remainingCells & C.LowBit) != 0;
+
+            var bit = (_word >> _remainingCells
+                & C.LowBit) != 0;
+
             if ((_remainingCells & C.LowBit) == 0)
             {
                 _crc = Wd177xCrc.AddBit(_crc, bit);
-                _dataHistory = (_dataHistory << 1 | (bit ? 1 : 0)) & C.PreviousDataMask;
+
+                _dataHistory = (
+                    (_dataHistory << 1)
+                    | (bit ? 1 : 0))
+                    & C.PreviousDataMask;
             }
+
             _nextCell += (ulong)CellHalfClocks;
         }
     }

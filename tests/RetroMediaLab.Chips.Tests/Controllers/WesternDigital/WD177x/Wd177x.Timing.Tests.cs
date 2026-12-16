@@ -46,4 +46,22 @@ public sealed class TimingTests
         Assert.False(chip.Active);
         Assert.NotEqual(0, chip.Read(Wd177xConstants.StatusCommandRegister) & Wd177xConstants.NotFound);
     }
+
+    [Theory]
+    [InlineData(Wd177xModel.Wd1770, 240_000)]
+    [InlineData(Wd177xModel.Wd1772, 120_000)]
+    public void TypeOneVerifyBeginsAtTheExactModelDeadline(Wd177xModel model, int clocks)
+    {
+        var chip = new Wd177x(model);
+        chip.SetTrackZero(true);
+        chip.Write(0, 0x0c);
+        chip.Advance(clocks - 1);
+        Assert.Equal(Wd177xPhase.Settle, chip.CaptureState().Phase);
+        Assert.Equal(1, chip.CaptureState().Timer);
+        chip.Advance(1);
+        Assert.Equal(Wd177xPhase.SearchId, chip.CaptureState().Phase);
+        Assert.Equal(0, chip.CaptureState().Timer);
+        Assert.False(chip.Irq);
+    }
+
 }

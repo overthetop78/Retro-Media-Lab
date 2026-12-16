@@ -47,4 +47,5 @@ public static partial class Wd177xConstants
     public const byte LastDataAddressMark = 0xfb;
     public const byte IdAddressMark = 0xfe;
     public const byte IndexAddressMark = 0xfc;
+    public const int NibbleBits = 4;
 }

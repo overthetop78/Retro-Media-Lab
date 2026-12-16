@@ -293,6 +293,7 @@ internal sealed partial class Wd1770Drive
         }
         Chip.SetTrackZero(Selected && _tracks[Drive] == 0);
         Chip.SetWriteProtected(Selected && _images(Drive)?.IsReadOnly == true);
+        gate = Chip.WriteGate;
         for (var drive = 0; drive < _tracks.Length; drive++)
         {
             _images(drive)?.Mechanics.SetMotor(motor && drive == Drive);

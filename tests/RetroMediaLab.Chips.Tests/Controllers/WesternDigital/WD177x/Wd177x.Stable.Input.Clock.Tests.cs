@@ -81,4 +81,58 @@ public sealed class StableInputClockTests
             // Aucun propriétaire externe ni ressource native n'est créé par ce banc.
         }
     }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void AdvancePreservesWriteCommandsAndAllSignalTimes(bool wd1772, bool mfm, bool precompensation)
+    {
+        foreach (byte command in new byte[] { 0xa8, 0xf8 })
+        {
+            var model = wd1772 ? Wd177xModel.Wd1772 : Wd177xModel.Wd1770;
+            var fast = new PinFixture(mfm, model);
+            var slow = new PinFixture(mfm, model);
+            var actual = new List<(ulong, string)>();
+            var expected = new List<(ulong, string)>();
+            void Wire(Wd177x chip, List<(ulong, string)> log)
+            {
+                int value = 0;
+                chip.NmiChanged = high =>
+                {
+                    log.Add((chip.HalfClocks, "NMI " + high));
+                    if (chip.Drq) chip.Write(3, (byte)(value++ % 17 == 0 ? 0xf7 : value));
+                };
+                chip.WriteDataChanged += (time, high) => log.Add((time, "WD " + high));
+                chip.DriveSignalsChanged += () => log.Add((chip.HalfClocks,
+                    $"DRIVE {chip.WriteGate} {chip.Active} {chip.Step}"));
+            }
+            Wire(fast.Chip, actual); Wire(slow.Chip, expected);
+            byte selected = (byte)(command | (precompensation ? 0 : 2));
+            fast.Command(selected); slow.Command(selected);
+            if (command == 0xa8) { fast.FeedId(); slow.FeedId(); }
+            void Advance(int count)
+            {
+                fast.Chip.Advance(count);
+                for (int cycle = 0; cycle < count; cycle++) slow.Chip.Tick();
+                Assert.Equal(JsonSerializer.Serialize(slow.Chip.CaptureState()), JsonSerializer.Serialize(fast.Chip.CaptureState()));
+                Assert.Equal(expected, actual);
+            }
+            Advance(2048);
+            if (command == 0xf8)
+            {
+                fast.Chip.SetIndex(true); slow.Chip.SetIndex(true);
+                fast.Chip.SetIndex(false); slow.Chip.SetIndex(false);
+            }
+            for (int block = 0; block < 160; block++) Advance(1024);
+            if (command == 0xf8) { fast.Chip.SetIndex(true); slow.Chip.SetIndex(true); }
+            Advance(1);
+            Assert.False(fast.Chip.Active);
+        }
+    }
 }

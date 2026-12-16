@@ -25,7 +25,7 @@ internal sealed partial class Wd177xWriteChannel
         return true;
     }
 
-    /// <summary>Octet fourni à Write Track ; F7 occupe deux octets de piste et un seul octet CPU.</summary>
+    /// <summary>Octet fourni Ã  Write Track ; F7 occupe deux octets de piste et un seul octet CPU.</summary>
     internal bool TryLoadFormat(byte value)
     {
         if (!_gate || !CanLoad) return false;
@@ -42,7 +42,7 @@ internal sealed partial class Wd177xWriteChannel
         ushort word;
         if (DoubleDensity && value == C.FormatA1)
         {
-            // Deux A1 dans la graine, puis le troisième réellement décalé : CDB4 en fin de mot.
+            // Deux A1 dans la graine, puis le troisiÃ¨me rÃ©ellement dÃ©calÃ© : CDB4 en fin de mot.
             _crc = C.MfmCrcBeforeSync;
             _previousData = true;
             word = C.MfmA1Word;
@@ -63,7 +63,7 @@ internal sealed partial class Wd177xWriteChannel
                     _crc = C.CrcInitial;
                 }
                 else if (value == C.IndexAddressMark) clocks = C.FmIndexClock;
-                // F5/F6 sont interdits dans la fiche en FM : aucun effet spécial n'est inventé.
+                // F5/F6 sont interdits dans la fiche en FM : aucun effet spÃ©cial n'est inventÃ©.
             }
             word = Encode(value, clocks);
         }
@@ -77,16 +77,42 @@ internal sealed partial class Wd177xWriteChannel
         _nextDataBit = false;
         _nextCell = _halfClocks + (ulong)CellHalfClocks;
     }
+    private static int SpreadDataBits(byte value)
+    {
+        int data = value;
+
+        data = (data | (data << C.NibbleBits))
+            & C.NibbleMergeMask;
+
+        data = (data | (data << C.CellsPerDataBit))
+            & C.PairMergeMask;
+
+        return (data | (data << 1))
+            & C.AlternatingDataMask;
+    }
+
     private ushort Encode(byte value, byte clocks)
     {
-        var word = 0;
-        for (var bit = C.BitsPerByte - 1; bit >= 0; bit--)
+        var data = SpreadDataBits(value);
+
+        int clockLane;
+
+        if (DoubleDensity)
         {
-            var data = (value >> bit & C.LowBit) != 0;
-            var clock = DoubleDensity ? !_previousData && !data : (clocks >> bit & C.LowBit) != 0;
-            word = word << C.CellsPerDataBit | (clock ? C.RawClockBit : 0) | (data ? C.LowBit : 0);
-            _previousData = data;
+            var previous = _previousData
+                ? C.CrcHighBit
+                : 0;
+
+            clockLane = ~(data << 1 | data >> 1 | previous)
+                & C.AlternatingClockMask;
         }
-        return (ushort)word;
+        else
+        {
+            clockLane = SpreadDataBits(clocks) << 1;
+        }
+
+        _previousData = (value & C.LowBit) != 0;
+
+        return (ushort)(data | clockLane);
     }
 }

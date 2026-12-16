@@ -320,4 +320,75 @@ public sealed class WriteChannelTests
             Writer.SetGate(false);
         }
     }
+
+    [Fact]
+    public void EveryDataClockDensityAndPreviousBitMatchesTheBitwiseEncoder()
+    {
+        var encode = typeof(Wd177xWriteChannel).GetMethod("Encode",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .CreateDelegate<Func<Wd177xWriteChannel, byte, byte, ushort>>();
+        foreach (bool mfm in new[] { false, true })
+        foreach (bool previous in new[] { false, true })
+        {
+            var writer = new Wd177xWriteChannel { DoubleDensity = mfm };
+            var initial = writer.CaptureState();
+            for (int value = 0; value < 256; value++)
+            for (int clocks = 0; clocks < 256; clocks++)
+            {
+                writer.RestoreState(initial with { PreviousData = previous });
+                int expected = 0;
+                bool prior = previous;
+                for (int bit = 7; bit >= 0; bit--)
+                {
+                    bool data = ((value >> bit) & 1) != 0;
+                    bool clock = mfm ? !prior && !data : ((clocks >> bit) & 1) != 0;
+                    expected = (expected << 2) | (clock ? 2 : 0) | (data ? 1 : 0);
+                    prior = data;
+                }
+                Assert.Equal((ushort)expected, encode(writer, (byte)value, (byte)clocks));
+                Assert.Equal(prior, writer.CaptureState().PreviousData);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void EventSkippingMatchesTheOriginalHalfClockLoop(bool mfm, bool precompensation)
+    {
+        var originalTick = typeof(Wd177xWriteChannel).GetMethod("TickActive",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .CreateDelegate<Action<Wd177xWriteChannel>>();
+        foreach (bool formatting in new[] { false, true })
+        {
+            var fast = new Wd177xWriteChannel { DoubleDensity = mfm, PrecompensationEnabled = precompensation };
+            var slow = new Wd177xWriteChannel { DoubleDensity = mfm, PrecompensationEnabled = precompensation };
+            var actual = new List<(ulong, bool)>();
+            var expected = new List<(ulong, bool)>();
+            fast.WriteDataChanged += (time, high) => actual.Add((time, high));
+            slow.WriteDataChanged += (time, high) => expected.Add((time, high));
+            fast.SetGate(true); slow.SetGate(true);
+            foreach (byte value in new byte[] { 0, 0xff, 0x55, 0xaa, 0xf5, 0xf5, 0xf5, 0xfe, 0, 0, 1, 0, 0xf7 })
+            {
+                if (formatting) { Assert.True(fast.TryLoadFormat(value)); Assert.True(slow.TryLoadFormat(value)); }
+                else { Assert.True(fast.TryLoadData(value)); Assert.True(slow.TryLoadData(value)); }
+                fast.SetLookAhead(0x55); slow.SetLookAhead(0x55);
+                int cycles = 0;
+                while (!slow.CanLoad)
+                {
+                    fast.Tick(); originalTick(slow);
+                    if (++cycles == 17)
+                    {
+                        var snapshot = fast.CaptureState();
+                        fast.RestoreState(snapshot);
+                    }
+                    if (cycles % 127 == 0) Assert.Equal(slow.CaptureState(), fast.CaptureState());
+                }
+                Assert.Equal(slow.CaptureState(), fast.CaptureState());
+                Assert.Equal(expected, actual);
+            }
+        }
+    }
 }
