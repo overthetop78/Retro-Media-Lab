@@ -1,3 +1,4 @@
+using RetroMediaLab.Emulation.Contracts;
 namespace RetroMediaLab.Emulation.Interfaces;
 
 /// <summary>Disposition physique décodée d'une piste, sans dépendance au conteneur.</summary>
@@ -25,6 +26,12 @@ public interface IEmulationOpticalTrack
 /// <summary>Session optique possédée et libérée par son appelant.</summary>
 public interface IEmulationOpticalDisc : IDisposable
 {
+    EmulationOpticalSubchannelProvenance
+        GetFrameSubchannelProvenance(
+            int trackIndex,
+            long relativeSector)
+        => throw new NotSupportedException();
+
     int FindTrack(long lba) => throw new NotSupportedException();
     void ReadDataSector(long lba, Span<byte> destination, Span<byte> subheader, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();

@@ -224,6 +224,59 @@ public sealed class OpticalDiscPlaybackTests
         Assert.False(decode(pw, q));
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(16, false)]
+    [InlineData(16, true)]
+    [InlineData(96, false)]
+    [InlineData(96, true)]
+    public async Task SubchannelReadPreservesRecordedOnlySemanticsAndProvenance(int width, bool cached)
+    {
+        byte[] stored = Enumerable.Range(0, Math.Max(width * 2, 1)).Select(i => (byte)(i * 13 + 7)).ToArray();
+        var track = new OpticalTrackDescriptor(1, 1, OpticalTrackMode.Mode1Data2048, 10, 2, 2048, 0, 2048,
+            new CountingData(new byte[4096]), 0,
+            subchannelSource: width == 0 ? null : new CountingData(stored), subchannelBytesPerSector: width);
+        var session = Create([track]);
+        var wrapperType = RetroMediaLab.Emulation.EmulationSdk.MediaProcessing.GetType()
+            .GetNestedType("OpticalDisc", BindingFlags.NonPublic)!;
+        using var disc = (RetroMediaLab.Emulation.Interfaces.IEmulationOpticalDisc)Activator.CreateInstance(
+            wrapperType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [session], null)!;
+        if (cached) await disc.PrecacheAsync();
+        byte[] expected = new byte[96];
+        if (width == 96) stored.AsSpan(96, 96).CopyTo(expected);
+        if (width == 16)
+            for (int bit = 0; bit < 96; bit++) expected[bit] = (byte)(((stored[16 + bit / 8] >> (7 - bit % 8)) & 1) << 6);
+        foreach (int length in new[] { 0, 1, 32, 96, 112 })
+        {
+            byte[] destination = Enumerable.Repeat((byte)0xCD, length).ToArray();
+            disc.ReadSubchannel(11, destination);
+            Assert.Equal(expected.AsSpan(0, Math.Min(96, length)).ToArray(), destination.AsSpan(0, Math.Min(96, length)).ToArray());
+            Assert.All(destination.Skip(96), b => Assert.Equal(0, b));
+        }
+        var provenance = session.GetFrameSubchannelProvenance(0, 1);
+        Assert.Equal(width == 96 ? OpticalSubchannelChannels.All : width == 16 ? OpticalSubchannelChannels.Q : OpticalSubchannelChannels.None, provenance.Recorded);
+        Assert.Equal(width == 0 ? OpticalSubchannelChannels.Pq : OpticalSubchannelChannels.None, provenance.Reconstructed);
+        Assert.Equal(OpticalSubchannelChannels.All & ~provenance.Available, provenance.Unavailable);
+        var sdk = disc.GetFrameSubchannelProvenance(0, 1);
+        Assert.Equal((byte)provenance.Recorded, (byte)sdk.Recorded);
+        Assert.Equal((byte)provenance.Reconstructed, (byte)sdk.Reconstructed);
+        Assert.Equal((byte)provenance.Available, (byte)sdk.Available);
+        Assert.Equal((byte)provenance.Unavailable, (byte)sdk.Unavailable);
+        byte[] frame = new byte[96];
+        await disc.ReadFrameSubchannelAsync(0, 1, 161, frame);
+        if (width > 0) Assert.Equal(expected, frame);
+        else Assert.True(OpticalSubchannelQ.TryDecode(frame, new byte[12]));
+        byte[] absent = Enumerable.Repeat((byte)0xCD, 96).ToArray();
+        disc.ReadSubchannel(9, absent);
+        Assert.All(absent, b => Assert.Equal(0, b));
+        Assert.Equal(OpticalSubchannelChannels.Pq, session.GetFrameSubchannelProvenance(0, -1).Reconstructed);
+        Assert.Equal(OpticalSubchannelChannels.Pq, session.GetFrameSubchannelProvenance(0, 2).Reconstructed);
+        disc.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.GetFrameSubchannelProvenance(0, 0));
+        Assert.Null(typeof(OpticalDiscSession).GetField("_playbackSubchannel", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(session));
+    }
+
     private static OpticalDiscSession Create(OpticalTrackDescriptor[] tracks, bool bigEndian = false)
     {
         var document = MediaImageDocument.CreateUnexplored(new MediaSourceDescriptor("memory", []),

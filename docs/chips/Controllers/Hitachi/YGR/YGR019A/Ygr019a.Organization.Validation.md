@@ -631,3 +631,53 @@ Les médianes réunissent 18 échantillons par version. Temps en ns/op ; derniè
 La suppression de l'allocation est constatée pour les six charges d'intégrité ; aucune allocation Q. Le décodage position Q est plus court dans cette campagne. Les écarts de l'API objet sont mixtes, notamment +5,27 % en Release pour XA Form 1 intact : aucune accélération générale de l'analyse d'intégrité ni neutralité de performance de chaque cas n'est affirmée. Aucun algorithme supplémentaire n'est modifié pour compenser cette mesure. Les minima, moyennes, médianes, maxima, allocations et références binaires sont conservés dans Optical.Processing.Comparison.json et les JSON A/B/B/A sous artifacts/Tests_MediaEngine/Optical/Results ; banc réutilisable sous Benchmarks, snapshots sous Baseline et Current, chacun séparé en Debug/Release.
 
 La session physique directe, la provenance des sous-canaux, l'harmonisation du ReadSubchannel synchrone et la correspondance des erreurs aux registres YGR restent hors de ce lot. Aucune validation matérielle d'un lecteur CD physique ni campagne FPS.
+
+
+## Lot 9 — Lecture commune des sous-canaux et provenance
+
+Base : commit 8a8e37e51b48b553562077a2c17f8c7ed64fdd8c. Ajout des flags de canaux et de la provenance (record struct) dans MediaEngine, avec contrats SDK distincts. Le SDK convertit les flags sans exposer de type MediaEngine aux modules ; sa nouvelle méthode possède une implémentation par défaut NotSupportedException pour les autres implémentations du contrat.
+
+Séparation des méthodes existantes en Optical.Disc.Session.Subchannel.Read.cs et .Position.cs, plus ajout de .Provenance.cs. FinishRawSubchannels reste dans RAW. La provenance décrit la disposition déclarée : P-W enregistré = All, Q16 = Q enregistré seul, absence/hors plage = P/Q reconstruit ; R-W manquant reste indisponible. Ce résultat n'est pas une certification du contenu ou de son CRC. Les limites exactes des pregaps enregistrés par format restent à examiner au prochain lot.
+
+La lecture synchrone conserve la sémantique enregistrée uniquement : zéro si aucune donnée enregistrée ou hors piste, conversion Q16 et copie partielle ; aucune reconstruction automatique ajoutée. La lecture de trame peut toujours reconstruire P/Q. Un tampon 96 octets est réutilisé pour le chemin non précaché et libéré dans Dispose. Aucun fichier Chips ou SegaEmu modifié.
+
+### Régression du code fourni et optimisation autorisée
+
+Le remplacement initial proposé (tampon puis ReadFrameSubchannelAsync) supprime les allocations, mais la première campagne donne en Release P-W 33,27 → 134,18 ns (+303,32 %) et Q16 86,61 → 93,42 ns (+7,87 %). La contre-mesure Release A/B/B/A confirme P-W 32,15 → 136,08 ns (+323,31 %) ; Q16 92,36 → 96,10 ns (+4,06 %). Cette variante n'est pas retenue pour les données précachées.
+
+L'utilisateur a autorisé un chemin direct : ReadSubchannel accède au cache, copie P-W directement dans la destination et convertit Q16 directement dans la fenêtre demandée. Aucun appel asynchrone, aucune copie intermédiaire et aucune allocation de tampon sur ce chemin. Le helper privé InterleaveQ existant parcourt maintenant la longueur de destination, afin de partager la même conversion avec les lectures partielles ; les appels de trame fournissent toujours 96 octets. La provenance et le chemin non précaché sont inchangés. Cette optimisation appartient à MediaEngine et bénéficie à tous ses consommateurs, sans condition propre à une machine.
+
+Le relevé JIT de la variante initiale confirme un appel de ReadSubchannel vers ReadFrameSubchannelAsync (988 et 2048 octets de code natif respectivement dans ce relevé FullOpts Windows x64). Il ne permet pas à lui seul d'attribuer un temps exact à cet appel. Les relevés instrumentés ne sont pas utilisés comme mesures de performances.
+
+### Validation
+
+SDK et MediaEngine compilés en Debug/Release. OpticalDiscPlaybackTests : 26/26 cas dans chaque configuration, dont six nouveaux cas croisant P-W/Q16/absence avec cache actif/inactif. Vérifications : 96 octets enregistrés intacts, conversion Q16, zéro synchrone sans sous-canaux, P/Q reconstruit en lecture de trame, destinations 0/1/32/96/112 octets, zones dépassant 96 mises à zéro, zéro hors piste, SDK et flags Recorded/Reconstructed/Available/Unavailable identiques, provenance synthétique hors plage, accès après Dispose rejeté et tampon libéré. Les tests optiques précédents vérifient également RAW, CRC Q et intégrité. Aucun nouvel avertissement de code ; NU1900 de consultation NuGet reste présent.
+
+### Mesures finales
+
+Banc Optical.Processing.Benchmark existant complété par un mode Subchannel. DLL avant du commit de base, DLL après du worktree optimisé ; même exécutable de mesure Release pour les composants Debug/Release. Windows x64, .NET 10.0.16, TieredCompilation=0. Sessions en mémoire précachées avec quatre secteurs ; pointeur de lecture alternant entre les quatre secteurs ; données P-W et Q16 fixes, sortie 96 octets. Précache, création des objets, contrôle des données et initialisation du tampon hors chronométrage. Une chauffe de 100000 lectures puis neuf échantillons de 100000 lectures par passage, A/B/B/A, un processus par passage. Médianes réunissant 18 échantillons par version. Allocations via GC.GetAllocatedBytesForCurrentThread.
+
+| Configuration | Charge | Avant ns | Après ns | Écart | Allocation octets/lecture |
+|---|---|---:|---:|---:|---:|
+| Debug | RecordedPw | 169.32 | 64.48 | -61.92 % | 240 → 0 |
+| Debug | RecordedQ16 | 459.49 | 427.23 | -7.02 % | 280 → 0 |
+| Release | RecordedPw | 32.06 | 18.15 | -43.39 % | 120 → 0 |
+| Release | RecordedQ16 | 88.13 | 78.44 | -11.00 % | 160 → 0 |
+
+La disparition des allocations est mesurée sur ces lectures précachées après initialisation. Elle ne constitue pas une garantie d'absence d'allocation dans les transports asynchrones externes ou lors de la création d'une session. Aucun FPS ni lecture physique mesuré.
+
+Statistiques min / moyenne / médiane / max, en ns :
+
+| Configuration / charge | Avant | Après |
+|---|---|---|
+| Debug / RecordedPw | 164.24 / 169.94 / 169.32 / 186.11 | 63.11 / 65.77 / 64.48 / 73.41 |
+| Debug / RecordedQ16 | 456.82 / 464.31 / 459.49 / 498.55 | 424.98 / 429.97 / 427.23 / 444.12 |
+| Release / RecordedPw | 30.53 / 35.15 / 32.06 / 46.76 | 18.11 / 18.25 / 18.15 / 18.88 |
+| Release / RecordedQ16 | 84.03 / 88.01 / 88.13 / 93.39 | 76.00 / 79.30 / 78.44 / 88.74 |
+
+Identités SHA-256 des DLL MediaEngine mesurées :
+
+- Debug avant : `22D952FFD1F99765C731E0389A77C00EAFDCAED353D024B5370A82234997999D` ; après : `0B1B364EF87515DAE4EE3574AE0E2E7C1DEEA5C04B728F20A30C9F311891F1F1`.
+- Release avant : `09E7F370EEAC80AA58701E89F096FEA2E289E1880B9539DD6C3E8435A039E001` ; après : `0C8B507D5542AD5CA5893CBE1B51EF6175DCDF15B60E28CF36FF4F6E10B7585D`.
+
+Références réutilisables dans artifacts/Tests_MediaEngine/Optical : Baseline et Current, chacun Debug/Release, fichier Optical.Subchannel.MediaEngine.dll ; variante initiale conservée sous Current/*/Optical.Subchannel.Buffered.MediaEngine.dll pour identifier le diagnostic. Benchmarks contient le mode de lecture ; Results contient Optical.Subchannel.Direct.* et sa synthèse Comparison.json, ainsi que la mesure initiale et sa contre-mesure. Profiling/JIT contient les deux relevés du diagnostic. Les écarts, protocole et résultats définitifs figurent ci-dessus pour rester exploitables sans ces fichiers de travail.

@@ -1,3 +1,5 @@
+using RetroMediaLab.Emulation.Contracts;
+using RetroMediaLab.Emulation.Enums;
 using RetroMediaLab.MediaEngine.Constants;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
@@ -56,6 +58,24 @@ internal sealed partial class EmulationMediaProcessingService
 
     private sealed class OpticalDisc(OpticalDiscSession session) : IEmulationOpticalDisc
     {
+        public EmulationOpticalSubchannelProvenance
+            GetFrameSubchannelProvenance(
+                int trackIndex,
+                long relativeSector)
+        {
+            var provenance =
+                session.GetFrameSubchannelProvenance(
+                    trackIndex,
+                    relativeSector);
+
+            return new(
+                (EmulationOpticalSubchannelChannels)
+                    provenance.Recorded,
+
+                (EmulationOpticalSubchannelChannels)
+                    provenance.Reconstructed);
+        }
+
         public int FindTrack(long lba) => session.FindTrack(lba);
         public void ReadDataSector(long lba, Span<byte> destination, Span<byte> subheader, CancellationToken cancellationToken = default)
             => session.ReadDataSector(lba, destination, subheader, cancellationToken);

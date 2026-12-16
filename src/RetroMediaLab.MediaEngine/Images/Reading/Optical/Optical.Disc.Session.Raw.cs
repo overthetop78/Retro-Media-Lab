@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Buffers.Binary;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
 
@@ -129,83 +128,4 @@ public sealed partial class OpticalDiscSession
 
     private ValueTask FinishRawSubchannels(int trackIndex, long relativeSector, uint fad, Memory<byte> destination, CancellationToken cancellationToken)
         => destination.Length == 2448 ? ReadFrameSubchannelAsync(trackIndex, relativeSector, fad, destination[2352..], cancellationToken) : ValueTask.CompletedTask;
-
-    public ValueTask ReadFrameSubchannelAsync(int trackIndex, long relativeSector, uint frameAddress,
-        Memory<byte> destination, CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (destination.Length != 96) throw new ArgumentException("96 subchannel bytes are required.", nameof(destination));
-        OpticalTrackDescriptor track = _tracks[trackIndex];
-        if (relativeSector < -track.StoredPregapSectors || relativeSector >= track.SectorCount || !track.HasSubchannels)
-        {
-            WritePositionSubchannel(trackIndex, relativeSector, frameAddress, destination.Span);
-            return ValueTask.CompletedTask;
-        }
-        int width = track.SubchannelBytesPerSector;
-        if (relativeSector >= 0 && _cachedSubchannels is { } cached && cached[trackIndex] is { } data)
-        {
-            var bytes = data.AsSpan(checked((int)(relativeSector * width)), width);
-            if (width == 96) bytes.CopyTo(destination.Span);
-            else if (width == 16) InterleaveQ(bytes, destination.Span);
-            else throw new NotSupportedException("Unsupported subchannel width.");
-            return ValueTask.CompletedTask;
-        }
-        long offset = track.SubchannelSourceOffset + relativeSector * track.SubchannelStride;
-        if (width == 96) return track.SubchannelSource!.ReadExactlyAsync(offset, destination, cancellationToken);
-        if (width != 16) throw new NotSupportedException("Unsupported subchannel width.");
-        ValueTask pending = track.SubchannelSource!.ReadExactlyAsync(offset, destination[..16], cancellationToken);
-        if (!pending.IsCompletedSuccessfully)
-            return CompleteQReadAsync(pending, destination);
-        pending.GetAwaiter().GetResult();
-        InterleaveQInPlace(destination.Span);
-        return ValueTask.CompletedTask;
-    }
-    private static async ValueTask CompleteQReadAsync(ValueTask pending, Memory<byte> destination)
-    {
-        await pending.ConfigureAwait(false);
-        InterleaveQInPlace(destination.Span);
-    }
-    private static void InterleaveQInPlace(Span<byte> destination)
-    {
-        for (int i = 95; i >= 0; i--)
-            destination[i] = (byte)(((destination[i >> 3] >> (7 - (i & 7))) & 1) << 6);
-    }
-    private static void InterleaveQ(ReadOnlySpan<byte> q, Span<byte> destination)
-    {
-        for (int i = 0; i < 96; i++) destination[i] = (byte)(((q[i >> 3] >> (7 - (i & 7))) & 1) << 6);
-    }
-
-    private void WritePositionSubchannel(int trackIndex, long relativeSector, uint fad, Span<byte> destination)
-    {
-        var track = _tracks[trackIndex];
-        bool leadOut = relativeSector >= track.SectorCount + track.PostgapSectors;
-        bool pause = relativeSector < 0 || relativeSector >= track.SectorCount;
-        destination.Fill(pause ? (byte)0x80 : (byte)0);
-        int index = relativeSector < 0 ? 0 : 1;
-        for (int i = 0; i < track.Indexes.Count; i++)
-        {
-            var item = track.Indexes[i];
-            if (item.RelativeSector <= relativeSector) index = item.Number;
-        }
-        long relative = relativeSector < 0 ? -relativeSector - 1 : relativeSector;
-        if (leadOut) relative -= track.SectorCount + track.PostgapSectors;
-        Span<byte> q = stackalloc byte[12];
-        q.Clear();
-        q[0] = Tracks[trackIndex].ControlAddress;
-        q[1] = leadOut ? (byte)0xAA : Bcd(track.TrackNumber);
-        q[2] = Bcd(index);
-        WriteMsf(relative, q[3..6]);
-        WriteMsf(fad, q[7..10]);
-        BinaryPrimitives.WriteUInt16BigEndian(
-            q[OpticalSubchannelQ.PayloadSize..],
-            OpticalSubchannelQ.ComputeChecksum(
-                q[..OpticalSubchannelQ.PayloadSize]));
-        for (int i = 0; i < 96; i++) destination[i] |= (byte)(((q[i >> 3] >> (7 - (i & 7))) & 1) << 6);
-    }
-    private static byte Bcd(long value) => unchecked((byte)((value / 10 << 4) | value % 10));
-    private static void WriteMsf(long frames, Span<byte> destination)
-    {
-        destination[0] = Bcd(frames / 4500); destination[1] = Bcd(frames / 75 % 60); destination[2] = Bcd(frames % 75);
-    }
 }

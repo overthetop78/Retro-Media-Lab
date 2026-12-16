@@ -185,6 +185,7 @@ public sealed partial class OpticalDiscSession : IDisposable
             _sourceLeases.Clear();
             _cachedSectors = null;
             _cachedSubchannels = null;
+            _playbackSubchannel = null;
             _playbackData = _playbackAudio = _playbackLogical = _playbackRaw = null;
         }
     }

@@ -6,6 +6,7 @@ namespace RetroMediaLab.MediaEngine.Images.Reading.Optical;
 
 public sealed partial class OpticalDiscSession
 {
+    private byte[]? _playbackSubchannel;
     private byte[]? _playbackData, _playbackAudio, _playbackLogical, _playbackRaw;
     private int _playbackDataTrack = -1, _playbackAudioTrack = -1, _playbackRawTrack = -1;
     private long _playbackDataIndex = long.MinValue, _playbackAudioIndex = long.MinValue, _playbackRawIndex = long.MinValue;
@@ -113,15 +114,55 @@ public sealed partial class OpticalDiscSession
         return completed;
     }
 
-    public void ReadSubchannel(long lba, Span<byte> destination, CancellationToken cancellationToken = default)
+    public void ReadSubchannel(
+        long lba,
+        Span<byte> destination,
+        CancellationToken cancellationToken = default)
     {
         CheckPlayback(cancellationToken);
+
         destination.Clear();
+
         int index = FindTrack(lba);
-        if (index < 0) return;
-        byte[]? data = ReadInterleavedSubchannelAsync(index, lba - _tracks[index].FirstSector, cancellationToken).GetAwaiter().GetResult();
-        if (data is not null)
-            data.AsSpan(0, Math.Min(data.Length, destination.Length)).CopyTo(destination);
+
+        if (index < 0 ||
+            !_tracks[index].HasSubchannels ||
+            destination.IsEmpty)
+        {
+            return;
+        }
+
+        long relative = lba - _tracks[index].FirstSector;
+        int count = Math.Min(destination.Length, OpticalSectorConstants.SubchannelSize);
+
+        if (_cachedSubchannels is { } cached && cached[index] is { } data)
+        {
+            int width = _tracks[index].SubchannelBytesPerSector;
+            ReadOnlySpan<byte> stored = data.AsSpan(checked((int)(relative * width)), width);
+
+            if (width == OpticalSectorConstants.SubchannelSize)
+                stored[..count].CopyTo(destination);
+            else if (width == 16)
+                InterleaveQ(stored, destination[..count]);
+            else
+                throw new NotSupportedException();
+
+            return;
+        }
+
+        _playbackSubchannel ??= new byte[OpticalSectorConstants.SubchannelSize];
+        uint fad = checked((uint)(lba + OpticalSectorConstants.CdLeadInSectors));
+
+        ReadFrameSubchannelAsync(
+            index,
+            relative,
+            fad,
+            _playbackSubchannel,
+            cancellationToken)
+            .GetAwaiter().GetResult();
+
+        _playbackSubchannel.AsSpan(0, count)
+            .CopyTo(destination);
     }
 
     private byte[] ReadPlaybackSector(int track, long sector, ref byte[]? buffer, ref int cachedTrack, ref long cachedIndex, CancellationToken cancellationToken)
