@@ -997,3 +997,44 @@ L'arbitrage de performances Debug du point 53 reste distinct et en attente ; ce 
 Surveillance automatique des changements de disque sur K:, reutilisant le test physique Release existant, sans recompilation. Un disque identifie par son texte comme Michael Jackson, HIStory - PAST, PRESENT AND FUTURE - BOOK I, a fourni une reponse MMC de 940 octets : en-tete de quatre octets et 52 packs de dix-huit octets. Les 52 CRC enregistres sont valides. Le decodeur commun produit un bloc linguistique et aucun diagnostic. ISRC piste 1 : USSM18200001 ; la commande MCN renvoie une absence, ce qui ne remet pas en cause les packs CD-TEXT acquis. SHA256 de la reponse MMC : `2802e9124e63ceffe260b5e2d572ca7319c37013bb1275e4e39c32e17596e3d2`.
 
 Ce resultat leve la reserve concernant la reception et le decodage de packs CD-TEXT sur un disque physique. Il ne constitue pas un essai d'acquisition integrale des secteurs ni une inspection visuelle de l'interface. Les disques precedents renvoyaient une absence de CD-TEXT, distincte d'une erreur. Le script de surveillance reste temporaire et reutilise le transport existant ; aucun changement de production ni commit.
+
+
+### Corrections de l'audit a9161322 - 16 decembre 2026
+
+Base : a9161322b, worktree non commite. Cette section remplace les comportements du lot precedent concernant les CRC invalides, l'indicateur de fidelite et les diagnostics textuels.
+
+#### Conservation et verification des metadonnees
+
+L'acquisition CloneCD conserve tous les paquets CD-TEXT de seize octets dans le CCD, meme si un CRC source est invalide. Dans ce cas, elle produit egalement un CDT complementaire contenant tous les paquets originaux de dix-huit octets, CRC inclus et inchanges. IMG, SUB, CDT et CCD appartiennent a la meme publication atomique ; le CCD reste publie en dernier. Aucun paquet n'est exclu et aucun CRC present n'est recalcule. Le refus ajoute au point 75 est retire conformement a la decision utilisateur. Un diagnostic de lecture signale les CRC invalides ; PreservationDiagnostic decrit la limite du CCD et la conservation des originaux dans le CDT.
+
+State et Diagnostic de OpticalMetadataAcquisition decrivent toujours la lecture initiale. VerificationState et VerificationDiagnostic conservent separement le resultat de la verification finale, y compris son erreur, sans ecraser le diagnostic initial ni celui du format de sortie. La lecture des secteurs et leur publication continuent lorsque la verification des metadonnees est indisponible. Un changement effectif des paquets reste un changement de disque et interrompt la publication, sans modification de cette regle.
+
+IsFullyFaithful est remplace par HasCompleteMetadata, dont la portee est exclusivement la disponibilite des metadonnees et de leur verification. Il ne garantit pas la fidelite complete des secteurs ou de l'ensemble du disque. Le consommateur du test physique est adapte ; aucun alias ni mecanisme de migration n'est ajoute.
+
+#### DBCC et diagnostics structures
+
+Le decodeur controle la coherence du DBCC dans tous les paquets du bloc, y compris les informations de taille, ainsi que sa compatibilite avec le jeu de caracteres declare pour les textes 0x80-0x85. Les autres types de paquets conservent leur interpretation documentee. Les donnees brutes ne sont jamais modifiees en cas d'incoherence. Les donnees japonaises des tests portent desormais le DBCC dans tous leurs paquets, sans changement des textes attendus.
+
+Reference : IEC 60908:1999, section 26.2.2.1.4.1 et section des informations de taille (pages imprimees 101 et 111), copie consultable sur [Audio Union](https://audio-union.com/wp-content/uploads/2023/02/Red-Book-Audio-Recording-Compact-Disc-Digital-Audio-System-IEC-60908-Second-Edition-1999-02-ISBN-2-8318-4638-2.pdf).
+
+OpticalCdTextMetadata.Diagnostics contient maintenant des OpticalCdTextDiagnostic : code enumere, arguments types, numero de bloc et type de paquet eventuels. Les erreurs internes de decodage transportent ces donnees ; l'interface ne reconstitue plus leur sens depuis une phrase anglaise. Les cles et leur association aux codes sont centralisees dans Disk.Image.Resource.Keys.cs. Le presentateur n'utilise plus d'expression reguliere ni de cle de diagnostic ecrite directement dans ses methodes. Les anciens templates anglais de decodage devenus inutiles sont retires ; les diagnostics techniques d'entree-sortie encore utilises restent internes a MediaEngine.
+
+#### Reprise des traductions
+
+Le controle precedent comptait les cles mais ne suffisait pas a etablir leur qualite linguistique. Les 68 nouveaux textes francais ont ete repris dans leur contexte ; le diagnostic DBCC ajoute une 69e cle. Argos a ete utilise sur des phrases completes, puis les libelles musicaux et termes techniques ont ete corriges manuellement dans toutes les langues : piste audio, interprete, auteur, compositeur, arrangeur, genre, indicateurs, paquets, metadonnees et identifiants. Les erreurs de MCN, noms d'encodage, parentheses, parametres perdus et repetitions absurdes ont ete corrigees. Les diagnostics ont ete relus et corriges, notamment integralement en francais, arabe, hebreu, japonais, coreen, turc, ukrainien, chinois simplifie et chinois traditionnel. Le chinois traditionnel utilise ses propres graphies, sans mention parasite du chinois simplifie.
+
+Audit XML : 69 nouvelles cles dans chacune des 29 cultures ; cles uniques, parametres et accolades valides, aucune repetition parasite detectee. Les cinq valeurs invariantes restent uniquement dans 00-Base. Les autres textes de l'application ne sont pas modifies. Les metadonnees anglaises et les textes originaux du disque ne sont pas traduits ou reecrits.
+
+#### Validation logicielle
+
+App et MediaEngine compilent en Debug et Release avec les scripts locaux habituels, sans modules supplementaires. Les executables sont presents sous build/Debug/Retro Media Lab/retromedialab.exe et build/Release/Retro Media Lab/retromedialab.exe. Le build Debug a connu une nouvelle tentative de copie MSB3026 pendant l'utilisation transitoire d'une DLL par les tests ; le script s'est termine avec succes. Aucun changement de production n'est effectue pour masquer cet avertissement. Le projet de tests emet encore son avertissement NuGet NU1900 en cache pour Sega ; aucune vulnerabilite determinee n'est annoncee.
+
+115 cas cibles valides en Debug et Release : les 91 cas permanents anterieurs concernes, six nouveaux cas DBCC, six nouveaux cas de conservation des etats/diagnostics et douze scenarios d'acquisition sur fichiers. Les nouveaux cas memoire restent permanents. Les douze scenarios sur fichiers couvrent CCD et CUE avec CRC valides ou partiellement invalides, verification reussie, erreur de lecture finale et fonction indisponible a la verification. Ils controlent les octets du CCD, la copie exacte des paquets et CRC dans CDT, la liste des fichiers publies et les trois diagnostics independants.
+
+Optical.Metadata.Acquisition.Local.Tests.cs et ses dossiers propres ont ete supprimes apres utilisation. Les flux sont fermes dans using/finally. Le test physique reutilisable est conserve et controle maintenant egalement le nombre et les seize octets de chaque paquet effectivement stocke dans le CCD. Aucun benchmark ni campagne de jeux ne sont lances pour ce traitement de metadonnees hors lecture critique des secteurs.
+
+#### Limites convenues et controle physique
+
+L'interpretation des champs natifs de piste CDI reste explicitement reportee par l'utilisateur, jusqu'a une description documentee et verifiee. Leur conservation brute sans perte reste en place ; aucun decodage hypothetique n'est ajoute.
+
+L'acquisition physique complete de HIStory sur K: avec le code corrige a reussi en 161,446 s : 15 pistes, 758 226 000 octets IMG et 30 948 000 octets SUB. Les 52 paquets CD-TEXT sont conserves exactement sur leurs 16 octets dans le CCD ; la verification finale est reussie. Le MCN est absent et les ISRC des 15 pistes sont acquis. HasCompleteMetadata vaut true. La relecture physique CD-TEXT confirme 52 paquets, aucun CRC invalide, un bloc et aucun diagnostic avec le controle DBCC. Les fichiers d'acquisition temporaires ont ete supprimes par le test apres fermeture des ressources.

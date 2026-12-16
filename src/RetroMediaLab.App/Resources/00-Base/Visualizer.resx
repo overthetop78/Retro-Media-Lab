@@ -265,4 +265,5 @@
   <data name="Visual.CdTextEncodingAscii"><value>ASCII</value></data>
   <data name="Visual.CdTextEncodingShiftJis"><value>Shift-JIS</value></data>
   <data name="Visual.CdTextDiagnostic.InvalidCharacterData"><value>Invalid CD-TEXT character data.</value></data>
+  <data name="Visual.CdTextDiagnostic.InconsistentDoubleByteFlag"><value>The double-byte character indicator is inconsistent within this CD-TEXT block.</value></data>
 </root>

@@ -29,6 +29,9 @@ public sealed class OpticalPhysicalReaderTests
             var acquisition = await new OpticalCdTrackAcquisition().ReadCloneCdAsync(reader, ccd);
             double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
             var descriptor = await new CloneCdDescriptorReader().ReadAsync(ccd);
+            Assert.Equal(acquisition.CdTextPacks.Count, descriptor.CdTextPacks.Count);
+            for (int i = 0; i < acquisition.CdTextPacks.Count; i++)
+                Assert.Equal(acquisition.CdTextPacks[i].BinaryData.ToArray(), descriptor.CdTextPacks[i].BinaryData.ToArray());
             long img = new FileInfo(Path.ChangeExtension(ccd, ".img")).Length;
             long sub = new FileInfo(Path.ChangeExtension(ccd, ".sub")).Length;
             Assert.Equal(img / 2352 * 96, sub);
@@ -39,7 +42,8 @@ public sealed class OpticalPhysicalReaderTests
             await File.WriteAllTextAsync(result, JsonSerializer.Serialize(new { Drive = selected, Success = true, Seconds = seconds,
                 ImageBytes = img, SubchannelBytes = sub, MiBPerSecond = (img + sub) / 1048576d / seconds,
                 reader.FrameReads, reader.TocReads, reader.FullTocReads,
-                acquisition.IsFullyFaithful, AcquisitionMetadata = acquisition.Metadata, Tracks = descriptor.Tracks.Select(t => new { t.Number, t.Mode, t.Indexes }) }, new JsonSerializerOptions { WriteIndented = true }));
+                acquisition.HasCompleteMetadata, AcquisitionMetadata = acquisition.Metadata,
+                CdTextPackCount = acquisition.CdTextPacks.Count, StoredCdTextPackCount = descriptor.CdTextPacks.Count, Tracks = descriptor.Tracks.Select(t => new { t.Number, t.Mode, t.Indexes }) }, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception error)
         {

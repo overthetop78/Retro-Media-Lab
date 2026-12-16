@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.MediaEngine.Constants;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -22,8 +23,7 @@ public static partial class OpticalCdTextDecoder
             AsciiEncoding => StrictAscii,
             ShiftJisEncoding => ShiftJis.Value,
 
-            _ => throw new NotSupportedException(
-                string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.UnsupportedCharacterCode, characterCode))
+            _ => throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.UnsupportedCharacterCode, characterCode)
         };
 
         bool doubleByte = characterCode == ShiftJisEncoding;
@@ -37,8 +37,7 @@ public static partial class OpticalCdTextDecoder
         if (track != 0 &&
             (track < firstTrack || track > lastTrack))
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.InvalidStartingTrack);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidStartingTrack);
         }
 
         byte type = packs[0].Type;
@@ -50,8 +49,7 @@ public static partial class OpticalCdTextDecoder
         {
             if (finished)
             {
-                throw new InvalidDataException(
-                    OpticalCdTextDiagnostics.UnexpectedContinuation);
+                throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.UnexpectedContinuation);
             }
 
             int position = Math.Min(
@@ -61,8 +59,7 @@ public static partial class OpticalCdTextDecoder
             if (pack.TrackNumber != track ||
                 pack.CharacterPosition != position)
             {
-                throw new InvalidDataException(
-                    OpticalCdTextDiagnostics.InvalidStringContinuation);
+                throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidStringContinuation);
             }
 
             ReadOnlySpan<byte> payload = pack.Payload.Span;
@@ -80,8 +77,7 @@ public static partial class OpticalCdTextDecoder
                 if (finished)
                 {
                     if (!terminator)
-                        throw new InvalidDataException(
-                            OpticalCdTextDiagnostics.NonzeroPadding);
+                        throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.NonzeroPadding);
 
                     continue;
                 }
@@ -107,8 +103,7 @@ public static partial class OpticalCdTextDecoder
                     if (track <= firstTrack ||
                         string.IsNullOrEmpty(previous))
                     {
-                        throw new InvalidDataException(
-                            OpticalCdTextDiagnostics.InvalidRepeatMarker);
+                        throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidRepeatMarker);
                     }
 
                     value = previous;
@@ -140,8 +135,7 @@ public static partial class OpticalCdTextDecoder
 
         if (buffer.Count != 0)
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.UnterminatedString);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.UnterminatedString);
         }
 
         foreach (var entry in field)
@@ -163,7 +157,7 @@ public static partial class OpticalCdTextDecoder
             return encoding.GetString(data);
 
         // Le regroupement des octets reste conforme
-        // au découpage DBCC des packs.
+        // au dÃ©coupage DBCC des packs.
         return encoding.GetString(data);
     }
 
@@ -181,8 +175,7 @@ public static partial class OpticalCdTextDecoder
 
         if (!fields.TryAdd(type, value))
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.DuplicateField);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.DuplicateField);
         }
     }
 }

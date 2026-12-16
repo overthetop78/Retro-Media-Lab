@@ -2,7 +2,7 @@ namespace RetroMediaLab.MediaEngine.Contracts;
 
 public sealed record OpticalCdTextMetadata(
     IReadOnlyList<OpticalCdTextBlock> Blocks,
-    IReadOnlyList<string> Diagnostics)
+    IReadOnlyList<OpticalCdTextDiagnostic> Diagnostics)
 {
     public OpticalCdTextBlock? GetBlock(int blockNumber)
         => Blocks.FirstOrDefault(

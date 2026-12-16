@@ -1,0 +1,30 @@
+namespace RetroMediaLab.MediaEngine.Enums;
+
+public enum OpticalCdTextDiagnosticCode
+{
+    ConflictingSequence,
+    DuplicateField,
+    IncompleteSizeInformation,
+    InconsistentDoubleByteFlag,
+    InvalidCharacterData,
+    InvalidMsfAddress,
+    InvalidPackChecksum,
+    InvalidRepeatMarker,
+    InvalidSizeInformationElement,
+    InvalidStartingTrack,
+    InvalidStringContinuation,
+    InvalidTocInterval,
+    InvalidTocTrack,
+    InvalidTocTrackRange,
+    InvalidTrackRange,
+    MissingSequence,
+    MissingTocHeader,
+    NonzeroPadding,
+    PackCountMismatch,
+    RawTypePreserved,
+    SequenceCountMismatch,
+    ShiftJisUnavailable,
+    UnexpectedContinuation,
+    UnsupportedCharacterCode,
+    UnterminatedString,
+}

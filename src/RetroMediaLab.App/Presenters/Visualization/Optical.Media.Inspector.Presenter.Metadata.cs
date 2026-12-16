@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
+using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.App.Constants.Controls.Visual;
 using RetroMediaLab.App.Contracts.Rendering.Optical;
 using RetroMediaLab.App.Contracts.ViewModels.Visualization;
@@ -309,7 +309,7 @@ public sealed partial class OpticalMediaInspectorPresenter
                     pack.RecordedChecksum is null).ToString())
         };
 
-        foreach (string diagnostic in cdText.Diagnostics)
+        foreach (OpticalCdTextDiagnostic diagnostic in cdText.Diagnostics)
         {
             entries.Add(new MediaInspectorEntry(
                 Localize(VisualCdTextDiagnosticLabel),
@@ -365,73 +365,22 @@ public sealed partial class OpticalMediaInspectorPresenter
                $"{frame / framesPerSecond % secondsPerMinute:D2}:" +
                $"{frame % framesPerSecond:D2}";
     }
-    private string LocalizeCdTextDiagnostic(string diagnostic)
+    private string LocalizeCdTextDiagnostic(OpticalCdTextDiagnostic diagnostic)
     {
-        foreach (var (template, key) in CdTextDiagnosticTemplates)
+        object[] arguments = diagnostic.Arguments.ToArray();
+        if (diagnostic.Code is OpticalCdTextDiagnosticCode.RawTypePreserved
+            or OpticalCdTextDiagnosticCode.PackCountMismatch
+            or OpticalCdTextDiagnosticCode.UnsupportedCharacterCode)
         {
-            var placeholders = Regex.Matches(template, @"\{(\d+)(?::[^}]+)?\}");
-            string pattern = "^";
-            int offset = 0;
-            foreach (Match placeholder in placeholders)
-            {
-                pattern += Regex.Escape(template[offset..placeholder.Index]) +
-                    "(?<p" + placeholder.Groups[1].Value + ">.+?)";
-                offset = placeholder.Index + placeholder.Length;
-            }
-            pattern += Regex.Escape(template[offset..]) + "$";
-            Match match = Regex.Match(diagnostic, pattern, RegexOptions.CultureInvariant);
-            if (!match.Success)
-                continue;
-            object[] arguments = placeholders.Cast<Match>()
-                .Select(item => int.Parse(item.Groups[1].Value, CultureInfo.InvariantCulture))
-                .Distinct().Order().Select(index => (object)LocalizeCdTextDiagnostic(
-                    match.Groups["p" + index].Value)).ToArray();
-            return Localize(key, arguments);
+            arguments[0] = Convert.ToInt32(arguments[0], CultureInfo.InvariantCulture)
+                .ToString("X2", CultureInfo.InvariantCulture);
         }
-        return diagnostic;
+        string message = Localize(CdTextDiagnosticResourceKeys[diagnostic.Code], arguments);
+        if (diagnostic.PackType is byte type)
+            message = Localize(VisualCdTextDiagnosticTypeDiagnostic,
+                type.ToString("X2", CultureInfo.InvariantCulture), message);
+        if (diagnostic.BlockNumber is int block)
+            message = Localize(VisualCdTextDiagnosticBlockDiagnostic, block, message);
+        return message;
     }
-
-    private static readonly (string Template, string Key)[] CdTextDiagnosticTemplates =
-    [
-        (OpticalCdTextDiagnostics.BlockTypePrefix + "{1}", "Visual.CdTextDiagnostic.BlockType"),
-        (OpticalCdTextDiagnostics.InvalidCharacterData, "Visual.CdTextDiagnostic.InvalidCharacterData"),
-        (OpticalCdTextDiagnostics.ShiftJisUnavailable, "Visual.CdTextDiagnostic.ShiftJisUnavailable"),
-        (OpticalCdTextDiagnostics.BlockDiagnostic, "Visual.CdTextDiagnostic.BlockDiagnostic"),
-        (OpticalCdTextDiagnostics.InvalidPackChecksum, "Visual.CdTextDiagnostic.InvalidPackChecksum"),
-        (OpticalCdTextDiagnostics.ConflictingSequence, "Visual.CdTextDiagnostic.ConflictingSequence"),
-        (OpticalCdTextDiagnostics.MissingSequence, "Visual.CdTextDiagnostic.MissingSequence"),
-        (OpticalCdTextDiagnostics.InvalidTrackRange, "Visual.CdTextDiagnostic.InvalidTrackRange"),
-        (OpticalCdTextDiagnostics.SequenceCountMismatch, "Visual.CdTextDiagnostic.SequenceCountMismatch"),
-        (OpticalCdTextDiagnostics.PackCountMismatch, "Visual.CdTextDiagnostic.PackCountMismatch"),
-        (OpticalCdTextDiagnostics.RawTypePreserved, "Visual.CdTextDiagnostic.RawTypePreserved"),
-        (OpticalCdTextDiagnostics.TypeDiagnostic, "Visual.CdTextDiagnostic.TypeDiagnostic"),
-        (OpticalCdTextDiagnostics.IncompleteSizeInformation, "Visual.CdTextDiagnostic.IncompleteSizeInformation"),
-        (OpticalCdTextDiagnostics.InvalidSizeInformationElement, "Visual.CdTextDiagnostic.InvalidSizeInformationElement"),
-        (OpticalCdTextDiagnostics.UnsupportedCharacterCode, "Visual.CdTextDiagnostic.UnsupportedCharacterCode"),
-        (OpticalCdTextDiagnostics.InvalidStartingTrack, "Visual.CdTextDiagnostic.InvalidStartingTrack"),
-        (OpticalCdTextDiagnostics.UnexpectedContinuation, "Visual.CdTextDiagnostic.UnexpectedContinuation"),
-        (OpticalCdTextDiagnostics.InvalidStringContinuation, "Visual.CdTextDiagnostic.InvalidStringContinuation"),
-        (OpticalCdTextDiagnostics.NonzeroPadding, "Visual.CdTextDiagnostic.NonzeroPadding"),
-        (OpticalCdTextDiagnostics.InvalidRepeatMarker, "Visual.CdTextDiagnostic.InvalidRepeatMarker"),
-        (OpticalCdTextDiagnostics.UnterminatedString, "Visual.CdTextDiagnostic.UnterminatedString"),
-        (OpticalCdTextDiagnostics.DuplicateField, "Visual.CdTextDiagnostic.DuplicateField"),
-        (OpticalCdTextDiagnostics.MissingTocHeader, "Visual.CdTextDiagnostic.MissingTocHeader"),
-        (OpticalCdTextDiagnostics.InvalidTocTrackRange, "Visual.CdTextDiagnostic.InvalidTocTrackRange"),
-        (OpticalCdTextDiagnostics.InvalidTocTrack, "Visual.CdTextDiagnostic.InvalidTocTrack"),
-        (OpticalCdTextDiagnostics.InvalidTocInterval, "Visual.CdTextDiagnostic.InvalidTocInterval"),
-        (OpticalCdTextDiagnostics.InvalidMsfAddress, "Visual.CdTextDiagnostic.InvalidMsfAddress"),
-        (OpticalCdTextDiagnostics.IncompleteMmcHeader, "Visual.CdTextDiagnostic.IncompleteMmcHeader"),
-        (OpticalCdTextDiagnostics.InvalidMmcLength, "Visual.CdTextDiagnostic.InvalidMmcLength"),
-        (OpticalCdTextDiagnostics.InvalidPackArrayLength, "Visual.CdTextDiagnostic.InvalidPackArrayLength"),
-        (OpticalCdTextDiagnostics.FileTooLarge, "Visual.CdTextDiagnostic.FileTooLarge"),
-        (OpticalCdTextDiagnostics.InvalidFileStructure, "Visual.CdTextDiagnostic.InvalidFileStructure"),
-        (OpticalCdTextDiagnostics.TooManyPacks, "Visual.CdTextDiagnostic.TooManyPacks"),
-        (OpticalCdTextDiagnostics.InvalidCuePlacement, "Visual.CdTextDiagnostic.InvalidCuePlacement"),
-        (OpticalCdTextDiagnostics.MissingFileName, "Visual.CdTextDiagnostic.MissingFileName"),
-        (OpticalCdTextDiagnostics.CueSelfReference, "Visual.CdTextDiagnostic.CueSelfReference"),
-        (OpticalCdTextDiagnostics.CloneCdInvalidChecksum, "Visual.CdTextDiagnostic.CloneCdInvalidChecksum"),
-        (OpticalCdTextDiagnostics.ReaderUnsupported, "Visual.CdTextDiagnostic.ReaderUnsupported"),
-        (OpticalCdTextDiagnostics.CatalogUnsupported, "Visual.CdTextDiagnostic.CatalogUnsupported"),
-        (OpticalCdTextDiagnostics.IsrcUnsupported, "Visual.CdTextDiagnostic.IsrcUnsupported"),
-    ];
 }

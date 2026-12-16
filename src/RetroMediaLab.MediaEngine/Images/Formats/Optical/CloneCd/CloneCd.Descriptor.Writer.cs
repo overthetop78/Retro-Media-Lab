@@ -310,8 +310,6 @@ public sealed class CloneCdDescriptorWriter
                 CloneCdConstants.UnsupportedWriteProfile);
         }
 
-        if (descriptor.CdTextPacks.Any(pack => OpticalCdTextReader.IsChecksumValid(pack) is false))
-            throw new InvalidDataException(OpticalCdTextDiagnostics.CloneCdInvalidChecksum);
 
         int expectedEntry = 0;
 

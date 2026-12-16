@@ -62,5 +62,5 @@ internal static class OpticalCdAcquisitionConstants
     public const string CatalogMetadata = "MCN";
     public const string IsrcMetadata = "ISRC";
     public const string InvalidCdTextChecksum = "CD-TEXT contains invalid recorded checksums.";
-    public const string CloneCdChecksumLoss = "CCD cannot preserve invalid recorded CD-TEXT checksums; packs are retained in the acquisition result instead of the CCD.";
+    public const string CloneCdChecksumLoss = "CCD stores all 16-byte CD-TEXT packs without their original checksums; original 18-byte packs are preserved in the complementary CDT file.";
 }

@@ -236,4 +236,5 @@
   <data name="Visual.CdTextDiagnostic.IsrcUnsupported"><value>Track ISRC acquisition is unsupported.</value></data>
   <data name="Visual.CdTextDiagnostic.BlockType"><value>CD-TEXT block {0}, {1}</value></data>
   <data name="Visual.CdTextDiagnostic.InvalidCharacterData"><value>Invalid CD-TEXT character data.</value></data>
+  <data name="Visual.CdTextDiagnostic.InconsistentDoubleByteFlag"><value>The double-byte character indicator is inconsistent within this CD-TEXT block.</value></data>
 </root>

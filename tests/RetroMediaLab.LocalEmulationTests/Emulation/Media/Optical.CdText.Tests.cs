@@ -26,12 +26,15 @@ public sealed class OpticalCdTextTests
         => Encoding.UTF8.GetString(stream.ToArray()).Split(["\r\n", "\n"], StringSplitOptions.None);
 
     [Fact]
-    public async Task CloneCdCannotSilentlyDropAnInvalidRecordedChecksum()
+    public async Task CloneCdKeepsAllSixteenBytesEvenWhenTheSourceChecksumIsInvalid()
     {
         using var output = new MemoryStream();
         var descriptor = Descriptor([new OpticalCdTextPack(Data(0x80, 0), 1)]);
-        await Assert.ThrowsAsync<InvalidDataException>(() => new CloneCdDescriptorWriter().WriteAsync(descriptor, output));
-        Assert.Equal(0, output.Length);
+        await new CloneCdDescriptorWriter().WriteAsync(descriptor, output);
+        var restored = new CloneCdDescriptorReader().Parse(Lines(output));
+        var pack = Assert.Single(restored.CdTextPacks);
+        Assert.Equal(descriptor.CdTextPacks[0].BinaryData.ToArray(), pack.BinaryData.ToArray());
+        Assert.Null(pack.RecordedChecksum);
     }
 
     [Fact]

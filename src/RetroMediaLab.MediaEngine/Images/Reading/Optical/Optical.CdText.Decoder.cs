@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Enums;
 using System.IO;
 using System.Buffers.Binary;
 using System.Collections.ObjectModel;
@@ -21,8 +22,7 @@ public static partial class OpticalCdTextDecoder
             ShiftJisCodePage,
             EncoderFallback.ExceptionFallback,
             DecoderFallback.ExceptionFallback)
-            ?? throw new NotSupportedException(
-                OpticalCdTextDiagnostics.ShiftJisUnavailable));
+            ?? throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.ShiftJisUnavailable));
 
     public static OpticalCdTextMetadata Decode(
         IReadOnlyList<OpticalCdTextPack> packs)
@@ -30,7 +30,7 @@ public static partial class OpticalCdTextDecoder
         ArgumentNullException.ThrowIfNull(packs);
 
         var blocks = new List<OpticalCdTextBlock>();
-        var diagnostics = new List<string>();
+        var diagnostics = new List<OpticalCdTextDiagnostic>();
 
         foreach (var group in packs.GroupBy(
                      pack => pack.BlockNumber)
@@ -47,12 +47,9 @@ public static partial class OpticalCdTextDecoder
                     diagnostics));
             }
             catch (Exception exception) when (
-                exception is InvalidDataException
-                    or NotSupportedException
-                    or DecoderFallbackException)
+                exception is OpticalCdTextDecodingException or DecoderFallbackException)
             {
-                diagnostics.Add(
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.BlockDiagnostic, group.Key, exception is DecoderFallbackException ? OpticalCdTextDiagnostics.InvalidCharacterData : exception.Message));
+                diagnostics.Add(GetDiagnostic(exception) with { BlockNumber = group.Key });
             }
         }
 
@@ -60,6 +57,11 @@ public static partial class OpticalCdTextDecoder
             blocks.AsReadOnly(),
             diagnostics.AsReadOnly());
     }
+
+    private static OpticalCdTextDiagnostic GetDiagnostic(Exception exception)
+        => exception is OpticalCdTextDecodingException decoding
+            ? decoding.Diagnostic
+            : new(OpticalCdTextDiagnosticCode.InvalidCharacterData, []);
 
     private static OpticalCdTextPack[] OrderAndValidatePacks(
         IEnumerable<OpticalCdTextPack> source)
@@ -70,8 +72,7 @@ public static partial class OpticalCdTextDecoder
         {
             if (OpticalCdTextReader.IsChecksumValid(pack) is false)
             {
-                throw new InvalidDataException(
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.InvalidPackChecksum, pack.Sequence));
+                throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidPackChecksum, pack.Sequence);
             }
 
             if (unique.TryGetValue(pack.Sequence, out var previous))
@@ -79,8 +80,7 @@ public static partial class OpticalCdTextDecoder
                 if (!previous.BinaryData.Span.SequenceEqual(
                         pack.BinaryData.Span))
                 {
-                    throw new InvalidDataException(
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.ConflictingSequence, pack.Sequence));
+                    throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.ConflictingSequence, pack.Sequence);
                 }
 
                 continue;
@@ -95,8 +95,7 @@ public static partial class OpticalCdTextDecoder
         {
             if (sequence != expected++)
             {
-                throw new InvalidDataException(
-                    OpticalCdTextDiagnostics.MissingSequence);
+                throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.MissingSequence);
             }
         }
 
@@ -106,27 +105,34 @@ public static partial class OpticalCdTextDecoder
     private static OpticalCdTextBlock DecodeBlock(
         int blockNumber,
         OpticalCdTextPack[] packs,
-        List<string> diagnostics)
+        List<OpticalCdTextDiagnostic> diagnostics)
     {
         byte[] information = ReadSizeInformation(packs);
 
         int firstTrack = information[FirstTrackOffset];
         int lastTrack = information[LastTrackOffset];
         byte encoding = information[0];
+        bool doubleByte = packs[0].DoubleByte;
+        if (packs.Any(pack => pack.DoubleByte != doubleByte)
+            || (encoding is Latin1Encoding or AsciiEncoding) && doubleByte
+            || (encoding is ShiftJisEncoding or KoreanEncoding or MandarinEncoding)
+                && doubleByte != packs.Any(pack => pack.Type is >= Title and <= Message && !HasExtension(pack)))
+        {
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InconsistentDoubleByteFlag);
+        }
+
 
         if (firstTrack is < 1 or > MaximumTrackNumber ||
             lastTrack < firstTrack ||
             lastTrack > MaximumTrackNumber)
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.InvalidTrackRange);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidTrackRange);
         }
 
         if (information[LastSequencesOffset + blockNumber] !=
             packs[^1].Sequence)
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.SequenceCountMismatch);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.SequenceCountMismatch);
         }
 
         for (int i = 0; i < PackTypeCount; i++)
@@ -136,8 +142,7 @@ public static partial class OpticalCdTextDecoder
             if (packs.Count(pack => pack.Type == type) !=
                 information[PackCountsOffset + i])
             {
-                throw new InvalidDataException(
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.PackCountMismatch, type));
+                throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.PackCountMismatch, type);
             }
         }
 
@@ -215,20 +220,15 @@ public static partial class OpticalCdTextDecoder
                         break;
 
                     default:
-                        diagnostics.Add(
-                            string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.BlockPrefix, blockNumber) +
-                            string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.RawTypePreserved, group.Key));
+                        diagnostics.Add(new OpticalCdTextDiagnostic(OpticalCdTextDiagnosticCode.RawTypePreserved,
+                            Array.AsReadOnly<object>([group.Key])) { BlockNumber = blockNumber });
                         break;
                 }
             }
             catch (Exception exception) when (
-                exception is InvalidDataException
-                    or NotSupportedException
-                    or DecoderFallbackException)
+                exception is OpticalCdTextDecodingException or DecoderFallbackException)
             {
-                diagnostics.Add(
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.BlockTypePrefix, blockNumber) +
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture, OpticalCdTextDiagnostics.TypeDiagnostic, group.Key, exception is DecoderFallbackException ? OpticalCdTextDiagnostics.InvalidCharacterData : exception.Message));
+                diagnostics.Add(GetDiagnostic(exception) with { BlockNumber = blockNumber, PackType = group.Key });
             }
         }
 
@@ -272,16 +272,14 @@ public static partial class OpticalCdTextDecoder
 
         if (sizePacks.Length != SizeInformationPackCount)
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.IncompleteSizeInformation);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.IncompleteSizeInformation);
         }
 
         for (int i = 0; i < SizeInformationPackCount; i++)
         {
             if (sizePacks[i].TrackNumber != i)
             {
-                throw new InvalidDataException(
-                    OpticalCdTextDiagnostics.InvalidSizeInformationElement);
+                throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidSizeInformationElement);
             }
 
             sizePacks[i].Payload.Span.CopyTo(

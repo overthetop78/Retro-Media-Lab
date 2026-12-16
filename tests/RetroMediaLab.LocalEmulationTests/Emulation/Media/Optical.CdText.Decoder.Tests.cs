@@ -1,4 +1,5 @@
 using System.IO;
+using RetroMediaLab.MediaEngine.Enums;
 using System.Text;
 using System.Buffers.Binary;
 using RetroMediaLab.MediaEngine.Contracts;
@@ -21,8 +22,38 @@ public sealed class OpticalCdTextDecoderTests
         foreach (var field in fields) info[4 + field.Type - 0x80]++;
         info[19] = 3; info[20 + block] = (byte)(fields.Length + 2); info[28 + block] = language;
         return fields.Concat(Enumerable.Range(0, 3).Select(i => Pack(0x8F, i, block << 4, info.AsSpan(i * 12, 12).ToArray())))
-            .Select((pack, i) => { byte[] raw = pack.BinaryData.ToArray(); raw[2] = (byte)i; return new OpticalCdTextPack(raw); }).ToArray();
+            .Select((pack, i) => { byte[] raw = pack.BinaryData.ToArray(); raw[2] = (byte)i; raw[3] = (byte)((raw[3] & 0x7F) | (code >= 0x80 ? 0x80 : 0)); return new OpticalCdTextPack(raw); }).ToArray();
     }
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void UniformDoubleByteFlagMustMatchTheDeclaredTextEncoding(bool japanese)
+    {
+        var packs = Block(japanese ? (byte)0x80 : (byte)0, 9, 1,
+            Pack(0x80, 0, 0, japanese ? new byte[] { 0x93, 0xFA, 0, 0 } : Encoding.ASCII.GetBytes("A\0B\0")));
+        packs = packs.Select(pack =>
+        {
+            byte[] raw = pack.BinaryData.ToArray(); raw[3] ^= 0x80;
+            return new OpticalCdTextPack(raw);
+        }).ToArray();
+        var result = OpticalCdTextDecoder.Decode(packs);
+        Assert.Empty(result.Blocks);
+        Assert.Equal(OpticalCdTextDiagnosticCode.InconsistentDoubleByteFlag, Assert.Single(result.Diagnostics).Code);
+    }
+
+    [Theory]
+    [InlineData(false, 0)] [InlineData(false, 1)] [InlineData(true, 0)] [InlineData(true, 1)]
+    public void InconsistentDoubleByteFlagIsRejected(bool japanese, int changedPack)
+    {
+        var packs = Block(japanese ? (byte)0x80 : (byte)0, 9, 1,
+            Pack(0x80, 0, japanese ? 0x80 : 0, japanese ? new byte[] { 0x93, 0xFA, 0, 0 } : Encoding.ASCII.GetBytes("A\0B\0")));
+        byte[] raw = packs[changedPack].BinaryData.ToArray();
+        raw[3] ^= 0x80;
+        packs[changedPack] = new OpticalCdTextPack(raw);
+        var result = OpticalCdTextDecoder.Decode(packs);
+        Assert.Empty(result.Blocks);
+        Assert.Equal(OpticalCdTextDiagnosticCode.InconsistentDoubleByteFlag, Assert.Single(result.Diagnostics).Code);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -79,7 +110,7 @@ public sealed class OpticalCdTextDecoderTests
         Assert.Equal((ushort?)2, block.GenreCode); Assert.Equal("Rock", block.GenreDescription);
         Assert.Equal(225, block.Toc!.LeadOutAbsoluteFrame); Assert.Equal(150, block.Toc.TrackAbsoluteFrames[1]);
         Assert.Equal(new OpticalCdTextInterval(1, 1, 2, 150, 225), Assert.Single(block.Intervals));
-        Assert.Contains(metadata.Diagnostics, value => value.Contains("0x8A"));
+        Assert.Contains(metadata.Diagnostics, value => value.Code == OpticalCdTextDiagnosticCode.RawTypePreserved && Convert.ToInt32(value.Arguments[0]) == 0x8A);
     }
     [Fact]
     public void ChecksumValidityIsNullableAndMetadataIsLazy()

@@ -1,3 +1,5 @@
+using RetroMediaLab.MediaEngine.Enums;
+
 namespace RetroMediaLab.App.Constants.Localization;
 
 internal static class DiskImageResourceKeys
@@ -139,4 +141,61 @@ internal static class DiskImageResourceKeys
 
     internal const string VisualCdTextEncodingShiftJis =
         "Visual.CdTextEncodingShiftJis";
+    internal const string VisualCdTextDiagnosticConflictingSequence = "Visual.CdTextDiagnostic.ConflictingSequence";
+    internal const string VisualCdTextDiagnosticDuplicateField = "Visual.CdTextDiagnostic.DuplicateField";
+    internal const string VisualCdTextDiagnosticIncompleteSizeInformation = "Visual.CdTextDiagnostic.IncompleteSizeInformation";
+    internal const string VisualCdTextDiagnosticInconsistentDoubleByteFlag = "Visual.CdTextDiagnostic.InconsistentDoubleByteFlag";
+    internal const string VisualCdTextDiagnosticInvalidCharacterData = "Visual.CdTextDiagnostic.InvalidCharacterData";
+    internal const string VisualCdTextDiagnosticInvalidMsfAddress = "Visual.CdTextDiagnostic.InvalidMsfAddress";
+    internal const string VisualCdTextDiagnosticInvalidPackChecksum = "Visual.CdTextDiagnostic.InvalidPackChecksum";
+    internal const string VisualCdTextDiagnosticInvalidRepeatMarker = "Visual.CdTextDiagnostic.InvalidRepeatMarker";
+    internal const string VisualCdTextDiagnosticInvalidSizeInformationElement = "Visual.CdTextDiagnostic.InvalidSizeInformationElement";
+    internal const string VisualCdTextDiagnosticInvalidStartingTrack = "Visual.CdTextDiagnostic.InvalidStartingTrack";
+    internal const string VisualCdTextDiagnosticInvalidStringContinuation = "Visual.CdTextDiagnostic.InvalidStringContinuation";
+    internal const string VisualCdTextDiagnosticInvalidTocInterval = "Visual.CdTextDiagnostic.InvalidTocInterval";
+    internal const string VisualCdTextDiagnosticInvalidTocTrack = "Visual.CdTextDiagnostic.InvalidTocTrack";
+    internal const string VisualCdTextDiagnosticInvalidTocTrackRange = "Visual.CdTextDiagnostic.InvalidTocTrackRange";
+    internal const string VisualCdTextDiagnosticInvalidTrackRange = "Visual.CdTextDiagnostic.InvalidTrackRange";
+    internal const string VisualCdTextDiagnosticMissingSequence = "Visual.CdTextDiagnostic.MissingSequence";
+    internal const string VisualCdTextDiagnosticMissingTocHeader = "Visual.CdTextDiagnostic.MissingTocHeader";
+    internal const string VisualCdTextDiagnosticNonzeroPadding = "Visual.CdTextDiagnostic.NonzeroPadding";
+    internal const string VisualCdTextDiagnosticPackCountMismatch = "Visual.CdTextDiagnostic.PackCountMismatch";
+    internal const string VisualCdTextDiagnosticRawTypePreserved = "Visual.CdTextDiagnostic.RawTypePreserved";
+    internal const string VisualCdTextDiagnosticSequenceCountMismatch = "Visual.CdTextDiagnostic.SequenceCountMismatch";
+    internal const string VisualCdTextDiagnosticShiftJisUnavailable = "Visual.CdTextDiagnostic.ShiftJisUnavailable";
+    internal const string VisualCdTextDiagnosticUnexpectedContinuation = "Visual.CdTextDiagnostic.UnexpectedContinuation";
+    internal const string VisualCdTextDiagnosticUnsupportedCharacterCode = "Visual.CdTextDiagnostic.UnsupportedCharacterCode";
+    internal const string VisualCdTextDiagnosticUnterminatedString = "Visual.CdTextDiagnostic.UnterminatedString";
+    internal const string VisualCdTextDiagnosticBlockDiagnostic = "Visual.CdTextDiagnostic.BlockDiagnostic";
+    internal const string VisualCdTextDiagnosticTypeDiagnostic = "Visual.CdTextDiagnostic.TypeDiagnostic";
+
+    internal static readonly IReadOnlyDictionary<OpticalCdTextDiagnosticCode, string> CdTextDiagnosticResourceKeys =
+        new Dictionary<OpticalCdTextDiagnosticCode, string>
+        {
+            [OpticalCdTextDiagnosticCode.ConflictingSequence] = VisualCdTextDiagnosticConflictingSequence,
+            [OpticalCdTextDiagnosticCode.DuplicateField] = VisualCdTextDiagnosticDuplicateField,
+            [OpticalCdTextDiagnosticCode.IncompleteSizeInformation] = VisualCdTextDiagnosticIncompleteSizeInformation,
+            [OpticalCdTextDiagnosticCode.InconsistentDoubleByteFlag] = VisualCdTextDiagnosticInconsistentDoubleByteFlag,
+            [OpticalCdTextDiagnosticCode.InvalidCharacterData] = VisualCdTextDiagnosticInvalidCharacterData,
+            [OpticalCdTextDiagnosticCode.InvalidMsfAddress] = VisualCdTextDiagnosticInvalidMsfAddress,
+            [OpticalCdTextDiagnosticCode.InvalidPackChecksum] = VisualCdTextDiagnosticInvalidPackChecksum,
+            [OpticalCdTextDiagnosticCode.InvalidRepeatMarker] = VisualCdTextDiagnosticInvalidRepeatMarker,
+            [OpticalCdTextDiagnosticCode.InvalidSizeInformationElement] = VisualCdTextDiagnosticInvalidSizeInformationElement,
+            [OpticalCdTextDiagnosticCode.InvalidStartingTrack] = VisualCdTextDiagnosticInvalidStartingTrack,
+            [OpticalCdTextDiagnosticCode.InvalidStringContinuation] = VisualCdTextDiagnosticInvalidStringContinuation,
+            [OpticalCdTextDiagnosticCode.InvalidTocInterval] = VisualCdTextDiagnosticInvalidTocInterval,
+            [OpticalCdTextDiagnosticCode.InvalidTocTrack] = VisualCdTextDiagnosticInvalidTocTrack,
+            [OpticalCdTextDiagnosticCode.InvalidTocTrackRange] = VisualCdTextDiagnosticInvalidTocTrackRange,
+            [OpticalCdTextDiagnosticCode.InvalidTrackRange] = VisualCdTextDiagnosticInvalidTrackRange,
+            [OpticalCdTextDiagnosticCode.MissingSequence] = VisualCdTextDiagnosticMissingSequence,
+            [OpticalCdTextDiagnosticCode.MissingTocHeader] = VisualCdTextDiagnosticMissingTocHeader,
+            [OpticalCdTextDiagnosticCode.NonzeroPadding] = VisualCdTextDiagnosticNonzeroPadding,
+            [OpticalCdTextDiagnosticCode.PackCountMismatch] = VisualCdTextDiagnosticPackCountMismatch,
+            [OpticalCdTextDiagnosticCode.RawTypePreserved] = VisualCdTextDiagnosticRawTypePreserved,
+            [OpticalCdTextDiagnosticCode.SequenceCountMismatch] = VisualCdTextDiagnosticSequenceCountMismatch,
+            [OpticalCdTextDiagnosticCode.ShiftJisUnavailable] = VisualCdTextDiagnosticShiftJisUnavailable,
+            [OpticalCdTextDiagnosticCode.UnexpectedContinuation] = VisualCdTextDiagnosticUnexpectedContinuation,
+            [OpticalCdTextDiagnosticCode.UnsupportedCharacterCode] = VisualCdTextDiagnosticUnsupportedCharacterCode,
+            [OpticalCdTextDiagnosticCode.UnterminatedString] = VisualCdTextDiagnosticUnterminatedString,
+        };
 }

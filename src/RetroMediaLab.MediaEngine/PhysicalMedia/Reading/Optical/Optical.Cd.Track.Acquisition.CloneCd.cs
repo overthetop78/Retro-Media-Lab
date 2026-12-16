@@ -1,4 +1,5 @@
 using System.IO;
+using RetroMediaLab.MediaEngine.Images.Formats.Optical.BinCue;
 using RetroMediaLab.MediaEngine.Constants;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
@@ -48,15 +49,16 @@ public sealed partial class OpticalCdTrackAcquisition
         ValidateFullToc(tracks, entries);
         var metadata = ReadAcquisitionMetadata(drive, tracks, token);
         var exportPacks = metadata.Packs;
-        if (metadata.Packs.Any(pack => OpticalCdTextReader.IsChecksumValid(pack) is false))
+        bool preserveOriginalPacks = metadata.Packs.Any(pack => OpticalCdTextReader.IsChecksumValid(pack) is false);
+        if (preserveOriginalPacks)
         {
-            exportPacks = [];
             int index = metadata.Results.FindIndex(item => item.Kind == OpticalCdAcquisitionConstants.CdTextMetadata);
-            metadata.Results[index] = metadata.Results[index] with { Diagnostic = OpticalCdAcquisitionConstants.CloneCdChecksumLoss };
+            metadata.Results[index] = metadata.Results[index] with { PreservationDiagnostic = OpticalCdAcquisitionConstants.CloneCdChecksumLoss };
         }
         string img = Path.ChangeExtension(destination, DiskImageFileExtensions.Img);
         string sub = Path.ChangeExtension(destination, DiskImageFileExtensions.Sub);
-        string[] paths = [img, sub, destination];
+        string cdt = Path.ChangeExtension(destination, DiskImageFileExtensions.Cdt);
+        string[] paths = preserveOriginalPacks ? [img, sub, cdt, destination] : [img, sub, destination];
         long sectors = tracks[^1].Lba;
         var sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase)
         {
@@ -70,12 +72,14 @@ public sealed partial class OpticalCdTrackAcquisition
                 !fullToc.AsSpan().SequenceEqual(drive.ReadFullTableOfContents()))
                 throw new IOException(OpticalCdAcquisitionConstants.DiscChanged);
             VerifyCdText(drive, metadata.Packs, metadata.Results, cancellation);
+            if (preserveOriginalPacks)
+                await CdTextFile.WriteAsync(metadata.Packs, streams[2], cancellation).ConfigureAwait(false);
             var sessions = new Dictionary<int, IReadOnlyDictionary<string, int>>
                 { [OpticalCdAcquisitionConstants.SessionNumber] = new Dictionary<string, int>() };
             var descriptor = new CloneCdDescriptor(CloneCdConstants.WritableVersion, OpticalCdAcquisitionConstants.SessionNumber,
                 metadata.Catalog, entries, declarations.Select(track => WithIsrc(track, metadata.Isrc)).ToArray(), sessions,
                 cdTextLength: checked(exportPacks.Count * OpticalCdTextConstants.PackSize), cdTextPacks: exportPacks);
-            await new CloneCdDescriptorWriter().WriteAsync(descriptor, streams[2], cancellation).ConfigureAwait(false);
+            await new CloneCdDescriptorWriter().WriteAsync(descriptor, streams[^1], cancellation).ConfigureAwait(false);
         }, token, replaceExisting: false, preallocationSizes: sizes).ConfigureAwait(false);
         return new OpticalCdAcquisitionResult(paths, metadata.Results, metadata.Packs);
     }

@@ -64,8 +64,20 @@ public sealed partial class OpticalCdTrackAcquisition
         var current = new List<OpticalMetadataAcquisition>();
         var packs = ReadCdTextMetadata(drive, current, token);
         if (current[0].State is OpticalMetadataAcquisitionState.NotSupported or OpticalMetadataAcquisitionState.ReadError)
-        { results[index] = current[0]; return; }
+        {
+            results[index] = results[index] with
+            {
+                VerificationState = current[0].State,
+                VerificationDiagnostic = current[0].Diagnostic
+            };
+            return;
+        }
         if (!CdTextMatches(initial, packs)) throw new IOException(OpticalCdAcquisitionConstants.DiscChanged);
+        results[index] = results[index] with
+        {
+            VerificationState = current[0].State,
+            VerificationDiagnostic = current[0].Diagnostic
+        };
     }
 
     private static bool CdTextMatches(IReadOnlyList<OpticalCdTextPack> first, IReadOnlyList<OpticalCdTextPack> second)

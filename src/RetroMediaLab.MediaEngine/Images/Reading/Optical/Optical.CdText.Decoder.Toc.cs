@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.MediaEngine.Constants;
 using System.IO;
 using System.Collections.ObjectModel;
@@ -13,8 +14,7 @@ public static partial class OpticalCdTextDecoder
         OpticalCdTextPack[] packs)
     {
         if (packs[0].TrackNumber != 0)
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.MissingTocHeader);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.MissingTocHeader);
 
         ReadOnlySpan<byte> header = packs[0].Payload.Span;
 
@@ -25,8 +25,7 @@ public static partial class OpticalCdTextDecoder
             lastTrack < firstTrack ||
             lastTrack > MaximumTrackNumber)
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.InvalidTocTrackRange);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidTocTrackRange);
         }
 
         int leadOut = DecodeAbsoluteFrame(header[3..6]);
@@ -52,8 +51,7 @@ public static partial class OpticalCdTextDecoder
                         track,
                         DecodeAbsoluteFrame(payload[offset..])))
                 {
-                    throw new InvalidDataException(
-                        OpticalCdTextDiagnostics.InvalidTocTrack);
+                    throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidTocTrack);
                 }
             }
         }
@@ -83,8 +81,7 @@ public static partial class OpticalCdTextDecoder
                 data[0] > data[1] ||
                 end < start)
             {
-                throw new InvalidDataException(
-                    OpticalCdTextDiagnostics.InvalidTocInterval);
+                throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidTocInterval);
             }
 
             intervals.Add(new OpticalCdTextInterval(
@@ -104,8 +101,7 @@ public static partial class OpticalCdTextDecoder
         if (msf[1] >= SecondsPerMinute ||
             msf[2] >= FramesPerSecond)
         {
-            throw new InvalidDataException(
-                OpticalCdTextDiagnostics.InvalidMsfAddress);
+            throw new OpticalCdTextDecodingException(OpticalCdTextDiagnosticCode.InvalidMsfAddress);
         }
 
         return (msf[0] * SecondsPerMinute + msf[1])
