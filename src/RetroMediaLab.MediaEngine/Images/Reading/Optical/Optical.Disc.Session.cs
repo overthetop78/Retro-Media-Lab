@@ -19,6 +19,11 @@ public sealed partial class OpticalDiscSession : IDisposable
     private byte[][]? _cachedSectors;
     private byte[]?[]? _cachedSubchannels;
     private byte[]?[]? _cachedPregapSubchannels;
+    public IReadOnlyList<OpticalCdTextPack> CdTextPacks
+        => ((OpticalMediaImageRepresentation)Document.Representation).CdTextPacks;
+    public OpticalCdTextMetadata CdTextMetadata
+        => ((OpticalMediaImageRepresentation)Document.Representation).CdTextMetadata;
+
     public IReadOnlyList<OpticalDiscTrack> Tracks { get; }
     public string? MediaProfile => _document.Metadata.GetValueOrDefault("mediaProfile");
     public string FormatId => _document.FormatId;

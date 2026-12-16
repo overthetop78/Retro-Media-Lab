@@ -52,8 +52,89 @@ public sealed class CloneCdDescriptorReader
             ? ParseInteger(scrambled) : 0;
         int cdTextLength = disc.TryGetValue(CloneCdConstants.CdTextLengthKey, out string? cdText)
             ? ParseInteger(cdText) : 0;
+        var cdTextPacks = ReadCdText(sections, cdTextLength);
         return new CloneCdDescriptor(version, sessionCount, catalog, entries, tracks, sessionSections,
-            dataTracksScrambled, cdTextLength);
+            dataTracksScrambled, cdTextLength, cdTextPacks);
+    }
+
+    private static OpticalCdTextPack[] ReadCdText(
+        IReadOnlyDictionary<string,
+            Dictionary<string, string>> sections,
+        int declaredLength)
+    {
+        if (declaredLength == 0 &&
+            !sections.ContainsKey(CloneCdConstants.CdTextSection))
+        {
+            return [];
+        }
+
+        if (!sections.TryGetValue(
+                CloneCdConstants.CdTextSection,
+                out var section))
+        {
+            throw new InvalidDataException(
+                CloneCdConstants.InvalidCdText);
+        }
+
+        int count = ReadInteger(
+            section,
+            CloneCdConstants.CdTextEntriesKey);
+
+        if (count < 0 ||
+            count > OpticalCdTextConstants.MaximumPacks ||
+            declaredLength !=
+                count * OpticalCdTextConstants.PackSize ||
+            section.Count != count + 1)
+        {
+            throw new InvalidDataException(
+                CloneCdConstants.InvalidCdText);
+        }
+
+        var packs = new OpticalCdTextPack[count];
+
+        Span<byte> data = stackalloc byte[
+            OpticalCdTextConstants.PackWithoutChecksumSize];
+
+        for (int index = 0; index < count; index++)
+        {
+            string key =
+                CloneCdConstants.EntrySectionPrefix +
+                index.ToString(CultureInfo.InvariantCulture);
+
+            if (!section.TryGetValue(key, out string? value))
+            {
+                throw new InvalidDataException(
+                    CloneCdConstants.InvalidCdText);
+            }
+
+            string[] tokens = value.Split(
+                (char[]?)null,
+                StringSplitOptions.RemoveEmptyEntries);
+
+            if (tokens.Length != data.Length)
+            {
+                throw new InvalidDataException(
+                    CloneCdConstants.InvalidCdText);
+            }
+
+            for (int offset = 0; offset < data.Length; offset++)
+            {
+                if (tokens[offset].Length != 2 ||
+                    !byte.TryParse(
+                        tokens[offset],
+                        NumberStyles.AllowHexSpecifier,
+                        CultureInfo.InvariantCulture,
+                        out data[offset]))
+                {
+                    throw new InvalidDataException(
+                        CloneCdConstants.InvalidCdText);
+                }
+            }
+
+            packs[index] = new OpticalCdTextPack(data);
+        }
+
+        return packs;
     }
 
     private static Dictionary<string, Dictionary<string, string>> ParseSections(IEnumerable<string> lines)

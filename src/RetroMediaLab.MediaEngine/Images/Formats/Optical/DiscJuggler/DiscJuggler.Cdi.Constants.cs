@@ -19,4 +19,12 @@ internal static class DiscJugglerCdiConstants
 
     public static bool IsSupportedVersion(uint version) =>
         version is Version2 or Version3 or Version35;
+    public const string DiscCdTextMetadataKey = "cdiDiscCdText";
+    public const string TrackCdTextMetadataKey = "cdiCdText";
+    public const int CdTextFieldsPerTrackBlock = 18;
+    public const string TrackCdTextCountMetadataKey = "cdiCdTextCount";
+    public const string ConflictingCdText = "Conflicting CDI CD-TEXT representations.";
+    public const string InvalidCdTextBlockCount = "Invalid CDI CD-TEXT block count.";
+    public const string IncompleteTrackCdText = "Incomplete CDI track CD-TEXT data.";
+    public const string InvalidTrackCdText = "Invalid CDI track CD-TEXT metadata.";
 }

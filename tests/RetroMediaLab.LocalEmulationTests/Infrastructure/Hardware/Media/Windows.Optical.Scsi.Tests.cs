@@ -21,6 +21,101 @@ public sealed class WindowsOpticalScsiTests
         public uint Cdb1, Cdb2, Cdb3, Cdb4;
     }
 
+    private static byte[] Configuration(bool supported)
+    {
+        byte[] response = new byte[16];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(response, 12);
+        response[9] = 0x1E; response[11] = 4; response[12] = supported ? (byte)1 : (byte)0;
+        return response;
+    }
+    private static WindowsOpticalScsiTransport Script(Func<byte[], int, byte[]> answer)
+        => new(new SafeFileHandle(IntPtr.Zero, false),
+            (SafeFileHandle handle, uint control, byte[] input, int inputSize, byte[] output,
+                int outputSize, out int returned, IntPtr overlapped) =>
+            {
+                var header = MemoryMarshal.Read<Header>(input);
+                int offset = (int)Marshal.OffsetOf<Header>(nameof(Header.Cdb1));
+                byte[] data = answer(input.AsSpan(offset, header.CdbLength).ToArray(), (int)header.TransferLength);
+                data.CopyTo(output, (int)header.DataOffset);
+                header.TransferLength = (uint)data.Length; MemoryMarshal.Write(output, in header);
+                returned = (int)header.DataOffset + data.Length; return true;
+            });
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void CdTextCapabilityIsExplicitAndRejectsMalformedConfiguration(int variant)
+    {
+        using var transport = Script((cdb, length) =>
+        {
+            Assert.Equal(new byte[] { 0x46, 2, 0, 0x1E, 0, 0, 0, 0, 16, 0 }, cdb);
+            Assert.Equal(16, length);
+            if (variant == 2) return new byte[] { 0, 0, 0, 4, 0, 0, 0, 0 };
+            var response = Configuration(variant == 0);
+            if (variant == 3) response[9] = 0x1F;
+            return response;
+        });
+        if (variant == 3) Assert.Throws<InvalidDataException>(() => transport.SupportsCdText());
+        else Assert.Equal(variant == 0, transport.SupportsCdText());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void CdTextReadsFormatFiveAndOnlyItsLargeTransferLimit(int variant)
+    {
+        int calls = 0;
+        int length = variant == 1 ? 4 : variant == 2 ? 36868 : 22;
+        byte[] text = new byte[length];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(text, (ushort)(length - 2));
+        using var transport = Script((cdb, capacity) =>
+        {
+            calls++;
+            if (cdb[0] == 0x46) return Configuration(variant != 0);
+            Assert.Equal(0x43, cdb[0]); Assert.Equal(5, cdb[2]);
+            Assert.Equal(capacity, System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(cdb.AsSpan(7, 2)));
+            if (calls == 2) return text[..4];
+            Assert.Equal(length, capacity);
+            byte[] data = variant == 3 ? text[..^1] : text.ToArray();
+            if (variant == 4) data[3] = 1;
+            return data;
+        });
+        if (variant == 0) { Assert.Throws<NotSupportedException>(() => transport.ReadCdText()); Assert.Equal(1, calls); }
+        else if (variant is 3 or 4) Assert.Throws<IOException>(() => transport.ReadCdText());
+        else Assert.Equal(text, transport.ReadCdText());
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    [InlineData(true, 3)]
+    public void SubchannelIdentifiersHaveTheirOwnFormatAndValidity(bool isrc, int defect)
+    {
+        string expected = isrc ? "FRABC2400001" : "1234567890123";
+        using var transport = Script((cdb, capacity) =>
+        {
+            Assert.Equal(new byte[] { 0x42, 0, 0x40, isrc ? (byte)3 : (byte)2, 0, 0,
+                isrc ? (byte)2 : (byte)0, 0, 24, 0 }, cdb);
+            byte[] data = new byte[24]; data[3] = 20; data[4] = isrc ? (byte)3 : (byte)2;
+            data[6] = defect == 3 ? (byte)3 : (byte)2; data[8] = defect == 1 ? (byte)0 : (byte)0x80;
+            System.Text.Encoding.ASCII.GetBytes(expected).CopyTo(data, 9);
+            if (defect == 2) data[9] = (byte)'?';
+            return data;
+        });
+        Func<string?> read = isrc ? () => transport.ReadTrackIsrc(2) : transport.ReadMediaCatalogNumber;
+        if (defect >= 2) Assert.Throws<InvalidDataException>(() => read());
+        else Assert.Equal(defect == 1 ? null : expected, read());
+    }
+
     [Fact]
     public void RawFramesSelectAnySectorTypeAndRawPw()
     {

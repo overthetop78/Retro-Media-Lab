@@ -23,6 +23,7 @@ public sealed class CueSheetReader
         FileBuilder? currentFile = null;
         TrackBuilder? currentTrack = null;
         string? catalog = null;
+        string? cdTextFile = null;
         var lineNumber = 0;
         int? gdRomSession = null;
 
@@ -38,6 +39,13 @@ public sealed class CueSheetReader
             {
                 switch (command)
                 {
+                    case CueSheetConstants.CdTextFile:
+                        if (files.Count != 0 || cdTextFile is not null)
+                            throw new InvalidDataException(OpticalCdTextDiagnostics.InvalidCuePlacement);
+                        cdTextFile = ParseText(argument);
+                        if (string.IsNullOrWhiteSpace(cdTextFile))
+                            throw new InvalidDataException(OpticalCdTextDiagnostics.MissingFileName);
+                        break;
                     case CueSheetConstants.File:
                         (var declaredPath, var kind) = ParseFile(argument);
                         currentFile = new FileBuilder(declaredPath, kind);
@@ -107,7 +115,7 @@ public sealed class CueSheetReader
             throw new InvalidDataException("The CUE high-density marker is not followed by any tracks.");
 
         if (files.Count == 0) throw new InvalidDataException("The CUE sheet does not contain a FILE declaration.");
-        return new CueSheetDocument(files.Select(file => file.Build()).ToArray(), catalog, sheetMetadata);
+        return new CueSheetDocument(files.Select(file => file.Build()).ToArray(), catalog, sheetMetadata, cdTextFile);
     }
 
     private static (string Path, CueFileKind Kind) ParseFile(string argument)

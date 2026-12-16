@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Images.Formats.Optical.DiscJuggler;
 using System.Collections.Frozen;
 using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.MediaEngine.Constants;
@@ -37,6 +38,8 @@ public sealed class BinCueWriter : IMediaImageWriter
             || optical.LayerCount is not null
             || optical.FaceCount is not null)
             return false;
+        if (document.Metadata.ContainsKey(DiscJugglerCdiConstants.DiscCdTextMetadataKey))
+            return false;
         if (optical.Tracks.Any(track => track.SessionNumber != 1 || track.HasSubchannels || !IsSupportedMode(track.Mode) || track.StoredPregapSectors > 0 && track.StoredPregapSourceOffset is null))
             return false;
         long nextSector = 0;
@@ -71,7 +74,13 @@ public sealed class BinCueWriter : IMediaImageWriter
             cueFiles.Add(new CueFileDescriptor(binaryName, CueFileKind.Binary, [CreateTrackDeclaration(track)]));
         }
 
-        var sheet = new CueSheetDocument(cueFiles, optical.Tracks![0].CatalogNumber, SelectCueMetadata(document.Metadata));
+        string? cdTextName = null;
+        if (optical.CdTextPacks.Count != 0)
+        {
+            cdTextName = baseName + CdTextFile.Extension;
+            files.Add(Path.Combine(directory, cdTextName), (output, token) => CdTextFile.WriteAsync(optical.CdTextPacks, output, token));
+        }
+        var sheet = new CueSheetDocument(cueFiles, optical.Tracks![0].CatalogNumber, SelectCueMetadata(document.Metadata), cdTextName);
         files.Add(fullCuePath, (output, token) => cueSheets.WriteAsync(sheet, output, token));
         await AtomicMediaFileSetWriter.WriteAsync(files, cancellationToken).ConfigureAwait(false);
         return files.Keys.ToArray();

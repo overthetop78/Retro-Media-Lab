@@ -74,7 +74,7 @@ internal static class OpticalCompanionAudio
             };
             MediaImageDocument result=new(document.Source with {AssociatedPaths=associated},document.FormatId,document.MediaKind,
                 new OpticalMediaImageRepresentation(tracks.Sum(track=>checked(track.SectorCount*track.UserDataLength)),tracks,
-                    image.LayerCount,image.FaceCount,[document.Source.PrimaryPath,..associated]),
+                    image.LayerCount,image.FaceCount,[document.Source.PrimaryPath,..associated],image.CdTextPacks),
                 document.FileSystemVolumes,document.Diagnostics,metadata);
             transferred=true; return result;
         }

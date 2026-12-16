@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Images.Formats.Optical.DiscJuggler;
 using RetroMediaLab.MediaEngine.Constants;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
@@ -28,7 +29,7 @@ internal sealed class OpticalIsoRepresentationConverter : IMediaRepresentationCo
         if (track.PregapSectors != 0 || track.StoredPregapSectors != 0 || track.PostgapSectors != 0)
             losses.Add("Conversion.OpticalLoss.Gaps");
         if (track.HasSubchannels) losses.Add("Conversion.OpticalLoss.Subchannels");
-        if (track.Flags.Count > 0 || track.CatalogNumber is not null || track.Isrc is not null || track.Indexes.Any(index => index.Number != 1 || index.RelativeSector != 0) || track.Metadata.Count > 0)
+        if (track.Flags.Count > 0 || track.CatalogNumber is not null || track.Isrc is not null || track.Indexes.Any(index => index.Number != 1 || index.RelativeSector != 0) || track.Metadata.Count > 0 || ((OpticalMediaImageRepresentation)source.Representation).CdTextPacks.Count != 0 || source.Metadata.ContainsKey(DiscJugglerCdiConstants.DiscCdTextMetadataKey))
             losses.Add("Conversion.OpticalLoss.Metadata");
         var output = new OpticalTrackDescriptor(1, 1, OpticalTrackMode.Mode1Data2048, 0, track.SectorCount,
             2048, 0, 2048, track.DataSource, track.SourceOffset, [new(1, 0)]);

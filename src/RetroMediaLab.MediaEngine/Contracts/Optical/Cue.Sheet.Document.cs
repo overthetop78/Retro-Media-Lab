@@ -5,7 +5,7 @@ namespace RetroMediaLab.MediaEngine.Contracts;
 /// <summary>Contains the understood structure and metadata of one parsed CUE sheet.</summary>
 public sealed class CueSheetDocument
 {
-    public CueSheetDocument(IReadOnlyList<CueFileDescriptor> files, string? catalogNumber = null, IReadOnlyDictionary<string, string>? metadata = null)
+    public CueSheetDocument(IReadOnlyList<CueFileDescriptor> files, string? catalogNumber = null, IReadOnlyDictionary<string, string>? metadata = null, string? cdTextFile = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         if (files.Count == 0) throw new ArgumentException("A CUE sheet requires at least one file declaration.", nameof(files));
@@ -15,10 +15,12 @@ public sealed class CueSheetDocument
 
         Files = new ReadOnlyCollection<CueFileDescriptor>(files.ToArray());
         CatalogNumber = catalogNumber;
+        CdTextFile = cdTextFile;
         Metadata = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(metadata ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase));
     }
 
     public IReadOnlyList<CueFileDescriptor> Files { get; }
     public string? CatalogNumber { get; }
+    public string? CdTextFile { get; }
     public IReadOnlyDictionary<string, string> Metadata { get; }
 }

@@ -30,6 +30,21 @@ public sealed partial class DiscJugglerCdiWriter(IAtomicImageFileWriter? files =
             || optical.LayerCount is not null || optical.FaceCount is not null
             || document.Metadata.GetValueOrDefault("mediaProfile") is { } profile && profile is not ("CD" or "DVD"))
             return false;
+        if (optical.CdTextPacks.Count > OpticalCdTextConstants.MaximumPacks)
+            return false;
+        if (optical.CdTextPacks.Count != 0 && document.Metadata.GetValueOrDefault("mediaProfile") == "DVD")
+            return false;
+        if (document.Metadata.ContainsKey(DiscJugglerCdiConstants.DiscCdTextMetadataKey))
+        {
+            try
+            {
+                _ = DiscJugglerCdiCdText.ResolveDiscData(optical.CdTextPacks, document.Metadata);
+            }
+            catch (Exception exception) when (exception is FormatException or InvalidDataException)
+            {
+                return false;
+            }
+        }
         if (document.Metadata.GetValueOrDefault("mediaProfile") == "DVD" && tracks.Any(track => track.Mode != OpticalTrackMode.Mode1Data2048 || track.HasSubchannels))
             return false;
         if (tracks.Select(track => track.CatalogNumber).Distinct(StringComparer.Ordinal).Count() != 1)
@@ -61,7 +76,9 @@ public sealed partial class DiscJugglerCdiWriter(IAtomicImageFileWriter? files =
             || track.Isrc is { Length: not 12 }
             || track.Isrc?.Any(c => c > 127) == true)
             return false;
-        if (track.Metadata.Keys.Any(key => key is not ("cdiStoredPostgapOffset" or "cdiCdTextCount" or "cdiCdText")))
+        if (track.Metadata.Keys.Any(key => key is not ("cdiStoredPostgapOffset" or DiscJugglerCdiConstants.TrackCdTextCountMetadataKey or DiscJugglerCdiConstants.TrackCdTextMetadataKey)))
+            return false;
+        if (!DiscJugglerCdiCdText.TryGetTrackBlocks(track.Metadata, out _, out _))
             return false;
         var indexes = track.Indexes.Where(index => index.Number > 0).ToArray();
         if (indexes.Length == 0)
@@ -77,20 +94,60 @@ public sealed partial class DiscJugglerCdiWriter(IAtomicImageFileWriter? files =
     private static long OutputPregap(OpticalTrackDescriptor track) =>
         Math.Max(checked(track.PregapSectors + track.StoredPregapSectors), track.TrackNumber == 1 ? 150 : 0);
 
-    public async Task<IReadOnlyList<string>> WriteAsync(MediaImageDocument document, string outputPath, string targetFormatId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> WriteAsync(
+        MediaImageDocument document,
+        string outputPath,
+        string targetFormatId,
+        CancellationToken cancellationToken = default)
     {
-        if (!CanWrite(document, targetFormatId, Path.GetExtension(outputPath).ToLowerInvariant()))
-            throw new InvalidDataException("The optical layout cannot be represented losslessly as a DiscJuggler image.");
-        var optical = (OpticalMediaImageRepresentation)document.Representation;
-        await _files.WriteAsync(outputPath, async (output, token) =>
+        if (!CanWrite(
+            document,
+            targetFormatId,
+            Path.GetExtension(outputPath).ToLowerInvariant()))
         {
-            foreach (var track in optical.Tracks!)
-                await WriteTrackAsync(track, output, token).ConfigureAwait(false);
-            long descriptorOffset = output.Position;
-            WriteDescriptor(output, optical.Tracks!, descriptorOffset,
-                document.Metadata.GetValueOrDefault("mediaProfile") == "DVD" ? (ushort)0x38 : (ushort)0x98,
-                document.Metadata.GetValueOrDefault("cdiDiscCdText"));
-        }, cancellationToken).ConfigureAwait(false);
+            throw new InvalidDataException(
+                "The optical layout cannot be represented losslessly " +
+                "as a DiscJuggler image.");
+        }
+
+        var optical =
+            (OpticalMediaImageRepresentation)document.Representation;
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        byte[] discText =
+            DiscJugglerCdiCdText.ResolveDiscData(
+                optical.CdTextPacks,
+                document.Metadata);
+
+        ushort mediumType =
+            document.Metadata.GetValueOrDefault("mediaProfile") == "DVD"
+                ? (ushort)0x0038
+                : (ushort)0x0098;
+
+        await _files.WriteAsync(
+            outputPath,
+            async (output, token) =>
+            {
+                foreach (var track in optical.Tracks!)
+                {
+                    await WriteTrackAsync(
+                        track,
+                        output,
+                        token).ConfigureAwait(false);
+                }
+
+                long descriptorOffset = output.Position;
+
+                WriteDescriptor(
+                    output,
+                    optical.Tracks!,
+                    descriptorOffset,
+                    mediumType,
+                    discText);
+            },
+            cancellationToken).ConfigureAwait(false);
+
         return [outputPath];
     }
 

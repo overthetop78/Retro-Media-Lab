@@ -7,7 +7,7 @@ using RetroMediaLab.MediaEngine.Images.Models.Optical;
 
 namespace RetroMediaLab.App.Presenters.Visualization;
 
-public sealed class OpticalMediaInspectorPresenter(Func<string, object[], string> localize)
+public sealed partial class OpticalMediaInspectorPresenter(Func<string, object[], string> localize)
 {
     public OpticalMediaRenderModel BuildRenderModel(MediaImageDocument document)
     {
@@ -68,6 +68,8 @@ public sealed class OpticalMediaInspectorPresenter(Func<string, object[], string
                 sections.Add(new(Localize("Visual.VolumeTitle"), ControlVisualConstants.InformationGlyph, volumeEntries));
             }
         }
+
+        AppendOpticalMetadata(document, track, sections);
 
         if (model.AssociatedFiles.Count > 0)
             sections.Add(new(Localize("Visual.AssociatedFilesTitle"), ControlVisualConstants.InformationGlyph, model.AssociatedFiles.Select((path, index) => new MediaInspectorEntry((index + 1).ToString(), path)).ToArray()));

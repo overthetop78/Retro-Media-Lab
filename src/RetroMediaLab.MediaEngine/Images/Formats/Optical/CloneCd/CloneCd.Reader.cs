@@ -53,6 +53,8 @@ public sealed class CloneCdReader : IMediaImageReader
     async Task<MediaImageDocument> IMediaImageReader.ReadAsync(MediaRecognitionContext context, CancellationToken cancellationToken)
     {
         var descriptor = await descriptors.ReadAsync(context.Source.PrimaryPath, cancellationToken).ConfigureAwait(false);
+        if (descriptor.DataTracksScrambled != 0)
+            throw new NotSupportedException(CloneCdConstants.UnsupportedScrambledTracks);
         var imagePath = Path.GetFullPath(Path.ChangeExtension(context.Source.PrimaryPath, DiskImageFileExtensions.Img));
         if (!File.Exists(imagePath)) throw new InvalidDataException("The mandatory CloneCD IMG file is missing.");
         var image = new FileRandomAccessData(imagePath);
@@ -131,7 +133,7 @@ public sealed class CloneCdReader : IMediaImageReader
 
         var associatedPaths = subchannels is null ? new[] { imagePath } : new[] { imagePath, subPath };
         var source = new MediaSourceDescriptor(context.Source.PrimaryPath, associatedPaths, context.Source.KnownLength, context.Source.RequestedFormatId);
-        var representation = new OpticalMediaImageRepresentation(tracks.Sum(track => checked(track.SectorCount * track.UserDataLength)), tracks, associatedFiles: [context.Source.PrimaryPath, .. associatedPaths]);
+        var representation = new OpticalMediaImageRepresentation(tracks.Sum(track => checked(track.SectorCount * track.UserDataLength)), tracks, associatedFiles: [context.Source.PrimaryPath, .. associatedPaths], cdTextPacks: descriptor.CdTextPacks);
         return new MediaImageDocument(
             source,
             OpticalImageFormatIds.CloneCd,

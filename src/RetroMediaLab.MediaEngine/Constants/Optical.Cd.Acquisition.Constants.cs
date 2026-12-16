@@ -58,4 +58,9 @@ internal static class OpticalCdAcquisitionConstants
     public const string InvalidRawSector = "Invalid raw CD data sector.";
     public const string InvalidDestination = "A CloneCD acquisition requires a .ccd destination.";
     public const string InvalidRecordedIndex = "Invalid recorded CD track index.";
+    public const string CdTextMetadata = "CD-TEXT";
+    public const string CatalogMetadata = "MCN";
+    public const string IsrcMetadata = "ISRC";
+    public const string InvalidCdTextChecksum = "CD-TEXT contains invalid recorded checksums.";
+    public const string CloneCdChecksumLoss = "CCD cannot preserve invalid recorded CD-TEXT checksums; packs are retained in the acquisition result instead of the CCD.";
 }

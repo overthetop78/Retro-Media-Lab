@@ -105,6 +105,224 @@ public sealed class WindowsOpticalScsiTransport : IOpticalCdTrackReader, IDispos
     return toc.Length == length ? toc : toc[..length];
 }
 
+    public bool SupportsCdText()
+    {
+        const int length =
+            WindowsOpticalScsiConstants.ConfigurationHeaderSize +
+            WindowsOpticalScsiConstants.CdReadFeatureSize;
+
+        Span<byte> cdb =
+        [
+            WindowsOpticalScsiConstants.GetConfiguration,
+            WindowsOpticalScsiConstants.RequestSingleFeature,
+            0, 0, 0, 0, 0, 0, 0, 0
+        ];
+
+        BinaryPrimitives.WriteUInt16BigEndian(
+            cdb[2..],
+            WindowsOpticalScsiConstants.CdReadFeature);
+
+        BinaryPrimitives.WriteUInt16BigEndian(
+            cdb[7..],
+            length);
+
+        byte[] response = Read(cdb, length);
+
+        if (response.Length <
+            WindowsOpticalScsiConstants.ConfigurationHeaderSize)
+        {
+            throw new InvalidDataException(
+                WindowsOpticalScsiConstants.IncompleteConfiguration);
+        }
+
+        long announcedLength =
+            (long)BinaryPrimitives.ReadUInt32BigEndian(response) + 4;
+
+        if (announcedLength ==
+            WindowsOpticalScsiConstants.ConfigurationHeaderSize)
+        {
+            return false;
+        }
+
+        if (response.Length < length ||
+            announcedLength < length ||
+            BinaryPrimitives.ReadUInt16BigEndian(
+                response.AsSpan(
+                    WindowsOpticalScsiConstants.FeatureCodeOffset)) !=
+                WindowsOpticalScsiConstants.CdReadFeature ||
+            response[WindowsOpticalScsiConstants.FeatureAdditionalLengthOffset]
+                < 4)
+        {
+            throw new InvalidDataException(
+                WindowsOpticalScsiConstants.InvalidCdReadFeature);
+        }
+
+        return (response[WindowsOpticalScsiConstants.FeatureDataOffset]
+            & WindowsOpticalScsiConstants.CdTextSupportedMask) != 0;
+    }
+
+    public byte[] ReadCdText()
+    {
+        if (!SupportsCdText())
+            throw new NotSupportedException(WindowsOpticalScsiConstants.CdTextUnsupported);
+
+        Span<byte> cdb =
+        [
+            WindowsOpticalScsiConstants.ReadToc,
+            0,
+            WindowsOpticalScsiConstants.CdTextTocFormat,
+            0, 0, 0, 0, 0, 0, 0
+        ];
+
+        BinaryPrimitives.WriteUInt16BigEndian(
+            cdb[WindowsOpticalScsiConstants.TocAllocationLengthOffset..],
+            OpticalCdTextConstants.MmcHeaderSize);
+
+        byte[] header = Read(
+            cdb,
+            OpticalCdTextConstants.MmcHeaderSize);
+
+        if (header.Length != OpticalCdTextConstants.MmcHeaderSize)
+        {
+            throw new InvalidDataException(
+                WindowsOpticalScsiConstants.IncompleteCdTextHeader);
+        }
+
+        int length =
+            BinaryPrimitives.ReadUInt16BigEndian(header) +
+            OpticalCdTextConstants.MmcLengthFieldSize;
+
+        if (length < OpticalCdTextConstants.MmcHeaderSize ||
+            length > OpticalCdTextConstants.MaximumMmcLength ||
+            (length - OpticalCdTextConstants.MmcHeaderSize) %
+                OpticalCdTextConstants.PackSize != 0)
+        {
+            throw new InvalidDataException(
+                WindowsOpticalScsiConstants.InvalidCdTextLength);
+        }
+
+        // Aucun CD-TEXT enregistré sur le disque.
+        if (length == OpticalCdTextConstants.MmcHeaderSize)
+            return header;
+
+        BinaryPrimitives.WriteUInt16BigEndian(
+            cdb[WindowsOpticalScsiConstants.TocAllocationLengthOffset..],
+            checked((ushort)length));
+
+        byte[] response = Read(
+            cdb,
+            length,
+            OpticalCdTextConstants.MaximumMmcLength);
+
+        if (response.Length != length ||
+            !response.AsSpan(
+                0,
+                OpticalCdTextConstants.MmcHeaderSize)
+                .SequenceEqual(header))
+        {
+            throw new IOException(
+                WindowsOpticalScsiConstants.CdTextChanged);
+        }
+
+        return response;
+    }
+
+    public string? ReadMediaCatalogNumber()
+        => ReadSubchannelIdentifier(WindowsOpticalScsiConstants.MediaCatalogFormat, 0, WindowsOpticalScsiConstants.MediaCatalogNumberLength);
+
+    public string? ReadTrackIsrc(int trackNumber)
+    {
+        if (trackNumber is < 1 or > 99)
+            throw new ArgumentOutOfRangeException(nameof(trackNumber));
+
+        return ReadSubchannelIdentifier(
+            WindowsOpticalScsiConstants.TrackIsrcFormat,
+            checked((byte)trackNumber),
+            WindowsOpticalScsiConstants.IsrcLength);
+    }
+
+    private string? ReadSubchannelIdentifier(
+        byte format,
+        byte trackNumber,
+        int identifierLength)
+    {
+        const int size =
+            WindowsOpticalScsiConstants.SubchannelIdentifierResponseSize;
+
+        Span<byte> cdb =
+        [
+            WindowsOpticalScsiConstants.ReadSubchannel,
+            0,
+            WindowsOpticalScsiConstants.SubchannelQ,
+            format,
+            0, 0,
+            trackNumber,
+            0, size, 0
+        ];
+
+        byte[] response = Read(cdb, size);
+
+        if (response.Length != size ||
+            BinaryPrimitives.ReadUInt16BigEndian(
+                response.AsSpan(2)) !=
+                size - WindowsOpticalScsiConstants.SubchannelHeaderSize ||
+            response[WindowsOpticalScsiConstants.SubchannelFormatOffset]
+                != format)
+        {
+            throw new InvalidDataException(
+                WindowsOpticalScsiConstants.InvalidSubchannelIdentifier);
+        }
+
+        if ((response[WindowsOpticalScsiConstants.SubchannelValidOffset] &
+             WindowsOpticalScsiConstants.SubchannelIdentifierValidMask) == 0)
+        {
+            return null;
+        }
+
+        if (format == WindowsOpticalScsiConstants.TrackIsrcFormat &&
+            response[WindowsOpticalScsiConstants.SubchannelTrackOffset]
+                != trackNumber)
+        {
+            throw new InvalidDataException(
+                WindowsOpticalScsiConstants.WrongTrackIsrc);
+        }
+
+        ReadOnlySpan<byte> identifier = response.AsSpan(
+            WindowsOpticalScsiConstants.SubchannelIdentifierOffset,
+            identifierLength);
+
+        bool allZero = true;
+
+        for (int i = 0; i < identifier.Length; i++)
+        {
+            byte value = identifier[i];
+
+            bool digit = value is >= (byte)'0' and <= (byte)'9';
+            bool letter = value is >= (byte)'A' and <= (byte)'Z';
+
+            bool valid =
+                format == WindowsOpticalScsiConstants.MediaCatalogFormat
+                    ? digit
+                    : i < 2
+                        ? letter
+                        : i < 5
+                            ? letter || digit
+                            : digit;
+
+            if (!valid)
+            {
+                throw new InvalidDataException(
+                    WindowsOpticalScsiConstants.InvalidIdentifierEncoding);
+            }
+
+            allZero &= value == (byte)'0';
+        }
+
+        return allZero
+            ? null
+            : System.Text.Encoding.ASCII.GetString(identifier);
+    }
+
     public byte[] ReadBlocks(uint firstBlock, ushort blockCount, int bytesPerBlock)
     {
         ArgumentOutOfRangeException.ThrowIfZero(blockCount);
@@ -174,9 +392,10 @@ public sealed class WindowsOpticalScsiTransport : IOpticalCdTrackReader, IDispos
         return data;
     }
 
-    private byte[] Read(ReadOnlySpan<byte> cdb, int length)
+    private byte[] Read(ReadOnlySpan<byte> cdb, int length, int maximumTransferLength = MaxTransferLength)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, MaxTransferLength);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, maximumTransferLength);
         int dataOffset = HeaderLength + SenseLength;
         var packet = new byte[dataOffset + length];
         var request = new Request

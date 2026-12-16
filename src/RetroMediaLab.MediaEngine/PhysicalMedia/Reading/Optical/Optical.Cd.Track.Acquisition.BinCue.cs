@@ -12,7 +12,7 @@ namespace RetroMediaLab.MediaEngine.PhysicalMedia.Reading.Optical;
 
 public sealed partial class OpticalCdTrackAcquisition
 {
-    public Task ReadBinCueAsync(IOpticalCdTrackReader drive, string destinationCuePath, CancellationToken cancellationToken = default)
+    public Task<OpticalCdAcquisitionResult> ReadBinCueAsync(IOpticalCdTrackReader drive, string destinationCuePath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(drive);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationCuePath);
@@ -23,9 +23,10 @@ public sealed partial class OpticalCdTrackAcquisition
         return Task.Run(() => ExportBinCueAsync(drive, destination, cancellationToken), cancellationToken);
     }
 
-    private static async Task ExportBinCueAsync(IOpticalCdTrackReader drive, string destination, CancellationToken token)
+    private static async Task<OpticalCdAcquisitionResult> ExportBinCueAsync(IOpticalCdTrackReader drive, string destination, CancellationToken token)
     {
         var tracks = ParseToc(drive.ReadTableOfContents());
+        var metadata = ReadAcquisitionMetadata(drive, tracks, token);
         var files = new List<CueFileDescriptor>(tracks.Length);
         var outputs = new Dictionary<string, Func<Stream, CancellationToken, Task>>(StringComparer.OrdinalIgnoreCase);
         string directory = Path.GetDirectoryName(destination)!;
@@ -38,19 +39,27 @@ public sealed partial class OpticalCdTrackAcquisition
             uint end = tracks[index + 1].Lba;
             OpticalTrackMode mode = track.IsAudio ? OpticalTrackMode.Audio : ReadDataMode(drive, track.Lba);
             string fileName = $"{imageName} (Track {track.Number:D2}).bin";
-            var declaration = new CueTrackDeclaration(track.Number, mode, [new OpticalTrackIndex(1, 0)]);
+            var declaration = new CueTrackDeclaration(track.Number, mode, [new OpticalTrackIndex(1, 0)], isrc: metadata.Isrc.GetValueOrDefault(track.Number));
             files.Add(new CueFileDescriptor(fileName, CueFileKind.Binary, [declaration]));
             outputs.Add(Path.Combine(directory, fileName), (stream, cancellation) =>
                 CopyTrackAsync(drive, track, end, stream, cancellation));
         }
 
+        string? cdTextName = null;
+        if (metadata.Packs.Count != 0)
+        {
+            cdTextName = imageName + CdTextFile.Extension;
+            outputs.Add(Path.Combine(directory, cdTextName), (stream, cancellation) => CdTextFile.WriteAsync(metadata.Packs, stream, cancellation));
+        }
         outputs.Add(destination, (stream, cancellation) =>
         {
             if (!tracks.AsSpan().SequenceEqual(ParseToc(drive.ReadTableOfContents())))
                 throw new IOException("The disc table of contents changed during acquisition.");
-            return new CueSheetWriter().WriteAsync(new CueSheetDocument(files), stream, cancellation);
+            VerifyCdText(drive, metadata.Packs, metadata.Results, cancellation);
+            return new CueSheetWriter().WriteAsync(new CueSheetDocument(files, catalogNumber: metadata.Catalog, cdTextFile: cdTextName), stream, cancellation);
         });
         await AtomicMediaFileSetWriter.WriteAsync(outputs, token, replaceExisting: false).ConfigureAwait(false);
+        return new OpticalCdAcquisitionResult(outputs.Keys.ToArray(), metadata.Results, metadata.Packs);
     }
 
     private static async Task CopyTrackAsync(IOpticalCdTrackReader drive, TocTrack track, uint end, Stream output,

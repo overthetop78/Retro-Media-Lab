@@ -133,8 +133,8 @@ public sealed class DiscJugglerCdiReader : IMediaImageReader
                 trackMetadata["cdiStoredPostgapOffset"] = checked(sourceOffset + track.Length * track.SectorSize).ToString(CultureInfo.InvariantCulture);
             if (track.CdTextCount > 0)
             {
-                trackMetadata["cdiCdTextCount"] = track.CdTextCount.ToString(CultureInfo.InvariantCulture);
-                trackMetadata["cdiCdText"] = Convert.ToBase64String(track.CdText);
+                trackMetadata[DiscJugglerCdiConstants.TrackCdTextCountMetadataKey] = track.CdTextCount.ToString(CultureInfo.InvariantCulture);
+                trackMetadata[DiscJugglerCdiConstants.TrackCdTextMetadataKey] = Convert.ToBase64String(track.CdText);
             }
 
             tracks.Add(new OpticalTrackDescriptor(
@@ -179,11 +179,13 @@ public sealed class DiscJugglerCdiReader : IMediaImageReader
             });
         }
 
+        bool cdTextRecognized = DiscJugglerCdiCdText.TryReadDiscPacks(
+            descriptor.CdText, out IReadOnlyList<OpticalCdTextPack> cdTextPacks);
         var representation = new OpticalMediaImageRepresentation(
             tracks.Sum(track =>
                 checked(track.SectorCount * track.UserDataLength)),
             tracks,
-            associatedFiles: [context.Source.PrimaryPath]);
+            associatedFiles: [context.Source.PrimaryPath], cdTextPacks: cdTextPacks);
 
         var metadata = new Dictionary<string, string>(
             StringComparer.Ordinal)
@@ -203,8 +205,8 @@ public sealed class DiscJugglerCdiReader : IMediaImageReader
             else if (mediumType == 0x0038)
                 metadata["mediaProfile"] = "DVD";
         }
-        if (descriptor.CdText.Length > 0)
-            metadata["cdiDiscCdText"] = Convert.ToBase64String(descriptor.CdText);
+        if (!cdTextRecognized && descriptor.CdText.Length > 0)
+            metadata[DiscJugglerCdiConstants.DiscCdTextMetadataKey] = Convert.ToBase64String(descriptor.CdText);
 
         var document = new MediaImageDocument(
             context.Source,

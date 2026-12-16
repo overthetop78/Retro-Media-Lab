@@ -14,6 +14,7 @@ public static class CueSheetConstants
     public const string Postgap = "POSTGAP";
     public const string Flags = "FLAGS";
     public const string Catalog = "CATALOG";
+    public const string CdTextFile = "CDTEXTFILE";
     public const string Isrc = "ISRC";
     public const string Title = "TITLE";
     public const string Performer = "PERFORMER";

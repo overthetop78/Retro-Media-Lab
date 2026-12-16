@@ -181,16 +181,43 @@ internal sealed class DiscJugglerCdiDescriptorReader
         long pregap = indexLengths[0];
         long length = indexLengths.Skip(1).Sum(value => (long)value);
         uint textBlocks = ReadUInt32(reader, limit);
+
         long textStart = reader.BaseStream.Position;
+
+        const int fieldsPerBlock =
+            DiscJugglerCdiConstants.CdTextFieldsPerTrackBlock;
+
+        if (textBlocks > (limit - textStart) / fieldsPerBlock)
+        {
+            throw new InvalidDataException(
+                DiscJugglerCdiConstants.InvalidCdTextBlockCount);
+        }
+
         for (uint block = 0; block < textBlocks; block++)
-            for (int field = 0; field < 18; field++)
+        {
+            for (int field = 0; field < fieldsPerBlock; field++)
             {
                 Ensure(reader, 1, limit);
-                Skip(reader, reader.ReadByte(), limit);
+
+                int fieldLength = reader.ReadByte();
+
+                Skip(reader, fieldLength, limit);
             }
-        int textLength = checked((int)(reader.BaseStream.Position - textStart));
+        }
+
+        int textLength = checked(
+            (int)(reader.BaseStream.Position - textStart));
+
         reader.BaseStream.Position = textStart;
+
         byte[] text = reader.ReadBytes(textLength);
+
+        if (text.Length != textLength)
+        {
+            throw new EndOfStreamException(
+                DiscJugglerCdiConstants.IncompleteTrackCdText);
+        }
+
         Skip(reader, 2, limit);
 
         uint mode = ReadUInt32(reader, limit);

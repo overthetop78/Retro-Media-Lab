@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Images.Formats.Optical.DiscJuggler;
 using RetroMediaLab.MediaEngine.Functions;
 using System.Collections.Frozen;
 using System.Globalization;
@@ -34,6 +35,9 @@ public sealed class GdiWriter : IMediaImageWriter
             || optical.LayerCount is not null
             || optical.FaceCount is not null)
             return false;
+        if (optical.CdTextPacks.Count != 0
+            || document.Metadata.ContainsKey(DiscJugglerCdiConstants.DiscCdTextMetadataKey)
+            || optical.Tracks.Any(track => track.Metadata.ContainsKey(DiscJugglerCdiConstants.TrackCdTextMetadataKey))) return false;
         bool isGdChd = IsGdChd(document);
         bool isGdCue = document.FormatId == OpticalImageFormatIds.BinCue &&
             document.Metadata.GetValueOrDefault("mediaProfile") == GdiConstants.MediaProfile;

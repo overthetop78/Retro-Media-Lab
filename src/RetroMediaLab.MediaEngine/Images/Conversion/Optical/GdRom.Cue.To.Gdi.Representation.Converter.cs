@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Images.Formats.Optical.DiscJuggler;
 using RetroMediaLab.MediaEngine.Constants;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
@@ -35,6 +36,10 @@ internal sealed class GdRomCueToGdiRepresentationConverter : IMediaRepresentatio
             targetRepresentationKind != MediaRepresentationKind.OpticalTracks ||
             source.Metadata.GetValueOrDefault("mediaProfile") != GdiConstants.MediaProfile ||
             source.Representation is not OpticalMediaImageRepresentation { Tracks: { } tracks } optical)
+            return null;
+
+        if (optical.CdTextPacks.Count != 0 || source.Metadata.ContainsKey(DiscJugglerCdiConstants.DiscCdTextMetadataKey) ||
+            tracks.Any(track => track.Metadata.ContainsKey(DiscJugglerCdiConstants.TrackCdTextMetadataKey)))
             return null;
 
         var indexedTracks = tracks.Select(track => new OpticalTrackDescriptor(track.SessionNumber, track.TrackNumber,

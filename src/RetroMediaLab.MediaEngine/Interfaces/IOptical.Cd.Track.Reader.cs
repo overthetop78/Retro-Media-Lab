@@ -19,4 +19,10 @@ public interface IOpticalCdTrackReader
         uint firstBlock,
         byte blockCount,
         bool audio);
+    byte[] ReadCdText()
+        => throw new NotSupportedException(RetroMediaLab.MediaEngine.Constants.OpticalCdTextDiagnostics.ReaderUnsupported);
+    string? ReadMediaCatalogNumber()
+        => throw new NotSupportedException(RetroMediaLab.MediaEngine.Constants.OpticalCdTextDiagnostics.CatalogUnsupported);
+    string? ReadTrackIsrc(int trackNumber)
+        => throw new NotSupportedException(RetroMediaLab.MediaEngine.Constants.OpticalCdTextDiagnostics.IsrcUnsupported);
 }

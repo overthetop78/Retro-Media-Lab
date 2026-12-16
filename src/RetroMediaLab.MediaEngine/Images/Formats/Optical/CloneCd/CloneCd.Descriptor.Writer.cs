@@ -1,4 +1,5 @@
 using System.IO;
+using RetroMediaLab.MediaEngine.Images.Reading.Optical;
 using System.Globalization;
 using System.Text;
 using RetroMediaLab.MediaEngine.Constants;
@@ -27,6 +28,7 @@ public sealed class CloneCdDescriptorWriter
 
         AppendHeader(builder, descriptor);
         AppendDisc(builder, descriptor);
+        AppendCdText(builder, descriptor);
 
         foreach (var session in descriptor.Sessions.OrderBy(
                      item => item.Key))
@@ -127,6 +129,50 @@ public sealed class CloneCdDescriptorWriter
                 builder,
                 CueSheetConstants.Catalog,
                 descriptor.CatalogNumber);
+        }
+    }
+
+    private static void AppendCdText(
+        StringBuilder builder,
+        CloneCdDescriptor descriptor)
+    {
+        if (descriptor.CdTextPacks.Count == 0)
+            return;
+
+        AppendSection(
+            builder,
+            CloneCdConstants.CdTextSection);
+
+        AppendInteger(
+            builder,
+            CloneCdConstants.CdTextEntriesKey,
+            descriptor.CdTextPacks.Count);
+
+        for (int index = 0;
+             index < descriptor.CdTextPacks.Count;
+             index++)
+        {
+            ReadOnlySpan<byte> data =
+                descriptor.CdTextPacks[index].BinaryData.Span;
+
+            var value = new StringBuilder(
+                data.Length * 3 - 1);
+
+            for (int offset = 0; offset < data.Length; offset++)
+            {
+                if (offset != 0)
+                    value.Append(' ');
+
+                value.Append(data[offset].ToString(
+                    "x2",
+                    CultureInfo.InvariantCulture));
+            }
+
+            AppendProperty(
+                builder,
+                CloneCdConstants.EntrySectionPrefix +
+                    FormatInteger(index),
+                value.ToString());
         }
     }
 
@@ -257,11 +303,15 @@ public sealed class CloneCdDescriptorWriter
     {
         if (descriptor.Version != CloneCdConstants.WritableVersion ||
             descriptor.DataTracksScrambled != 0 ||
-            descriptor.CdTextLength != 0)
+            descriptor.CdTextPacks.Count > OpticalCdTextConstants.MaximumPacks ||
+            descriptor.CdTextLength != checked(descriptor.CdTextPacks.Count * OpticalCdTextConstants.PackSize))
         {
             throw new NotSupportedException(
                 CloneCdConstants.UnsupportedWriteProfile);
         }
+
+        if (descriptor.CdTextPacks.Any(pack => OpticalCdTextReader.IsChecksumValid(pack) is false))
+            throw new InvalidDataException(OpticalCdTextDiagnostics.CloneCdInvalidChecksum);
 
         int expectedEntry = 0;
 

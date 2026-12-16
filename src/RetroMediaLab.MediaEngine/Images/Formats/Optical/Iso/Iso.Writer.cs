@@ -47,6 +47,7 @@ public sealed class IsoWriter : IMediaImageWriter
 
     private static bool IsLosslessIsoProfile(OpticalMediaImageRepresentation optical)
     {
+        if (optical.CdTextPacks.Count != 0) return false;
         if (optical.Tracks is not { Count: 1 } || optical.Sessions is not { Count: 1 }
             || optical.LayerCount is not null || optical.FaceCount is not null)
             return false;

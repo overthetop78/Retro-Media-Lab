@@ -17,6 +17,8 @@ public sealed class CueSheetWriter
         await using var writer = new StreamWriter(destination, CueSheetConstants.Utf8WithoutBom, leaveOpen: true);
         if (sheet.CatalogNumber is not null)
             await WriteLineAsync(writer, $"{CueSheetConstants.Catalog} {sheet.CatalogNumber}", cancellationToken).ConfigureAwait(false);
+        if (sheet.CdTextFile is not null)
+            await WriteLineAsync(writer, $"{CueSheetConstants.CdTextFile} {Quote(sheet.CdTextFile)}", cancellationToken).ConfigureAwait(false);
         await WriteMetadataAsync(writer, sheet.Metadata, string.Empty, cancellationToken).ConfigureAwait(false);
 
         foreach (var file in sheet.Files)

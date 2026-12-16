@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Constants;
 using System.IO;
 using System.Text;
 using RetroMediaLab.MediaEngine.Contracts;
@@ -7,7 +8,7 @@ namespace RetroMediaLab.MediaEngine.Images.Formats.Optical.DiscJuggler;
 
 public sealed partial class DiscJugglerCdiWriter
 {
-    private static void WriteDescriptor(Stream output, IReadOnlyList<OpticalTrackDescriptor> tracks, long descriptorOffset, ushort mediumType, string? discText)
+    private static void WriteDescriptor(Stream output, IReadOnlyList<OpticalTrackDescriptor> tracks, long descriptorOffset, ushort mediumType, byte[] discText)
     {
         using var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true);
         writer.Write(checked((byte)tracks[^1].SessionNumber));
@@ -27,9 +28,8 @@ public sealed partial class DiscJugglerCdiWriter
         writer.Write(1u);
         writer.Write(tracks[0].CatalogNumber is { } catalog ? Encoding.ASCII.GetBytes(catalog) : new byte[13]);
         writer.Write(tracks[0].CatalogNumber is null ? 0u : 1u);
-        byte[] text = discText is null ? [] : Convert.FromBase64String(discText);
-        writer.Write((uint)text.Length);
-        writer.Write(text);
+        writer.Write(checked((uint)discText.Length));
+        writer.Write(discText);
         writer.Write(new byte[8]);
         writer.Write(DiscJugglerCdiConstants.Version35);
         writer.Write(checked((uint)(output.Position + sizeof(uint) - descriptorOffset)));
@@ -71,10 +71,10 @@ public sealed partial class DiscJugglerCdiWriter
         else
             for (int i = 0; i < indexes.Length; i++)
                 writer.Write(checked((uint)((i + 1 < indexes.Length ? indexes[i + 1].RelativeSector : track.SectorCount) - indexes[i].RelativeSector)));
-        writer.Write(track.Metadata.TryGetValue("cdiCdTextCount", out string? textCount)
-            ? uint.Parse(textCount, System.Globalization.CultureInfo.InvariantCulture) : 0u);
-        if (track.Metadata.TryGetValue("cdiCdText", out string? text))
-            writer.Write(Convert.FromBase64String(text));
+        if (!DiscJugglerCdiCdText.TryGetTrackBlocks(track.Metadata, out uint textBlockCount, out byte[] textData))
+            throw new InvalidDataException(DiscJugglerCdiConstants.InvalidTrackCdText);
+        writer.Write(textBlockCount);
+        writer.Write(textData);
         writer.Write((ushort)0);
         writer.Write(mode);
         writer.Write(0u);

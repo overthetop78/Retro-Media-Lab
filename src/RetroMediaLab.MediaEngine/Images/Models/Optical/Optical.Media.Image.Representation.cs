@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using RetroMediaLab.MediaEngine.Images.Reading.Optical;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.MediaEngine.Interfaces;
@@ -11,7 +12,11 @@ namespace RetroMediaLab.MediaEngine.Images.Models.Optical;
 /// <summary>Describes optical sessions, tracks, sectors, layers, faces, and associated files only when supplied by the source.</summary>
 public sealed class OpticalMediaImageRepresentation : IMediaOpticalRepresentation, IMediaImageRepresentation
 {
-    public OpticalMediaImageRepresentation(long? logicalLength, IReadOnlyList<OpticalTrackDescriptor>? tracks = null, int? layerCount = null, int? faceCount = null, IReadOnlyList<string>? associatedFiles = null)
+    private static readonly OpticalCdTextMetadata EmptyCdText = new([], []);
+    private readonly Lazy<OpticalCdTextMetadata>? _cdTextMetadata;
+    public OpticalCdTextMetadata CdTextMetadata => _cdTextMetadata?.Value ?? EmptyCdText;
+
+    public OpticalMediaImageRepresentation(long? logicalLength, IReadOnlyList<OpticalTrackDescriptor>? tracks = null, int? layerCount = null, int? faceCount = null, IReadOnlyList<string>? associatedFiles = null, IReadOnlyList<OpticalCdTextPack>? cdTextPacks = null)
     {
         if (logicalLength is < 0) throw new ArgumentOutOfRangeException(nameof(logicalLength));
         if (layerCount is <= 0) throw new ArgumentOutOfRangeException(nameof(layerCount));
@@ -23,6 +28,9 @@ public sealed class OpticalMediaImageRepresentation : IMediaOpticalRepresentatio
             Sessions = new ReadOnlyCollection<int>(tracks.Select(track => track.SessionNumber).Distinct().Order().ToArray());
         }
 
+        CdTextPacks = new ReadOnlyCollection<OpticalCdTextPack>(cdTextPacks?.ToArray() ?? []);
+        if (CdTextPacks.Count != 0)
+            _cdTextMetadata = new Lazy<OpticalCdTextMetadata>(() => OpticalCdTextDecoder.Decode(CdTextPacks));
         LogicalLength = logicalLength;
         LayerCount = layerCount;
         FaceCount = faceCount;
@@ -45,6 +53,8 @@ public sealed class OpticalMediaImageRepresentation : IMediaOpticalRepresentatio
     {
         ArgumentNullException.ThrowIfNull(tracks);
     }
+
+    public IReadOnlyList<OpticalCdTextPack> CdTextPacks { get; }
 
     public MediaRepresentationKind RepresentationKind => MediaRepresentationKind.OpticalTracks;
 

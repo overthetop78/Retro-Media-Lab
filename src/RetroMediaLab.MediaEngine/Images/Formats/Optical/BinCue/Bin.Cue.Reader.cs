@@ -45,6 +45,9 @@ public sealed class BinCueReader : IMediaImageReader
             var sheet = await cueSheets.ReadAsync(context.Source.PrimaryPath, cancellationToken).ConfigureAwait(false);
             _ = IsGdRomSheet(sheet);
             var cueDirectory = Path.GetDirectoryName(Path.GetFullPath(context.Source.PrimaryPath)) ?? Directory.GetCurrentDirectory();
+            if (sheet.CdTextFile is { } declaredCdText &&
+                !File.Exists(ResolveAssociatedPath(cueDirectory, declaredCdText)))
+                return false;
             foreach (var file in sheet.Files)
             {
                 var path = ResolveAssociatedPath(cueDirectory, file.DeclaredPath);
@@ -84,6 +87,15 @@ public sealed class BinCueReader : IMediaImageReader
 
         try
         {
+            IReadOnlyList<OpticalCdTextPack> cdTextPacks = [];
+            if (sheet.CdTextFile is { } declaredCdText)
+            {
+                string path = ResolveAssociatedPath(cueDirectory, declaredCdText);
+                if (path.Equals(Path.GetFullPath(context.Source.PrimaryPath), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(OpticalCdTextDiagnostics.CueSelfReference);
+                cdTextPacks = await CdTextFile.ReadAsync(path, cancellationToken).ConfigureAwait(false);
+                associatedPaths.Add(path);
+            }
             foreach (var file in sheet.Files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -168,7 +180,7 @@ public sealed class BinCueReader : IMediaImageReader
             }
 
             var sourceDescriptor = context.Source with { AssociatedPaths = associatedPaths };
-            var representation = new OpticalMediaImageRepresentation(tracks.Sum(track => checked(track.SectorCount * track.UserDataLength)), tracks, associatedFiles: [context.Source.PrimaryPath, .. associatedPaths]);
+            var representation = new OpticalMediaImageRepresentation(tracks.Sum(track => checked(track.SectorCount * track.UserDataLength)), tracks, associatedFiles: [context.Source.PrimaryPath, .. associatedPaths], cdTextPacks: cdTextPacks);
             var metadata = new Dictionary<string, string>(sheet.Metadata, StringComparer.OrdinalIgnoreCase)
             {
                 ["trackCount"] = tracks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),

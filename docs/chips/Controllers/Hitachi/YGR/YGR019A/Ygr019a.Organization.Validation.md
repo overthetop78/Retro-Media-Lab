@@ -925,3 +925,75 @@ Les réponses DVD sont enregistrées séparément dans Results/Optical.Reader.Di
 Avec le DVD inséré dans J:, l'utilisateur entend le déplacement de la tête après le mouvement du tiroir, mais ne perçoit pas le bruit du moteur ni de rotation du disque. C'est une observation acoustique, pas une mesure de vitesse : elle ne prouve pas à elle seule une panne du moteur. Associée à la non-détection CD/DVD et à la réponse INQUIRY correcte, elle oriente vers la phase matérielle de reconnaissance/mise en rotation. Les réponses SCSI disponibles ne permettent pas de distinguer alimentation, entraînement, chargement/serrage ou bloc optique. Aucun diagnostic définitif de composant ni changement logiciel n'est effectué.
 
 Un essai matériel discriminant consiste, PC arrêté et alimentation débranchée, à utiliser pour le LG les connexions SATA données/alimentation du graveur ASUS qui fonctionne, puis refaire le même test. Il reste à réaliser par l'utilisateur s'il le souhaite. L'objectif est de comparer des branchements connus fonctionnels sans ouvrir le lecteur ni flasher son firmware. Les travaux d'acquisition restent séparés de cette investigation du lecteur.
+
+
+### Compléments 51–61 — Raccordement des pregaps et conservation CD-TEXT
+
+Base : commit 63da3257a, worktree non commité. Les contrats OpticalCdTextPack et OpticalCdTextConstants sont ajoutés avant le raccordement du point 53, qui dépend explicitement des propriétés du point 57. Fichiers renommés : `Functions/Media.Drive.Binding.Functions.cs` et `Images/Models/Optical/Optical.Media.Image.Representation.cs` ; types et namespaces conservés. Aucun chemin explicite de projet à adapter trouvé.
+
+BindOptical transmet les modes et offsets des pregaps, raccorde leur source indépendante de sous-canaux à la mécanique et conserve les packs CD-TEXT. Les positions et frontières des secteurs d'un pregap stocké à un offset non contigu sont calculées depuis son propre offset. OpticalReadSession ajoute cette source aux leases existantes et déduplique les sources de fichiers après déroulement des wrappers. Le writer groupé rejette de nouveau les callbacks nuls avant toute création de fichiers. Le lecteur CCD refuse explicitement DataTracksScrambled non nul avant accès IMG : aucun débrouillage improvisé n'est ajouté.
+
+OpticalCdTextPack conserve les seize octets en-tête/payload, les champs de bloc, séquence, double octet et extension de numéro de piste, ainsi que le CRC enregistré nullable. Les représentations optiques, OpticalDiscSession et la reconstruction des pistes audio associées transmettent les packs. Le CCD lit et écrit les entrées de seize octets, dans l'ordre et sans modification ; CDTextLength compte les packs de dix-huit octets. Un CRC présent dans la source MMC est conservé dans le contrat mais ne peut pas être stocké dans le CCD ; après relecture CCD, RecordedChecksum est null, jamais fabriqué. Types réservés et octets multilingues/non textuels restent bruts.
+
+OpticalCdTextReader.ParseMmcResponse est générique et indépendant de Windows : vérification des longueurs annoncées et du nombre de packs, lecture des dix-huit octets et conservation du CRC d'origine, y compris invalide. Aucune commande physique format 5, validation CRC ou interprétation linguistique n'est ajoutée. ReadFullTableOfContents Windows du point 43 n'est pas modifié dans ce lot.
+
+#### Tests et compilation
+
+MediaEngine compile en Debug et Release ; NU1900 préexistant uniquement. Quatorze nouveaux cas permanents dans Optical.CdText.Tests.cs passent dans chaque configuration. Ils vérifient les champs bruts et copie défensive, roundtrip CCD avec/sans packs et blocs distincts, absence de CRC inventé, stockage CCD malformé, réponse MMC avec CRC conservés et remplissage externe, réponses MMC tronquées/mal dimensionnées/trop nombreuses, pregap non contigu après binding avec position mécanique correcte, propriété de session après Dispose, et callback nul refusé avant écriture. Quatre cas CloneCD existants concernés passent également.
+
+Quatre scénarios temporaires sur fichiers passent en Debug et Release : lease du SUB indépendant avec/sans wrapper mécanique puis fermeture effective (réouverture exclusive), exposition des packs via CloneCdReader/OpticalDiscSession, refus des secteurs brouillés avant l'ouverture d'un IMG absent. Leur fichier Optical.CdText.Local.Tests.cs et leurs fichiers de travail sont supprimés après utilisation ; les tests mémoire restent permanents. Les propriétaires ferment flux, sessions et leases par using/await using/finally.
+
+#### Mesure du raccordement mécanique — arbitrage en attente
+
+Banc optique existant complété par Optical.Binding.Benchmark.cs, mode Binding ; aucune campagne FPS. DLL avant issue du commit 63da3257a et identifiée par SHA256, gardée sous Baseline/{Debug,Release}/Optical.Binding.MediaEngine.dll ; DLL après du worktree courant. Banc Release chargeant séparément MediaEngine Debug ou Release, .NET 10.0.16 Windows x64, DOTNET_TieredCompilation=0. Source mémoire synchrone et mécanique sans audio ; secteur stocké de 2352 octets, lectures programme de un ou deux secteurs, même contexte et mêmes opérations mécaniques avant/après. La préparation du document, des délégués et des buffers est hors mesure. A/B/B/A, chauffe puis neuf échantillons de 100000 accès par passage ; colonnes avant/après = moyenne des deux médianes de chaque version. Aucun temps pregap ancien/corrigé n'est comparé, car l'ancien raccordement non contigu est fonctionnellement incorrect.
+
+| Configuration | Secteurs par accès | Avant ns | Après ns | Écart | Allocation octets/appel |
+|---|---:|---:|---:|---:|---|
+| Debug | 1 | 151.86 | 234.83 | +54.64 % | 104 → 104 |
+| Debug | 2 | 242.12 | 373.55 | +54.29 % | 104 → 104 |
+| Release | 1 | 27.83 | 24.76 | -11.02 % | 0 → 0 |
+| Release | 2 | 38.90 | 40.03 | +2.90 % | 0 → 0 |
+
+Le premier passage Release était dispersé (deux secteurs 35,57 → 53,95 ns) ; il a été repris selon le même protocole. Cet écart initial important n'est pas reproduit et ne peut pas être affirmé comme régression stable. Le coût Debug d'environ +54 % se retrouve dans les deux passages ; les allocations Debug de 104 octets existaient déjà avant cette correction, aucune allocation supplémentaire observée. Release reste à zéro allocation.
+
+Le nouveau découpage appelle les helpers GetOpticalPosition/GetOpticalContiguousLength dans le chemin de lecture. Une décision utilisateur est demandée avant de modifier ce code fourni pour réduire le coût Debug, conformément à sa consigne de signaler les incohérences avant arbitrage. Les statistiques min/moyenne/médiane/max, allocations et empreintes des DLL sont regroupées dans Results/Optical.Binding.Comparison.json pendant ce chantier. Aucun bénéfice de performance n'est revendiqué.
+
+Le défaut BindOptical signalé comme en attente dans le lot précédent est désormais corrigé et testé. Les autres travaux du point 62 (index acquis, acquisition CD-TEXT, MCN/ISRC, multilingue, CDT/CUE, débrouillage, multisessions, LBA négatifs, conversion et App) ne sont pas anticipés. Les anciennes questions sur le constructeur OpticalTrackDescriptor à 22 paramètres et la reconnaissance CDI Q16 ne sont pas résolues par ce lot. Aucun commit.
+
+
+### CD-TEXT 63-87 - lecture, acquisition et interface (16 decembre 2026)
+
+Base : commit `63da3257a`, modifications non commitees. Les blocs 78-87 finalement fournis remplacent les versions precedentes. Aucun changement dans les machines, Chips, les themes ou les moteurs de rendu. Aucun benchmark ni campagne de jeux : les traitements ajoutes sont hors du chemin critique des secteurs.
+
+Le decodeur commun expose les blocs linguistiques, textes disque/pistes, TOC et intervalles. Les encodages Latin-1, ASCII strict et Shift-JIS sont testes ; les caracteres ou encodages non pris en charge produisent des diagnostics et les packs bruts restent disponibles. Les CRC sont conserves, leur validation ne fabrique aucune donnee. Les metadonnees decodees sont calculees paresseusement. Les fichiers CDT et CUE avec CDTEXTFILE sont lus/ecrits, avec preservation des CRC existants et calcul des seuls CRC absents.
+
+Le transport MMC Windows lit la capacite CD-TEXT, les packs, le MCN et les ISRC. `ReadFullTableOfContents()` reste identique a la version commitee, notamment son allocation paire et la conservation de la longueur reelle. L'acquisition distingue Acquired, Absent, NotSupported et ReadError, independamment pour les metadonnees. Une limitation ou erreur de metadonnees ne bloque pas les secteurs et retire le caractere integralement fidele au resultat. Un CRC CD-TEXT invalide reste dans les packs du resultat et dans CDT ; il est omis du CCD qui ne peut pas le conserver, avec diagnostic explicite. Une erreur de secteur continue d'interrompre la publication atomique. Aucune acquisition multisession ou HTOA n'est ajoutee.
+
+`Optical.CdText.Writer.cs` mutualise la serialisation des packs de dix-huit octets avec CdText.File.cs et CDI. Le lecteur CDI place les packs reconnus uniquement dans le contrat commun ; les donnees de disque non reconnues et les blocs variables de piste sont conserves sous leurs cles natives. Le writer CDI les restitue, verifie les limites des blocs et refuse les representations contradictoires. Les protections BIN/CUE, GDI et ISO, y compris les convertisseurs intermediaires, evitent la perte silencieuse de donnees natives. Les autres champs des descripteurs sont conserves.
+
+L'inspecteur optique affiche MCN/ISRC, metadonnees declarees, tous les blocs linguistiques et les informations de la piste selectionnee. Sans packs, aucune section CD-TEXT inutile n'est ajoutee. Les diagnostics techniques utilisent les templates communs exposes par OpticalCdTextDiagnostics et sont localises dans App ; les erreurs de decodage de caracteres ont un diagnostic commun independant du texte systeme. Le fichier des cles est renomme `Disk.Image.Resource.Keys.cs`, sans changement du type. Les autres fichiers touches precedemment conservent leur nommage a points.
+
+Argos genere les nouvelles traductions. Audit XML : 68 nouvelles cles presentes dans chacune des 29 cultures, parametres de formatage identiques, cinq invariants exclusivement dans 00-Base (UPC/EAN, Lead-out, ISO-8859-1, ASCII, Shift-JIS). Les traductions francaises ont ete revues et corrigees. Cette verification de completude ne constitue pas une relecture linguistique manuelle des autres langues.
+
+#### Validation ciblee
+
+111 cas distincts valides en Debug et Release : 15 contrats/CCD, 16 decodage/CDT/CUE, 10 protections et validation des blocs CDI, trois presentation/localisation, 43 commandes SCSI, quatre scenarios CloneCD existants et 20 scenarios temporaires sur fichiers. Verifications : absence de CD-TEXT, langues independantes, selection de piste, diagnostics parametres localises, CUE/CDT vers CDI, CDI vers CDI, conservation exacte des packs/CRC (dont invalides) et champs natifs de piste, refus d'un descripteur tronque, continuation de l'acquisition en cas de metadonnees absentes/non prises en charge/en erreur, refus des secteurs incomplets.
+
+Les tests App chargeaient initialement l'ancienne DLL sans RID. Ils ont ete repris avec la DLL App win-x64 du build courant, sans recompilation des projets inchanges. Le test de troncature attend desormais le type InvalidDataException effectivement prevu par le lecteur. Les sept cas concernes passent apres correction ; les autres resultats Debug restent applicables. Release : 111/111 dans un passage. Les 91 cas permanents restent en place. Le fichier temporaire `Optical.Metadata.Local.Tests.cs` et ses dossiers propres sont retires apres utilisation ; le test physique reutilisable est conserve. Flux et sessions sont fermes dans using/finally.
+
+Build App Debug termine avec succes via `scripts/local-building.cmd --building=debug --modules=0` ; build Release via la commande equivalente. MediaEngine compile dans les deux configurations. L'exemple, le lanceur et l'updater font partie de la preparation standard ; aucun module supplementaire demande. Un avertissement NU1900 provenant du cache NuGet du projet Sega est encore emis lors de la construction du projet de tests avec BuildProjectReferences=false ; il ne correspond pas a une vulnerabilite identifiee. Aucun commit.
+
+#### Essais physiques CD-TEXT sur K:
+
+Le graveur ASUS BW-16D1HT annonce la prise en charge CD-TEXT. Les trois CD successivement inseres pendant ce lot repondent tous correctement a READ TOC format 5 avec `00020000` : zero pack, zero erreur. Premier disque : MCN absent, ISRC piste 1 FRX260000130. Deuxieme : MCN 5099766572017, ISRC CAC229700105. Troisieme : MCN 5099766429311, ISRC absent. Ces absences sont distinctes d'une erreur ou d'une fonction non prise en charge.
+
+La reception physique de packs CD-TEXT reste a valider avec un disque en contenant reellement. Les tests MMC injectes couvrent notamment une grande reponse, les reponses tronquees et les limitations du lecteur. Aucune acquisition physique complete n'est revendiquee a partir de ces seules lectures de metadonnees. L'interface est verifiee au niveau du presenter et de ses sections, pas par une inspection visuelle manuelle de chaque langue.
+
+L'arbitrage de performances Debug du point 53 reste distinct et en attente ; ce lot CD-TEXT ne modifie pas ce chemin. Concernant le lecteur LG J:, l'utilisateur a precise que le changement des cables SATA/alimentation avait deja ete tente auparavant sans effet : il n'est plus propose comme etape a effectuer.
+
+
+#### Premiere lecture physique CD-TEXT positive - 16 decembre 2026
+
+Surveillance automatique des changements de disque sur K:, reutilisant le test physique Release existant, sans recompilation. Un disque identifie par son texte comme Michael Jackson, HIStory - PAST, PRESENT AND FUTURE - BOOK I, a fourni une reponse MMC de 940 octets : en-tete de quatre octets et 52 packs de dix-huit octets. Les 52 CRC enregistres sont valides. Le decodeur commun produit un bloc linguistique et aucun diagnostic. ISRC piste 1 : USSM18200001 ; la commande MCN renvoie une absence, ce qui ne remet pas en cause les packs CD-TEXT acquis. SHA256 de la reponse MMC : `2802e9124e63ceffe260b5e2d572ca7319c37013bb1275e4e39c32e17596e3d2`.
+
+Ce resultat leve la reserve concernant la reception et le decodage de packs CD-TEXT sur un disque physique. Il ne constitue pas un essai d'acquisition integrale des secteurs ni une inspection visuelle de l'interface. Les disques precedents renvoyaient une absence de CD-TEXT, distincte d'une erreur. Le script de surveillance reste temporaire et reutilise le transport existant ; aucun changement de production ni commit.

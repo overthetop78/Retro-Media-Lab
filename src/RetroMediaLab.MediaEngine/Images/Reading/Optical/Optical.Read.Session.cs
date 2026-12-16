@@ -11,15 +11,41 @@ public sealed class OpticalReadSession : IDisposable
     public OpticalReadSession(MediaImageDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        if (document.Representation is not OpticalMediaImageRepresentation { Tracks: { } tracks }) return;
+
+        if (document.Representation is not
+            OpticalMediaImageRepresentation
+            {
+                Tracks: { } tracks
+            })
+        {
+            return;
+        }
+
         bool ready = false;
+
         try
         {
-            foreach (var source in tracks.SelectMany(track => new[] { track.DataSource, track.SubchannelSource }).Select(Unwrap).OfType<FileRandomAccessData>().Distinct())
+            foreach (var source in tracks
+                .SelectMany(track => new[]
+                {
+                    track.DataSource,
+                    track.SubchannelSource,
+                    track.PregapSubchannels?.Source
+                })
+                .Select(Unwrap)
+                .OfType<FileRandomAccessData>()
+                .Distinct())
+            {
                 _leases.Add(source.LeaseForOpticalSession());
+            }
+
             ready = true;
         }
-        finally { if (!ready) Dispose(); }
+        finally
+        {
+            if (!ready)
+                Dispose();
+        }
     }
     private static RetroMediaLab.MediaFileSystems.Interfaces.IMediaRandomAccessData? Unwrap(RetroMediaLab.MediaFileSystems.Interfaces.IMediaRandomAccessData? source)
     {

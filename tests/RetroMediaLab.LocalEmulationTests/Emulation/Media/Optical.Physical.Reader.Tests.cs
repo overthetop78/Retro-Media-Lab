@@ -26,7 +26,7 @@ public sealed class OpticalPhysicalReaderTests
             using var transport = WindowsOpticalScsiTransport.Open(selected!);
             var reader = new CountingReader(transport);
             string ccd = Path.Combine(folder, "Disc.ccd");
-            await new OpticalCdTrackAcquisition().ReadCloneCdAsync(reader, ccd);
+            var acquisition = await new OpticalCdTrackAcquisition().ReadCloneCdAsync(reader, ccd);
             double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
             var descriptor = await new CloneCdDescriptorReader().ReadAsync(ccd);
             long img = new FileInfo(Path.ChangeExtension(ccd, ".img")).Length;
@@ -39,7 +39,7 @@ public sealed class OpticalPhysicalReaderTests
             await File.WriteAllTextAsync(result, JsonSerializer.Serialize(new { Drive = selected, Success = true, Seconds = seconds,
                 ImageBytes = img, SubchannelBytes = sub, MiBPerSecond = (img + sub) / 1048576d / seconds,
                 reader.FrameReads, reader.TocReads, reader.FullTocReads,
-                Tracks = descriptor.Tracks.Select(t => new { t.Number, t.Mode, t.Indexes }) }, new JsonSerializerOptions { WriteIndented = true }));
+                acquisition.IsFullyFaithful, AcquisitionMetadata = acquisition.Metadata, Tracks = descriptor.Tracks.Select(t => new { t.Number, t.Mode, t.Indexes }) }, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception error)
         {
@@ -65,7 +65,7 @@ public sealed class OpticalPhysicalReaderTests
             ReturnedBytes = toc.Length, Data = Convert.ToHexString(toc) }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    private delegate byte[] ReadCommand(ReadOnlySpan<byte> command, int length);
+    private delegate byte[] ReadCommand(ReadOnlySpan<byte> command, int length, int maximumTransferLength = 16384);
     [PhysicalOpticalFact]
     public void DiagnoseSelectedReader()
     {
@@ -99,6 +99,34 @@ public sealed class OpticalPhysicalReaderTests
         File.WriteAllText(result, JsonSerializer.Serialize(new { Drive = selected, Commands = results }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
+    [PhysicalOpticalFact]
+    public void ReadMetadataOnSelectedDrive()
+    {
+        string? selected = Environment.GetEnvironmentVariable("RML_OPTICAL_PHYSICAL_DRIVE");
+        Assert.False(string.IsNullOrWhiteSpace(selected));
+        using var transport = WindowsOpticalScsiTransport.Open(selected!);
+        var results = new List<object>();
+        void Capture(string name, Func<object?> read)
+        {
+            try { results.Add(new { Command = name, Success = true, Result = read() }); }
+            catch (Exception error) { results.Add(new { Command = name, Success = false, Error = error.Message, Type = error.GetType().FullName }); }
+        }
+        Capture("CD-TEXT support", () => transport.SupportsCdText());
+        Capture("CD-TEXT", () =>
+        {
+            byte[] data = transport.ReadCdText();
+            var packs = OpticalCdTextReader.ParseMmcResponse(data);
+            var metadata = OpticalCdTextDecoder.Decode(packs);
+            return new { PackCount = packs.Count, InvalidChecksums = packs.Count(pack => OpticalCdTextReader.IsChecksumValid(pack) is false),
+                Blocks = metadata.Blocks.Count, metadata.Diagnostics, MmcData = Convert.ToHexString(data) };
+        });
+        Capture("MCN", () => transport.ReadMediaCatalogNumber());
+        Capture("ISRC track 1", () => transport.ReadTrackIsrc(1));
+        string path = Path.GetFullPath($"F:/GW GUI/artifacts/Tests_MediaEngine/Optical/Results/Optical.Metadata.Physical.{selected![0]}.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, JsonSerializer.Serialize(new { Drive = selected, Results = results }, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
     private sealed class PhysicalOpticalFactAttribute : FactAttribute
     {
         public PhysicalOpticalFactAttribute()
@@ -115,6 +143,9 @@ public sealed class OpticalPhysicalReaderTests
         public int FullTocReads { get; private set; }
         public byte[] ReadTableOfContents() { TocReads++; return inner.ReadTableOfContents(); }
         public byte[] ReadFullTableOfContents() { FullTocReads++; return inner.ReadFullTableOfContents(); }
+        public byte[] ReadCdText() => inner.ReadCdText();
+        public string? ReadMediaCatalogNumber() => inner.ReadMediaCatalogNumber();
+        public string? ReadTrackIsrc(int track) => inner.ReadTrackIsrc(track);
         public byte[] ReadRawCdFrames(uint first, byte count) { FrameReads++; return inner.ReadRawCdFrames(first, count); }
         public byte[] ReadRawCdSectors(uint first, byte count, bool audio) => throw new InvalidOperationException("Unexpected mode probe");
         public byte[] ReadRawCdSectorsWithSubchannels(uint first, byte count, bool audio) => throw new InvalidOperationException("Unexpected typed read");

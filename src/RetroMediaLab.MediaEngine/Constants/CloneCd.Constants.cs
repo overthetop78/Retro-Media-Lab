@@ -64,4 +64,8 @@ public static class CloneCdConstants
     public const string UnsupportedWriteProfile = "Unsupported CloneCD descriptor write profile.";
     public const string InvalidDescriptorValue = "Invalid CloneCD descriptor value.";
     public const string InvalidTrackIndexes = "Invalid CloneCD track indexes.";
+    public const string UnsupportedScrambledTracks = "Scrambled CloneCD data tracks are not yet supported.";
+    public const string CdTextSection = "CDText";
+    public const string CdTextEntriesKey = "Entries";
+    public const string InvalidCdText = "Invalid CloneCD CD-TEXT section.";
 }

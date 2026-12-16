@@ -16,6 +16,9 @@ internal static class AtomicMediaFileSetWriter
 
         var entries = files.ToArray();
 
+        foreach (var entry in entries)
+            ArgumentNullException.ThrowIfNull(entry.Value);
+
         var outputs = entries
             .Select(entry => CreateOutput(entry.Key))
             .ToArray();

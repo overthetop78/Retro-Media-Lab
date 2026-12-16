@@ -14,7 +14,8 @@ internal static class BinCueFormat
     public static readonly IReadOnlySet<string> AssociatedFileExtensions = new[]
     {
         DiskImageFileExtensions.Bin,
-        DiskImageFileExtensions.Wav
+        DiskImageFileExtensions.Wav,
+        CdTextFile.Extension
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     public static string FormatId => OpticalImageFormatIds.BinCue;
