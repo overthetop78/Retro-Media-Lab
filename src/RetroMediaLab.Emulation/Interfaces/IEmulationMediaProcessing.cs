@@ -49,6 +49,9 @@ public interface IEmulationMediaProcessing
     int AudioSectorSize { get; }
     /// <summary>Taille en octets des sous-canaux optiques.</summary>
     int OpticalSubchannelSize { get; }
+
+    /// <summary>Extracts the Q packet and verifies its CRC.</summary>
+    bool TryDecodeOpticalSubchannelQ(ReadOnlySpan<byte> subchannels, Span<byte> packet);
     /// <summary>Convertit une capture SCP vers l'extension demandée par le module.</summary>
     /// <param name="sourcePath">Source empruntée, conservée intacte.</param>
     /// <param name="outputPath">Destination préparée et gérée par le module.</param>

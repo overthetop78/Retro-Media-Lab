@@ -1,3 +1,4 @@
+using System.IO;
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.Interfaces;
@@ -498,9 +499,70 @@ public sealed partial class SaturnCdTransferTests
         Assert.All(destination, value => Assert.Equal(valid ? (byte)0 : (byte)0xCD, value));
     }
 
+    [Theory]
+    [InlineData(2352, false)]
+    [InlineData(2448, false)]
+    [InlineData(2352, true)]
+    [InlineData(2448, true)]
+    [InlineData(2351, false)]
+    [InlineData(2449, false)]
+    public void MediaDriveHonorsRequestedFrameSizeAndReportsReadFailures(int length, bool fail)
+    {
+        var drive = new SaturnDiscDrive();
+        var disc = new Disc { FailRead = fail };
+        try
+        {
+            Put(drive, "_disc", disc);
+            Put(drive, "_starts", new long[] { 150 });
+            byte[] output = Enumerable.Repeat((byte)0xCD, length).ToArray();
+            bool valid = length is 2352 or 2448;
+            Assert.Equal(valid && !fail ? 1 : 0, drive.Media.ReadSectorFad(150, output));
+            Assert.Equal(valid ? length : 0, disc.RawLength);
+            Assert.All(output, value => Assert.Equal(valid ? (fail ? (byte)0 : (byte)0x5A) : (byte)0xCD, value));
+            Assert.Equal(0, disc.SubchannelReads);
+        }
+        finally { drive.Media.Deinitialize(); }
+    }
+
+    [Theory]
+    [InlineData(96, false)]
+    [InlineData(96, true)]
+    [InlineData(95, false)]
+    public void MediaDriveSubchannelReportsFailureWithoutStaleBytes(int length, bool fail)
+    {
+        var drive = new SaturnDiscDrive();
+        var disc = new Disc { FailRead = fail };
+        try
+        {
+            Put(drive, "_disc", disc);
+            Put(drive, "_starts", new long[] { 150 });
+            byte[] output = Enumerable.Repeat((byte)0xCD, length).ToArray();
+            Assert.Equal(length == 96 && !fail ? 1 : 0, drive.Media.ReadSubchannelFad!(150, output));
+            Assert.Equal(length == 96 ? 1 : 0, disc.SubchannelReads);
+            Assert.All(output, value => Assert.Equal(length == 96 ? (fail ? (byte)0 : (byte)0xA5) : (byte)0xCD, value));
+        }
+        finally { drive.Media.Deinitialize(); }
+    }
+
     private sealed class Disc : IEmulationOpticalDisc
     {
         public int Disposed;
+        public bool FailRead;
+        public int RawLength;
+        public int SubchannelReads;
+        public ValueTask ReadRawSectorAsync(int index, long sector, uint fad, Memory<byte> output, CancellationToken token = default)
+        {
+            RawLength = output.Length;
+            output.Span.Fill(0x5A);
+            return FailRead ? ValueTask.FromException(new IOException("Test read failure")) : ValueTask.CompletedTask;
+        }
+        public ValueTask ReadFrameSubchannelAsync(int index, long sector, uint fad, Memory<byte> output, CancellationToken token = default)
+        {
+            SubchannelReads++;
+            output.Span.Fill(0xA5);
+            return FailRead ? ValueTask.FromException(new IOException("Test subchannel failure")) : ValueTask.CompletedTask;
+        }
+
         public Action? OnDispose;
         public IReadOnlyList<IEmulationOpticalTrack> Tracks => [];
         public string FormatId => "synthetic";

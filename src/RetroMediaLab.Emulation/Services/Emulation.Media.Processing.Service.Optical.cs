@@ -7,6 +7,15 @@ namespace RetroMediaLab.Emulation.Services;
 
 internal sealed partial class EmulationMediaProcessingService
 {
+    public bool TryDecodeOpticalSubchannelQ(
+        ReadOnlySpan<byte> subchannels,
+        Span<byte> packet)
+    {
+        return OpticalSubchannelQ.TryDecode(
+            subchannels,
+            packet);
+    }
+
     public async Task<IEmulationOpticalDisc> OpenOpticalDiscAsync(string path, CancellationToken cancellationToken = default, bool includeCompanionAudio = false)
     {
         OpticalDiscSession session = await OpticalDiscSession.OpenAsync(path, cancellationToken, includeCompanionAudio).ConfigureAwait(false);

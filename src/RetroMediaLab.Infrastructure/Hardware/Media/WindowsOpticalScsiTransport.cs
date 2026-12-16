@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
 using RetroMediaLab.MediaEngine.Interfaces;
+using RetroMediaLab.MediaEngine.Constants;
 
 namespace RetroMediaLab.Infrastructure.Hardware.Media;
 
@@ -18,6 +19,13 @@ public sealed class WindowsOpticalScsiTransport : IOpticalCdTrackReader, IDispos
     private static readonly int HeaderLength = Marshal.SizeOf<Request>();
     private static readonly int CdbOffset = (int)Marshal.OffsetOf<Request>(nameof(Request.Cdb));
     private readonly SafeFileHandle handle;
+    internal delegate bool DeviceIoControlCallback(SafeFileHandle device, uint controlCode,
+        byte[] input, int inputSize, byte[] output, int outputSize,
+        out int bytesReturned, IntPtr overlapped);
+    private readonly DeviceIoControlCallback? _deviceIoControlForTests;
+
+    internal WindowsOpticalScsiTransport(SafeFileHandle handle, DeviceIoControlCallback deviceIoControl)
+        : this(handle) => _deviceIoControlForTests = deviceIoControl;
 
     private WindowsOpticalScsiTransport(SafeFileHandle handle) => this.handle = handle;
 
@@ -70,6 +78,43 @@ public sealed class WindowsOpticalScsiTransport : IOpticalCdTrackReader, IDispos
         return data;
     }
 
+    public byte[] ReadRawCdSectorsWithSubchannels(
+        uint firstBlock,
+        byte blockCount,
+        bool audio)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(
+            blockCount);
+
+        Span<byte> cdb =
+        [
+            WindowsOpticalScsiConstants.ReadCd,
+            audio ? WindowsOpticalScsiConstants.AudioSectorType : (byte)0,
+            0, 0, 0, 0,
+            0, 0,
+            blockCount,
+            audio ? WindowsOpticalScsiConstants.AudioUserData : WindowsOpticalScsiConstants.DataSectorComponents,
+            WindowsOpticalScsiConstants.RawPwSubchannels,
+            0
+        ];
+
+        BinaryPrimitives.WriteUInt32BigEndian(
+            cdb[WindowsOpticalScsiConstants.LbaOffset..],
+            firstBlock);
+
+        int length = blockCount * OpticalSectorConstants.RawSectorWithSubchannelsSize;
+
+        byte[] data = Read(cdb, length);
+
+        if (data.Length != length)
+        {
+            throw new EndOfStreamException(
+                string.Format(WindowsOpticalScsiConstants.IncompleteCdFrameTransfer, firstBlock));
+        }
+
+        return data;
+    }
+
     private byte[] Read(ReadOnlySpan<byte> cdb, int length)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(length, MaxTransferLength);
@@ -89,8 +134,13 @@ public sealed class WindowsOpticalScsiTransport : IOpticalCdTrackReader, IDispos
         MemoryMarshal.Write(packet, in request);
         cdb.CopyTo(packet.AsSpan(CdbOffset));
 
-        if (!DeviceIoControl(handle, ScsiPassThrough, packet, packet.Length, packet, packet.Length,
-            out int transferred, IntPtr.Zero))
+        int transferred;
+        bool succeeded = _deviceIoControlForTests is { } injected
+            ? injected(handle, ScsiPassThrough, packet, packet.Length, packet, packet.Length,
+                out transferred, IntPtr.Zero)
+            : DeviceIoControl(handle, ScsiPassThrough, packet, packet.Length, packet, packet.Length,
+                out transferred, IntPtr.Zero);
+        if (!succeeded)
             throw new Win32Exception(Marshal.GetLastWin32Error());
 
         request = MemoryMarshal.Read<Request>(packet);

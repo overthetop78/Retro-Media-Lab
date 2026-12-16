@@ -102,11 +102,34 @@ internal sealed class SaturnDiscDrive
     }
     private int ReadSector(uint fad, Span<byte> destination)
     {
-        if (_disc is null) return 0;
+        if (_disc is null ||
+            destination.Length is not (2352 or 2448))
+        {
+            return 0;
+        }
+
         int index = FindTrack(fad);
         long relative = fad - _starts[index];
-        _disc.ReadRawSectorAsync(index, relative, fad, _frame).GetAwaiter().GetResult();
-        _frame.AsSpan().CopyTo(destination); return 1;
+
+        try
+        {
+            _disc.ReadRawSectorAsync(
+                index,
+                relative,
+                fad,
+                _frame.AsMemory(0, destination.Length))
+                .GetAwaiter().GetResult();
+
+            _frame.AsSpan(0, destination.Length)
+                .CopyTo(destination);
+
+            return 1;
+        }
+        catch (IOException)
+        {
+            destination.Clear();
+            return 0;
+        }
     }
     private int FindTrack(uint fad)
     {
@@ -119,11 +142,35 @@ internal sealed class SaturnDiscDrive
         }
         return index;
     }
-    private int ReadSubchannel(uint fad, Span<byte> destination)
+    private int ReadSubchannel(
+        uint fad,
+        Span<byte> destination)
     {
-        if (_disc is null) return 0;
+        if (_disc is null ||
+            destination.Length != _subchannel.Length)
+        {
+            return 0;
+        }
+
         int index = FindTrack(fad);
-        _disc.ReadFrameSubchannelAsync(index, fad - _starts[index], fad, _subchannel).GetAwaiter().GetResult();
-        _subchannel.CopyTo(destination); return 1;
+
+        try
+        {
+            _disc.ReadFrameSubchannelAsync(
+                index,
+                fad - _starts[index],
+                fad,
+                _subchannel)
+                .GetAwaiter().GetResult();
+
+            _subchannel.CopyTo(destination);
+
+            return 1;
+        }
+        catch (IOException)
+        {
+            destination.Clear();
+            return 0;
+        }
     }
 }

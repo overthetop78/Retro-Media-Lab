@@ -197,13 +197,10 @@ public sealed partial class OpticalDiscSession
         q[2] = Bcd(index);
         WriteMsf(relative, q[3..6]);
         WriteMsf(fad, q[7..10]);
-        ushort crc = 0;
-        foreach (byte value in q[..10])
-        {
-            crc ^= (ushort)(value << 8);
-            for (int bit = 0; bit < 8; bit++) crc = unchecked((ushort)((crc << 1) ^ ((crc & 0x8000) != 0 ? 0x1021 : 0)));
-        }
-        BinaryPrimitives.WriteUInt16BigEndian(q[10..], (ushort)~crc);
+        BinaryPrimitives.WriteUInt16BigEndian(
+            q[OpticalSubchannelQ.PayloadSize..],
+            OpticalSubchannelQ.ComputeChecksum(
+                q[..OpticalSubchannelQ.PayloadSize]));
         for (int i = 0; i < 96; i++) destination[i] |= (byte)(((q[i >> 3] >> (7 - (i & 7))) & 1) << 6);
     }
     private static byte Bcd(long value) => unchecked((byte)((value / 10 << 4) | value % 10));

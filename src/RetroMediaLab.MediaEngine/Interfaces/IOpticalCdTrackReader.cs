@@ -6,4 +6,5 @@ public interface IOpticalCdTrackReader
     byte[] ReadTableOfContents();
 
     byte[] ReadRawCdSectors(uint firstBlock, byte blockCount, bool audio);
+    byte[] ReadRawCdSectorsWithSubchannels(uint firstBlock, byte blockCount, bool audio);
 }

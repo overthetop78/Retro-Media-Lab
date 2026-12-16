@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 using System.IO;
 using static RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.CD.SaturnCdBlockState;
@@ -29,14 +28,13 @@ internal sealed partial class SaturnCdBlock
         return DecodeSubchannelQ(raw[2352..], q);
     }
 
-    private static bool DecodeSubchannelQ(ReadOnlySpan<byte> subchannels, Span<byte> q)
+    private static bool DecodeSubchannelQ(
+        ReadOnlySpan<byte> subchannels,
+        Span<byte> q)
     {
-        q.Clear();
-        for (int i = 0; i < subchannels.Length; i++)
-            q[i >> 3] |= (byte)(((subchannels[i] >> 6) & 1) << (7 - (i & 7)));
-
-        return (q[0] & 0x0F) == 1 &&
-            BinaryPrimitives.ReadUInt16BigEndian(q[10..]) == SubchannelQChecksum(q[..10]);
+        return EmulationSdk.MediaProcessing
+            .TryDecodeOpticalSubchannelQ(subchannels, q)
+            && (q[0] & 0x0F) == 1;
     }
 
     private void GetSubcodeQRw()
@@ -124,16 +122,6 @@ internal sealed partial class SaturnCdBlock
 
     private static uint SubcodeMsfToFad(ReadOnlySpan<byte> msf) =>
         (uint)((FromBcd(msf[0]) * 60 + FromBcd(msf[1])) * 75 + FromBcd(msf[2]));
-    private static ushort SubchannelQChecksum(ReadOnlySpan<byte> data)
-    {
-        ushort crc = 0;
-        foreach (byte value in data)
-        {
-            crc ^= (ushort)(value << 8);
-            for (int bit = 0; bit < 8; bit++)
-                crc = unchecked((ushort)((crc << 1) ^ ((crc & 0x8000) != 0 ? 0x1021 : 0)));
-        }
-        return unchecked((ushort)~crc);
-    }
+
 
 }

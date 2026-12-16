@@ -559,3 +559,75 @@ Banc réutilisé dans artifacts/Tests_Chips/Controllers/Hitachi/YGR/YGR019A/Benc
 
 - Debug : `12234E132680107BAA7CA7870148B420DA425A1A5C774C1DB924F10A798EBE45`
 - Release : `32F35810C7168559DF584F6B9590B9C3B458E89F6CB748B31B0AB492C324423A`
+
+
+## Compléments fonctionnels — lecture Saturn et sous-canal Q commun
+
+Base : fddf56c847bff0d5bb6cf85a15ce18214a067358. Application des corrections fournies, sans nouvelle fonction matérielle YGR ni modification de ses registres.
+
+SaturnDiscDrive.ReadSector accepte uniquement les destinations 2352/2448 octets et transmet exactement cette longueur au contrat optique existant. Une demande 2352 ne demande donc plus un frame 2448 incluant les sous-canaux. ReadSector et ReadSubchannel convertissent IOException en retour 0 et effacent la destination après échec ; aucun rattrapage générique des erreurs de programmation n'est ajouté. Les destinations de taille invalide sont refusées avant la lecture.
+
+MediaEngine contient désormais OpticalSubchannelQ.ComputeChecksum et TryDecode, suivant le code fourni : extraction des 96 bits Q, CRC complémenté polynomial 0x1021, sans filtrage ADR. WritePositionSubchannel réutilise ce calcul ; sa boucle CRC dupliquée est supprimée. Le décodage Q existant de SegaEmu reste inchangé dans l'attente de son raccordement via le contrat Emulation. Aucune référence de module vers MediaEngine ajoutée.
+
+Validation ciblée : MediaEngine et Emulation.Sega compilés en Debug et Release ; 18/18 tests dans chaque configuration. Neuf tests de lecture optique existants/complétés : lecteurs et cache existants, vecteur CRC fixe CE3C pour 123456789, trois paquets Q fixes ADR 1/2/3 (CRC attendus calculés indépendamment du code testé), rejet CRC corrompu et tailles invalides, préservation des octets hors paquet, reconstruction de position confrontée à un paquet fixe. Neuf cas Saturn supplémentaires : RAW 2352/2448, longueurs invalides, succès/IOException asynchrone et destination effacée, sous-canaux 96 octets et refus des tailles incorrectes. Ces derniers utilisent le contrat SDK en mémoire, sans fichiers externes. Le lecteur de test est toujours désinitialisé dans finally. Le test de reconstruction attend la lecture avec async/await ; aucun avertissement xUnit ajouté conservé.
+
+NU1900 persiste sur les dépendances : consultation des vulnérabilités NuGet indisponible. Aucun benchmark ni gain annoncé ; aucune allocation explicite ajoutée sur les chemins normaux, sans nouvelle mesure d'allocation dans ce complément.
+
+Restent explicitement à fournir : raccordement du décodeur Q via Emulation, provenance des sous-canaux originaux/reconstruits, harmonisation de ReadSubchannel, transmission des résultats EDC/ECC sans allocation, lecture physique directe et acquisition physique P-W, correspondance matérielle des registres GACTRL/GASTAT et effets YGR confirmés. Le présent complément ne clôture pas ces fonctionnalités. Aucun comportement inconnu ajouté, aucun système de sauvegarde Saturn créé.
+
+
+## Lot 8 — Mutualisation transversale Q, intégrité et READ CD P-W
+
+Extension de IEmulationMediaProcessing et délégation à OpticalSubchannelQ via le service SDK existant. Saturn garde uniquement le filtre ADR=1 pour la position, sans son ancien calcul CRC ; les autres paquets Q sont acceptés par MediaEngine. Aucun traitement spécifique Saturn/YGR introduit dans MediaEngine, aucune modification Chips.
+
+OpticalSectorIntegrity conserve Analyze(mode, bytes) et son objet résultat. Cette méthode délègue désormais à la nouvelle surcharge out, sans modifier les règles Mode 1, XA Form 1/Form 2, EDC absent ou données non interprétables. L'appel out ne construit aucun objet résultat. Aucun transfert Saturn ou autre machine ne déclenche désormais une vérification d'intégrité systématique.
+
+### Consommateurs vérifiés
+
+Recherche de toutes les références et implémentations dans src, tests et scripts, puis contrôle des appels concernés :
+
+- IEmulationMediaProcessing : une implémentation, EmulationMediaProcessingService ; service exposé par EmulationSdk.MediaProcessing, dont les 24 modules obtiennent le contrat via leurs Common/Functions/CoreFunctions.Host.cs. Seule Saturn appelle la nouvelle méthode Q. Aucun consommateur ne reçoit une nouvelle dépendance vers MediaEngine.
+- IOpticalCdTrackReader : une implémentation, WindowsOpticalScsiTransport ; seul consommateur de production du contrat, OpticalCdTrackAcquisition (ReadBinCueAsync/ExportAsync/ReadDataMode/CopyTrackAsync). Ses lectures continuent d'appeler ReadRawCdSectors, sans demander P-W. Les lectures des autres API restent inchangées.
+- OpticalSectorIntegrity.Analyze : l'affichage App/Services/DiskImages/Visualization/Media.Visualization.Controller.Optical.cs utilise toujours l'API avec objet résultat. Les nouvelles surcharges out ne sont pas raccordées automatiquement aux machines.
+- Les appels existants aux sessions optiques, notamment Mega-CD et Dreamcast, ne sont pas remplacés ; aucune signature existante de lecture de secteur ou de sous-canaux n'est modifiée. Les chemins des modules Sony, NEC, Panasonic et les autres Common continuent à consulter le service SDK commun. Cette vérification est statique et architecturale, sans nouvelle campagne de jeux PlayStation/PC Engine/3DO/Mega-CD.
+
+Les extensions d'interfaces sont additives pour les consommateurs du dépôt. Un implémenteur externe de ces interfaces devra fournir les nouveaux membres ; aucune implémentation externe non inventoriable n'est présentée comme vérifiée.
+
+### Transport et tests physiques simulés
+
+ReadRawCdSectorsWithSubchannels utilise le transport SCSI existant, READ CD 0xBE, octet 10=1, 2448 octets par secteur ; la limite 16 Kio autorise six secteurs. Les nouvelles constantes et le diagnostic sont classés dans Hardware/Media/Constants/Windows.Optical.Scsi.Constants.cs et la taille commune MediaEngine est réutilisée.
+
+Point d'injection interne autorisé par l'utilisateur, limité à DeviceIoControl : constructeur interne et delegate nullable. L'ouverture de production laisse ce champ null et appelle directement le P/Invoke après un test null ; aucun delegate supplémentaire alloué en production, aucune interface publique ni transport supplémentaire. Cette garde n'a pas fait l'objet d'une mesure sur lecteur réel. Les tests exécutent le véritable Read et le véritable déballage de sa réponse, en remplaçant seulement l'appel noyau. Aucun lecteur physique n'est ouvert.
+
+Tests permanents : commande exacte audio/données et LBA big-endian ; six frames complets et leurs 96 octets P-W intacts ; transfert court (EndOfStreamException), longueur incohérente (IOException), statut SCSI avec Sense, échec natif (Win32Exception), refus de zéro/sept secteurs avant appel ; régression de l'ancienne lecture RAW audio/données avec octet 10=0 et 2352 octets. Les handles synthétiques et transports sont toujours libérés par using.
+
+Q/intégrité : paquets fixes valides/invalides, SDK et filtre ADR Saturn, paquet Q intégral, octets R-W/P préservés ; égalité des deux surcharges sur secteurs intacts/corrompus Mode 1, XA Form 1/Form 2, dispositions 2352/2336 et FormMix ; EDC Form 2 absent, entrées courtes, audio et formless restent indéterminés ; source jamais modifiée.
+
+Infrastructure (deux cibles), SDK, MediaEngine et SegaEmu compilés en Debug/Release. Les 28 tests Q/intégrité/SCSI ont réussi dans chaque configuration ; deux cas supplémentaires vérifient l'ancienne lecture RAW. Le test existant ModulesReachMediaOperationsOnlyThroughTheirCommonAndSdkContracts a également réussi dans les deux configurations et contrôle les 24 modules. NU1900 de consultation NuGet reste présent. Les essais ne prouvent pas la compatibilité avec tous les lecteurs physiques.
+
+### Mesures intrinsèques avant/après
+
+Référence avant lot 8 : sources fddf56c84 avec le complément lecture/Q commun déjà appliqué, mais avant la délégation Q SDK, la surcharge d'intégrité et le transport P-W. Référence après : worktree du lot 8, identifié par SHA-256 dans chaque résultat. Windows x64, .NET 10.0.16, TieredCompilation=0, banc de mesure Release et DLL des composants Debug/Release. Un processus par version, séquence A/B/B/A. Neuf échantillons par passage après chauffe, 100000 décodages Q ou 2000 analyses par échantillon ; données et delegates préparés hors mesure. Les deux moteurs lisent les mêmes secteurs générés et la même corruption d'un octet ; aucun fichier disque ni vérification par secteur imposée à une machine.
+
+Les médianes réunissent 18 échantillons par version. Temps en ns/op ; dernière colonne : allocation de l'ancienne API objet avant → surcharge out après (pour Q, même chemin avant/après). L'API objet après continue à allouer 32 octets.
+
+| Configuration | Charge | Avant objet/Q | Après objet/Q | Écart objet/Q | Après out/Q | Allocation octets |
+|---|---|---:|---:|---:|---:|---:|
+| Debug | SaturnPositionQ | 769.58 | 672.41 | -12.63 % | 672.41 | 0 → 0 |
+| Debug | Mode1IntactRecord | 19174.60 | 18849.00 | -1.70 % | 18405.55 | 32 → 0 |
+| Debug | Mode1CorruptRecord | 19067.85 | 19092.47 | +0.13 % | 18553.07 | 32 → 0 |
+| Debug | Mode2Form1IntactRecord | 18797.85 | 19120.05 | +1.71 % | 18961.53 | 32 → 0 |
+| Debug | Mode2Form1CorruptRecord | 18717.97 | 19120.28 | +2.15 % | 18789.10 | 32 → 0 |
+| Debug | Mode2Form2IntactRecord | 8737.05 | 8688.70 | -0.55 % | 8687.60 | 32 → 0 |
+| Debug | Mode2Form2CorruptRecord | 8550.83 | 8749.73 | +2.33 % | 8614.60 | 32 → 0 |
+| Release | SaturnPositionQ | 162.47 | 113.01 | -30.44 % | 113.01 | 0 → 0 |
+| Release | Mode1IntactRecord | 2672.68 | 2422.18 | -9.37 % | 2375.45 | 32 → 0 |
+| Release | Mode1CorruptRecord | 2411.85 | 2424.93 | +0.54 % | 2358.15 | 32 → 0 |
+| Release | Mode2Form1IntactRecord | 2385.57 | 2511.22 | +5.27 % | 2441.12 | 32 → 0 |
+| Release | Mode2Form1CorruptRecord | 2851.25 | 2427.50 | -14.86 % | 2518.65 | 32 → 0 |
+| Release | Mode2Form2IntactRecord | 1289.08 | 1222.15 | -5.19 % | 1119.47 | 32 → 0 |
+| Release | Mode2Form2CorruptRecord | 1118.40 | 1111.25 | -0.64 % | 1104.47 | 32 → 0 |
+
+La suppression de l'allocation est constatée pour les six charges d'intégrité ; aucune allocation Q. Le décodage position Q est plus court dans cette campagne. Les écarts de l'API objet sont mixtes, notamment +5,27 % en Release pour XA Form 1 intact : aucune accélération générale de l'analyse d'intégrité ni neutralité de performance de chaque cas n'est affirmée. Aucun algorithme supplémentaire n'est modifié pour compenser cette mesure. Les minima, moyennes, médianes, maxima, allocations et références binaires sont conservés dans Optical.Processing.Comparison.json et les JSON A/B/B/A sous artifacts/Tests_MediaEngine/Optical/Results ; banc réutilisable sous Benchmarks, snapshots sous Baseline et Current, chacun séparé en Debug/Release.
+
+La session physique directe, la provenance des sous-canaux, l'harmonisation du ReadSubchannel synchrone et la correspondance des erreurs aux registres YGR restent hors de ce lot. Aucune validation matérielle d'un lecteur CD physique ni campagne FPS.
