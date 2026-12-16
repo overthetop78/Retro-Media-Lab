@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.WD1770.Enums;
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 using RetroMediaLab.Tests.Emulation.Wd1770;
 
@@ -18,7 +18,7 @@ public sealed class Wd1770IdleRotationTests
     {
         using var first = new MemoryTrackDisk(71);
         using var second = new MemoryTrackDisk(71);
-        var model = wd1772 ? Wd1770Model.Wd1772 : Wd1770Model.Wd1770;
+        var model = wd1772 ? Wd177xModel.Wd1772 : Wd177xModel.Wd1770;
         var grouped = new Wd1770Drive(_ => first, ticksPerSecond: ownerClock, model: model);
         var unit = new Wd1770Drive(_ => second, ticksPerSecond: 16_000_000, model: model);
         var groupedEdges = new List<(ulong Clock, bool Level)>();

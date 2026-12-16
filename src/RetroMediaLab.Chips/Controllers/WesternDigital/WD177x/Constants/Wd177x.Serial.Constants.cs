@@ -1,0 +1,50 @@
+namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants;
+
+public static partial class Wd177xConstants
+{
+    public const byte DeletedMarkMask = 2;
+    public const byte DeletedDataMark = 0xf8;
+    public const byte DataAddressMark = 0xfb;
+    public const int PrecompensationHalfClocks = 2;
+    public const int PreviousDataMask = 3;
+    public const int PrecompensationShortMask = 7;
+    public const int EarlyDataPattern = 6;
+    public const int LateDataPattern = 3;
+    public const int EarlyClockPattern = 1;
+    public const int LateClockPattern = 8;
+    public const byte DataHighBit = 0x80;
+    public const int MfmPulseHalfClocks = 11;
+    public const int FmPulseHalfClocks = 22;
+    public const int RawClockBit = 2;
+    public const byte FormatA1 = 0xf5;
+    public const byte FormatC2 = 0xf6;
+    public const byte FormatCrc = 0xf7;
+    public const int CellsPerWord = 16;
+    public const int CellsPerDataBit = 2;
+    public const int BitsPerByte = 8;
+    public const int LowBit = 1;
+    public const int AlternatingDataMask = 0x5555;
+    public const int AlternatingClockMask = 0xaaaa;
+    public const int PairMergeMask = 0x3333;
+    public const int NibbleMergeMask = 0x0f0f;
+    public const int ByteMask = 0xff;
+    public const int FmAddressClockLane = 0xa02a;
+    public const int FmIndexClockLane = 0xa22a;
+    public const int FmZeroPrefixMask = 0xff;
+    public const int FmZeroPrefix = 0xaa;
+    public const int MfmSyncWords = 3;
+    public const ushort MfmA1Word = 0x4489;
+    public const ushort MfmZeroWord = 0xaaaa;
+    public const ushort MfmC2Word = 0x5224;
+    public const byte SyncA1 = 0xa1;
+    public const byte SyncC2 = 0xc2;
+    public const byte FmAddressClock = 0xc7;
+    public const byte FmIndexClock = 0xd7;
+    public const byte FmOrdinaryClock = 0xff;
+    public const byte FirstFmAddressMark = 0xf8;
+    public const byte LastFmAddressMark = 0xfe;
+    public const byte FirstDataAddressMark = 0xf8;
+    public const byte LastDataAddressMark = 0xfb;
+    public const byte IdAddressMark = 0xfe;
+    public const byte IndexAddressMark = 0xfc;
+}

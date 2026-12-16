@@ -1,0 +1,92 @@
+using C = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
+
+namespace RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
+
+internal sealed partial class Wd177xWriteChannel
+{
+    internal ushort PredictCrc()
+    {
+        var crc = _crc;
+        for (var cell = _remainingCells - 1; cell >= 0; cell--)
+            if ((cell & C.LowBit) == 0) crc = Wd177xCrc.AddBit(crc, (_word >> cell & C.LowBit) != 0);
+        return crc;
+    }
+
+    internal void PresetCrc() => _crc = C.CrcInitial;
+
+    /// <summary>Premier bit du prochain DR, disponible avant la fin du mot en cours.</summary>
+    internal void SetLookAhead(byte value) => _nextDataBit = (value & C.DataHighBit) != 0;
+
+    /// <summary>Octet DATA ordinaire : F5/F6/F7 ne sont pas des commandes de formatage ici.</summary>
+    internal bool TryLoadData(byte value)
+    {
+        if (!_gate || !CanLoad) return false;
+        LoadWord(Encode(value, C.FmOrdinaryClock), C.CellsPerWord);
+        return true;
+    }
+
+    /// <summary>Octet fourni à Write Track ; F7 occupe deux octets de piste et un seul octet CPU.</summary>
+    internal bool TryLoadFormat(byte value)
+    {
+        if (!_gate || !CanLoad) return false;
+        if (value == C.FormatCrc)
+        {
+            var high = (byte)(_crc >> C.BitsPerByte);
+            var low = (byte)_crc;
+            var first = Encode(high, C.FmOrdinaryClock);
+            var second = Encode(low, C.FmOrdinaryClock);
+            LoadWord((uint)first << C.CellsPerWord | second, C.CellsPerWord * C.CrcBytes);
+            return true;
+        }
+
+        ushort word;
+        if (DoubleDensity && value == C.FormatA1)
+        {
+            // Deux A1 dans la graine, puis le troisième réellement décalé : CDB4 en fin de mot.
+            _crc = C.MfmCrcBeforeSync;
+            _previousData = true;
+            word = C.MfmA1Word;
+        }
+        else if (DoubleDensity && value == C.FormatC2)
+        {
+            _previousData = false;
+            word = C.MfmC2Word;
+        }
+        else
+        {
+            var clocks = C.FmOrdinaryClock;
+            if (!DoubleDensity)
+            {
+                if (value == C.IdAddressMark || value is >= C.FirstDataAddressMark and <= C.LastDataAddressMark)
+                {
+                    clocks = C.FmAddressClock;
+                    _crc = C.CrcInitial;
+                }
+                else if (value == C.IndexAddressMark) clocks = C.FmIndexClock;
+                // F5/F6 sont interdits dans la fiche en FM : aucun effet spécial n'est inventé.
+            }
+            word = Encode(value, clocks);
+        }
+        LoadWord(word, C.CellsPerWord);
+        return true;
+    }
+    private void LoadWord(uint word, int cells)
+    {
+        _word = word;
+        _remainingCells = cells;
+        _nextDataBit = false;
+        _nextCell = _halfClocks + (ulong)CellHalfClocks;
+    }
+    private ushort Encode(byte value, byte clocks)
+    {
+        var word = 0;
+        for (var bit = C.BitsPerByte - 1; bit >= 0; bit--)
+        {
+            var data = (value >> bit & C.LowBit) != 0;
+            var clock = DoubleDensity ? !_previousData && !data : (clocks >> bit & C.LowBit) != 0;
+            word = word << C.CellsPerDataBit | (clock ? C.RawClockBit : 0) | (data ? C.LowBit : 0);
+            _previousData = data;
+        }
+        return (ushort)word;
+    }
+}

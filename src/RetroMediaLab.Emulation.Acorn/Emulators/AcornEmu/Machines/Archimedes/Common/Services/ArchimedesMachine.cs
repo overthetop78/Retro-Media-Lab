@@ -12,7 +12,7 @@ using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Services;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6551.Enums;
 using RetroMediaLab.Chips.Timers.Philips.PCF85xx.PCF8583.Services;
 using RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services;
-using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.WD1770.Enums;
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
@@ -80,7 +80,7 @@ internal partial class ArchimedesMachine : IArmBus, IAcornMachine
             _memc = new ArchimedesMemc(ramBytes, rom);_ioc=new();_vidc=new();
         }
         _cmos = new Pcf8583(C.IocClockHz, initialTime, initialRam: initialCmosRam);
-        if(integratedBoard is null) _floppy = new Wd1770Drive(index => _disks[index], C.ReferenceClockHz, Wd1770Model.Wd1772, C.FloppyDrives);
+        if(integratedBoard is null) _floppy = new Wd1770Drive(index => _disks[index], C.ReferenceClockHz, Wd177xModel.Wd1772, C.FloppyDrives);
         _memc.SoundInterruptChanged = active => _ioc.SetIrqB(Ioc.SoundInterrupt, active);
         _vidc.FlybackChanged = _ioc.SetFlyback;
         _vidc.VideoFrameStarted = _memc.BeginVideoFrame;

@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.WD1770.Contracts;
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Contracts;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
 
@@ -6,7 +6,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
 internal sealed record Wd1770DriveState
 {
     public required int OwnerClock { get; init; }
-    public required Wd1770State Chip { get; init; }
+    public required Wd177xState Chip { get; init; }
     public required int? CachedImageDrive { get; init; }
     public required int? WritingImageDrive { get; init; }
     public required uint[] Pulses { get; init; }

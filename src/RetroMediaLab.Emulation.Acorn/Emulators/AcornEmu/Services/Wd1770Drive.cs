@@ -1,7 +1,7 @@
 using System.IO;
-using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.WD1770.Enums;
-using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.WD1770.Services;
-using ChipConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.WD1770.Constants.Wd1770Constants;
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Enums;
+using RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Services;
+using ChipConstants = RetroMediaLab.Chips.Controllers.WesternDigital.WD177x.Constants.Wd177xConstants;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Wd1770DriveConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
@@ -63,7 +63,7 @@ internal sealed partial class Wd1770Drive
     private uint _writePhase;
     private readonly List<uint> _writtenPulses = [];
 
-    internal Wd1770 Chip { get; }
+    internal Wd177x Chip { get; }
     internal int Drive
     {
         get => _drive;
@@ -102,7 +102,7 @@ internal sealed partial class Wd1770Drive
     private IReadOnlyDictionary<string, int> Attributes => DoubleDensity ? MfmAttributes : FmAttributes;
 
     internal Wd1770Drive(Func<int, IEmulationDiskImage?> images, int ticksPerSecond = C.OwnerClock,
-        Wd1770Model model = Wd1770Model.Wd1770, int driveCount = C.DefaultDriveCount)
+        Wd177xModel model = Wd177xModel.Wd1770, int driveCount = C.DefaultDriveCount)
     {
         ArgumentNullException.ThrowIfNull(images);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
