@@ -21,6 +21,18 @@ public sealed partial class OpticalDiscSession
         return -1;
     }
 
+    public int FindStoredTrack(long lba)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        for (int i = _tracks.Length - 1; i >= 0; i--)
+        {
+            long relative = lba - _tracks[i].FirstSector;
+            if (relative >= -_tracks[i].StoredPregapSectors && relative < _tracks[i].SectorCount)
+                return i;
+        }
+        return -1;
+    }
+
     /// <summary>
     /// Synchronous playback access for serial emulation consumers. With an XA subheader request,
     /// the destination receives bytes following that subheader, including recorded EDC/ECC when requested.
@@ -81,12 +93,17 @@ public sealed partial class OpticalDiscSession
         CheckPlayback(cancellationToken);
         if ((destination.Length & 1) != 0)
             throw new ArgumentException(OpticalSectorConstants.StereoSamplesRequired, nameof(destination));
-        if ((uint)trackIndex >= _tracks.Length || !_tracks[trackIndex].IsAudio)
+        if ((uint)trackIndex >= _tracks.Length)
         {
             destination.Clear();
             return 0;
         }
         var track = _tracks[trackIndex];
+        if (!track.IsAudio && (sampleFrame >= 0 || track.StoredPregapSectors == 0 || track.StoredPregapMode != OpticalTrackMode.Audio))
+        {
+            destination.Clear();
+            return 0;
+        }
         bool bigEndian = AudioBigEndian;
         int completed = 0, requested = destination.Length / OpticalSectorConstants.AudioChannels;
         while (completed < requested)
@@ -97,12 +114,12 @@ public sealed partial class OpticalDiscSession
             if (inSector < 0) { sector--; inSector += OpticalSectorConstants.AudioFramesPerSector; }
             int count = Math.Min(requested - completed, OpticalSectorConstants.AudioFramesPerSector - (int)inSector);
             Span<short> samples = destination.Slice(completed * OpticalSectorConstants.AudioChannels, count * OpticalSectorConstants.AudioChannels);
-            if (sector < -track.StoredPregapSectors || sector >= track.SectorCount)
+            if (sector < -track.StoredPregapSectors || sector >= track.SectorCount || track.GetStoredMode(sector) != OpticalTrackMode.Audio)
                 samples.Clear();
             else
             {
                 byte[] source = ReadPlaybackSector(trackIndex, sector, ref _playbackAudio, ref _playbackAudioTrack, ref _playbackAudioIndex, cancellationToken);
-                int offset = checked(track.UserDataOffset + (int)inSector * OpticalSectorConstants.AudioBytesPerFrame);
+                int offset = checked(track.GetStoredUserDataOffset(sector) + (int)inSector * OpticalSectorConstants.AudioBytesPerFrame);
                 for (int i = 0; i < samples.Length; i++)
                 {
                     ReadOnlySpan<byte> value = source.AsSpan(offset + i * OpticalSectorConstants.AudioBytesPerSample, OpticalSectorConstants.AudioBytesPerSample);
@@ -123,26 +140,27 @@ public sealed partial class OpticalDiscSession
 
         destination.Clear();
 
-        int index = FindTrack(lba);
+        int index = FindStoredTrack(lba);
 
-        if (index < 0 ||
-            !_tracks[index].HasSubchannels ||
-            destination.IsEmpty)
+        if (index < 0 || destination.IsEmpty)
         {
             return;
         }
 
         long relative = lba - _tracks[index].FirstSector;
+        if (!_tracks[index].HasSubchannels &&
+            !(relative < 0 && _tracks[index].HasStoredSubchannel(relative)))
+            return;
         int count = Math.Min(destination.Length, OpticalSectorConstants.SubchannelSize);
 
-        if (_cachedSubchannels is { } cached && cached[index] is { } data)
+        if (relative >= 0 && _cachedSubchannels is { } cached && cached[index] is { } data)
         {
             int width = _tracks[index].SubchannelBytesPerSector;
             ReadOnlySpan<byte> stored = data.AsSpan(checked((int)(relative * width)), width);
 
             if (width == OpticalSectorConstants.SubchannelSize)
                 stored[..count].CopyTo(destination);
-            else if (width == 16)
+            else if (width == OpticalSectorConstants.Q16SubchannelSize)
                 InterleaveQ(stored, destination[..count]);
             else
                 throw new NotSupportedException();

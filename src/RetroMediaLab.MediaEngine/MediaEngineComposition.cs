@@ -8,6 +8,7 @@ using RetroMediaLab.MediaEngine.Images.Conversion.Optical;
 using RetroMediaLab.MediaEngine.Images.Conversion.Sequential;
 using RetroMediaLab.MediaEngine.PhysicalMedia.Writing;
 using RetroMediaLab.MediaEngine.PhysicalMedia.Reading;
+using RetroMediaLab.MediaEngine.PhysicalMedia.Reading.Optical;
 using RetroMediaLab.MediaEngine.Images.Reading;
 using MediaExplorer = RetroMediaLab.MediaEngine.Images.Reading.MediaExplorer;
 using FileSystemsMediaExplorer = RetroMediaLab.MediaFileSystems.Exploration.MediaExplorer;

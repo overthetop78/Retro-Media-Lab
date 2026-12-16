@@ -11,32 +11,29 @@ public sealed partial class OpticalDiscSession
             int trackIndex,
             long relativeSector)
     {
-        ObjectDisposedException.ThrowIf(
-            _disposed, this);
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         OpticalTrackDescriptor track =
             _tracks[trackIndex];
 
-        if (relativeSector < -track.StoredPregapSectors ||
-            relativeSector >= track.SectorCount ||
-            !track.HasSubchannels)
+        if (!track.HasStoredSubchannel(relativeSector))
         {
             return new(
                 OpticalSubchannelChannels.None,
                 OpticalSubchannelChannels.Pq);
         }
 
-        return track.SubchannelBytesPerSector switch
+        return track.GetStoredSubchannelWidth(
+            relativeSector) switch
         {
             OpticalSectorConstants.SubchannelSize =>
                 new(
                     OpticalSubchannelChannels.All,
                     OpticalSubchannelChannels.None),
 
-            16 =>
-                new(
-                    OpticalSubchannelChannels.Q,
-                    OpticalSubchannelChannels.None),
+            OpticalSectorConstants.Q16SubchannelSize => new(
+                OpticalSubchannelChannels.Q,
+                OpticalSubchannelChannels.None),
 
             _ => throw new NotSupportedException()
         };

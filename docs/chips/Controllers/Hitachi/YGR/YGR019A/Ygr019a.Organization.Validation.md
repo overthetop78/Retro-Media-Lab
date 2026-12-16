@@ -681,3 +681,247 @@ Identités SHA-256 des DLL MediaEngine mesurées :
 - Release avant : `09E7F370EEAC80AA58701E89F096FEA2E289E1880B9539DD6C3E8435A039E001` ; après : `0C8B507D5542AD5CA5893CBE1B51EF6175DCDF15B60E28CF36FF4F6E10B7585D`.
 
 Références réutilisables dans artifacts/Tests_MediaEngine/Optical : Baseline et Current, chacun Debug/Release, fichier Optical.Subchannel.MediaEngine.dll ; variante initiale conservée sous Current/*/Optical.Subchannel.Buffered.MediaEngine.dll pour identifier le diagnostic. Benchmarks contient le mode de lecture ; Results contient Optical.Subchannel.Direct.* et sa synthèse Comparison.json, ainsi que la mesure initiale et sa contre-mesure. Profiling/JIT contient les deux relevés du diagnostic. Les écarts, protocole et résultats définitifs figurent ci-dessus pour rester exploitables sans ces fichiers de travail.
+
+
+## Lot 10 — Pregaps : intégration en cours, non clôturée
+
+Base : 4ff1094ccf952c81f4197d775d731d9d07445215. Les cinq blocs successifs fournis ont été consolidés : la proposition initiale à deux propriétés est remplacée par OpticalSubchannelStorage, un stockage indépendant P-W/Q16 du pregap, un mode principal indépendant et deux caches distincts. Aucune modification Chips, Emulation ou SegaEmu.
+
+Fichiers renommés selon la convention à points : Chd.Optical.Reader.cs, Chd.Optical.Track.Metadata.cs, Alcohol.Mds.Track.Block.cs, Optical.Cd.Track.Acquisition.cs et Optical.Metadata.Tests.cs. Types existants conservés, chemins de compilation globaux inchangés. Les nouveaux diagnostics communs et constantes CHD de pregap sont classés dans Constants.
+
+### Code intégré
+
+- Descripteur : validation des plages indépendantes de sous-canaux, largeur Q16/P-W, calcul des offsets négatifs depuis PregapSubchannels et mode/user-data offset propres aux données principales du pregap.
+- Session : précache distinct pregap/programme ; publication seulement après lecture complète ; lecture de trame et provenance selon le stockage effectif ; indexation des secteurs ordinaires conservée ; sources du pregap prises en compte dans les leases et dans la libération dédupliquée, avec poursuite des libérations après exception d'une source.
+- CCD et CDI : offsets explicites fournis pour SUB séparé et Q16/P-W entrelacé. CHD : PGTYPE/PGSUB, RW/RW_RAW, compteurs disque/fichier indépendants et maintien du padding GD-ROM. MDS : lecture des deux champs supplémentaires, longueurs déclarées et règle de continuité MDF fournie ; cette dernière reste une hypothèse non validée sur un MDS réel.
+- Conversion : Interleave commun à OpticalSubchannelData et ChdSubchannelData, Deinterleave inverse ajouté. Acquisition : noyau fourni séparant les frames 2448 en flux principal et P-W, testé directement, sans raccordement à un export complet ni changement BIN/CUE.
+- PCM : sur accord explicite de l'utilisateur, la garde autorise un pregap audio enregistré avant une piste de données. Le mode effectif décide du PCM/silence par secteur ; les pregaps synthétiques restent silencieux. Ordre des octets et frontière INDEX 00 → INDEX 01 vérifiés en streaming et précache.
+
+### Vérifications effectuées à ce stade
+
+MediaEngine compile en Debug et Release avec le seul NU1900 préexistant. Tests optiques permanents : 49 cas fonctionnels en Debug (47 de lecture/cache/ressources/CHD/PCM/conversion, puis deux du noyau d'acquisition). La compilation Release et l'exécution correspondante sont suivies séparément. Le test de contrat imposant le constructeur public 22 paramètres reste à traiter suivant la décision utilisateur ; les résultats fonctionnels ne valent pas validation de ce contrat.
+
+Les nouveaux tests mémoire couvrent : combinaisons indépendantes programme/pregap None/Q16/P-W ; offset non contigu avec préfixe sentinelle ; lecture avant/après précache sans nouvel accès à la source ; RAW et provenance ; CHD PGSUB indépendant de SUBTYPE, RW/RW_RAW, pregap synthétique et mode audio différent, positions/padding GD-ROM ; silence/PCM aux frontières et deux ordres d'octets ; libération une seule fois de sources partagées et libération du pregap même si la source principale échoue ; conversion P-W aller-retour ; séparation d'acquisition sur deux transferts de six puis un secteur et rejet d'un transfert court. Deux nouveaux oracles PCM ont été corrigés pour ne pas attendre du silence dans les échantillons de la piste audio après INDEX 01 ; aucune attente historique n'a été modifiée.
+
+### Images présentes
+
+- SS - Boot Disc.ccd : 10 pistes, 28 secteurs échantillonnés (pregap/INDEX 01/fin selon disponibilité), mêmes empreintes RAW en streaming et précache intégral. Le fichier ne fournit pas de sous-canaux enregistrés ; il ne valide donc pas un pregap SUB réel.
+- dcload-ip-2.0.1.cdi : trois pistes, huit secteurs échantillonnés, lecture streaming réussie. Pas de sous-canaux enregistrés dans cette image ; pas de précache intégral (taille logique dépassant le seuil de 64 Mio du probe).
+- Darius Gaiden PlayStation CHD : 16 pistes, 47 secteurs échantillonnés, lecture streaming réussie, pregaps principaux enregistrés. Sous-canaux de pregap absents selon les métadonnées ; pas de précache intégral, même limite.
+- Sonic CD CCD : refus avant toute lecture de secteurs, car ce descripteur ne contient pas les sections TRACK requises par le parseur existant. Le même refus est reproduit avec le binaire 4ff1094 ; aucune correction non demandée de ce parseur n'est introduite.
+- Aucun MDS trouvé dans G:/Retro/Consoles pendant cet inventaire ciblé. Pas de validation réelle des hypothèses MDF ni des frontières de désentrelacement MDS annoncée.
+
+Les références consultées pour contrôler les règles de métadonnées sont le code primaire MAME (https://github.com/mamedev/mame/blob/master/src/lib/util/cdrom.cpp : parse_metadata, compteurs logiques/CHD, read_partial_sector) et Aaru (https://github.com/aaru-dps/Aaru/blob/master/Aaru.Images/Alcohol120/Read.cs : extra.pregap/extra.sectors et lecture MDF). Elles ne prouvent pas la règle de continuité MDF proposée pour tous les fichiers.
+
+### Mesures provisoires avant derniers raccordements
+
+Banc optique existant complété, même exécutable Release et DLL MediaEngine Debug/Release, .NET 10.0.16 Windows x64, TieredCompilation=0. Sessions mémoire précachées, Q16 et P-W ; 100000 lectures par échantillon, chauffe puis neuf échantillons par passage, A/B/B/A. Médianes réunissant 18 échantillons par version. Subchannel mesure les lectures ordinaires du chemin rapide ; Pregap mesure ReadFrameSubchannelAsync à -1. La référence 4ff1094 ne précache pas ce pregap et consulte une source mémoire synchrone, alors que le nouveau chemin n'accède plus à sa source après précache. Cette référence sans coût disque ne représente pas un lecteur réel.
+
+| Configuration | Charge | Avant ns | Après ns | Écart | Allocation octets |
+|---|---|---:|---:|---:|---:|
+| Debug | Subchannel / RecordedPw | 67.21 | 65.18 | -3.01 % | 0 → 0 |
+| Debug | Subchannel / RecordedQ16 | 432.41 | 434.23 | +0.42 % | 0 → 0 |
+| Debug | Pregap / RecordedPw | 42.68 | 84.35 | +97.66 % | 0 → 0 |
+| Debug | Pregap / RecordedQ16 | 349.33 | 434.06 | +24.25 % | 0 → 0 |
+| Release | Subchannel / RecordedPw | 10.79 | 10.60 | -1.78 % | 0 → 0 |
+| Release | Subchannel / RecordedQ16 | 78.83 | 77.42 | -1.79 % | 0 → 0 |
+| Release | Pregap / RecordedPw | 11.46 | 8.89 | -22.48 % | 0 → 0 |
+| Release | Pregap / RecordedQ16 | 78.07 | 75.94 | -2.72 % | 0 → 0 |
+
+Les gains ordinaires du lot 9 sont préservés dans cette campagne, avec zéro allocation. Les nouveaux contrôles coûtent davantage en Debug pour les pregaps (P-W +97,66 %, Q16 +24,25 % sur source mémoire), tandis que Release est plus rapide. Ce surcoût Debug est signalé, sans prétendre à un gain universel ni extrapoler à des FPS. Min/moyenne/médiane/max et SHA-256 sont conservés dans Optical.Pregap.Comparison.json et les JSON A/B/B/A sous artifacts/Tests_MediaEngine/Optical/Results ; snapshots Optical.Pregap.MediaEngine.dll sous Baseline et Current, Debug/Release. Les dernières corrections de raccordement pourront nécessiter la mise à jour des références finales.
+
+### Points restant à décider et valider
+
+- Constructeur public : ajout de trois paramètres versus maintien par délégation du constructeur 22 paramètres déjà vérifié par un test permanent ; aucune suppression silencieuse de ce test.
+- CDI Q16 : CanReadAsync normalise actuellement 2448 mais pas 2368 octets avant ResolveMode ; correction de cette reconnaissance en attente de l'autorisation demandée.
+- MediaDriveBindingFunctions.BindOptical : recrée les descripteurs sans les trois nouveaux champs ; propagation nécessaire, autorisation demandée avant modification de ce consommateur absent des blocs fournis.
+- Validation MDS réelle et variants CDI Q16/P-W/CHD sous-canaux de pregap sur images indépendantes, export physique compatible et validation exhaustive du lot non acquis.
+
+Ce chantier reste ouvert ; aucun commit n'est annoncé comme lot 10 terminé.
+
+
+### Compléments 22–35 — Writer CCD, TOC complète et index Q
+
+Code intégré dans le même worktree du lot 10, sans clôturer les décisions en attente ci-dessus.
+
+- RAW : continuation asynchrone explicite du mode de pregap et constantes communes pour terminer le frame 2448 ; conversions P-W regroupées dans OpticalSubchannelData, sans conversion locale CHD concurrente.
+- CloneCdDescriptorWriter écrit les contrats existants en UTF-8 sans BOM, laisse le flux de l'appelant ouvert, conserve TOC, catalogue, sessions, modes, ISRC, FLAGS et INDEX. Il ne constitue pas un writer général de toutes les métadonnées CD.
+- IOpticalCdTrackReader possède une méthode par défaut ReadFullTableOfContents ; Windows réutilise le même Read/DeviceIoControl avec READ TOC format 2, allocation 4096 et session initiale 1. La TOC formatée reste inchangée.
+- ReadCloneCdAsync acquiert IMG et P-W depuis les mêmes transferts READ CD. Les lectures initiales de sondage du mode sont distinctes ; aucune seconde acquisition complète du disque n'est faite pour produire SUB. Un spool temporaire DeleteOnClose conserve le SUB séparé, puis AtomicMediaFileSetWriter prépare IMG, SUB et CCD successivement avant publication ; une erreur ou une annulation laisse l'ensemble non publié. TOC formatée et complète sont relues avant d'écrire le CCD pour détecter un changement.
+- Les index additionnels sont collectés pendant l'acquisition depuis les paquets Q au CRC valide et ADR=1 ; INDEX 01 reste celui de la TOC. Les déclarations sont construites après la collecte, avant le CCD. Les huit canaux du fichier SUB sont conservés sans filtrage des paquets non position.
+
+Classe d'acquisition divisée en cinq partials sous PhysicalMedia/Reading/Optical : base, BinCue, CloneCd, Toc et Indexes. ExportAsync devient ExportBinCueAsync. L'ancien noyau provisoire CopyTrackWithSubchannelsAsync est remplacé par le véritable CopyCloneCdTrackAsync ; son test mémoire est adapté à la représentation SUB séparée. GdRomAcquisitionService et WindowsOpticalDiscReader sont déplacés dans le même dossier/namespace Optical ; imports de MediaEngineComposition et tests actualisés. TapeMediaAcquisitionService reste dans son dossier et namespace antérieurs.
+
+Tous les renommages des constantes, contrats et lecteurs demandés au point 31 sont appliqués, dont Windows.Optical.Scsi.Transport.cs dans Infrastructure. Aucun type de disquette, bande ou cartouche renommé. Aucun alias de compatibilité de namespace introduit. Aucune référence explicite aux anciens chemins trouvée dans les fichiers de projet/propriétés/targets inspectés.
+
+#### Validation ajoutée
+
+MediaEngine, SDK et Infrastructure compilent en Debug/Release, Infrastructure sur ses deux cibles. 64 tests permanents ciblés réussis dans chaque configuration (53 optiques, 11 SCSI). Cela inclut les contrôles antérieurs du lot 10, les deux continuations RAW différées (succès/IOException), le writer CCD relu par le lecteur existant, les index 00/02/99 et la priorité TOC de 01, CRC et ADR rejetés sans modifier P-W, commande READ TOC exacte et longueur réelle retournée. Le test du constructeur 22 paramètres reste explicitement hors de cette sélection, dans l'attente de l'arbitrage déjà demandé.
+
+Neuf tests d'intégration temporaires supplémentaires ont réussi dans chaque configuration : huit pour CCD et mesures, un pour BIN/CUE. Ils vérifient Mode 1, Mode 2 et audio avec relecture des IMG et P-W, un seul passage d'acquisition complète, rejet du transfert court, changement de disque, annulation et refus d'écraser une destination existante ; aucun ensemble partiel restant. BIN/CUE utilise uniquement sa TOC formatée et les lectures principales, crée deux fichiers relisibles et ne demande jamais P-W ou la TOC complète.
+
+Ces tests utilisent un lecteur scripté et des fichiers de travail, jamais un lecteur physique. Après exécution Debug/Release, les fichiers de tests temporaires et leurs images sont supprimés ; les assemblies de tests sont reconstruites sans ces scénarios. Les tests mémoire et la vérification SCSI restent permanents. Les flux/sessions sont fermés par using/await using et les dossiers propres aux essais par finally ; aucun dossier de travail Acquisition.* ou BinCue.* n'est laissé. NU1900 reste le seul type d'avertissement signalé lors des compilations ciblées.
+
+#### Mesures du nouveau chemin d'acquisition
+
+Mesures finales séparées avec DOTNET_TieredCompilation=0, .NET 10.0.16 Windows x64, tests et MediaEngine dans leur configuration Debug ou Release. Source scriptée produisant 8192 frames de 2448 octets (19,125 Mio), écritures réelles IMG/SUB/CCD et spool sur le système de fichiers de travail. Un export de chauffe puis trois échantillons, préparation du lecteur et du dossier hors chronométrage. Le débit inclut lecture scriptée, conversion, fichiers temporaires, publication et écriture CCD ; il ne représente PAS un lecteur optique ni un débit matériel SCSI.
+
+Conversion Deinterleave mesurée séparément sur 96 octets fixes, données/destination/delegate créés hors mesure ; chauffe puis neuf échantillons de 100000 conversions. Zéro octet alloué par conversion, en Debug et Release. Les interfaces/exports sont nouveaux : aucune ancienne implémentation équivalente n'est utilisée pour annoncer un gain avant/après.
+
+| Configuration | Opération | Min | Moyenne | Médiane | Max | Unité |
+|---|---|---:|---:|---:|---:|---|
+| Debug | Acquisition simulée | 166.37 | 173.21 | 170.18 | 183.09 | Mio/s |
+| Debug | P-W → séparé | 2153.52 | 2311.27 | 2279.88 | 2545.07 | ns/secteur |
+| Release | Acquisition simulée | 471.43 | 543.63 | 542.01 | 617.44 | Mio/s |
+| Release | P-W → séparé | 529.39 | 535.73 | 534.84 | 545.82 | ns/secteur |
+
+Les résultats bruts utiles restent Optical.Acquisition.{Debug,Release}.json dans Results jusqu'à la clôture du chantier ; le présent tableau conserve les valeurs et le protocole indépendamment des fichiers temporaires supprimés.
+
+#### Limites maintenues
+
+Acquisition monossession depuis LBA 0 ; pas de LBA négatif, CD-TEXT ou multisession. La collecte Q ne résout pas les changements audio/données à l'intérieur des plages acquises : cette limite n'est pas masquée. Aucun essai de lecteur optique physique effectué. Les trois décisions précédentes (constructeur 22 paramètres, reconnaissance CDI Q16, propagation des nouveaux champs par BindOptical) restent ouvertes, de même que les validations MDS réelles. Ces compléments ne suffisent donc pas à déclarer le lot 10 terminé.
+
+
+### Compléments 36–44 — Limites CloneCD, conversion P-W et writer validé
+
+Les chemins conservent le nommage à points déjà appliqué. Le lecteur CloneCD arrête désormais la zone programme à l'INDEX 00 enregistré de la piste suivante, et non à son INDEX 01. Le scénario fourni (INDEX 00 à 850, INDEX 01 à 1000) donne 850 secteurs programme pour la première piste et 150 secteurs de pregap pour la seconde, sans attribution double ; sans INDEX 00, la limite de 1000 est préservée. `FindTrack` reste limité au programme ; `FindStoredTrack` inclut les pregaps enregistrés et sert à `ReadSubchannel`. Ce dernier respecte le stockage indépendant des sous-canaux du pregap, même sans sous-canaux du programme.
+
+La conversion est regroupée dans `Optical.Subchannel.Pw.cs`. Entrelacement et désentrelacement conservent les bits P-W sans contrôle ni réparation du CRC Q. Le tampon de pile fourni au point 38 protège aussi le désentrelacement avec source/destination superposées. Les consommateurs CHD et acquisition utilisent ce même service.
+
+`CloneCdDescriptor` et son lecteur conservent DataTracksScrambled et CDTextLength. Le writer du point 42 refuse explicitement leur export non pris en charge, les versions hors profil, les modes et métadonnées non exportables ; il conserve les champs TOC, sessions, index, flags, ISRC et catalogue pris en charge, respecte l'annulation et laisse ouvert le flux emprunté. `CloneCdFormat.CanWrite` reste faux. Les interfaces de lecture complète et l'acquisition atomique déjà intégrées sont conservées.
+
+La lecture SCSI Full TOC utilise le format 2/MSF demandé : première requête de quatre octets, puis requête de longueur exacte, avec refus des en-têtes incomplets, longueurs invalides, transferts incomplets et changements de l'en-tête. La méthode SCSI `Read` commune n'est pas modifiée.
+
+#### Validation ciblée
+
+Compilation MediaEngine et Infrastructure Debug/Release réussie, NU1900 préexistant uniquement. Les 75 cas permanents concernés ont réussi par validation ciblée, avec reprise des seuls cas modifiés après le premier passage de 73 cas. Ils couvrent notamment A0/A1/A2, les index 00 à 99, refus CD-TEXT/brouillage, annulation avant écriture, flux laissé ouvert, longueur réelle TOC et erreurs, distinction programme/pregap avec ou sans sous-canaux programme, streaming/précache et conversion P-W bit par bit et en place.
+
+Deux scénarios supplémentaires utilisant de vrais fichiers CCD/IMG/SUB synthétiques ont réussi dans chaque configuration : sans INDEX 00 et avec pregap enregistré 850–999. Ils contrôlent les longueurs du lecteur effectif, l'absence de doublon, les données brutes et les sous-canaux avant/après précache. Leur fichier `Optical.CloneCd.Local.Tests.cs` et leurs fichiers temporaires ont été supprimés ; les assemblies de tests sont reconstruites sans ces scénarios. Aucun lecteur optique physique ni campagne de jeux utilisé.
+
+#### Mesures locales
+
+Banc existant, mode PwTrack ; .NET Windows x64, DOTNET_TieredCompilation=0, banc Release chargeant successivement les DLL MediaEngine Debug ou Release. Comparaison A/B/B/A avec les instantanés Current/Optical.Pregap.MediaEngine.dll antérieurs à ces compléments, sans reconstruction d'une référence. Neuf échantillons de 100000 opérations après chauffe par passage ; colonnes avant/après = moyenne des deux médianes de chaque version. Données, tableaux, délégués et session préparés hors mesure. Les recherches portent sur une piste, au premier secteur programme ou au dernier secteur du pregap ; ce micro-scénario ne représente pas un disque multi-pistes entier.
+
+| Configuration | Opération | Avant ns | Après ns | Écart | Allocation octets/appel |
+|---|---|---:|---:|---:|---:|
+| Debug | Interleave | 2459.68 | 2398.93 | -2.47 % | 0 |
+| Debug | Deinterleave | 2241.13 | 2350.85 | +4.90 % | 0 |
+| Debug | FindTrack | 15.53 | 13.64 | -12.13 % | 0 |
+| Debug | FindStoredTrack | — | 14.10 | — | 0 |
+| Release | Interleave | 646.61 | 643.33 | -0.51 % | 0 |
+| Release | Deinterleave | 700.19 | 607.04 | -13.30 % | 0 |
+| Release | FindTrack | 3.16 | 3.62 | +14.49 % | 0 |
+| Release | FindStoredTrack | — | 3.37 | — | 0 |
+
+Le désentrelacement Debug augmente de 4,90 % avec le tampon de pile du code fourni ; Release diminue de 13,30 %. La recherche programme présente une variation Release de +14,49 % (environ 0,46 ns), alors que son corps est inchangé : aucune optimisation ni cause fonctionnelle n'est revendiquée pour cette différence. Les résultats incluent les effets possibles du JIT et de la disposition du code. Les conversions restent à zéro allocation ; ces mesures ne prouvent aucun gain machine.
+
+Les statistiques min/moyenne/médiane/max, allocations et empreintes des DLL sont regroupées dans `Optical.Pw.Track.Comparison.json` sous Results pour le chantier en cours. Les tableaux ci-dessus restent autonomes après nettoyage.
+
+Les trois décisions déjà signalées (constructeur OpticalTrackDescriptor à 22 paramètres, reconnaissance CDI Q16, propagation des nouveaux champs par BindOptical) ne sont pas tranchées par ces documents ; les validations MDS réelles, multisession et LBA négatifs restent hors de ces compléments. Aucune clôture générale du lot 10 ni commit effectué.
+
+
+### Compléments 45–50 — Acquisition CloneCD simultanée
+
+Les fichiers d'acquisition conservent leur nommage à points. `IOpticalCdTrackReader.ReadRawCdFrames` ajoute une capacité facultative, avec refus par défaut ; Windows réutilise la commande READ CD existante en type attendu 0, composants F8 et P-W, sans dupliquer le transport. Le parseur Full TOC exige la longueur exacte, au moins une entrée, les sessions prises en charge pour chaque entrée et l'accord A0/A1/A2, positions et types de pistes avec la TOC formatée. Les champs binaires de la Full TOC ne sont pas convertis en BCD.
+
+`Atomic.Media.File.Set.Writer.cs` remplace le nom sans points. `WriteAsync` garde sa signature pour les consommateurs existants ; `WriteTogetherAsync` ouvre les sorties simultanément. Les deux utilisent la même publication/restauration, ferment leurs flux par await using et nettoient les fichiers temporaires dans finally. Le tampon et les diagnostics sont classés dans `Constants/Atomic.Media.File.Set.Constants.cs`. Les consommateurs BIN/CUE, GDI, GD-ROM, VMDK, MFM et Acorn ont été inventoriés : aucun changement de leur API d'appel.
+
+Le flux CloneCD lit séquentiellement LBA 0 jusqu'au lead-out par groupes de six frames maximum, sans sondes de mode séparées. Il alimente IMG et SUB depuis les mêmes lectures, sans spool ni deuxième passage des sous-canaux. Les deux tampons d'écriture représentent 14688 octets hors transport et objets de gestion. Le mode de la piste est déterminé sur son INDEX 01. Les index Q ne sont collectés que si CRC, ADR, BCD et adresse absolue correspondent au secteur lu ; les P-W originaux, même à CRC invalide ou décalés, restent exportés sans correction. Les TOC sont relues avant l'écriture du CCD et sa publication en dernier. Aucun raccordement App ni activation de CanWrite n'a été ajouté.
+
+#### Vérifications logicielles
+
+Compilations ciblées MediaEngine et Infrastructure réussies en Debug et Release ; NU1900 préexistant. Onze cas permanents concernés passent dans chaque configuration : séparation IMG/SUB complète/tronquée, collecte Q avec rejet de position décalée, sept variantes de décodage/validation croisée Full TOC et commande MMC générique.
+
+Dix-huit scénarios temporaires passent dans chaque configuration : audio/Mode1/Mode2/mixed-mode, réouverture du triplet, sous-canaux et CRC invalides conservés, INDEX 00 observé, transferts incomplets, TOC modifiée/incohérente, fichier existant et annulation ; ancienne API BIN/CUE ; ancienne/nouvelle API du writer groupé avec succès, erreur de callback, annulation et erreur de publication au deuxième fichier. Les vérifications incluent la fermeture des flux et la restauration du premier fichier déjà publié. Le test scripté initial de TOC incohérente attendait à tort IOException : son oracle a été corrigé pour l'InvalidDataException explicitement fournie, sans modifier la production.
+
+#### Comparaison de l'acquisition scriptée
+
+Références : DLL du worktree avant ces compléments, conservées sous Baseline/{Debug,Release}/Optical.Acquisition.MediaEngine.dll ; référence Git de départ 4ff1094 et modifications des compléments précédents non commitées. Les empreintes SHA256 exactes sont enregistrées dans Optical.Acquisition.Grouped.Comparison.json. Même lecteur scripté Mode1 de 8192 secteurs, 19,125 Mio IMG+SUB, mêmes écritures réelles sur le système de fichiers de travail et nettoyage hors mesure. A/B/B/A, un export de chauffe puis trois échantillons par passage, donc six échantillons retenus par version/configuration ; DOTNET_TieredCompilation=0, .NET 10.0.16 Windows x64, banc et DLL dans leur configuration Debug ou Release. Ces débits incluent le coût du lecteur scripté et du système de fichiers ; ils ne sont pas ceux du lecteur physique.
+
+| Configuration | Version | Min Mio/s | Moyenne Mio/s | Médiane Mio/s | Max Mio/s | Lectures secteurs |
+|---|---|---:|---:|---:|---:|---:|
+| Debug | Before | 301.59 | 326.64 | 330.64 | 341.37 | 1367 |
+| Debug | After | 313.81 | 336.46 | 338.14 | 355.36 | 1366 |
+| Release | Before | 528.43 | 565.81 | 565.39 | 613.60 | 1367 |
+| Release | After | 539.06 | 604.88 | 608.98 | 639.89 | 1366 |
+
+Écart des médianes : Debug +2.27 %, Release +7.71 %. Les plages se recouvrent, aucun gain certain n'est affirmé. La suppression d'une sonde de mode explique le passage de 1367 à 1366 commandes de lecture pour 8192 secteurs ; les commandes TOC sont comptées séparément. La conversion P-W n'est pas modifiée par ce lot : les mesures intrinsèques Debug/Release et zéro allocation des compléments 36–44 restent applicables, sans les relancer.
+
+#### Essai physique et écart constaté — en attente de décision
+
+L'utilisateur a autorisé K: (ASUS BW-16D1HT), avec CD inséré. L'acquisition Release a échoué avant tout secteur sur la deuxième requête READ TOC format 2, Win32 1117. Première requête 43020200000000000400 : succès, données 00390101, donc longueur totale 59 octets. Deuxième requête 43020200000000003B00 : transfert demandé 59 octets, échec E/S, aucune donnée ni sense exploitable. Aucun triplet publié, fichiers de travail nettoyés, handle du lecteur fermé.
+
+Diagnostic temporaire via le seul point d'injection DeviceIoControl déjà présent, sans changement de production : la même commande demandant 59 octets réussit avec un tampon de transfert de 60 octets ; elle retourne 60 octets, dernier octet de remplissage hors longueur déclarée. Une commande et un tampon de 60 octets réussissent également. Le contenu Full TOC déclaré est identique. Cela établit l'écart de longueur impaire sur cette configuration, sans prouver une contrainte universelle de tous les lecteurs/pilotes.
+
+La correction proposée est limitée à ReadFullTableOfContents : tampon de transfert arrondi au nombre pair suivant et résultat limité à la longueur déclarée, sans modifier Read commun. L'utilisateur doit décider de cette correction au code du point 43 avant sa mise en œuvre. Aucun débit physique validé à ce stade. Les traces utiles sont Optical.Acquisition.Physical.json, Optical.FullToc.Physical.Trace.json et Optical.FullToc.Physical.Length.json dans Results pour le chantier actif ; le diagnostic est consolidé ici pour ne pas dépendre de ces fichiers temporaires.
+
+Les limites monossession/LBA 0, MCN/ISRC et CD-TEXT non extraits, transitions masquées par Q invalides restent explicites. Le lot reste ouvert, aucun commit.
+
+
+#### Deuxième CD Saturn sur le graveur Blu-ray K:
+
+L'utilisateur a remplacé le CD et précisé que le lecteur est un graveur Blu-ray ; modèle identifié ASUS BW-16D1HT. Le test Release lit seulement la Full TOC, sans acquisition des secteurs ni modification de production. L'en-tête 012B0101 annonce 301 octets (27 descripteurs de 11 octets plus 4 octets d'en-tête). La même commande MMC, allocation CDB maintenue à 301 octets, échoue avec un transfert de 301 octets (Win32 1117) et réussit avec un tampon de 302 octets ; 302 octets sont retournés, dont le dernier hors longueur déclarée. L'en-tête reçu correspond à celui de la première requête.
+
+| CD testé sur K: | Longueur déclarée | Tampon exact | Tampon pair suivant |
+|---|---:|---|---|
+| Premier CD Saturn | 59 octets | Erreur 1117 | 60 octets : succès |
+| Second CD Saturn | 301 octets | Erreur 1117 | 302 octets : succès |
+
+Le phénomène est reproduit sur deux CD et deux tailles de TOC distinctes avec le même graveur/pilote. Cela ne démontre ni une contrainte universelle des lecteurs ni le comportement des supports DVD/Blu-ray. Aucun identifiant Saturn ou taille fixe n'est nécessaire dans la correction proposée : seul le tampon serait arrondi, en conservant la longueur déclarée pour l'analyse de la TOC.
+
+Le scénario temporaire a réussi ; son code a été retiré de Optical.Physical.Local.Tests.cs après usage. Le handle du graveur a été libéré par using. Les réponses détaillées sont conservées dans Results/Optical.FullToc.Physical.SecondDisc.json pendant le chantier actif ; le tableau et les résultats ci-dessus restent autonomes. La correction de production et l'acquisition complète restent en attente de décision, aucun commit.
+
+
+#### CD audio sur le graveur Blu-ray K:
+
+CD audio fourni par l'utilisateur, même ASUS BW-16D1HT, diagnostic Release limité à READ TOC format 2. En-tête 00A70101 : longueur totale déclarée de 169 octets. Douze entrées de pistes, toutes avec bit DATA à zéro. Commande maintenue avec une allocation CDB de 169 octets : tampon de transfert de 169 octets refusé (Win32 1117), tampon de 170 octets accepté, 170 octets retournés avec un octet final hors longueur déclarée. En-tête reçu vérifié identique à la première lecture.
+
+Le phénomène est donc reproduit sur les deux CD Saturn (59/60 et 301/302) et sur ce CD audio (169/170). Il n'est pas propre au contenu Saturn ; la validation reste limitée au même graveur et à son pilote. Aucun secteur audio n'a été extrait et aucun comportement DVD/Blu-ray n'a été testé.
+
+Le diagnostic temporaire a réussi puis a été retiré du fichier de tests. Handle fermé par using, aucune modification de production ni commit. Réponses détaillées dans Results/Optical.FullToc.Physical.AudioCd.json pour le chantier actif ; les résultats utiles sont consolidés ici.
+
+
+#### CD suivant : deux pistes données/audio sur K:
+
+Nouvel essai autorisé par l'utilisateur, même graveur Blu-ray ASUS BW-16D1HT. Le diagnostic déjà compilé est réutilisé sans nouvelle compilation ; le résultat du CD audio précédent est sauvegardé en mémoire puis restauré dans finally, le résultat de ce disque étant enregistré séparément dans Results/Optical.FullToc.Physical.NextCd.json. Le handle du graveur est fermé par using.
+
+La TOC annonce 59 octets (00390101) et deux pistes : piste 1 avec CONTROL=4 (données), piste 2 avec CONTROL=0 (audio). Ce relevé établit une disposition mixed-mode, sans identifier le contenu logiciel ni affirmer qu'il s'agit d'un disque PC. Les positions et le lead-out diffèrent du premier CD Saturn de même longueur TOC. Transfert de 59 octets : erreur Win32 1117 ; même allocation CDB avec tampon de 60 octets : succès et 60 octets retournés, dont le remplissage final. Aucun secteur du disque lu, aucun changement de production ni commit. Aucun cas de longueur paire n'est encore fourni par cette série de disques.
+
+
+#### Cas pair : CD audio de 21 pistes sur K:
+
+CD suivant fourni par l'utilisateur, même graveur Blu-ray ASUS BW-16D1HT. Le diagnostic déjà compilé relève 21 pistes, toutes audio (CONTROL=0), et l'en-tête 010A0101 : longueur totale déclarée de 268 octets, soit 4 + 24 × 11. Le transfert exact de 268 octets réussit et retourne exactement 268 octets ; l'en-tête retourné est identique à la requête initiale. La longueur étant paire, le tampon arrondi reste 268 octets : aucune deuxième requête identique n'est nécessaire.
+
+La série sur ce graveur couvre désormais des longueurs impaires (59, 169, 301), refusées en transfert exact mais acceptées avec un octet de tampon supplémentaire, et une longueur paire (268), acceptée sans supplément. La correction proposée conserverait donc le transfert de ce cas pair inchangé. Cela confirme le comportement attendu sur ce matériel/pilote, sans généralisation à tous les lecteurs. Aucun secteur audio extrait, aucune modification de production ni commit. Résultat séparé dans Results/Optical.FullToc.Physical.OddTrackCd.json ; résultat du CD audio précédent restauré dans finally et handle du graveur fermé.
+
+
+#### Premier essai sur le second lecteur J: — média non détecté
+
+Après déplacement du CD annoncé par l'utilisateur, le test réutilisable ReadFullTocOnSelectedDrive est lancé en Release avec RML_OPTICAL_PHYSICAL_DRIVE=J:. Il échoue dès la lecture de l'en-tête Full TOC, statut SCSI 02, sense 710002000000000A000000003A01000000000000000000000000000000000000. ASC/ASCQ 3A/01 correspond à « MEDIUM NOT PRESENT - TRAY CLOSED » (référence T10 : https://t10.org/lists/asc-num.htm). Le contrôle Win32_CDROMDrive relève MediaLoaded=False sur J: (HL-DT-ST DVDRAM GH24NSD5) et K: (ASUS BW-16D1HT). La TOC corrigée n'est donc pas encore validée sur J: ; aucune comparaison de contenu avec K: n'est possible et aucun résultat de succès J n'est écrit. Le handle est fermé par using. Aucune modification de production pour compenser cette absence de média.
+
+
+#### Diagnostic du lecteur LG J: demandé par l'utilisateur
+
+L'utilisateur indique que le CD est physiquement inséré et que le lecteur est neuf mais semble défaillant depuis son acquisition. Le diagnostic réutilisable DiagnoseSelectedReader est ajouté au test physique existant, sans modifier la production, le firmware ou les réglages Windows. INQUIRY réussit et retourne HL-DT-ST / DVDRAM GH24NSD5 / révision LV00, en environ 1,78 ms. La communication avec le lecteur et son identification sont donc effectives.
+
+TEST UNIT READY (00), READ CAPACITY (25), READ TOC formatée et complète (43) renvoient tous le même statut 02 et sense 710002000000000A000000003A01000000000000000000000000000000000000 : NOT READY, ASC/ASCQ 3A/01, média absent/tiroir fermé. Ces commandes répondent en environ 1 à 1,48 ms. La panne constatée précède l'accès au contenu du disque et ne correspond pas au défaut de taille impaire de la Full TOC.
+
+Win32_CDROMDrive indique Status=OK, ConfigManagerErrorCode=0, MediaLoaded=False : aucune erreur d'installation Plug-and-Play signalée, sans que cela constitue un test de santé matériel. Recherche limitée au journal System des sept derniers jours, 100 événements maximum pour les identifiants 7/9/11/15/51/129/153, puis fournisseurs cdrom/storahci/atapi/disk : aucun événement correspondant trouvé dans cette sélection. Cela ne démontre pas l'absence de toute erreur matérielle.
+
+Le diagnostic distingue la communication réussie de la détection du média en échec ; il ne permet pas de choisir une cause matérielle précise (ni d'attribuer la panne au firmware). Un essai avec un DVD pressé dans J: est demandé pour comparer la détection des familles CD/DVD. Résultats détaillés dans Results/Optical.Reader.Diagnostic.J.json. Test conservé à la demande de l'utilisateur, lecteur configurable par RML_OPTICAL_PHYSICAL_DRIVE ; handle fermé par using, aucune correction de production ni commit dans ce diagnostic.
+
+
+#### Comparaison avec un DVD dans J:
+
+Après insertion d'un DVD confirmée par l'utilisateur, le diagnostic déjà compilé est exécuté sur le LG GH24NSD5. INQUIRY réussit à nouveau (révision LV00, environ 1,61 ms). TEST UNIT READY et READ CAPACITY répondent tous deux NOT READY, statut 02, ASC/ASCQ 3A/01, média absent/tiroir fermé. Les lectures TOC reçoivent la même réponse ; leur échec n'est pas utilisé comme preuve de prise en charge DVD, les TOC CD ne constituant pas une validation des structures DVD. Win32_CDROMDrive reste MediaLoaded=False, Status=OK, ConfigManagerErrorCode=0.
+
+La non-détection se reproduit donc sur un CD et sur un DVD avec ce lecteur, avant tout accès au contenu. Elle ne s'explique pas par une particularité Saturn ou la longueur impaire d'une TOC. L'identification et la communication fonctionnent ; aucune cause matérielle précise n'est prouvée. Une observation de la rotation et des tentatives de lecture est demandée à l'utilisateur pour poursuivre le diagnostic sans réglage ou firmware arbitraire.
+
+Les réponses DVD sont enregistrées séparément dans Results/Optical.Reader.Diagnostic.J.Dvd.json ; le résultat CD est préservé et restauré dans finally. Le handle est fermé par using. Aucun firmware, réglage, état Windows ou code de production modifié.
+
+
+#### Observation mécanique fournie par l'utilisateur
+
+Avec le DVD inséré dans J:, l'utilisateur entend le déplacement de la tête après le mouvement du tiroir, mais ne perçoit pas le bruit du moteur ni de rotation du disque. C'est une observation acoustique, pas une mesure de vitesse : elle ne prouve pas à elle seule une panne du moteur. Associée à la non-détection CD/DVD et à la réponse INQUIRY correcte, elle oriente vers la phase matérielle de reconnaissance/mise en rotation. Les réponses SCSI disponibles ne permettent pas de distinguer alimentation, entraînement, chargement/serrage ou bloc optique. Aucun diagnostic définitif de composant ni changement logiciel n'est effectué.
+
+Un essai matériel discriminant consiste, PC arrêté et alimentation débranchée, à utiliser pour le LG les connexions SATA données/alimentation du graveur ASUS qui fonctionne, puis refaire le même test. Il reste à réaliser par l'utilisateur s'il le souhaite. L'objectif est de comparer des branchements connus fonctionnels sans ouvrir le lecteur ni flasher son firmware. Les travaux d'acquisition restent séparés de cette investigation du lecteur.

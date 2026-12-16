@@ -6,7 +6,7 @@ using RetroMediaLab.MediaEngine.Images.Formats.Optical.Gdi;
 using RetroMediaLab.MediaEngine.Images.Reading.Optical;
 using RetroMediaLab.MediaEngine.Images.Writing;
 
-namespace RetroMediaLab.MediaEngine.PhysicalMedia.Reading;
+namespace RetroMediaLab.MediaEngine.PhysicalMedia.Reading.Optical;
 
 /// <summary>Combines a low-density dump with the high-density tracks acquired by Dreamdump.</summary>
 [SupportedOSPlatform("windows")]

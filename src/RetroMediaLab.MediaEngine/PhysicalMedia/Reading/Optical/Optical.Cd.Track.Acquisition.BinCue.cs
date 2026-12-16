@@ -1,24 +1,17 @@
-using System.Buffers.Binary;
 using System.IO;
+using System.Buffers.Binary;
 using RetroMediaLab.MediaEngine.Constants;
 using RetroMediaLab.MediaEngine.Contracts;
 using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.MediaEngine.Images.Formats.Optical.BinCue;
 using RetroMediaLab.MediaEngine.Images.Writing;
 using RetroMediaLab.MediaEngine.Interfaces;
+using static RetroMediaLab.MediaEngine.Constants.OpticalCdAcquisitionConstants;
 
-namespace RetroMediaLab.MediaEngine.PhysicalMedia.Reading;
+namespace RetroMediaLab.MediaEngine.PhysicalMedia.Reading.Optical;
 
-/// <summary>Exports the main-channel sectors exposed by a CD drive as a BIN/CUE image.</summary>
-public sealed class OpticalCdTrackAcquisition
+public sealed partial class OpticalCdTrackAcquisition
 {
-    private const int TocHeaderSize = 4;
-    private const int TocEntrySize = 8;
-    private const byte LeadOut = 0xAA;
-    private const byte DataTrackFlag = 0x04;
-    private const byte SectorsPerTransfer = 6;
-
-    /// <summary>Exports the tracks of the current TOC. Track index 00 and subchannel data require a dedicated acquisition path.</summary>
     public Task ReadBinCueAsync(IOpticalCdTrackReader drive, string destinationCuePath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(drive);
@@ -27,10 +20,10 @@ public sealed class OpticalCdTrackAcquisition
         if (!Path.GetExtension(destination).Equals(".cue", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("A CD track export requires a .cue destination.", nameof(destinationCuePath));
 
-        return Task.Run(() => ExportAsync(drive, destination, cancellationToken), cancellationToken);
+        return Task.Run(() => ExportBinCueAsync(drive, destination, cancellationToken), cancellationToken);
     }
 
-    private static async Task ExportAsync(IOpticalCdTrackReader drive, string destination, CancellationToken token)
+    private static async Task ExportBinCueAsync(IOpticalCdTrackReader drive, string destination, CancellationToken token)
     {
         var tracks = ParseToc(drive.ReadTableOfContents());
         var files = new List<CueFileDescriptor>(tracks.Length);
@@ -60,19 +53,6 @@ public sealed class OpticalCdTrackAcquisition
         await AtomicMediaFileSetWriter.WriteAsync(outputs, token, replaceExisting: false).ConfigureAwait(false);
     }
 
-    private static OpticalTrackMode ReadDataMode(IOpticalCdTrackReader drive, uint lba)
-    {
-        byte[] sector = drive.ReadRawCdSectors(lba, 1, audio: false);
-        if (sector.Length != OpticalSectorConstants.RawSectorSize)
-            throw new InvalidDataException($"LBA {lba} has an invalid raw sector length.");
-        return sector[15] switch
-        {
-            1 => OpticalTrackMode.Mode1Raw2352,
-            2 => OpticalTrackMode.Mode2Raw2352,
-            _ => throw new InvalidDataException($"LBA {lba} does not contain a Mode 1 or Mode 2 sector header.")
-        };
-    }
-
     private static async Task CopyTrackAsync(IOpticalCdTrackReader drive, TocTrack track, uint end, Stream output,
         CancellationToken cancellationToken)
     {
@@ -87,33 +67,4 @@ public sealed class OpticalCdTrackAcquisition
             lba += count;
         }
     }
-
-    private static TocTrack[] ParseToc(ReadOnlySpan<byte> toc)
-    {
-        if (toc.Length < TocHeaderSize)
-            throw new InvalidDataException("The CD table of contents header is incomplete.");
-        int length = BinaryPrimitives.ReadUInt16BigEndian(toc) + 2;
-        int first = toc[2];
-        int last = toc[3];
-        if (length > toc.Length || first < 1 || last < first || last > 99 ||
-            length != TocHeaderSize + (last - first + 2) * TocEntrySize)
-            throw new InvalidDataException("The CD table of contents has invalid track bounds.");
-
-        var tracks = new TocTrack[last - first + 2];
-        for (int index = 0; index < tracks.Length; index++)
-        {
-            var entry = toc.Slice(TocHeaderSize + index * TocEntrySize, TocEntrySize);
-            int number = entry[2];
-            uint lba = BinaryPrimitives.ReadUInt32BigEndian(entry[4..]);
-            if (number != (index == tracks.Length - 1 ? LeadOut : first + index) ||
-                (index > 0 && lba <= tracks[index - 1].Lba))
-                throw new InvalidDataException("CD track entries or lead-out are out of order.");
-            tracks[index] = new TocTrack(number, lba, (entry[1] & DataTrackFlag) == 0);
-        }
-        if (first != 1 || tracks[0].Lba != 0)
-            throw new NotSupportedException("This acquisition requires a single CD session beginning at track 1, LBA 0.");
-        return tracks;
-    }
-
-    private readonly record struct TocTrack(int Number, uint Lba, bool IsAudio);
 }

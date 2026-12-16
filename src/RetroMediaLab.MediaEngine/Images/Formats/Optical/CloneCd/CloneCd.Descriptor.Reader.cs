@@ -48,7 +48,12 @@ public sealed class CloneCdDescriptorReader
             .OrderBy(track => track.Number)
             .ToArray();
         var catalog = disc.TryGetValue(CueSheetConstants.Catalog, out var catalogValue) ? catalogValue : null;
-        return new CloneCdDescriptor(version, sessionCount, catalog, entries, tracks, sessionSections);
+        int dataTracksScrambled = disc.TryGetValue(CloneCdConstants.DataTracksScrambledKey, out string? scrambled)
+            ? ParseInteger(scrambled) : 0;
+        int cdTextLength = disc.TryGetValue(CloneCdConstants.CdTextLengthKey, out string? cdText)
+            ? ParseInteger(cdText) : 0;
+        return new CloneCdDescriptor(version, sessionCount, catalog, entries, tracks, sessionSections,
+            dataTracksScrambled, cdTextLength);
     }
 
     private static Dictionary<string, Dictionary<string, string>> ParseSections(IEnumerable<string> lines)

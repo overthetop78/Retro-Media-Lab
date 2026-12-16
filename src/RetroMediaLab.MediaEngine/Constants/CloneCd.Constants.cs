@@ -33,4 +33,35 @@ public static class CloneCdConstants
     public const int MaximumVersion = 3;
     public const int RawSectorSize = OpticalSectorConstants.RawSectorSize;
     public const int SubchannelSize = OpticalSectorConstants.SubchannelSize;
+    public const string DataTracksScrambledKey = "DataTracksScrambled";
+    public const string CdTextLengthKey = "CDTextLength";
+    public const string PregapModeKey = "PreGapMode";
+    public const string PregapSubchannelKey = "PreGapSubC";
+
+    public const int FirstTrackPoint = 0xA0;
+    public const int LastTrackPoint = 0xA1;
+    public const int LeadOutPoint = 0xA2;
+
+    public const int AudioMode = 0;
+    public const int Mode1 = 1;
+    public const int Mode2 = 2;
+
+    public const string UnsupportedTrackMode =
+        "Unsupported CloneCD track mode.";
+
+    public const string UnsupportedDestination =
+        "A CloneCD acquisition requires a .ccd destination.";
+
+    public const string InvalidSubchannelLength =
+        "The drive returned an incomplete CD frame transfer.";
+    public const int PregapIndex = 0;
+    public const int ProgramIndex = 1;
+    public const int WritableVersion = 3;
+    public const string InvalidTrackBoundaries = "CloneCD track boundaries are invalid.";
+    public const string InvalidRecordedRange = "CloneCD track {0} exceeds its recorded range.";
+    public const string InvalidPregapPosition = "CloneCD INDEX 00 has an invalid position.";
+    public const string MissingProgramIndex = "CloneCD track does not contain INDEX 1.";
+    public const string UnsupportedWriteProfile = "Unsupported CloneCD descriptor write profile.";
+    public const string InvalidDescriptorValue = "Invalid CloneCD descriptor value.";
+    public const string InvalidTrackIndexes = "Invalid CloneCD track indexes.";
 }

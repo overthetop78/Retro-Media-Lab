@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 using RetroMediaLab.MediaEngine.Constants;
 using RetroMediaLab.MediaEngine.Interfaces;
 
-namespace RetroMediaLab.MediaEngine.PhysicalMedia.Reading;
+namespace RetroMediaLab.MediaEngine.PhysicalMedia.Reading.Optical;
 
 /// <summary>Copies the ISO 9660 data volume accessible through a Windows optical drive.</summary>
 [SupportedOSPlatform("windows")]

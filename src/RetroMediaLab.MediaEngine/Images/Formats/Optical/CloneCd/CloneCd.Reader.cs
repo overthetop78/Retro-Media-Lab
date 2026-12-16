@@ -70,19 +70,24 @@ public sealed class CloneCdReader : IMediaImageReader
         }
 
         var starts = descriptor.Tracks.Select(GetIndexOne).ToArray();
-        if (!starts.SequenceEqual(starts.Order()))
-            throw new InvalidDataException("CloneCD INDEX 1 positions must increase across tracks.");
+        var storedStarts = new long[starts.Length];
+        for (int index = 0; index < starts.Length; index++)
+        {
+            storedStarts[index] = GetStoredStart(descriptor.Tracks[index], starts[index]);
+            if (storedStarts[index] < 0 || starts[index] >= totalSectors ||
+                (index > 0 && storedStarts[index] <= starts[index - 1]))
+                throw new InvalidDataException(CloneCdConstants.InvalidTrackBoundaries);
+        }
         var tracks = new List<OpticalTrackDescriptor>(descriptor.Tracks.Count);
-        for (var index = 0; index < descriptor.Tracks.Count; index++)
+        for (int index = 0; index < descriptor.Tracks.Count; index++)
         {
             var declaration = descriptor.Tracks[index];
-            var start = starts[index];
-            var end = index + 1 < starts.Length ? starts[index + 1] : totalSectors;
-            if (start < 0 || start >= totalSectors || end <= start || end > totalSectors)
-                throw new InvalidDataException($"CloneCD track {declaration.Number} exceeds the IMG file.");
-            var indexZero = declaration.Indexes.SingleOrDefault(item => item.Number == 0);
-            var storedPregap = indexZero is null ? 0 : start - indexZero.RelativeSector;
-            if (storedPregap < 0) throw new InvalidDataException($"CloneCD track {declaration.Number} has INDEX 0 after INDEX 1.");
+            long start = starts[index];
+            long end = index + 1 < starts.Length ? storedStarts[index + 1] : totalSectors;
+            if (end <= start || end > totalSectors)
+                throw new InvalidDataException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    CloneCdConstants.InvalidRecordedRange, declaration.Number));
+            long storedPregap = start - storedStarts[index];
             var session = descriptor.TocEntries.Where(entry => entry.Point == declaration.Number).Select(entry => entry.SessionNumber).FirstOrDefault();
             if (session <= 0) session = 1;
             var flags = declaration.Flags.ToList();
@@ -110,7 +115,18 @@ public sealed class CloneCdReader : IMediaImageReader
                 subchannelSourceOffset: subchannels is null ? 0 : checked(start * CloneCdConstants.SubchannelSize),
                 subchannelBytesPerSector: subchannels is null ? 0 : CloneCdConstants.SubchannelSize,
                 storedPregapSectors: storedPregap,
-                storedPregapSourceOffset: storedPregap > 0 ? checked((start - storedPregap) * CloneCdConstants.RawSectorSize) : null));
+                storedPregapSourceOffset: storedPregap > 0 ? checked((start - storedPregap) * CloneCdConstants.RawSectorSize) : null,
+                pregapSubchannels:
+                    subchannels is not null && storedPregap > 0
+                        ? new OpticalSubchannelStorage(
+                            new OpticalSubchannelData(subchannels),
+                            checked(
+                                (start - storedPregap) *
+                                CloneCdConstants.SubchannelSize),
+                            storedPregap,
+                            CloneCdConstants.SubchannelSize,
+                            CloneCdConstants.SubchannelSize)
+                        : null));
         }
 
         var associatedPaths = subchannels is null ? new[] { imagePath } : new[] { imagePath, subPath };
@@ -132,7 +148,18 @@ public sealed class CloneCdReader : IMediaImageReader
             });
     }
 
-    private static long GetIndexOne(CueTrackDeclaration track) => track.Indexes.SingleOrDefault(index => index.Number == 1)?.RelativeSector ?? throw new InvalidDataException($"CloneCD track {track.Number} does not contain INDEX 1.");
+    private static long GetStoredStart(CueTrackDeclaration track, long indexOne)
+    {
+        long start = track.Indexes.SingleOrDefault(index => index.Number == CloneCdConstants.PregapIndex)
+            ?.RelativeSector ?? indexOne;
+        if (start < 0 || start > indexOne)
+            throw new InvalidDataException(CloneCdConstants.InvalidPregapPosition);
+        return start;
+    }
+
+    private static long GetIndexOne(CueTrackDeclaration track)
+        => track.Indexes.SingleOrDefault(index => index.Number == CloneCdConstants.ProgramIndex)
+            ?.RelativeSector ?? throw new InvalidDataException(CloneCdConstants.MissingProgramIndex);
 
     private static (int Offset, int Length) GetUserDataWindow(OpticalTrackMode mode) => mode switch
     {

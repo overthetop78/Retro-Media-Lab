@@ -49,6 +49,62 @@ public sealed class WindowsOpticalScsiTransport : IOpticalCdTrackReader, IDispos
 
     public byte[] ReadTableOfContents() => Read([0x43, 0, 0, 0, 0, 0, 0, 3, 36, 0], 804);
 
+    public byte[] ReadFullTableOfContents()
+{
+    Span<byte> cdb =
+    [
+        WindowsOpticalScsiConstants.ReadToc,
+        WindowsOpticalScsiConstants.MsfAddressing,
+        WindowsOpticalScsiConstants.FullTocFormat,
+        0, 0, 0, 0, 0, 0, 0
+    ];
+
+    BinaryPrimitives.WriteUInt16BigEndian(
+        cdb[WindowsOpticalScsiConstants.TocAllocationLengthOffset..],
+        WindowsOpticalScsiConstants.TocHeaderSize);
+
+    byte[] header = Read(
+        cdb,
+        WindowsOpticalScsiConstants.TocHeaderSize);
+
+    if (header.Length != WindowsOpticalScsiConstants.TocHeaderSize)
+    {
+        throw new InvalidDataException(
+            WindowsOpticalScsiConstants.InvalidFullToc);
+    }
+
+    int length =
+        BinaryPrimitives.ReadUInt16BigEndian(header) +
+        WindowsOpticalScsiConstants.TocLengthFieldSize;
+
+    if (length <= WindowsOpticalScsiConstants.TocHeaderSize ||
+        length > MaxTransferLength)
+    {
+        throw new InvalidDataException(
+            WindowsOpticalScsiConstants.InvalidFullToc);
+    }
+
+    int transferLength = (length + 1) & ~1;
+
+    BinaryPrimitives.WriteUInt16BigEndian(
+        cdb[WindowsOpticalScsiConstants.TocAllocationLengthOffset..],
+        checked((ushort)transferLength));
+
+    byte[] toc = Read(cdb, transferLength);
+
+    if (toc.Length < length ||
+        !toc.AsSpan(
+            0,
+            WindowsOpticalScsiConstants.TocHeaderSize)
+            .SequenceEqual(header))
+    {
+        throw new IOException(
+            WindowsOpticalScsiConstants.FullTocChanged);
+    }
+
+    return toc.Length == length ? toc : toc[..length];
+}
+
     public byte[] ReadBlocks(uint firstBlock, ushort blockCount, int bytesPerBlock)
     {
         ArgumentOutOfRangeException.ThrowIfZero(blockCount);
@@ -77,6 +133,9 @@ public sealed class WindowsOpticalScsiTransport : IOpticalCdTrackReader, IDispos
             throw new EndOfStreamException($"The drive returned an incomplete raw CD transfer at LBA {firstBlock}.");
         return data;
     }
+
+    public byte[] ReadRawCdFrames(uint firstBlock, byte blockCount)
+        => ReadRawCdSectorsWithSubchannels(firstBlock, blockCount, audio: false);
 
     public byte[] ReadRawCdSectorsWithSubchannels(
         uint firstBlock,

@@ -89,41 +89,155 @@ public sealed class ChdOpticalReader : IMediaImageReader
         return [new OpticalTrackDescriptor(1, 1, OpticalTrackMode.DvdData2048, 0, layout.LogicalBytes / OpticalSectorConstants.Data2048Size, OpticalSectorConstants.Data2048Size, 0, OpticalSectorConstants.Data2048Size, source, 0)];
     }
 
-    private static IReadOnlyList<OpticalTrackDescriptor> CreateCdTracks(ChdLayout layout, IMediaRandomAccessData source)
+    private static IReadOnlyList<OpticalTrackDescriptor>
+        CreateCdTracks(
+            ChdLayout layout,
+            IMediaRandomAccessData source)
     {
         if (layout.TrackMetadata.Count == 0)
-            throw new InvalidDataException("The CHD has no supported optical track metadata.");
-        if (layout.UnitBytes != ChdConstants.CdFrameSize || layout.HunkBytes % ChdConstants.CdFrameSize != 0)
-            throw new InvalidDataException("The CHD CD data is not arranged as 2448-byte frames.");
+        {
+            throw new InvalidDataException(
+                "The CHD has no supported optical track metadata.");
+        }
 
-        var declarations = layout.TrackMetadata.OrderBy(track => track.TrackNumber).ToArray();
-        if (declarations.Select(track => track.TrackNumber).Distinct().Count() != declarations.Length)
-            throw new InvalidDataException("The CHD contains duplicate optical track numbers.");
-        if (layout.IsGdRom && (declarations.Length < 3 ||
-            declarations.Where((track, index) => !track.IsGdRom || track.TrackNumber != index + 1).Any()))
-            throw new InvalidDataException("The CHD contains an incomplete or mixed GD-ROM track list.");
+        if (layout.UnitBytes != ChdConstants.CdFrameSize ||
+            layout.HunkBytes % ChdConstants.CdFrameSize != 0)
+        {
+            throw new InvalidDataException(
+                "The CHD CD data is not arranged as 2448-byte frames.");
+        }
 
-        var tracks = new List<OpticalTrackDescriptor>(declarations.Length);
+        var declarations = layout.TrackMetadata
+            .OrderBy(track => track.TrackNumber)
+            .ToArray();
+
+        if (declarations
+            .Select(track => track.TrackNumber)
+            .Distinct()
+            .Count() != declarations.Length)
+        {
+            throw new InvalidDataException(
+                "The CHD contains duplicate optical track numbers.");
+        }
+
+        if (layout.IsGdRom &&
+            (declarations.Length < 3 ||
+            declarations.Where((track, index) =>
+                !track.IsGdRom ||
+                track.TrackNumber != index + 1).Any()))
+        {
+            throw new InvalidDataException(
+                "The CHD contains an incomplete or mixed GD-ROM track list.");
+        }
+
+        var tracks =
+            new List<OpticalTrackDescriptor>(
+                declarations.Length);
+
         long chdFrameOffset = 0;
         long physicalFrameOffset = 0;
+
         foreach (var declaration in declarations)
         {
-            var dataFrames = checked(declaration.FrameCount - declaration.PregapFrames);
-            var trackSourceOffset = checked((chdFrameOffset + declaration.PregapFrames) * ChdConstants.CdFrameSize);
-            var firstSector = checked(physicalFrameOffset + declaration.PregapFrames);
-            var (userOffset, userLength) = GetUserDataWindow(declaration.Mode, declaration.DataSize);
-            if (layout.IsGdRom)
+            long storedPregap = declaration.PregapStored
+                ? declaration.PregapFrames
+                : 0;
+
+            long syntheticPregap =
+                declaration.PregapFrames - storedPregap;
+
+            long padding = layout.IsGdRom
+                ? declaration.PaddingFrames
+                : 0;
+
+            long dataFrames = checked(
+                declaration.FrameCount -
+                storedPregap -
+                padding);
+
+            if (dataFrames <= 0)
             {
-                long storedPregap = declaration.PregapStored ? declaration.PregapFrames : 0;
-                dataFrames = checked(declaration.FrameCount - storedPregap - declaration.PaddingFrames);
-                trackSourceOffset = checked((chdFrameOffset + storedPregap) * ChdConstants.CdFrameSize);
-                if (dataFrames <= 0 ||
-                    (declaration.TrackNumber == 3 && firstSector != GdiConstants.HighDensityStartLba))
-                    throw new InvalidDataException("The CHD GD-ROM track layout is invalid.");
+                throw new InvalidDataException(
+                    "The CHD track contains no program sectors.");
             }
-            var indexes = declaration.PregapFrames == 0 ? new[] { new OpticalTrackIndex(1, 0) } : new[] { new OpticalTrackIndex(0, -declaration.PregapFrames), new OpticalTrackIndex(1, 0) };
+
+            long pregapSourceOffset = checked(
+                chdFrameOffset *
+                ChdConstants.CdFrameSize);
+
+            long trackSourceOffset = checked(
+                (chdFrameOffset + storedPregap) *
+                ChdConstants.CdFrameSize);
+
+            long firstSector = checked(
+                physicalFrameOffset +
+                declaration.PregapFrames);
+
+            if (layout.IsGdRom &&
+                declaration.TrackNumber == 3 &&
+                firstSector != GdiConstants.HighDensityStartLba)
+            {
+                throw new InvalidDataException(
+                    "The CHD GD-ROM high-density area is invalid.");
+            }
+
+            var (userOffset, userLength) =
+                GetUserDataWindow(
+                    declaration.Mode,
+                    declaration.DataSize);
+
+            var pregapWindow = storedPregap > 0
+                ? GetUserDataWindow(
+                    declaration.PregapMode,
+                    declaration.PregapDataSize)
+                : (userOffset, userLength);
+
+            OpticalSubchannelStorage? pregapSubchannels = null;
+
+            if (storedPregap > 0 &&
+                declaration.PregapSubchannelSize != 0)
+            {
+                var pregapSource = new ChdSubchannelData(
+                    source,
+                    checked(pregapSourceOffset +
+                        declaration.PregapDataSize),
+                    storedPregap,
+                    declaration.PregapSubchannelsSeparated);
+
+                pregapSubchannels =
+                    new OpticalSubchannelStorage(
+                        pregapSource,
+                        0,
+                        storedPregap,
+                        declaration.PregapSubchannelSize,
+                        declaration.PregapSubchannelSize);
+            }
+
+            IMediaRandomAccessData? subchannelSource = null;
+
+            if (declaration.SubchannelSize != 0)
+            {
+                subchannelSource =
+                    new ChdSubchannelData(
+                        source,
+                        checked(trackSourceOffset +
+                            declaration.DataSize),
+                        dataFrames,
+                        declaration.SubchannelsSeparated);
+            }
+
+            OpticalTrackIndex[] indexes =
+                declaration.PregapFrames == 0
+                ? [new OpticalTrackIndex(1, 0)]
+                : [
+                    new OpticalTrackIndex(
+                        0, -declaration.PregapFrames),
+                    new OpticalTrackIndex(1, 0)
+                  ];
+
             tracks.Add(new OpticalTrackDescriptor(
-                layout.IsGdRom && declaration.TrackNumber >= 3 ? 2 : 1,
+                layout.IsGdRom &&
+                    declaration.TrackNumber >= 3 ? 2 : 1,
                 declaration.TrackNumber,
                 declaration.Mode,
                 firstSector,
@@ -134,21 +248,46 @@ public sealed class ChdOpticalReader : IMediaImageReader
                 source,
                 trackSourceOffset,
                 indexes,
-                declaration.PregapFrames,
+                syntheticPregap,
                 declaration.PostgapFrames,
-                subchannelSource: declaration.SubchannelSize == 0 ? null : source,
-                subchannelSourceOffset: declaration.SubchannelSize == 0 ? 0 : checked(trackSourceOffset + declaration.DataSize),
-                subchannelBytesPerSector: declaration.SubchannelSize,
-                storedPregapSectors: declaration.PregapStored ? declaration.PregapFrames : 0,
-                storedPregapSourceOffset: declaration.PregapStored ? checked(chdFrameOffset * ChdConstants.CdFrameSize) : null,
-                subchannelStride: declaration.SubchannelSize == 0 ? 0 : ChdConstants.CdFrameSize));
-            physicalFrameOffset = layout.IsGdRom
-                ? checked(firstSector + dataFrames + declaration.PaddingFrames)
-                : checked(physicalFrameOffset + declaration.FrameCount);
-            chdFrameOffset = checked(chdFrameOffset + AlignTrackFrames(declaration.FrameCount));
+                subchannelSource: subchannelSource,
+                subchannelSourceOffset: 0,
+                subchannelBytesPerSector:
+                    declaration.SubchannelSize,
+                storedPregapSectors: storedPregap,
+                storedPregapSourceOffset:
+                    storedPregap > 0
+                        ? pregapSourceOffset
+                        : null,
+                subchannelStride:
+                    declaration.SubchannelSize,
+                pregapSubchannels: pregapSubchannels,
+                storedPregapMode:
+                    storedPregap > 0
+                        ? declaration.PregapMode
+                        : null,
+                storedPregapUserDataOffset:
+                    pregapWindow.Item1));
+
+            physicalFrameOffset = checked(
+                firstSector +
+                dataFrames +
+                padding +
+                declaration.PostgapFrames);
+
+            chdFrameOffset = checked(
+                chdFrameOffset +
+                AlignTrackFrames(declaration.FrameCount));
         }
-        if (checked(chdFrameOffset * ChdConstants.CdFrameSize) != layout.LogicalBytes)
-            throw new InvalidDataException("The CHD track metadata does not cover the logical CD frames.");
+
+        if (checked(chdFrameOffset *
+                ChdConstants.CdFrameSize) !=
+            layout.LogicalBytes)
+        {
+            throw new InvalidDataException(
+                "The CHD track metadata does not cover the logical CD frames.");
+        }
+
         return tracks;
     }
 
@@ -248,34 +387,143 @@ public sealed class ChdOpticalReader : IMediaImageReader
         return (tracks, isDvd);
     }
 
-    private static ChdOpticalTrackMetadata ParseTrackMetadata(uint tag, string text)
+    private static (int Size, bool Separated)
+        ParseSubchannelType(string type)
     {
-        if (!text.StartsWith(ChdConstants.CdTrackMetadataPrefix, StringComparison.Ordinal))
-            throw new InvalidDataException("A CHD optical track metadata record is invalid.");
-        var values = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(token => token.Split(':', 2)).Where(parts => parts.Length == 2).ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
-        bool gdRom = tag is ChdConstants.GdRomTrackMetadataTag or ChdConstants.GdRomLegacyTrackMetadataTag;
-        bool extended = gdRom || tag == ChdConstants.CdTrackMetadata2Tag;
-        var required = extended ? new[] { "TRACK", "TYPE", "SUBTYPE", "FRAMES", "PREGAP", "PGTYPE", "PGSUB", "POSTGAP" } : new[] { "TRACK", "TYPE", "SUBTYPE", "FRAMES" };
-        if (required.Any(key => !values.ContainsKey(key)) || (gdRom && !values.ContainsKey("PAD")))
-            throw new InvalidDataException("A CHD optical track metadata record is incomplete.");
-
-        var trackNumber = ParsePositiveInt(values["TRACK"], "track number");
-        var frameCount = ParsePositiveLong(values["FRAMES"], "frame count");
-        var (mode, dataSize) = ParseTrackType(values["TYPE"]);
-        var subchannelSize = values["SUBTYPE"] switch
+        return type switch
         {
-            "NONE" => 0,
-            "RW" or "RW_RAW" => OpticalSectorConstants.SubchannelSize,
-            _ => throw new NotSupportedException($"Unsupported CHD subchannel type '{values["SUBTYPE"]}'.")
+            ChdPregapConstants.NoSubchannels => (0, false),
+
+            ChdPregapConstants.SeparatedSubchannels => (
+                OpticalSectorConstants.SubchannelSize,
+                true),
+
+            ChdPregapConstants.InterleavedSubchannels => (
+                OpticalSectorConstants.SubchannelSize,
+                false),
+
+            _ => throw new NotSupportedException(
+                string.Format(ChdPregapConstants.UnsupportedSubtype, type))
         };
-        var pregap = extended ? ParseNonNegativeLong(values["PREGAP"], "pregap") : 0;
-        var postgap = extended ? ParseNonNegativeLong(values["POSTGAP"], "postgap") : 0;
-        var pregapStored = extended && values["PGTYPE"].StartsWith('V');
-        return new ChdOpticalTrackMetadata(trackNumber, mode, dataSize, subchannelSize, frameCount, pregap, postgap, pregapStored)
+    }
+
+    private static ChdOpticalTrackMetadata ParseTrackMetadata(
+        uint tag,
+        string text)
+    {
+        if (!text.StartsWith(
+                ChdConstants.CdTrackMetadataPrefix,
+                StringComparison.Ordinal))
+        {
+            throw new InvalidDataException(
+                "A CHD optical track metadata record is invalid.");
+        }
+
+        var values = text
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(token => token.Split(':', 2))
+            .Where(parts => parts.Length == 2)
+            .ToDictionary(
+                parts => parts[0],
+                parts => parts[1],
+                StringComparer.Ordinal);
+
+        bool gdRom = tag is
+            ChdConstants.GdRomTrackMetadataTag or
+            ChdConstants.GdRomLegacyTrackMetadataTag;
+
+        bool extended =
+            gdRom ||
+            tag == ChdConstants.CdTrackMetadata2Tag;
+
+        string[] required = extended
+            ? [
+                "TRACK", "TYPE", "SUBTYPE", "FRAMES",
+                "PREGAP", ChdPregapConstants.TypeKey, ChdPregapConstants.SubtypeKey, "POSTGAP"
+              ]
+            : [
+                "TRACK", "TYPE", "SUBTYPE", "FRAMES"
+              ];
+
+        if (required.Any(key => !values.ContainsKey(key)) ||
+            (gdRom && !values.ContainsKey("PAD")))
+        {
+            throw new InvalidDataException(
+                "A CHD optical track metadata record is incomplete.");
+        }
+
+        int trackNumber = ParsePositiveInt(
+            values["TRACK"], "track number");
+
+        long frameCount = ParsePositiveLong(
+            values["FRAMES"], "frame count");
+
+        var (mode, dataSize) =
+            ParseTrackType(values["TYPE"]);
+
+        var (subchannelSize, separated) =
+            ParseSubchannelType(values["SUBTYPE"]);
+
+        long pregap = extended
+            ? ParseNonNegativeLong(
+                values["PREGAP"], "pregap")
+            : 0;
+
+        long postgap = extended
+            ? ParseNonNegativeLong(
+                values["POSTGAP"], "postgap")
+            : 0;
+
+        bool pregapStored =
+            extended &&
+            pregap > 0 &&
+            values[ChdPregapConstants.TypeKey].StartsWith(ChdPregapConstants.StoredTypePrefix);
+
+        OpticalTrackMode pregapMode = mode;
+
+        int pregapDataSize = 0;
+        int pregapSubchannelSize = 0;
+
+        bool pregapSeparated = false;
+
+        if (pregapStored)
+        {
+            (pregapMode, pregapDataSize) =
+                ParseTrackType(values[ChdPregapConstants.TypeKey][1..]);
+
+            (pregapSubchannelSize, pregapSeparated) =
+                ParseSubchannelType(values[ChdPregapConstants.SubtypeKey]);
+        }
+
+        return new ChdOpticalTrackMetadata(
+            trackNumber,
+            mode,
+            dataSize,
+            subchannelSize,
+            frameCount,
+            pregap,
+            postgap,
+            pregapStored)
         {
             IsGdRom = gdRom,
-            PaddingFrames = gdRom ? ParseNonNegativeLong(values["PAD"], "padding") : 0,
-            UsesLittleEndianAudio = tag == ChdConstants.GdRomLegacyTrackMetadataTag
+
+            PaddingFrames = gdRom
+                ? ParseNonNegativeLong(
+                    values["PAD"], "padding")
+                : 0,
+
+            UsesLittleEndianAudio =
+                tag == ChdConstants.GdRomLegacyTrackMetadataTag,
+
+            PregapMode = pregapMode,
+
+            PregapDataSize = pregapDataSize,
+
+            PregapSubchannelSize = pregapSubchannelSize,
+
+            SubchannelsSeparated = separated,
+
+            PregapSubchannelsSeparated = pregapSeparated
         };
     }
 

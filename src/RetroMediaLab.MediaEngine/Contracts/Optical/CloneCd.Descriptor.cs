@@ -5,7 +5,7 @@ namespace RetroMediaLab.MediaEngine.Contracts;
 /// <summary>Contains the validated CloneCD descriptor structure required to expose its raw image.</summary>
 public sealed class CloneCdDescriptor
 {
-    public CloneCdDescriptor(int version, int sessionCount, string? catalogNumber, IReadOnlyList<CloneCdTocEntry> tocEntries, IReadOnlyList<CueTrackDeclaration> tracks, IReadOnlyDictionary<int, IReadOnlyDictionary<string, int>> sessions)
+    public CloneCdDescriptor(int version, int sessionCount, string? catalogNumber, IReadOnlyList<CloneCdTocEntry> tocEntries, IReadOnlyList<CueTrackDeclaration> tracks, IReadOnlyDictionary<int, IReadOnlyDictionary<string, int>> sessions, int dataTracksScrambled = 0, int cdTextLength = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sessionCount);
@@ -16,6 +16,10 @@ public sealed class CloneCdDescriptor
         if (tracks.Count == 0) throw new ArgumentException("A CloneCD descriptor requires tracks.", nameof(tracks));
         if (sessions.Count != sessionCount) throw new ArgumentException("The declared CloneCD session count does not match its sections.", nameof(sessions));
 
+        ArgumentOutOfRangeException.ThrowIfNegative(dataTracksScrambled);
+        ArgumentOutOfRangeException.ThrowIfNegative(cdTextLength);
+        DataTracksScrambled = dataTracksScrambled;
+        CdTextLength = cdTextLength;
         Version = version;
         SessionCount = sessionCount;
         CatalogNumber = catalogNumber;
@@ -25,6 +29,8 @@ public sealed class CloneCdDescriptor
             sessions.ToDictionary(pair => pair.Key, pair => (IReadOnlyDictionary<string, int>)new ReadOnlyDictionary<string, int>(new Dictionary<string, int>(pair.Value, StringComparer.OrdinalIgnoreCase))));
     }
 
+    public int DataTracksScrambled { get; }
+    public int CdTextLength { get; }
     public int Version { get; }
     public int SessionCount { get; }
     public string? CatalogNumber { get; }

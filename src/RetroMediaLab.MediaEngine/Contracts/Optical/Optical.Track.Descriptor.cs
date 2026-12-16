@@ -1,3 +1,4 @@
+using RetroMediaLab.MediaEngine.Constants;
 using System.Collections.ObjectModel;
 using RetroMediaLab.MediaEngine.Enums;
 using RetroMediaLab.MediaEngine.Images.Reading.Optical;
@@ -32,7 +33,10 @@ public sealed partial class OpticalTrackDescriptor : IMediaOpticalTrack
         int subchannelBytesPerSector = 0,
         long storedPregapSectors = 0,
         long? storedPregapSourceOffset = null,
-        int subchannelStride = 0)
+        int subchannelStride = 0,
+        OpticalSubchannelStorage? pregapSubchannels = null,
+        OpticalTrackMode? storedPregapMode = null,
+        int? storedPregapUserDataOffset = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sessionNumber);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(trackNumber);
@@ -69,6 +73,14 @@ public sealed partial class OpticalTrackDescriptor : IMediaOpticalTrack
                 || storedPregapSourceOffset < 0
                 || storedPregapSourceOffset > dataSource.Length - checked(storedPregapSectors * storedSectorSize)))
             throw new ArgumentException("The stored pregap exceeds its source.", nameof(storedPregapSourceOffset));
+
+        if (pregapSubchannels is not null && pregapSubchannels.SectorCount > storedPregapSectors)
+            throw new ArgumentException(OpticalPregapDiagnostics.PregapSubchannelsExceedStored, nameof(pregapSubchannels));
+        PregapSubchannels = pregapSubchannels;
+        StoredPregapMode = storedPregapMode ?? mode;
+        StoredPregapUserDataOffset = storedPregapUserDataOffset ?? userDataOffset;
+        if (StoredPregapUserDataOffset < 0 || StoredPregapUserDataOffset >= storedSectorSize)
+            throw new ArgumentOutOfRangeException(nameof(storedPregapUserDataOffset));
 
         SessionNumber = sessionNumber;
         TrackNumber = trackNumber;
@@ -123,8 +135,93 @@ public sealed partial class OpticalTrackDescriptor : IMediaOpticalTrack
     public long StoredPregapSectors { get; }
     public long? StoredPregapSourceOffset { get; }
     public int SubchannelStride { get; }
+    public OpticalSubchannelStorage? PregapSubchannels { get; }
+    public long StoredSubchannelPregapSectors => PregapSubchannels?.SectorCount ?? 0;
+    public OpticalTrackMode StoredPregapMode { get; }
+    public int StoredPregapUserDataOffset { get; }
+
     public bool HasSubchannels => SubchannelSource is not null;
     public bool IsAudio => Mode == OpticalTrackMode.Audio;
 
     public ValueTask<byte[]> ReadUserDataAsync(long relativeSector, CancellationToken cancellationToken = default) => SectorReader.ReadUserDataAsync(this, relativeSector, cancellationToken);
+    internal bool HasStoredSubchannel(long relativeSector)
+    {
+        if (relativeSector < 0)
+        {
+            return PregapSubchannels is { } pregap &&
+                relativeSector >= -pregap.SectorCount;
+        }
+
+        return HasSubchannels &&
+            relativeSector < SectorCount;
+    }
+
+    internal int GetStoredSubchannelWidth(
+        long relativeSector)
+    {
+        return relativeSector < 0
+            ? PregapSubchannels?.BytesPerSector ?? 0
+            : SubchannelBytesPerSector;
+    }
+
+    internal ValueTask ReadStoredSubchannelAsync(
+        long relativeSector,
+        Memory<byte> destination,
+        CancellationToken cancellationToken)
+    {
+        if (!HasStoredSubchannel(relativeSector))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(relativeSector));
+        }
+
+        if (relativeSector < 0)
+        {
+            OpticalSubchannelStorage pregap =
+                PregapSubchannels!;
+
+            if (destination.Length != pregap.BytesPerSector)
+            {
+                throw new ArgumentException(
+                    OpticalPregapDiagnostics.InvalidSubchannelLength,
+                    nameof(destination));
+            }
+
+            return pregap.Source.ReadExactlyAsync(
+                pregap.GetOffset(
+                    relativeSector + pregap.SectorCount),
+                destination,
+                cancellationToken);
+        }
+
+        if (destination.Length != SubchannelBytesPerSector)
+        {
+            throw new ArgumentException(
+                OpticalPregapDiagnostics.InvalidSubchannelLength,
+                nameof(destination));
+        }
+
+        return SubchannelSource!.ReadExactlyAsync(
+            checked(
+                SubchannelSourceOffset +
+                relativeSector * SubchannelStride),
+            destination,
+            cancellationToken);
+    }
+
+    internal OpticalTrackMode GetStoredMode(
+        long relativeSector)
+    {
+        return relativeSector < 0
+            ? StoredPregapMode
+            : Mode;
+    }
+
+    internal int GetStoredUserDataOffset(
+        long relativeSector)
+    {
+        return relativeSector < 0
+            ? StoredPregapUserDataOffset
+            : UserDataOffset;
+    }
 }

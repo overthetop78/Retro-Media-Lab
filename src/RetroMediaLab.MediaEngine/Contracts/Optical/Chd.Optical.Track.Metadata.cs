@@ -13,7 +13,7 @@ internal sealed class ChdOpticalTrackMetadata
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameCount);
         ArgumentOutOfRangeException.ThrowIfNegative(pregapFrames);
         ArgumentOutOfRangeException.ThrowIfNegative(postgapFrames);
-        if (pregapFrames >= frameCount)
+        if (pregapStored && pregapFrames >= frameCount)
             throw new ArgumentException("The CHD pregap must be shorter than the track.", nameof(pregapFrames));
 
         TrackNumber = trackNumber;
@@ -37,4 +37,13 @@ internal sealed class ChdOpticalTrackMetadata
     public long PaddingFrames { get; init; }
     public bool IsGdRom { get; init; }
     public bool UsesLittleEndianAudio { get; init; }
+    public OpticalTrackMode PregapMode { get; init; }
+
+    public int PregapDataSize { get; init; }
+
+    public int PregapSubchannelSize { get; init; }
+
+    public bool SubchannelsSeparated { get; init; }
+
+    public bool PregapSubchannelsSeparated { get; init; }
 }

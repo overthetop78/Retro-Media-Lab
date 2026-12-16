@@ -1,3 +1,4 @@
+using IMediaRandomAccessData = RetroMediaLab.MediaFileSystems.Interfaces.IMediaRandomAccessData;
 using System.IO;
 using RetroMediaLab.MediaEngine.Images.Reading.Sources;
 using System.Runtime.ExceptionServices;
@@ -17,6 +18,7 @@ public sealed partial class OpticalDiscSession : IDisposable
     private readonly List<IDisposable> _sourceLeases = [];
     private byte[][]? _cachedSectors;
     private byte[]?[]? _cachedSubchannels;
+    private byte[]?[]? _cachedPregapSubchannels;
     public IReadOnlyList<OpticalDiscTrack> Tracks { get; }
     public string? MediaProfile => _document.Metadata.GetValueOrDefault("mediaProfile");
     public string FormatId => _document.FormatId;
@@ -40,12 +42,23 @@ public sealed partial class OpticalDiscSession : IDisposable
         Tracks = Array.AsReadOnly(_tracks.Select((track,index) => CreateTrack(track,index==0 ? document.Metadata : null)).ToArray());
         try
         {
-            foreach (var source in _tracks.SelectMany(track => new[] { track.DataSource, track.SubchannelSource is OpticalSubchannelData separated ? separated.Source : track.SubchannelSource }).OfType<FileRandomAccessData>().Distinct())
-                _sourceLeases.Add(source.LeaseForOpticalSession());
+            foreach (var source in _tracks
+                .SelectMany(EnumerateTrackSources)
+                .Select(source => source is OpticalSubchannelData separated
+                    ? separated.Source
+                    : source)
+                .OfType<FileRandomAccessData>()
+                .Distinct())
+            {
+                _sourceLeases.Add(
+                    source.LeaseForOpticalSession());
+            }
         }
         catch
         {
-            foreach (var lease in _sourceLeases) lease.Dispose();
+            foreach (var lease in _sourceLeases)
+                lease.Dispose();
+
             throw;
         }
     }
@@ -144,33 +157,102 @@ public sealed partial class OpticalDiscSession : IDisposable
     }
 
     /// <summary>Caches decoded sectors once; cancellation leaves the existing streaming session usable.</summary>
-    public async Task PrecacheAsync(CancellationToken cancellationToken = default)
+    public async Task PrecacheAsync(
+        CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed,this);
-        if (_cachedSectors is not null) return;
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_cachedSectors is not null)
+            return;
+
         byte[][] sectors = new byte[_tracks.Length][];
-        byte[]?[] subchannels = new byte[_tracks.Length][];
+
+        byte[]?[] subchannels =
+            new byte[_tracks.Length][];
+
+        byte[]?[] pregapSubchannels =
+            new byte[_tracks.Length][];
+
         for (int index = 0; index < _tracks.Length; index++)
         {
             OpticalTrackDescriptor track = _tracks[index];
-            long storedCount = track.SectorCount + track.StoredPregapSectors;
-            sectors[index] = new byte[checked((int)(storedCount * track.StoredSectorSize))];
-            if (track.HasSubchannels) subchannels[index] = new byte[checked((int)(track.SectorCount * track.SubchannelBytesPerSector))];
-            for (long sector = -track.StoredPregapSectors; sector < track.SectorCount; sector++)
+
+            long storedCount = checked(
+                track.SectorCount +
+                track.StoredPregapSectors);
+
+            sectors[index] = new byte[checked((int)(
+                storedCount * track.StoredSectorSize))];
+
+            if (track.HasSubchannels)
+            {
+                subchannels[index] = new byte[checked((int)(
+                    track.SectorCount *
+                    track.SubchannelBytesPerSector))];
+            }
+
+            if (track.PregapSubchannels is { } pregap)
+            {
+                pregapSubchannels[index] =
+                    new byte[checked((int)(
+                        pregap.SectorCount *
+                        pregap.BytesPerSector))];
+            }
+
+            for (long sector = -track.StoredPregapSectors;
+                sector < track.SectorCount;
+                sector++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                Memory<byte> target = sectors[index].AsMemory(checked((int)((sector + track.StoredPregapSectors) * track.StoredSectorSize)),track.StoredSectorSize);
-                await _sectors.ReadStoredSectorAsync(track,sector,target,cancellationToken).ConfigureAwait(false);
-                if (sector >= 0 && subchannels[index] is { } sub)
+
+                Memory<byte> target = sectors[index].AsMemory(
+                    checked((int)(
+                        (sector + track.StoredPregapSectors) *
+                        track.StoredSectorSize)),
+                    track.StoredSectorSize);
+
+                await _sectors.ReadStoredSectorAsync(
+                    track,
+                    sector,
+                    target,
+                    cancellationToken).ConfigureAwait(false);
+
+                if (!track.HasStoredSubchannel(sector))
+                    continue;
+
+                int width =
+                    track.GetStoredSubchannelWidth(sector);
+
+                byte[] data;
+                long cacheSector;
+
+                if (sector < 0)
                 {
-                    int width = track.SubchannelBytesPerSector;
-                    int destinationOffset = checked((int)(sector * width));
-                    long sourceOffset = checked(track.SubchannelSourceOffset + sector * track.SubchannelStride);
-                    await track.SubchannelSource!.ReadExactlyAsync(sourceOffset,
-                        sub.AsMemory(destinationOffset, width), cancellationToken).ConfigureAwait(false);
+                    data = pregapSubchannels[index]!;
+
+                    cacheSector =
+                        sector +
+                        track.StoredSubchannelPregapSectors;
                 }
+                else
+                {
+                    data = subchannels[index]!;
+                    cacheSector = sector;
+                }
+
+                Memory<byte> subchannelTarget =
+                    data.AsMemory(
+                        checked((int)(cacheSector * width)),
+                        width);
+
+                await track.ReadStoredSubchannelAsync(
+                    sector,
+                    subchannelTarget,
+                    cancellationToken).ConfigureAwait(false);
             }
         }
+
+        _cachedPregapSubchannels = pregapSubchannels;
         _cachedSubchannels = subchannels;
         _cachedSectors = sectors;
     }
@@ -185,29 +267,66 @@ public sealed partial class OpticalDiscSession : IDisposable
             _sourceLeases.Clear();
             _cachedSectors = null;
             _cachedSubchannels = null;
+            _cachedPregapSubchannels = null;
             _playbackSubchannel = null;
             _playbackData = _playbackAudio = _playbackLogical = _playbackRaw = null;
         }
     }
-    internal static void ReleaseDocument(MediaImageDocument document)
+    internal static void ReleaseDocument(
+        MediaImageDocument document)
     {
         Exception? failure = null;
+
         try
         {
-            if (document.Representation is OpticalMediaImageRepresentation { Tracks: { } tracks })
+            if (document.Representation is
+                OpticalMediaImageRepresentation
+                {
+                    Tracks: { } tracks
+                })
             {
-                HashSet<object> released = new(ReferenceEqualityComparer.Instance);
+                HashSet<object> released =
+                    new(ReferenceEqualityComparer.Instance);
+
                 foreach (OpticalTrackDescriptor track in tracks)
                 {
-                    foreach (object? resource in new object?[] {track.DataSource,track.SubchannelSource})
+                    foreach (var source in EnumerateTrackSources(track))
                     {
-                        if (resource is not IDisposable disposable || !released.Add(resource)) continue;
-                        try { disposable.Dispose(); } catch (Exception error) { failure ??= error; }
+                        if (source is not IDisposable disposable ||
+                            !released.Add(source))
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            disposable.Dispose();
+                        }
+                        catch (Exception error)
+                        {
+                            failure ??= error;
+                        }
                     }
                 }
             }
         }
-        finally { document.Source.Drive?.Reset(); }
-        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+        finally
+        {
+            document.Source.Drive?.Reset();
+        }
+
+        if (failure is not null)
+            ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+    private static IEnumerable<IMediaRandomAccessData>
+        EnumerateTrackSources(OpticalTrackDescriptor track)
+    {
+        yield return track.DataSource;
+
+        if (track.SubchannelSource is { } subchannel)
+            yield return subchannel;
+
+        if (track.PregapSubchannels is { } pregap)
+            yield return pregap.Source;
     }
 }

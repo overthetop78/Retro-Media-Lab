@@ -63,25 +63,107 @@ public sealed class AlcoholMdsReader : IMediaImageReader
         var descriptors = new List<OpticalTrackDescriptor>();
         foreach (var session in sessions)
         {
-            var ordered = session.Tracks.OrderBy(track => track.StartSector).ToArray();
-            for (var index = 0; index < ordered.Length; index++)
+            var ordered = session.Tracks
+                .OrderBy(track => track.StartSector)
+                .ToArray();
+
+            for (int index = 0; index < ordered.Length; index++)
             {
                 var track = ordered[index];
                 var source = sources[track.DataPath];
-                var availableSectors = (source.Length - track.StartOffset) / track.SectorSize;
-                if (track.StartOffset < 0 || track.StartOffset > source.Length || availableSectors <= 0)
-                    throw new InvalidDataException($"MDS track {track.TrackNumber} starts outside its MDF file.");
-                var next = ordered.Skip(index + 1).FirstOrDefault(candidate => candidate.DataPath.Equals(track.DataPath, StringComparison.OrdinalIgnoreCase) && candidate.StartOffset > track.StartOffset);
-                var sectorCount = next is null ? availableSectors : (next.StartOffset - track.StartOffset) / track.SectorSize;
-                var sessionRemaining = session.EndSector - track.StartSector;
-                if (sessionRemaining > 0) sectorCount = Math.Min(sectorCount, sessionRemaining);
-                if (sectorCount <= 0 || track.StartOffset > source.Length - checked(sectorCount * track.SectorSize))
-                    throw new InvalidDataException($"MDS track {track.TrackNumber} exceeds its MDF file.");
 
-                var interleavedSubchannels = track.SubchannelMode != 0;
-                var payloadSize = interleavedSubchannels ? track.SectorSize - OpticalSectorConstants.SubchannelSize : track.SectorSize;
+                long sectorCount = track.SectorCount;
+
+                if (sectorCount <= 0 ||
+                    track.StartOffset < 0 ||
+                    track.StartOffset >
+                        source.Length - checked(
+                            sectorCount * track.SectorSize))
+                {
+                    throw new InvalidDataException(
+                        $"MDS track {track.TrackNumber} exceeds its MDF file.");
+                }
+
+                long storedPregap = 0;
+
+                long pregapBytes = checked(
+                    track.PregapSectors * track.SectorSize);
+
+                long candidateOffset =
+                    track.StartOffset - pregapBytes;
+
+                if (track.PregapSectors > 0 &&
+                    candidateOffset >= 0)
+                {
+                    var previous = sessions
+                        .SelectMany(item => item.Tracks)
+                        .Where(candidate =>
+                            candidate.DataPath.Equals(
+                                track.DataPath,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            candidate.StartOffset < track.StartOffset)
+                        .OrderByDescending(
+                            candidate => candidate.StartOffset)
+                        .FirstOrDefault();
+
+                    long previousEnd = previous is null
+                        ? 0
+                        : checked(
+                            previous.StartOffset +
+                            previous.SectorCount *
+                            previous.SectorSize);
+
+                    if (candidateOffset == previousEnd)
+                    {
+                        storedPregap = track.PregapSectors;
+                    }
+                }
+
+                long syntheticPregap =
+                    track.PregapSectors - storedPregap;
+
+                bool hasSubchannels =
+                    track.SubchannelMode != 0;
+
+                int payloadSize = hasSubchannels
+                    ? track.SectorSize -
+                        OpticalSectorConstants.SubchannelSize
+                    : track.SectorSize;
+
                 var mode = ResolveMode(track, payloadSize);
-                var (userOffset, userLength) = ResolveUserWindow(mode);
+
+                var (userOffset, userLength) =
+                    ResolveUserWindow(mode);
+
+                OpticalSubchannelStorage? pregapSubchannels = null;
+
+                if (hasSubchannels && storedPregap > 0)
+                {
+                    var pregapSource =
+                        new AlcoholMdsSubchannelData(
+                            source,
+                            candidateOffset,
+                            track.SectorSize,
+                            storedPregap);
+
+                    pregapSubchannels =
+                        new OpticalSubchannelStorage(
+                            pregapSource,
+                            0,
+                            storedPregap,
+                            OpticalSectorConstants.SubchannelSize,
+                            OpticalSectorConstants.SubchannelSize);
+                }
+
+                OpticalTrackIndex[] indexes =
+                    track.PregapSectors == 0
+                    ? [new OpticalTrackIndex(1, 0)]
+                    : [
+                        new OpticalTrackIndex(
+                            0, -track.PregapSectors),
+                        new OpticalTrackIndex(1, 0)
+                      ];
+
                 descriptors.Add(new OpticalTrackDescriptor(
                     session.Number,
                     track.TrackNumber,
@@ -93,12 +175,32 @@ public sealed class AlcoholMdsReader : IMediaImageReader
                     userLength,
                     source,
                     track.StartOffset,
-                    [new OpticalTrackIndex(1, 0)],
+                    indexes,
+                    pregapSectors: syntheticPregap,
                     flags: ControlFlags(track.AdrControl),
-                    subchannelSource: interleavedSubchannels ? new AlcoholMdsSubchannelData(source, track.StartOffset, track.SectorSize, sectorCount) : null,
+                    subchannelSource:
+                        hasSubchannels
+                            ? new AlcoholMdsSubchannelData(
+                                source,
+                                track.StartOffset,
+                                track.SectorSize,
+                                sectorCount)
+                            : null,
                     subchannelSourceOffset: 0,
-                    subchannelBytesPerSector: interleavedSubchannels ? OpticalSectorConstants.SubchannelSize : 0,
-                    subchannelStride: interleavedSubchannels ? 96 : 0));
+                    subchannelBytesPerSector:
+                        hasSubchannels
+                            ? OpticalSectorConstants.SubchannelSize
+                            : 0,
+                    storedPregapSectors: storedPregap,
+                    storedPregapSourceOffset:
+                        storedPregap > 0
+                            ? candidateOffset
+                            : null,
+                    subchannelStride:
+                        hasSubchannels
+                            ? OpticalSectorConstants.SubchannelSize
+                            : 0,
+                    pregapSubchannels: pregapSubchannels));
             }
         }
 
@@ -159,8 +261,47 @@ public sealed class AlcoholMdsReader : IMediaImageReader
             var adrControl = span[AlcoholMdsConstants.TrackAdrControlOffset];
             var startSector = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(AlcoholMdsConstants.TrackStartSectorOffset, 4));
             var startOffset = checked((long)BinaryPrimitives.ReadUInt64LittleEndian(span.Slice(AlcoholMdsConstants.TrackStartOffsetOffset, 8)));
-            var dataPath = await ReadDataPathAsync(context, footerOffset, cancellationToken).ConfigureAwait(false);
-            tracks.Add(new AlcoholMdsTrackBlock(trackSession, trackNumber, trackMode, subchannelMode, adrControl, sectorSize, startSector, startOffset, footerOffset, dataPath));
+            ReadOnlyMemory<byte> extra =
+                await ReadRangeAsync(
+                    context,
+                    extraOffset,
+                    8,
+                    cancellationToken).ConfigureAwait(false);
+
+            long pregapSectors =
+                BinaryPrimitives.ReadUInt32LittleEndian(
+                    extra.Span[..4]);
+
+            long sectorCount =
+                BinaryPrimitives.ReadUInt32LittleEndian(
+                    extra.Span[4..8]);
+
+            if (sectorCount == 0)
+            {
+                throw new InvalidDataException(
+                    OpticalPregapDiagnostics.MdsTrackHasNoSectors);
+            }
+
+            var dataPath = await ReadDataPathAsync(
+                context,
+                footerOffset,
+                cancellationToken).ConfigureAwait(false);
+
+            tracks.Add(new AlcoholMdsTrackBlock(
+                trackSession,
+                trackNumber,
+                trackMode,
+                subchannelMode,
+                adrControl,
+                sectorSize,
+                startSector,
+                startOffset,
+                footerOffset,
+                dataPath)
+            {
+                PregapSectors = pregapSectors,
+                SectorCount = sectorCount
+            });
         }
 
         var resolvedEnd = leadOut ?? end;

@@ -169,7 +169,11 @@ public sealed class DiscJugglerCdiReader : IMediaImageReader
                     : 0,
                 subchannelStride: hasSubchannels
                     ? track.SectorSize
-                    : 0)
+                    : 0,
+                pregapSubchannels: hasSubchannels && track.Pregap > 0
+                    ? new OpticalSubchannelStorage(source, checked(track.DataOffset + payloadSize),
+                        track.Pregap, subchannelSize, track.SectorSize)
+                    : null)
             {
                 Metadata = trackMetadata
             });
