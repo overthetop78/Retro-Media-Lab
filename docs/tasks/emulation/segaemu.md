@@ -789,7 +789,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 
 - [x] Ventiler le coût mesuré d’AicaUpdate.
   - [x] Créer artifacts/taxi2-release-av/aica-profile/Bench.csproj et Program.cs pour comparer ARM7 et AICA dans les deux modes SH-4.
-  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.Recompiler.cs pour compter les appels et échantillonner séparément le moteur ARM7 et TimeStep.
+  - [x] Modifier temporairement src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.cs pour compter les appels et échantillonner séparément le moteur ARM7 et TimeStep.
   - [x] Modifier artifacts/taxi2-release-av/results.md avec la ventilation, restaurer la source et supprimer le banc.
 
 - [x] Identifier les exceptions du SH-4 pendant la cinématique Taxi 2.
@@ -909,7 +909,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
   - [ ] Modifier docs/emulation/dreamcast-fps.md avec les écarts de décodage et de cycles entre Arm7Di.Interpreter.cs, Arm7Di.cs et arm-new.h/arm7.cpp de Flycast, puis préciser le premier état ou échantillon divergent.
   - [ ] Modifier les fichiers ARM7 identifiés par la comparaison pour corriger la divergence PCM et les surcoûts mesurés. Inscrire leurs chemins et les corrections avant édition.
 - [ ] Exposer les trois sélecteurs indépendants dans RML.
-  - [ ] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs et src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs pour sélectionner leur moteur à l’exécution, après validation PCM des variantes. Préciser les fichiers des moteurs et les changements requis avant intervention.
+  - [ ] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.cs et src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaDsp.cs pour sélectionner leur moteur à l’exécution, après validation PCM des variantes. Préciser les fichiers des moteurs et les changements requis avant intervention.
   - [ ] Modifier src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Constants/OptionConstants.cs et src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Services/ManagedCore.Dreamcast.cs pour raccorder SH-4 Interpréteur/Dynarec, ARM7 Interpréteur/Dynarec et DSP AICA Désactivé/Interpréteur/Dynarec aux réglages RML.
   - [ ] Modifier les ressources communes et traduites des réglages avec les seuls libellés manquants, en inscrivant les chemins exacts avant édition.
   - [ ] Modifier docs/emulation/dreamcast-fps.md avec les preuves de sélection effective et de fidélité audio avant de valider les gains.
@@ -919,7 +919,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
 
 - [x] Isoler le coût de sélection de la lecture d’opcode ARM7.
   - [x] Modifier docs/emulation/dreamcast-fps.md avec la comparaison du budget de cycles et de la lecture d’opcode initiale.
-  - [x] Préparer une variante de src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs et Arm7Di.Interpreter.cs qui lit l’opcode dans RunInterpreter et passe directement l’opcode à ExecuteInstruction, comme le choix de lecture à la compilation dans Flycast. Comparer les images et le PCM à la référence ainsi que le temps par image avant de conserver la variante.
+  - [x] Préparer une variante de src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.cs et Arm7Di.Interpreter.cs qui lit l’opcode dans RunInterpreter et passe directement l’opcode à ExecuteInstruction, comme le choix de lecture à la compilation dans Flycast. Comparer les images et le PCM à la référence ainsi que le temps par image avant de conserver la variante.
 
 - [ ] Reproduire la divergence avec une granularité d’une trame.
   - [x] Créer artifacts/dreamcast-arm7-ab/Bench.csproj et Program.cs pour relever le PCM par trame et chronométrer RunFrame sur Taxi 2.
@@ -949,7 +949,7 @@ Tentative Vdp.Output abandonnee : les variantes mesurees plus lentes ont toutes 
   - [x] Modifier docs/emulation/dreamcast-fps.md avec le premier écart PCM observé et sa relation avec la trace des registres.
 
 - [x] Rendre sélectionnable le moteur ARM7 en conservant le dynarec par défaut.
-  - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs et Arm7Di.Recompiler.cs pour réunir le choix moteur, la tranche et l’anticipation IRQ sans modifier leurs calculs respectifs.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.cs et Arm7Di.Recompiler.cs pour réunir le choix moteur, la tranche et l’anticipation IRQ sans modifier leurs calculs respectifs.
   - [x] Modifier src/RetroMediaLab.Chips/Audio/Yamaha/AICA/AicaMachine.cs pour exposer le choix ARM7 au module d’émulation.
 
   - [x] Créer deux DLL Chips Release sous artifacts/dreamcast-arm7-ab pour vérifier la compilation standard et ARM7_DYNAREC_NONE.

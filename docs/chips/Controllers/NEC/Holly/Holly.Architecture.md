@@ -503,8 +503,8 @@ Sources concernées, regroupées par projet :
 - `src\RetroMediaLab.Chips\Audio\Yamaha\YM2413\Sample\Services\Synthesis\Ym2413.Sample.Channel.cs`
 - `src\RetroMediaLab.Chips\Audio\Yamaha\YM2612\Services\Registers\Ym2612.Mode.cs`
 - `src\RetroMediaLab.Chips\Audio\Yamaha\YM2612\Services\Registers\Ym2612.Registers.cs`
-- `src\RetroMediaLab.Chips\CPU\ARM\ARMv3\ARM7\Arm7Di.Interpreter.cs`
-- `src\RetroMediaLab.Chips\CPU\ARM\ARMv3\ARM7\Arm7Di.Recompiler.Contracts.cs`
+- `src\RetroMediaLab.Chips\CPU\ARM\ARM7\ARM7DI\Arm7Di.Interpreter.cs`
+- `src\RetroMediaLab.Chips\CPU\ARM\ARM7\ARM7DI\Arm7Di.Recompiler.Contracts.cs`
 - `src\RetroMediaLab.Chips\CPU\Hitachi\SH4\Sh4.MmuCore.cs`
 - `src\RetroMediaLab.Chips\CPU\Hitachi\SH4\Sh4.UnwindInfo.Posix.cs`
 - `src\RetroMediaLab.Chips\CPU\Hitachi\SH4\Sh4.Virtual.Memory.Contracts.cs`
@@ -556,7 +556,7 @@ Validation des premières corrections : compilation Debug Sega réussie, zéro e
   - [x] Modifier `YM2413/{Cycle/Services/Synthesis/Ym2413.Cycle.Instrument.cs,Sample/Services/Generators/Ym2413.Sample.Envelope.cs,Sample/Services/Generators/Ym2413.Sample.Rhythm.cs,Sample/Services/Registers/Ym2413.Sample.Registers.cs,Sample/Services/Synthesis/Ym2413.Sample.Channel.cs}` : retirer uniquement les initialisations nulles inutiles des références locales ; laisser le compilateur vérifier leur affectation certaine.
   - [x] Modifier `YM2612/Services/Registers/{Ym2612.Mode.cs,Ym2612.Registers.cs}` selon le même principe, sans modifier les calculs.
 - [x] Expliciter les conversions des rotations ARM et de l’en-tête TCP.
-  - [x] Modifier `CPU/ARM/ARMv3/ARM7/Arm7Di.Interpreter.cs` : effectuer le décalage du bit de retenue sur uint, en conservant exactement les 32 bits du résultat.
+  - [x] Modifier `CPU/ARM/ARM7/ARM7DI/Arm7Di.Interpreter.cs` : effectuer le décalage du bit de retenue sur uint, en conservant exactement les 32 bits du résultat.
   - [x] Modifier `Network/Backends/PicoTcp/PicoTcp.cs` : utiliser le champ Jumbo non signé avant la troncature finale en octet.
 - [x] Harmoniser les signatures partielles.
   - [x] Modifier `CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` : nommer guestRegister comme dans les déclarations des quatre opérations de chargement/sauvegarde, sans toucher au code émis.

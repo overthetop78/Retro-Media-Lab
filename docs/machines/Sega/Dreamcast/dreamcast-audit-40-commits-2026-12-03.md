@@ -751,8 +751,8 @@ La page partagée est retrouvée indépendamment de l’ASID ; les contrôles de
 ### Point 3 — actions concrètes en cours
 
 - [x] Sécuriser l’interruption de compilation ARM7 du 3.2.
-  - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.Recompiler.cs, Compile : publier EntryPoints uniquement après CompileX64Backend réussi, avec le PC initial conservé séparément du PC de décodage.
-  - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.X64Recompiler.cs, CompileX64Backend et FlushX64Backend : restaurer la permission exécutable en finally ; remettre IcPtr à sa position initiale si la compilation échoue avant publication.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.cs, Compile : publier EntryPoints uniquement après CompileX64Backend réussi, avec le PC initial conservé séparément du PC de décodage.
+  - [x] Modifier src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.X64Recompiler.cs, CompileX64Backend et FlushX64Backend : restaurer la permission exécutable en finally ; remettre IcPtr à sa position initiale si la compilation échoue avant publication.
   - [x] Modifier ce document avec la validation ciblée de l’échec ARM7 et des cas carry/FPU/MMU déjà disponibles, sans déclarer la totalité du point 3 validée avant examen de ses autres sous-points.
 
 #### 3.2 — corrigé : publication ARM7 et permissions du cache

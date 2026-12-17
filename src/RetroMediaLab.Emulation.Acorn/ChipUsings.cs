@@ -1,7 +1,7 @@
 global using RetroMediaLab.Chips.Audio.TexasInstruments.SN764xx.SN76489A.Services;
-global using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Enums;
-global using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Interfaces;
-global using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Services;
+global using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
+global using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
+global using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 global using RetroMediaLab.Chips.CPU.Common.Enums;
 global using RetroMediaLab.Chips.CPU.Common.Interfaces;
 global using RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Enums;

@@ -6,7 +6,7 @@ using System.IO;
 using RetroMediaLab.Chips.Common.Memory;
 using RetroMediaLab.Chips.Tests.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
-using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
+using RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using RetroMediaLab.Chips.Controllers.NEC.Holly;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;

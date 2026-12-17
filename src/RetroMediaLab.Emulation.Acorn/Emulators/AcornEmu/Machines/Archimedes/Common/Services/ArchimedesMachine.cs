@@ -1,9 +1,9 @@
-using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM250.Services;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Enums;
-using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Enums;
-using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Interfaces;
-using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Services;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 using RetroMediaLab.Chips.Controllers.Hitachi.HDC.HD63463.Services;
 using RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Services;
 using RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Enums;

@@ -40,7 +40,7 @@ Les 201,58 FPS restent le relevé historique. Les 166,81 et 170,44 FPS comparent
 
   - [x] Ajouter les relevés de référence Taxi 2 PAL au document de cadence avec les journaux sources, la fenêtre et les limites du protocole historique. Appliquer le lot A/B/B/A aux prochains changements évalués.
 
-Les points suivants utilisent les noms de fichiers du worktree. Les chemins abrégés `SH4/`, `ARM7/`, `PVR/` et `DC/` désignent respectivement `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/`, `src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/`, `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/`.
+Les points suivants utilisent les noms de fichiers du worktree. Les chemins abrégés `SH4/`, `ARM7/`, `PVR/` et `DC/` désignent respectivement `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/`, `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/`, `src/RetroMediaLab.Chips/Video/NEC/PowerVr2/` et `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/`.
 
 ## 2. Interpréteur SH-4 — retirer le travail hôte qui se répète, puis corriger les écarts architecturaux
 
@@ -2651,9 +2651,9 @@ internal void DecodeClrmac(uint opcode)
   Dans `Arm7Di.Recompiler.cs`, appliquer le patch au sous-bloc qui reconstruit les transferts. Étendre le test de 3.3 aux quatre lignes, à LDM et STM, aux deux directions, à la condition vraie/fausse et aux positions R0 à R14. Vérifier la valeur réellement lue/écrite, l’adresse, Rn, les registres hors liste et les cycles du bloc. Pour les repliés, comparer registres, banques et PC à l’interpréteur actuel sur les cas définis du modèle. La trace reste activable selon 12.5.
 
 ```diff
-diff --git a/src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.Recompiler.cs b/src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.Recompiler.cs
---- a/src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.Recompiler.cs
-+++ b/src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.Recompiler.cs
+diff --git a/src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.cs b/src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.cs
+--- a/src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.cs
++++ b/src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.Recompiler.cs
 @@ -318,40 +318,27 @@
                  else
                  {

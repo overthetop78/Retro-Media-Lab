@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Enums;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Enums;
 using RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Enums;
 using System.Buffers.Binary;

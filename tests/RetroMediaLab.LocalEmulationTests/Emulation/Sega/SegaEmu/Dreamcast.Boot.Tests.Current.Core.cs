@@ -201,12 +201,12 @@ public sealed partial class DreamcastBootTests
         {
             const System.Reflection.BindingFlags flags =
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
-            Type arm = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7.Arm7Di", throwOnError: true)!;
+            Type arm = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI.Arm7Di", throwOnError: true)!;
             var run = arm.GetMethod("RunDynarec", flags)!.CreateDelegate<Action<uint>>();
             var storage = (ulong[])arm.GetField("RegisterStorage", flags)!.GetValue(null)!;
             var registers = System.Runtime.InteropServices.MemoryMarshal.Cast<ulong, uint>(storage.AsSpan());
             int cycles = Convert.ToInt32(Enum.Parse(typeof(Sh4Machine).Assembly.GetType(
-                "RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7.Arm7Register", throwOnError: true)!, "CYCL_CNT"));
+                "RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI.Arm7Register", throwOnError: true)!, "CYCL_CNT"));
             uint budget = (uint)arm.GetProperty("ArmCyclesPerSample", flags)!.GetValue(null)!;
             var bus = Sh4FirmwareContext.Active;
             bus.WriteMemory8(0xA0702C00, 1);
@@ -216,7 +216,7 @@ public sealed partial class DreamcastBootTests
             var display = typeof(Sh4HostNotifications).GetProperty("Display", flags)!;
             object? previousDisplay = display.GetValue(null);
             var injectedFailure = new InvalidOperationException("ARM7 callback failure injection");
-            Type compiler = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7.Arm7DiRecompiler", true)!;
+            Type compiler = typeof(Sh4Machine).Assembly.GetType("RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI.Arm7DiRecompiler", true)!;
             var spaceLeft = compiler.GetMethod("SpaceLeft", flags)!.CreateDelegate<Func<uint>>();
             var entries = (nuint[])compiler.GetField("EntryPoints", flags)!.GetValue(null)!;
             nuint compileEntry = (nuint)compiler.GetField("ArmCompileCode", flags)!.GetValue(null)!;

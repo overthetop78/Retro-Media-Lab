@@ -1,4 +1,4 @@
-using RetroMediaLab.Chips.CPU.ARM.ARMv2.ARM2.Enums;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Enums;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Constants.Arm250BoardConstants;

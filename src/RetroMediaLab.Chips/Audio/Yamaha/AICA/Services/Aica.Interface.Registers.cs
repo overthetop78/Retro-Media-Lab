@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
-using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
+using RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;
 

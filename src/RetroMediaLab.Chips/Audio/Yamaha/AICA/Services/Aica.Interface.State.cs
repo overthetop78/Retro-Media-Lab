@@ -1,6 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.CPU.ARM.ARMv3.ARM7;
+using RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.AICA;

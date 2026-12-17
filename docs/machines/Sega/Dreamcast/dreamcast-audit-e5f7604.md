@@ -890,9 +890,9 @@ Les variantes `SB_ADTSEL = 1` et `SB_ADTSEL = 2` passent en Release. Avec la sé
     - [ ] Optimiser les composants communs.
       - [ ] Modifier les chemins mesurés dans `src/RetroMediaLab.Chips/Controllers/NEC/Holly/Holly.System.Bus.cs`, `Sh4.Scheduler.cs` ou `Sh4.DmaRegisters.cs` en préservant les interruptions et échéances.
     - [ ] Optimiser l’interpréteur ARM7.
-      - [ ] Modifier `src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.cs` ou son fichier d’interprétation correspondant selon les coûts de dispatch, de registres et de mémoire mesurés.
+      - [ ] Modifier `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.cs` ou son fichier d’interprétation correspondant selon les coûts de dispatch, de registres et de mémoire mesurés.
     - [ ] Optimiser les dynarecs SH-4 et ARM7.
-      - [ ] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` et `src/RetroMediaLab.Chips/CPU/ARM/ARMv3/ARM7/Arm7Di.X64Recompiler.cs` sur les chemins confirmés du code généré, du chaînage ou de l’allocation des registres.
+      - [ ] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.X64Recompiler.cs` et `src/RetroMediaLab.Chips/CPU/ARM/ARM7/ARM7DI/Arm7Di.X64Recompiler.cs` sur les chemins confirmés du code généré, du chaînage ou de l’allocation des registres.
 
 La copie DMA recalcule la plage source à chaque frontière de mapping et passe par le découpage destination existant, qui conserve l’invalidation. Les quatre tests mémoire et les neuf cas DMA AICA et palette PowerVR sélectionnés passent en Debug. Les nouveaux cas de frontière couvrent le miroir RAM, côté source et côté destination.
 
