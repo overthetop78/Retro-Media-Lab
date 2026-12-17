@@ -8,14 +8,37 @@ internal sealed partial class Arm250FloppyDrive
     private ulong CoreHalfClocks=>_superIo.Floppy.WriteSignalHalfClocks;
     private uint _eventRotationNs;
     private int _eventDivider=3;
+    private ulong _eventStartCrystal;
+    private int _eventRotationTicks;
+    private bool _eventTimesDirty;
     // One half-tick of the 24 MHz crystal is exactly 125/6 nanoseconds.
     private static ulong HalfTicksToNanoseconds(ulong halfTicks)=>halfTicks/6*125+halfTicks%6*125/6;
     private ulong NowNanoseconds=>HalfTicksToNanoseconds(_superIo.CrystalTicks*2);
     internal void PrepareEvent()
     {
-        _eventStartNs=NowNanoseconds;
-        _eventRotationNs=(uint)((ulong)_rotation[_superIo.SelectedDrive]*1_000_000_000/C.ReferenceClockHz);
-        _eventCoreBase=CoreHalfClocks;_eventCrystalBase=_superIo.CrystalTicks;_eventDivider=_superIo.FloppyClockDivider;
+        _eventCrystalBase = _superIo.CrystalTicks;
+        _eventStartCrystal = _eventCrystalBase;
+        _eventRotationTicks = _rotation[_superIo.SelectedDrive];
+
+        _eventCoreBase = CoreHalfClocks;
+        _eventDivider = _superIo.FloppyClockDivider;
+
+        _eventTimesDirty = true;
+    }
+
+    private void MaterializeEventTimes()
+    {
+        if (!_eventTimesDirty)
+            return;
+
+        _eventStartNs =
+            HalfTicksToNanoseconds(_eventStartCrystal * 2);
+
+        _eventRotationNs = (uint)(
+            (ulong)_eventRotationTicks * 1_000_000_000 /
+            C.ReferenceClockHz);
+
+        _eventTimesDirty = false;
     }
     private ulong EventNanoseconds(ulong coreHalfClock)=>HalfTicksToNanoseconds(
         _eventCrystalBase*2+(coreHalfClock-_eventCoreBase)*(uint)_eventDivider);
@@ -35,7 +58,7 @@ internal sealed partial class Arm250FloppyDrive
             int unit=_superIo.SelectedDrive;
             bool rotating=Motor(unit)&&_images(unit) is not null;
             bool serial=rotating&&_superIo.Floppy.Active;
-            int cellTicks=C.ReferenceClockHz/((int)_superIo.Floppy.DataRate*(_superIo.Floppy.Mfm?2:1));
+            int cellTicks=serial ? C.ReferenceClockHz/((int)_superIo.Floppy.DataRate*(_superIo.Floppy.Mfm?2:1)) : 0;
             int elapsed=(int)Math.Min(remaining,serial?cellTicks-_rotation[unit]%cellTicks:int.MaxValue);
             elapsed=(int)Math.Min(elapsed,_superIo.NextEventTicks);
             // Even while idle, split at observable INDEX edges instead of clocking every cell.

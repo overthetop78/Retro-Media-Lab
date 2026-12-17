@@ -52,6 +52,7 @@ public sealed partial class ArchimedesMemc
         parsed._camLogical.CopyTo(_camLogical, 0);
         parsed._camPhysical.CopyTo(_camPhysical, 0);
         Control = parsed.Control;
+        RefreshRamAddressing();
         BootRomMapped = parsed.BootRomMapped;
         CursorEnabled = parsed.CursorEnabled;
         _bootLowSeen = parsed._bootLowSeen;

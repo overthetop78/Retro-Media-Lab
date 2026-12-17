@@ -41,6 +41,7 @@ internal sealed partial class Arm250FloppyDrive
 
     internal byte[] SaveContext()
     {
+        MaterializeEventTimes();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write(ContextSignature);
@@ -222,6 +223,7 @@ internal sealed partial class Arm250FloppyDrive
         _window = state.Window; _index = state.Index;
         _eventCoreBase = state.CoreBase; _eventCrystalBase = state.CrystalBase; _eventStartNs = state.StartNs;
         _eventRotationNs = state.RotationNs; _eventDivider = state.Divider;
+        _eventTimesDirty = false;
         _writingUnit = state.Unit; _writingCylinder = state.Cylinder; _writingHead = state.Head;
         _writePhase = state.WritePhase; _writeCellNs = state.Cell; _writingMfm = state.Mfm; _writeStarted = state.WriteStarted;
         _writingImage = state.Writing ? _images(state.Unit) : null;

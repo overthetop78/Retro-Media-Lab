@@ -13,19 +13,52 @@ internal sealed partial class Arm250FloppyDrive
     private bool _writingMfm;
     private ulong _writeStarted;
     private readonly List<uint> _pulses=[];
-    private void CaptureWriteEnable(ulong halfClock,bool high)
+    private void CaptureWriteEnable(ulong halfClock, bool high)
     {
-        ulong time=EventNanoseconds(halfClock);
-        if(!high){PublishWriteWindow(time);return;}
-        int unit=_superIo.SelectedDrive;
-        if(_writingImage is not null || !Motor(unit)||_images(unit) is not {IsReadOnly:false} image)return;
-        _writingImage=image;_writingUnit=unit;_writingCylinder=_cylinders[unit];_writingHead=_superIo.Floppy.Head;
-        _writeStarted=time;
-        long phase=((long)_eventRotationNs+(long)time-(long)_eventStartNs)%C.RevolutionNanoseconds;
-        _writePhase=(uint)(phase<0?phase+C.RevolutionNanoseconds:phase);
-        _writingMfm=_superIo.Floppy.Mfm;
-        _writeCellNs=(uint)(1_000_000_000ul/((uint)_superIo.Floppy.DataRate*(_writingMfm?2u:1u)));
-        _pulses.Clear();image.Mechanics.SetActivity(false,true);
+        ulong time = EventNanoseconds(halfClock);
+
+        if (!high)
+        {
+            PublishWriteWindow(time);
+            return;
+        }
+
+        int unit = _superIo.SelectedDrive;
+
+        if (_writingImage is not null ||
+            !Motor(unit) ||
+            _images(unit) is not { IsReadOnly: false } image)
+        {
+            return;
+        }
+
+        MaterializeEventTimes();
+
+        _writingImage = image;
+        _writingUnit = unit;
+        _writingCylinder = _cylinders[unit];
+        _writingHead = _superIo.Floppy.Head;
+        _writeStarted = time;
+
+        long phase = (
+            (long)_eventRotationNs +
+            (long)time -
+            (long)_eventStartNs) % C.RevolutionNanoseconds;
+
+        _writePhase = (uint)(
+            phase < 0
+                ? phase + C.RevolutionNanoseconds
+                : phase);
+
+        _writingMfm = _superIo.Floppy.Mfm;
+
+        _writeCellNs = (uint)(
+            1_000_000_000ul /
+            ((uint)_superIo.Floppy.DataRate *
+             (_writingMfm ? 2u : 1u)));
+
+        _pulses.Clear();
+        image.Mechanics.SetActivity(false, true);
     }
     private void CaptureWriteData(ulong halfClock,bool high)
     {

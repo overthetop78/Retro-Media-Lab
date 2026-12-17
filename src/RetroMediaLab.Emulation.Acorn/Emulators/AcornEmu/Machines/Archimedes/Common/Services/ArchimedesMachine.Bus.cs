@@ -192,37 +192,81 @@ internal partial class ArchimedesMachine
     {
         while (ticks > 0)
         {
-            var elapsed = Math.Min(ticks, _iocMasterTicks - (int)(_masterTicks % _iocMasterTicks));
-            elapsed = Math.Min(elapsed, (C.MasterClockHz - _audioPhase + C.AudioSampleRate - 1) / C.AudioSampleRate);
+            var iocRemaining =
+                _iocMasterTicks -
+                (int)(_masterTicks % _iocMasterTicks);
+
+            var elapsed = Math.Min(ticks, iocRemaining);
+
+            elapsed = Math.Min(
+                elapsed,
+                (C.MasterClockHz - _audioPhase +
+                 C.AudioSampleRate - 1) / C.AudioSampleRate);
+
             if (!_cpuBusBusy && !_busLocked)
-                elapsed = Math.Min(elapsed, _memoryMasterTicks - (int)(_masterTicks % _memoryMasterTicks));
-            if (_dmaTicks > 0) elapsed = Math.Min(elapsed, _dmaTicks);
-            var floppyTicks = ((int)(_masterTicks % _floppyMasterTicks) + elapsed) / _floppyMasterTicks;
+            {
+                elapsed = Math.Min(
+                    elapsed,
+                    _memoryMasterTicks -
+                    (int)(_masterTicks % _memoryMasterTicks));
+            }
+
+            if (_dmaTicks > 0)
+                elapsed = Math.Min(elapsed, _dmaTicks);
+
+            var modern = _arm250Board;
+
+            var floppyTicks = modern is null
+                ? ((int)(_masterTicks % _floppyMasterTicks) +
+                   elapsed) / _floppyMasterTicks
+                : 0;
+
             _masterTicks += elapsed;
             ticks -= elapsed;
+
             _dmaTicks = Math.Max(0, _dmaTicks - elapsed);
             _refreshTicks -= elapsed;
-            if(_integrated is null)_vidc.AdvanceMasterClocks(elapsed);else _integrated.AdvanceVideo(elapsed);
-            if (_masterTicks % _iocMasterTicks == 0)
+
+            if (_integrated is null)
+                _vidc.AdvanceMasterClocks(elapsed);
+            else
+                _integrated.AdvanceVideo(elapsed);
+
+            if (elapsed == iocRemaining)
             {
                 _ioc.Advance(1);
                 _serial?.Advance(1);
                 _hardDisk?.Advance(1);
                 _keyboard.Advance(1);
                 _cmos.Advance(1);
-                if (!_ioc.KeyboardReceiveBusy && _keyboard.TryTakeTransmit(out var data)) _ioc.ReceiveKeyboardByte(data);
+
+                if (!_ioc.KeyboardReceiveBusy &&
+                    _keyboard.TryTakeTransmit(out var data))
+                {
+                    _ioc.ReceiveKeyboardByte(data);
+                }
             }
-            if(_arm250Board is {} modern)
+
+            if (modern is not null)
             {
-                modern.Advance(elapsed);RefreshControlInputs();
+                modern.Advance(elapsed);
+                RefreshControlInputs();
             }
             else if (floppyTicks != 0)
             {
                 _floppy.Advance(floppyTicks);
                 RefreshControlInputs();
             }
+
             AdvanceAudio(elapsed);
-            if (!_cpuBusBusy && !_busLocked && _dmaTicks == 0 && _masterTicks % _memoryMasterTicks == 0) StartDma();
+
+            if (!_cpuBusBusy &&
+                !_busLocked &&
+                _dmaTicks == 0 &&
+                _masterTicks % _memoryMasterTicks == 0)
+            {
+                StartDma();
+            }
         }
     }
 

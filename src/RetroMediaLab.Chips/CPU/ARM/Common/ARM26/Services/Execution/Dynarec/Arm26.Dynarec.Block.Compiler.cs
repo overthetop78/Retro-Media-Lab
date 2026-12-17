@@ -31,6 +31,11 @@ public sealed partial class CpuArm26
         var invoke = typeof(Func<bool>).GetMethod(nameof(Func<bool>.Invoke))!;
         var begin = BlockMethod(nameof(BeginCompiledInstruction));
 
+        var blockAddress = address;
+        var blockEntry = il.DefineLabel();
+
+        il.MarkLabel(blockEntry);
+
         foreach (var instruction in words)
         {
             var next = il.DefineLabel();
@@ -49,6 +54,40 @@ public sealed partial class CpuArm26
             EmitCompiledInstruction(il, instruction, left, right, result, carry, overflow);
             il.MarkLabel(next);
             address = (address + C.WordBytes) & C.AddressMask;
+        }
+
+        var lastInstruction = words[^1];
+
+        if (((lastInstruction >> C.InstructionClassShift) &
+             C.InstructionClassMask) == C.InstructionClassBranch)
+        {
+            var branchAddress =
+                (address - C.WordBytes) & C.AddressMask;
+
+            var displacement =
+                (int)(lastInstruction << C.BranchSignShift) >>
+                C.BranchScaleShift;
+
+            var target = unchecked(
+                branchAddress +
+                C.OperandPcOffset +
+                (uint)displacement) & C.AddressMask;
+
+            if (target == blockAddress)
+            {
+                il.Emit(OpCodes.Ldarg_0);
+
+                il.Emit(
+                    OpCodes.Ldfld,
+                    typeof(CpuArm26).GetField(
+                        nameof(_address),
+                        BindingFlags.NonPublic |
+                        BindingFlags.Instance)!);
+
+                EmitConstant(il, blockAddress);
+
+                il.Emit(OpCodes.Beq, blockEntry);
+            }
         }
 
         il.MarkLabel(complete);
@@ -103,17 +142,51 @@ public sealed partial class CpuArm26
                 break;
             case C.InstructionClassImmediateTransfer:
             case C.InstructionClassRegisterTransfer:
-                if ((instruction & C.UndefinedTransferMask) == C.UndefinedTransferMask)
+            {
+                if ((instruction & C.UndefinedTransferMask) ==
+                    C.UndefinedTransferMask)
+                {
                     EmitNoArgumentCall(il, nameof(UndefinedInstruction));
+                    break;
+                }
+
+                var baseRegister = (int)(
+                    (instruction >> C.BaseRegisterShift) &
+                    C.RegisterMask);
+
+                var destination = (int)(
+                    (instruction >> C.DestinationRegisterShift) &
+                    C.RegisterMask);
+
+                il.Emit(OpCodes.Ldarg_0);
+
+                if (IsSimpleWordTransfer(
+                    instruction, baseRegister, destination))
+                {
+                    EmitConstant(il, (uint)baseRegister);
+                    EmitConstant(il, (uint)destination);
+                    EmitConstant(il, unchecked((uint)
+                        WordTransferDisplacement(instruction)));
+
+                    il.Emit(
+                        OpCodes.Call,
+                        BlockMethod((instruction & C.Load) != 0
+                            ? nameof(LoadWordImmediate)
+                            : nameof(StoreWordImmediate)));
+                }
                 else
                 {
-                    il.Emit(OpCodes.Ldarg_0);
                     EmitConstant(il, instruction);
-                    EmitConstant(il, (instruction >> C.BaseRegisterShift) & C.RegisterMask);
-                    EmitConstant(il, (instruction >> C.DestinationRegisterShift) & C.RegisterMask);
-                    il.Emit(OpCodes.Call, BlockMethod(nameof(SingleTransferDecoded)));
+                    EmitConstant(il, (uint)baseRegister);
+                    EmitConstant(il, (uint)destination);
+
+                    il.Emit(
+                        OpCodes.Call,
+                        BlockMethod(nameof(SingleTransferDecoded)));
                 }
+
                 break;
+            }
             case C.InstructionClassBlockTransfer:
                 var list = instruction & C.RegisterListMask;
                 var span = (uint)((list == 0 ? C.RegisterCount : BitOperations.PopCount(list)) * C.WordBytes);
@@ -156,6 +229,79 @@ public sealed partial class CpuArm26
         il.Emit(OpCodes.Call, BlockMethod(nameof(Operand)));
     }
 
+    private static void EmitCompiledDataOperand(
+        ILGenerator il,
+        uint instruction,
+        bool needsShifterCarry,
+        LocalBuilder carry)
+    {
+        if ((instruction & C.ImmediateOperand) != 0)
+        {
+            var rotation = (int)(
+                (instruction >> C.RotateShift) &
+                C.RotateMask) * C.RotateUnit;
+
+            var immediate = BitOperations.RotateRight(
+                instruction & C.ByteMask,
+                rotation);
+
+            if (needsShifterCarry)
+            {
+                if (rotation == 0)
+                {
+                    EmitNoArgumentCall(il, nameof(CarryBit));
+                }
+                else
+                {
+                    il.Emit((immediate & C.Negative) != 0
+                        ? OpCodes.Ldc_I4_1
+                        : OpCodes.Ldc_I4_0);
+                }
+
+                il.Emit(OpCodes.Stloc, carry);
+            }
+
+            EmitConstant(il, immediate);
+            return;
+        }
+
+        const uint shiftMask =
+            C.RegisterShift |
+            (C.ImmediateShiftMask << C.ImmediateShiftShift) |
+            (C.ShiftTypeMask << C.ShiftTypeShift);
+
+        if ((instruction & shiftMask) == 0)
+        {
+            if (needsShifterCarry)
+            {
+                EmitNoArgumentCall(il, nameof(CarryBit));
+                il.Emit(OpCodes.Stloc, carry);
+            }
+
+            EmitOperand(
+                il,
+                instruction & C.RegisterMask,
+                true);
+
+            return;
+        }
+
+        if (needsShifterCarry)
+        {
+            il.Emit(OpCodes.Ldarg_0);
+            EmitConstant(il, instruction);
+            il.Emit(OpCodes.Ldloca, carry);
+            il.Emit(OpCodes.Call, BlockMethod(nameof(DataOperand)));
+        }
+        else
+        {
+            EmitOpcodeCall(
+                il,
+                nameof(DataOperandValue),
+                instruction);
+        }
+    }
+
     private static void EmitCompiledData(ILGenerator il, uint instruction, LocalBuilder left, LocalBuilder right,
         LocalBuilder result, LocalBuilder carry, LocalBuilder overflow)
     {
@@ -177,28 +323,26 @@ public sealed partial class CpuArm26
             return;
         }
 
-        // Preserve the operand read order: a register shift can advance the bus.
+        var arithmetic = operation is
+            ArmDataOperation.Subtract or
+            ArmDataOperation.ReverseSubtract or
+            ArmDataOperation.Add or
+            ArmDataOperation.AddCarry or
+            ArmDataOperation.SubtractCarry or
+            ArmDataOperation.ReverseSubtractCarry or
+            ArmDataOperation.Compare or
+            ArmDataOperation.CompareNegative;
+
         EmitOperand(il, rn, false);
         il.Emit(OpCodes.Stloc, left);
-        if (flags)
-        {
-            il.Emit(OpCodes.Ldarg_0);
-            EmitConstant(il, instruction);
-            il.Emit(OpCodes.Ldloca, carry);
-            il.Emit(OpCodes.Call, BlockMethod(nameof(DataOperand)));
-        }
-        else if ((instruction & C.ImmediateOperand) != 0)
-            EmitConstant(il, BitOperations.RotateRight(instruction & C.ByteMask,
-                (int)((instruction >> C.RotateShift) & C.RotateMask) * C.RotateUnit));
-        else if ((instruction & (C.RegisterShift | (C.ImmediateShiftMask << C.ImmediateShiftShift) |
-            (C.ShiftTypeMask << C.ShiftTypeShift))) == 0)
-            EmitOperand(il, instruction & C.RegisterMask, true);
-        else EmitOpcodeCall(il, nameof(DataOperandValue), instruction);
-        il.Emit(OpCodes.Stloc, right);
 
-        var arithmetic = operation is ArmDataOperation.Subtract or ArmDataOperation.ReverseSubtract or
-            ArmDataOperation.Add or ArmDataOperation.AddCarry or ArmDataOperation.SubtractCarry or
-            ArmDataOperation.ReverseSubtractCarry or ArmDataOperation.Compare or ArmDataOperation.CompareNegative;
+        EmitCompiledDataOperand(
+            il,
+            instruction,
+            flags && !arithmetic,
+            carry);
+
+        il.Emit(OpCodes.Stloc, right);
         var reverse = operation is ArmDataOperation.ReverseSubtract or ArmDataOperation.ReverseSubtractCarry;
         var usesCarry = operation is ArmDataOperation.AddCarry or ArmDataOperation.SubtractCarry or
             ArmDataOperation.ReverseSubtractCarry;

@@ -6,10 +6,123 @@ namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
 public sealed partial class CpuArm26
 {
-    private void SingleTransfer(uint instruction) =>
-        SingleTransferDecoded(instruction,
-            (int)((instruction >> C.BaseRegisterShift) & C.RegisterMask),
-            (int)((instruction >> C.DestinationRegisterShift) & C.RegisterMask));
+    private void SingleTransfer(uint instruction)
+    {
+        var baseRegister = (int)(
+            (instruction >> C.BaseRegisterShift) &
+            C.RegisterMask);
+
+        var destination = (int)(
+            (instruction >> C.DestinationRegisterShift) &
+            C.RegisterMask);
+
+        if (IsSimpleWordTransfer(
+            instruction, baseRegister, destination))
+        {
+            var displacement = WordTransferDisplacement(instruction);
+
+            if ((instruction & C.Load) != 0)
+                LoadWordImmediate(baseRegister, destination, displacement);
+            else
+                StoreWordImmediate(baseRegister, destination, displacement);
+
+            return;
+        }
+
+        SingleTransferDecoded(
+            instruction, baseRegister, destination);
+    }
+
+    private static bool IsSimpleWordTransfer(
+        uint instruction,
+        int baseRegister,
+        int destination)
+    {
+        const uint mask =
+            C.ImmediateOperand |
+            C.PreIndex |
+            C.WriteBack |
+            C.ByteTransfer;
+
+        return (instruction & mask) == C.PreIndex &&
+               baseRegister != C.ProgramCounter &&
+               destination != C.ProgramCounter;
+    }
+
+    private static int WordTransferDisplacement(uint instruction)
+    {
+        var offset = (int)(instruction & C.TransferOffsetMask);
+
+        return (instruction & C.AddOffset) != 0
+            ? offset
+            : -offset;
+    }
+
+    private void LoadWordImmediate(
+        int baseRegister,
+        int destination,
+        int displacement)
+    {
+        var address = unchecked(
+            Operand(baseRegister, includeStatus: false) +
+            (uint)displacement);
+
+        if (!ValidDataAddress(address))
+        {
+            AddressException();
+            return;
+        }
+
+        _nextFetchSequential = false;
+
+        if (!ReadWord(
+            address,
+            false,
+            Mode == Arm26Mode.User,
+            false,
+            out var value))
+        {
+            DataAbort();
+            return;
+        }
+
+        value = BitOperations.RotateRight(
+            value,
+            (int)(address & C.WordAlignmentMask) * C.ByteBits);
+
+        MergeInternalCycle();
+
+        _registers[destination] = value;
+    }
+
+    private void StoreWordImmediate(
+        int baseRegister,
+        int source,
+        int displacement)
+    {
+        var address = unchecked(
+            Operand(baseRegister, includeStatus: false) +
+            (uint)displacement);
+
+        if (!ValidDataAddress(address))
+        {
+            AddressException();
+            return;
+        }
+
+        _nextFetchSequential = false;
+
+        var value = Operand(source, pcOffset: C.StoredPcOffset);
+
+        if (!WriteWord(
+            address,
+            value,
+            false,
+            Mode == Arm26Mode.User))
+        {
+            DataAbort();
+        }
+    }
 
     private void SingleTransferDecoded(uint instruction, int baseRegister, int destination)
     {

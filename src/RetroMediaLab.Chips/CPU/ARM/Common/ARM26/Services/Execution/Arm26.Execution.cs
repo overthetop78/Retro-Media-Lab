@@ -9,7 +9,7 @@ public sealed partial class CpuArm26
 {
     public void Step()
     {
-#if DEBUG
+#if DEBUG && !DEBUG_OPTIMIZED
         if (!_pipelineReady)
             RefillPipeline();
 

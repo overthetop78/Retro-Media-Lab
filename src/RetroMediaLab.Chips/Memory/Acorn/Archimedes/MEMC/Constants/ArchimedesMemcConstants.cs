@@ -68,4 +68,12 @@ public static class ArchimedesMemcConstants
     public const int RomTimingNibble = 1;
     public const int DramNonSequentialCycles = 2;
     public const int DramSequentialCycles = 1;
+    public const uint DramAddressLowMask =
+        (1u << DramRowShift) - 1;
+
+    public const uint DramAddressLowRowMask =
+        ((1u << DramSmallRowBits) - 1) << DramRowShift;
+
+    public const int DramAddressHighCount =
+        (MaximumControllers * ControllerBytes) >> MinimumPageShift;
 }

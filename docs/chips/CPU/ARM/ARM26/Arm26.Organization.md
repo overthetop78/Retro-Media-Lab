@@ -620,3 +620,75 @@ Les constats solides de ce lot sont la suppression des évictions sur la charge 
 ### Conservation et état du worktree
 
 Les builds avant/après propres et instrumentés, leurs sources figées et les états de reprise sont conservés à la demande de l’utilisateur. Les compteurs temporaires sont limités au build de diagnostic et ne figurent pas en production. Le banc restaure les builds de tests ordinaires dans finally ; aucune nouvelle compilation du projet de tests n’est nécessaire pour son nettoyage, car les diagnostics déjà compilés ont été réutilisés. Aucun autre composant modifié, aucun commit ni push. Les résultats détaillés sont conservés dans Arm26.Associative.Cpu.json, Arm26.Associative.Campaign.json, Arm26.Associative.Confirmation.json et le relevé A3010 instrumenté ; ce Markdown reste autonome.
+
+## Intégration Acorn : synchronisation IOC et lecteur ARM250, 17 décembre 2026
+
+Référence avant : 69bab983214a2c0c805cc4b1135042fa430f256b. Application des quatre fichiers Acorn fournis : réutilisation de la phase IOC, calcul WD177x réservé aux anciennes cartes, conversions temporelles ARM250 différées jusqu'à l'écriture ou la sauvegarde, calcul de cellule réservé à la transmission série active. Le format du contexte reste inchangé.
+
+Compilation Acorn Debug et Release sans erreur ni avertissement. 86 tests Archimedes existants et quatre cas ARM250 nouveaux réussis dans chaque configuration. Ces derniers vérifient la restauration exacte du contexte et la phase/durée de la fenêtre d'écriture sur deux positions du cristal. La fixture a été corrigée pour utiliser les options 82C711 de la carte ARM250, sans modification de production supplémentaire.
+
+Comparaison A3010 Release A/B/B/A, même état repris, 200 images de chauffe et 200 mesurées :
+
+| Moteur | Avant FPS [min-max] | Après FPS [min-max] | Écart |
+|---|---:|---:|---:|
+| Interpréteur | 47,931 [47,552-48,310] | 50,299 [49,824-50,774] | +4,94 % |
+| Dynarec | 49,918 [49,805-50,031] | 48,005 [47,170-48,841] | -3,83 % |
+
+États CPU/MEMC, cycles, instructions, images et PCM identiques. Allocations machine par image : interpréteur avant 3 548,72-3 582,92 octets, après 3 548,72 ; dynarec avant/après 3 717,52. Cette série ne valide pas une optimisation globale et ne démontre pas à elle seule une régression reproductible. Résultats : artifacts/Tests_Machines/Acorn/Results/Arm250.Machine.Campaign.json. Builds Machine.Before, Machine.After et Machine.Ordinary conservés en Debug/Release. Les optimisations suivantes utilisent ce même assemblage Acorn avant et après.
+
+## ARM26/MEMC : configurations et optimisations fournies, 17 décembre 2026
+
+### Changements appliqués
+
+Application des points 5 à 9 du document utilisateur, avec sa correction Release :
+
+- Directory.Build.props : Debug non optimisé avec DEBUG et symboles portables ; DebugOptimized optimisé avec DEBUG, DEBUG_OPTIMIZED et symboles portables ; Release optimisé sans DEBUG, avec DebugSymbols=false et DebugType=none. Propriétés évaluées par MSBuild vérifiées sur Chips et Acorn ; aucun override trouvé dans les projets sources.
+- Arm26.Execution.cs : le corps Step spécifique Debug est réservé à DEBUG && !DEBUG_OPTIMIZED.
+- Transferts simples ARM26 : chemins immédiats mot pré-indexés sans write-back ni R15 ; les autres formes conservent le chemin générique. Le dynarec sélectionne le helper et le déplacement à la compilation.
+- ALU compilée : constantes immédiates et registres sans décalage résolus à la compilation ; retenue du shifter calculée uniquement lorsque nécessaire.
+- Boucles : retour direct à l'entrée du même bloc compilé pour un branchement de fin qui le cible. Les contrôles par instruction (budget, PC, pipeline, interruptions) restent présents. Il s'agit du compilateur CIL existant, pas d'un nouveau backend assembleur.
+- MEMC : tables d'adressage DRAM dérivées et mises en cache par taille de page, initialisées lors de RebuildCam et sélectionnées lors de LoadContext. L'algorithme générique construit les tables. Format de contexte inchangé. Coût maximal : 64 Kio par MEMC après utilisation des quatre tailles de pages.
+
+Aucun enchaînement entre blocs différents, nouveau scheduler ou accès mémoire natif direct ajouté. Les quatre modifications Acorn précédentes restent identiques avant/après cette comparaison.
+
+### Validations exécutées
+
+- Compilations Chips et Acorn dans les trois configurations : zéro erreur, zéro avertissement.
+- 124 tests ARM26/MEMC réussis dans chaque configuration : transferts, exceptions, banques, flags/shifts, blocs, budgets, modification de code, cache, pagination et restauration.
+- 90 tests Archimedes/ARM250 réussis en Debug et Release avec les nouvelles assemblies. Le lancement ordinaire DebugOptimized a réutilisé une sortie Debug avant remplacement des assemblies : il ne constitue donc pas une validation ordinaire supplémentaire DebugOptimized. En revanche, tous les passages FPS DebugOptimized ci-dessous chargent les DLL dédiées, identifiées dans le manifeste, et comparent leurs états invités.
+- Avertissement NU1900 dans le graphe Sega de LocalEmulationTests : consultation des vulnérabilités NuGet inaccessible. Aucun avertissement des compilations ciblées Chips/Acorn.
+
+### Protocole et résultats FPS
+
+Banc existant Arm26.Fps.Run.py et diagnostic précompilé inchangé ; Windows x64, .NET 10.0.16, compilation tiercée désactivée uniquement dans les processus de mesure. ROM RISC OS 3.11 lue directement à son emplacement original. ARM2/ARM3 : 1 000 appels de démarrage à froid puis 200 véritables images VIDC mesurées. A3010/ARM250 : état existant repris et vérifié byte à byte, 200 images de chauffe, restauration du même état puis 200 mesurées. Ordre avant/après/après/avant pour chaque comparaison.
+
+Avant : CPU/MEMC de 69bab983 et Acorn du worktree précédent. Une référence DebugOptimized a été construite avant les changements CPU/MEMC. Après : points 5 à 9 et correction Release. Le manifeste conserve les SHA-256 des DLL exactes. Les anciens builds Release avec symboles sont conservés comme références ; les nouvelles DLL Release sont compilées avec DebugType=none.
+
+| Configuration | Modèle | Moteur | Avant FPS, centre [min-max] | Après FPS, centre [min-max] | Écart |
+|---|---|---|---:|---:|---:|
+| Release | ARM2 | Interpreter | 98.435 [97.136-99.734] | 102.170 [101.780-102.560] | +3.79 % |
+| Release | ARM2 | Dynarec | 106.050 [105.327-106.773] | 99.031 [98.764-99.298] | -6.62 % |
+| Release | ARM3 | Interpreter | 60.834 [60.536-61.132] | 62.303 [62.041-62.564] | +2.41 % |
+| Release | ARM3 | Dynarec | 57.435 [57.021-57.849] | 59.392 [59.178-59.607] | +3.41 % |
+| Release | A3010 | Interpreter | 50.289 [49.604-50.975] | 51.600 [51.422-51.778] | +2.61 % |
+| Release | A3010 | Dynarec | 49.696 [48.380-51.012] | 46.670 [44.902-48.437] | -6.09 % |
+| DebugOptimized | ARM2 | Interpreter | 105.394 [102.059-108.729] | 105.059 [102.524-107.595] | -0.32 % |
+| DebugOptimized | ARM2 | Dynarec | 99.785 [98.724-100.846] | 92.109 [81.896-102.322] | -7.69 % |
+| DebugOptimized | ARM3 | Interpreter | 59.557 [59.466-59.649] | 58.962 [57.875-60.050] | -1.00 % |
+| DebugOptimized | ARM3 | Dynarec | 59.975 [58.918-61.032] | 62.502 [60.561-64.443] | +4.21 % |
+| DebugOptimized | A3010 | Interpreter | 49.575 [48.240-50.910] | 50.056 [49.958-50.154] | +0.97 % |
+| DebugOptimized | A3010 | Dynarec | 48.916 [48.472-49.360] | 48.228 [47.683-48.773] | -1.41 % |
+| Debug | ARM2 | Interpreter | Non mesure | Non mesure | - |
+| Debug | ARM2 | Dynarec | Non mesure | Non mesure | - |
+| Debug | ARM3 | Interpreter | 10.691 [10.533-10.850] | 10.689 [10.585-10.792] | -0.02 % |
+| Debug | ARM3 | Dynarec | Non mesure | Non mesure | - |
+| Debug | A3010 | Interpreter | 8.280 [8.218-8.341] | 8.110 [8.073-8.146] | -2.05 % |
+| Debug | A3010 | Dynarec | 8.242 [8.012-8.472] | 8.473 [8.394-8.552] | +2.81 % |
+
+Campagne arrêtée à la demande explicite de l'utilisateur après 60 passages terminés sur 72. Aucun résultat attribué au passage interrompu. Debug ARM3 dynarec et Debug ARM2 sont reportés. Aucun test ni benchmark supplémentaire relancé après cet arrêt.
+
+Pour chaque modèle, les 200 images, cycles/instructions/ticks, PC final, états CPU/MEMC, dimensions, quantités et empreintes vidéo/PCM sont identiques dans tous les passages terminés, y compris entre configurations et moteurs. Cela valide les scénarios mesurés, pas tous les logiciels invités.
+
+Les performances demeurent mixtes et parfois très dispersées : ARM2 DebugOptimized dynarec après modification donne 102,322 puis 81,896 FPS avec les mêmes empreintes. Le lot n'est pas présenté comme une amélioration globale ou comme une élimination des régressions. Aucune cause attribuée sans analyse. Le choix du moteur par défaut est inchangé ; les prochaines optimisations seront traitées séparément selon la décision utilisateur.
+
+Résultats et identification : artifacts/Tests_Machines/Acorn/Results/Arm26.Memory.Campaign.json et Arm26.Memory.Manifest.json. Builds conservés sous Current/{Debug,DebugOptimized,Release}/Memory.Before, Memory.After et Memory.Ordinary, ainsi que toutes les références antérieures. Les assemblies ordinaires sont restaurées après interruption. La préparation DebugOptimized avait copié inutilement le sous-dossier artifacts présent dans la sortie de tests ; seul ce doublon nouvellement créé a été retiré. Aucun build de référence supprimé.

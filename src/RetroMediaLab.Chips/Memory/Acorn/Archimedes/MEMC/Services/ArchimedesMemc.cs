@@ -9,6 +9,11 @@ namespace RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Services;
 /// Les registres MEMC/CAM reçoivent l'adresse du transfert ARM, pas son mot de données.</remarks>
 public sealed partial class ArchimedesMemc
 :RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Interfaces.IArchimedesMemc{
+    private readonly int[]?[] _ramHighIndexes =
+        new int[ C.MaximumPageShift - C.MinimumPageShift + 1 ][];
+
+    private int[] _ramHighIndex = null!;
+
     private readonly ReadOnlyMemory<byte> _rom;
     private readonly byte[] _ram;
     private readonly int _controllerCount;
@@ -158,6 +163,47 @@ public sealed partial class ArchimedesMemc
     private int RamIndex(uint physical)
     {
         physical &= B.PhysicalLimit - B.PhysicalBase - 1;
+
+        var high = _ramHighIndex[
+            physical >> C.MinimumPageShift];
+
+        if (high == C.Unmapped)
+            return C.Unmapped;
+
+        var lowRow =
+            (physical & C.DramAddressLowRowMask) <<
+            (_dramColumnBits + C.DramCasBits - C.DramRowShift);
+
+        return high |
+               (int)lowRow |
+               (int)(physical & C.DramAddressLowMask);
+    }
+
+    private void RefreshRamAddressing()
+    {
+        var size = PageShift - C.MinimumPageShift;
+
+        var indexes = _ramHighIndexes[size];
+
+        if (indexes is null)
+        {
+            indexes = new int[C.DramAddressHighCount];
+
+            for (var index = 0; index < indexes.Length; index++)
+            {
+                indexes[index] = RamIndexUncached(
+                    (uint)index << C.MinimumPageShift);
+            }
+
+            _ramHighIndexes[size] = indexes;
+        }
+
+        _ramHighIndex = indexes;
+    }
+
+    private int RamIndexUncached(uint physical)
+    {
+        physical &= B.PhysicalLimit - B.PhysicalBase - 1;
         var controller = (int)(physical / C.ControllerBytes);
         if (controller >= _controllerCount) return C.Unmapped;
         var offset = physical % C.ControllerBytes;
@@ -246,8 +292,15 @@ public sealed partial class ArchimedesMemc
 
     private void RebuildCam()
     {
+        RefreshRamAddressing();
+
         Array.Fill(_logicalSlots, C.Unmapped);
-        for (var slot = 0; slot < _camValid.Length; slot++) if (_camValid[slot]) DecodeCam(slot);
+
+        for (var slot = 0; slot < _camValid.Length; slot++)
+        {
+            if (_camValid[slot])
+                DecodeCam(slot);
+        }
     }
 
     public void WriteRegister(uint address)
