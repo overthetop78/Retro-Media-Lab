@@ -15,9 +15,11 @@ public sealed partial class CpuArm26
     {
         if (register == C.ProgramCounter)
             return ((InstructionAddress + (uint)pcOffset) & C.AddressMask) | (includeStatus ? _status : 0);
-        if (register >= C.FiqFirstBankedRegister && PhysicalBank(register, _operandMode) != PhysicalBank(register, Mode))
-            return _banks[(int)PhysicalBank(register, _operandMode), register - C.FiqFirstBankedRegister];
-        return _registers[register];
+        if (register < C.FiqFirstBankedRegister || _operandMode == Mode)
+            return _registers[register];
+        var bank = PhysicalBank(register, _operandMode);
+        return bank == PhysicalBank(register, Mode)
+            ? _registers[register] : _banks[(int)bank, register - C.FiqFirstBankedRegister];
     }
 
     private static Arm26Mode PhysicalBank(int register, Arm26Mode mode) =>

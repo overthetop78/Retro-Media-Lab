@@ -13,6 +13,9 @@ public sealed partial class CpuArm26
     private readonly uint[] _cacheTags = model == Arm26Model.Arm3 ? new uint[A3.CacheLineCount] : [];
     private readonly bool[] _cacheValid = model == Arm26Model.Arm3 ? new bool[A3.CacheLineCount] : [];
     private readonly Dictionary<uint, int> _cacheIndex = new(model == Arm26Model.Arm3 ? A3.CacheLineCount : 0);
+    // Derived lookup hints, never part of the serialized ARM3 cache.
+    private int _instructionCacheHint = A3.NoPendingCacheLine;
+    private int _dataCacheHint = A3.NoPendingCacheLine;
     private uint _cacheControl;
     private uint _cacheable;
     private uint _cacheUpdateable;

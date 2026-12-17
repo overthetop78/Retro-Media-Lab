@@ -8,11 +8,14 @@ public sealed partial class CpuArm26
 {
     private void BlockTransfer(uint instruction)
     {
-        var baseRegister = (int)((instruction >> C.BaseRegisterShift) & C.RegisterMask);
         var list = instruction & C.RegisterListMask;
-        var count = list == 0 ? C.RegisterCount : BitOperations.PopCount(list);
-        if (list == 0) list = C.EmptyRegisterList;
-        var span = (uint)(count * C.WordBytes);
+        var span = (uint)((list == 0 ? C.RegisterCount : BitOperations.PopCount(list)) * C.WordBytes);
+        BlockTransferDecoded(instruction, (int)((instruction >> C.BaseRegisterShift) & C.RegisterMask),
+            list == 0 ? C.EmptyRegisterList : list, span);
+    }
+
+    private void BlockTransferDecoded(uint instruction, int baseRegister, uint list, uint span)
+    {
         var increment = (instruction & C.AddOffset) != 0;
         var preIndex = (instruction & C.PreIndex) != 0;
         var writeBack = (instruction & C.WriteBack) != 0;
@@ -36,9 +39,9 @@ public sealed partial class CpuArm26
         var loadedBase = false;
         uint loadedPc = 0;
         _nextFetchSequential = false;
-        for (var register = 0; register < C.RegisterCount; register++)
+        for (var remaining = list; remaining != 0; remaining &= remaining - 1u)
         {
-            if ((list & (1u << register)) == 0) continue;
+            var register = BitOperations.TrailingZeroCount(remaining);
             var busAddress = address & C.AddressByteMask;
             if (load)
             {

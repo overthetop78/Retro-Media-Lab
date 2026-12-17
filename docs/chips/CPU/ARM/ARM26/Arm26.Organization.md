@@ -313,3 +313,162 @@ Valeurs centrales : médianes des deux passages de chaque version dans une séqu
 Toutes ces séquences acceptées conservent les empreintes vidéo, audio, CPU et MEMC ainsi que les compteurs invités contrôlés par le banc. La dispersion des passages interdit de conclure à un gain FPS universel ; le natif ne couvre qu’environ 5 % des instructions de ce bureau. L’interpréteur reste le moteur par défaut. Les chiffres défavorables sont conservés.
 
 Limites : bureau RISC OS uniquement, sans scénario applicatif ou jeu ; Windows x64 uniquement. Les dernières comparaisons Debug ARM250 et leur analyse finale restent en cours. Les 17 tests ciblés Debug/Release et les mesures intrinsèques sont acquis ; aucun résultat restant n’est présenté comme réussi. La clôture du lot reste distincte de ce commit.
+
+## Blocs ARM26 — code fourni après ceb42b735
+
+Base : `ceb42b735860b9c9f7de5f32438984dad15865b6`. Application des 15 blocs complets du document ARM26.Optimisations.Interpreter.Dynarec.Blocs.md : douze remplacements et trois créations. Aucun autre changement de production. Le moteur de blocs utilise DynamicMethod et le JIT CLR ; il ne constitue pas un backend assembleur intégral. Les anciennes feuilles natives Step restent disponibles. Le contexte ARM26 v1 et le choix interpréteur par défaut sont inchangés. Aucun changement de contrôleur, bus, MEMC, IOC, VIDC, MediaEngine ou ARM7DI.
+
+### Validation fonctionnelle
+
+- 106 tests ARM26 réussis en Debug et Release, dont les dix nouveaux cas de blocs sur ALU/flags, transferts, branchements, automodification, cache ARM3 actif, restauration, interruptions et limites de cycles.
+- 76 contrôles Acorn ciblés réussis par configuration (les 74 existants et deux cas supplémentaires). RunFrame est comparé entre interpréteur et blocs avant programmation vidéo et avec VIDC programmé : images, PCM, ticks, instructions et contexte CPU identiques ; CompiledInstructions strictement positif ; CPU fermé dans finally. Le petit programme de test branche vers une boucle dans la fenêtre ROM persistante, indépendante de la suppression de l’overlay de démarrage.
+- Chips et Acorn compilent dans les deux configurations. Le projet LocalEmulationTests signale seulement l’avertissement NU1900 déjà présent pour la consultation NuGet des vulnérabilités via le projet Sega ; aucune correction hors périmètre.
+
+### Mesures finales intrinsèques
+
+À la demande de l’utilisateur, les mesures intermédiaires isolées sont abandonnées : seuls les tests ns et FPS de la version complète sont exécutés après les modifications. Banc existant enrichi des charges mixtes, sans nouveau projet de tests. Windows x64, .NET 10, DOTNET_TieredCompilation=0 dans les processus de mesure uniquement. Une charge par processus, 10 000 instructions de chauffe puis sept passages de 1 000 000 instructions, quatre processus A/B/B/A. Valeur centrale : médiane des deux médianes de processus ; intervalle : minimum et maximum de ces deux médianes. Même protocole et même programme pour les deux versions. ARM3 utilise la séquence CP15 existante d’activation de son cache.
+
+Interpreter : Step ceb42b735 → Step révisé. Native : anciennes feuilles natives Step → nouveau RunWhile par blocs. NewModes : Step interprété révisé → RunWhile par blocs révisé. Le prédicat du banc s’arrête au même nombre exact d’instructions ; il est alloué hors chronométrage. Les compilations initiales et la chauffe ont leur durée/allocation séparées dans les résultats conservés ; ce coût global de chauffe n’est pas présenté comme un coût de compilation pur.
+
+| Config. | CPU | Charge | Comparaison | Avant ns [min–max] | Après ns [min–max] | Écart durée |
+|---|---|---|---|---:|---:|---:|
+| Debug | Arm2 | Conditions | Interpreter | 90.505 [87.418–93.593] | 98.674 [97.972–99.376] | +9.03 % |
+| Debug | Arm2 | Conditions | Native | 90.104 [89.733–90.475] | 95.580 [95.425–95.734] | +6.08 % |
+| Debug | Arm2 | Conditions | NewModes | 98.977 [95.285–102.669] | 97.177 [96.984–97.370] | -1.82 % |
+| Debug | Arm2 | Alu | Interpreter | 105.744 [102.028–109.459] | 109.420 [109.375–109.466] | +3.48 % |
+| Debug | Arm2 | Alu | Native | 97.546 [95.353–99.740] | 93.832 [93.423–94.240] | -3.81 % |
+| Debug | Arm2 | Alu | NewModes | 107.927 [102.663–113.192] | 94.526 [93.715–95.337] | -12.42 % |
+| Debug | Arm2 | MultiplyShort | Interpreter | 113.730 [111.834–115.626] | 126.171 [125.292–127.049] | +10.94 % |
+| Debug | Arm2 | MultiplyShort | Native | 125.288 [124.933–125.643] | 142.922 [142.429–143.414] | +14.07 % |
+| Debug | Arm2 | MultiplyShort | NewModes | 125.764 [125.647–125.881] | 139.809 [139.310–140.309] | +11.17 % |
+| Debug | Arm2 | MultiplyLong | Interpreter | 140.700 [140.622–140.778] | 157.643 [156.569–158.717] | +12.04 % |
+| Debug | Arm2 | MultiplyLong | Native | 150.458 [149.506–151.410] | 173.377 [172.599–174.156] | +15.23 % |
+| Debug | Arm2 | MultiplyLong | NewModes | 155.322 [153.584–157.061] | 175.494 [170.415–180.572] | +12.99 % |
+| Debug | Arm2 | Transfers | Interpreter | 111.945 [109.133–114.758] | 122.405 [122.236–122.574] | +9.34 % |
+| Debug | Arm2 | Transfers | Native | 113.713 [112.454–114.973] | 140.140 [135.397–144.882] | +23.24 % |
+| Debug | Arm2 | Transfers | NewModes | 126.060 [124.465–127.656] | 134.160 [131.202–137.119] | +6.43 % |
+| Debug | Arm2 | Mixed | Interpreter | 138.385 [137.192–139.578] | 142.413 [140.746–144.080] | +2.91 % |
+| Debug | Arm2 | Mixed | Native | 143.092 [142.082–144.103] | 139.105 [135.612–142.597] | -2.79 % |
+| Debug | Arm2 | Mixed | NewModes | 141.812 [140.841–142.783] | 139.367 [138.961–139.773] | -1.72 % |
+| Debug | Arm250 | Conditions | Interpreter | 86.819 [85.615–88.022] | 100.493 [96.331–104.654] | +15.75 % |
+| Debug | Arm250 | Conditions | Native | 90.066 [88.419–91.712] | 94.072 [92.532–95.611] | +4.45 % |
+| Debug | Arm250 | Conditions | NewModes | 99.838 [99.067–100.609] | 96.626 [96.393–96.859] | -3.22 % |
+| Debug | Arm250 | Alu | Interpreter | 103.025 [100.739–105.312] | 107.898 [107.801–107.995] | +4.73 % |
+| Debug | Arm250 | Alu | Native | 95.935 [93.414–98.457] | 92.223 [91.940–92.506] | -3.87 % |
+| Debug | Arm250 | Alu | NewModes | 104.358 [103.462–105.254] | 96.955 [94.891–99.020] | -7.09 % |
+| Debug | Arm250 | MultiplyShort | Interpreter | 118.492 [113.538–123.446] | 124.191 [123.371–125.011] | +4.81 % |
+| Debug | Arm250 | MultiplyShort | Native | 124.434 [122.962–125.905] | 140.761 [139.380–142.143] | +13.12 % |
+| Debug | Arm250 | MultiplyShort | NewModes | 128.261 [124.604–131.918] | 138.886 [137.415–140.357] | +8.28 % |
+| Debug | Arm250 | MultiplyLong | Interpreter | 143.894 [142.621–145.167] | 155.856 [154.585–157.126] | +8.31 % |
+| Debug | Arm250 | MultiplyLong | Native | 149.926 [149.093–150.759] | 173.594 [171.058–176.131] | +15.79 % |
+| Debug | Arm250 | MultiplyLong | NewModes | 156.484 [155.631–157.337] | 170.643 [167.653–173.633] | +9.05 % |
+| Debug | Arm250 | Transfers | Interpreter | 111.815 [109.646–113.984] | 123.989 [118.283–129.694] | +10.89 % |
+| Debug | Arm250 | Transfers | Native | 114.268 [112.895–115.641] | 128.560 [128.379–128.741] | +12.51 % |
+| Debug | Arm250 | Transfers | NewModes | 120.719 [120.636–120.802] | 130.144 [129.087–131.201] | +7.81 % |
+| Debug | Arm250 | Mixed | Interpreter | 140.425 [138.914–141.936] | 147.532 [147.319–147.744] | +5.06 % |
+| Debug | Arm250 | Mixed | Native | 143.482 [143.356–143.608] | 137.535 [137.479–137.590] | -4.14 % |
+| Debug | Arm250 | Mixed | NewModes | 144.188 [142.188–146.187] | 140.215 [137.899–142.530] | -2.76 % |
+| Debug | Arm3 | Alu | Interpreter | 118.010 [116.404–119.617] | 132.874 [129.197–136.550] | +12.60 % |
+| Debug | Arm3 | Alu | Native | 105.280 [105.091–105.469] | 116.407 [116.318–116.496] | +10.57 % |
+| Debug | Arm3 | Alu | NewModes | 132.807 [128.401–137.213] | 119.260 [116.548–121.972] | -10.20 % |
+| Debug | Arm3 | Transfers | Interpreter | 142.737 [140.084–145.390] | 167.419 [166.436–168.403] | +17.29 % |
+| Debug | Arm3 | Transfers | Native | 136.551 [134.245–138.857] | 174.963 [173.774–176.151] | +28.13 % |
+| Debug | Arm3 | Transfers | NewModes | 165.617 [164.321–166.913] | 169.986 [166.398–173.574] | +2.64 % |
+| Debug | Arm3 | Mixed | Interpreter | 171.286 [169.991–172.580] | 184.919 [184.291–185.547] | +7.96 % |
+| Debug | Arm3 | Mixed | Native | 177.377 [172.422–182.333] | 189.039 [187.256–190.822] | +6.57 % |
+| Debug | Arm3 | Mixed | NewModes | 190.194 [189.381–191.007] | 174.743 [173.783–175.702] | -8.12 % |
+| Release | Arm2 | Conditions | Interpreter | 17.267 [16.676–17.857] | 15.433 [15.204–15.663] | -10.62 % |
+| Release | Arm2 | Conditions | Native | 14.770 [14.331–15.209] | 16.317 [15.816–16.817] | +10.47 % |
+| Release | Arm2 | Conditions | NewModes | 15.349 [15.186–15.513] | 15.174 [15.160–15.188] | -1.14 % |
+| Release | Arm2 | Alu | Interpreter | 20.690 [20.321–21.059] | 17.683 [17.208–18.158] | -14.53 % |
+| Release | Arm2 | Alu | Native | 14.285 [13.992–14.578] | 16.153 [15.974–16.332] | +13.08 % |
+| Release | Arm2 | Alu | NewModes | 18.298 [17.468–19.128] | 17.281 [16.618–17.944] | -5.56 % |
+| Release | Arm2 | MultiplyShort | Interpreter | 22.490 [21.850–23.131] | 20.738 [20.730–20.746] | -7.79 % |
+| Release | Arm2 | MultiplyShort | Native | 22.765 [22.666–22.863] | 23.671 [23.059–24.284] | +3.98 % |
+| Release | Arm2 | MultiplyShort | NewModes | 20.575 [20.496–20.654] | 23.758 [23.511–24.006] | +15.47 % |
+| Release | Arm2 | MultiplyLong | Interpreter | 36.036 [35.671–36.400] | 34.283 [33.671–34.895] | -4.86 % |
+| Release | Arm2 | MultiplyLong | Native | 37.141 [36.418–37.863] | 37.715 [37.504–37.927] | +1.55 % |
+| Release | Arm2 | MultiplyLong | NewModes | 35.789 [35.395–36.183] | 38.518 [38.203–38.833] | +7.63 % |
+| Release | Arm2 | Transfers | Interpreter | 20.216 [20.028–20.405] | 20.089 [20.039–20.140] | -0.63 % |
+| Release | Arm2 | Transfers | Native | 19.569 [19.474–19.664] | 22.454 [20.108–24.799] | +14.74 % |
+| Release | Arm2 | Transfers | NewModes | 20.154 [19.970–20.337] | 23.672 [20.061–27.283] | +17.46 % |
+| Release | Arm2 | Mixed | Interpreter | 23.937 [23.518–24.356] | 23.271 [22.323–24.219] | -2.79 % |
+| Release | Arm2 | Mixed | Native | 23.249 [22.721–23.777] | 21.990 [21.123–22.857] | -5.42 % |
+| Release | Arm2 | Mixed | NewModes | 22.726 [22.335–23.117] | 22.647 [22.213–23.080] | -0.35 % |
+| Release | Arm250 | Conditions | Interpreter | 16.241 [16.056–16.426] | 16.152 [16.045–16.259] | -0.55 % |
+| Release | Arm250 | Conditions | Native | 14.513 [14.223–14.804] | 15.850 [15.824–15.877] | +9.21 % |
+| Release | Arm250 | Conditions | NewModes | 15.550 [15.541–15.559] | 15.917 [15.648–16.187] | +2.36 % |
+| Release | Arm250 | Alu | Interpreter | 20.131 [20.022–20.241] | 17.779 [17.241–18.316] | -11.69 % |
+| Release | Arm250 | Alu | Native | 15.515 [14.174–16.855] | 16.440 [16.254–16.625] | +5.96 % |
+| Release | Arm250 | Alu | NewModes | 17.518 [17.436–17.600] | 16.564 [16.083–17.046] | -5.44 % |
+| Release | Arm250 | MultiplyShort | Interpreter | 21.745 [21.552–21.938] | 22.919 [22.863–22.975] | +5.40 % |
+| Release | Arm250 | MultiplyShort | Native | 23.210 [23.150–23.269] | 24.143 [23.567–24.718] | +4.02 % |
+| Release | Arm250 | MultiplyShort | NewModes | 21.141 [20.713–21.568] | 24.679 [23.328–26.029] | +16.74 % |
+| Release | Arm250 | MultiplyLong | Interpreter | 35.276 [34.395–36.158] | 34.519 [34.428–34.610] | -2.15 % |
+| Release | Arm250 | MultiplyLong | Native | 35.563 [35.538–35.589] | 38.309 [37.240–39.378] | +7.72 % |
+| Release | Arm250 | MultiplyLong | NewModes | 36.331 [34.828–37.835] | 36.169 [35.600–36.738] | -0.45 % |
+| Release | Arm250 | Transfers | Interpreter | 20.822 [20.207–21.436] | 19.508 [19.217–19.800] | -6.31 % |
+| Release | Arm250 | Transfers | Native | 19.712 [18.890–20.534] | 20.045 [19.999–20.091] | +1.69 % |
+| Release | Arm250 | Transfers | NewModes | 20.350 [20.093–20.607] | 20.870 [20.202–21.538] | +2.55 % |
+| Release | Arm250 | Mixed | Interpreter | 24.379 [23.888–24.869] | 23.094 [22.659–23.529] | -5.27 % |
+| Release | Arm250 | Mixed | Native | 23.377 [22.055–24.698] | 21.511 [21.332–21.689] | -7.98 % |
+| Release | Arm250 | Mixed | NewModes | 22.230 [21.962–22.497] | 22.527 [21.775–23.279] | +1.34 % |
+| Release | Arm3 | Alu | Interpreter | 26.476 [25.783–27.168] | 23.999 [23.772–24.225] | -9.36 % |
+| Release | Arm3 | Alu | Native | 19.796 [19.719–19.873] | 23.163 [22.829–23.497] | +17.01 % |
+| Release | Arm3 | Alu | NewModes | 26.860 [23.756–29.964] | 23.193 [22.669–23.717] | -13.65 % |
+| Release | Arm3 | Transfers | Interpreter | 30.306 [29.248–31.364] | 30.102 [29.838–30.367] | -0.67 % |
+| Release | Arm3 | Transfers | Native | 29.868 [29.481–30.256] | 30.234 [30.220–30.249] | +1.23 % |
+| Release | Arm3 | Transfers | NewModes | 30.537 [29.053–32.020] | 30.900 [30.570–31.229] | +1.19 % |
+| Release | Arm3 | Mixed | Interpreter | 34.756 [33.621–35.892] | 32.891 [31.689–34.092] | -5.37 % |
+| Release | Arm3 | Mixed | Native | 34.601 [34.596–34.606] | 30.523 [30.335–30.710] | -11.79 % |
+| Release | Arm3 | Mixed | NewModes | 32.458 [31.759–33.157] | 31.435 [30.607–32.262] | -3.15 % |
+
+Les 90 comparaisons conservent exactement le contexte CPU complet, les cycles, le nombre d’instructions et l’empreinte ordonnée des accès au bus. Ces réussites ne prouvent pas un gain universel.
+
+Les fenêtres Step mesurées n’allouent pas. Les fenêtres par blocs présentent selon la charge 0, 2 008, 3 112, 4 776 ou 7 008 octets cumulés sur les sept millions d’instructions. L’exigence zéro allocation à chaud n’est donc pas déclarée satisfaite par ces passages ; l’origine de ces allocations n’est pas affirmée sans preuve. Aucun changement de production supplémentaire n’est appliqué pour masquer ce résultat.
+
+L’interpréteur Release progresse notamment sur ALU et la charge mixte, mais Debug régresse sur plusieurs charges. Les blocs ne battent pas systématiquement les anciennes feuilles et restent défavorables sur plusieurs transferts et multiplications. Ces résultats ne valident pas globalement les optimisations proposées.
+
+### FPS et conservation
+
+Mesures FPS terminées après les tests et les ns : bureau RISC OS, ARM2 froid et A3010 avec état de reprise existant, Debug/Release, interpréteur/blocs ; CompiledInstructions et NativeInstructions relevés par différences sur les seules 200 images mesurées. Les références du lot 4 sont réutilisées lorsque le protocole froid/reprise correspond exactement. A3010 Release nécessite une nouvelle référence reprise, ses anciens FPS Release étant froids. La régression Release constatée sur ces contrôles représentatifs ne justifie pas d’étendre la campagne aux cinq machines ; aucun FPS révisé ARM3/A3020/A4000 n’est annoncé. Aucun programme applicatif actif n’est inventé.
+
+Les builds Baseline/Current Debug/Release, sources de banc réutilisables, états de reprise et manifestes restent conservés à la demande explicite de l’utilisateur. Le diagnostic est inclus temporairement au build par une cible MSBuild dans artifacts ; aucun fichier de diagnostic n’est ajouté aux sources permanentes du projet LocalEmulationTests. Aucun commit ni push pour ce lot.
+
+### Résultats FPS finaux — bureau RISC OS
+
+Chaque passage mesure 200 véritables images VIDC. ARM2 : protocole froid documenté, 1 000 appels de démarrage avant mesure. A3010 : état de reprise existant, 200 images de chauffe identiques, nouvelle restauration exacte puis 200 mesurées. Aucun mélange statistique froid/reprise. Les références Lot4 ARM2 Debug/Release et A3010 Debug sont réutilisées depuis les passages identifiés du lot précédent ; il ne s’agit pas de nouvelles alternances avant/après pour ces références. Les nouvelles versions interpréteur/blocs sont alternées I/N/N/I. Pour A3010 Release, les deux versions sont mesurées à nouveau en reprise, sur huit processus avec alternances avant/après dans chaque mode.
+
+| Configuration | Modèle | Interpréteur avant → après (FPS) | Écart | Natif avant → blocs (FPS) | Écart |
+|---|---|---:|---:|---:|---:|
+| Release | ARM2 | 98.101 → 96.564 | -1.57 % | 95.060 → 86.663 | -8.83 % |
+| Release | A3010 | 48.793 → 46.683 | -4.32 % | 48.745 → 45.427 | -6.81 % |
+| Debug | ARM2 | 15.573 → 15.592 | +0.13 % | 15.456 → 15.666 | +1.36 % |
+| Debug | A3010 | 7.527 → 7.750 | +2.96 % | 7.658 → 7.537 | -1.58 % |
+
+Détail des deux processus de chaque groupe : FPS centraux [minimum–maximum], initialisation froide ou reprise/chauffe séparée du temps des images. Native compte les opérations directement générées ; Compiled compte toutes les instructions passant dans un bloc, même les conditions non exécutées. Ces deux pourcentages ne sont pas interchangeables. Les allocations machine ci-dessous incluent les chemins audio/vidéo ; elles ne sont pas présentées comme des allocations CPU seules.
+
+| Config. | Modèle | Version | Mode | FPS [min–max] | Native % | Compiled % | Initialisation (ms) | Octets/image |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| Release | ARM2 | Lot4 | Interpreter | 98.101 [97.093–99.109] | 0.00 | 0.00 | 10569.3 | 3548.68 |
+| Release | ARM2 | Lot4 | Dynarec | 95.060 [91.815–98.305] | 5.13 | 0.00 | 11036.6 | 3550.24 |
+| Release | ARM2 | Blocks | Interpreter | 96.564 [95.222–97.906] | 0.00 | 0.00 | 10777.7 | 3548.68 |
+| Release | ARM2 | Blocks | Dynarec | 86.663 [84.264–89.061] | 33.31 | 99.83 | 30243.5 | 14493.12 |
+| Release | A3010 | Lot4 | Interpreter | 48.793 [47.796–49.790] | 0.00 | 0.00 | 4305.8 | 3549.96 |
+| Release | A3010 | Lot4 | Dynarec | 48.745 [48.702–48.788] | 5.12 | 0.00 | 4346.1 | 3551.84 |
+| Release | A3010 | Blocks | Interpreter | 46.683 [46.029–47.338] | 0.00 | 0.00 | 4435.6 | 3568.42 |
+| Release | A3010 | Blocks | Dynarec | 45.427 [44.380–46.475] | 33.30 | 99.86 | 4721.4 | 13681.68 |
+| Debug | ARM2 | Lot4 | Interpreter | 15.573 [15.571–15.575] | 0.00 | 0.00 | 66924.0 | 64100.68 |
+| Debug | ARM2 | Lot4 | Dynarec | 15.456 [15.432–15.480] | 5.13 | 0.00 | 67966.3 | 64102.24 |
+| Debug | ARM2 | Blocks | Interpreter | 15.592 [15.533–15.652] | 0.00 | 0.00 | 67196.2 | 64100.68 |
+| Debug | ARM2 | Blocks | Dynarec | 15.666 [15.594–15.739] | 33.31 | 99.83 | 73820.9 | 75045.12 |
+| Debug | A3010 | Lot4 | Interpreter | 7.527 [7.242–7.812] | 0.00 | 0.00 | 26475.3 | 64101.92 |
+| Debug | A3010 | Lot4 | Dynarec | 7.658 [7.593–7.723] | 5.12 | 0.00 | 26477.2 | 64103.84 |
+| Debug | A3010 | Blocks | Interpreter | 7.750 [7.737–7.763] | 0.00 | 0.00 | 25950.3 | 64100.72 |
+| Debug | A3010 | Blocks | Dynarec | 7.537 [7.524–7.551] | 33.30 | 99.86 | 26810.2 | 74226.42 |
+
+Les comparaisons acceptées conservent exactement SHA256 ROM, compteurs de démarrage et de la fenêtre, images, PCM, contexte CPU, contexte MEMC et dimensions. Aucun scénario applicatif actif ou jeu n’est couvert. Validation hôte Windows x64 uniquement.
+
+Le code fourni est appliqué et fonctionnel sur les cas testés. Les gains CPU Release sur certaines charges ne compensent pas une validation globale défavorable : le chemin de blocs perd 8,83 % sur ARM2 Release et 6,81 % sur A3010 Release par rapport aux anciennes feuilles. Le critère de bénéfice général n’est pas satisfait. L’origine des écarts n’est pas attribuée à une fonction sans profilage ; aucun profilage ni modification supplémentaire n’est entrepris dans ce lot. Le moteur par défaut reste interpréteur.
+
+Le diagnostic FPS est retiré des builds de tests ordinaires par recompilation ciblée, afin qu’un lancement normal ne nécessite ni ROM externe ni variables du banc. Cette opération n’exécute aucun benchmark ni test supplémentaire. Ses builds dédiés et ses sources réutilisables restent disponibles dans artifacts, avec les références Baseline/Current et les états de reprise demandés. Aucun commit ni push.

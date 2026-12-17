@@ -27,16 +27,27 @@ public sealed partial class CpuArm26
                 BlockTransfer(instruction);
                 break;
             case C.InstructionClassBranch:
-                if ((instruction & C.BranchLink) != 0)
-                    _registers[C.LinkRegister] = ((InstructionAddress + C.BranchReturnOffset) & C.AddressMask) | _status;
-                var displacement = (int)(instruction << C.BranchSignShift) >> C.BranchScaleShift;
-                SetProgramCounter(unchecked(InstructionAddress + C.OperandPcOffset + (uint)displacement));
+                ExecuteBranch(instruction);
                 break;
             default:
                 if ((instruction & C.SoftwareInterruptMask) == C.SoftwareInterruptPattern)
-                    EnterException(C.SoftwareInterruptVector, Arm26Mode.Supervisor, InstructionAddress + C.ExceptionReturnOffset);
+                    ExecuteSoftwareInterrupt();
                 else CoprocessorInstruction(instruction);
                 break;
         }
     }
+
+    private void ExecuteBranch(uint instruction) =>
+        ExecuteDecodedBranch((instruction & C.BranchLink) != 0,
+            (int)(instruction << C.BranchSignShift) >> C.BranchScaleShift);
+
+    private void ExecuteDecodedBranch(bool link, int displacement)
+    {
+        if (link)
+            _registers[C.LinkRegister] = ((InstructionAddress + C.BranchReturnOffset) & C.AddressMask) | _status;
+        SetProgramCounter(unchecked(InstructionAddress + C.OperandPcOffset + (uint)displacement));
+    }
+
+    private void ExecuteSoftwareInterrupt() =>
+        EnterException(C.SoftwareInterruptVector, Arm26Mode.Supervisor, InstructionAddress + C.ExceptionReturnOffset);
 }

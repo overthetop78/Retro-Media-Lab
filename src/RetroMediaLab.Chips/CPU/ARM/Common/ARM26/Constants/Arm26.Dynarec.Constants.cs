@@ -13,4 +13,9 @@ internal static class Arm26DynarecConstants
     // Classes 0 et 1 exclusivement ; les opérations modifiant le PSR restent interprétées.
     internal const uint CandidateRejectMask =
         ((C.InstructionClassMask & ~C.InstructionClassImmediateData) << C.InstructionClassShift) | C.SetFlags;
+    internal const int BlockCacheBits = 12;
+    internal const int BlockCacheEntries = 1 << BlockCacheBits;
+    internal const int MaximumBlockInstructions = 16;
+    internal const int BlockCompileThreshold = 8;
+    internal const string BlockMethodName = "Arm26Block";
 }

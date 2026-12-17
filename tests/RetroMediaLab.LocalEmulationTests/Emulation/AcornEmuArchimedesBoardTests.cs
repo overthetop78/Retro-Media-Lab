@@ -404,6 +404,49 @@ public sealed class AcornEmuArchimedesBoardTests
         Assert.Empty(machine.DrainAudio());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompiledRunFrameKeepsInstructionBoundaryAndReleasesTheCpu(bool programmedVideo)
+    {
+        var rom = Rom();
+        // Execute from the persistent ROM window after the MEMC boot overlay is removed.
+        Put(rom, 0, 0xeadfffff); // B 0x03800004; the next ROM word loops on itself.
+        using var reference = new ArchimedesMachine(rom, 4 << 20, initialTime: new DateTime(2024, 1, 1));
+        var compiled = new ArchimedesMachine(rom, 4 << 20, initialTime: new DateTime(2024, 1, 1));
+        try
+        {
+            compiled.UseDynarec = true;
+            if (programmedVideo)
+            {
+                foreach (var machine in new[] { reference, compiled })
+                {
+                    Write(machine, 0x03400000, ((uint)VidcRegister.HorizontalCycle << 24) | (511u << 14));
+                    Write(machine, 0x03400000, ((uint)VidcRegister.VerticalCycle << 24) | (311u << 14));
+                    Write(machine, 0x03400000, 0xe0000000u);
+                }
+            }
+            var cpuField = typeof(ArchimedesMachine).GetField("_cpu",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var cpuI = (RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26)cpuField.GetValue(reference)!;
+            var cpuC = (RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26)cpuField.GetValue(compiled)!;
+            for (var frame = 0; frame < 3; frame++)
+            {
+                Assert.Equal(reference.RunFrame(), compiled.RunFrame());
+                Assert.Equal(reference.MasterTicks, compiled.MasterTicks);
+                Assert.Equal(reference.Instructions, compiled.Instructions);
+                Assert.Equal(reference.DrainAudio(), compiled.DrainAudio());
+                Assert.Equal(cpuI.SaveContext(), cpuC.SaveContext());
+            }
+            Assert.True(cpuC.CompiledInstructions > 0);
+        }
+        finally
+        {
+            compiled.Dispose();
+        }
+        Assert.False(compiled.UseDynarec);
+    }
+
     private static ArchimedesMachine Board() => new(Rom(), 4 << 20, initialTime: new DateTime(2024, 1, 1));
 
     [Theory]

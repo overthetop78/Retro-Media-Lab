@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 using D = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26DynarecConstants;
@@ -8,24 +9,34 @@ public sealed partial class CpuArm26
 {
     public void Step()
     {
+        if (!TryBeginInstruction(out var instruction) || !InstructionConditionPassed(instruction)) return;
+        if (_nativeEntries is not null && (instruction & D.CandidateRejectMask) == 0 &&
+            _operandMode == Mode && TryExecuteNative(instruction)) return;
+        Execute(instruction);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryBeginInstruction(out uint instruction)
+    {
+        instruction = 0;
         if (!_pipelineReady) RefillPipeline();
         if (bus.Fiq && (_status & C.FiqDisable) == 0)
         {
             EnterException(C.FiqVector, Arm26Mode.Fiq, _address + C.ExceptionReturnOffset, maskFiq: true);
-            return;
+            return false;
         }
         if (bus.Irq && (_status & C.IrqDisable) == 0)
         {
             EnterException(C.IrqVector, Arm26Mode.Irq, _address + C.ExceptionReturnOffset);
-            return;
+            return false;
         }
         InstructionAddress = _address;
         if (_prefetchAborts[0])
         {
             EnterException(C.PrefetchAbortVector, Arm26Mode.Supervisor, InstructionAddress + C.ExceptionReturnOffset);
-            return;
+            return false;
         }
-        var instruction = _pipeline[0];
+        instruction = _pipeline[0];
         _operandMode = _deferredOperandMode ?? Mode;
         _deferredOperandMode = null;
         _pipeline[0] = _pipeline[1];
@@ -35,11 +46,14 @@ public sealed partial class CpuArm26
         _nextFetchSequential = true;
         _address = (_address + C.WordBytes) & C.AddressMask;
         Instructions++;
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool InstructionConditionPassed(uint instruction)
+    {
         var condition = (ArmCondition)(instruction >> C.ConditionShift);
-        if (condition != ArmCondition.Always && !ConditionPassed(condition)) return;
-        if (_nativeEntries is not null && (instruction & D.CandidateRejectMask) == 0 &&
-            _operandMode == Mode && TryExecuteNative(instruction)) return;
-        Execute(instruction);
+        return condition == ArmCondition.Always || ConditionPassed(condition);
     }
 
     private bool ConditionPassed(ArmCondition condition) =>

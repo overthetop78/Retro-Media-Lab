@@ -53,6 +53,11 @@ internal partial class ArchimedesMachine : IArmBus, IAcornMachine, IDisposable
     private bool _cpuBusBusy;
     private bool _break;
     private double _lastFrameSeconds;
+    private long _cpuFrame;
+    private long _cpuFrameLimit;
+    private Func<bool>? _continueCpuFrame;
+
+    private bool ContinueCpuFrame() => _vidc.Frame == _cpuFrame && _masterTicks < _cpuFrameLimit;
 
     internal ArchimedesMachine(ReadOnlyMemory<byte> rom, int ramBytes,
         Arm26Model processor = Arm26Model.Arm2, int cpuClockHz = C.DefaultCpuClockHz,
@@ -126,7 +131,16 @@ internal partial class ArchimedesMachine : IArmBus, IAcornMachine, IDisposable
         var frame = _vidc.Frame;
         var start = _masterTicks;
         var limit = start + Math.Max(C.MasterClockHz / C.InitialFrameRate, _vidc.FrameMasterClocks ?? 0);
-        while (_vidc.Frame == frame && _masterTicks < limit) _cpu.Step();
+        if (_cpu.UseDynarec)
+        {
+            _cpuFrame = frame;
+            _cpuFrameLimit = limit;
+            _cpu.RunWhile(_continueCpuFrame ??= ContinueCpuFrame);
+        }
+        else
+        {
+            while (_vidc.Frame == frame && _masterTicks < limit) _cpu.Step();
+        }
         _lastFrameSeconds = (double)(_masterTicks - start) / C.MasterClockHz;
         return _vidc.CompletedFrame;
     }

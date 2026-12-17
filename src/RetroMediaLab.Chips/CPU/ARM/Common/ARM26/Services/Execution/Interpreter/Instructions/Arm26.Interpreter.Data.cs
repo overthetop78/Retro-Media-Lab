@@ -6,35 +6,41 @@ namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
 public sealed partial class CpuArm26
 {
-    private void DataProcessing(uint instruction)
+    private void DataProcessing(uint instruction) =>
+        DataProcessingDecoded(instruction,
+            (ArmDataOperation)((instruction >> C.OperationShift) & C.OperationMask),
+            (int)((instruction >> C.DestinationRegisterShift) & C.RegisterMask),
+            (int)((instruction >> C.BaseRegisterShift) & C.RegisterMask));
+
+    private void DataProcessingDecoded(uint instruction, ArmDataOperation operation, int destination, int baseRegister)
     {
-        var operation = (ArmDataOperation)((instruction >> C.OperationShift) & C.OperationMask);
-        var destination = (int)((instruction >> C.DestinationRegisterShift) & C.RegisterMask);
-        var left = Operand((int)((instruction >> C.BaseRegisterShift) & C.RegisterMask), includeStatus: false);
-        var right = DataOperand(instruction, out var carry);
+        var left = Operand(baseRegister, includeStatus: false);
         // Les opérations sans modification de PSR ni écriture de R15
         // n'ont pas besoin de calculer les retenues ou débordements.
         var test = operation is >= ArmDataOperation.Test and <= ArmDataOperation.CompareNegative;
         if (!test && destination != C.ProgramCounter && (instruction & C.SetFlags) == 0)
         {
-            var carryBit = (_status & C.Carry) != 0 ? 1u : 0u;
+            var fastRight = DataOperandValue(instruction);
+            var carryBit = operation is ArmDataOperation.AddCarry or ArmDataOperation.SubtractCarry or
+                ArmDataOperation.ReverseSubtractCarry ? CarryBit() : 0u;
             _registers[destination] = unchecked(operation switch
             {
-                ArmDataOperation.And => left & right,
-                ArmDataOperation.ExclusiveOr => left ^ right,
-                ArmDataOperation.Subtract => left - right,
-                ArmDataOperation.ReverseSubtract => right - left,
-                ArmDataOperation.Add => left + right,
-                ArmDataOperation.AddCarry => left + right + carryBit,
-                ArmDataOperation.SubtractCarry => left - right - (1u - carryBit),
-                ArmDataOperation.ReverseSubtractCarry => right - left - (1u - carryBit),
-                ArmDataOperation.Or => left | right,
-                ArmDataOperation.Move => right,
-                ArmDataOperation.BitClear => left & ~right,
-                _ => ~right
+                ArmDataOperation.And => left & fastRight,
+                ArmDataOperation.ExclusiveOr => left ^ fastRight,
+                ArmDataOperation.Subtract => left - fastRight,
+                ArmDataOperation.ReverseSubtract => fastRight - left,
+                ArmDataOperation.Add => left + fastRight,
+                ArmDataOperation.AddCarry => left + fastRight + carryBit,
+                ArmDataOperation.SubtractCarry => left - fastRight - (1u - carryBit),
+                ArmDataOperation.ReverseSubtractCarry => fastRight - left - (1u - carryBit),
+                ArmDataOperation.Or => left | fastRight,
+                ArmDataOperation.Move => fastRight,
+                ArmDataOperation.BitClear => left & ~fastRight,
+                _ => ~fastRight
             });
             return;
         }
+        var right = DataOperand(instruction, out var carry);
         var overflow = (_status & C.Overflow) != 0;
         var carryIn = (_status & C.Carry) != 0;
         var arithmetic = false;
@@ -81,6 +87,21 @@ public sealed partial class CpuArm26
             if (arithmetic) SetOverflow(overflow);
         }
         if (!test) _registers[destination] = result;
+    }
+
+    private uint CarryBit() => (_status & C.Carry) != 0 ? 1u : 0u;
+
+    // Sans écriture du PSR, le résultat de la retenue du shifter est inutile.
+    // RRX continue néanmoins à lire C, et les décalages par registre à fusionner leur cycle.
+    private uint DataOperandValue(uint instruction)
+    {
+        if ((instruction & C.ImmediateOperand) != 0)
+            return BitOperations.RotateRight(instruction & C.ByteMask,
+                (int)((instruction >> C.RotateShift) & C.RotateMask) * C.RotateUnit);
+        if ((instruction & (C.RegisterShift | (C.ImmediateShiftMask << C.ImmediateShiftShift) |
+            (C.ShiftTypeMask << C.ShiftTypeShift))) == 0)
+            return Operand((int)(instruction & C.RegisterMask));
+        return DataOperand(instruction, out _);
     }
 
     private uint DataOperand(uint instruction, out bool carry)

@@ -14,6 +14,21 @@ public sealed partial class CpuArm26
     private bool CachedByteAddress(uint address, bool user) =>
         (_cacheable & CacheRegion(address)) != 0 || _cacheIndex.ContainsKey(CacheTag(address, user));
 
+    private bool TryLocateCacheLine(uint tag, bool instruction, out int line)
+    {
+        ref var hint = ref (instruction ? ref _instructionCacheHint : ref _dataCacheHint);
+        // A replacement, flush or restore may leave a stale hint. The real
+        // valid bit and tag are authoritative; no invalidation protocol is needed.
+        if (hint != A3.NoPendingCacheLine && _cacheValid[hint] && _cacheTags[hint] == tag)
+        {
+            line = hint;
+            return true;
+        }
+        if (!_cacheIndex.TryGetValue(tag, out line)) return false;
+        hint = line;
+        return true;
+    }
+
     private bool ReadCachedWord(uint address, bool user, bool instruction, bool sequential, out uint value)
     {
         var tag = CacheTag(address, user);
@@ -30,7 +45,7 @@ public sealed partial class CpuArm26
             }
             CompleteCacheFill();
         }
-        if (_cacheIndex.TryGetValue(tag, out var line))
+        if (TryLocateCacheLine(tag, instruction, out var line))
         {
             InternalCycle();
             value = _cacheWords[line * A3.CacheLineWords + word];
@@ -66,7 +81,7 @@ public sealed partial class CpuArm26
         var region = CacheRegion(address);
         if ((_cacheDisruptive & region) != 0) { FlushCache(); return; }
         if ((_cacheControl & A3.CacheEnable) == 0 || (_cacheUpdateable & region) == 0 ||
-            !_cacheIndex.TryGetValue(CacheTag(address, user), out var line)) return;
+            !TryLocateCacheLine(CacheTag(address, user), false, out var line)) return;
         var index = line * A3.CacheLineWords + (int)((address & A3.CacheLineMask) / C.WordBytes);
         if (!octet) _cacheWords[index] = value;
         else

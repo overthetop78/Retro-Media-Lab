@@ -6,10 +6,13 @@ namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
 public sealed partial class CpuArm26
 {
-    private void SingleTransfer(uint instruction)
+    private void SingleTransfer(uint instruction) =>
+        SingleTransferDecoded(instruction,
+            (int)((instruction >> C.BaseRegisterShift) & C.RegisterMask),
+            (int)((instruction >> C.DestinationRegisterShift) & C.RegisterMask));
+
+    private void SingleTransferDecoded(uint instruction, int baseRegister, int destination)
     {
-        var baseRegister = (int)((instruction >> C.BaseRegisterShift) & C.RegisterMask);
-        var destination = (int)((instruction >> C.DestinationRegisterShift) & C.RegisterMask);
         var preIndex = (instruction & C.PreIndex) != 0;
         var writeBack = !preIndex || (instruction & C.WriteBack) != 0;
         var user = Mode == Arm26Mode.User || (!preIndex && (instruction & C.WriteBack) != 0);

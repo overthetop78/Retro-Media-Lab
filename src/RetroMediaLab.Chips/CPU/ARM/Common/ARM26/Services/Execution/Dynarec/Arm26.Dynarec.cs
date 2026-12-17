@@ -30,6 +30,8 @@ public sealed partial class CpuArm26 : IDisposable
             else
             {
                 _nativeEntries = null;
+                _blocks = null;
+                _blockCompilationUnavailable = false;
                 var lease = _nativeLease;
                 _nativeLease = null;
                 lease?.Dispose();
