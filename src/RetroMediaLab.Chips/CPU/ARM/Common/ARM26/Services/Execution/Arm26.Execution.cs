@@ -34,34 +34,12 @@ public sealed partial class CpuArm26
         _nextFetchSequential = true;
         _address = (_address + C.WordBytes) & C.AddressMask;
         Instructions++;
-        if (!ConditionPassed((ArmCondition)(instruction >> C.ConditionShift))) return;
+        var condition = (ArmCondition)(instruction >> C.ConditionShift);
+        if (condition != ArmCondition.Always && !ConditionPassed(condition)) return;
+        if (_nativeEntries is not null && _operandMode == Mode && TryExecuteNative(instruction)) return;
         Execute(instruction);
     }
 
-    private bool ConditionPassed(ArmCondition condition)
-    {
-        var zero = (_status & C.Zero) != 0;
-        var carry = (_status & C.Carry) != 0;
-        var negative = (_status & C.Negative) != 0;
-        var overflow = (_status & C.Overflow) != 0;
-        return condition switch
-        {
-            ArmCondition.Equal => zero,
-            ArmCondition.NotEqual => !zero,
-            ArmCondition.CarrySet => carry,
-            ArmCondition.CarryClear => !carry,
-            ArmCondition.Negative => negative,
-            ArmCondition.Positive => !negative,
-            ArmCondition.Overflow => overflow,
-            ArmCondition.NoOverflow => !overflow,
-            ArmCondition.Higher => carry && !zero,
-            ArmCondition.LowerOrSame => !carry || zero,
-            ArmCondition.GreaterOrEqual => negative == overflow,
-            ArmCondition.LessThan => negative != overflow,
-            ArmCondition.GreaterThan => !zero && negative == overflow,
-            ArmCondition.LessOrEqual => zero || negative != overflow,
-            ArmCondition.Always => true,
-            _ => false
-        };
-    }
+    private bool ConditionPassed(ArmCondition condition) =>
+        (C.ConditionMasks[(int)condition] & (1u << (int)(_status >> C.ConditionShift))) != 0;
 }

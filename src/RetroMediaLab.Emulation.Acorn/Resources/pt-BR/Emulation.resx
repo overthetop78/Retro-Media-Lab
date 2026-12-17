@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>Interfaces de entrada</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>Conectores de rato e de impressora</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>Interface analógica do joystick</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>Modo de execução</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>Interpretador</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>Recompilador nativo (experimental)</value></data>
 </root>

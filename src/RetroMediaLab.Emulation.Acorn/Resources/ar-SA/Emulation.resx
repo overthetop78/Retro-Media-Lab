@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>الوصلات البينية للمدخلات</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>أجهزة اتصال بالأجهزة اللاسلكية والطابعة</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>واجهة مقياس فروة الأنالو</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>وضع التنفيذ</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>المفسّر</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>معيد الترجمة البرمجية الأصلي (تجريبي)</value></data>
 </root>

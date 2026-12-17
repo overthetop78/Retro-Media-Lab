@@ -9,19 +9,28 @@ public sealed partial class CpuArm26
 {
     private CpuArm26? ParseContext(ReadOnlySpan<byte> state)
     {
-        if (state.Length != 5648) return null;
+        if (state.Length != C.ContextSize) return null;
         try
         {
             using var stream = new MemoryStream(state.ToArray(), writable: false);
             using var reader = new BinaryReader(stream);
-            if (reader.ReadUInt32() != 0x41323601u || reader.ReadInt32() != (int)model) return null;
+            if (reader.ReadUInt32() != C.ContextSignature || reader.ReadInt32() != (int)model) return null;
             var parsed = new CpuArm26(bus, model);
             for (int i = 0; i < parsed._registers.Length; i++) parsed._registers[i] = reader.ReadUInt32();
             for (int i = 0; i < parsed._pipeline.Length; i++) parsed._pipeline[i] = reader.ReadUInt32();
             for (int i = 0; i < parsed._prefetchAborts.Length; i++) parsed._prefetchAborts[i] = ReadFlag(reader);
-            for (int i = 0; i < parsed._cacheWords.Length; i++) parsed._cacheWords[i] = reader.ReadUInt32();
-            for (int i = 0; i < parsed._cacheTags.Length; i++) parsed._cacheTags[i] = reader.ReadUInt32();
-            for (int i = 0; i < parsed._cacheValid.Length; i++) parsed._cacheValid[i] = ReadFlag(reader);
+            if (model == Arm26Model.Arm3)
+            {
+                for (int i = 0; i < parsed._cacheWords.Length; i++) parsed._cacheWords[i] = reader.ReadUInt32();
+                for (int i = 0; i < parsed._cacheTags.Length; i++) parsed._cacheTags[i] = reader.ReadUInt32();
+                for (int i = 0; i < parsed._cacheValid.Length; i++) parsed._cacheValid[i] = ReadFlag(reader);
+            }
+            else
+            {
+                if (state.Slice((int)stream.Position, A3.CacheStateBytes).IndexOfAnyExcept((byte)0) >= 0)
+                    return null;
+                stream.Position += A3.CacheStateBytes;
+            }
             for (int bank = 0; bank < C.ModeCount; bank++)
                 for (int register = 0; register < C.FiqBankedRegisters; register++)
                     parsed._banks[bank, register] = reader.ReadUInt32();
@@ -54,12 +63,31 @@ public sealed partial class CpuArm26
                 || parsed._cacheReplacement < 0 || parsed._cacheReplacement >= A3.CacheWays
                 || parsed._cacheFillLine < A3.NoPendingCacheLine || parsed._cacheFillLine >= parsed._cacheValid.Length
                 || parsed._cacheFillNextWord < 0 || parsed._cacheFillNextWord > A3.CacheLineWords) return null;
+            if ((parsed.InstructionAddress & ~C.AddressMask) != 0) return null;
+            if (model != Arm26Model.Arm3 &&
+                parsed._cacheFillLine != A3.NoPendingCacheLine)
+                return null;
             for (int line = 0; line < parsed._cacheValid.Length; line++)
-                if (parsed._cacheValid[line] && !parsed._cacheIndex.TryAdd(parsed._cacheTags[line], line)) return null;
+            {
+                if (!parsed._cacheValid[line]) continue;
+                var tag = parsed._cacheTags[line];
+                if (model != Arm26Model.Arm3 || !ValidCacheTag(tag, line) || !parsed._cacheIndex.TryAdd(tag, line)) return null;
+            }
+            if (parsed._cacheFillLine != A3.NoPendingCacheLine &&
+                (parsed._cacheFillNextWord >= A3.CacheLineWords ||
+                 parsed._cacheValid[parsed._cacheFillLine] || parsed._cacheFillAborted ||
+                 (parsed._cacheFillAddress & ~(C.AddressMask & ~A3.CacheLineMask)) != 0 ||
+                 parsed._cacheFillTag != parsed.CacheTag(parsed._cacheFillAddress, parsed._cacheFillUser) ||
+                 !ValidCacheTag(parsed._cacheFillTag, parsed._cacheFillLine) ||
+                 parsed._cacheIndex.ContainsKey(parsed._cacheFillTag))) return null;
             return parsed;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException) { return null; }
     }
+
+    private static bool ValidCacheTag(uint tag, int line) =>
+        (tag & ~((C.AddressMask & ~A3.CacheLineMask) | A3.CacheUserTag)) == 0 &&
+        ((tag >> A3.CacheLineShift) & (A3.CacheSets - 1)) == (uint)(line / A3.CacheWays);
 
     private static bool ReadFlag(BinaryReader reader)
     {

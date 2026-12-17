@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 namespace RetroMediaLab.Chips.Tests.CPU.ARM.Common.ARM26;
@@ -106,9 +107,67 @@ public sealed partial class Arm26Tests
         }
     }
 
+    [Fact]
+    public void ContextRejectsInvalidPendingCacheWordWithoutTouchingBusOrCpu()
+    {
+        var (cpu, bus) = CachedLoad(0);
+        cpu.Step();
+        byte[] before = cpu.SaveContext();
+        byte[] invalid = (byte[])before.Clone();
+        // Format ARM26 v1 : fillNextWord précède fillTag, fillAddress,
+        // les trois flags, InstructionAddress et les deux compteurs.
+        BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(invalid.Length - 35), 4);
+        int reads = bus.Accesses.Count;
+        Assert.False(cpu.CanLoadContext(invalid));
+        Assert.Throws<ArgumentException>(() => cpu.LoadContext(invalid));
+        Assert.Equal(before, cpu.SaveContext());
+        Assert.Equal(reads, bus.Accesses.Count);
+    }
+
     private static uint[] DataReads(ArmBus bus) => bus.Accesses
         .Where(access => !access.Instruction && access.Address >= 256 && access.Address < 272)
         .Select(access => access.Address).ToArray();
+
+    [Theory]
+    [InlineData("AbortedFill")]
+    [InlineData("UnalignedFillAddress")]
+    [InlineData("WrongFillTag")]
+    [InlineData("ValidPendingLine")]
+    [InlineData("UnalignedValidTag")]
+    [InlineData("DuplicateValidTags")]
+    public void ContextRejectsInconsistentCacheLinesWithoutSideEffects(string mutation)
+    {
+        var (cpu, bus) = CachedLoad(0);
+        using var lifetime = cpu;
+        cpu.Step();
+        byte[] before = cpu.SaveContext(), invalid = (byte[])before.Clone();
+        const int tagsOffset = 82 + 1024 * sizeof(uint);
+        const int validOffset = tagsOffset + 256 * sizeof(uint);
+        switch (mutation)
+        {
+            case "AbortedFill": invalid[^21] = 1; break;
+            case "UnalignedFillAddress": invalid[^27] |= 1; break;
+            case "WrongFillTag": invalid[^31] ^= 16; break;
+            case "ValidPendingLine":
+                int line = BinaryPrimitives.ReadInt32LittleEndian(invalid.AsSpan(invalid.Length - 39));
+                invalid[validOffset + line] = 1;
+                break;
+            case "UnalignedValidTag":
+                invalid[validOffset] = 1;
+                BinaryPrimitives.WriteUInt32LittleEndian(invalid.AsSpan(tagsOffset), 1);
+                break;
+            case "DuplicateValidTags":
+                invalid[validOffset] = invalid[validOffset + 1] = 1;
+                BinaryPrimitives.WriteUInt32LittleEndian(invalid.AsSpan(tagsOffset), 0);
+                BinaryPrimitives.WriteUInt32LittleEndian(invalid.AsSpan(tagsOffset + sizeof(uint)), 0);
+                break;
+        }
+        int reads = bus.Accesses.Count;
+        Assert.False(cpu.CanLoadContext(invalid));
+        Assert.Throws<ArgumentException>(() => cpu.LoadContext(invalid));
+        Assert.Equal(before, cpu.SaveContext());
+        Assert.Equal(reads, bus.Accesses.Count);
+    }
 
     private static (CpuArm26 Cpu, ArmBus Bus) CachedLoad(uint offset, params uint[] following)
     {

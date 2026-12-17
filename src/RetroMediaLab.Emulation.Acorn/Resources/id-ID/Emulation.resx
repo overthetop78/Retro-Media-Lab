@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>Antar muka masukan</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>Konektor tetikus dan pencetak</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>Antarmuka joystick Analog</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>Mode eksekusi</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>Interpreter</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>Kompilator ulang native (eksperimental)</value></data>
 </root>

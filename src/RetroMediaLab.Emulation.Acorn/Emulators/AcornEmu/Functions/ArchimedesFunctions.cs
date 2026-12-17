@@ -34,6 +34,7 @@ internal static partial class ArchimedesFunctions
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [SettingsConstants.MainMemory] = DefaultMemoryKib(configuration).ToString(CultureInfo.InvariantCulture),
+            [EmulatorConstants.Arm26Execution] = EmulatorConstants.Arm26Interpreter,
             [C.CpuOption] = IsIntegrated(configuration)?nameof(Arm26Model.Arm250):nameof(Arm26Model.Arm2),
             [C.MemcOption] = (IsA3000(configuration) || IsIntegrated(configuration) ? ArchimedesMemcRevision.Memc1A : ArchimedesMemcRevision.Memc1).ToString(),
             [C.St506Option] = bool.FalseString,
@@ -48,6 +49,14 @@ internal static partial class ArchimedesFunctions
             nameof(Arm26Model.Arm2) when !IsIntegrated(configuration) => Arm26Model.Arm2,
             nameof(Arm26Model.Arm3) when !IsIntegrated(configuration) => Arm26Model.Arm3,
             nameof(Arm26Model.Arm250) when IsIntegrated(configuration) => Arm26Model.Arm250,
+            _ => throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration))
+        };
+
+    internal static bool UseDynarec(MachineConfiguration configuration) =>
+        configuration.Options.GetValueOrDefault(EmulatorConstants.Arm26Execution, EmulatorConstants.Arm26Interpreter) switch
+        {
+            EmulatorConstants.Arm26Interpreter => false,
+            EmulatorConstants.Arm26Dynarec => true,
             _ => throw new ArgumentException(ErrorMessages.OptionValueInvalidFormat, nameof(configuration))
         };
 
@@ -98,18 +107,20 @@ internal static partial class ArchimedesFunctions
         if(IsIntegrated(configuration))
         {
             var cmos=ArchimedesCmosConstants.Create(ArchimedesCmosProfile.RiscOs3,now,floppies,hardDisks);
-            return configuration.Model switch
+            ArchimedesMachine machine = configuration.Model switch
             {
                 MachineModel.AcornA3010=>new Machines.A3010.Services.A3010Machine(rom,MemoryBytes(configuration),now,cmos),
                 MachineModel.AcornA3020=>new Machines.A3020.Services.A3020Machine(rom,MemoryBytes(configuration),now,cmos),
                 _=>new Machines.A4000.Services.A4000Machine(rom,MemoryBytes(configuration),now,cmos)
             };
+            machine.UseDynarec = UseDynarec(configuration);
+            return machine;
         }
         return new ArchimedesMachine(rom, MemoryBytes(configuration), cpu,
             cpu == Arm26Model.Arm2 ? C.Arm2ClockHz : C.Arm3ClockHz, initialTime: now,
             initialCmosRam: ArchimedesCmosConstants.Create(profile, now, floppies, hardDisks), st506: HasSt506(configuration),
             memoryRevision: MemoryController(configuration), floppyDrives: FloppyDriveCount(configuration),
-            serialPort: HasSerialPort(configuration));
+            serialPort: HasSerialPort(configuration)) { UseDynarec = UseDynarec(configuration) };
     }
 
     internal static IReadOnlyList<EmulationSettingsBlock> Describe(MachineConfiguration configuration) =>
@@ -118,7 +129,12 @@ internal static partial class ArchimedesFunctions
             [new(C.CpuOption, EmulationMachineTab.Cpu, C.Group, SettingsConstants.ResourceCpu,
                 EmulationSettingsEditor.Selection, Processor(configuration).ToString(),
                 IsIntegrated(configuration)?[new(nameof(Arm26Model.Arm250),C.ResourcePrefix+nameof(Arm26Model.Arm250))]:[new(nameof(Arm26Model.Arm2), C.ResourcePrefix + nameof(Arm26Model.Arm2)),
-                 new(nameof(Arm26Model.Arm3), C.ResourcePrefix + nameof(Arm26Model.Arm3))], RequiresRestart: true)]),
+                 new(nameof(Arm26Model.Arm3), C.ResourcePrefix + nameof(Arm26Model.Arm3))], RequiresRestart: true),
+             new(EmulatorConstants.Arm26Execution, EmulationMachineTab.Cpu, C.Group, EmulatorConstants.Arm26ExecutionResource,
+                EmulationSettingsEditor.Selection,
+                UseDynarec(configuration) ? EmulatorConstants.Arm26Dynarec : EmulatorConstants.Arm26Interpreter,
+                [new(EmulatorConstants.Arm26Interpreter, EmulatorConstants.Arm26InterpreterResource),
+                 new(EmulatorConstants.Arm26Dynarec, EmulatorConstants.Arm26DynarecResource)], RequiresRestart: true)]),
         new(C.Group, EmulationMachineTab.Ram, SettingsConstants.ResourceMemory,
             [new(SettingsConstants.MainMemory, EmulationMachineTab.Ram, C.Group, SettingsConstants.ResourceMemory,
                 EmulationSettingsEditor.Selection, (MemoryBytes(configuration) / C.Kibibyte).ToString(CultureInfo.InvariantCulture),
@@ -171,6 +187,7 @@ internal static partial class ArchimedesFunctions
     internal static void Validate(MachineConfiguration configuration)
     {
         _ = Processor(configuration);
+        _ = UseDynarec(configuration);
         _ = MemoryController(configuration);
         _ = MemoryBytes(configuration);
         _ = HasSt506(configuration);

@@ -13,6 +13,26 @@ namespace RetroMediaLab.Tests.Emulation;
 
 public sealed class AcornEmuArchimedesConfigurationTests
 {
+    [Theory]
+    [InlineData(MachineModel.AcornArchimedes)]
+    [InlineData(MachineModel.AcornA3000)]
+    [InlineData(MachineModel.AcornA3010)]
+    [InlineData(MachineModel.AcornA3020)]
+    [InlineData(MachineModel.AcornA4000)]
+    public void Arm26ExecutionChoiceDefaultsToInterpreterAndAllowsNativeMode(MachineModel model)
+    {
+        var configuration = new MachineConfiguration(model, core: Emulator.AcornEmu);
+        const string key = "acornemu.arm26-execution";
+        Assert.False(ArchimedesFunctions.UseDynarec(configuration));
+        Assert.Equal("interpreter", ArchimedesFunctions.Defaults(configuration)[key]);
+        var options = new Dictionary<string, string>(configuration.Options) { [key] = "dynarec" };
+        configuration = configuration with { Options = options };
+        Assert.True(ArchimedesFunctions.UseDynarec(configuration));
+        ArchimedesFunctions.Validate(configuration);
+        options[key] = "invalid";
+        Assert.Throws<ArgumentException>(() => ArchimedesFunctions.Validate(configuration));
+    }
+
     [Fact]
     public void A3000KeepsItsMemcSerialUpgradeAndSingleInternalDriveDistinct()
     {

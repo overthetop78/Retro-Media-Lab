@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>输入接口</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>鼠标和打印机连接器</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>模拟游戏游戏机界面</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>執行模式</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>直譯器</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>原生重新編譯器（實驗性）</value></data>
 </root>

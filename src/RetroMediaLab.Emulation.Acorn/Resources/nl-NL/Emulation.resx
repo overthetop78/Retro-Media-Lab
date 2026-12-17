@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>Invoerinterfaces</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>Muis- en printerconnectoren</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>Analoge joystick interface</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>Uitvoeringsmodus</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>Interpreter</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>Native hercompiler (experimenteel)</value></data>
 </root>

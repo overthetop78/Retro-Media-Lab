@@ -1,5 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
+using A3 = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
 using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
@@ -8,16 +9,26 @@ public sealed partial class CpuArm26
 {
     public byte[] SaveContext()
     {
-        using var stream = new MemoryStream();
+        using var stream = new MemoryStream(C.ContextSize);
         using var writer = new BinaryWriter(stream);
-        writer.Write(0x41323601u);
+        writer.Write(C.ContextSignature);
         writer.Write((int)model);
         foreach (var value in _registers) writer.Write(value);
         foreach (var value in _pipeline) writer.Write(value);
         foreach (var value in _prefetchAborts) writer.Write(value);
-        foreach (var value in _cacheWords) writer.Write(value);
-        foreach (var value in _cacheTags) writer.Write(value);
-        foreach (var value in _cacheValid) writer.Write(value);
+        if (model == Arm26Model.Arm3)
+        {
+            foreach (var value in _cacheWords) writer.Write(value);
+            foreach (var value in _cacheTags) writer.Write(value);
+            foreach (var value in _cacheValid) writer.Write(value);
+        }
+        else
+        {
+            // Le format v1 réserve la même place pour toutes les révisions.
+            Span<byte> emptyCache = stackalloc byte[A3.CacheStateBytes];
+            emptyCache.Clear();
+            writer.Write(emptyCache);
+        }
         foreach (var value in _banks) writer.Write(value);
         writer.Write((uint)_operandMode);
         writer.Write(_deferredOperandMode.HasValue ? (int)_deferredOperandMode.Value : -1);

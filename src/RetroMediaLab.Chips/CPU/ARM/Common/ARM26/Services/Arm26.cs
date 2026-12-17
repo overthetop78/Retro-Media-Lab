@@ -37,7 +37,7 @@ public sealed partial class CpuArm26(IArmBus bus, Arm26Model model = Arm26Model.
         _deferredOperandMode = null;
         _pipelineReady = false;
         ResetCache();
-        Instructions = Cycles = 0;
+        Instructions = Cycles = NativeInstructions = 0;
         InternalCycle();
         RefillPipeline();
     }

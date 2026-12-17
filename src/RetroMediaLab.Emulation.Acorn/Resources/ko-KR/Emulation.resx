@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>입력 인터페이스</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>쥐와 인쇄 기계 연결관</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>Analogue joystick 공용영역</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>실행 모드</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>인터프리터</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>네이티브 재컴파일러 (실험적)</value></data>
 </root>

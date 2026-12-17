@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>ממשקים Input</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>מאוס ומחברות המדפסת</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>ממשק שמחה</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>מצב ביצוע</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>מפרש</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>מהדר מחדש לקוד מכונה (ניסיוני)</value></data>
 </root>

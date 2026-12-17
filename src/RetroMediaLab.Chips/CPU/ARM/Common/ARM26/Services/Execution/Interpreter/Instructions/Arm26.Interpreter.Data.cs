@@ -12,6 +12,29 @@ public sealed partial class CpuArm26
         var destination = (int)((instruction >> C.DestinationRegisterShift) & C.RegisterMask);
         var left = Operand((int)((instruction >> C.BaseRegisterShift) & C.RegisterMask), includeStatus: false);
         var right = DataOperand(instruction, out var carry);
+        // Les opérations sans modification de PSR ni écriture de R15
+        // n'ont pas besoin de calculer les retenues ou débordements.
+        var test = operation is >= ArmDataOperation.Test and <= ArmDataOperation.CompareNegative;
+        if (!test && destination != C.ProgramCounter && (instruction & C.SetFlags) == 0)
+        {
+            var carryBit = (_status & C.Carry) != 0 ? 1u : 0u;
+            _registers[destination] = unchecked(operation switch
+            {
+                ArmDataOperation.And => left & right,
+                ArmDataOperation.ExclusiveOr => left ^ right,
+                ArmDataOperation.Subtract => left - right,
+                ArmDataOperation.ReverseSubtract => right - left,
+                ArmDataOperation.Add => left + right,
+                ArmDataOperation.AddCarry => left + right + carryBit,
+                ArmDataOperation.SubtractCarry => left - right - (1u - carryBit),
+                ArmDataOperation.ReverseSubtractCarry => right - left - (1u - carryBit),
+                ArmDataOperation.Or => left | right,
+                ArmDataOperation.Move => right,
+                ArmDataOperation.BitClear => left & ~right,
+                _ => ~right
+            });
+            return;
+        }
         var overflow = (_status & C.Overflow) != 0;
         var carryIn = (_status & C.Carry) != 0;
         var arithmetic = false;
@@ -41,7 +64,6 @@ public sealed partial class CpuArm26
             case ArmDataOperation.BitClear: result = left & ~right; break;
             default: result = ~right; break;
         }
-        var test = operation is >= ArmDataOperation.Test and <= ArmDataOperation.CompareNegative;
         if (test && destination == C.ProgramCounter)
         {
             SetStatus(result, deferBankReads: true);

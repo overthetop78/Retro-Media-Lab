@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>Giao diện nhập</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>Name</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>Giao diện cần điều khiển phần mở rộng</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>Chế độ thực thi</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>Trình thông dịch</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>Trình biên dịch lại mã máy (thử nghiệm)</value></data>
 </root>

@@ -24,7 +24,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.C
 
 /// <summary>Carte ARM/MEMC/VIDC/IOC des premiers Archimedes. Les images restent empruntées au cœur.
 /// Aucun accès aux appels système de la ROM et aucune ressource native possédée.</summary>
-internal partial class ArchimedesMachine : IArmBus, IAcornMachine
+internal partial class ArchimedesMachine : IArmBus, IAcornMachine, IDisposable
 {
     private readonly ArchimedesMemc _memc;
     private readonly ArchimedesIoc _ioc;
@@ -112,6 +112,14 @@ internal partial class ArchimedesMachine : IArmBus, IAcornMachine
     internal long Instructions => _cpu.Instructions;
     internal uint ProgramCounter => _cpu.PC;
     internal void Step() => _cpu.Step();
+    internal bool UseDynarec { get => _cpu.UseDynarec; set => _cpu.UseDynarec = value; }
+    internal long NativeInstructions => _cpu.NativeInstructions;
+
+    public void Dispose()
+    {
+        if (_integrated is not null) _integrated.Dispose();
+        else _cpu.Dispose();
+    }
 
     public byte[] RunFrame()
     {

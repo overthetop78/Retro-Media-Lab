@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>Інтерфейси входу</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>З'єднувачі з моушном і принтером</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>Аналоговий інтерфейс джойстику</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>Режим виконання</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>Інтерпретатор</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>Нативний рекомпілятор (експериментальний)</value></data>
 </root>

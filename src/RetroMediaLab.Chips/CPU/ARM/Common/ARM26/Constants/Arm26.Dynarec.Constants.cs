@@ -1,0 +1,11 @@
+namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants;
+
+internal static class Arm26DynarecConstants
+{
+    internal const int CacheBits = 10;
+    internal const int CacheEntries = 1 << CacheBits;
+    internal const uint HashMultiplier = 0x9e3779b9;
+    internal const int CompileThreshold = 8;
+    internal const int MaximumCompiledInstructions = 2048;
+    internal const uint UnshiftedRegisterMask = 0xff0;
+}

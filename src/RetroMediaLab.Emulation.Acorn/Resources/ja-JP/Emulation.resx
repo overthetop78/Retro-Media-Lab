@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>入力インターフェイス</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>マウスおよびプリンター コネクター</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>アナログジョイスティックインターフェイス</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>実行モード</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>インタープリター</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>ネイティブ再コンパイラー（実験的）</value></data>
 </root>

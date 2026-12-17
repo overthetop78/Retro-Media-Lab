@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>Input gränssnitt</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>Mus och skrivarkontakter</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>Analogt joystick gränssnitt</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>Exekveringsläge</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>Interpretator</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>Inbyggd omkompilator (experimentell)</value></data>
 </root>

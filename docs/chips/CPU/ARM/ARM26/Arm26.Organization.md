@@ -13,7 +13,9 @@ ARM2 (ARMv2), ARM3 (ARMv2a) et ARM250 (ARMv2a, cœur ARM2as) utilisent une seule
 
 ## Préparation du dynarec
 
-Le moteur ARM26 actuel est un interpréteur. La future recompilation dynamique aura sa place dans `Common/ARM26/Services/Execution/Dynarec/` ; aucun dossier vide ni API factice ne sont créés dans ce lot. Utiliser les implémentations déjà existantes dans `RetroMediaLab.Chips/Common/Dynarec` : `Native.CodeBuffer`, `Native.ExecutableMemory`, `Native.Platform`, ABI natives, `X64.Emitter`, `X86.Emitter` et `Arm64.Emitter`. Elles fournissent les primitives hôtes, pas un compilateur ARM26.
+Le pipeline, les exceptions, le bus et les tests de condition sont communs. L'exécution native optionnelle recompile les opérations ALU simples sans mise à jour des flags, sans R15 et sans décalage d'un registre. Les autres instructions, notamment branches, mémoire et CP15, restent interprétées. Les fragments sont indexés par instruction effectivement prélevée, sans lecture directe ni entrée de cache d'adresse invitée. Le choix du moteur est indépendant du contexte sauvegardé.
+
+Les trois architectures hôtes utilisent les émetteurs existants de `Chips/Common/Dynarec` et leurs pages exécutables immuables. Ce premier moteur natif n'est pas encore un recompilateur de blocs. L'interpréteur reste le choix par défaut jusqu'aux validations fonctionnelles et de performance.
 
 Le futur traducteur devra préserver les transactions de bus, le pipeline visible, les échéances et interruptions, les abandons et changements de mode, la mémoire auto-modifiée et le cache ARM3 ; respecter la géométrie d'adresses et les particularités de chaque modèle. Ne pas traiter les instructions uniquement à partir d'une lecture mémoire hôte qui court-circuite les droits, signaux ou temporisations du bus. Aucun changement de format d'état ni de moteur d'exécution n'est effectué ici.
 
@@ -99,3 +101,85 @@ Dispersion (ns/instruction) : minimum / moyenne arithmétique des 14 échantillo
 Les faibles différences finales et la dispersion ne justifient aucune revendication de gain. Le surcoût des passages intermédiaires n'est pas reproduit dans le banc final ; aucune régression temporelle significative et reproductible n'est établie sur ces charges. Aucun FPS, comparaison entre machines ou benchmark ARM7DI n'est effectué.
 
 Les références, sources, projets, binaires, résultats bruts et désassemblages temporaires du banc sont supprimés après cette consolidation. Les 43 fichiers C# fournis sont vérifiés une dernière fois avant clôture. Aucun commit ni push créé.
+
+## Lot 3 — validation en cours, 17 décembre 2026
+
+Référence : `e3aa9c544924c5469e11f8aa8b84d050d798ca83`. Après : worktree du lot 3, non commité. Les blocs de `ARM26.Corrections.Lot3.md` sont appliqués ; la seule adaptation personnelle de production autorisée concerne la durée de vie du cache natif. Aucun changement ARM7DI, de contrat de bus, de scheduler ou des émetteurs communs.
+
+### Durée de vie des fragments natifs
+
+Le dictionnaire de fragments reste partagé et borné. Chaque CPU acquiert une référence par instruction compilée dont il se sert ; cette acquisition se fait sous le verrou déjà utilisé lors de la recherche/compilation. Les entrées chaudes ne font aucun comptage de références, ne prennent aucun verrou et ne font aucune allocation supplémentaire. Une instance conserve ses références pendant sa session native, même si une collision remplace une entrée de sa table locale.
+
+La désactivation du mode natif ou `CpuArm26.Dispose()` rend toutes ses références. La dernière référence à un fragment retire celui-ci du dictionnaire et libère sa mémoire exécutable. Une nouvelle session peut le compiler à nouveau. Une finalisation de secours protège les sessions abandonnées ; les propriétaires normaux libèrent explicitement le CPU : `Arm250.Dispose()` et `ArchimedesMachine.Dispose()`, déjà appelé par la fermeture du cœur Acorn. Les ressources et bus empruntés ne sont pas détruits. Comme le pipeline et les registres, un CPU ne doit pas être exécuté et fermé simultanément ; des CPU distincts peuvent partager les fragments.
+
+Les tests vérifient la même adresse entre deux utilisateurs, la survie après le premier départ, la fermeture effective du SafeHandle au dernier départ, la recompilation ultérieure et la libération par désactivation/fermeture du CPU.
+
+### Validations fonctionnelles acquises
+
+- Compilation Chips et Acorn Debug/Release : réussie, zéro avertissement.
+- 92/92 tests ARM26 dans chaque configuration : pipeline et exceptions existants, 256 combinaisons condition/NZCV, neuf opérations natives immédiates/registre sur les trois modèles avec `NativeInstructions > 0`, fetch après modification de code, banques ARM2 différées, IRQ/FIQ et abandon de prélecture, cache ARM3 actif et contextes dans les deux sens.
+- Les contextes ARM26 v1 restent de 5 648 octets. Les cas supplémentaires refusent un remplissage terminé/aborté incohérent, une adresse ou un tag désaligné, une ligne déjà valide en remplissage et des tags valides dupliqués ; ni CPU ni bus ne sont modifiés lors du refus.
+- 47/47 contrôles de carte/configuration Acorn préexistants, dans chaque configuration. Les cinq nouveaux cas du sélecteur d’exécution passent également dans chaque configuration (52/52 au total). Le projet transversal conserve uniquement le NU1900 Sega déjà connu, consultation NuGet des vulnérabilités indisponible.
+- Corpus temporaire indépendant exécutant les sources avant/après : 2 400 cas par modèle, 7 200 au total, en Release. Conditions, ALU sans S avec retenues/décalages/R15, MUL/MLA avec cas spéciaux Rd=Rm/R15 et valeurs limites/pseudo-aléatoires. Empreintes des contextes et du bus identiques pour chaque optimisation isolée et pour le worktree complet. Ce corpus ne constitue pas un démarrage RISC OS.
+
+Hôte réellement exécuté : Windows x64, Ryzen 7 5700X, .NET 10. Les sources x86 et Arm64 sont compilées dans le projet ; leurs ABI, et Linux, ne sont pas validés par une exécution sur cet hôte.
+
+### Mesures intrinsèques
+
+Banc temporaire dans `artifacts/Tests_Chips/CPU/ARM/ARM26/Benchmarks/`, sources de référence conservées avant modification. Ordre relatif des partiels ARM3 puis ARM26 conforme au projet Chips. Une charge par processus, `DOTNET_TieredCompilation=0` limité au processus enfant, 10 000 instructions de chauffe, sept échantillons de 1 000 000 instructions, alternance A/B/B/A. Aucune compilation ou suite de tests exécutée en parallèle des chronométrages. Bus commun de 1 024 mots avec empreinte FNV des transactions, LOCK, cycles internes/fusionnés ; son coût est inclus.
+
+Les chiffres ci-dessous ne sont pas directement comparables aux valeurs du lot 2, dont les charges/durées étaient différentes. Avant/après d’une même ligne utilisent exactement le même programme, le même bus et la même durée. La table de conditions, l’ALU sans S et la multiplication sont mesurées isolément à partir des sources de référence ; aucun changement expérimental de production n’est ajouté pour les mesurer.
+
+Valeur centrale : moyenne des deux médianes de sept échantillons par version ; ns/instruction, écart de durée `(après/avant−1)×100`. Les contextes finaux, cycles et empreintes de bus sont identiques dans tous les passages.
+
+| Configuration | Modèle | Charge / modification | Avant | Après | Écart |
+|---|---|---|---:|---:|---:|
+| Debug | 0 | Conditions / Conditions Interpreter | 101.715 | 163.720 | +60.96 % |
+| Debug | 0 | Alu / Alu Interpreter | 121.452 | 108.034 | -11.05 % |
+| Debug | 0 | MultiplyShort / Multiply Interpreter | 128.214 | 119.108 | -7.10 % |
+| Debug | 0 | MultiplyLong / Multiply Interpreter | 213.816 | 145.325 | -32.03 % |
+| Debug | 0 | Alu / Current Interpreter | 115.574 | 102.442 | -11.36 % |
+| Debug | 0 | Alu / Current Native | 113.462 | 99.343 | -12.44 % |
+| Debug | 2 | Alu / Current Interpreter | 127.220 | 121.351 | -4.61 % |
+| Debug | 2 | Alu / Current Native | 129.501 | 115.959 | -10.46 % |
+| Debug | 1 | Alu / Current Interpreter | 111.259 | 102.681 | -7.71 % |
+| Debug | 1 | Alu / Current Native | 110.437 | 96.123 | -12.96 % |
+| Release | 0 | Conditions / Conditions Interpreter | 18.933 | 17.159 | -9.37 % |
+| Release | 0 | Alu / Alu Interpreter | 21.773 | 22.011 | +1.09 % |
+| Release | 0 | MultiplyShort / Multiply Interpreter | 28.444 | 23.810 | -16.29 % |
+| Release | 0 | MultiplyLong / Multiply Interpreter | 61.881 | 36.855 | -40.44 % |
+| Release | 0 | Alu / Current Interpreter | 23.388 | 19.542 | -16.45 % |
+| Release | 0 | Alu / Current Native | 22.578 | 20.114 | -10.91 % |
+| Release | 2 | Alu / Current Interpreter | 29.203 | 25.559 | -12.48 % |
+| Release | 2 | Alu / Current Native | 27.704 | 22.705 | -18.04 % |
+| Release | 1 | Alu / Current Interpreter | 22.547 | 19.660 | -12.81 % |
+| Release | 1 | Alu / Current Native | 22.792 | 21.307 | -6.52 % |
+
+La version de référence est toujours l’interpréteur historique dans ce tableau ; le tableau suivant isole le natif par rapport au **nouvel** interpréteur.
+
+| Configuration | Modèle | Interpréteur actuel | Natif actuel | Écart |
+|---|---|---:|---:|---:|
+| Debug | 0 | 104.936 | 100.993 | -3.76 % |
+| Debug | 2 | 116.747 | 107.829 | -7.64 % |
+| Debug | 1 | 103.701 | 101.725 | -1.91 % |
+| Release | 0 | 20.369 | 18.631 | -8.53 % |
+| Release | 2 | 27.936 | 24.579 | -12.02 % |
+| Release | 1 | 20.406 | 18.544 | -9.12 % |
+
+Les charges ALU/natif et multiplication mesurées ont zéro octet alloué à chaud. La table de conditions fournie présente une exception majeure : **54 octets/instruction en moyenne sur la charge conditionnelle Debug**, soit 378 000 000 octets sur 7 000 000 instructions par passage ; zéro pour la référence et pour Release. Le gain Release ne justifie pas de valider cette régression Debug. La décision sur un stockage partagé sans allocation ou le retrait de cette optimisation est demandée à l’utilisateur ; aucune correction personnelle de cette table n’est appliquée.
+
+Compilation seule des neuf fragments, hors boucle d’exécution : appels directs au compilateur natif, première série incluant le JIT hôte et l’initialisation, puis libération des pages et seconde série après chauffe des services. Ces allocations sont hors chemin chaud.
+
+| Configuration | Première série totale (µs) | Série après chauffe totale (µs) | Médiane après chauffe / fragment (µs) | Octets gérés après chauffe, neuf fragments |
+|---|---:|---:|---:|---:|
+| Debug | 12975.200 | 78.800 | 6.000 | 3408 |
+| Release | 14829.600 | 54.600 | 4.600 | 3408 |
+
+Ces mesures courtes n’annoncent pas un coût universel de compilation. Les gains sont limités aux programmes synthétiques testés ; le choix par défaut reste interpréteur.
+
+### Réserves avant clôture
+
+- Table de conditions Debug : correction ou retrait en attente de décision explicite.
+- Démarrage RISC OS et scénario fonctionnel réel ARM2/ARM3/ARM250 en Debug/Release, interpréteur/natif : **non effectués** ; chemin des ROM demandé à l’utilisateur. Aucun FPS machine n’est inventé ni déduit des ns/instruction.
+- Les binaires, sources et résultats du banc restent temporairement disponibles pour reprendre les points en attente. Le nettoyage final interviendra après consolidation et clôture ; aucune ancienne référence extérieure à ce lot n’est supprimée.
+- Aucun commit ni push.

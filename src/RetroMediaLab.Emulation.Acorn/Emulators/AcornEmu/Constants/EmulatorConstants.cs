@@ -13,6 +13,13 @@ internal static class EmulatorConstants
     internal const string SystemFirmware = "acornemu.mos";
     internal const string BasicFirmware = "acornemu.basic";
     internal const string CharacterFirmware = "acornemu.characters";
+    internal const string Arm26Execution = "acornemu.arm26-execution";
+    internal const string Arm26Interpreter = "interpreter";
+    internal const string Arm26Dynarec = "dynarec";
+    internal const string Arm26ExecutionResource = "Emulation.Acorn.Arm26.Execution";
+    internal const string Arm26InterpreterResource = "Emulation.Acorn.Arm26.Interpreter";
+    internal const string Arm26DynarecResource = "Emulation.Acorn.Arm26.Dynarec";
+
     /// <summary>Choix de raccordement matériel, indépendant des filtres de présentation de l'application.</summary>
     internal const string VideoOutput = "acornemu.video-output";
     internal const string UhfOutput = "uhf";

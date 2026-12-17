@@ -18,6 +18,10 @@ public static class Arm3Constants
     public const int CacheSets = 4;
     public const int CacheWays = 64;
     public const int CacheLineWords = 4;
+    internal const int CacheLineCount = CacheSets * CacheWays;
+    internal const int CacheWordCount = CacheLineCount * CacheLineWords;
+    internal const int CacheStateBytes = CacheWordCount * sizeof(uint) +
+        CacheLineCount * (sizeof(uint) + sizeof(byte));
     public const int NoPendingCacheLine = -1;
     public const int CacheLineBytes = CacheLineWords * C.WordBytes;
     public const uint CacheLineMask = CacheLineBytes - 1;

@@ -83,4 +83,7 @@
   <data name="Emulation.Acorn.ModelA.IoExtensions"><value>ส่วนติดต่อแบบนําเข้า</value></data>
   <data name="Emulation.Acorn.ModelA.UserPort"><value>ตัวเชื่อมต่อเมาส์และเครื่องพิมพ์</value></data>
   <data name="Emulation.Acorn.ModelA.AnalogPort"><value>ส่วนเชื่อมต่อแท่งควบคุม Analogue</value></data>
+  <data name="Emulation.Acorn.Arm26.Execution"><value>โหมดการประมวลผล</value></data>
+  <data name="Emulation.Acorn.Arm26.Interpreter"><value>อินเทอร์พรีเตอร์</value></data>
+  <data name="Emulation.Acorn.Arm26.Dynarec"><value>ตัวคอมไพล์ซ้ำเป็นโค้ดเครื่อง (ทดลอง)</value></data>
 </root>

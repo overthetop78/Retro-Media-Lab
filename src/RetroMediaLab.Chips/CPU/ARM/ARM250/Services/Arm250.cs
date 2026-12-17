@@ -10,7 +10,7 @@ namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
 /// <summary>ARM2as, MEMC1a, VIDC1a and IOC integrated in the ARM250.
 /// The motherboard supplies external bus transactions and their timing.</summary>
-public sealed partial class Arm250
+public sealed partial class Arm250 : IDisposable
 {
     private readonly ReadOnlyMemory<byte> _rom;
     public Arm250(IArmBus bus, ReadOnlyMemory<byte> rom, int ramBytes)
@@ -32,4 +32,6 @@ public sealed partial class Arm250
     public ArchimedesMemc Memory { get; }
     public ArchimedesIoc Ioc { get; }
     public ArchimedesVidc Video { get; }
+
+    public void Dispose() => Cpu.Dispose();
 }
