@@ -1,32 +1,11 @@
-using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using System.Numerics;
+using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
 public sealed partial class CpuArm26
 {
-    private uint DataOperand(uint instruction, out bool carry)
-    {
-        carry = (_status & C.Carry) != 0;
-        if ((instruction & C.ImmediateOperand) != 0)
-        {
-            var rotation = (int)((instruction >> C.RotateShift) & C.RotateMask) * C.RotateUnit;
-            var immediate = BitOperations.RotateRight(instruction & C.ByteMask, rotation);
-            if (rotation != 0) carry = (immediate & C.Negative) != 0;
-            return immediate;
-        }
-        var registerShift = (instruction & C.RegisterShift) != 0;
-        var amount = registerShift
-            ? (int)(Operand((int)((instruction >> C.ShiftRegisterShift) & C.RegisterMask)) & C.ByteMask)
-            : (int)((instruction >> C.ImmediateShiftShift) & C.ImmediateShiftMask);
-        var value = Operand((int)(instruction & C.RegisterMask),
-            pcOffset: registerShift ? C.StoredPcOffset : C.OperandPcOffset);
-        if (registerShift) MergeInternalCycle();
-        return Shift(value, (ArmShiftType)((instruction >> C.ShiftTypeShift) & C.ShiftTypeMask),
-            amount, !registerShift, ref carry);
-    }
-
     private static uint Shift(uint value, ArmShiftType type, int amount, bool immediate, ref bool carry)
     {
         if (amount == 0)

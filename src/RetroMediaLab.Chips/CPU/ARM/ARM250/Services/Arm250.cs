@@ -4,9 +4,9 @@ using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 using RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Services;
 using RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Services;
 using RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services;
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Constants.Arm250Constants;
+using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
 
-namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services;
+namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
 /// <summary>ARM2as, MEMC1a, VIDC1a and IOC integrated in the ARM250.
 /// The motherboard supplies external bus transactions and their timing.</summary>

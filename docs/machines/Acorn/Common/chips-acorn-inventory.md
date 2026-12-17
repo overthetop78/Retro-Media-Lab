@@ -5,7 +5,7 @@ Les chemins concernent les implémentations existantes ; leur déplacement ne si
 | Origine AcornEmu | Destination dans RetroMediaLab.Chips |
 |---|---|
 | `Components/AcornScsi/` | `Controllers/Acorn/Winchester/Scsi/` |
-| `Components/Arm26/` | `CPU/ARM/Common/ARM26/` |
+| `Components/Arm26/` | `CPU/ARM/Common/ARM26/` (cœur partagé) et `CPU/ARM/ARM3/` (cache/CP15) |
 | `Components/Ata/` | `RetroMediaLab.Emulation/Controllers/ATA/PIO/` |
 | `Components/Hd63463/` | `Controllers/Hitachi/HDC/HD63463/` |
 | `Components/Intel80186/` | `CPU/Intel/MCS80x86/80186/` |

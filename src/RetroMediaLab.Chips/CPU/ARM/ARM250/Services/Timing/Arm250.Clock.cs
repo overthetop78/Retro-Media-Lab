@@ -1,6 +1,6 @@
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Constants.Arm250Constants;
+using C = RetroMediaLab.Chips.CPU.ARM.ARM250.Constants.Arm250Constants;
 
-namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services;
+namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Services;
 
 public sealed partial class Arm250
 {

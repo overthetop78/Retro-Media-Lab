@@ -356,11 +356,11 @@ public sealed partial class Arm26Tests
     {
         var bus=new ArmBus();
         bus.Words[0]=0xe3a00c01;bus.Words[4]=0xe3a01037;bus.Words[8]=0xe1002091;bus.Words[256]=77;
-        var chip=new RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services.Arm250(bus,new byte[4],1024*1024);
+        var chip=new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(bus,new byte[4],1024*1024);
         chip.Reset(true);Run(chip.Cpu,3);
         Assert.Equal(77u,chip.Cpu.GetRegister(2));Assert.Equal(55u,bus.Words[256]);
         Assert.Equal(new[]{true,false},bus.LockStates);Assert.Equal(1024*1024,chip.Memory.RamBytes);
-        Assert.Throws<ArgumentOutOfRangeException>(()=>new RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services.Arm250(bus,new byte[4],8*1024*1024));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(bus,new byte[4],8*1024*1024));
     }
 
     [Theory]
@@ -369,8 +369,8 @@ public sealed partial class Arm26Tests
     [InlineData(8,36000000)]
     public void IntegratedArm250VideoClockKeepsFractionAcrossBatches(byte control,int frequency)
     {
-        var a=new RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services.Arm250(new ArmBus(),new byte[4],1024*1024);
-        var b=new RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services.Arm250(new ArmBus(),new byte[4],1024*1024);
+        var a=new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(new ArmBus(),new byte[4],1024*1024);
+        var b=new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(new ArmBus(),new byte[4],1024*1024);
         foreach(var chip in new[]{a,b})
         {
             chip.WriteVideoControl(control);
@@ -391,7 +391,7 @@ public sealed partial class Arm26Tests
     public void IntegratedContextRestoresAllOwnersAndFractionalVideoPhase(byte control)
     {
         var bus = new ArmBus(); bus.Words[0] = 0xe2800001; bus.Words[4] = 0xeafffffd;
-        var chip = new RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services.Arm250(bus, new byte[4], 1024 * 1024);
+        var chip = new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(bus, new byte[4], 1024 * 1024);
         chip.Reset(true); chip.WriteVideoControl(8); chip.WriteVideoControl(control);
         chip.Video.Write(0x80000000u | (31u << 14)); chip.Video.Write(0xa0000000u | (3u << 14));
         chip.Video.Write(0xe000000cu); chip.Memory.WritePhysicalWord(256, 0x12345678);
@@ -414,7 +414,7 @@ public sealed partial class Arm26Tests
         Assert.False(chip.CanLoadContext(snapshot.AsSpan(0, snapshot.Length - 1)));
         Assert.Throws<ArgumentException>(() => chip.LoadContext(snapshot.AsSpan(0, snapshot.Length - 1)));
         Assert.Equal(before, chip.SaveContext());
-        var differentRom = new RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services.Arm250(new ArmBus(), new byte[] { 1, 0, 0, 0 }, 1024 * 1024);
+        var differentRom = new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(new ArmBus(), new byte[] { 1, 0, 0, 0 }, 1024 * 1024);
         Assert.False(differentRom.CanLoadContext(snapshot));
     }
 

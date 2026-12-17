@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Constants;
+namespace RetroMediaLab.Chips.CPU.ARM.ARM250.Constants;
 
 public static class Arm250Constants
 {

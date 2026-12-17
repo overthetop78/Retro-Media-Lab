@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.IO.NationalSemiconductor.UART.NS16450.Services;
 using RetroMediaLab.Emulation.Controllers.ATA.PIO.Services;
 using RetroMediaLab.Emulation.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Enums;
-using Chip = RetroMediaLab.Chips.CPU.ARM.Common.ARM2650.Services.Arm250;
+using Chip = RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Constants.Arm250BoardConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services;
