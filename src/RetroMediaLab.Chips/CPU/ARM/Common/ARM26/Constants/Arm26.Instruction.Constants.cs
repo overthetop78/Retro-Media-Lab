@@ -4,11 +4,12 @@ public static partial class Arm26Constants
 {
     public const int ConditionShift = 28;
     public const uint ConditionMask = 0xf0000000;
-    internal static ReadOnlySpan<ushort> ConditionMasks =>
+    private static readonly ushort[] ConditionMaskTable =
     [
         0xf0f0, 0x0f0f, 0xcccc, 0x3333, 0xff00, 0x00ff, 0xaaaa, 0x5555,
         0x0c0c, 0xf3f3, 0xaa55, 0x55aa, 0x0a05, 0xf5fa, 0xffff, 0x0000
     ];
+    internal static ushort GetConditionMask(int condition) => ConditionMaskTable[condition];
     public const int InstructionClassShift = 25;
     public const uint InstructionClassMask = 7;
     public const int OperationShift = 21;

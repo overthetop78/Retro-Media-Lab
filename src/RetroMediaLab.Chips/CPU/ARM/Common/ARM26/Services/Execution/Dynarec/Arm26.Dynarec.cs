@@ -64,7 +64,9 @@ public sealed partial class CpuArm26 : IDisposable
         }
         if (entry.Address == 0) return false;
         fixed (uint* registers = _registers)
-            ((delegate* unmanaged[Cdecl]<uint*, void>)entry.Address)(registers);
+            ((delegate* unmanaged[Cdecl, SuppressGCTransition]<uint*, void>)entry.Address)(registers);
+        // Le pointeur natif n'est pas une racine GC : conserver la session jusqu'au retour.
+        GC.KeepAlive(_nativeLease);
         NativeInstructions++;
         return true;
     }

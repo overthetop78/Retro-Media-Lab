@@ -220,6 +220,22 @@ public sealed partial class Arm26Tests
         }
     }
 
+    [Fact]
+    public void DisposedLeaseCannotAcquireOrRetainNativeFragments()
+    {
+        using var owner = new Arm26NativeCompiler.Lease();
+        using var disposed = new Arm26NativeCompiler.Lease();
+        const uint shared = 0x028001adu;
+        const uint fresh = 0x028004efu;
+        Assert.NotEqual(0, Arm26NativeCompiler.GetOrCompile(shared, owner));
+        var memory = CompiledMemory(shared);
+        disposed.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => Arm26NativeCompiler.GetOrCompile(shared, disposed));
+        Assert.Throws<ObjectDisposedException>(() => Arm26NativeCompiler.GetOrCompile(fresh, disposed));
+        owner.Dispose();
+        Assert.True(memory.IsClosed);
+    }
+
     private static Native.ExecutableMemory CompiledMemory(uint instruction)
     {
         var code = (IDictionary)typeof(Arm26NativeCompiler)
@@ -227,5 +243,48 @@ public sealed partial class Arm26Tests
         var fragment = code[instruction]!;
         return (Native.ExecutableMemory)fragment.GetType()
             .GetField("Memory", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(fragment)!;
+    }
+
+    [Theory]
+    [InlineData(Arm26Model.Arm2)]
+    [InlineData(Arm26Model.Arm3)]
+    [InlineData(Arm26Model.Arm250)]
+    public void NativeLeafCallsPreserveResultsDuringConcurrentGarbageCollection(Arm26Model model)
+    {
+        var (native, busN) = Machine(model, 0xe2800001u, 0xeafffffdu);
+        var (reference, busI) = Machine(model, 0xe2800001u, 0xeafffffdu);
+        using var nativeLifetime = native;
+        using var referenceLifetime = reference;
+        using var stop = new CancellationTokenSource();
+        using var started = new ManualResetEventSlim();
+        native.UseDynarec = true;
+        int collections = 0;
+        var worker = new Thread(() =>
+        {
+            started.Set();
+            while (!stop.IsCancellationRequested)
+            {
+                var buffer = new byte[64 * 1024];
+                GC.Collect(0, GCCollectionMode.Forced, blocking: true);
+                Interlocked.Increment(ref collections);
+                GC.KeepAlive(buffer);
+            }
+        }) { IsBackground = true };
+        worker.Start();
+        try
+        {
+            started.Wait();
+            Run(native, 20_000);
+            Run(reference, 20_000);
+            Assert.True(native.NativeInstructions > 0);
+            Assert.True(Volatile.Read(ref collections) > 0);
+            Assert.Equal(reference.SaveContext(), native.SaveContext());
+            Assert.Equal(busI.Accesses, busN.Accesses);
+        }
+        finally
+        {
+            stop.Cancel();
+            worker.Join();
+        }
     }
 }

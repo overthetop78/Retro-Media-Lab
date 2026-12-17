@@ -1,3 +1,5 @@
+using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants;
 
 internal static class Arm26DynarecConstants
@@ -8,4 +10,7 @@ internal static class Arm26DynarecConstants
     internal const int CompileThreshold = 8;
     internal const int MaximumCompiledInstructions = 2048;
     internal const uint UnshiftedRegisterMask = 0xff0;
+    // Classes 0 et 1 exclusivement ; les opérations modifiant le PSR restent interprétées.
+    internal const uint CandidateRejectMask =
+        ((C.InstructionClassMask & ~C.InstructionClassImmediateData) << C.InstructionClassShift) | C.SetFlags;
 }

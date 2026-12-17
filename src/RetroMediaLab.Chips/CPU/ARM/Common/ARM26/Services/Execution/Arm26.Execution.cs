@@ -1,5 +1,6 @@
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
+using D = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26DynarecConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -36,10 +37,11 @@ public sealed partial class CpuArm26
         Instructions++;
         var condition = (ArmCondition)(instruction >> C.ConditionShift);
         if (condition != ArmCondition.Always && !ConditionPassed(condition)) return;
-        if (_nativeEntries is not null && _operandMode == Mode && TryExecuteNative(instruction)) return;
+        if (_nativeEntries is not null && (instruction & D.CandidateRejectMask) == 0 &&
+            _operandMode == Mode && TryExecuteNative(instruction)) return;
         Execute(instruction);
     }
 
     private bool ConditionPassed(ArmCondition condition) =>
-        (C.ConditionMasks[(int)condition] & (1u << (int)(_status >> C.ConditionShift))) != 0;
+        (C.GetConditionMask((int)condition) & (1u << (int)(_status >> C.ConditionShift))) != 0;
 }

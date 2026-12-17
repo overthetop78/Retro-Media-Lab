@@ -34,6 +34,8 @@ internal static partial class Arm26NativeCompiler
 
         ~Lease() => Release();
 
+        internal void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
         public void Dispose()
         {
             try { Release(); }
@@ -63,6 +65,7 @@ internal static partial class Arm26NativeCompiler
         if (!TryDecode(instruction, out var data)) return 0;
         lock (Gate)
         {
+            lease.ThrowIfDisposed();
             if (Code.TryGetValue(instruction, out var previous))
             {
                 if (lease.Instructions.Add(instruction)) previous.Users++;
