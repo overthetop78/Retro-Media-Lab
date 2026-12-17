@@ -543,4 +543,48 @@ public sealed class AcornEmuWd1770Tests
         }
         finally { drive.Reset(); }
     }
+
+    [Fact]
+    public void ArchimedesMediaReplacementClosesTheOldWriteWindowAndLeavesTheNewDiskUntouched()
+    {
+        using var oldDisk = new Disk(0x31);
+        using var newDisk = new Disk(0x72);
+        var board = new RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine(new byte[256], 4 << 20);
+        try
+        {
+            board.AttachFloppy(0, oldDisk);
+            var drive = (Controller)typeof(RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine)
+                .GetField("_floppy", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(board)!;
+            Assert.True(board.TryWriteWord(0x03250018, 8, false, false));
+            Assert.True(board.TryWriteWord(0x03250040, 0xde, false, false));
+            var newPulses = newDisk.ReadTrack(0, 0, "iso.mfm", 2000, 200_000_000).Revolutions[0].FluxIntervalsNanoseconds.ToArray();
+            drive.Write(2, 0);
+            drive.Write(0, 0xa8);
+            for (int tick = 0; tick < 4_000_000 && drive.Chip.DataBytesWritten < 16; tick++)
+            {
+                drive.Tick();
+                if (drive.Drq) drive.Write(3, 0xa5);
+            }
+            Assert.True(drive.Active);
+            Assert.True(drive.Chip.WriteGate);
+            Assert.Equal(16, drive.Chip.DataBytesWritten);
+            Assert.False(oldDisk.HasChanges);
+
+            board.AttachFloppy(0, newDisk);
+
+            Assert.False(drive.Active);
+            Assert.False(drive.Chip.WriteGate);
+            Assert.Null(drive.CaptureState().WritingImageDrive);
+            Assert.True(oldDisk.HasChanges);
+            drive.Advance(100_000);
+            Assert.False(newDisk.HasChanges);
+            Assert.Equal(newPulses, newDisk.ReadTrack(0, 0, "iso.mfm", 2000, 200_000_000).Revolutions[0].FluxIntervalsNanoseconds);
+            Assert.All(newDisk.Bytes(0, 0, 0), value => Assert.Equal(0x72, value));
+        }
+        finally
+        {
+            try { board.AttachFloppy(0, null); }
+            finally { board.Reset(false); }
+        }
+    }
 }

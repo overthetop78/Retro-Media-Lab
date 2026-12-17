@@ -49,9 +49,22 @@ internal partial class ArchimedesMachine
     public void AttachFloppy(int index, IEmulationDiskImage? image)
     {
         ValidateDrive(index);
-        _arm250Board?.Floppy.BeforeMediaChange(index);
+
+        if (_arm250Board is { } modern)
+        {
+            modern.Floppy.BeforeMediaChange(index);
+            _disks[index] = image;
+            modern.Floppy.MediaChanged(index);
+            RefreshControlInputs();
+            return;
+        }
+
+        if (_floppy.Active && _floppy.Drive == index)
+        {
+            _floppy.Reset();
+        }
+
         _disks[index] = image;
-        if(_arm250Board is {} modern){modern.Floppy.MediaChanged(index);RefreshControlInputs();return;}
         _floppy.MediaChanged(index);
         RefreshControlInputs();
     }
