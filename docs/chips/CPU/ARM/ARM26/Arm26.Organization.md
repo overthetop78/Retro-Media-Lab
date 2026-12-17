@@ -472,3 +472,151 @@ Les comparaisons acceptées conservent exactement SHA256 ROM, compteurs de déma
 Le code fourni est appliqué et fonctionnel sur les cas testés. Les gains CPU Release sur certaines charges ne compensent pas une validation globale défavorable : le chemin de blocs perd 8,83 % sur ARM2 Release et 6,81 % sur A3010 Release par rapport aux anciennes feuilles. Le critère de bénéfice général n’est pas satisfait. L’origine des écarts n’est pas attribuée à une fonction sans profilage ; aucun profilage ni modification supplémentaire n’est entrepris dans ce lot. Le moteur par défaut reste interpréteur.
 
 Le diagnostic FPS est retiré des builds de tests ordinaires par recompilation ciblée, afin qu’un lancement normal ne nécessite ni ROM externe ni variables du banc. Cette opération n’exécute aucun benchmark ni test supplémentaire. Ses builds dédiés et ses sources réutilisables restent disponibles dans artifacts, avec les références Baseline/Current et les états de reprise demandés. Aucun commit ni push.
+
+## Diagnostic ciblé après 10a77afec — sorties, cache de blocs et Step Debug
+
+Base : `10a77afec`. Un seul fichier de production modifié : Arm26.Dynarec.Block.cs. BeginCompiledInstruction retourne désormais Exception lorsque le PC diffère du PC attendu ; le délégué sort sans invalider son entrée. Seule une divergence du pipeline/opcode retourne Mismatch. Step de production et tous les autres composants restent inchangés. Aucun commit.
+
+### Compteurs sur A3010 Release
+
+Deux builds instrumentés, avant/après correction, mêmes cinq compteurs fournis par l’utilisateur. Même module Acorn, ROM RISC OS 3.11 originale, RAM/date/CMOS, état A3010 existant. Restauration exacte, 200 images de chauffe, restauration du même état puis 200 images mesurées. Les compteurs sont lus après chauffe et à la fin : seules leurs différences figurent ci-dessous. Pas de campagne complète ni nouvelle mesure sur les autres machines.
+
+| Compteur / résultat | Avant | Après |
+|---|---:|---:|
+| BlockCompilations | 845 | 845 |
+| BlockEvictions | 832 | 832 |
+| BlockInvalidations | 0 | 0 |
+| BlockCalls | 2119582 | 2119582 |
+| BlockWordsCompiled | 1309 | 1309 |
+| Mots / bloc nouvellement compilé | 1.5491 | 1.5491 |
+| Octets alloués / image | 13655.88 | 13655.88 |
+| Instructions invitées | 9443123 | 9443123 |
+| Instructions exécutées par blocs | 9429683 | 9429683 |
+
+Avant et après : mêmes empreintes ROM, vidéo, PCM, contextes CPU/MEMC, cycles, ticks, instructions, dimensions et données audio. Aucun changement de programme invité n’est détecté dans ces fenêtres. Les FPS produits accessoirement par le banc ne forment pas une comparaison A/B/B/A ; aucun gain FPS de cette correction n’est revendiqué.
+
+La correction de sortie est conservée, mais aucune invalidation n’était déclenchée sur cette charge avant correction. Les 845 nouvelles compilations sont accompagnées de 832 évictions de délégués compilés : les conflits du cache sont donc un fait mesuré, sans être attribués à une paire d’adresses particulière. BlockEvictions compte uniquement les remplacements d’une entrée contenant du code compilé ; les conflits avec une entrée encore interprétée ne sont pas comptés. Le ratio 1,55 concerne uniquement les blocs nouvellement compilés dans la fenêtre. Les blocs effectivement appelés exécutent en moyenne 4,45 instructions compilées par appel ; ces deux grandeurs ne doivent pas être confondues.
+
+### Extraction de Step — comparaison et JIT Debug
+
+Variante de banc uniquement : corps complet de Step extrait du commit ceb42b73, en conservant toutes les autres optimisations actuelles et les helpers utilisés par les blocs. La version de production n’est pas remplacée. ARM250, interpréteur, mêmes paramètres .NET et même banc intrinsèque, 10 000 instructions de chauffe puis sept fois un million d’instructions, quatre processus A/B/B/A par charge. Contextes binaires, cycles, nombre d’instructions et empreintes de bus identiques ; zéro allocation sur les fenêtres comparées.
+
+| Charge Debug ARM250 | Step extrait (ns/instruction) | Step complet ceb42b73 | Écart durée |
+|---|---:|---:|---:|
+| Alu | 105.973 | 96.819 | -8.64 % |
+| Mixed | 146.597 | 125.987 | -14.06 % |
+
+Désassemblage JIT MinOpts : Step extrait (251 octets) appelle directement TryBeginInstruction (1 237 octets) puis InstructionConditionPassed (106 octets). Aucun des deux helpers n’est inliné malgré AggressiveInlining. Le code comporte trois hooks CORINFO_HELP_DBG_IS_JUST_MY_CODE contre un dans Step complet (1 427 octets). Le gain observé isole le remplacement de Step, pas le coût individuel d’un seul des deux helpers. Aucun gain FPS machine n’est déduit de ces ns et aucune restauration permanente de Step n’est effectuée.
+
+### Profilage A3010 Release — allocations ETW et piles du thread d’émulation
+
+L’élévation Windows est finalement validée par l’utilisateur. Un seul PowerShell administrateur enchaîne les deux collectes PerfView avant/après ; leurs sessions ETW sont fermées et les traces fusionnées. Aucun réglage Windows ni autre composant n’est modifié.
+
+Les ETL PerfView contiennent les allocations CLR, avec piles et zéro événement perdu. Ils ne contiennent en revanche aucun échantillon CPU noyau, même sur la trace complète, malgré l’activation du mot-clé Kernel Profile. Cette absence est vérifiée dans le fichier, pas seulement déduite d’un affichage vide. La cause Windows n’est pas identifiée ici et aucun contournement système n’est appliqué.
+
+La partie exécution est complétée par dotnet-trace déjà installé, profil Windows dotnet-sampled-thread-time, lisible par PerfView et dépouillé avec TraceEvent 4.0.2. Ce sont des échantillons de piles du temps du thread .NET, pas des mesures matérielles du temps CPU OS ni des nombres d’appels. Le profil cpu-sampling de cette version de dotnet-trace est réservé à collect-linux ; il n’est pas employé sous Windows. Les pourcentages servent à localiser les fonctions occupées sur ce thread, pas à calculer des cycles ou prouver seuls un gain FPS.
+
+Même état de reprise, 200 images de chauffe, restauration exacte et 200 images observées. Un point d’attente dans le diagnostic permet d’attacher le collecteur au vrai PID testhost après chauffe. La fenêtre UTC est publiée dans chaque résultat. Le processus reste vivant jusqu’à la fermeture du collecteur et à sa collecte des symboles ; une première trace avant tronquée est remplacée par une capture complète. Les comptages CPU ci-dessous retiennent seulement les piles RunFrame/DrainAudio de cette fenêtre, excluant notamment le calcul SHA du banc. La sélection retient 3 406 piles avant et 3 353 après, sans perte signalée par le lecteur ; les noms des fonctions citées ci-dessous sont résolus. Le contexte CPU, MEMC, les images, le PCM et tous les compteurs invités correspondent entre collectes.
+
+| Fonction — part exclusive des échantillons RunFrame/DrainAudio | Avant | Après |
+|---|---:|---:|
+| ArchimedesMachine.AccessCycle | 13.71 % | 12.82 % |
+| Arm250FloppyDrive.Advance | 13.59 % | 13.33 % |
+| ArchimedesMachine.AdvanceMasterTicks | 6.69 % | 6.38 % |
+| CpuArm26.RunWhile | 6.55 % | 7.58 % |
+| ArchimedesVidc.PixelClock | 5.84 % | 6.23 % |
+| Upd765.Advance | 4.84 % | 4.50 % |
+| ArchimedesVidc.AdvanceMasterClocks | 3.96 % | 4.03 % |
+| Arm250FloppyDrive.PrepareEvent | 3.73 % | 4.15 % |
+| Arm26Block généré | 3.61 % | 3.52 % |
+| CpuArm26.BeginCompiledInstruction | 0.82 % | 1.01 % |
+
+AccessCycle se trouve dans src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/Archimedes/Common/Services/ArchimedesMachine.Bus.cs (méthodes AccessCycle et AdvanceMasterTicks). Arm250FloppyDrive.Advance appartient à Hardware/Arm250/Services/Disk/Arm250.Floppy.Timing.cs dans la même machine. RunWhile et CompileObservedBlock appartiennent aux deux fichiers ARM26 de blocs. Les coûts des périphériques/VIDC sont signalés, sans aucun changement de ces composants.
+
+Les parts inclusives ne sont pas additionnées aux parts exclusives : BeginCompiledInstruction apparaît dans environ la moitié des piles à cause de ses appels au bus, mais sa part exclusive reste voisine de 1 %. Ce serait une erreur de lui attribuer seul le coût de ses descendants. De même, RunWhile est un ancêtre de presque toute l’émulation : son pourcentage inclusif ne constitue pas un surcoût propre du dispatcher.
+
+| Compilation — attribution | Avant | Après |
+|---|---:|---:|
+| CompileObservedBlock, part inclusive des piles du thread | 1.09 % | 1.19 % |
+| CompileObservedBlock, part des octets attribués par ticks CLR | 74.95 % | 65.56 % |
+| Nombre de ticks CLR d’allocation dans la fenêtre | 28 | 29 |
+
+Les piles d’allocation passent par ObserveAndCompileBlock → CompileObservedBlock → émission Reflection.Emit / CreateDelegate. Les types échantillonnés comprennent Byte[], Object[], fixups IL, RuntimeLocalBuilder et les délégués CompiledBlock ; Int16[] provient aussi du drain audio. Les ticks CLR attribuent périodiquement une quantité d’allocation à une pile/type : ces pourcentages ne sont pas des nombres exacts d’objets ni d’octets par type. La mesure exacte du thread pendant RunFrame/DrainAudio reste 13 655,88 octets/image, inchangée avant/après. La fenêtre ETW contient également les opérations du banc entre deux images ; elle n’est pas confondue avec les seules sections chronométrées.
+
+La compilation et ses allocations sont donc un coût observé, associé aux évictions répétées. Sur cette charge, son coût en piles échantillonnées reste voisin de 1,1–1,2 %, alors que les allocations qui lui sont attribuées représentent environ 66 à 75 % selon la trace. Les 28 et 29 ticks restent un échantillonnage grossier : leur écart n’est pas présenté comme une variation exacte des allocations, lesquelles sont identiques dans le compteur du thread. Cela ne démontre pas qu’elle explique toute la baisse FPS du lot précédent. Les profils comparent le moteur par blocs avant/après la correction de PC ; ils ne sont pas une comparaison complète avec l’ancien moteur de feuilles. Aucune nouvelle optimisation de cache ou modification des périphériques n’est décidée sur cette seule analyse.
+
+Références : [syntaxe PerfView](https://github.com/microsoft/perfview/blob/main/src/PerfView/CommandLineArgs.cs), traces ETL/.nettrace, résultats JSON de fenêtre et synthèses sous artifacts/Tests_Machines/Acorn/Profiling/PerfView. Le document conserve ici les résultats exploitables indépendamment des traces brutes.
+
+### Validation et conservation
+
+106 tests ARM26 réussis en Debug et Release avec la correction et les compteurs ; Chips recompile ensuite sans avertissement ni erreur dans les deux configurations après retrait des seuls compteurs temporaires. Le projet de tests ordinaire Release est recompilé sans diagnostic externe ; son avertissement NuGet NU1900 préexistant est conservé comme réserve de restauration, sans changement hors périmètre.
+
+Les cinq compteurs et leurs incréments ne restent pas dans la production. Les builds instrumentés Before/After, leurs sources figées, les manifestes, résultats de compteurs et désassemblages JIT sont conservés pour relire ou reproduire les captures. Le script de collecte ferme ses processus/sessions dans finally et restaure le build de tests ordinaire en fin d’utilisation. Aucun build historique supprimé ; aucun autre composant modifié. Les captures et leur dépouillement sont terminés, avec la limite explicitée du profilage noyau CPU ETW absent et son complément par échantillonnage de piles .NET. Aucun commit effectué.
+
+## Cache associatif, Step Debug et optimisations CPU ciblées
+
+Base : `10a77afec` avec la correction de sortie de bloc documentée ci-dessus. Six fichiers CPU modifiés conformément aux blocs fournis : constantes du cache, cache de blocs, Step, compilateur de blocs, statut des registres et traitement des données. Aucun changement dans les contrats du bus, l’assemblage Acorn, le scheduler, la RAM/ROM, le contrôleur de disquette ou le VIDC. Les remarques d’intégration de l’utilisateur restent des travaux futurs ; elles ne sont pas appliquées dans ce lot.
+
+### Changements et validation
+
+- Cache de 4 096 ensembles à quatre voies, promotion du dernier bloc utilisé en voie zéro ; les entrées vides puis non compilées sont prioritaires avant l’éviction du bloc compilé le moins récent. Accès direct à la première voie pour le cas courant. Tableau x64 : 64 → 256 Kio hors en-tête et code généré, soit +192 Kio par CPU utilisant les blocs.
+- Step reprend son corps complet en DEBUG ; Release garde TryBeginInstruction et InstructionConditionPassed. Les helpers restent disponibles pour le compilateur de blocs. Les autres optimisations existantes sont conservées.
+- EmitOperand charge directement _registers pour R0–R7 ; les registres bancarisés et R15 conservent Operand. Les mises à jour logiques et arithmétiques des flags sont fusionnées, sans modifier les masques ou les règles PSR.
+- 106 tests ARM26 réussis en Debug et Release après tous les changements : conditions, flags, banques, transferts, interruptions, automodification, cache ARM3 et restauration. Aucun corpus complet ni campagne de jeux relancé. Les compilations Chips sont sans erreur ni avertissement ; les modules Acorn et le diagnostic déjà compilés sont réutilisés puisque leurs contrats n’ont pas changé.
+
+### A3010 Release : cache et allocations après chauffe
+
+Même ROM RISC OS 3.11 originale, RAM/date/CMOS et état de reprise. Restauration exacte, 200 images de chauffe, restauration du même état puis 200 images mesurées. Les cinq compteurs fournis précédemment sont ajoutés uniquement dans une variante de source et un build instrumenté sous artifacts ; ils ne sont pas présents dans les fichiers de production. La référence est le relevé direct-map corrigé du lot précédent, conservé avec ses sources/binaires.
+
+| Relevé sur 200 images | Correspondance directe | Quatre voies + optimisations CPU |
+|---|---:|---:|
+| BlockCompilations | 845 | 9 |
+| BlockEvictions | 832 | 0 |
+| BlockInvalidations | 0 | 0 |
+| BlockCalls | 2119582 | 2124227 |
+| BlockWordsCompiled | 1309 | 30 |
+| Mots / bloc nouvellement compilé | 1.5491 | 3.3333 |
+| Octets alloués / image | 13655.88 | 3717.52 |
+
+Les évictions passent de 832 à zéro et les compilations de 845 à 9 (-98.93 %). Les allocations de RunFrame/DrainAudio passent de 13 655,88 à 3 717,52 octets/image (-72.78 %). Les neuf compilations résiduelles sont réellement comptées après chauffe ; aucune absence totale de compilation ou allocation à chaud n’est revendiquée. Les compteurs et empreintes invités CPU/MEMC, vidéo et PCM sont identiques à la référence.
+
+### Mesures isolées des deux optimisations CPU
+
+Banc intrinsèque existant, ARM250, DOTNET_TieredCompilation=0 dans les processus enfants uniquement, 10 000 instructions de chauffe puis sept passages d’un million d’instructions ; quatre processus A/B/B/A. Les deux versions gardent le nouveau cache et le même Step DEBUG : seuls EmitOperand puis les flags changent successivement. Valeur centrale : médiane des deux médianes de processus. Les intervalles sont les minima/maxima de ces médianes. Même contexte CPU, cycles, instructions et empreinte de bus pour chaque comparaison.
+
+| Config. | Changement | Charge / mode | Avant ns [min–max] | Après ns [min–max] | Écart durée |
+|---|---|---|---:|---:|---:|
+| Debug | Lecture directe R0–R7 | Alu / Native | 96.577 [95.580–97.575] | 92.905 [91.264–94.545] | -3.80 % |
+| Debug | Flags fusionnés | Mixed / Native | 137.430 [137.218–137.642] | 138.084 [137.989–138.179] | +0.48 % |
+| Debug | Flags fusionnés | Mixed / Interpreter | 128.743 [126.897–130.590] | 127.276 [126.127–128.424] | -1.14 % |
+| Release | Lecture directe R0–R7 | Alu / Native | 16.213 [16.001–16.424] | 14.436 [14.319–14.553] | -10.96 % |
+| Release | Flags fusionnés | Mixed / Native | 22.892 [21.897–23.886] | 20.867 [20.649–21.085] | -8.84 % |
+| Release | Flags fusionnés | Mixed / Interpreter | 22.310 [21.907–22.713] | 22.405 [22.404–22.406] | +0.43 % |
+
+Les charges mixtes mesurées n’allouent pas. Sur ALU natif, les fenêtres de sept millions d’instructions comptent 7 008 octets avant et 7 064 après ; cette différence est conservée et ces fenêtres ne sont pas présentées comme sans allocation. Les chiffres Debug des flags natifs et Release des flags interprétés ne montrent pas de gain sur cette charge ; les résultats défavorables ne sont pas masqués. Les gains CPU sont locaux et ne sont pas extrapolés aux FPS.
+
+### FPS de la version complète et références conservées
+
+Pas de reconstruction des anciennes références. Interpréteur et dynarec courants sont alternés I/N/N/I sur ARM2 et A3010, Debug et Release. ARM2 conserve le démarrage froid de 1 000 appels puis 200 vraies images ; A3010 conserve la reprise validée avec 200 images de chauffe/200 mesurées. Les comparaisons ci-dessous réutilisent les passages avant du moteur par blocs de 10a77afec, effectués plus tôt ; la correction de PC qui a suivi n’avait produit aucune invalidation sur cette charge. Les compteurs, images, PCM, contextes CPU/MEMC et dimensions invités correspondent exactement. Les deux versions restent séparées, froid et reprise ne sont pas regroupés.
+
+| Config. | Modèle | Interpréteur avant → après FPS | Écart | Dynarec avant → après FPS | Écart |
+|---|---|---:|---:|---:|---:|
+| Release | ARM2 | 96.564 → 101.537 | +5.15 % | 86.663 → 96.564 | +11.42 % |
+| Release | A3010 | 46.683 → 51.241 | +9.76 % | 45.427 → 51.643 | +13.68 % |
+| Debug | ARM2 | 15.592 → 16.609 | +6.52 % | 15.666 → 16.175 | +3.25 % |
+| Debug | A3010 | 7.750 → 8.132 | +4.93 % | 7.537 → 8.131 | +7.88 % |
+
+Ces hausses apparentes ne sont pas annoncées comme des gains FPS reproductibles : une confirmation alternée avec les binaires conservés avant/après est effectuée sur A3010 Release pour contrôler la dispersion. Même diagnostic pour les deux versions, même état de reprise et mêmes fenêtres de 200 images. Ordre : avant I, après I, avant N, après N, après N, avant N, après I, avant I. Les empreintes et compteurs invités restent identiques.
+
+| A3010 Release, confirmation A/B/B/A | Avant FPS [min–max] | Après FPS [min–max] | Écart central |
+|---|---:|---:|---:|
+| Interpreter | 48.397 [46.052–50.742] | 46.306 [41.301–51.311] | -4.32 % |
+| Dynarec | 44.420 [39.110–49.729] | 46.096 [42.647–49.545] | +3.77 % |
+
+La dispersion est trop importante pour valider un gain ou une régression FPS reproductible : la même version interpréteur courante passe de 41,301 à 51,311 FPS, et les plages avant/après se recouvrent fortement. Les médianes par image changent elles aussi (23,885 puis 19,380 ms sur ces deux passages), ce qui n’est pas limité à une seule image exceptionnellement longue. La cause de cette variabilité d’exécution hôte n’est pas identifiée ici. Aucune autre campagne, aucun réglage système ni modification d’un périphérique n’est lancé pour obtenir artificiellement un résultat stable.
+
+Les constats solides de ce lot sont la suppression des évictions sur la charge A3010, la baisse des allocations, les résultats CPU isolés et l’identité des états invités. Les FPS ont été mesurés, mais leur gain global reste non concluant. Le moteur par défaut reste interpréteur. La consommation de cache hôte augmente comme indiqué ; le format de contexte ARM26 ne change pas.
+
+### Conservation et état du worktree
+
+Les builds avant/après propres et instrumentés, leurs sources figées et les états de reprise sont conservés à la demande de l’utilisateur. Les compteurs temporaires sont limités au build de diagnostic et ne figurent pas en production. Le banc restaure les builds de tests ordinaires dans finally ; aucune nouvelle compilation du projet de tests n’est nécessaire pour son nettoyage, car les diagnostics déjà compilés ont été réutilisés. Aucun autre composant modifié, aucun commit ni push. Les résultats détaillés sont conservés dans Arm26.Associative.Cpu.json, Arm26.Associative.Campaign.json, Arm26.Associative.Confirmation.json et le relevé A3010 instrumenté ; ce Markdown reste autonome.

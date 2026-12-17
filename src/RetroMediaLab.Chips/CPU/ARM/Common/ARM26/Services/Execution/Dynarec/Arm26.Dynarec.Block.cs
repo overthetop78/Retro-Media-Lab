@@ -58,16 +58,19 @@ public sealed partial class CpuArm26
             }
 
             var address = _address;
-            var index = (int)(unchecked((address / C.WordBytes) * D.HashMultiplier) >>
+            var set = (int)(unchecked((address / C.WordBytes) * D.HashMultiplier) >>
                 (C.WordBits - D.BlockCacheBits));
+            var index = set * D.BlockCacheWays;
             ref var entry = ref _blocks![index];
+            if (entry.Hits == 0 || entry.Address != address)
+                entry = ref FindBlockCacheEntry(_blocks!, index, address);
             if (entry.Hits == 0 || entry.Address != address)
                 entry = new BlockEntry { Address = address, Hits = 1 };
             else if (entry.Code is { } block)
             {
                 if (block(this, canContinue)) continue;
 
-                // Only a PC/opcode mismatch invalidates code. No bus cycle was
+                // Only a pipeline/opcode mismatch invalidates code. No bus cycle was
                 // performed for the mismatching instruction.
                 entry = new BlockEntry { Address = address, Hits = 1 };
                 if (canContinue()) ExecuteOneInterpreted();
@@ -85,6 +88,53 @@ public sealed partial class CpuArm26
 
             ExecuteOneInterpreted();
         }
+    }
+
+    private static ref BlockEntry FindBlockCacheEntry(
+        BlockEntry[] blocks,
+        int index,
+        uint address)
+    {
+        var selected = D.BlockCacheWays - 1;
+        var empty = -1;
+        var uncompiled = -1;
+        var found = false;
+
+        for (var way = 0; way < D.BlockCacheWays; way++)
+        {
+            ref var candidate = ref blocks[index + way];
+
+            if (candidate.Hits != 0 &&
+                candidate.Address == address)
+            {
+                selected = way;
+                found = true;
+                break;
+            }
+
+            if (candidate.Hits == 0 && empty < 0)
+                empty = way;
+
+            if (candidate.Code is null)
+                uncompiled = way;
+        }
+
+        if (!found)
+        {
+            if (empty >= 0)
+                selected = empty;
+            else if (uncompiled >= 0)
+                selected = uncompiled;
+        }
+
+        var entry = blocks[index + selected];
+
+        for (var way = selected; way > 0; way--)
+            blocks[index + way] = blocks[index + way - 1];
+
+        blocks[index] = entry;
+
+        return ref blocks[index];
     }
 
     private void ExecuteOneInterpreted()
@@ -133,7 +183,9 @@ public sealed partial class CpuArm26
 
     private BlockStart BeginCompiledInstruction(uint address, uint instruction, uint conditionMask)
     {
-        if (!_pipelineReady || _address != address || _pipeline[0] != instruction)
+        if (_address != address)
+            return BlockStart.Exception;
+        if (!_pipelineReady || _pipeline[0] != instruction)
             return BlockStart.Mismatch;
         if (!TryBeginInstruction(out _)) return BlockStart.Exception;
         CompiledInstructions++;

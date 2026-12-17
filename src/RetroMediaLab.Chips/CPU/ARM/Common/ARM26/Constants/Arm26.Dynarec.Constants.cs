@@ -14,7 +14,9 @@ internal static class Arm26DynarecConstants
     internal const uint CandidateRejectMask =
         ((C.InstructionClassMask & ~C.InstructionClassImmediateData) << C.InstructionClassShift) | C.SetFlags;
     internal const int BlockCacheBits = 12;
-    internal const int BlockCacheEntries = 1 << BlockCacheBits;
+    internal const int BlockCacheSets = 1 << BlockCacheBits;
+    internal const int BlockCacheWays = 4;
+    internal const int BlockCacheEntries = BlockCacheSets * BlockCacheWays;
     internal const int MaximumBlockInstructions = 16;
     internal const int BlockCompileThreshold = 8;
     internal const string BlockMethodName = "Arm26Block";

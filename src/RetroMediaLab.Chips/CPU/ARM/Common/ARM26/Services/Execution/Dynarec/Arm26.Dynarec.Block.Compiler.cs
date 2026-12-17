@@ -142,6 +142,14 @@ public sealed partial class CpuArm26
     private static void EmitOperand(ILGenerator il, uint register, bool includeStatus)
     {
         il.Emit(OpCodes.Ldarg_0);
+        if (register < C.FiqFirstBankedRegister)
+        {
+            il.Emit(OpCodes.Ldfld, typeof(CpuArm26).GetField(nameof(_registers),
+                BindingFlags.NonPublic | BindingFlags.Instance)!);
+            EmitConstant(il, register);
+            il.Emit(OpCodes.Ldelem_U4);
+            return;
+        }
         EmitConstant(il, register);
         il.Emit(includeStatus ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0);
         EmitConstant(il, C.OperandPcOffset);
@@ -251,9 +259,15 @@ public sealed partial class CpuArm26
         il.Emit(OpCodes.Stloc, result);
         if (flags)
         {
-            EmitLocalCall(il, nameof(SetNz), result);
-            EmitLocalCall(il, nameof(SetCarry), carry);
-            if (arithmetic) EmitLocalCall(il, nameof(SetOverflow), overflow);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldloc, result);
+            il.Emit(OpCodes.Ldloc, carry);
+            if (arithmetic)
+            {
+                il.Emit(OpCodes.Ldloc, overflow);
+                il.Emit(OpCodes.Call, BlockMethod(nameof(SetArithmeticFlags)));
+            }
+            else il.Emit(OpCodes.Call, BlockMethod(nameof(SetLogicalFlags)));
         }
         if (!test)
         {

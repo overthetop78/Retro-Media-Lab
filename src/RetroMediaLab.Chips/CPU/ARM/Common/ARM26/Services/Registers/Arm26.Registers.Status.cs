@@ -39,6 +39,18 @@ public sealed partial class CpuArm26
         _status = (_status & ~(C.Negative | C.Zero)) | (result & C.Negative) | (result == 0 ? C.Zero : 0);
     }
 
+    private void SetLogicalFlags(uint result, bool carry)
+    {
+        _status = (_status & ~(C.Negative | C.Zero | C.Carry)) |
+            (result & C.Negative) | (result == 0 ? C.Zero : 0u) | (carry ? C.Carry : 0u);
+    }
+
+    private void SetArithmeticFlags(uint result, bool carry, bool overflow)
+    {
+        _status = (_status & ~C.FlagsMask) | (result & C.Negative) |
+            (result == 0 ? C.Zero : 0u) | (carry ? C.Carry : 0u) | (overflow ? C.Overflow : 0u);
+    }
+
     private void SetCarry(bool value) => _status = value ? _status | C.Carry : _status & ~C.Carry;
 
     private void SetOverflow(bool value) => _status = value ? _status | C.Overflow : _status & ~C.Overflow;

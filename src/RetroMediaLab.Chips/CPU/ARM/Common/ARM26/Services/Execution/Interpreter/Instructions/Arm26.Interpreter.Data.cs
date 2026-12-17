@@ -82,9 +82,8 @@ public sealed partial class CpuArm26
         }
         if (test || (instruction & C.SetFlags) != 0)
         {
-            SetNz(result);
-            SetCarry(carry);
-            if (arithmetic) SetOverflow(overflow);
+            if (arithmetic) SetArithmeticFlags(result, carry, overflow);
+            else SetLogicalFlags(result, carry);
         }
         if (!test) _registers[destination] = result;
     }
