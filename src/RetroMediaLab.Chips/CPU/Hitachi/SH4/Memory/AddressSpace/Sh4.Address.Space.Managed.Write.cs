@@ -8,8 +8,6 @@ internal sealed unsafe partial class Sh4AddressSpace
 
     private static void PrepareManagedWrite(nuint address, uint size)
     {
-        if (!OperatingSystem.IsWindows())
-            return;
 
         uint vramOffset = GetProtectedMemoryOffset(address);
         if (vramOffset != uint.MaxValue)
@@ -22,12 +20,8 @@ internal sealed unsafe partial class Sh4AddressSpace
 
     private static void PrepareManagedRamWrite(nuint address, uint size)
     {
-        if (!OperatingSystem.IsWindows())
-            return;
-#if !SH4_DYNAREC_NONE
         if (Sh4DreamcastRuntime.Configuration.DynarecEnabled)
             Sh4RecompilerDriver.Current?.BlockManager.PrepareManagedWrite(address, size);
-#endif
     }
 
     private static void WriteManagedValue<T>(nuint address, T value) where T : unmanaged

@@ -286,56 +286,66 @@ internal sealed partial class Sh4AddressSpace
 
     internal void SetMemoryHandlers()
     {
-#if SH4_STRICT_MODE
-        if (Configuration.DynarecEnabled && _interpreterMemoryActive)
+        try
         {
-            OperandCache.WriteBackAll();
-            InstructionCache.Invalidate();
+    #if SH4_STRICT_MODE
+            if (Configuration.DynarecEnabled && _interpreterMemoryActive)
+            {
+                OperandCache.WriteBackAll();
+                InstructionCache.Invalidate();
+            }
+
+            if (!Configuration.DynarecEnabled)
+            {
+                _interpreterMemoryActive = true;
+                _readInstruction16 = ReadCachedInstruction16;
+                _readMemory8 = ReadCachedMemory<byte>;
+                _readMemory16 = ReadCachedMemory<ushort>;
+                _readMemory32 = ReadCachedMemory<uint>;
+                _readMemory64 = ReadCachedMemory<ulong>;
+
+                _writeMemory8 = WriteCachedMemory<byte>;
+                _writeMemory16 = WriteCachedMemory<ushort>;
+                _writeMemory32 = WriteCachedMemory<uint>;
+                _writeMemory64 = WriteCachedMemory<ulong>;
+
+                return;
+            }
+            _interpreterMemoryActive = false;
+    #endif
+            if (Mmu.Enabled)
+            {
+                _readInstruction16 = Mmu.ReadInstruction16;
+                _readMemory8 = Mmu.ReadMemory<byte>;
+                _readMemory16 = Mmu.ReadMemory<ushort>;
+                _readMemory32 = Mmu.ReadMemory<uint>;
+                _readMemory64 = Mmu.ReadMemory<ulong>;
+
+                _writeMemory8 = Mmu.WriteMemory<byte>;
+                _writeMemory16 = Mmu.WriteMemory<ushort>;
+                _writeMemory32 = Mmu.WriteMemory<uint>;
+                _writeMemory64 = Mmu.WriteMemory<ulong>;
+            }
+            else
+            {
+                _readMemory8 = Read8;
+                _readMemory16 = Read16;
+                _readInstruction16 = Read16;
+                _readMemory32 = Read32;
+                _readMemory64 = Read64;
+
+                _writeMemory8 = Write8;
+                _writeMemory16 = Write16;
+                _writeMemory32 = Write32;
+                _writeMemory64 = Write64;
+            }
+
         }
-
-        if (!Configuration.DynarecEnabled)
+        finally
         {
-            _interpreterMemoryActive = true;
-            _readInstruction16 = ReadCachedInstruction16;
-            _readMemory8 = ReadCachedMemory<byte>;
-            _readMemory16 = ReadCachedMemory<ushort>;
-            _readMemory32 = ReadCachedMemory<uint>;
-            _readMemory64 = ReadCachedMemory<ulong>;
-
-            _writeMemory8 = WriteCachedMemory<byte>;
-            _writeMemory16 = WriteCachedMemory<ushort>;
-            _writeMemory32 = WriteCachedMemory<uint>;
-            _writeMemory64 = WriteCachedMemory<ulong>;
-
-            return;
-        }
-        _interpreterMemoryActive = false;
-#endif
-        if (Mmu.Enabled)
-        {
-            _readInstruction16 = Mmu.ReadInstruction16;
-            _readMemory8 = Mmu.ReadMemory<byte>;
-            _readMemory16 = Mmu.ReadMemory<ushort>;
-            _readMemory32 = Mmu.ReadMemory<uint>;
-            _readMemory64 = Mmu.ReadMemory<ulong>;
-
-            _writeMemory8 = Mmu.WriteMemory<byte>;
-            _writeMemory16 = Mmu.WriteMemory<ushort>;
-            _writeMemory32 = Mmu.WriteMemory<uint>;
-            _writeMemory64 = Mmu.WriteMemory<ulong>;
-        }
-        else
-        {
-            _readMemory8 = Read8;
-            _readMemory16 = Read16;
-            _readInstruction16 = Read16;
-            _readMemory32 = Read32;
-            _readMemory64 = Read64;
-
-            _writeMemory8 = Write8;
-            _writeMemory16 = Write16;
-            _writeMemory32 = Write32;
-            _writeMemory64 = Write64;
+            Sh4RecompilerDriver? driver = Sh4RecompilerDriver.Current;
+            if (driver is not null && ReferenceEquals(driver.AddressSpace, this))
+                driver.RefreshFastRamMode();
         }
     }
 

@@ -102,6 +102,7 @@ public partial class Cpu6502
         if (state.FormatVersion != C.StateFormatVersion || state.Variant != Variant || state.ClockFrequency != ClockFrequency
             || state.SamplesDataEnable != _samplesDataEnable || state.PublishesSync != _publishesSync)
             throw new ArgumentException(nameof(state));
+        InvalidatePortable6502();
         _inputClockPhase = state.InputClockPhase;
         _clockCycleStart = state.ClockCycleStart;
         _clockPresentOnly = state.ClockPresentOnly;

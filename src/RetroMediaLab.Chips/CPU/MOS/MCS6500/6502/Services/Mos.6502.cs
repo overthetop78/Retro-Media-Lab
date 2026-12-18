@@ -1,3 +1,4 @@
+using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using RetroMediaLab.Chips.CPU.Common.Enums;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums;
@@ -105,6 +106,7 @@ public partial class Cpu6502 : ICpu6502
     public void Reset()
     {
         RequireCycleBoundary();
+        InvalidatePortable6502();
         if (!cmos)
         {
             BeginNmosReset();
@@ -119,11 +121,36 @@ public partial class Cpu6502 : ICpu6502
     public void Step()
     {
         RequireCycleBoundary();
+        if (_portableRequested && !_portableInterpreting && Native.Platform.IsSupported)
+        {
+            bool unobservedClock = !HasClockReceiver;
+            if (unobservedClock)
+            {
+                if (cmos) _cmosHeldSync = false;
+                else _nmosHeldSync = false;
+            }
+            try
+            {
+                do { Clock(); }
+                while (_clockPhaseAdvanced && !AtInstructionBoundary
+                    && (cmos || _nmosPhase != Cpu6502BusPhase.Jammed));
+            }
+            finally
+            {
+                if (unobservedClock)
+                {
+                    if (cmos) { if (!_cmosHeldSync) SetCmosSync(false); }
+                    else if (!_nmosHeldSync) SetNmosSync(false);
+                }
+            }
+            return;
+        }
         if (!cmos && !HasClockReceiver) { StepNmos(); return; }
         if (HasClockReceiver)
         {
             do { Clock(); }
-            while (_clockPhaseAdvanced && !AtInstructionBoundary && (cmos || _nmosPhase != Cpu6502BusPhase.Jammed));
+            while (_clockPhaseAdvanced && !AtInstructionBoundary
+                && (cmos || _nmosPhase != Cpu6502BusPhase.Jammed));
             return;
         }
         StepCmos();

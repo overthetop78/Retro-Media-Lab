@@ -8,8 +8,10 @@ namespace RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
 
 internal static unsafe partial class Arm7Di
 {
-    private static readonly ulong[] RegisterStorage = GC.AllocateArray<ulong>((int)RN_ARM_REG_COUNT / 2, pinned: true);
-    internal static Span<Arm7RegisterPair> Reg => MemoryMarshal.Cast<ulong, Arm7RegisterPair>(RegisterStorage.AsSpan());
+    private static readonly ulong[] RegisterStorage =
+        GC.AllocateArray<ulong>(Arm7JitConstants.StateWords / 2, pinned: true);
+    internal static Span<Arm7RegisterPair> Reg
+        => MemoryMarshal.Cast<ulong, Arm7RegisterPair>(RegisterStorage.AsSpan())[..(int)RN_ARM_REG_COUNT];
     internal static ref uint ArmNextPC => ref Reg[(int)R15_ARM_NEXT].I;
 
     internal static uint* RegisterAddress
@@ -60,9 +62,6 @@ internal static unsafe partial class Arm7Di
         }
     }
 
-#if !ARM7_DYNAREC_NONE
-    internal static bool UseDynarec { get; set; } = true;
-#endif
 
     private static void RunInterpreter(uint cycleCount)
     {
@@ -82,46 +81,24 @@ internal static unsafe partial class Arm7Di
 
     internal static void AvoidRaceCondition()
     {
-#if !ARM7_DYNAREC_NONE
-        if (UseDynarec)
-        {
-            AvoidDynarecRaceCondition();
-            return;
-        }
-#endif
-        Arm7ClockTicks = Math.Min(Arm7ClockTicks, -50);
+        if (UseDynarec && RetroMediaLab.Chips.Common.Dynarec.Native.Platform.IsSupported)
+            Reg[(int)CYCL_CNT].I = unchecked((uint)Math.Max(unchecked((int)Reg[(int)CYCL_CNT].I), 50));
+        else
+            Arm7ClockTicks = Math.Min(Arm7ClockTicks, -50);
     }
 
-    internal static void Run(uint samples)
-    {
-#if !ARM7_DYNAREC_NONE
-        if (UseDynarec)
-        {
-            RunDynarec(samples);
-            return;
-        }
-#endif
-        for (uint i = 0; i < samples; i++)
-        {
-            RunInterpreter(ArmCyclesPerSample);
-            AicaInterface.TimeStep();
-        }
-    }
+    internal static void Run(uint samples) => RunSelected(samples);
 
     internal static void Init()
     {
-#if !ARM7_DYNAREC_NONE
-        Arm7DiRecompiler.Init();
-#endif
-        Reset();
+        lock (PortableGate)
+        {
+            TermPortable();
+            Reset();
+        }
     }
 
-    internal static void Term()
-    {
-#if !ARM7_DYNAREC_NONE
-        Arm7DiRecompiler.Term();
-#endif
-    }
+    internal static void Term() => TermPortable();
 
     private static void CPUSwitchMode(int mode, bool saveState)
     {
@@ -281,9 +258,7 @@ internal static unsafe partial class Arm7Di
     internal static void Reset()
     {
         Trace.TraceInformation("AICA ARM Reset");
-#if !ARM7_DYNAREC_NONE
-        Arm7DiRecompiler.Flush();
-#endif
+        InvalidatePortableCode();
         AicaArmMemory.AicaInterrupt = false;
         AicaArmMemory.AicaRegisterL = 0;
         AicaArmMemory.E68kOutput = false;
@@ -336,74 +311,4 @@ internal static unsafe partial class Arm7Di
         Reg[(int)INTR_PEND].I = AicaArmMemory.E68kOutput && ArmFiqEnable ? 1u : 0u;
     }
 
-#if !ARM7_DYNAREC_NONE
-    internal static delegate* unmanaged<void> UpdateCpsrEntry => &UpdateCpsrNative;
-    internal static delegate* unmanaged<void> FiqEntry => &FiqNative;
-    internal static delegate* unmanaged<uint, void> InterpretEntry => &InterpretNative;
-    internal static delegate* unmanaged<uint, uint, void> MsrDoCpsrEntry => &MsrDoCpsrNative;
-    internal static delegate* unmanaged<uint, uint, void> MsrDoSpsrEntry => &MsrDoSpsrNative;
-
-    [UnmanagedCallersOnly]
-    private static void UpdateCpsrNative() => CPUUpdateCPSR();
-
-    [UnmanagedCallersOnly]
-    private static void FiqNative() => CPUFiq();
-
-    [UnmanagedCallersOnly]
-    private static void InterpretNative(uint opcode) => Interpret(opcode);
-
-    [UnmanagedCallersOnly]
-    private static void MsrDoCpsrNative(uint value, uint mask) => MsrDo(value, mask, false);
-
-    [UnmanagedCallersOnly]
-    private static void MsrDoSpsrNative(uint value, uint mask) => MsrDo(value, mask, true);
-
-    internal static void Interpret(uint opcode)
-    {
-        int clockTicks = 0;
-        ExecuteInstruction(opcode, ref clockTicks, readOpcode: false);
-        Reg[(int)CYCL_CNT].I -= unchecked((uint)clockTicks);
-    }
-
-    internal static void MsrDo(uint value, uint mask, bool pd)
-    {
-        if (pd)
-        {
-            if (ArmMode > 0x10 && ArmMode < 0x1F)
-            {
-                uint newValue = Reg[(int)RN_SPSR].I;
-                if ((mask & 1) != 0)
-                    newValue = (newValue & 0xFFFFFF00) | (value & 0x000000FF);
-                if ((mask & 2) != 0)
-                    newValue = (newValue & 0xFFFF00FF) | (value & 0x0000FF00);
-                if ((mask & 4) != 0)
-                    newValue = (newValue & 0xFF00FFFF) | (value & 0x00FF0000);
-                if ((mask & 8) != 0)
-                    newValue = (newValue & 0x00FFFFFF) | (value & 0xFF000000);
-                Reg[(int)RN_SPSR].I = newValue;
-            }
-        }
-        else
-        {
-            CPUUpdateCPSR();
-            uint newValue = Reg[(int)RN_CPSR].I;
-            if (ArmMode > 0x10)
-            {
-                if ((mask & 1) != 0)
-                    newValue = (newValue & 0xFFFFFF00) | (value & 0x000000FF);
-                if ((mask & 2) != 0)
-                    newValue = (newValue & 0xFFFF00FF) | (value & 0x0000FF00);
-                if ((mask & 4) != 0)
-                    newValue = (newValue & 0xFF00FFFF) | (value & 0x00FF0000);
-            }
-            if ((mask & 8) != 0)
-                newValue = (newValue & 0x00FFFFFF) | (value & 0xFF000000);
-            newValue |= 0x10;
-            if (ArmMode > 0x10)
-                CPUSwitchMode((int)(newValue & 0x1F), false);
-            Reg[(int)RN_CPSR].I = newValue;
-            CPUUpdateFlags();
-        }
-    }
-#endif
 }

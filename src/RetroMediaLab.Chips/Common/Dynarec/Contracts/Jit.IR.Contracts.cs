@@ -12,7 +12,7 @@ internal static partial class Jit
         ZeroExtend, SignExtend, Truncate, Bitcast,
         FloatAdd, FloatSubtract, FloatMultiply, FloatDivide, FloatSqrt,
         VectorAnd, VectorOr, VectorXor, VectorAddF32, VectorMultiplyF32,
-        ReadMemory, WriteMemory, Call, Checkpoint
+        ReadMemory, WriteMemory, Call, Checkpoint, Guard, DivideSigned32, DivideUnsigned32, If, EndIf, ClearFloatingStatus, ReadFloatingStatus, FloatFusedMultiplyAdd, SignedIntegerToFloat, FloatToSignedIntegerInRange, CountLeadingZeros32, DivideWideWordUnsignedLow
     }
 
     internal readonly record struct Value(int Id, IrType Type)
@@ -48,8 +48,9 @@ internal static partial class Jit
         ulong Immediate = 0, ulong High = 0, int Offset = 0, int Auxiliary = 0)
     {
         internal bool HasEffects => Op is IrOp.StoreState or IrOp.ReadMemory
-            or IrOp.WriteMemory or IrOp.Call or IrOp.Checkpoint;
-        internal bool IsBarrier => Op is IrOp.ReadMemory or IrOp.WriteMemory or IrOp.Call;
+            or IrOp.WriteMemory or IrOp.Call or IrOp.Checkpoint or IrOp.Guard or IrOp.If or IrOp.EndIf or IrOp.ClearFloatingStatus or IrOp.ReadFloatingStatus;
+        internal Value GuardVariant => new(Auxiliary, IrType.I64);
+        internal bool IsBarrier => Op is IrOp.ReadMemory or IrOp.WriteMemory or IrOp.Call or IrOp.If or IrOp.EndIf;
     }
 
     internal sealed class CallSite

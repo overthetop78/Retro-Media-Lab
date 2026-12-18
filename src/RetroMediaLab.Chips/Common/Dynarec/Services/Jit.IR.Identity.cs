@@ -27,6 +27,13 @@ internal static partial class Jit
                 continue;
             }
 
+            if (node.Op == IrOp.Guard)
+            {
+                Value variant = Resolve(original.GuardVariant);
+                changed |= variant != original.GuardVariant;
+                node = node with { Auxiliary = variant.Id };
+            }
+
             if (node.Op == IrOp.Call)
             {
                 CallSite oldCall = block.Calls[node.Auxiliary];

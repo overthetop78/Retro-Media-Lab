@@ -4,7 +4,11 @@ internal static partial class Jit
 {
     internal sealed class MemoryContext
     {
-        private readonly int _ownerThread;
+        internal void ValidateOwnershipTransfer()
+            => ObjectDisposedException.ThrowIf(_kernel is null, this);
+        internal void TransferOwner(int thread) => _ownerThread = thread;
+
+        private int _ownerThread;
         private NativeMemoryKernel? _kernel;
         private Action<BlockBinding>? _retire;
 

@@ -8,7 +8,7 @@ public sealed partial class Ssp1601
     public const int ContextSize = 0x454;
     private const uint FlagL = 0x1000, FlagZ = 0x2000, FlagV = 0x4000, FlagN = 0x8000;
     private readonly ISsp1601Bus _bus;
-    private readonly byte[] _state = new byte[ContextSize];
+    private readonly byte[] _state = new byte[Ssp1601DynarecConstants.StateBytes];
     private int _pc, _cycles;
     private Span<uint> GeneralRegisters => MemoryMarshal.Cast<byte, uint>(_state.AsSpan(0x400, 64));
     private Span<byte> Pointers => _state.AsSpan(0x440, 8);
@@ -19,24 +19,49 @@ public sealed partial class Ssp1601
     public ushort ProgramCounter => (ushort)_pc;
     public ushort PreviousProgramCounter => (ushort)(_pc - 1);
     public ushort StatusRegister => (ushort)Status;
-    public Memory<byte> RegisterState => _state;
+    public Memory<byte> RegisterState => _state.AsMemory(0, ContextSize);
 
     public Ssp1601(ISsp1601Bus bus) => _bus = bus ?? throw new ArgumentNullException(nameof(bus));
     public void Reset(ushort programCounter = 0)
     {
-        GeneralRegisters[0] = 0xffff0000;
-        SetHigh(6, programCounter); SetHigh(5, 0); SetHigh(4, 0);
-        _pc = programCounter; _cycles = 0;
+        lock (_executionGate)
+        {
+            EnsurePortableIdle();
+            _portable?.InvalidateProgram();
+            GeneralRegisters[0] = 0xFFFF0000;
+            SetHigh(6, programCounter);
+            SetHigh(5, 0);
+            SetHigh(4, 0);
+            _pc = programCounter;
+            PortablePc = _pc;
+            _cycles = 0;
+        }
     }
     public int SaveContext(Span<byte> destination)
     {
-        if (destination.Length < ContextSize) throw new ArgumentException("SSP1601 context is too short.", nameof(destination));
-        _state.CopyTo(destination); return ContextSize;
+        lock (_executionGate)
+        {
+            EnsurePortableIdle();
+            if (destination.Length < ContextSize)
+                throw new ArgumentException("SSP1601 context is too short.", nameof(destination));
+            _state.AsSpan(0, ContextSize).CopyTo(destination);
+            return ContextSize;
+        }
     }
     public int LoadContext(ReadOnlySpan<byte> source)
     {
-        if (source.Length < ContextSize) throw new ArgumentException("SSP1601 context is too short.", nameof(source));
-        source[..ContextSize].CopyTo(_state); _pc = (ushort)GetHigh(6); _cycles = 0; return ContextSize;
+        lock (_executionGate)
+        {
+            EnsurePortableIdle();
+            if (source.Length < ContextSize)
+                throw new ArgumentException("SSP1601 context is too short.", nameof(source));
+            source[..ContextSize].CopyTo(_state.AsSpan(0, ContextSize));
+            _pc = (ushort)GetHigh(6);
+            PortablePc = _pc;
+            _cycles = 0;
+            _portable?.InvalidateProgram();
+            return ContextSize;
+        }
     }
     private uint GetHigh(int index) => GeneralRegisters[index] >> 16;
     private void SetHigh(int index, uint data) => GeneralRegisters[index] = (GeneralRegisters[index] & 0xffff) | (data << 16);

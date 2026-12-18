@@ -4,6 +4,10 @@ internal static partial class Jit
 {
     internal sealed class CompilationWork : IDisposable
     {
+        internal bool MeasureAcquisition;
+        internal ulong ProfilingEpoch;
+        internal long AcquisitionTicks;
+
         internal CodeIdentity Identity { get; }
         internal DependencyIndex.Ticket Ticket { get; }
         internal ulong Generation { get; }

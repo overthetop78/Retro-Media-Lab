@@ -1,3 +1,6 @@
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
+using MosExecution = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Mos6502ExecutionConstants;
+using MotorolaExecution = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.Motorola6809ExecutionConstants;
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using RetroMediaLab.Chips.CPU.Common.Enums;
 using RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services;
@@ -299,12 +302,52 @@ internal sealed partial class AcornSystemMachine : ICpuBus, IAcornMachine, IDisp
     public void WriteNonvolatileMemory(ReadOnlySpan<byte> bytes) { }
     public bool ReceiveNetworkFrame(ReadOnlySpan<byte> frame, bool validFcs = true) => false;
     public void SetNetworkLine(bool clockPresent, bool clearToSend = true, bool idle = true) { }
-    public void SetOption(string key, string value) => throw new ArgumentOutOfRangeException(nameof(key));
+    public void SetOption(string key, string value)
+    {
+        if (key == MosExecution.Option && _cpu6502 is not null)
+        {
+            _cpu6502.UseDynarec = Mos6502ExecutionFunctions.ReadValue(value);
+            return;
+        }
+        if (key == MotorolaExecution.Option && _cpu6809 is not null)
+        {
+            _cpu6809.UseDynarec = Mos6502ExecutionFunctions.ReadValue(value);
+            return;
+        }
+        throw new ArgumentOutOfRangeException(nameof(key));
+    }
 
     public void Dispose()
     {
-        if (_fastCpuBus is not null && _via is not null) _via.ControlOutputsChanged = null;
-        try { _floppyConnector?.Dispose(); }
-        finally { _floppyBoard?.Dispose(); }
+        try
+        {
+            if (_fastCpuBus is not null && _via is not null)
+                _via.ControlOutputsChanged = null;
+            if (_fastCpuClock is not null)
+            {
+                _fastCpuClock.CpuClockChanged = null;
+                _fastCpuClock.ReadyChanged = null;
+            }
+            if (_cpu6502 is not null)
+                _cpu6502.PhaseOutputsChanged = null;
+            if (_cpu6809 is not null)
+            {
+                if (_via is not null) _via.IrqChanged = null;
+                if (_fdc is not null) _fdc.NmiChanged = null;
+            }
+        }
+        finally
+        {
+            try { _cpu6809?.Dispose(); }
+            finally
+            {
+                try { _cpu6502?.Dispose(); }
+                finally
+                {
+                    try { _floppyConnector?.Dispose(); }
+                    finally { _floppyBoard?.Dispose(); }
+                }
+            }
+        }
     }
 }

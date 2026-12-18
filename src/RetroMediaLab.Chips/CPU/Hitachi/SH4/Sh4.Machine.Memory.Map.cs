@@ -28,12 +28,21 @@ public static unsafe partial class Sh4Machine
 
     public static void AllocateNativeControlBlock()
     {
-        NativeControlBlock = (nuint)NativeMemory.AlignedAlloc(Sh4ContextLayout.ControlBlockSize, (nuint)Environment.SystemPageSize);
-        var controlBlock = new Sh4RecompilerControlBlock(NativeControlBlock);
-#if !SH4_DYNAREC_NONE
-        Sh4RecompilerDriver.FillAddressSpaceBlockPointers(controlBlock.BlockPointers);
-#endif
-        controlBlock.Context = default;
+        if (NativeControlBlock != 0)
+            throw new InvalidOperationException(Sh4PortableConstants.ContextAlreadyBound);
+        nuint pointer = (nuint)NativeMemory.AlignedAlloc(Sh4ContextLayout.ControlBlockSize, (nuint)Environment.SystemPageSize);
+        if (pointer == 0) throw new OutOfMemoryException();
+        bool adopted = false;
+        try
+        {
+            new Sh4RecompilerControlBlock(pointer).Context = default;
+            NativeControlBlock = pointer;
+            adopted = true;
+        }
+        finally
+        {
+            if (!adopted) NativeMemory.AlignedFree((void*)pointer);
+        }
     }
 
     public static void BindNativeContext() => Memory.BindRecompilerContext();
@@ -49,4 +58,9 @@ public static unsafe partial class Sh4Machine
     public static uint GetProtectedMemoryOffset(nuint address) => Sh4AddressSpace.GetProtectedMemoryOffset(address);
     public static bool RollbackEnabled => Sh4Configuration.RollbackEnabled;
     public static void HandleRamWriteAccess(nuint address) => Sh4BlockManager.HandleRamWriteAccess(address);
+    public static void NotifyInstructionWrite(uint address, uint length)
+    {
+        Sh4RecompilerDriver.Current?.NotifyCodeWrite(address, length);
+    }
+
 }

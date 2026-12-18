@@ -124,6 +124,11 @@ internal sealed class Z80BusSequencer
         (_cycle == Z80BusCycle.InterruptAcknowledge ? 10
         : _cycle is Z80BusCycle.MemoryRead or Z80BusCycle.MemoryWrite ? 4 : 6);
     internal bool AtOpcodeT2 => IsActive && _cycle == Z80BusCycle.OpcodeFetch && _phase == 2;
+    internal bool TryGetSampledData(out byte data)
+    {
+        data = _sampledData;
+        return _hasSample;
+    }
     internal byte SampledData => _hasSample ? _sampledData : throw new InvalidOperationException("No data has been sampled.");
     internal long? NextEventNanoseconds => NextEventTimestamp == long.MaxValue ? null : NextEventTimestamp;
     internal Action<Z80BusPins>? PinsChanged { get; set; }

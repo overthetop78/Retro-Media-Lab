@@ -7,10 +7,8 @@ using static Sh4Register;
 
 internal static class Sh4Shil
 {
-#if !SH4_DYNAREC_NONE
     internal static void AnalyseBlock(Sh4RuntimeBlockInfo block, Sh4RecompilerDriver driver) =>
         new Sh4SsaOptimizer(block, driver).Optimize();
-#endif
 
     internal static uint GetRegisterOffset(Sh4Register register)
     {

@@ -55,6 +55,7 @@ public sealed partial class Cpu80186(Func<int, byte> read, Action<int, byte> wri
     public ushort Flags => _flags;
     public void Reset()
     {
+        ResetPortable80186();
         _resetReleaseHalfClocks = 0;
         if (!_resetInput) SetResetOutput(false);
         Array.Clear(_registers); Array.Clear(_segments);
@@ -77,7 +78,7 @@ public sealed partial class Cpu80186(Func<int, byte> read, Action<int, byte> wri
         ReadMemoryWord((Physical(segment, offset) + displacement) & AddressMask);
     private void WriteByte(int segment, ushort offset, byte value) => WriteMemoryByte(Physical(segment, offset), value);
     private void WriteWord(int segment, ushort offset, ushort value) => WriteMemoryWord(Physical(segment, offset), value);
-    private byte Fetch() => FetchPrefetched();
+    private byte Fetch() => FetchPortable80186();
     private ushort FetchWord() { var low = Fetch(); return (ushort)(low | Fetch() << 8); }
     private void Push(ushort value) { _registers[Sp] -= StackWordBytes; WriteWord(Ss, _registers[Sp], value); }
     private void PushRegister(int register) =>
@@ -127,9 +128,11 @@ public sealed partial class Cpu80186(Func<int, byte> read, Action<int, byte> wri
     }
     public void Step()
     {
+        ObjectDisposedException.ThrowIf(_portable80186Disposed, this);
         if (AdvanceReset()) return;
         var previousCycles = Cycles;
-        ExecuteStep();
+        if (_portable80186Enabled) RunPortable80186Step();
+        else ExecuteStep();
         Cycles += _prefetchStalls;
         var elapsed = Cycles - previousCycles;
         AdvanceTimers(elapsed);

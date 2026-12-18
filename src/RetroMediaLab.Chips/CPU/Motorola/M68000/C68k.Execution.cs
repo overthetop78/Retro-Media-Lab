@@ -32,7 +32,7 @@ internal sealed partial class C68k
 
     internal delegate OpcodeExit OpcodeHandler(C68k cpu, ushort opcode, ref uint pc, ref int cycles);
 
-    internal int Execute(int cycles)
+    private int ExecuteInterpreted(int cycles)
     {
         uint pc = _pc;
         if ((_status & (Running | Disabled | Faulted)) != 0)

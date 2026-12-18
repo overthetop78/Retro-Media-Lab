@@ -17,7 +17,7 @@ internal static partial class Jit
         for (int index = 0; index < block.Instructions.Length; index++)
         {
             Instruction node = block.Instructions[index];
-            if (node.IsBarrier || node.Op == IrOp.Checkpoint)
+            if (node.IsBarrier || node.Op is IrOp.Checkpoint or IrOp.Guard)
             {
                 values.Clear();
                 continue;

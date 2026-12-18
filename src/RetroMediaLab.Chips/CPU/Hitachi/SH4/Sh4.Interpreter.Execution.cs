@@ -4,6 +4,13 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal partial class Sh4Interpreter
 {
+    private protected uint ExecutePortableColdInstruction()
+    {
+        int before = Context.CycleCounter;
+        ExecuteOpcode(ReadNextOpcode());
+        return unchecked((uint)(before - Context.CycleCounter));
+    }
+
     private void ExecuteOpcode(ushort opcode)
     {
         var descriptor = OpcodeTable[opcode];
@@ -226,4 +233,5 @@ internal abstract partial class Sh4Executor
         Sh4Interpreter.Instance = interpreter;
         return interpreter;
     }
+
 }

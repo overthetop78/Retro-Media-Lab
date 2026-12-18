@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
-using D = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26DynarecConstants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
@@ -79,11 +78,6 @@ public sealed partial class CpuArm26
             return;
 #endif
 
-        if (_nativeEntries is not null &&
-            (instruction & D.CandidateRejectMask) == 0 &&
-            _operandMode == Mode &&
-            TryExecuteNative(instruction))
-            return;
 
         Execute(instruction);
     }

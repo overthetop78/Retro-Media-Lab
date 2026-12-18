@@ -10,13 +10,15 @@ public sealed partial class CpuArm26
     private CpuArm26? ParseContext(ReadOnlySpan<byte> state)
     {
         if (state.Length != C.ContextSize) return null;
+        CpuArm26? parsed = null;
+        bool transferred = false;
         try
         {
             using var stream = new MemoryStream(state.ToArray(), writable: false);
             using var reader = new BinaryReader(stream);
             if (reader.ReadUInt32() != C.ContextSignature || reader.ReadInt32() != (int)model) return null;
-            var parsed = new CpuArm26(bus, model);
-            for (int i = 0; i < parsed._registers.Length; i++) parsed._registers[i] = reader.ReadUInt32();
+            parsed = new CpuArm26(bus, model);
+            for (int i = 0; i < C.RegisterCount; i++) parsed._registers[i] = reader.ReadUInt32();
             for (int i = 0; i < parsed._pipeline.Length; i++) parsed._pipeline[i] = reader.ReadUInt32();
             for (int i = 0; i < parsed._prefetchAborts.Length; i++) parsed._prefetchAborts[i] = ReadFlag(reader);
             if (model == Arm26Model.Arm3)
@@ -80,9 +82,15 @@ public sealed partial class CpuArm26
                  parsed._cacheFillTag != parsed.CacheTag(parsed._cacheFillAddress, parsed._cacheFillUser) ||
                  !ValidCacheTag(parsed._cacheFillTag, parsed._cacheFillLine) ||
                  parsed._cacheIndex.ContainsKey(parsed._cacheFillTag))) return null;
+            transferred = true;
             return parsed;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException) { return null; }
+        finally
+        {
+            if (!transferred)
+                parsed?.Dispose();
+        }
     }
 
     private static bool ValidCacheTag(uint tag, int line) =>

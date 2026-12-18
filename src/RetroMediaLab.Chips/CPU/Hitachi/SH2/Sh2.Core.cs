@@ -4,7 +4,7 @@ using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
-public sealed class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEnabled, bool isSlave = false)
+public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEnabled, bool isSlave = false)
 {
     private readonly uint[] _addressArray = new uint[0x100];
     private readonly byte[] _dataArray = new byte[0x1000];
@@ -62,19 +62,10 @@ public sealed class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEnabled, b
     }
 
     public void Execute(Sh2Bus memory, uint cycles)
-    {
-        Sh2Interpreter.Execute(State, memory, cycles);
-        memory.ExecuteSh2Peripherals(cycles);
-        State.Cycles = State.Cycles < cycles ? 0 : State.Cycles - cycles;
-    }
+        => ExecuteSelected(memory, cycles, isSh1: false, device: null);
 
     public void ExecuteSh1(Sh2Bus memory, uint cycles, ISerialDevice device)
-    {
-        Sh2Interpreter.ExecuteSh1(State, memory, cycles);
-        memory.Sh1!.RunOnchipCycles((int)cycles, device);
-        WdtExec(cycles);
-        State.Cycles = State.Cycles < cycles ? 0 : State.Cycles - cycles;
-    }
+        => ExecuteSelected(memory, cycles, isSh1: true, device);
 
     public void SendInterrupt(int vector, int level) =>
         Sh2Interpreter.SendInterrupt(State, (byte)vector, (byte)level);

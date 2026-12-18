@@ -1,0 +1,49 @@
+using N = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809JitConstants;
+using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+
+namespace RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
+
+public sealed partial class Cpu6809 : IDisposable
+{
+    private PortableFrontend? _portable6809Frontend;
+    private bool _portable6809Enabled;
+    private bool _portable6809Disposed;
+
+    public bool UseDynarec
+    {
+        get => _portable6809Enabled;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_portable6809Disposed, this);
+            _portable6809Frontend?.AssertCanDispose();
+            if (value && !Native.Platform.IsSupported)
+                throw new PlatformNotSupportedException(N.StateError);
+            _portable6809Enabled = value;
+            AbandonPortable6809Continuation();
+            _portable6809ReplayPost = false;
+        }
+    }
+
+    private void RunPortable6809Instruction()
+    {
+        ObjectDisposedException.ThrowIf(_portable6809Disposed, this);
+        (_portable6809Frontend ??= new PortableFrontend(this)).RunInstruction();
+    }
+
+    public void Dispose()
+    {
+        if (_portable6809Disposed) return;
+        // Vérifier avant le finally : un refus pendant l'exécution ne doit pas oublier le moteur actif.
+        _portable6809Frontend?.AssertCanDispose();
+        try { _portable6809Frontend?.Dispose(); }
+        finally
+        {
+            _portable6809Frontend = null;
+            _portable6809Words = null;
+            _portable6809Enabled = false;
+            _portable6809ReplayPost = false;
+            AbandonPortable6809Continuation();
+            _portable6809Disposed = true;
+        }
+    }
+}

@@ -8,7 +8,7 @@ internal static partial class Jit
 {
     internal sealed unsafe class CallbackBridge : SafeHandle
     {
-        private readonly int _ownerThread;
+        private int _ownerThread;
         private readonly Native.Target _target;
         private readonly IFrontend _frontend;
         private readonly NativeMemoryKernel _memory;
@@ -152,7 +152,7 @@ internal static partial class Jit
                 throw new InvalidOperationException(IrErrors.CallbackTiming);
             CodeIdentity identity = _resolveIdentity(frame->CurrentLinks);
             _frontend.SetFloatingEnvironment(_target, ReadFloatingEnvironment(frame));
-            _frontend.CommitKey(new Key(frame->CheckpointPc, frame->Mode, frame->Variant));
+            _frontend.SetInstructionPoint(new Key(frame->CheckpointPc, frame->Mode, frame->Variant));
             _clock.BeforeCallback(frame, identity.BaseCycles);
             CallbackEffect effect;
             if (operation == CallbackSlots.Invoke)
@@ -217,5 +217,14 @@ internal static partial class Jit
                 _weakOwner.Free();
             return true;
         }
+
+        internal void ValidateOwnershipTransfer()
+        {
+            ObjectDisposedException.ThrowIf(IsClosed, this);
+            if (_leased || _activeFrame != null)
+                throw new InvalidOperationException(IrErrors.CallbackTiming);
+        }
+        internal void TransferOwner(int thread) => _ownerThread = thread;
+
     }
 }

@@ -10,7 +10,7 @@ internal static partial class Jit
         var constants = new bool[block.Types.Length];
         var low = new ulong[block.Types.Length];
         var high = new ulong[block.Types.Length];
-        Span<Value> scratch = stackalloc Value[3];
+        Span<Value> scratch = stackalloc Value[IrConstants.MaximumInlineOperands];
 
         for (int position = 0; position < block.Instructions.Length; position++)
         {

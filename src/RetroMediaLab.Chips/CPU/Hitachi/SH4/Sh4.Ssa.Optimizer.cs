@@ -9,7 +9,6 @@ using static Sh4Register;
 using static Sh4ShilOperation;
 using static Sh4ShilCanonical;
 
-#if !SH4_DYNAREC_NONE
 internal sealed partial class Sh4SsaOptimizer
 {
     internal void Optimize()
@@ -652,4 +651,3 @@ internal sealed partial class Sh4SsaOptimizer
         return success;
     }
 }
-#endif

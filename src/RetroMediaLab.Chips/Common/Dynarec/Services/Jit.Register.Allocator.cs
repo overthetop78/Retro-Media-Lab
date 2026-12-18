@@ -27,7 +27,8 @@ internal static partial class Jit
             _locations = new Location?[block.Types.Length];
             _homeValid = new bool[block.Types.Length];
             _general = RegisterPools.General(target.Architecture);
-            _vectors = RegisterPools.Vectors(target.Architecture);
+            _vectors = RegisterPools.Vectors(target.Architecture,
+                NeedsFmaScratch(block) ? RegisterPools.FmaScratchCount : RegisterPools.VectorScratchCount);
             Array.Fill(_generalOwners, AllocationConstants.NoRegister);
             Array.Fill(_vectorOwners, AllocationConstants.NoRegister);
         }
@@ -38,7 +39,7 @@ internal static partial class Jit
             _built = true;
             var allocations = new InstructionAllocation[_block.Instructions.Length];
             int maxArguments = RegisterPools.MemoryHelperArguments;
-            Span<Value> scratch = stackalloc Value[3];
+            Span<Value> scratch = stackalloc Value[IrConstants.MaximumInlineOperands];
             for (int position = 0; position < allocations.Length; position++)
             {
                 Instruction node = _block.Instructions[position];
@@ -46,6 +47,12 @@ internal static partial class Jit
                 ExpireBefore(position);
                 _protected.Clear();
                 _before.Clear();
+                if (node.Op is IrOp.If or IrOp.EndIf)
+                {
+                    // Both paths meet with identical homes, never path-specific registers.
+                    while (_active.Count != 0)
+                        Evict(_active[^1]);
+                }
                 foreach (Value input in inputs)
                     _protected.Add(input.Id);
 
@@ -165,6 +172,12 @@ internal static partial class Jit
                 owners[location.HighRegister] = AllocationConstants.NoRegister;
             _active.Remove(id);
             _locations[id] = new Location(LocationKind.Home, location.Type, id);
+        }
+        private static bool NeedsFmaScratch(IrBlock block)
+        {
+            foreach (Instruction instruction in block.Instructions)
+                if (instruction.Op == IrOp.FloatFusedMultiplyAdd) return true;
+            return false;
         }
     }
 }

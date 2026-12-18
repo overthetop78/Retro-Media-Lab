@@ -5,9 +5,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using static Sh4Register;
 using static Sh4ShilParameterType;
 
-#if !SH4_DYNAREC_NONE
-internal delegate void Sh4ShilCompiler(Sh4NativeBackend backend, Sh4ShilOpcode opcode);
-#endif
 
 internal enum Sh4Register
 {

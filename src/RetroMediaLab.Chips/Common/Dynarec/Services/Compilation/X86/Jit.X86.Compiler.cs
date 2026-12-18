@@ -19,6 +19,8 @@ internal static partial class Jit
                 EmitTransfers(allocation.Before);
                 EmitInstruction(node, allocation);
             }
+            if (_conditionalEnds.Count != 0)
+                throw new ArgumentException(IrErrors.Definition);
             EmitTerminal();
             byte[] bytes = _emitter.ToArray();
             var unwind = new Native.UnwindDefinition(
@@ -33,6 +35,33 @@ internal static partial class Jit
             Location result = allocation.Result;
             switch (node.Op)
             {
+                case IrOp.If:
+                    EmitBeginIf(values[0]);
+                    break;
+                case IrOp.EndIf:
+                    EmitEndIf();
+                    break;
+                case IrOp.ClearFloatingStatus:
+                    EmitClearFloatingStatus();
+                    break;
+                case IrOp.ReadFloatingStatus:
+                    EmitReadFloatingStatus(result);
+                    break;
+                case IrOp.FloatFusedMultiplyAdd:
+                    EmitFusedMultiplyAdd(values[0], values[1], values[2], result);
+                    break;
+                case IrOp.SignedIntegerToFloat:
+                    EmitSignedIntegerToFloat(values[0], result);
+                    break;
+                case IrOp.FloatToSignedIntegerInRange:
+                    EmitFloatToSignedIntegerInRange(values[0], result);
+                    break;
+                case IrOp.CountLeadingZeros32:
+                    EmitCountLeadingZeros32(values[0], result);
+                    break;
+                case IrOp.DivideWideWordUnsignedLow:
+                    EmitDivideWideWordUnsignedLow(values[0], values[1], result);
+                    break;
                 case IrOp.Constant:
                     break;
                 case IrOp.Copy:
@@ -43,6 +72,10 @@ internal static partial class Jit
                     break;
                 case IrOp.StoreState:
                     EmitStateStore(node.Offset, values[0]);
+                    break;
+                case IrOp.DivideSigned32:
+                case IrOp.DivideUnsigned32:
+                    EmitIntegerDivision(node.Op, values[0], values[1], result);
                     break;
                 case IrOp.Add:
                 case IrOp.Subtract:
@@ -98,6 +131,9 @@ internal static partial class Jit
                     break;
                 case IrOp.Call:
                     EmitUserCall(node, allocation);
+                    break;
+                case IrOp.Guard:
+                    EmitGuard(node, allocation);
                     break;
                 case IrOp.Checkpoint:
                     EmitCheckpoint(node);

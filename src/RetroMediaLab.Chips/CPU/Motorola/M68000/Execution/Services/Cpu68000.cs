@@ -1,3 +1,4 @@
+using N = RetroMediaLab.Chips.CPU.Motorola.M68000.Execution.M68000JitConstants;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -10,13 +11,14 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private readonly ushort[] _instructionCycles;
     public Cpu68000Configuration Configuration { get; }
     private readonly bool _addressErrors;
-    private readonly uint[] _registers = new uint[16];
+    private readonly uint[] _registers = GC.AllocateArray<uint>(N.StorageWords, pinned: true);
     private readonly uint[] _stackPointers = new uint[5];
     private readonly uint[] _previousData = new uint[8];
     private readonly uint[] _previousAddress = new uint[8];
     private readonly ushort[] _exceptionCycles = new ushort[256];
     private readonly uint[] _interruptCycles = new uint[10];
-    private Cpu68000State _state;
+    private ref Cpu68000State _state
+        => ref Unsafe.As<uint, Cpu68000State>(ref _registers[N.RegisterCount]);
     private bool _irqLatency;
     private int _cycleRatio = 1;
     private int _cycleShift;
@@ -27,7 +29,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
     private ReadOnlySpan<uint> m68ki_cycle_interrupts => _interruptCycles;
     private uint[] REG_SP_BASE => _stackPointers;
     public ref Cpu68000State State => ref _state;
-    public Span<uint> Registers => _registers;
+    public Span<uint> Registers => _registers.AsSpan(0, N.RegisterCount);
     public Span<uint> StackPointers => _stackPointers;
     public Span<uint> PreviousData => _previousData;
     public Span<uint> PreviousAddress => _previousAddress;
@@ -39,7 +41,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         if (destination.Length < ContextSize) throw new ArgumentException("The CPU context buffer is too short.", nameof(destination));
         int offset = 0;
         CopyContext(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref _state,1)), destination, ref offset);
-        CopyContext(MemoryMarshal.AsBytes(_registers.AsSpan()), destination, ref offset);
+        CopyContext(MemoryMarshal.AsBytes(_registers.AsSpan(0, N.RegisterCount)), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_stackPointers.AsSpan()), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_previousData.AsSpan()), destination, ref offset);
         CopyContext(MemoryMarshal.AsBytes(_previousAddress.AsSpan()), destination, ref offset);
@@ -52,7 +54,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         if (source.Length < ContextSize) throw new ArgumentException("The CPU context buffer is too short.", nameof(source));
         int offset = 0;
         RestoreContext(source, MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref _state,1)), ref offset);
-        RestoreContext(source, MemoryMarshal.AsBytes(_registers.AsSpan()), ref offset);
+        RestoreContext(source, MemoryMarshal.AsBytes(_registers.AsSpan(0, N.RegisterCount)), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_stackPointers.AsSpan()), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_previousData.AsSpan()), ref offset);
         RestoreContext(source, MemoryMarshal.AsBytes(_previousAddress.AsSpan()), ref offset);
@@ -134,7 +136,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
 
     public void SetIrq(uint level) => CPU_INT_LEVEL = level << 8;
 
-    public void SetIrqDelay(uint level)
+    private void SetIrqDelayCore(uint level)
     {
         if (!_irqLatency)
         {
@@ -150,7 +152,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         m68ki_check_interrupts();
     }
 
-    public void Run(uint cycles)
+    private void RunInterpreted(uint cycles)
     {
         if (unchecked((uint)_state.cycles) >= cycles) return;
         m68ki_check_interrupts();
@@ -178,6 +180,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
                         }
                         ExecuteInstruction();
                         USE_CYCLES(instructionCycles[(int)REG_IR]);
+                        if (_portableDisposePending) break;
                     }
                     break;
                 }
@@ -261,7 +264,12 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         }
     }
 
-    private uint m68k_read_immediate_16(uint address) => _bus.ReadMapped16(address & CPU_ADDRESS_MASK);
+    private uint m68k_read_immediate_16(uint address)
+    {
+        if (_portableRequested && _useNativeStableCode && _portableFrontend is { } frontend &&
+            frontend.TryReadCertifiedWord(address, out uint value)) return value;
+        return _bus.ReadMapped16(address & CPU_ADDRESS_MASK);
+    }
     private uint m68k_read_immediate_32(uint address) => (m68k_read_immediate_16(address) << 16) | m68k_read_immediate_16(unchecked(address + 2));
     private uint m68ki_read_pcrel_8(uint address) => _bus.ReadMapped8(address & CPU_ADDRESS_MASK);
     private uint m68ki_read_pcrel_16(uint address) => m68k_read_immediate_16(address);

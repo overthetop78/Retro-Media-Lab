@@ -1,3 +1,5 @@
+using J = RetroMediaLab.Chips.Common.Dynarec.Jit;
+using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 using System.IO;
 using System.Reflection;
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
@@ -53,34 +55,32 @@ public sealed class ScuDspCompilationTests
         var aBus = new ScuTestBus();
         var bBus = new ScuTestBus();
         using var a = new Scu(aBus, true);
-        using var b = new Scu(bBus, true)
-        {
-            DspExecutionMode = ScuDspExecutionMode.X64
-        };
+        using var b = new Scu(bBus, true) { DspExecutionMode = ScuDspExecutionMode.X64 };
         a.Reset();
         b.Reset();
         var random = new Random(seed);
         ScuDspTestState.Program(a, program);
-        object state = ScuDspTestState.Registers(a);
         var owner = ScuDspTestState.Owner(a);
-        var md = (uint[, ])owner.GetType().GetField("MD")!.GetValue(owner)!;
+        var md = (uint[,])owner.GetType().GetField("MD")!.GetValue(owner)!;
         for (int bank = 0; bank < 4; bank++)
             for (int index = 0; index < 64; index++)
                 md[bank, index] = (uint)random.NextInt64(0, 1L << 32);
         ScuDspTestState.SetValue(a, "AC", random.NextInt64(0, 1L << 48));
         ScuDspTestState.SetValue(a, "P", random.NextInt64(0, 1L << 48));
         Restore(b, Capture(a));
+        J.ExecutionEngine engine = PortableEngine(b);
         foreach (uint cycles in budgets)
         {
+            object state = ScuDspTestState.Registers(b);
+            byte pc = (byte)state.GetType().GetField("PC")!.GetValue(state)!;
+            foreach (int length in new[] { 1, 4, 32 }) CompilePortable(b, pc, length);
             a.Execute(cycles);
             b.Execute(cycles);
             Assert.Equal(Capture(a), Capture(b));
             Assert.Equal(aBus.Memory, bBus.Memory);
             Assert.Equal(aBus.Interrupts, bBus.Interrupts);
         }
-
-        var cache = (Array)typeof(Scu).GetField("_dspBlocks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(b)!;
-        Assert.Contains(cache.Cast<object?>(), block => block is not null);
+        Assert.True(engine.GetDiagnostics().Entries > 0);
     }
 
     [Theory]
@@ -145,28 +145,35 @@ public sealed class ScuDspCompilationTests
     [Fact]
     public void ProgramWritesInvalidateOnlyCoveringBlocksIncludingWrappedBlocks()
     {
-        using var scu = new Scu(new ScuTestBus(), false) { DspExecutionMode = ScuDspExecutionMode.X64 };
-        scu.Reset();
-        var compile = typeof(Scu).GetMethod("GetDspBlock", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var write = typeof(Scu).GetMethod("WriteDspProgramWord", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var cacheField = typeof(Scu).GetField("_dspBlocks", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        foreach (byte address in new byte[]{0, 32, 224, 255})
+        using var scu = new Scu(new ScuTestBus(), false)
         {
-            object original = compile.Invoke(scu, [address, false])!;
-            write.Invoke(scu, [address, 0u]);
-            Assert.Same(original, compile.Invoke(scu, [address, false]));
-            object shortBlock = compile.Invoke(scu, [address, true])!;
-            write.Invoke(scu, [address, 0u]);
-            Assert.Same(shortBlock, compile.Invoke(scu, [address, true]));
+            DspExecutionMode = ScuDspExecutionMode.X64
+        };
+        scu.Reset();
+        MethodInfo write = typeof(Scu).GetMethod("WriteDspProgramWord",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var originals = new Dictionary<(byte Address, int Length), J.BlockBinding>();
+        foreach (byte address in new byte[] { 0, 32, 224, 255 })
+        {
+            foreach (int length in new[] { 32, 1 })
+            {
+                J.BlockBinding original = CompilePortable(scu, address, length);
+                originals.Add((address, length), original);
+                write.Invoke(scu, [address, 0u]);
+                Assert.Same(original, FindPortable(scu, address, length));
+            }
         }
         write.Invoke(scu, [(byte)0, 0x90000007u]);
-        var cache = (Array)cacheField.GetValue(scu)!;
-        Assert.Null(cache.GetValue(0));
-        Assert.Null(cache.GetValue(255));
-        Assert.NotNull(cache.GetValue(32));
-        Assert.NotNull(cache.GetValue(224));
-        Assert.Null(cache.GetValue(256));
-        Assert.NotNull(cache.GetValue(256 + 255));
+        Assert.Null(FindPortable(scu, 0, 32));
+        Assert.Null(FindPortable(scu, 255, 32));
+        Assert.Same(originals[(32, 32)], FindPortable(scu, 32, 32));
+        Assert.Same(originals[(224, 32)], FindPortable(scu, 224, 32));
+        Assert.Null(FindPortable(scu, 0, 1));
+        Assert.Same(originals[(255, 1)], FindPortable(scu, 255, 1));
+        Assert.True(originals[(0, 32)].IsRetired);
+        Assert.True(originals[(255, 32)].IsRetired);
+        Assert.True(originals[(0, 1)].IsRetired);
+        Assert.False(originals[(255, 1)].IsRetired);
     }
 
     [Fact]
@@ -387,4 +394,60 @@ public sealed class ScuDspCompilationTests
         Assert.Equal(first, second);
         Assert.Equal(Capture(a), Capture(b));
     }
+    private static T PrivateField<T>(object owner, string name)
+        => (T)owner.GetType().GetField(name,
+            BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!;
+
+    private static J.ExecutionEngine PortableEngine(Scu scu)
+    {
+        object? frontend = typeof(Scu).GetField("_dspPortable",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scu);
+        if (frontend is null)
+        {
+            typeof(Scu).GetMethod("ExecuteDspCompiled",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(scu, [0u, 0]);
+            frontend = typeof(Scu).GetField("_dspPortable",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scu);
+        }
+        Assert.NotNull(frontend);
+        return PrivateField<J.ExecutionEngine>(frontend!, "_engine");
+    }
+
+    private static J.Key PortableKey(byte address, int length)
+    {
+        int shift = (int)typeof(Scu).GetField("DspPortableLengthShift",
+            BindingFlags.Static | BindingFlags.NonPublic)!.GetRawConstantValue()!;
+        return new(address, (ulong)length << shift, 0);
+    }
+
+    private static J.BlockBinding CompilePortable(Scu scu, byte address, int length)
+    {
+        J.ExecutionEngine engine = PortableEngine(scu);
+        J.BindingRegistry bindings = PrivateField<J.BindingRegistry>(engine, "_bindings");
+        J.Key key = PortableKey(address, length);
+        if (bindings.TryGet(key, out J.BlockBinding? existing)) return existing!;
+        J.IFrontend frontend = PrivateField<J.IFrontend>(engine, "_frontend");
+        J.CaptureResult capture = frontend.Capture(key);
+        Assert.Equal(J.CaptureStatus.Ready, capture.Status);
+        Assert.NotNull(capture.Block);
+        J.NativeMemoryKernel memory = PrivateField<J.NativeMemoryKernel>(engine, "_memory");
+        var identity = new J.CodeIdentity(frontend.Contract,
+            PrivateField<Native.Target>(engine, "_target"),
+            PrivateField<J.CodeOptions>(engine, "_options"), memory.Layouts, capture.Block!);
+        Native.SharedCodeCache<J.CodeIdentity> cache =
+            PrivateField<Native.SharedCodeCache<J.CodeIdentity>>(engine, "_code");
+        // Install consomme la lease, y compris si l’installation échoue.
+        var lease = cache.Acquire(identity);
+        Assert.True(bindings.Install(PrivateField<ulong>(engine, "_generation"),
+            identity, lease, out J.BlockBinding? installed));
+        Assert.NotNull(installed);
+        return installed!;
+    }
+
+    private static J.BlockBinding? FindPortable(Scu scu, byte address, int length)
+    {
+        var bindings = PrivateField<J.BindingRegistry>(PortableEngine(scu), "_bindings");
+        return bindings.TryGet(PortableKey(address, length), out var binding) ? binding : null;
+    }
+
 }

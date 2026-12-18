@@ -12,7 +12,6 @@ internal sealed partial class Sh4Mmu
     private readonly Sh4TlbEntry[] _instructionTlb = new Sh4TlbEntry[4];
     private readonly int[] _instructionLruReplacement = new int[64];
     private readonly uint[] _storeQueueRemap = new uint[64];
-    private readonly uint[] _addressLookupTable = GC.AllocateArray<uint>(0x100000, pinned: true);
     private readonly byte[] _enabled = GC.AllocateArray<byte>(1, pinned: true);
 
     internal unsafe nuint EnabledAddress
@@ -24,16 +23,6 @@ internal sealed partial class Sh4Mmu
         }
     }
 
-#if !SH4_DYNAREC_NONE
-    internal unsafe nuint AddressLookupTablePointer
-    {
-        get
-        {
-            fixed (uint* pointer = _addressLookupTable)
-                return (nuint)pointer;
-        }
-    }
-#endif
 
     internal bool SynchronizeUnified(int index)
     {
@@ -364,11 +353,7 @@ internal sealed partial class Sh4Mmu
         }
 
         SetState();
-        if (FastMmu)
-        {
-            for (int page = _addressLookupTable.Length / 2; page < _addressLookupTable.Length; page++)
-                _addressLookupTable[page] = (uint)page << 12;
-        }
+
     }
 
     internal void Reset()

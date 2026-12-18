@@ -11,6 +11,7 @@ internal abstract partial class DreamcastMemoryChip(uint size, uint writeProtect
     private readonly byte[] _data = new byte[size];
 
     internal Span<byte> Data => _data;
+    internal ReadOnlyMemory<byte> ReadOnlyData => _data;
     internal uint Size { get; } = size;
     internal uint Mask { get; } = size - 1;
     protected uint WriteProtectSize { get; } = writeProtectSize;

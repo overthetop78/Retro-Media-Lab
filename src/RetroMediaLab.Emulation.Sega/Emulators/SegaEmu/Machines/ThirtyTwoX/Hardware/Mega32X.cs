@@ -38,8 +38,8 @@ internal sealed partial class Mega32X : IDisposable
         if (_cpus[0] is { } master) master.SerialTransmitted = null;
         if (_cpus[1] is { } slave) slave.SerialTransmitted = null;
         Pwm.InterruptChanged = null;
-        try { _cpus[0]?.Cpu.ClearCodeCache(); }
-        finally { _cpus[1]?.Cpu.ClearCodeCache(); }
+        try { _cpus[0]?.Cpu.Dispose(); }
+        finally { _cpus[1]?.Cpu.Dispose(); }
     }
     public bool Enabled => (_control & 1) != 0;
     public bool Released => (_control & 2) != 0;
@@ -57,8 +57,7 @@ internal sealed partial class Mega32X : IDisposable
         try
         {
             _cpus[0] = new Sh7095(new Sh2Bus(this, 0)); _cpus[1] = new Sh7095(new Sh2Bus(this, 1));
-            Master.Cpu.UseCompiledBlocks = Slave.Cpu.UseCompiledBlocks = dynamicBlocks || nativeBlocks;
-            Master.Cpu.UseX64RegisterBlocks = Slave.Cpu.UseX64RegisterBlocks = nativeBlocks;
+            Master.Cpu.UseDynarec = Slave.Cpu.UseDynarec = dynamicBlocks || nativeBlocks;
             // Doom visits 9778 code addresses; 4096 entries caused 22643 redundant JIT builds.
             if (nativeBlocks) Master.Cpu.CompiledBlockCacheCapacity = Slave.Cpu.CompiledBlockCacheCapacity = 16384;
             Master.UseCoalescedLatchedTimerEvents = Slave.UseCoalescedLatchedTimerEvents = true;
@@ -111,4 +110,3 @@ internal sealed partial class Mega32X : IDisposable
         }
     }
 }
-

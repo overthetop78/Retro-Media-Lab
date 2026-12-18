@@ -6,7 +6,8 @@ public sealed partial class Scsp
     {
         public void Reset()
         {
-            InvalidateNative();
+            EnsureNativeIdle();
+            CloseNative();
             _dsp = new DspState();
             Array.Clear(_decodedProgram);
         }

@@ -15,4 +15,6 @@ public interface ISh4MemoryMap
     void ProtectWatchedMemory();
     void UnprotectWatchedMemory();
     void ResetMemoryWatch();
+    bool TryGetCodeMemory(uint address, uint length, out ReadOnlyMemory<byte> memory);
+
 }

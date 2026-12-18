@@ -6,7 +6,8 @@ internal static partial class Jit
         Guid Id, ulong Revision, ulong StateLayout, ulong HelperLayout);
 
     internal readonly record struct CodeOptions(
-        bool Optimize, bool FastMemory, bool DirectLinking);
+        bool Optimize, bool FastMemory, bool DirectLinking,
+        bool ForwardGuestState = true);
 
     internal sealed class CodeIdentity : IEquatable<CodeIdentity>
     {

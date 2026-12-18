@@ -153,60 +153,6 @@ internal sealed partial class Sh4Mmu(
     internal Sh4MmuError TranslateData(uint address, bool write, out uint physicalAddress) =>
         TranslateData(address, write ? Sh4MmuAccess.DataWrite : Sh4MmuAccess.DataRead, out physicalAddress);
 
-    internal void FlushAddressLookupTable(bool full)
-    {
-        ClearPublishedNativeTranslations(full);
-    }
 
-#if !SH4_DYNAREC_NONE
-    internal static unsafe nuint DynarecLookupEntry =>
-        (nuint)(delegate* unmanaged<uint, uint, uint, long>)&NativeDynarecLookup;
 
-    internal static unsafe nuint DynarecLookupX86Entry =>
-        (nuint)(delegate* unmanaged[Fastcall]<uint, uint, uint, uint>)&NativeDynarecLookupX86;
-
-    [UnmanagedCallersOnly]
-    private static long NativeDynarecLookup(uint address, uint write, uint pc) =>
-        Sh4Context.Active.Mmu.LookupForDynarec(address, write, pc, returnFault: true);
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static uint NativeDynarecLookupX86(uint address, uint write, uint pc) =>
-        (uint)Sh4Context.Active.Mmu.LookupForDynarec(address, write, pc, returnFault: false);
-
-    private unsafe long LookupForDynarec(uint address, uint write, uint pc, bool returnFault)
-    {
-        uint physicalAddress;
-        Sh4MmuError error;
-        if (write != 0)
-            error = TranslateData(address, Sh4MmuAccess.DataWrite, out physicalAddress);
-        else
-            error = TranslateData(address, Sh4MmuAccess.DataRead, out physicalAddress);
-
-        if (error != Sh4MmuError.None)
-        {
-            _context.ProgramCounter = pc;
-            DoException(address, error, write != 0 ? Sh4MmuAccess.DataWrite : Sh4MmuAccess.DataRead);
-            if (returnFault)
-                return -1;
-            Sh4HostContext hostContext = default;
-            Sh4NativeBackend.Current!.HandleException(ref hostContext);
-            ((delegate* unmanaged<void>)hostContext.ProgramCounter)();
-            return 0;
-        }
-
-#if !SH4_STRICT_MODE
-        if (address >> 31 == 0 && _recent[0].Mask != PageMasks[0]
-            && _recent[0].Entry != null && _recent[0].Entry->Protection == 3
-            && _recent[0].Entry->Dirty
-            && (_recent[0].Entry->Shared
-                || _recent[0].Entry->Asid == (_registers.PageTableEntryHigh & 0xFF)))
-        {
-            int page = (int)(address >> 12);
-            _addressLookupTable[page] = physicalAddress & ~0xFFFu;
-            TrackNativeTranslation(page);
-        }
-#endif
-        return physicalAddress;
-    }
-#endif
 }

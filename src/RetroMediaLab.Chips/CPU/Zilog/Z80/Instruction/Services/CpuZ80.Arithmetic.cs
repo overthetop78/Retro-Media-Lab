@@ -127,8 +127,8 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
 
     private static class FlagTables
     {
-        internal static readonly byte[] SZ = new byte[256], SZ_BIT = new byte[256], SZP = new byte[256], SZHV_inc = new byte[256], SZHV_dec = new byte[256];
-        internal static readonly byte[] SZHVC_add = new byte[2 * 256 * 256], SZHVC_sub = new byte[2 * 256 * 256];
+        internal static readonly byte[] SZ = GC.AllocateArray<byte>(256, pinned: true), SZ_BIT = GC.AllocateArray<byte>(256, pinned: true), SZP = GC.AllocateArray<byte>(256, pinned: true), SZHV_inc = GC.AllocateArray<byte>(256, pinned: true), SZHV_dec = GC.AllocateArray<byte>(256, pinned: true);
+        internal static readonly byte[] SZHVC_add = GC.AllocateArray<byte>(2 * 256 * 256, pinned: true), SZHVC_sub = GC.AllocateArray<byte>(2 * 256 * 256, pinned: true);
         static FlagTables()
         {
             for (int oldValue = 0; oldValue < 256; oldValue++)

@@ -73,24 +73,34 @@ public sealed partial class CpuZ80 : ICpuZ80
     public void SetWait(bool asserted) => _bus.SetWait(asserted);
     public void AdvanceTo(long nanoseconds)
     {
-        if (_publishingDeadline && nanoseconds != TimeNanoseconds)
-            throw new InvalidOperationException("Cannot advance time from a CPU deadline callback.");
-        _bus.AdvanceTo(nanoseconds);
+        BeginBusJitDelivery();
+        try
+        {
+            if (_publishingDeadline && nanoseconds != TimeNanoseconds)
+                throw new InvalidOperationException("Cannot advance time from a CPU deadline callback.");
+            _bus.AdvanceTo(nanoseconds);
+        }
+        finally { EndBusJitDelivery(); }
     }
 
     public void SetClock(bool high)
     {
-        if (_faulted) throw new InvalidOperationException("The incomplete Z80 decoder is stopped on an unsupported operation.");
-        if (_bus.ClockHigh == high) return;
-        if (_insideClock || _publishingDeadline) throw new InvalidOperationException("Cannot recursively drive the CPU clock.");
-        _hasClockSource = false;
-        _insideClock = true;
+        BeginBusJitDelivery();
         try
         {
-            _bus.ValidateClockEdge(_bus.TimeNanoseconds, high);
-            ApplyClockEdge(high);
+            if (_faulted) throw new InvalidOperationException("The incomplete Z80 decoder is stopped on an unsupported operation.");
+            if (_bus.ClockHigh == high) return;
+            if (_insideClock || _publishingDeadline) throw new InvalidOperationException("Cannot recursively drive the CPU clock.");
+            _hasClockSource = false;
+            _insideClock = true;
+            try
+            {
+                _bus.ValidateClockEdge(_bus.TimeNanoseconds, high);
+                ApplyClockEdge(high);
+            }
+            finally { _insideClock = false; if (_deadlineListener is not null) PublishDeadline(); }
         }
-        finally { _insideClock = false; if (_deadlineListener is not null) PublishDeadline(); }
+        finally { EndBusJitDelivery(); }
     }
 
     // Parcours canonique commun aux niveaux isolés et aux trains reçus.

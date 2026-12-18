@@ -6,8 +6,12 @@ internal static partial class Jit
 {
     internal sealed unsafe partial class NativeMemoryKernel : SafeHandle
     {
+        internal void ValidateOwnershipTransfer()
+            => ObjectDisposedException.ThrowIf(IsClosed, this);
+        internal void TransferOwner(int thread) => _ownerThread = thread;
+
         private readonly object _instance;
-        private readonly int _ownerThread;
+        private int _ownerThread;
         private readonly int _codePageShift;
         private readonly MemoryLayout[] _layouts;
         private readonly NativePageTable?[] _tables;

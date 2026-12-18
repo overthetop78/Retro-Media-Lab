@@ -2,7 +2,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 
 public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
 {
-    private void ExecuteInstruction()
+    private void ExecuteInstructionInterpreted()
     {
         switch (InstructionMap[(int)REG_IR])
         {

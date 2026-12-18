@@ -1,243 +1,126 @@
-using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Dynarec;
+using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 
 namespace RetroMediaLab.Chips.Controllers.Yamaha.SCU;
+
 public sealed partial class Scu
 {
-    [UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
-    private delegate uint DspNativeEntry(nint state);
-    private sealed class DspBlock : IDisposable
-    {
-        internal readonly uint Generation;
-        internal readonly int Slots;
-        private readonly SafeHandle _memory;
-        private readonly IDisposable? _unwind;
-        private readonly DspNativeEntry _entry;
-        internal DspBlock(uint generation, DspNativeTranslation translation, byte[] code, DspX64Frame? frame)
-        {
-            Generation = generation;
-            Slots = translation.Slots;
-            SafeHandle? memory = null;
-            IDisposable? unwind = null;
-            bool ready = false;
-            try
-            {
-                if (frame is not null && OperatingSystem.IsWindows())
-                    memory = X64.CodeBuffer.Create(code, frame.WindowsInfo());
-                else
-                {
-                    var allocation = Native.ExecutableMemory.Allocate(code.Length);
-                    memory = allocation;
-                    allocation.Write(0, code);
-                    allocation.Publish();
-                    if (frame is not null && OperatingSystem.IsLinux())
-                        unwind = Linux.Unwind.Register(allocation, frame.LinuxInfo(allocation.Address));
-                }
-                _entry = Marshal.GetDelegateForFunctionPointer<DspNativeEntry>(memory.DangerousGetHandle());
-                _memory = memory;
-                _unwind = unwind;
-                ready = true;
-            }
-            finally
-            {
-                if (!ready)
-                {
-                    try { unwind?.Dispose(); }
-                    finally { memory?.Dispose(); }
-                }
-            }
-        }
-
-        internal uint Execute(nint state)
-        {
-            bool borrowed = false;
-            try
-            {
-                _memory.DangerousAddRef(ref borrowed);
-                return _entry(state);
-            }
-            finally
-            {
-                if (borrowed)
-                    _memory.DangerousRelease();
-            }
-        }
-
-        public void Dispose()
-        {
-            try { _unwind?.Dispose(); }
-            finally { _memory.Dispose(); }
-        }
-    }
-
+    private readonly object _dspNativeGate = new();
+    private DspPortableFrontend? _dspPortable;
     private ScuDspExecutionMode _dspExecutionMode;
-    private DspBlock? []? _dspBlocks;
-    private long[]? _dspNativeWork;
-    private uint _dspProgramGeneration = 1;
+    private bool _dspNativeExecuting;
     private bool _disposed;
+
     public ScuDspExecutionMode DspExecutionMode
     {
         get => _dspExecutionMode;
         set
         {
-            if (value is not (ScuDspExecutionMode.Interpreter or ScuDspExecutionMode.X64 or ScuDspExecutionMode.X86 or ScuDspExecutionMode.Arm64))
-                throw new ArgumentOutOfRangeException(nameof(value));
-            if (value != ScuDspExecutionMode.Interpreter)
+            lock (_dspNativeGate)
             {
-                Native.Architecture required = value switch
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                if (_dspNativeExecuting) throw new InvalidOperationException(DspPortableStateError);
+                if (value is not (ScuDspExecutionMode.Interpreter or ScuDspExecutionMode.X64 or
+                    ScuDspExecutionMode.X86 or ScuDspExecutionMode.Arm64))
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                if (value != ScuDspExecutionMode.Interpreter)
                 {
-                    ScuDspExecutionMode.X64 => Native.Architecture.X64,
-                    ScuDspExecutionMode.X86 => Native.Architecture.X86,
-                    _ => Native.Architecture.Arm64
-                };
-                if (Native.Platform.Architecture != required)
-                    throw new PlatformNotSupportedException();
-                _ = Native.Platform.CallingConvention;
+                    Native.Architecture required = value switch
+                    {
+                        ScuDspExecutionMode.X64 => Native.Architecture.X64,
+                        ScuDspExecutionMode.X86 => Native.Architecture.X86,
+                        _ => Native.Architecture.Arm64
+                    };
+                    if (!Native.Platform.IsSupported || Native.Platform.Current.Architecture != required)
+                        throw new PlatformNotSupportedException(DspPortableStateError);
+                }
+                _dspExecutionMode = value;
             }
-
-            _dspExecutionMode = value;
         }
     }
 
-    private void ClearDspBlocks()
-    {
-        if (_dspBlocks is null)
-            return;
-        for (int i = 0; i < _dspBlocks.Length; i++)
-        {
-            _dspBlocks[i]?.Dispose();
-            _dspBlocks[i] = null;
-        }
-    }
-
+    private void ClearDspBlocks() => InvalidateDspProgram();
     private void InvalidateDspProgram()
     {
-        unchecked
-        {
-            _dspProgramGeneration++;
-        }
-
-        if (_dspProgramGeneration == 0)
-        {
-            ClearDspBlocks();
-            _dspProgramGeneration = 1;
-        }
+        lock (_dspNativeGate) _dspPortable?.Invalidate();
     }
-
     private void WriteDspProgramWord(byte address, uint value)
     {
-        if (_dsp.ProgramRam[address] == value)
-            return;
-        _dsp.ProgramRam[address] = value;
-        if (_dspBlocks is null)
-            return;
-        for (int offset = 0; offset < DspCompiledBlockLength; offset++)
+        lock (_dspNativeGate)
         {
-            byte start = unchecked((byte)(address - offset));
-            _dspBlocks[start]?.Dispose();
-            _dspBlocks[start] = null;
+            if (_dsp.ProgramRam[address] == value) return;
+            _dspPortable?.InvalidateWord(address);
+            _dsp.ProgramRam[address] = value;
         }
-        _dspBlocks[DspProgramWords + address]?.Dispose();
-        _dspBlocks[DspProgramWords + address] = null;
     }
 
     public void Dispose()
     {
-        if (_disposed)
-            return;
-        _disposed = true;
-        ClearDspBlocks();
-        _dspNativeWork = null;
-    }
-
-    private DspBlock GetDspBlock(byte pc, bool single = false)
-    {
-        _dspBlocks ??= new DspBlock[DspProgramWords * DspBlockVariants];
-        int index = pc + (single ? DspProgramWords : 0);
-        var block = _dspBlocks[index];
-        if (block is not null && block.Generation == _dspProgramGeneration)
-            return block;
-        var replacement = CompileDspBlock(pc, single: single);
-        block?.Dispose();
-        _dspBlocks[index] = replacement;
-        return replacement;
-    }
-
-    private DspBlock CompileDspBlock(byte pc, uint? fetchedWord = null, bool single = false)
-    {
-        var translation = DspNativeTranslator.Translate(this, pc, fetchedWord, single);
-        Native.Abi abi = Native.Platform.CallingConvention switch
+        lock (_dspNativeGate)
         {
-            Native.CallingConvention.WindowsX64 => Windows.X64.Abi,
-            Native.CallingConvention.LinuxX64SystemV => Linux.X64.Abi,
-            Native.CallingConvention.WindowsX86Cdecl => Windows.X86.Abi,
-            Native.CallingConvention.LinuxX86Cdecl => Linux.X86.Abi,
-            Native.CallingConvention.WindowsArm64 => Windows.Arm64.Abi,
-            Native.CallingConvention.LinuxArm64 => Linux.Arm64.Abi,
-            _ => throw new PlatformNotSupportedException()};
-        DspX64Frame? frame = null;
-        byte[] code = Native.Platform.Architecture switch
-        {
-            Native.Architecture.X64 => DspX64Compiler.Compile(translation, abi, out frame),
-            Native.Architecture.X86 => DspX86Compiler.Compile(translation, abi),
-            Native.Architecture.Arm64 => DspArm64Compiler.Compile(translation, abi),
-            _ => throw new PlatformNotSupportedException()};
-        if (_dspNativeWork is null || _dspNativeWork.Length < translation.Slots - (int)DspSlot.Md)
-            _dspNativeWork = new long[translation.Slots - (int)DspSlot.Md];
-        return new DspBlock(_dspProgramGeneration, translation, code, frame);
+            if (_disposed) return;
+            _disposed = true;
+            _dspPortable?.RequestStop();
+            if (!_dspNativeExecuting) ClosePortableDsp();
+        }
+    }
+    private void ClosePortableDsp()
+    {
+        DspPortableFrontend? frontend = _dspPortable;
+        _dspPortable = null;
+        frontend?.Dispose();
     }
 
     private unsafe void ExecuteDspCompiled(uint timing, ref int dmaCycles)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        while (timing > 0 && _dspHardware.ProgControlPort.EX != 0)
+        lock (_dspNativeGate)
         {
-            CheckDspBreakpoints();
-            byte pc = _dspHardware.PC;
-            uint instruction = _dsp.ProgramRam[pc];
-            bool active = _dmaQueue[0].Status == DmaStatusActive;
-            if (active)
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_dspNativeExecuting) throw new InvalidOperationException(DspPortableStateError);
+            _dspNativeExecuting = true;
+            try
             {
-                ScuDmaTick(ref _dmaQueue[0]);
-                dmaCycles -= (int)DspClockDivider;
+                fixed (DspHardwareState* hardware = &_dspHardware)
+                {
+                    _dspPortable ??= new DspPortableFrontend(this, (nint)hardware);
+                    _dspPortable.BindHardware((nint)hardware);
+                    try
+                    {
+                        while (timing > 0 && _dspHardware.ProgControlPort.EX != 0 && !_disposed)
+                        {
+                            CheckDspBreakpoints();
+                            if (_disposed) break;
+                            byte pc = _dspHardware.PC;
+                            uint instruction = _dsp.ProgramRam[pc];
+                            bool active = _dmaQueue[0].Status == DmaStatusActive;
+                            if (active)
+                            {
+                                ScuDmaTick(ref _dmaQueue[0]);
+                                dmaCycles -= (int)DspClockDivider;
+                            }
+                            bool changed = instruction != _dsp.ProgramRam[pc];
+                            bool single = changed || active || _breakpoints.NumberOfCodeBreakpoints != 0 ||
+                                timing < DspBudgetGroupInstructions;
+                            int length = single ? 1 : timing >= DspCompiledBlockLength ? DspCompiledBlockLength : DspBudgetGroupInstructions;
+                            uint budget = single ? 1u : timing - timing % (uint)length;
+                            uint used = _dspPortable.Execute(budget, length, changed ? instruction : null);
+                            if (_dspHardware.ProgControlPort.EX == 0)
+                            {
+                                timing = 0;
+                                continue;
+                            }
+                            if (_disposed) break;
+                            if (used == 0 || used > timing) throw new InvalidOperationException(DspPortableStateError);
+                            timing -= used;
+                        }
+                    }
+                    finally { _dspPortable?.UnbindHardware(); }
+                }
             }
-
-            bool changed = instruction != _dsp.ProgramRam[pc];
-            bool single = changed || active || _breakpoints.NumberOfCodeBreakpoints != 0 || timing < DspBudgetGroupInstructions;
-            using var fetchedBlock = changed ? CompileDspBlock(pc, instruction, single: true) : null;
-            var block = fetchedBlock ?? GetDspBlock(pc, single);
-            var state = _dspNativeWork!;
-            state[DspWorkIndex(DspSlot.Budget)] = single ? 1 : timing;
-            state[DspWorkIndex(DspSlot.Used)] = 0;
-            state[DspWorkIndex(DspSlot.Reason)] = 0;
-            uint used;
-            fixed (long* registers = state)
-            fixed (uint* md = &_dsp.MD[0, 0])
-            fixed (DspHardwareState* hardware = &_dspHardware)
+            finally
             {
-                state[DspWorkIndex(DspSlot.Md)] = (nint)md;
-                state[DspWorkIndex(DspSlot.Hardware)] = (nint)hardware;
-                used = block.Execute((nint)registers);
+                _dspNativeExecuting = false;
+                if (_disposed) ClosePortableDsp();
             }
-
-            long reason = state[DspWorkIndex(DspSlot.Reason)];
-            if (reason is DspNativeEndInterrupt or DspNativeEnd)
-            {
-                if (reason == DspNativeEndInterrupt)
-                    SendDspEnd();
-                _dspHardware.ProgControlPort.P = unchecked((byte)(_dspHardware.PC + 1));
-                FinishCompiledDspStep();
-                timing = 0;
-                continue;
-            }
-            else if (reason >= DspNativeDmaBase)
-            {
-                ExecuteCompiledDspDma((int)reason - DspNativeDmaBase, (uint)state[DspWorkIndex(DspSlot.DmaInstruction)]);
-                FinishCompiledDspStep();
-                used++;
-            }
-
-            timing -= used;
         }
     }
 
@@ -256,21 +139,6 @@ public sealed partial class Scu
                     _breakpoints.InBreakpoint = 0;
                 }
             }
-    }
-
-    private void FinishCompiledDspStep()
-    {
-        _dspHardware.Multiply = ((long)_dspHardware.RX * _dspHardware.RY) & DspValueMask;
-        _dspHardware.PC = unchecked((byte)(_dspHardware.PC + 1));
-        if (_dspHardware.JumpAddress == uint.MaxValue)
-            return;
-        if (_dspHardware.JumpDelayed != 0)
-        {
-            _dspHardware.PC = unchecked((byte)_dspHardware.JumpAddress);
-            _dspHardware.JumpAddress = uint.MaxValue;
-        }
-        else
-            _dspHardware.JumpDelayed = 1;
     }
 
     private void ExecuteCompiledDspDma(int kind, uint instruction)

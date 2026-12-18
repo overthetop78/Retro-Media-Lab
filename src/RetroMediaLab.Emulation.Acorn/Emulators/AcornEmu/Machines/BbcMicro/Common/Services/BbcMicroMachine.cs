@@ -243,7 +243,11 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
     /// <summary>Change le raccordement vidéo sans réinitialiser les registres, la RAM ou le programme exécuté.</summary>
     public void SetOption(string key, string value)
     {
-        if (key != EmulatorConstants.VideoOutput || !EmulatorConstants.VideoOutputs.Contains(value, StringComparer.Ordinal)) throw new ArgumentOutOfRangeException(nameof(key));
+        if (TryConfigure80186Execution(key, value)) return;
+        if (TryConfigure6502Execution(key, value)) return;
+        if (key != EmulatorConstants.VideoOutput
+            || !EmulatorConstants.VideoOutputs.Contains(value, StringComparer.Ordinal))
+            throw new ArgumentOutOfRangeException(nameof(key));
         Video.Monochrome = value == EmulatorConstants.MonochromeOutput;
     }
     public byte[] RunFrame()

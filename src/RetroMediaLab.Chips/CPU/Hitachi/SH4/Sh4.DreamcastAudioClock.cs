@@ -22,9 +22,6 @@ internal static class Sh4DreamcastAudioClock
 #if DC_PROFILER
         Sh4DreamcastProfiler.Periodical();
 #endif
-#if !SH4_DYNAREC_NONE
-        Sh4RecompilerDriver.Current.BlockManager.PeriodicalOneSecond();
-#endif
         return Sh4Scheduler.MainClock;
     }
 

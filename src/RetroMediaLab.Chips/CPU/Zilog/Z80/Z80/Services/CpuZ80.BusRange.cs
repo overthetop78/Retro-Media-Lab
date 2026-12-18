@@ -15,40 +15,47 @@ public sealed partial class CpuZ80
     /// Electrical dates belong to each change, not to callback invocation time.</summary>
     public int AdvanceBusRangeUntil(long boundaryExclusive, Z80BusRangeHandler receiver)
     {
-        ArgumentNullException.ThrowIfNull(receiver);
-        if (!_hasClockSource) throw new InvalidOperationException("No received CPU clock source.");
-        if (_faulted || _insideClock || _publishingDeadline || _bus.IsPublishing || _drivingClockSource)
-            throw new InvalidOperationException("Cannot recursively execute a CPU bus range.");
-        if (PinsChanged is not null || _deadlineListener is not null)
-            throw new InvalidOperationException("Detach scalar bus observers before range execution.");
-        ArgumentOutOfRangeException.ThrowIfLessThan(boundaryExclusive, TimeNanoseconds);
-        if (boundaryExclusive == TimeNanoseconds) return 0;
-        _bus.BeginRangeCapture(receiver);
-        _drivingClockSource = true;
-        int consumed = 0;
+        BeginBusJitDelivery();
         try
         {
-            while (consumed < int.MaxValue && _clockInput.NextTime < boundaryExclusive)
+            ArgumentNullException.ThrowIfNull(receiver);
+            if (!_hasClockSource) throw new InvalidOperationException("No received CPU clock source.");
+            if (_faulted || _insideClock || _publishingDeadline || _bus.IsPublishing || _drivingClockSource)
+                throw new InvalidOperationException("Cannot recursively execute a CPU bus range.");
+            if (PinsChanged is not null || _deadlineListener is not null)
+                throw new InvalidOperationException("Detach scalar bus observers before range execution.");
+            ArgumentOutOfRangeException.ThrowIfLessThan(boundaryExclusive, TimeNanoseconds);
+            if (boundaryExclusive == TimeNanoseconds) return 0;
+            _bus.BeginRangeCapture(receiver);
+            _drivingClockSource = true;
+            int consumed = 0;
+            try
             {
-                if (AdvanceStableInternalPrefix(boundaryExclusive, ref consumed)) continue;
-                _bus.AdvanceTo(_clockInput.NextTime);
-                if (_bus.RangeChangeCount >= 96) _bus.ExchangeRangeInputs();
-                _insideClock = true;
-                try { ApplyClockEdge(_clockInput.NextHigh); }
-                finally { _insideClock = false; }
-                _clockInput.Advance(1);
-                consumed++;
+                while (consumed < int.MaxValue && !BusJitClosing && _clockInput.NextTime < boundaryExclusive)
+                {
+                    if (AdvanceStableInternalPrefix(boundaryExclusive, ref consumed)) continue;
+                    _bus.AdvanceTo(_clockInput.NextTime);
+                    if (BusJitClosing) break;
+                    if (_bus.RangeChangeCount >= 96) _bus.ExchangeRangeInputs();
+                    if (BusJitClosing) break;
+                    _insideClock = true;
+                    try { ApplyClockEdge(_clockInput.NextHigh); }
+                    finally { _insideClock = false; }
+                    _clockInput.Advance(1);
+                    consumed++;
+                }
+                // Include propagations after the last clock but before the caller's
+                // next external cause. Do not fabricate an extra clock edge.
+                if (!BusJitClosing && consumed != int.MaxValue) _bus.AdvanceTo(boundaryExclusive - 1);
+                if (!BusJitClosing) _bus.ExchangeRangeInputs();
+                return consumed;
             }
-            // Include propagations after the last clock but before the caller's
-            // next external cause. Do not fabricate an extra clock edge.
-            if (consumed != int.MaxValue) _bus.AdvanceTo(boundaryExclusive - 1);
-            _bus.ExchangeRangeInputs();
-            return consumed;
+            finally
+            {
+                _bus.EndRangeCapture();
+                _drivingClockSource = false;
+            }
         }
-        finally
-        {
-            _bus.EndRangeCapture();
-            _drivingClockSource = false;
-        }
+        finally { EndBusJitDelivery(); }
     }
 }

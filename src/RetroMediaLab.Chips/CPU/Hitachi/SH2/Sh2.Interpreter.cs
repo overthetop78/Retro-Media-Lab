@@ -21,7 +21,7 @@ internal static partial class Sh2Interpreter
         return opcodes;
     }
 
-    private static ushort FetchInstruction(Sh2Bus memory, uint address)
+    internal static ushort FetchInstruction(Sh2Bus memory, uint address)
     {
         if (memory.CacheEmulationEnabled && (address & 0xC0000000) == 0xC0000000)
             return memory.ReadDataArrayInstruction(address);
@@ -2381,295 +2381,152 @@ internal static partial class Sh2Interpreter
     }
 
     private static Opcode Decode(bool isSh1, ushort instruction)
-    {
-        switch ((instruction >> 12))
+        => Sh2InstructionSet.Decode(isSh1, instruction) switch
         {
-            case 0:
-                switch ((instruction & 0xF))
-                {
-                    case 2:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Stcsr;
-                            case 1: return Stcgbr;
-                            case 2: return Stcvbr;
-                            default: return Undecoded;
-                        }
-
-                    case 3:
-                        if (isSh1)
-                            return Undecoded;
-                        else
-                        {
-                            switch (((instruction >> 4) & 0xF))
-                            {
-                                case 0: return Bsrf;
-                                case 2: return Braf;
-                                default: return Undecoded;
-                            }
-                        }
-                    case 4: return Movbs0;
-                    case 5: return Movws0;
-                    case 6: return Movls0;
-                    case 7: return isSh1 ? Undecoded : Mull;
-                    case 8:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Clrt;
-                            case 1: return Sett;
-                            case 2: return Clrmac;
-                            default: return Undecoded;
-                        }
-                    case 9:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Nop;
-                            case 1: return Div0u;
-                            case 2: return Movt;
-                            default: return Undecoded;
-                        }
-                    case 10:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Stsmach;
-                            case 1: return Stsmacl;
-                            case 2: return Stspr;
-                            default: return Undecoded;
-                        }
-                    case 11:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Rts;
-                            case 1: return Sleep;
-                            case 2: return Rte;
-                            default: return Undecoded;
-                        }
-                    case 12: return Movbl0;
-                    case 13: return Movwl0;
-                    case 14: return Movll0;
-                    case 15: return isSh1 ? Undecoded : Macl;
-                    default: return Undecoded;
-                }
-
-            case 1: return Movls4;
-            case 2:
-                switch ((instruction & 0xF))
-                {
-                    case 0: return Movbs;
-                    case 1: return Movws;
-                    case 2: return Movls;
-                    case 4: return Movbm;
-                    case 5: return Movwm;
-                    case 6: return Movlm;
-                    case 7: return Div0s;
-                    case 8: return Tst;
-                    case 9: return And;
-                    case 10: return Xor;
-                    case 11: return Or;
-                    case 12: return Cmpstr;
-                    case 13: return Xtrct;
-                    case 14: return Mulu;
-                    case 15: return Muls;
-                    default: return Undecoded;
-                }
-
-            case 3:
-                switch ((instruction & 0xF))
-                {
-                    case 0: return Cmpeq;
-                    case 2: return Cmphs;
-                    case 3: return Cmpge;
-                    case 4: return Div1;
-                    case 5: return isSh1 ? Undecoded : Dmulu;
-                    case 6: return Cmphi;
-                    case 7: return Cmpgt;
-                    case 8: return Sub;
-                    case 10: return Subc;
-                    case 11: return Subv;
-                    case 12: return Add;
-                    case 13: return isSh1 ? Undecoded : Dmuls;
-                    case 14: return Addc;
-                    case 15: return Addv;
-                    default: return Undecoded;
-                }
-
-            case 4:
-                switch ((instruction & 0xF))
-                {
-                    case 0:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Shll;
-                            case 1: return isSh1 ? Undecoded : Dt;
-                            case 2: return Shal;
-                            default: return Undecoded;
-                        }
-                    case 1:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Shlr;
-                            case 1: return Cmppz;
-                            case 2: return Shar;
-                            default: return Undecoded;
-                        }
-                    case 2:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Stsmmach;
-                            case 1: return Stsmmacl;
-                            case 2: return Stsmpr;
-                            default: return Undecoded;
-                        }
-                    case 3:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Stcmsr;
-                            case 1: return Stcmgbr;
-                            case 2: return Stcmvbr;
-                            default: return Undecoded;
-                        }
-                    case 4:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Rotl;
-                            case 2: return Rotcl;
-                            default: return Undecoded;
-                        }
-                    case 5:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Rotr;
-                            case 1: return Cmppl;
-                            case 2: return Rotcr;
-                            default: return Undecoded;
-                        }
-                    case 6:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Ldsmmach;
-                            case 1: return Ldsmmacl;
-                            case 2: return Ldsmpr;
-                            default: return Undecoded;
-                        }
-                    case 7:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Ldcmsr;
-                            case 1: return Ldcmgbr;
-                            case 2: return Ldcmvbr;
-                            default: return Undecoded;
-                        }
-                    case 8:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Shll2;
-                            case 1: return Shll8;
-                            case 2: return Shll16;
-                            default: return Undecoded;
-                        }
-                    case 9:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Shlr2;
-                            case 1: return Shlr8;
-                            case 2: return Shlr16;
-                            default: return Undecoded;
-                        }
-                    case 10:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Ldsmach;
-                            case 1: return Ldsmacl;
-                            case 2: return Ldspr;
-                            default: return Undecoded;
-                        }
-                    case 11:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Jsr;
-                            case 1: return Tas;
-                            case 2: return Jmp;
-                            default: return Undecoded;
-                        }
-                    case 14:
-                        switch (((instruction >> 4) & 0xF))
-                        {
-                            case 0: return Ldcsr;
-                            case 1: return Ldcgbr;
-                            case 2: return Ldcvbr;
-                            default: return Undecoded;
-                        }
-                    case 15: return Macw;
-                    default: return Undecoded;
-                }
-            case 5: return Movll4;
-            case 6:
-                switch ((instruction & 0xF))
-                {
-                    case 0: return Movbl;
-                    case 1: return Movwl;
-                    case 2: return Movll;
-                    case 3: return Mov;
-                    case 4: return Movbp;
-                    case 5: return Movwp;
-                    case 6: return Movlp;
-                    case 7: return Not;
-                    case 8: return Swapb;
-                    case 9: return Swapw;
-                    case 10: return Negc;
-                    case 11: return Neg;
-                    case 12: return Extub;
-                    case 13: return Extuw;
-                    case 14: return Extsb;
-                    case 15: return Extsw;
-                    default: return Undecoded;
-                }
-
-            case 7: return Addi;
-            case 8:
-                switch (((instruction >> 8) & 0xF))
-                {
-                    case 0: return Movbs4;
-                    case 1: return Movws4;
-                    case 4: return Movbl4;
-                    case 5: return Movwl4;
-                    case 8: return Cmpim;
-                    case 9: return Bt;
-                    case 11: return Bf;
-                    case 13: return isSh1 ? Undecoded : Bts;
-                    case 15: return isSh1 ? Undecoded : Bfs;
-                    default: return Undecoded;
-                }
-            case 9: return Movwi;
-            case 10: return Bra;
-            case 11: return Bsr;
-            case 12:
-                switch (((instruction >> 8) & 0xF))
-                {
-                    case 0: return Movbsg;
-                    case 1: return Movwsg;
-                    case 2: return Movlsg;
-                    case 3: return Trapa;
-                    case 4: return Movblg;
-                    case 5: return Movwlg;
-                    case 6: return Movllg;
-                    case 7: return Mova;
-                    case 8: return Tsti;
-                    case 9: return Andi;
-                    case 10: return Xori;
-                    case 11: return Ori;
-                    case 12: return Tstm;
-                    case 13: return Andm;
-                    case 14: return Xorm;
-                    case 15: return Orm;
-                    default: return Undecoded;
-                }
-
-            case 13: return Movli;
-            case 14: return Movi;
-            default: return Undecoded;
-        }
-    }
+            Sh2InstructionKind.Add => Add,
+            Sh2InstructionKind.Addc => Addc,
+            Sh2InstructionKind.Addi => Addi,
+            Sh2InstructionKind.Addv => Addv,
+            Sh2InstructionKind.And => And,
+            Sh2InstructionKind.Andi => Andi,
+            Sh2InstructionKind.Andm => Andm,
+            Sh2InstructionKind.Bf => Bf,
+            Sh2InstructionKind.Bfs => Bfs,
+            Sh2InstructionKind.Bra => Bra,
+            Sh2InstructionKind.Braf => Braf,
+            Sh2InstructionKind.Bsr => Bsr,
+            Sh2InstructionKind.Bsrf => Bsrf,
+            Sh2InstructionKind.Bt => Bt,
+            Sh2InstructionKind.Bts => Bts,
+            Sh2InstructionKind.Clrmac => Clrmac,
+            Sh2InstructionKind.Clrt => Clrt,
+            Sh2InstructionKind.Cmpeq => Cmpeq,
+            Sh2InstructionKind.Cmpge => Cmpge,
+            Sh2InstructionKind.Cmpgt => Cmpgt,
+            Sh2InstructionKind.Cmphi => Cmphi,
+            Sh2InstructionKind.Cmphs => Cmphs,
+            Sh2InstructionKind.Cmpim => Cmpim,
+            Sh2InstructionKind.Cmppl => Cmppl,
+            Sh2InstructionKind.Cmppz => Cmppz,
+            Sh2InstructionKind.Cmpstr => Cmpstr,
+            Sh2InstructionKind.Div0s => Div0s,
+            Sh2InstructionKind.Div0u => Div0u,
+            Sh2InstructionKind.Div1 => Div1,
+            Sh2InstructionKind.Dmuls => Dmuls,
+            Sh2InstructionKind.Dmulu => Dmulu,
+            Sh2InstructionKind.Dt => Dt,
+            Sh2InstructionKind.Extsb => Extsb,
+            Sh2InstructionKind.Extsw => Extsw,
+            Sh2InstructionKind.Extub => Extub,
+            Sh2InstructionKind.Extuw => Extuw,
+            Sh2InstructionKind.Jmp => Jmp,
+            Sh2InstructionKind.Jsr => Jsr,
+            Sh2InstructionKind.Ldcgbr => Ldcgbr,
+            Sh2InstructionKind.Ldcmgbr => Ldcmgbr,
+            Sh2InstructionKind.Ldcmsr => Ldcmsr,
+            Sh2InstructionKind.Ldcmvbr => Ldcmvbr,
+            Sh2InstructionKind.Ldcsr => Ldcsr,
+            Sh2InstructionKind.Ldcvbr => Ldcvbr,
+            Sh2InstructionKind.Ldsmach => Ldsmach,
+            Sh2InstructionKind.Ldsmacl => Ldsmacl,
+            Sh2InstructionKind.Ldsmmach => Ldsmmach,
+            Sh2InstructionKind.Ldsmmacl => Ldsmmacl,
+            Sh2InstructionKind.Ldsmpr => Ldsmpr,
+            Sh2InstructionKind.Ldspr => Ldspr,
+            Sh2InstructionKind.Macl => Macl,
+            Sh2InstructionKind.Macw => Macw,
+            Sh2InstructionKind.Mov => Mov,
+            Sh2InstructionKind.Mova => Mova,
+            Sh2InstructionKind.Movbl => Movbl,
+            Sh2InstructionKind.Movbl0 => Movbl0,
+            Sh2InstructionKind.Movbl4 => Movbl4,
+            Sh2InstructionKind.Movblg => Movblg,
+            Sh2InstructionKind.Movbm => Movbm,
+            Sh2InstructionKind.Movbp => Movbp,
+            Sh2InstructionKind.Movbs => Movbs,
+            Sh2InstructionKind.Movbs0 => Movbs0,
+            Sh2InstructionKind.Movbs4 => Movbs4,
+            Sh2InstructionKind.Movbsg => Movbsg,
+            Sh2InstructionKind.Movi => Movi,
+            Sh2InstructionKind.Movli => Movli,
+            Sh2InstructionKind.Movll => Movll,
+            Sh2InstructionKind.Movll0 => Movll0,
+            Sh2InstructionKind.Movll4 => Movll4,
+            Sh2InstructionKind.Movllg => Movllg,
+            Sh2InstructionKind.Movlm => Movlm,
+            Sh2InstructionKind.Movlp => Movlp,
+            Sh2InstructionKind.Movls => Movls,
+            Sh2InstructionKind.Movls0 => Movls0,
+            Sh2InstructionKind.Movls4 => Movls4,
+            Sh2InstructionKind.Movlsg => Movlsg,
+            Sh2InstructionKind.Movt => Movt,
+            Sh2InstructionKind.Movwi => Movwi,
+            Sh2InstructionKind.Movwl => Movwl,
+            Sh2InstructionKind.Movwl0 => Movwl0,
+            Sh2InstructionKind.Movwl4 => Movwl4,
+            Sh2InstructionKind.Movwlg => Movwlg,
+            Sh2InstructionKind.Movwm => Movwm,
+            Sh2InstructionKind.Movwp => Movwp,
+            Sh2InstructionKind.Movws => Movws,
+            Sh2InstructionKind.Movws0 => Movws0,
+            Sh2InstructionKind.Movws4 => Movws4,
+            Sh2InstructionKind.Movwsg => Movwsg,
+            Sh2InstructionKind.Mull => Mull,
+            Sh2InstructionKind.Muls => Muls,
+            Sh2InstructionKind.Mulu => Mulu,
+            Sh2InstructionKind.Neg => Neg,
+            Sh2InstructionKind.Negc => Negc,
+            Sh2InstructionKind.Nop => Nop,
+            Sh2InstructionKind.Not => Not,
+            Sh2InstructionKind.Or => Or,
+            Sh2InstructionKind.Ori => Ori,
+            Sh2InstructionKind.Orm => Orm,
+            Sh2InstructionKind.Rotcl => Rotcl,
+            Sh2InstructionKind.Rotcr => Rotcr,
+            Sh2InstructionKind.Rotl => Rotl,
+            Sh2InstructionKind.Rotr => Rotr,
+            Sh2InstructionKind.Rte => Rte,
+            Sh2InstructionKind.Rts => Rts,
+            Sh2InstructionKind.Sett => Sett,
+            Sh2InstructionKind.Shal => Shal,
+            Sh2InstructionKind.Shar => Shar,
+            Sh2InstructionKind.Shll => Shll,
+            Sh2InstructionKind.Shll16 => Shll16,
+            Sh2InstructionKind.Shll2 => Shll2,
+            Sh2InstructionKind.Shll8 => Shll8,
+            Sh2InstructionKind.Shlr => Shlr,
+            Sh2InstructionKind.Shlr16 => Shlr16,
+            Sh2InstructionKind.Shlr2 => Shlr2,
+            Sh2InstructionKind.Shlr8 => Shlr8,
+            Sh2InstructionKind.Sleep => Sleep,
+            Sh2InstructionKind.Stcgbr => Stcgbr,
+            Sh2InstructionKind.Stcmgbr => Stcmgbr,
+            Sh2InstructionKind.Stcmsr => Stcmsr,
+            Sh2InstructionKind.Stcmvbr => Stcmvbr,
+            Sh2InstructionKind.Stcsr => Stcsr,
+            Sh2InstructionKind.Stcvbr => Stcvbr,
+            Sh2InstructionKind.Stsmach => Stsmach,
+            Sh2InstructionKind.Stsmacl => Stsmacl,
+            Sh2InstructionKind.Stsmmach => Stsmmach,
+            Sh2InstructionKind.Stsmmacl => Stsmmacl,
+            Sh2InstructionKind.Stsmpr => Stsmpr,
+            Sh2InstructionKind.Stspr => Stspr,
+            Sh2InstructionKind.Sub => Sub,
+            Sh2InstructionKind.Subc => Subc,
+            Sh2InstructionKind.Subv => Subv,
+            Sh2InstructionKind.Swapb => Swapb,
+            Sh2InstructionKind.Swapw => Swapw,
+            Sh2InstructionKind.Tas => Tas,
+            Sh2InstructionKind.Trapa => Trapa,
+            Sh2InstructionKind.Tst => Tst,
+            Sh2InstructionKind.Tsti => Tsti,
+            Sh2InstructionKind.Tstm => Tstm,
+            Sh2InstructionKind.Xor => Xor,
+            Sh2InstructionKind.Xori => Xori,
+            Sh2InstructionKind.Xorm => Xorm,
+            Sh2InstructionKind.Xtrct => Xtrct,
+            _ => Undecoded,
+        };
 
     internal static void HandleInterrupts(Sh2State state, Sh2Bus memory)
     {
@@ -2748,4 +2605,19 @@ internal static partial class Sh2Interpreter
             }
         }
     }
+    internal static void PrepareNativeExecution(Sh2State state, Sh2Bus memory, uint cycles, bool isSh1)
+    {
+        HandleInterrupts(state, memory);
+        if (!isSh1 && !memory.CacheEmulationEnabled)
+        {
+            if (state.IsIdle) ParseIdle(state, memory, cycles);
+            else CheckIdle(state, memory, cycles);
+        }
+    }
+    internal static void ExecuteAcquiredCold(Sh2State state, Sh2Bus memory, bool isSh1)
+    {
+        if (isSh1) Sh1Tables.Opcodes[state.Instruction](state, memory);
+        else Sh2Opcodes[state.Instruction](state, memory);
+    }
+
 }

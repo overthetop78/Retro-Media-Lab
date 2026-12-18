@@ -45,9 +45,10 @@ internal sealed partial class Svp
                 WriteDramWord(address, data, (mode & 0x400) != 0);
                 Pmac[slot] = unchecked(Pmac[slot] + ((address & 1) != 0 ? 31u : 1u));
             }
-            else if ((mode & 0x47ff) == 0x001c)
+            else if ((mode & 0x47FF) == 0x001C)
             {
-                WriteWord(_cartridge.AsSpan(0x200000), address & 0x3ff, data);
+                _cpu.NotifyProgramWrite();
+                WriteWord(_cartridge.AsSpan(0x200000), address & 0x3FF, data);
                 Pmac[slot] = unchecked(Pmac[slot] + (uint)GetIncrement(mode));
             }
         }

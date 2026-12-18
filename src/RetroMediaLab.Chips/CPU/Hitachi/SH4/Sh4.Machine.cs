@@ -64,8 +64,8 @@ public static partial class Sh4Machine
     public static void TerminateDebugger() => Sh4DreamcastRuntime.Debugger.Terminate();
     public static void SetUpSerialPort() => Sh4SerialFifoPort.SetUpPtyPipe();
     public static bool IsInstructionException(Exception exception) => exception is Sh4InstructionException;
-    public static nint InstallWindowsFaultHandler() => Sh4WindowsFaultHandler.InstallForEmbeddedMachine();
-    public static void UninstallWindowsFaultHandler(nint handler) => Sh4WindowsFaultHandler.UninstallForEmbeddedMachine(handler);
+
+
 
     public static void Verify(bool condition,
         [CallerArgumentExpression(nameof(condition))] string expression = "",

@@ -18,7 +18,7 @@ public sealed partial class Sh7095 : ISh2Bus, ISh2NativeMappedBus
         _physicalBus = external as Interfaces.ISh7095ExternalBus;
         if (_physicalBus is not null && (_physicalBus.Area0Width is not (1 or 2 or 4) || busSlave is null))
             throw new ArgumentException("A physical bus requires valid CS0 mode pins and an explicit master/slave mode.", nameof(external));
-        Cpu = Sh2<CpuBus>.CreateNative(new CpuBus(this), external.GetType()); Reset(); }
+        Cpu = new Sh2<CpuBus>(new CpuBus(this)); Reset(); }
 
     public int Execute(int clocks)
     {

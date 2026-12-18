@@ -43,6 +43,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
 
     public void Reset()
     {
+        ResetPortable();
         PC = I = R = R2 = IM = IFF1 = IFF2 = HALT = 0;
         _state.after_ei = 0;
         WZ = PCD;
@@ -50,6 +51,12 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
 
     public void Run(uint cycles)
     {
+        ObjectDisposedException.ThrowIf(_portableDisposed || _portableDisposePending, this);
+        if (_portableEnabled)
+        {
+            RunNative(cycles);
+            return;
+        }
         while (_state.cycles < cycles)
         {
             if (_state.irq_state != 0 && IFF1 != 0 && _state.after_ei == 0)

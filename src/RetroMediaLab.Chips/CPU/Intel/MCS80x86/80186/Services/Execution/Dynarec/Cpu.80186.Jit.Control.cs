@@ -1,0 +1,54 @@
+using N = RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Constants.Cpu80186JitConstants;
+using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
+
+namespace RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
+
+public sealed partial class Cpu80186 : IDisposable
+{
+    private PortableFrontend? _portable80186Frontend;
+    private bool _portable80186Enabled;
+    private bool _portable80186Disposed;
+
+    public bool UseDynarec
+    {
+        get => _portable80186Enabled;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_portable80186Disposed, this);
+            _portable80186Frontend?.AssertCanDispose();
+            if (value && !Native.Platform.IsSupported)
+                throw new PlatformNotSupportedException(N.StateError);
+            _portable80186Enabled = value;
+            AbandonPortable80186();
+        }
+    }
+
+    private void RunPortable80186Step()
+    {
+        ObjectDisposedException.ThrowIf(_portable80186Disposed, this);
+        (_portable80186Frontend ??= new PortableFrontend(this)).RunInstruction();
+    }
+
+    private void ResetPortable80186()
+    {
+        // Un callback de bus peut activer RES pendant l'instruction existante.
+        // Conserver alors ses opérandes locaux et sa continuation, comme le chemin interprété.
+        if (_portable80186Frontend?.IsRunning != true) AbandonPortable80186();
+    }
+
+    public void Dispose()
+    {
+        if (_portable80186Disposed) return;
+        _portable80186Frontend?.AssertCanDispose();
+        try { _portable80186Frontend?.Dispose(); }
+        finally
+        {
+            AbandonPortable80186();
+            _portable80186Frontend = null;
+            _portable80186Words = null;
+            _portable80186FetchHistory = null;
+            _portable80186Enabled = false;
+            _portable80186Disposed = true;
+        }
+    }
+}

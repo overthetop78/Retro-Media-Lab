@@ -1,10 +1,10 @@
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
-public sealed class Sh2State
+public sealed partial class Sh2State
 {
     internal const int MaxInterrupts = 50;
 
-    public readonly uint[] R = new uint[16];
+    public readonly uint[] R = GC.AllocateArray<uint>(16, pinned: true);
     public StatusRegister SR;
     public uint GBR;
     public uint VBR;

@@ -13,45 +13,55 @@ public sealed partial class CpuZ80
     /// Its rational phase is transport metadata, never an independent CPU oscillator.</summary>
     public void ReceiveClockSource(RationalClockSource source)
     {
-        if (_insideClock || _publishingDeadline || _bus.IsPublishing || _drivingClockSource)
-            throw new InvalidOperationException("Cannot replace a CPU clock source during delivery.");
-        var input = new RationalClockInput(source);
-        _bus.ValidateClockSource(source);
-        _clockInput = input;
-        _hasClockSource = true;
+        BeginBusJitDelivery();
+        try
+        {
+            if (_insideClock || _publishingDeadline || _bus.IsPublishing || _drivingClockSource)
+                throw new InvalidOperationException("Cannot replace a CPU clock source during delivery.");
+            var input = new RationalClockInput(source);
+            _bus.ValidateClockSource(source);
+            _clockInput = input;
+            _hasClockSource = true;
+        }
+        finally { EndBusJitDelivery(); }
     }
 
     /// <summary>Runs the canonical CPU/bus engine before a notified external
     /// interaction. A receiver may shorten this boundary from a pin callback.</summary>
     public int AdvanceClockSourceUntil(long boundaryExclusive)
     {
-        if (!_hasClockSource) throw new InvalidOperationException("No received CPU clock source.");
-        if (_faulted || _insideClock || _publishingDeadline || _bus.IsPublishing || _drivingClockSource)
-            throw new InvalidOperationException("Cannot recursively drive the CPU clock source.");
-        ArgumentOutOfRangeException.ThrowIfLessThan(boundaryExclusive, TimeNanoseconds);
-        _clockSourceBoundary = boundaryExclusive;
-        _bus.SetExecutionBoundary(boundaryExclusive);
-        _drivingClockSource = true;
-        int consumed = 0;
+        BeginBusJitDelivery();
         try
         {
-            while (consumed < int.MaxValue && _clockInput.NextTime < _clockSourceBoundary)
+            if (!_hasClockSource) throw new InvalidOperationException("No received CPU clock source.");
+            if (_faulted || _insideClock || _publishingDeadline || _bus.IsPublishing || _drivingClockSource)
+                throw new InvalidOperationException("Cannot recursively drive the CPU clock source.");
+            ArgumentOutOfRangeException.ThrowIfLessThan(boundaryExclusive, TimeNanoseconds);
+            _clockSourceBoundary = boundaryExclusive;
+            _bus.SetExecutionBoundary(boundaryExclusive);
+            _drivingClockSource = true;
+            int consumed = 0;
+            try
             {
-                if (AdvanceStableInternalPrefix(_clockSourceBoundary, ref consumed)) continue;
-                if (!_bus.AdvanceTo(_clockInput.NextTime)) break;
-                _insideClock = true;
-                try { ApplyClockEdge(_clockInput.NextHigh); }
-                finally { _insideClock = false; if (_deadlineListener is not null) PublishDeadline(); }
-                _clockInput.Advance(1);
-                consumed++;
+                while (consumed < int.MaxValue && !BusJitClosing && _clockInput.NextTime < _clockSourceBoundary)
+                {
+                    if (AdvanceStableInternalPrefix(_clockSourceBoundary, ref consumed)) continue;
+                    if (!_bus.AdvanceTo(_clockInput.NextTime) || BusJitClosing) break;
+                    _insideClock = true;
+                    try { ApplyClockEdge(_clockInput.NextHigh); }
+                    finally { _insideClock = false; if (_deadlineListener is not null) PublishDeadline(); }
+                    _clockInput.Advance(1);
+                    consumed++;
+                }
+                return consumed;
             }
-            return consumed;
+            finally
+            {
+                _drivingClockSource = false;
+                _bus.SetExecutionBoundary(long.MaxValue);
+            }
         }
-        finally
-        {
-            _drivingClockSource = false;
-            _bus.SetExecutionBoundary(long.MaxValue);
-        }
+        finally { EndBusJitDelivery(); }
     }
 
     private bool AdvanceStableInternalPrefix(long boundaryExclusive, ref int consumed)

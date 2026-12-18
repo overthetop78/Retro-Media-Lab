@@ -9,13 +9,31 @@ internal sealed class C68kInterface
 
     internal int Initialize()
     {
+        Deinitialize();
         var core = new C68k();
-        core.Initialize(interruptCallback: null);
-        _core = core;
-        return 0;
+        bool adopted = false;
+        try
+        {
+            core.Initialize(interruptCallback: null);
+            _core = core;
+            adopted = true;
+            return 0;
+        }
+        finally
+        {
+            if (!adopted) core.Dispose();
+        }
     }
-
-    internal void Deinitialize() => _core = null;
+    internal void Deinitialize()
+    {
+        try { _core?.Dispose(); }
+        finally { _core = null; }
+    }
+    internal bool UseDynarec
+    {
+        get => Core.UseDynarec;
+        set => Core.UseDynarec = value;
+    }
 
     internal void Reset() => Core.Reset();
 

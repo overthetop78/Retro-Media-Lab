@@ -26,13 +26,7 @@ internal sealed partial class Sh4Mmu
     private readonly bool[] _windowsCeUnified = new bool[64];
     private readonly Sh4TlbEntry[] _publishedUnifiedEntries = new Sh4TlbEntry[64];
 
-    private void InvalidateNativePages(in Sh4TlbEntry entry)
-    {
-        uint mask = PageMasks[entry.PageSize];
-        uint firstPage = ((entry.VirtualPageNumber << 10) & mask) >> 12;
-        uint lastPage = (((entry.VirtualPageNumber << 10) & mask) | ~mask) >> 12;
-        Array.Clear(_addressLookupTable, (int)firstPage, (int)(lastPage - firstPage + 1));
-    }
+
 
     private void RemoveCachedIdentity(in Sh4TlbEntry identity)
     {
@@ -226,8 +220,6 @@ internal sealed partial class Sh4Mmu
 
         _recent[0] = default;
         _recentWindowsCe = false;
-        InvalidateNativePages(_publishedUnifiedEntries[index]);
-        InvalidateNativePages(entry);
         RemoveCachedIdentity(_publishedUnifiedEntries[index]);
         RemoveCachedIdentity(entry);
         _publishedUnifiedEntries[index] = entry;
@@ -376,6 +368,5 @@ internal sealed partial class Sh4Mmu
     {
         _recent[0] = default;
         FlushCache();
-        FlushAddressLookupTable(full: true);
     }
 }

@@ -1,5 +1,4 @@
-using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Dynarec;
+using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 
 namespace RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 
@@ -7,79 +6,117 @@ public sealed partial class Scsp
 {
     internal sealed partial class Dsp
     {
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NativeContext
+        private PortableFrontend? _portable;
+        private bool _useDynarec;
+        private volatile bool _executing;
+        private volatile bool _disposeRequested;
+        private int _executionThread;
+
+        internal bool UseDynarec
         {
-            public int Inputs, Shifted, YReg;
-            public uint FrcReg, AdrsReg, MrdValue;
-            public int NeedRead, NeedWrite;
-            public uint IoAddr, WriteData, MdecCt;
-            public int Rbl, Rbp;
-            public uint RingMask, RingBase;
-            public nint Temp, Mems, Mixs, Exts, Coef, Madrs, Efreg, Ram;
-            public uint RamWords;
-            public int SignedInput, ShifterOutput, TempValue, Exponent;
+            get => _useDynarec;
+            set
+            {
+                EnsureNativeIdle();
+                if (value && !Native.Platform.IsSupported)
+                    throw new PlatformNotSupportedException(PortableStateError);
+                _useDynarec = value;
+                if (!value) CloseNative();
+            }
         }
 
-        private X64.CodeBuffer? _native64;
-        private X86CodeBuffer? _native86;
-        internal bool UseDynarec { get; set; }
+        private void EnsureNativeIdle()
+        {
+            ObjectDisposedException.ThrowIf(_disposeRequested, this);
+            if (_executing) throw new InvalidOperationException(PortableStateError);
+        }
+        private void InvalidateNative()
+        {
+            EnsureNativeIdle();
+            _portable?.Invalidate();
+        }
+        private void CloseNative()
+        {
+            PortableFrontend? frontend = Interlocked.Exchange(ref _portable, null);
+            frontend?.Dispose();
+        }
 
         internal void Execute()
         {
-            if (UseDynarec) ExecuteNative();
-            else ExecuteInterpreter();
+            ObjectDisposedException.ThrowIf(_disposeRequested, this);
+            if (_executing) throw new InvalidOperationException(PortableStateError);
+            _executionThread = Environment.CurrentManagedThreadId;
+            _executing = true;
+            try
+            {
+                ObjectDisposedException.ThrowIf(_disposeRequested, this);
+                if (_useDynarec) ExecuteNative();
+                else ExecuteInterpreter();
+            }
+            catch
+            {
+                CloseNative();
+                throw;
+            }
+            finally
+            {
+                try { if (_disposeRequested) CloseNative(); }
+                finally { _executing = false; }
+            }
         }
 
-        private void InvalidateNative()
+        public void Dispose()
         {
-            _native64?.Dispose();
-            _native64 = null;
-            _native86?.Dispose();
-            _native86 = null;
+            _disposeRequested = true;
+            try { _portable?.RequestStop(); }
+            catch (ObjectDisposedException) when (_disposeRequested) { }
+            if (_executing)
+            {
+                if (Environment.CurrentManagedThreadId == _executionThread) return;
+                var wait = new SpinWait();
+                while (_executing) wait.SpinOnce();
+            }
+            CloseNative();
         }
-
-        public void Dispose() => InvalidateNative();
 
         private unsafe void ExecuteNative()
         {
-            if (!OperatingSystem.IsWindows())
-                throw new PlatformNotSupportedException("The SCSP DSP native backend requires Windows x86 or x64.");
-            Architecture architecture=RuntimeInformation.ProcessArchitecture;
-            if(architecture==Architecture.X64)
-                _native64 ??= X64.CodeBuffer.Create(new X64Compiler().Compile(_decodedProgram),
-                    X64Compiler.UnwindInfo);
-            else if(architecture==Architecture.X86)
-                _native86 ??= X86CodeBuffer.Create(new X86Compiler().Compile(_decodedProgram));
-            else throw new PlatformNotSupportedException("The SCSP DSP native backend requires an x86 or x64 process.");
-            DspState d = _dsp;
-            NativeContext context = new()
+            DspState state = _dsp;
+            PortableContext context = new()
             {
-                Inputs=d.Inputs, Shifted=d.Shifted, YReg=d.YReg,
-                FrcReg=d.FrcReg, AdrsReg=d.AdrsReg, MrdValue=d.MrdValue,
-                NeedRead=d.NeedRead, NeedWrite=d.NeedWrite, IoAddr=d.IoAddr,
-                WriteData=d.WriteData, MdecCt=d.MdecCt, Rbl=d.Rbl, Rbp=d.Rbp,
-                RingMask=unchecked((0x2000u << d.Rbl)-1), RingBase=unchecked((uint)d.Rbp << 12),
-                RamWords=(uint)(_soundRam.Length / 2)
+                Inputs = state.Inputs,
+                Shifted = state.Shifted,
+                YReg = state.YReg,
+                FrcReg = state.FrcReg,
+                AdrsReg = state.AdrsReg,
+                MrdValue = state.MrdValue,
+                NeedRead = state.NeedRead,
+                NeedWrite = state.NeedWrite,
+                IoAddr = state.IoAddr,
+                WriteData = state.WriteData,
+                MdecCt = state.MdecCt,
+                Rbl = state.Rbl,
+                Rbp = state.Rbp,
+                RingMask = unchecked((0x2000u << state.Rbl) - 1),
+                RingBase = unchecked((uint)state.Rbp << 12),
+                RamWords = (uint)(_soundRam.Length / sizeof(ushort))
             };
-            fixed (int* temp=d.Temp, mems=d.Mems, mixs=d.Mixs)
-            fixed (short* exts=d.Exts, effects=d.Efreg)
-            fixed (ushort* coefficients=d.Coef, addresses=d.Madrs)
-            fixed (byte* ram=_soundRam.Span)
-            {
-                context.Temp=(nint)temp; context.Mems=(nint)mems; context.Mixs=(nint)mixs;
-                context.Exts=(nint)exts; context.Efreg=(nint)effects;
-                context.Coef=(nint)coefficients; context.Madrs=(nint)addresses; context.Ram=(nint)ram;
-                if(architecture==Architecture.X64) _native64!.Execute((nint)(&context),(nint)(&context));
-                else _native86!.Execute((nint)(&context));
-            }
-            d.Inputs=context.Inputs; d.Shifted=context.Shifted; d.YReg=context.YReg;
-            d.FrcReg=(ushort)context.FrcReg; d.AdrsReg=(ushort)context.AdrsReg;
-            d.MrdValue=context.MrdValue; d.NeedRead=context.NeedRead; d.NeedWrite=context.NeedWrite;
-            d.IoAddr=context.IoAddr; d.WriteData=(ushort)context.WriteData;
-            if (d.MdecCt == 0) d.MdecCt=0x2000u << d.Rbl;
-            d.MdecCt--;
-            Array.Clear(d.Mixs);
+            _portable ??= new PortableFrontend(this, (nint)(&context));
+            bool cold = _portable.Execute((nint)(&context));
+            if (cold || _disposeRequested) return;
+            state.Inputs = context.Inputs;
+            state.Shifted = context.Shifted;
+            state.YReg = context.YReg;
+            state.FrcReg = (ushort)context.FrcReg;
+            state.AdrsReg = (ushort)context.AdrsReg;
+            state.MrdValue = context.MrdValue;
+            state.NeedRead = context.NeedRead;
+            state.NeedWrite = context.NeedWrite;
+            state.IoAddr = context.IoAddr;
+            state.WriteData = (ushort)context.WriteData;
+            if (state.MdecCt == 0) state.MdecCt = 0x2000u << state.Rbl;
+            state.MdecCt--;
+            Array.Clear(state.Mixs);
         }
     }
 }

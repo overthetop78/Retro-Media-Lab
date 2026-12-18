@@ -37,6 +37,7 @@ internal sealed partial class MdCartridge
     private int LoadSvp(ArrayPointer<byte> state)
     {
         Span<byte> data = state.Bytes(SvpContextSize);
+        _svp!.NotifyProgramWrite();
         data[..0x800].CopyTo(_svp!.InstructionRamRom.Span);
         data.Slice(0x800, 0x20000).CopyTo(_svp.Dram.Span);
         data.Slice(0x800 + 0x20000, 1280).CopyTo(_svp.ProcessorState.Span);

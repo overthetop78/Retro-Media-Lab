@@ -25,7 +25,9 @@ internal static partial class Jit
                 throw new ArgumentException(Native.AbiErrors.Platform);
             _identity = identity;
             IrBlock block = identity.CreateCompilationBlock();
-            _block = identity.Options.Optimize ? Optimize(block) : block;
+            _block = identity.Options.Optimize
+                ? Optimize(block, identity.Options.ForwardGuestState)
+                : block;
             _plan = new RegisterAllocator(_block, identity.Target).Build();
             _checkpointPc = _block.Key.Pc;
             _hasCallbacks = _block.Instructions.Any(node => node.IsBarrier);

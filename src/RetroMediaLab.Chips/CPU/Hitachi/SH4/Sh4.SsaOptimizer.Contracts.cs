@@ -5,7 +5,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 using static Sh4Register;
 using static Sh4ShilOperation;
 
-#if !SH4_DYNAREC_NONE
 internal sealed partial class Sh4SsaOptimizer(Sh4RuntimeBlockInfo block, Sh4RecompilerDriver? driver = null)
 {
     private readonly Sh4RuntimeBlockInfo _block = block;
@@ -131,4 +130,3 @@ internal sealed partial class Sh4SsaOptimizer(Sh4RuntimeBlockInfo block, Sh4Reco
         internal uint CombinedShifts;
     }
 }
-#endif

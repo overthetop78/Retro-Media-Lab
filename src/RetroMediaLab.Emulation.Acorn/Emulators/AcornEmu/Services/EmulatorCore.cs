@@ -120,6 +120,9 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
         if (configuration.Model != _definition.Model) throw new ArgumentOutOfRangeException(nameof(configuration));
         _definition = NativeModelCatalog.Get(configuration);
         _machine = _definition.Create(configuration);
+        Mos6502ExecutionFunctions.Apply(_machine, configuration);
+        Motorola6809ExecutionFunctions.Apply(_machine, configuration);
+        Intel80186ExecutionFunctions.Apply(_machine, configuration);
         var nonvolatileFile = _machine.NonvolatileMemoryFile
             ?? (MasterFunctions.IsModel(configuration) ? MasterSettingsConstants.CmosFile : null);
         _nonvolatilePath = nonvolatileFile is null ? null : Path.Combine(saveDirectory ?? sessionDirectory, nonvolatileFile);
@@ -238,6 +241,13 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var machine = _machine ?? throw new InvalidOperationException();
+        if (key is Mos6502ExecutionConstants.Option or Motorola6809ExecutionConstants.Option
+            or Intel80186ExecutionConstants.Option)
+        {
+            machine.SetOption(key, value);
+            _runtimeOptions[key] = value;
+            return;
+        }
         if (key == TapeConstants.ConnectedOption)
         {
             var connected = bool.Parse(value);

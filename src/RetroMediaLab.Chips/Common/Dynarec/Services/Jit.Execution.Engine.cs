@@ -5,7 +5,7 @@ internal static partial class Jit
     internal sealed unsafe partial class ExecutionEngine : IDisposable
     {
         private readonly object _instance = new();
-        private readonly int _ownerThread;
+        private int _ownerThread;
         private readonly Native.Target _target;
         private readonly CodeOptions _options;
         private readonly RuntimePolicy _policy;

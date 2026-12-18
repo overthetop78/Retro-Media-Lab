@@ -5,7 +5,7 @@ using RetroMediaLab.Chips.CPU.Samsung.SSP1601;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Cartridge;
 
 /// <summary>SVP cartridge memory controller and host mappings around a reusable SSP1601.</summary>
-internal sealed partial class Svp : ISsp1601Bus
+internal sealed partial class Svp : ISsp1601Bus, IDisposable
 {
     public const uint PmcHaveAddress = 1, PmcSet = 2, Hang = 0x1000, WaitPm0 = 0x2000, Wait30Fe06 = 0x4000, Wait30Fe08 = 0x8000, WaitMask = 0xf000;
     private readonly byte[] _cartridge;
@@ -36,6 +36,7 @@ internal sealed partial class Svp : ISsp1601Bus
     }
     public void Reset()
     {
+        _cpu.NotifyProgramWrite();
         _cartridge.AsSpan(0x800,0x20000 - 0x800).CopyTo(_cartridge.AsSpan(0x200800));
         EmulationStatus = 0; _cpu.Reset(0x400);
     }
@@ -99,4 +100,8 @@ internal sealed partial class Svp : ISsp1601Bus
     }
     void ISsp1601Bus.AccumulatorLowRead(ushort previousInstruction) { if (previousInstruction == 15) EmulationStatus &= ~(PmcSet | PmcHaveAddress); }
     bool ISsp1601Bus.ShouldYield => (EmulationStatus & WaitMask) != 0;
+    ReadOnlyMemory<byte> ISsp1601Bus.ProgramCode => InstructionRamRom;
+    public bool UseDynarec { get => _cpu.UseDynarec; set => _cpu.UseDynarec = value; }
+    public void NotifyProgramWrite() => _cpu.NotifyProgramWrite();
+    public void Dispose() => _cpu.Dispose();
 }

@@ -41,6 +41,7 @@ internal sealed class MdCartridgeConfiguration
 {
     public byte lock_on, add_on;
     public byte[] CheatAdapters = [];
+    public bool UseSvpDynarec { get; set; }
 }
 
 internal sealed partial class MdCartridge : IDisposable
@@ -64,7 +65,17 @@ internal sealed partial class MdCartridge : IDisposable
     private readonly Func<uint, uint> m68k_read_bus_8, m68k_read_bus_16, zbank_unused_r;
     private readonly Action<uint, uint> m68k_unused_8_w, m68k_unused_16_w, zbank_unused_w;
     private Svp? _svp;
-    private bool svp { get => _svp is not null; set { if (!value) _svp = null; } }
+    private bool svp
+    {
+        get => _svp is not null;
+        set
+        {
+            if (value) return;
+            Svp? previous = _svp;
+            _svp = null;
+            previous?.Dispose();
+        }
+    }
     public Svp? Svp => _svp;
     private byte system_hw => _bus.Hardware;
     private int disc_loaded => _bus.DiscLoaded;
@@ -150,7 +161,20 @@ internal sealed partial class MdCartridge : IDisposable
     private void megasd_reset() => _bus.ResetMegaSd();
     private void megasd_rom_mapper_w(uint address, uint data) => _bus.WriteMegaSdRomMapper(address, data);
     private void megasd_enhanced_ssf2_mapper_w(uint address, uint data) => _bus.WriteMegaSdEnhancedMapper(address, data);
-    private void ggenie_shutdown() => _gameGenie.Dispose();
+    public void Dispose()
+    {
+        try { _gameGenie.Dispose(); }
+        finally
+        {
+            try { _actionReplay.Dispose(); }
+            finally
+            {
+                Svp? previous = _svp;
+                _svp = null;
+                previous?.Dispose();
+            }
+        }
+    }
     private void areplay_shutdown() => _actionReplay.Dispose();
     private void ggenie_reset(int hard) => _gameGenie.Reset(hard != 0);
     private void areplay_reset(int hard) => _actionReplay.Reset(hard != 0);
@@ -188,7 +212,21 @@ internal sealed partial class MdCartridge : IDisposable
     }
     private void svp_init()
     {
-        _svp = new(cart.rom);
+        Svp? previous = _svp;
+        _svp = null;
+        previous?.Dispose();
+        var created = new Svp(cart.rom);
+        bool adopted = false;
+        try
+        {
+            created.UseDynarec = config.UseSvpDynarec;
+            _svp = created;
+            adopted = true;
+        }
+        finally
+        {
+            if (!adopted) created.Dispose();
+        }
         memory_map[0x30].Data = _svp.Dram;
         memory_map[0x30].read8 = memory_map[0x30].read16 = null;
         memory_map[0x30].write8 = null; memory_map[0x30].write16 = _svp.WriteDram;

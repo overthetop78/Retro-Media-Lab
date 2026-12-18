@@ -50,8 +50,8 @@ internal sealed partial class C68k
     // Managed representation of a fetch pointer and its address bias.
     private readonly record struct FetchPointer(byte[]? Buffer, uint Bias);
 
-    private readonly uint[] _data = new uint[8];
-    private readonly uint[] _address = new uint[8];
+    private readonly uint[] _data = GC.AllocateArray<uint>(8, pinned: true);
+    private readonly uint[] _address = GC.AllocateArray<uint>(8, pinned: true);
     private uint _carry;
     private uint _overflow;
     private uint _notZero;

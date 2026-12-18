@@ -10,19 +10,13 @@ public static class AicaMachine
 
     public static void ConfigureArm7(bool useDynarec)
     {
-#if !ARM7_DYNAREC_NONE
         Arm7Di.UseDynarec = useDynarec;
-#endif
     }
 
     public static void ConfigureDsp(bool enabled, bool useDynarec)
     {
         AicaConfiguration.DspEnabled = enabled;
-#if !AICA_DSP_DYNAREC_NONE
-        if (useDynarec && !AicaDsp.UseDynarec)
-            AicaDsp.State.Dirty = true;
         AicaDsp.UseDynarec = useDynarec;
-#endif
     }
 
     public static void ConfigureRam(uint size, uint mask) => AicaInterface.ConfigureRam(size, mask);

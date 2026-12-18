@@ -7,6 +7,8 @@ using System.Net.Sockets;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Constants;
 internal static class OptionConstants
 {
+    internal const string SaturnSoundCpu = "saturn_sound_cpu";
+    internal const string SaturnCpu = "saturn_cpu";
     internal const string DreamcastRenderer = "dreamcast_renderer";
     internal const string DreamcastRendererKey = OptionPrefix + DreamcastRenderer;
     internal const string DreamcastOit = "dreamcast_oit";
@@ -223,10 +225,28 @@ internal static class OptionConstants
             [new(EmulationSettingConstants.Disabled, DisabledResource), new(EmulationSettingConstants.Enabled, "Emulation.Value.Enabled")],
             Tab: EmulationMachineTab.Video, RequiresRestart: true, MachineIds: DreamcastMachines),
         new(
+            OptionPrefix + SaturnSoundCpu,
+            SettingsDescriptionFunctionsConstants.ResourceCpuProcessor,
+            null, null, Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Audio, RequiresRestart: true,
+            MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
+        new(
             "segaemu_scsp_dsp", "Emulation.Sega.Audio.Dsp", null, null,
             Interpreter, Interpreter,
             [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
             Tab: EmulationMachineTab.Audio, RequiresRestart: true,
+            MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
+        new(OptionPrefix + SvpCpu, SettingsDescriptionFunctionsConstants.ResourceCpuProcessor, null, null,
+            Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true, MachineIds: OptionMachineConstants.MegaDrive),
+        new(
+            OptionPrefix + SaturnCpu,
+            SettingsDescriptionFunctionsConstants.ResourceCpuProcessor,
+            null, null, Interpreter, Interpreter,
+            [new(Interpreter, InterpreterLabel), new(Dynarec, DynarecLabel)],
+            Tab: EmulationMachineTab.Cpu, RequiresRestart: true,
             MachineIds: new HashSet<string>(StringComparer.Ordinal) { ModelConstants.Saturn }),
         new(
             OptionPrefix + ScuDsp, ScuDspLabel, null, null,
@@ -1560,4 +1580,5 @@ internal static class OptionConstants
         ),
 
     ];
+    internal const string SvpCpu = "svp_cpu";
 }

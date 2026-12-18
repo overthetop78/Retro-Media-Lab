@@ -1,3 +1,4 @@
+using System.Diagnostics;
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Jit
@@ -12,6 +13,8 @@ internal static partial class Jit
             if (requestedCycles > long.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(requestedCycles));
             _running = true;
+            var timing = _timing;
+            long runStart = timing is null ? 0 : Stopwatch.GetTimestamp();
             ulong executed = 0;
             nint missedLinks = 0;
             int missedSlot = 0;
@@ -59,12 +62,15 @@ internal static partial class Jit
                         {
                             case Exit.Dispatch:
                             case Exit.CodeChanged:
+                                continue;
                             case Exit.Interrupt:
+                                // A native Guard may request this exit without a callback signal.
+                                AddPending(stable, PendingExit.Interrupt);
                                 continue;
                             case Exit.Budget:
                                 if (executed >= requestedCycles)
                                     return result;
-                                if (executed != before)
+                                if (executed != before || _clock.BudgetFor(executed) == 0)
                                     continue;
                                 break;
                             case Exit.Fault:
@@ -89,8 +95,11 @@ internal static partial class Jit
 
                     missedLinks = 0;
                     StepResult step = _frontend.InterpretInstruction();
-                    if (step.Cycles == 0 && step.Reason is not (Exit.Halt or Exit.Stopped or Exit.Fault))
+                    if (step.Cycles == 0 && step.Reason is not (Exit.Halt or Exit.Stopped or Exit.Fault)
+                        && (step.Reason != Exit.Dispatch || _frontend.GetKey() == key))
+                    {
                         throw new InvalidOperationException(IrErrors.Progress);
+                    }
                     executed = _clock.AfterInterpreted(executed, step);
                     if (step.Reason is Exit.Halt or Exit.Stopped or Exit.Fault)
                         return new ExecutionResult(executed, step.Reason);
@@ -99,6 +108,8 @@ internal static partial class Jit
             }
             finally
             {
+                if (timing is not null)
+                    timing.Total += Stopwatch.GetTimestamp() - runStart;
                 _running = false;
                 GC.KeepAlive(this);
             }
@@ -167,7 +178,18 @@ internal static partial class Jit
                 bindingsEntered = true;
                 _runningFrame = frame;
                 var enter = (delegate* unmanaged[Cdecl]<ExecutionFrame*, void>)_entry!.Address;
-                enter(frame);
+                var timing = _timing;
+                long executionStart = timing is null ? 0 : Stopwatch.GetTimestamp();
+                _diagnosticEntries++;
+                try
+                {
+                    enter(frame);
+                }
+                finally
+                {
+                    if (timing is not null)
+                        timing.Execution += Stopwatch.GetTimestamp() - executionStart;
+                }
                 _callbacks.ThrowFailure();
                 _frontend.SetFloatingEnvironment(_target, ReadFloatingEnvironment(frame));
                 _frontend.CommitKey(new Key(frame->Pc, frame->Mode, frame->Variant));

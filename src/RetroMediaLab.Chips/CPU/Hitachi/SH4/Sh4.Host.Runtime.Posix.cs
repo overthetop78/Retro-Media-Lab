@@ -29,18 +29,9 @@ internal static unsafe class Sh4PosixHostRuntime
             return;
 
 #if !SH4_DYNAREC_NONE
-        if (Sh4RecompilerDriver.Current.AddressSpace.BlockManagerLockedWrite(address))
-            return;
-
-        Sh4HostContext context = default;
-        Sh4PosixHostContext.FromSegfault(ref context, signalContext);
-        if (Sh4NativeBackend.Current!.Rewrite(ref context, address))
-        {
-            Sh4PosixHostContext.ToSegfault(ref context, signalContext);
-            return;
-        }
-
-        Trace.TraceError($"SIGSEGV @ 0x{context.ProgramCounter:x} invalid access to 0x{address:x}");
+Sh4HostContext context = default;
+Sh4PosixHostContext.FromSegfault(ref context, signalContext);
+Trace.TraceError($"SIGSEGV @ 0x{context.ProgramCounter:x} invalid access to 0x{address:x}");
 #endif
 
 #if SH4_SWITCH

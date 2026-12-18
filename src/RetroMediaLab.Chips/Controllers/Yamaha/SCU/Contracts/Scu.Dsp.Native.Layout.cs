@@ -20,6 +20,4 @@ public sealed partial class Scu
     private static DspNativeField Field(string name, int size, bool signed = false)
         => new((int)Marshal.OffsetOf<DspHardwareState>(name), size, signed);
     private static bool IsDspHardwareSlot(int slot) => slot < (int)DspSlot.Md;
-    private static int DspWorkOffset(int slot) => (slot - (int)DspSlot.Md) * sizeof(long);
-    private static int DspWorkIndex(DspSlot slot) => (int)slot - (int)DspSlot.Md;
 }

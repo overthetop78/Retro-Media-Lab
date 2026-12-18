@@ -35,7 +35,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
         where T : unmanaged, IBinaryInteger<T>
     {
         uint size = (uint)sizeof(T);
-        uint address = physicalAddress & 0x01ffffff;
+        uint address = physicalAddress & Area0AddressMask;
         uint area = address >> 21;
 
         switch (area)
@@ -122,7 +122,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
         where T : unmanaged, IBinaryInteger<T>
     {
         uint size = (uint)sizeof(T);
-        uint address = physicalAddress & 0x01ffffff;
+        uint address = physicalAddress & Area0AddressMask;
         uint area = address >> 21;
         uint value = uint.CreateTruncating(data);
 
@@ -135,6 +135,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
                     {
                         if (address < 0x20000)
                         {
+                            Sh4Machine.NotifyInstructionWrite(0, Sh4Machine.Platform.BiosSize);
                             DreamcastNvMemory.WriteAwBios(address, value, size);
                             return;
                         }
@@ -150,6 +151,7 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
             case 1:
                 if (!mirror && address < 0x00200000 + Sh4Machine.Platform.FlashSize)
                 {
+                    Sh4Machine.NotifyInstructionWrite(NvMemoryWindowStart, Sh4Machine.Platform.FlashSize);
                     DreamcastNvMemory.WriteFlash(address, value, size);
                     return;
                 }
@@ -323,4 +325,12 @@ internal sealed unsafe partial class DreamcastMemoryMap(NaomiSerialIds serialIds
         Sh4Machine.MapMemoryHandler(_area0Handler, 0x00 | baseAddress, 0x01 | baseAddress);
         Sh4Machine.MapMemoryHandler(_area0MirrorHandler, 0x02 | baseAddress, 0x03 | baseAddress);
     }
+    public bool TryGetCodeMemory(uint address, uint length, out ReadOnlyMemory<byte> memory)
+    {
+        memory = default;
+        if (!Sh4Machine.IsMappedMemoryHandler(address, _area0Handler))
+            return false;
+        return DreamcastNvMemory.TryGetRomCodeMemory(address & Area0AddressMask, length, out memory);
+    }
+
 }

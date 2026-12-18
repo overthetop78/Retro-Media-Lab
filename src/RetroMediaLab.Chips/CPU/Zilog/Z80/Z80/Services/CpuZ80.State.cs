@@ -15,6 +15,8 @@ public sealed partial class CpuZ80
     /// et les périphériques avant de poursuivre le temps ; aucune mémoire extérieure n'est copiée ici.</summary>
     public void RestoreState(CpuZ80State state)
     {
+        ObjectDisposedException.ThrowIf(_busJitDisposed || _busJitDisposePending, this);
+        _busJitFrontend?.EnsureOwner();
         ArgumentNullException.ThrowIfNull(state);
         if (_insideClock || _publishingDeadline || _bus.IsPublishing)
             throw new InvalidOperationException("Cannot restore the CPU from a signal callback.");
@@ -50,5 +52,6 @@ public sealed partial class CpuZ80
         _index = state.Index;
         _instructionFlagsModified = state.InstructionFlagsModified;
         _publishedNext = _bus.NextEventNanoseconds;
+        InvalidateBusJitAfterRestore();
     }
 }

@@ -202,5 +202,4 @@ internal sealed partial class AtomMachine : ICpuBus, IAcornMachine
     public void WriteNonvolatileMemory(ReadOnlySpan<byte> bytes) { }
     public bool ReceiveNetworkFrame(ReadOnlySpan<byte> frame, bool validFcs = true) => false;
     public void SetNetworkLine(bool clockPresent, bool clearToSend = true, bool idle = true) { }
-    public void SetOption(string key, string value) => throw new ArgumentOutOfRangeException(nameof(key));
 }

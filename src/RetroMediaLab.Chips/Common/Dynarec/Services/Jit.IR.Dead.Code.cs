@@ -12,7 +12,7 @@ internal static partial class Jit
             MarkDestination(block.Terminal.NotTaken);
 
         int retained = 0;
-        Span<Value> scratch = stackalloc Value[3];
+        Span<Value> scratch = stackalloc Value[IrConstants.MaximumInlineOperands];
         for (int index = block.Instructions.Length - 1; index >= 0; index--)
         {
             Instruction node = block.Instructions[index];

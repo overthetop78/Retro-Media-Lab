@@ -7,7 +7,6 @@ using static Sh4DecoderConstants;
 using static Sh4Register;
 using static Sh4ShilOperation;
 
-#if !SH4_DYNAREC_NONE
 internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
 {
     private const int BlockOpcodeSoftLimit = 500;
@@ -1057,4 +1056,3 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
         return true;
     }
 }
-#endif

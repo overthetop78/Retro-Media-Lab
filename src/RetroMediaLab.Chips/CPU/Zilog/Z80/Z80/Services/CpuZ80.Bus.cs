@@ -45,7 +45,7 @@ public sealed partial class CpuZ80
         _bus.BeginCycle(Z80BusCycle.MemoryWrite, address, 0, data, holdData);
     }
 
-    private void BusCycleCompleted()
+    private void BusCycleCompletedInterpreted()
     {
         switch (_flow)
         {

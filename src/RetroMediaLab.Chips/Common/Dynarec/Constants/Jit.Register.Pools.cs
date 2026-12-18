@@ -42,7 +42,7 @@ internal static partial class Jit
                 _ => throw new PlatformNotSupportedException(Native.AbiErrors.Platform)
             };
 
-        internal static int[] Vectors(Native.Architecture architecture)
+        internal static int[] Vectors(Native.Architecture architecture, int scratchCount = VectorScratchCount)
         {
             int count = architecture switch
             {
@@ -51,7 +51,9 @@ internal static partial class Jit
                 Native.Architecture.Arm64 => Arm64VectorCount,
                 _ => throw new PlatformNotSupportedException(Native.AbiErrors.Platform)
             };
-            return Enumerable.Range(VectorScratchCount, count - VectorScratchCount).ToArray();
+            return Enumerable.Range(scratchCount, count - scratchCount).ToArray();
         }
+        internal const int FmaScratchCount = 3;
+        internal const int FmaThirdScratch = 2;
     }
 }

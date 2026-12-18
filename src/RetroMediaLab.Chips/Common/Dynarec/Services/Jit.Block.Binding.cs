@@ -4,9 +4,11 @@ internal static partial class Jit
 {
     internal sealed class BlockBinding : IDisposable
     {
+        internal void TransferOwner(int thread) => _ownerThread = thread;
+
         private readonly record struct Incoming(BlockBinding Source, int Slot);
         private readonly object _instance;
-        private readonly int _ownerThread;
+        private int _ownerThread;
         private readonly LinkMemory _links;
         private readonly Native.SharedCodeCache<CodeIdentity>.Lease _code;
         private readonly BlockBinding?[] _targets = new BlockBinding?[LinkConstants.Count];

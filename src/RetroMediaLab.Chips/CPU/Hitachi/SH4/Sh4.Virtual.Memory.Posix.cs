@@ -185,9 +185,7 @@ public static unsafe partial class Sh4VirtualMemory
         controlBlock = pointer;
         virtualMemoryBase = pointer + controlBlockSize;
         _posixRamBase = virtualMemoryBase;
-        nuint fpcbSize = (nuint)Sh4ContextLayout.FpcbSize * (nuint)IntPtr.Size;
-        nuint controlBlockBase = pointer + fpcbSize;
-        UnlockRegionPosix(controlBlockBase, controlBlockSize - fpcbSize);
+        UnlockRegionPosix(pointer, controlBlockSize);
         return true;
     }
 

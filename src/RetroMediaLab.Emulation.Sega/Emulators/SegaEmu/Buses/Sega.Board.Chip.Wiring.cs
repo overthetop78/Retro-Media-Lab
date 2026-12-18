@@ -72,8 +72,17 @@ internal abstract partial class SegaBoard : ICpuZ80NativeMemoryBus
     private void z80_init(int index, Func<int, int> callback)
     {
         var previous = _z80;
-        try { _z80 = Functions.CpuConfigurationFunctions.CreateZ80(this, callback, _useDynamicCpuBlocks); }
-        finally { previous?.Dispose(); }
+        try
+        {
+            _z80 = Functions.CpuConfigurationFunctions.CreateZ80(
+                this,
+                callback,
+                _useDynamicCpuBlocks || _useNative68000Blocks);
+        }
+        finally
+        {
+            previous?.Dispose();
+        }
     }
     private void m68k_run(uint cycles) { if (_useNative68000Blocks) _mainCpu.RunNative(cycles); else if (_useDynamicCpuBlocks) _mainCpu.RunDynamic(cycles); else _mainCpu.Run(cycles); }
     private void m68k_pulse_reset() => _mainCpu.Reset();
@@ -85,7 +94,7 @@ internal abstract partial class SegaBoard : ICpuZ80NativeMemoryBus
     private void s68k_pulse_reset() => _cd.Cpu.Reset();
     private void s68k_pulse_halt() => _cd.Cpu.Halt();
     private void s68k_update_irq(uint mask) => _cd.UpdateSubIrq(mask);
-    private void z80_run(uint cycles) { if (UseNativeZ80) _z80.RunNative(cycles); else if (_useDynamicCpuBlocks) _z80.RunDynamic(cycles); else _z80.Run(cycles); }
+    private void z80_run(uint cycles) => _z80.Run(cycles);
     private void z80_reset() => _z80.Reset();
     private void z80_set_nmi_line(uint state) => _z80.SetNmiLine(state);
     private void md_cart_init() => _md.Initialize();

@@ -6,7 +6,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 public partial class Sh2<TBus> where TBus : ISh2Bus
 {
     private readonly TBus _bus;
-    public uint[] R { get; } = new uint[16];
+    public uint[] R { get; } = GC.AllocateArray<uint>(16, pinned: true);
     private uint PC, PPC, GBR, VBR, PR, ID, ET;
     private long MAC;
     private int _branch, _irqLevel, _irqVector;
@@ -17,8 +17,18 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
     private int _pendingBusClocks;
     private ulong _busDeadline;
     public bool AccelerateIdleLoops { get; set; } = true;
-    public uint PollingEpoch { get; private set; }
-    public ulong Cycles { get; private set; }
+    private uint _pollingEpoch;
+    public uint PollingEpoch
+    {
+        get => _pollingEpoch;
+        private set => _pollingEpoch = value;
+    }
+    private ulong _cycles;
+    public ulong Cycles
+    {
+        get => _cycles;
+        private set => _cycles = value;
+    }
     public uint ProgramCounter { get => unchecked(PC - 4); set { PC = unchecked(value + 4); _branch = 0; } }
     public uint StatusRegister { get => SR; set => SR = value; }
     public uint VectorBase { get => VBR; set => VBR = value; }
@@ -44,20 +54,7 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
         _irqLevel = level; _irqVector = vector;
         if (level > SR.I && (_bus is not ISh2PowerControlBus power || power.CanResumeExecution)) Sleeping = false;
     }
-    public virtual int Execute(int budget)
-    {
-        if (budget <= 0) return 0;
-        SynchronizeBusClock();
-        ulong start = Cycles, end = start + (uint)budget;
-        _executionEnd = end;
-        try
-        {
-            if (UseCompiledBlocks && System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported) ExecuteNativeLoop();
-            else ExecuteLoop();
-        }
-        finally { SynchronizeBusClock(); }
-        return checked((int)(Cycles - start));
-    }
+    public virtual int Execute(int budget) => ExecuteSelected(budget);
     private void ExecuteLoop()
     {
         ulong end = _executionEnd;
@@ -72,7 +69,6 @@ public partial class Sh2<TBus> where TBus : ISh2Bus
             if (ObserveInstructions && ObserveBeforeInstruction()) continue;
             ID = 0;
             if ((PC & 1) != 0) { addressErrorCPU(); step(5); continue; }
-            if (!ObserveInstructions && UseCompiledBlocks && Cycles < end && System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported && TryExecuteCompiledBlock()) continue;
             uint instructionAddress = unchecked(PC - 4);
             ushort opcode;
             int fetchWait;

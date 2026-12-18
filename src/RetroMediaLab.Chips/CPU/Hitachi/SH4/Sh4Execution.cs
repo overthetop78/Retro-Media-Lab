@@ -29,9 +29,7 @@ public sealed class Sh4Execution
     public void ResetCache() => Executor.ResetCache();
     public void Terminate() => Executor.Terminate();
 
-#if !SH4_DYNAREC_NONE
-    public void ResetCompiledBlocks() => ((Sh4RecompilerDriver)Executor).BlockManager.Reset();
-#endif
+    public void ResetCompiledBlocks() => Executor.ResetCache();
 }
 
 public readonly struct Sh4FirmwareTrapContext

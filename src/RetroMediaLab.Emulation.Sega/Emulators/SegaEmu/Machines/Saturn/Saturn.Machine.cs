@@ -114,7 +114,9 @@ internal sealed class SaturnMachine : IDisposable
         bool useScsp2 = false,
         ScspEngine? scspEngine = null,
         bool useDspDynarec = false,
-        bool useScuDspDynarec = false)
+        bool useScuDspDynarec = false,
+        bool useSoundCpuDynarec = false,
+        bool useCpuDynarec = false)
     {
         _connections = connections;
         _memory = memory.Memory;
@@ -127,6 +129,8 @@ internal sealed class SaturnMachine : IDisposable
         _useQuickLoad = useQuickLoad;
         _master = new Sh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming);
         _slave = new Sh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming, isSlave: true);
+        _master.UseDynarec = useCpuDynarec;
+        _slave.UseDynarec = useCpuDynarec;
         _masterMemory = new Sh2Bus(_master, connections.NotifySh2Write);
         _slaveMemory = new Sh2Bus(_slave, connections.NotifySh2Write);
         if (!_memory.LoadBackupRam(backupRam))
@@ -173,6 +177,7 @@ internal sealed class SaturnMachine : IDisposable
                 }
 
                 _sh1 = new Sh2Core(cacheEmulationEnabled: true, dmaTimingEnabled: false);
+                _sh1.UseDynarec = useCpuDynarec;
                 var ygrChip = new Ygr019a(
                     () => _sh1!.SendInterrupt(
                         SaturnYgrBus.CommandInterruptVector,
@@ -203,6 +208,7 @@ internal sealed class SaturnMachine : IDisposable
                 }, engine, useThreads);
             Scsp = _scspHost.Chip;
             Scsp.UseDspDynarec = useDspDynarec;
+            Scsp.UseSoundCpuDynarec = useSoundCpuDynarec;
             if (useScsp2) _scspHost.SetFrameAccurate(true);
 
             Video = new SaturnVideoSoftware();
@@ -288,23 +294,23 @@ internal sealed class SaturnMachine : IDisposable
     {
         try
         {
-            CdBlock.Dispose();
+            try { _master.Dispose(); }
+            finally
+            {
+                try { _slave.Dispose(); }
+                finally { _sh1?.Dispose(); }
+            }
         }
         finally
         {
-            try
-            {
-                _scspHost?.Dispose();
-            }
+            try { CdBlock.Dispose(); }
             finally
             {
-                try
-                {
-                    Video?.Dispose();
-                }
+                try { _scspHost?.Dispose(); }
                 finally
                 {
-                    Scu?.Dispose();
+                    try { Video?.Dispose(); }
+                    finally { Scu?.Dispose(); }
                 }
             }
         }

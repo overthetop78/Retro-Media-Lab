@@ -2,16 +2,9 @@ namespace RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 public sealed partial class Scu
 {
     private const int DspBudgetGroupInstructions = 4;
-    private const int DspBlockVariants = 2;
     private const int DspBitsPerByte = 8;
     private const int DspHardwareStateBytes = 72;
-    private const int DspSign32ExtensionShift = 32;
     private const int DspPendingBranchInstructions = 2;
-    private const int DspNativeEndInterrupt = 1;
-    private const int DspNativeDmaBase = 2;
-    private const int DspNativeEnd = 11;
-    private const int DspNativeExitLabel = 0;
-    private const int DspNativeReturnLabel = -1;
     private const int DspProgramWords = 256;
     private const int DspDataBankCount = 4;
     private const int DspDataBankWords = 64;

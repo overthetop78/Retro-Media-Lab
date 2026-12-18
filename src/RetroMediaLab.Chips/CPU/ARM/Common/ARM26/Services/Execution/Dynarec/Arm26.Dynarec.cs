@@ -1,75 +1,75 @@
-using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
-using D = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26DynarecConstants;
+using Native = RetroMediaLab.Chips.Common.Dynarec.Native;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
 public sealed partial class CpuArm26 : IDisposable
 {
-    private struct NativeEntry
-    {
-        internal uint Instruction;
-        internal int Hits;
-        internal nint Address;
-    }
-
-    private NativeEntry[]? _nativeEntries;
-    private Arm26NativeCompiler.Lease? _nativeLease;
+    private PortableFrontend? _portableFrontend;
+    private bool _dynarecRequested;
     private bool _nativeDisposed;
 
-    // Ce mode est optionnel. Le contexte sérialisé reste celui du matériel invité.
     public bool UseDynarec
     {
-        get => _nativeEntries is not null;
+        get => _dynarecRequested;
         set
         {
-            if (value)
+            ObjectDisposedException.ThrowIf(_nativeDisposed, this);
+            if (value == _dynarecRequested)
+                return;
+            if (!value)
             {
-                ObjectDisposedException.ThrowIf(_nativeDisposed, this);
-                _nativeEntries ??= new NativeEntry[D.CacheEntries];
+                // Ne détacher qu'après fermeture effective ; un appel depuis le
+                // mauvais thread doit laisser le propriétaire retrouver sa session.
+                _portableFrontend?.Dispose();
+                _portableFrontend = null;
             }
-            else
-            {
-                _nativeEntries = null;
-                _blocks = null;
-                _blockCompilationUnavailable = false;
-                var lease = _nativeLease;
-                _nativeLease = null;
-                lease?.Dispose();
-            }
+            _dynarecRequested = value;
         }
-    }
-
-    /// <summary>Releases native fragments; must not run concurrently with Step.</summary>
-    public void Dispose()
-    {
-        try { UseDynarec = false; }
-        finally { _nativeDisposed = true; }
     }
 
     public long NativeInstructions { get; private set; }
+    public long CompiledInstructions { get; private set; }
 
-    private unsafe bool TryExecuteNative(uint instruction)
+    public void RunWhile(Func<bool> canContinue)
     {
-        var key = instruction & ~C.ConditionMask;
-        var index = (int)(unchecked(key * D.HashMultiplier) >> (C.WordBits - D.CacheBits));
-        ref var entry = ref _nativeEntries![index];
-        if (entry.Hits == 0 || entry.Instruction != key)
+        ObjectDisposedException.ThrowIf(_nativeDisposed, this);
+        ArgumentNullException.ThrowIfNull(canContinue);
+        if (!_dynarecRequested || !Native.Platform.IsSupported)
         {
-            entry = new NativeEntry { Instruction = key, Hits = 1 };
-            return false;
+            while (canContinue())
+                ExecuteOneInterpreted();
+            return;
         }
-        if (entry.Hits < D.CompileThreshold)
+        (_portableFrontend ??= new PortableFrontend(this)).RunWhile(canContinue);
+    }
+
+    private void ExecuteOneInterpreted()
+    {
+        if (TryBeginInstruction(out uint instruction)
+            && InstructionConditionPassed(instruction))
         {
-            if (++entry.Hits < D.CompileThreshold) return false;
-            entry.Address = Arm26NativeCompiler.GetOrCompile(key,
-                _nativeLease ??= new Arm26NativeCompiler.Lease());
+            Execute(instruction);
         }
-        if (entry.Address == 0) return false;
-        fixed (uint* registers = _registers)
-            ((delegate* unmanaged[Cdecl, SuppressGCTransition]<uint*, void>)entry.Address)(registers);
-        // Le pointeur natif n'est pas une racine GC : conserver la session jusqu'au retour.
-        GC.KeepAlive(_nativeLease);
-        NativeInstructions++;
-        return true;
+    }
+
+    private void InvalidatePortableCode()
+        => _portableFrontend?.Invalidate();
+
+    public void Dispose()
+    {
+        if (_nativeDisposed)
+            return;
+        try
+        {
+            _portableFrontend?.Dispose();
+        }
+        finally
+        {
+            // PortableFrontend.Dispose ferme le moteur puis le bail commun,
+            // même si une libération signale une erreur.
+            _dynarecRequested = false;
+        }
+        _portableFrontend = null;
+        _nativeDisposed = true;
     }
 }

@@ -8,4 +8,5 @@ public interface ISsp1601Bus
     void WriteExternalRegister(int register, uint value);
     void AccumulatorLowRead(ushort previousInstruction) { }
     bool ShouldYield => false;
+    ReadOnlyMemory<byte> ProgramCode => ReadOnlyMemory<byte>.Empty;
 }

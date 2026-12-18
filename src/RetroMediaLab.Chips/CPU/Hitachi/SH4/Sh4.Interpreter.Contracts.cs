@@ -16,7 +16,7 @@ internal partial class Sh4Interpreter(Sh4AddressSpace addressSpace, Sh4Debugger 
 
     private protected Sh4Context _context = null!;
 
-    private readonly Sh4Cycles _cycles = new(InterpreterCpuRatio);
+    private protected Sh4Cycles _cycles = new(InterpreterCpuRatio);
 
 #if SH4_STRICT_MODE
     private const int InterpreterCpuRatio = 1;

@@ -15,7 +15,7 @@ public sealed partial class CpuZ80
         else _control.SampledBusRequest = false;
     }
 
-    private void CompleteInternal()
+    private void CompleteInternalInterpreted()
     {
         switch (_flow)
         {

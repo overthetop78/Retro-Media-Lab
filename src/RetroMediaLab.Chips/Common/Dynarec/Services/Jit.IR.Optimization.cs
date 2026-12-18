@@ -2,7 +2,7 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Jit
 {
-    internal static IrBlock Optimize(IrBlock input)
+    internal static IrBlock Optimize(IrBlock input, bool forwardGuestState = true)
     {
         Verify(input);
         IrBlock block = input;
@@ -11,12 +11,11 @@ internal static partial class Jit
             IrBlock previous = block;
             block = RemoveIdentities(block);
             block = FoldConstants(block);
-            block = ForwardState(block);
+            if (forwardGuestState) block = ForwardState(block);
             block = SimplifyIntegers(block);
             block = RemoveIdentities(block);
             block = EliminateDeadCode(block);
-            if (ReferenceEquals(previous, block))
-                break;
+            if (ReferenceEquals(previous, block)) break;
         }
         Verify(block);
         return block;

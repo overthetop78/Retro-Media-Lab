@@ -5,24 +5,6 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 internal sealed partial class Sh4Context
 {
-#if !SH4_DYNAREC_NONE
-    internal static unsafe nuint UpdateSrEntry =>
-        (nuint)(delegate* unmanaged[Cdecl]<byte>)&NativeUpdateStatusRegister;
-
-    internal static unsafe nuint UpdateFpscrEntry =>
-        RuntimeInformation.ProcessArchitecture == Architecture.X86
-            ? (nuint)(delegate* unmanaged[Fastcall]<nint, void>)&NativeUpdateFpscrX86
-            : (nuint)(delegate* unmanaged<nint, void>)&NativeUpdateFpscr;
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static byte NativeUpdateStatusRegister() => Active.UpdateStatusRegister() ? (byte)1 : (byte)0;
-
-    [UnmanagedCallersOnly]
-    private static void NativeUpdateFpscr(nint contextAddress) => FromNative(contextAddress).UpdateFpscr();
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvFastcall) })]
-    private static void NativeUpdateFpscrX86(nint contextAddress) => FromNative(contextAddress).UpdateFpscr();
-#endif
 
     internal bool UpdateStatusRegister()
     {
@@ -49,7 +31,7 @@ internal sealed partial class Sh4Context
             (registers[index], banked[index]) = (banked[index], registers[index]);
     }
 
-    internal void UpdateFpscr()
+    internal void UpdateFpscr(bool updateHostMode = true)
     {
         Fpscr.Full &= ~0x3F000u;
         if (Fpscr.Fr != OldFpscr.Fr)
@@ -61,7 +43,8 @@ internal sealed partial class Sh4Context
         }
 
         OldFpscr = Fpscr;
-        SetHostRoundingMode(Fpscr.RoundingMode, Fpscr.Dn ? 1u : 0u);
+        if (updateHostMode)
+            SetHostRoundingMode(Fpscr.RoundingMode, Fpscr.Dn ? 1u : 0u);
     }
 
     internal void RestoreHostRoundingMode()

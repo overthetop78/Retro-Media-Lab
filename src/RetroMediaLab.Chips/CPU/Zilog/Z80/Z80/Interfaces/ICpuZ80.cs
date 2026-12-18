@@ -6,8 +6,9 @@ namespace RetroMediaLab.Chips.CPU.Zilog.Z80.Z80.Interfaces;
 
 /// <summary>Contrat du cœur Z80 en cours de réalisation. Les fonctions de contrôle encore
 /// absentes sont suivies dans la fiche Z80 ; ce contrat ne déclare pas la puce terminée.</summary>
-public interface ICpuZ80
+public interface ICpuZ80 : IDisposable
 {
+    bool UseDynarec { get; set; }
     Z80HardwareProfile HardwareProfile { get; }
     Z80Registers Registers { get; }
     Z80InterruptState InterruptState { get; }

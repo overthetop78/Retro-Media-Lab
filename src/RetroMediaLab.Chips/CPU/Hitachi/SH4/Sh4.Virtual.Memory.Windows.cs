@@ -92,11 +92,8 @@ public static unsafe partial class Sh4VirtualMemory
         nuint basePointer = WindowsVirtualAlloc(_windowsBaseAllocation, controlBlockSize, WindowsReserve, WindowsPageNoAccess);
         Sh4HostRuntime.Verify(basePointer == _windowsBaseAllocation, "base_ptr == base_alloc");
 
-        nuint fpcbSize = (nuint)Sh4ContextLayout.FpcbSize * (nuint)IntPtr.Size;
-        nuint contextPointer = WindowsVirtualAlloc(controlBlock + fpcbSize, controlBlockSize - fpcbSize,
-            WindowsCommit, WindowsPageReadWrite);
-        Sh4HostRuntime.Verify(contextPointer == controlBlock + fpcbSize,
-            "cntx_ptr == (u8*)p_sh4rcb + sizeof(p_sh4rcb->fpcb)");
+        nuint contextPointer = WindowsVirtualAlloc(controlBlock, controlBlockSize, WindowsCommit, WindowsPageReadWrite);
+        Sh4HostRuntime.Verify(contextPointer == controlBlock, Sh4PortableConstants.ContextCommitError);
 
         nuint address = WindowsVirtualAlloc(virtualMemoryBase, memorySize - controlBlockSize, WindowsReserve, WindowsPageNoAccess);
         Sh4HostRuntime.Verify(address == virtualMemoryBase, "ptr == *vmem_base_addr");

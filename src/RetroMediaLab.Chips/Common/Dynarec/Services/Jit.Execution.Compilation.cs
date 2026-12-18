@@ -34,7 +34,8 @@ internal static partial class Jit
             {
                 if (_code.TryAcquire(identity, out var cached))
                 {
-                    _bindings.Install(_generation, identity, cached!, out _);
+                    if (_bindings.Install(_generation, identity, cached!, out var installed))
+                        ObserveInstallation(installed!);
                     return;
                 }
                 transferred = _compilations.Request(identity, ticket, _generation);
@@ -72,6 +73,9 @@ internal static partial class Jit
 
         private void PublishCompilation(CompilationWork work)
         {
+            if (_timing is { } timing && work.MeasureAcquisition
+                && work.ProfilingEpoch == _timingEpoch)
+                timing.Compilation += work.AcquisitionTicks;
             if (work.Error is Exception exception)
             {
                 if (Native.TryClassifyUnavailable(exception, out Native.Availability unavailable))
@@ -87,7 +91,8 @@ internal static partial class Jit
             if (_bindings.TryGet(work.Identity.Key, out _))
                 return;
             // Install consumes the lease even if capacity prevents publication.
-            _bindings.Install(_generation, work.Identity, work.TakeCode(), out _);
+            if (_bindings.Install(_generation, work.Identity, work.TakeCode(), out var installed))
+                ObserveInstallation(installed!);
         }
 
         internal void InvalidateCode()

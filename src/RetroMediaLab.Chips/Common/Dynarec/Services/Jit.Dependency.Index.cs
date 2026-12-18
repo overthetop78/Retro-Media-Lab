@@ -13,8 +13,14 @@ internal static partial class Jit
 
     internal sealed partial class DependencyIndex
     {
+        internal void ValidateOwnershipTransfer()
+        {
+            if (_invalidating) throw new InvalidOperationException(IrErrors.Link);
+        }
+        internal void TransferOwner(int thread) => _ownerThread = thread;
+
         private readonly object _instance;
-        private readonly int _ownerThread;
+        private int _ownerThread;
         private readonly int _pageShift;
         private readonly Action<CodePage, bool> _observationChanged;
         private readonly SortedList<CodePage, PageRecord> _pages = [];

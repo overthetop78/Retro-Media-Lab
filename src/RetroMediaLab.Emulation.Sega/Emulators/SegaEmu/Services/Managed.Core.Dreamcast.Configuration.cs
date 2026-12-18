@@ -9,7 +9,7 @@ internal sealed partial class ManagedCore
 {
     internal bool DreamcastUseDynarec { get; set; } = true;
 
-    private bool ConfigureDreamcastExecution()
+    private void ConfigureDreamcastExecution()
     {
         DreamcastHostStorage.Configure(_systemDirectory, _contentDirectory, _saveDirectory, _firmwarePaths);
         bool useDynarec = DreamcastUseDynarec && GetOption(OptionConstants.DreamcastCpu) != OptionConstants.Interpreter;
@@ -20,6 +20,5 @@ internal sealed partial class ManagedCore
             dspMode == OptionConstants.Dynarec);
         DreamcastOptions.ThreadedRendering.Configure(GetOption(OptionConstants.DreamcastThreadedRendering) == EmulationSettingConstants.Enabled);
         DreamcastOptions.VblankPacing.Configure(true);
-        return useDynarec;
     }
 }

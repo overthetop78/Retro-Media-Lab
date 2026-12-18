@@ -13,7 +13,7 @@ public sealed partial class CpuArm26
         using var writer = new BinaryWriter(stream);
         writer.Write(C.ContextSignature);
         writer.Write((int)model);
-        foreach (var value in _registers) writer.Write(value);
+        foreach (var value in _registers.AsSpan(0, C.RegisterCount)) writer.Write(value);
         foreach (var value in _pipeline) writer.Write(value);
         foreach (var value in _prefetchAborts) writer.Write(value);
         if (model == Arm26Model.Arm3)

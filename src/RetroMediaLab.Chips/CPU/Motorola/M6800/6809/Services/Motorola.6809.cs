@@ -73,6 +73,8 @@ public sealed partial class Cpu6809
 
     public void Reset()
     {
+        AbandonPortable6809Continuation();
+        _portable6809ReplayPost = false;
         if (_resetInput || _haltInput) { _resetLatched = true; return; }
         _resetSequence = true;
         try { ResetSequence(); }
@@ -107,8 +109,18 @@ public sealed partial class Cpu6809
 
     public void Step()
     {
-        try { StepInstruction(); }
+        ObjectDisposedException.ThrowIf(_portable6809Disposed, this);
+        try
+        {
+            if (_portable6809Enabled) RunPortable6809Instruction();
+            else StepInstruction();
+        }
         catch (ResetAcceptedException) { }
+        finally
+        {
+            _portable6809ReplayPost = false;
+            AbandonPortable6809Continuation();
+        }
     }
 
     private void StepInstruction()
@@ -141,7 +153,15 @@ public sealed partial class Cpu6809
     }
     private byte Read(ushort address) { ProcessorCycle(true, address); return _bus.Read(address); }
     private void Write(ushort address, byte value) { ProcessorCycle(true, address, false, value); _bus.Write(address, value); }
-    private byte Fetch() => Read(PC++);
+    private byte Fetch()
+    {
+        if (_portable6809ReplayPost)
+        {
+            _portable6809ReplayPost = false;
+            return _portable6809Post;
+        }
+        return Read(PC++);
+    }
     private ushort FetchWord() { var high = Fetch(); return (ushort)(high << C.ByteBits | Fetch()); }
     private ushort ReadWord(ushort address) { var high = Read(address); return (ushort)(high << C.ByteBits | Read((ushort)(address + 1))); }
     private ushort ReadVector(ushort address)

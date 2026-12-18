@@ -28,10 +28,6 @@ internal sealed partial class Sh4CacheAndTlbController
     private void WritePageTableEntryHigh(uint address, uint value)
     {
         uint entry = value & 0xFFFFFCFF;
-#if !SH4_STRICT_MODE
-        if ((entry & 0xFF) != (GetValue(PageTableEntryHighAddress) & 0xFF))
-            _mmu.FlushAddressLookupTable(full: false);
-#endif
         SetValue(PageTableEntryHighAddress, entry);
     }
 

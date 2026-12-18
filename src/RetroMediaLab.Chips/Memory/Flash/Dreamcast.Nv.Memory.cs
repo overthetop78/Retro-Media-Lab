@@ -324,7 +324,7 @@ public static unsafe partial class DreamcastNvMemory
     public static bool TryReadRomLiteral(uint offset, uint size, out uint value)
     {
         value = 0;
-        if (_rom is not DreamcastRomChip rom || offset + size > Math.Min(rom.Size, 0x200000u))
+        if (_rom is not DreamcastRomChip rom || offset + size > Math.Min(rom.Size, NativeRomCodeLimit))
             return false;
         value = rom.Read(offset, size);
         value = size switch { 1 => unchecked((uint)(sbyte)value), 2 => unchecked((uint)(short)value), _ => value };
@@ -382,4 +382,14 @@ public static unsafe partial class DreamcastNvMemory
         _rom.Deserialize(reader);
         _flash.Deserialize(reader);
     }
+    public static bool TryGetRomCodeMemory(uint offset, uint length, out ReadOnlyMemory<byte> memory)
+    {
+        memory = default;
+        if (_rom is not DreamcastRomChip rom || length == 0 ||
+            (ulong)offset + length > Math.Min(rom.Size, NativeRomCodeLimit))
+            return false;
+        memory = rom.ReadOnlyData.Slice(checked((int)offset), checked((int)length));
+        return true;
+    }
+
 }

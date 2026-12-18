@@ -103,6 +103,18 @@ internal static partial class Jit
                 case IrOp.Add: value = unchecked(a + b); break;
                 case IrOp.Subtract: value = unchecked(a - b); break;
                 case IrOp.Multiply: value = unchecked(a * b); break;
+                case IrOp.DivideUnsigned32:
+                    value = (uint)b == 0 ? 0u : (uint)a / (uint)b;
+                    break;
+                case IrOp.DivideSigned32:
+                {
+                    int dividend = unchecked((int)a);
+                    int divisor = unchecked((int)b);
+                    value = divisor == 0 ? 0u
+                        : dividend == int.MinValue && divisor == -1 ? unchecked((uint)int.MinValue)
+                        : unchecked((uint)(dividend / divisor));
+                    break;
+                }
                 case IrOp.And: value = a & b; break;
                 case IrOp.Or: value = a | b; break;
                 case IrOp.Xor: value = a ^ b; break;

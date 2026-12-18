@@ -6,7 +6,7 @@ using C = RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Constants.TubeConstants;
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Services;
 
 /// <summary>Carte 80186 à 10 MHz : RAM 512 Kio, BIOS 16 Kio, Tube en E/S et DMA du processeur.</summary>
-internal sealed class Master512Board
+internal sealed class Master512Board : IDisposable
 {
     private const int TubeDmaChannel = 0;
     private const int TubeInterruptPin = 0;
@@ -19,6 +19,9 @@ internal sealed class Master512Board
     // IC8 : ARDY (50) et SRDY (49) sont tous deux reliés au +5 V sur le schéma 0143,200/C.
     // Les attentes de cette carte proviennent donc des registres chip-select du 80186.
     private readonly Cpu80186 _cpu;
+    private readonly Action<bool> _resetChanged;
+    private readonly Action<bool> _dmaChanged;
+    private readonly Action<bool> _irqChanged;
     private long _target;
     internal Master512Board(TubeUla tube, ReadOnlySpan<byte> rom)
     {
@@ -28,9 +31,12 @@ internal sealed class Master512Board
         _cpu.HoldAcknowledgeChanged = HoldAcknowledgeChanged;
         _cpu.BusClocksAdvanced = _refresh.AdvanceClocks;
         _cpu.ChipSelectChanged = selected => _refresh.UpperMemorySelected((selected & Cpu80186ChipSelect.Upper) != 0);
-        _tube.ParasiteResetChanged = _cpu.SetReset;
-        _tube.DmaRequestChanged = asserted => _cpu.SetDmaRequest(TubeDmaChannel, asserted);
-        _tube.ParasiteIrqChanged = asserted => _cpu.SetExternalInterrupt(TubeInterruptPin, asserted);
+        _resetChanged = _cpu.SetReset;
+        _dmaChanged = asserted => _cpu.SetDmaRequest(TubeDmaChannel, asserted);
+        _irqChanged = asserted => _cpu.SetExternalInterrupt(TubeInterruptPin, asserted);
+        _tube.ParasiteResetChanged = _resetChanged;
+        _tube.DmaRequestChanged = _dmaChanged;
+        _tube.ParasiteIrqChanged = _irqChanged;
         _cpu.SetReset(_tube.ResetHeld);
         Reset();
     }
@@ -99,4 +105,26 @@ internal sealed class Master512Board
     {
         if (TubeSelected && (port & 1) == 0) _tube.ParasiteWrite((port >> 1) & C.RegisterMask, value);
     }
+    internal bool UseDynarec
+    {
+        get => _cpu.UseDynarec;
+        set => _cpu.UseDynarec = value;
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            if (ReferenceEquals(_tube.ParasiteResetChanged, _resetChanged)) _tube.ParasiteResetChanged = null;
+            if (ReferenceEquals(_tube.DmaRequestChanged, _dmaChanged)) _tube.DmaRequestChanged = null;
+            if (ReferenceEquals(_tube.ParasiteIrqChanged, _irqChanged)) _tube.ParasiteIrqChanged = null;
+            if (ReferenceEquals(_tube.ResetParasite?.Target, this)) _tube.ResetParasite = null;
+            _cpu.TimerOutputChanged = null;
+            _cpu.HoldAcknowledgeChanged = null;
+            _cpu.BusClocksAdvanced = null;
+            _cpu.ChipSelectChanged = null;
+        }
+        finally { _cpu.Dispose(); }
+    }
+
 }

@@ -12,33 +12,39 @@ public sealed partial class CpuZ80
     /// Les fronts isolés continuent d'emprunter exactement le même séquenceur.</remarks>
     public void ReceiveClockEdges(long firstEdgeNanoseconds, long halfPeriodNanoseconds, int edgeCount)
     {
-        if (_faulted) throw new InvalidOperationException("The Z80 decoder is stopped.");
-        if (_insideClock || _publishingDeadline)
-            throw new InvalidOperationException("Cannot recursively drive the CPU clock.");
-        _bus.ValidateClockTrain(firstEdgeNanoseconds, halfPeriodNanoseconds, edgeCount);
-        _hasClockSource = false;
-        long next = firstEdgeNanoseconds;
-        int remaining = edgeCount;
-        while (remaining != 0)
+        BeginBusJitDelivery();
+        try
         {
-            int stable = _internalClocksRemaining >= 3 ? StableInternalEdges(remaining) : 0;
-            if (stable >= 4)
+            if (_faulted) throw new InvalidOperationException("The Z80 decoder is stopped.");
+            if (_insideClock || _publishingDeadline)
+                throw new InvalidOperationException("Cannot recursively drive the CPU clock.");
+            _bus.ValidateClockTrain(firstEdgeNanoseconds, halfPeriodNanoseconds, edgeCount);
+            _hasClockSource = false;
+            long next = firstEdgeNanoseconds;
+            int remaining = edgeCount;
+            while (remaining != 0 && !BusJitClosing)
             {
-                int rising = (stable + (_bus.ClockHigh ? 0 : 1)) / 2;
-                _internalClocksRemaining -= rising;
-                _bus.AdvanceStableClockEdges(next, halfPeriodNanoseconds, stable);
-                remaining -= stable;
-                if (remaining != 0) next = checked(next + stable * halfPeriodNanoseconds);
-                continue;
+                int stable = _internalClocksRemaining >= 3 ? StableInternalEdges(remaining) : 0;
+                if (stable >= 4)
+                {
+                    int rising = (stable + (_bus.ClockHigh ? 0 : 1)) / 2;
+                    _internalClocksRemaining -= rising;
+                    _bus.AdvanceStableClockEdges(next, halfPeriodNanoseconds, stable);
+                    remaining -= stable;
+                    if (remaining != 0) next = checked(next + stable * halfPeriodNanoseconds);
+                    continue;
+                }
+                // Les propagations entre fronts publient leurs échéances normalement,
+                // comme AdvanceTo suivi de SetClock ; ne pas les différer en fin de train.
+                _bus.AdvanceTo(next);
+                if (BusJitClosing) break;
+                _insideClock = true;
+                try { ApplyClockEdge(!_bus.ClockHigh); }
+                finally { _insideClock = false; if (_deadlineListener is not null) PublishDeadline(); }
+                if (--remaining != 0) next = checked(next + halfPeriodNanoseconds);
             }
-            // Les propagations entre fronts publient leurs échéances normalement,
-            // comme AdvanceTo suivi de SetClock ; ne pas les différer en fin de train.
-            _bus.AdvanceTo(next);
-            _insideClock = true;
-            try { ApplyClockEdge(!_bus.ClockHigh); }
-            finally { _insideClock = false; if (_deadlineListener is not null) PublishDeadline(); }
-            if (--remaining != 0) next = checked(next + halfPeriodNanoseconds);
         }
+        finally { EndBusJitDelivery(); }
     }
 
     private int StableInternalEdges(int available)

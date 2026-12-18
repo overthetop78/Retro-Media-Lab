@@ -1,10 +1,21 @@
+using System.Diagnostics;
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Jit
 {
     internal sealed partial class CompilationQueue : IDisposable
     {
-        private readonly int _ownerThread;
+        internal void ValidateOwnershipTransfer()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_pumping) throw new InvalidOperationException(IrErrors.Compilation);
+        }
+        internal void TransferOwner(int thread) => _ownerThread = thread;
+
+        internal bool MeasureAcquisition { get; set; }
+        internal ulong ProfilingEpoch { get; set; }
+
+        private int _ownerThread;
         private readonly int _maximumPending;
         private readonly Native.SharedCodeCache<CodeIdentity> _cache;
         private readonly SemaphoreSlim _slots;
@@ -55,7 +66,11 @@ internal static partial class Jit
             ArgumentNullException.ThrowIfNull(ticket);
             if (_pending.Count >= _maximumPending || _pending.ContainsKey(identity.Key))
                 return false;
-            var work = new CompilationWork(identity, ticket, generation);
+            var work = new CompilationWork(identity, ticket, generation)
+            {
+                MeasureAcquisition = MeasureAcquisition,
+                ProfilingEpoch = ProfilingEpoch
+            };
             _pending.Add(identity.Key, work);
             bool suppress = !ExecutionContext.IsFlowSuppressed();
             AsyncFlowControl flow = default;
@@ -89,7 +104,16 @@ internal static partial class Jit
                 await _slots.WaitAsync(_stop.Token).ConfigureAwait(false);
                 entered = true;
                 _stop.Token.ThrowIfCancellationRequested();
-                work.Code = _cache.Acquire(work.Identity);
+                long acquisitionStart = work.MeasureAcquisition ? Stopwatch.GetTimestamp() : 0;
+                try
+                {
+                    work.Code = _cache.Acquire(work.Identity);
+                }
+                finally
+                {
+                    if (work.MeasureAcquisition)
+                        work.AcquisitionTicks = Stopwatch.GetTimestamp() - acquisitionStart;
+                }
                 if (_stop.IsCancellationRequested)
                     work.Cancelled = true;
             }

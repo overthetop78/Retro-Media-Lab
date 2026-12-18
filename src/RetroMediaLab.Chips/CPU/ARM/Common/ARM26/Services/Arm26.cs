@@ -1,5 +1,6 @@
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
+using N = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26JitConstants;
 using C = RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Constants.Arm26Constants;
 
 namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
@@ -9,7 +10,7 @@ namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 /// du programme invité n’est remplacé par une opération de l’hôte.</remarks>
 public sealed partial class CpuArm26(IArmBus bus, Arm26Model model = Arm26Model.Arm2) : ICpuArm26
 {
-    private readonly uint[] _registers = new uint[C.RegisterCount];
+    private readonly uint[] _registers = GC.AllocateArray<uint>(N.StateWords, pinned: true);
     private readonly uint[,] _banks = new uint[C.ModeCount, C.FiqBankedRegisters];
     private readonly uint[] _pipeline = new uint[C.PipelineWords];
     private readonly bool[] _prefetchAborts = new bool[C.PipelineWords];
@@ -29,6 +30,7 @@ public sealed partial class CpuArm26(IArmBus bus, Arm26Model model = Arm26Model.
 
     public void Reset()
     {
+        InvalidatePortableCode();
         Array.Clear(_registers);
         Array.Clear(_banks);
         _status = C.IrqDisable | C.FiqDisable | (uint)Arm26Mode.Supervisor;

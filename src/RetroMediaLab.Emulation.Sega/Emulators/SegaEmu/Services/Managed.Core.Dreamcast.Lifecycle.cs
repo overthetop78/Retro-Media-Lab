@@ -13,7 +13,6 @@ internal sealed partial class ManagedCore
 {
     private DreamcastEmulator? _dreamcast;
     private static int _dreamcastInUse;
-    private nint _dreamcastFaultHandler;
     private bool IsDreamcast => _configuration?.Model == ModelConstants.Dreamcast;
 
     private static bool IsDreamcastDisc(string path) =>
@@ -37,14 +36,12 @@ internal sealed partial class ManagedCore
             BindDreamcastInput();
             PvrConfiguration.BindFrameSynchronization(Ggpo.Active, Ggpo.EndOfFrame);
             var network = ConfigureDreamcastNetwork(machine);
-            bool useDynarec = ConfigureDreamcastExecution();
+            ConfigureDreamcastExecution();
             DreamcastHost.RequestShutdown = _lifetime.Cancel;
             DreamcastAudioOutput.Bind(CollectDreamcastAudio);
             ConfigureDreamcastPorts();
             _dreamcast.LoadGame(DreamcastDiscPath);
             CompleteDreamcastNetwork(network);
-            if (OperatingSystem.IsWindows() && useDynarec)
-                _dreamcastFaultHandler = Sh4Machine.InstallWindowsFaultHandler();
             InitializeDreamcastVideo();
             _dreamcast.Start();
             ready = true;
@@ -126,16 +123,7 @@ internal sealed partial class ManagedCore
                 }
                 finally
                 {
-                    try
-                    {
-                        if (_dreamcastFaultHandler != 0)
-                            Sh4Machine.UninstallWindowsFaultHandler(_dreamcastFaultHandler);
-                    }
-                    finally
-                    {
-                        _dreamcastFaultHandler = 0;
-                        Volatile.Write(ref _dreamcastInUse, 0);
-                    }
+                    Volatile.Write(ref _dreamcastInUse, 0);
                 }
             }
         }

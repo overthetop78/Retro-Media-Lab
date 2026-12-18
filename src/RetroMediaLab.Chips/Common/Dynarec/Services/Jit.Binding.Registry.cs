@@ -6,8 +6,25 @@ internal static partial class Jit
 {
     internal sealed class BindingRegistry : IDisposable
     {
+        internal void ValidateOwnershipTransfer()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_nativeActive) throw new InvalidOperationException(IrErrors.Link);
+        }
+        internal void TransferOwner(int thread)
+        {
+            foreach (BlockBinding binding in _keys.Values) binding.TransferOwner(thread);
+            for (BlockBinding? binding = _retired; binding is not null; binding = binding.RetiredNext)
+                binding.TransferOwner(thread);
+            _ownerThread = thread;
+        }
+
+        internal long Installations { get; private set; }
+        internal long Retirements { get; private set; }
+        internal int Count => _keys.Count;
+
         private readonly object _instance;
-        private readonly int _ownerThread;
+        private int _ownerThread;
         private readonly int _maximumBindings;
         private readonly DependencyIndex _index;
         private readonly Action _signalCodeChanged;
@@ -76,6 +93,7 @@ internal static partial class Jit
                 RequiredArguments = Math.Max(RequiredArguments, identity.RequiredArguments);
                 binding = candidate;
                 installed = true;
+                Installations++;
                 return true;
             }
             finally
@@ -136,6 +154,7 @@ internal static partial class Jit
                 throw new InvalidOperationException(IrErrors.Link);
             if (binding.AwaitingRelease)
                 return;
+            Retirements++;
             binding.Retire();
             _index.Untrack(binding);
             if (_keys.TryGetValue(binding.Key, out BlockBinding? installed) &&

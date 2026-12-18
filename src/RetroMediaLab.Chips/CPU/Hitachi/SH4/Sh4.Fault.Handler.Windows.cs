@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using RetroMediaLab.Chips.Common.Dynarec;
 using RetroMediaLab.Chips.Video.NEC.PowerVr2;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
@@ -16,84 +15,6 @@ internal static unsafe class Sh4WindowsFaultHandler
 
     private static nint _vectoredHandler;
     private static delegate* unmanaged[Stdcall]<ExceptionPointers*, int> _previousExceptionHandler;
-    private static X64.CodeBuffer? _embeddedFaultEntry;
-
-    internal static nint InstallForEmbeddedMachine()
-    {
-#if SH4_DYNAREC_NONE
-        return 0;
-#else
-        if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
-            throw new PlatformNotSupportedException();
-        Sh4CodeBuffer buffer = Sh4RecompilerDriver.Current.CodeBuffer;
-        nuint start = buffer.ToExecutable(buffer.WritableBase);
-        X64.CodeBuffer entry = X64.CodeBuffer.Create(BuildEmbeddedFaultEntry(start, start + Sh4CodeBuffer.FullSize));
-        bool installed = false;
-        try
-        {
-            var callback = (delegate* unmanaged[Stdcall]<ExceptionPointers*, int>)entry.DangerousGetHandle();
-            nint handler = AddVectoredExceptionHandler(1, callback);
-            if (handler == 0)
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-            _embeddedFaultEntry = entry;
-            installed = true;
-            return handler;
-        }
-        finally
-        {
-            if (!installed)
-                entry.Dispose();
-        }
-#endif
-    }
-
-    internal static void UninstallForEmbeddedMachine(nint handler)
-    {
-        if (RemoveVectoredExceptionHandler(handler) == 0)
-            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-        try
-        {
-            _embeddedFaultEntry?.Dispose();
-        }
-        finally
-        {
-            _embeddedFaultEntry = null;
-        }
-    }
-
-    private static byte[] BuildEmbeddedFaultEntry(nuint start, nuint end)
-    {
-        const X64.Register exception = X64.Register.Rcx;
-        const X64.Register faultAddress = X64.Register.Rax;
-        const X64.Register bound = X64.Register.Rdx;
-        const X64.Width pointer = X64.Width.Qword;
-        int instructionAddressOffset = (int)Marshal.OffsetOf<ExceptionRecord>(nameof(ExceptionRecord.ExceptionAddress));
-        var emitter = new X64.Emitter();
-        emitter.Load(exception, 0, faultAddress, pointer);
-        emitter.Load(faultAddress, instructionAddressOffset, faultAddress, pointer);
-        emitter.MoveImmediate(unchecked((long)start), bound, pointer);
-        emitter.Binary(X64.Arithmetic.Compare, bound, faultAddress, pointer);
-        int belowStart = emitter.ReserveShortJump(X64.Condition.Carry);
-        emitter.MoveImmediate(unchecked((long)end), bound, pointer);
-        emitter.Binary(X64.Arithmetic.Compare, bound, faultAddress, pointer);
-        int afterEnd = emitter.ReserveShortJump(X64.Condition.NoCarry);
-        var callback = (delegate* unmanaged[Stdcall]<ExceptionPointers*, int>)&HandleEmbeddedFault;
-        emitter.MoveImmediate((long)(nint)callback, faultAddress, pointer);
-        emitter.JumpRegister(faultAddress);
-        emitter.PatchShortJump(belowStart, emitter.Position);
-        emitter.PatchShortJump(afterEnd, emitter.Position);
-        emitter.MoveImmediate(ContinueSearch, faultAddress, X64.Width.Dword);
-        emitter.Return();
-        return emitter.ToArray();
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int HandleEmbeddedFault(ExceptionPointers* exception)
-    {
-        if (exception->ExceptionRecord->Code != AccessViolation)
-            return ContinueSearch;
-        return TryHandleMemoryFault(exception, out _) ? ContinueExecution : ContinueSearch;
-    }
 
     private static string GetThreadName()
     {
@@ -131,37 +52,6 @@ internal static unsafe class Sh4WindowsFaultHandler
                 context.StackPointer = x86->Esp;
                 context.Eax = x86->Eax;
                 context.Ecx = x86->Ecx;
-                break;
-        }
-    }
-
-    private static void WriteContext(ExceptionPointers* exception, ref Sh4HostContext context)
-    {
-        switch (RuntimeInformation.ProcessArchitecture)
-        {
-            case Architecture.X64:
-                var x64 = (X64Context*)exception->ContextRecord;
-                x64->Rip = context.ProgramCounter;
-                x64->Rsp = context.StackPointer;
-                x64->R9 = context.R9;
-                x64->Rcx = context.Rcx;
-                break;
-            case Architecture.Arm:
-                var arm = (ArmContext*)exception->ContextRecord;
-                arm->Pc = (uint)context.ProgramCounter;
-                context.Arm32Registers.CopyTo(new Span<uint>(arm->Registers, 15));
-                break;
-            case Architecture.Arm64:
-                var arm64 = (Arm64Context*)exception->ContextRecord;
-                arm64->Pc = context.ProgramCounter;
-                arm64->X0 = context.X0;
-                break;
-            case Architecture.X86:
-                var x86 = (X86Context*)exception->ContextRecord;
-                x86->Eip = (uint)context.ProgramCounter;
-                x86->Esp = (uint)context.StackPointer;
-                x86->Eax = context.Eax;
-                x86->Ecx = context.Ecx;
                 break;
         }
     }
@@ -208,19 +98,9 @@ internal static unsafe class Sh4WindowsFaultHandler
             return true;
         if (PvrTextureCache.VramLockedWrite((byte*)address))
             return true;
-#if !SH4_DYNAREC_NONE
-        if (Sh4RecompilerDriver.Current.AddressSpace.BlockManagerLockedWrite(address))
-            return true;
-#endif
 
         ReadContext(exception, ref context);
-#if !SH4_DYNAREC_NONE
-        if (Sh4NativeBackend.Current is { } backend && backend.Rewrite(ref context, address))
-        {
-            WriteContext(exception, ref context);
-            return true;
-        }
-#endif
+
         return false;
     }
 

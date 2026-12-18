@@ -272,8 +272,15 @@ internal sealed class AcornEmuMachineFactory : IEmulatorAdapter
         return EmulationFirmwareCompatibility.Incompatible;
     }
 
-    public IReadOnlyList<EmulationSettingsBlock> DescribeSettings(MachineConfiguration configuration, EmulatorManagementContext? context = null)
-        => [.. DescribeHardwareSettings(configuration), .. ModelAIoFunctions.Describe(configuration), .. AudioMixerFunctions.Describe(configuration, DescribeHardwareMediaDevices(configuration)), .. PointerInputFunctions.Describe(configuration)];
+    public IReadOnlyList<EmulationSettingsBlock> DescribeSettings(
+        MachineConfiguration configuration, EmulatorManagementContext? context = null)
+        => Intel80186ExecutionFunctions.Append(configuration,
+            Motorola6809ExecutionFunctions.Append(configuration,
+            Mos6502ExecutionFunctions.Append(configuration,
+            [.. DescribeHardwareSettings(configuration),
+             .. ModelAIoFunctions.Describe(configuration),
+             .. AudioMixerFunctions.Describe(configuration, DescribeHardwareMediaDevices(configuration)),
+             .. PointerInputFunctions.Describe(configuration)])));
 
     private IReadOnlyList<EmulationSettingsBlock> DescribeHardwareSettings(MachineConfiguration configuration)
     {
@@ -312,4 +319,3 @@ internal sealed class AcornEmuMachineFactory : IEmulatorAdapter
         ];
     }
 }
-

@@ -49,6 +49,7 @@ internal static partial class Jit
         IReadOnlyList<HelperSignature> Helpers { get; }
         Key GetKey();
         void CommitKey(Key key);
+        void SetInstructionPoint(Key instruction);
         CaptureResult Capture(Key key);
         StepResult InterpretInstruction();
         StepResult HandleFault();

@@ -172,14 +172,12 @@ internal static class Sh4ContextLayout
     internal const uint CycleCounter = 372;
     internal const uint StoreQueueWriter = 376;
 
-    internal const int FpcbSize = 32 * 1024 * 1024 / 2;
-    internal const int FpcbMask = FpcbSize - 1;
 #if SH4_HOST_ARM
-    internal const int FpcbPadding = 0x100000;
+    internal const int ControlBlockPadding = 0x100000;
 #else
-    internal const int FpcbPadding = 0x10000;
+    internal const int ControlBlockPadding = 0x10000;
 #endif
-    internal static nuint ControlBlockSize => (nuint)FpcbSize * (nuint)IntPtr.Size + (nuint)FpcbPadding;
+    internal static nuint ControlBlockSize => (nuint)ControlBlockPadding;
 }
 
 
@@ -249,12 +247,6 @@ internal struct Sh4ContextData
 
 internal readonly unsafe struct Sh4RecompilerControlBlock(nuint address)
 {
-    internal Span<nuint> BlockPointers => new((void*)address, Sh4ContextLayout.FpcbSize);
-
-    internal Span<byte> Padding =>
-        new((void*)(address + (nuint)Sh4ContextLayout.FpcbSize * (nuint)sizeof(nuint)),
-            Sh4ContextLayout.FpcbPadding - Sh4ContextLayout.Size);
-
     internal ref Sh4ContextData Context =>
         ref *(Sh4ContextData*)(address + Sh4ContextLayout.ControlBlockSize - Sh4ContextLayout.Size);
 }

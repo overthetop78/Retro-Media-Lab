@@ -5,12 +5,17 @@ namespace RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
 
 public sealed partial class CpuArm26
 {
-    public bool CanLoadContext(ReadOnlySpan<byte> state) => ParseContext(state) is not null;
+    public bool CanLoadContext(ReadOnlySpan<byte> state)
+    {
+        using var parsed = ParseContext(state);
+        return parsed is not null;
+    }
 
     public void LoadContext(ReadOnlySpan<byte> state)
     {
-        var parsed = ParseContext(state) ?? throw new ArgumentException("Invalid ARM26 context.", nameof(state));
-        parsed._registers.CopyTo(_registers, 0);
+        using var parsed = ParseContext(state) ?? throw new ArgumentException("Invalid ARM26 context.", nameof(state));
+        InvalidatePortableCode();
+        parsed._registers.AsSpan(0, C.RegisterCount).CopyTo(_registers);
         parsed._pipeline.CopyTo(_pipeline, 0);
         parsed._prefetchAborts.CopyTo(_prefetchAborts, 0);
         parsed._cacheWords.CopyTo(_cacheWords, 0);
