@@ -26,4 +26,5 @@
     <PackageReference Include="Vortice.VulkanMemoryAllocator" Version="1.8.0" />
     <PackageReference Include="XbrzSharp" Version="1.1.0" />
   </ItemGroup>
+  <Import Project="Common/Dynarec/Platforms/MacOS/Native/Native.Jit.Mapping.targets" />
 </Project>

@@ -1,0 +1,42 @@
+<Project>
+  <PropertyGroup>
+    <RmlMacJitName>libretromedialab.chips.dynarec.macos.dylib</RmlMacJitName>
+    <RmlMacJitHost>$([MSBuild]::IsOSPlatform('OSX'))</RmlMacJitHost>
+    <RmlMacJitNeeded Condition="'$(RmlMacJitHost)' == 'true' Or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx-'))">true</RmlMacJitNeeded>
+    <RmlMacJitCompiler Condition="'$(RmlMacJitCompiler)' == ''">clang</RmlMacJitCompiler>
+    <RmlMacJitDirectory>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'native', 'macos'))/</RmlMacJitDirectory>
+    <RmlMacJitBuild Condition="'$(RmlMacJitLibrary)' == '' And '$(RmlMacJitHost)' == 'true'">true</RmlMacJitBuild>
+    <RmlMacJitSource>$(MSBuildThisFileDirectory)Native.Jit.Mapping.c</RmlMacJitSource>
+    <RmlMacJitHeader>$(MSBuildThisFileDirectory)Native.Jit.Mapping.h</RmlMacJitHeader>
+    <RmlMacJitLibrary Condition="'$(RmlMacJitLibrary)' == '' And '$(RmlMacJitHost)' == 'true'">$(RmlMacJitDirectory)$(RmlMacJitName)</RmlMacJitLibrary>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(RmlMacJitNeeded)' == 'true' And '$(RmlMacJitLibrary)' != ''">
+    <None Include="$(RmlMacJitLibrary)"
+          Link="$(RmlMacJitName)"
+          TargetPath="$(RmlMacJitName)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          Pack="true"
+          PackagePath="runtimes/osx/native/$(RmlMacJitName)" />
+  </ItemGroup>
+
+  <Target Name="ValidateRmlMacJitLibrary"
+          BeforeTargets="PrepareForBuild;GetCopyToOutputDirectoryItems"
+          Condition="'$(RmlMacJitNeeded)' == 'true'">
+    <Error Condition="'$(RmlMacJitLibrary)' == ''"
+           Text="A macOS target requires RmlMacJitLibrary when building outside macOS." />
+    <Error Condition="'$(RmlMacJitBuild)' != 'true' And !Exists('$(RmlMacJitLibrary)')"
+           Text="RmlMacJitLibrary does not identify an existing macOS native library." />
+  </Target>
+
+  <Target Name="BuildRmlMacJitLibrary"
+          BeforeTargets="PrepareForBuild;GetCopyToOutputDirectoryItems"
+          DependsOnTargets="ValidateRmlMacJitLibrary"
+          Inputs="$(RmlMacJitSource);$(RmlMacJitHeader);$(MSBuildThisFileFullPath)"
+          Outputs="$(RmlMacJitLibrary)"
+          Condition="'$(RmlMacJitBuild)' == 'true' And '$(RmlMacJitNeeded)' == 'true'">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(RmlMacJitLibrary)'))" />
+    <Exec Command="&quot;$(RmlMacJitCompiler)&quot; -dynamiclib -O2 -Wall -Wextra -Werror -fvisibility=hidden -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -Wl,-install_name,@rpath/$(RmlMacJitName) &quot;$(RmlMacJitSource)&quot; -o &quot;$(RmlMacJitLibrary)&quot;" />
+  </Target>
+</Project>

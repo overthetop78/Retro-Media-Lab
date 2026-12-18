@@ -67,18 +67,25 @@ internal static partial class X64
         /// <summary>Registers optional Windows v1 unwind data owned by this allocation.</summary>
         public static unsafe X64.CodeBuffer Create(ReadOnlySpan<byte> code, ReadOnlySpan<byte> unwindInfo)
         {
-            if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
-                throw new PlatformNotSupportedException("Native code execution requires Windows x64.");
-            if (code.IsEmpty) throw new ArgumentException("Native code cannot be empty.", nameof(code));
-            if (!unwindInfo.IsEmpty && (unwindInfo.Length < 4 || unwindInfo[0] != 1
-                || unwindInfo[1] > code.Length || unwindInfo[3] != 0
-                || unwindInfo.Length != ((4 + unwindInfo[2] * 2 + 3) & ~3)))
-                throw new ArgumentException("Expected aligned Windows x64 UNWIND_INFO v1 without a frame register or handlers.", nameof(unwindInfo));
+            if (!OperatingSystem.IsWindows() ||
+                RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64)
+                throw new PlatformNotSupportedException(Native.AbiErrors.Platform);
+            if (code.IsEmpty)
+                throw new ArgumentException(Native.MappingErrors.Allocation, nameof(code));
+            int alignment = CodeBufferConstants.UnwindAlignment;
+            if (!unwindInfo.IsEmpty &&
+                (unwindInfo.Length < CodeBufferConstants.UnwindHeaderBytes ||
+                 unwindInfo[0] != CodeBufferConstants.UnwindVersion ||
+                 unwindInfo[1] > code.Length || unwindInfo[3] != 0 ||
+                 unwindInfo.Length != ((CodeBufferConstants.UnwindHeaderBytes +
+                    unwindInfo[2] * CodeBufferConstants.UnwindSlotBytes + alignment - 1) & ~(alignment - 1))))
+                throw new ArgumentException(CodeBufferConstants.UnwindDescription, nameof(unwindInfo));
             RetryPendingReleases();
             var buffer = new X64.CodeBuffer(code.Length);
-            int unwindOffset = checked((code.Length + 3) & ~3);
+            int unwindOffset = checked((code.Length + alignment - 1) & ~(alignment - 1));
             int tableOffset = checked(unwindOffset + unwindInfo.Length);
-            int size = unwindInfo.IsEmpty ? code.Length : checked(tableOffset + 12);
+            int size = unwindInfo.IsEmpty ? code.Length
+                : checked(tableOffset + CodeBufferConstants.RuntimeFunctionBytes);
             bool published = false;
             try
             {
@@ -90,9 +97,14 @@ internal static partial class X64
                 if (!unwindInfo.IsEmpty)
                 {
                     buffer._allocation.Write(unwindOffset, unwindInfo);
+                    Span<byte> entry = stackalloc byte[CodeBufferConstants.RuntimeFunctionBytes];
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(entry, 0);
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+                        entry.Slice(sizeof(uint)), checked((uint)code.Length));
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+                        entry.Slice(2 * sizeof(uint)), checked((uint)unwindOffset));
+                    buffer._allocation.Write(tableOffset, entry);
                     table = buffer.handle + tableOffset;
-                    uint* entry = (uint*)table;
-                    entry[0] = 0; entry[1] = (uint)code.Length; entry[2] = (uint)unwindOffset;
                 }
                 buffer._allocation.Publish();
                 if (table != 0)
@@ -104,7 +116,11 @@ internal static partial class X64
                 published = true;
                 return buffer;
             }
-            finally { if (!published) buffer.Dispose(); }
+            finally
+            {
+                if (!published)
+                    buffer.Dispose();
+            }
         }
 
         public uint Execute(nint registers, nint state, nint memory = 0) => unchecked((uint)ExecuteLinked(registers, state, memory, 0));
