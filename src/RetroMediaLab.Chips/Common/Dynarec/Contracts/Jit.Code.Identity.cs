@@ -21,8 +21,7 @@ internal static partial class Jit
         internal Key Key => _bindingKey;
         internal uint BaseCycles => _block.Terminal.Cycles;
         internal int RequiredHomeBytes => checked(_block.Types.Length * AllocationConstants.SlotBytes);
-        internal int RequiredArguments => Math.Max(RegisterPools.MemoryHelperArguments,
-            _block.Calls.Length == 0 ? 0 : _block.Calls.Max(call => call.Arguments.Length));
+        internal int RequiredArguments { get; }
         internal Access GetAccess(int index) => _block.Accesses[index];
         internal ReadOnlySpan<Dependency> CapturedDependencies => _block.Dependencies;
         internal Dependency[] CopyDependencies() => (Dependency[])_block.Dependencies.Clone();
@@ -38,6 +37,10 @@ internal static partial class Jit
             _bindingKey = block.Key;
             _block = Clone(block, options.ParameterizedPc);
             Verify(_block);
+            int requiredArguments = RegisterPools.MemoryHelperArguments;
+            foreach (CallSite call in _block.Calls)
+                requiredArguments = Math.Max(requiredArguments, call.Arguments.Length);
+            RequiredArguments = requiredArguments;
             if (!options.GuestFloatingEnvironment &&
                 (_block.FloatingStatusObservable ||
                  _block.Types.Any(type => type is not (IrType.I32 or IrType.I64)) ||
@@ -48,7 +51,15 @@ internal static partial class Jit
                 throw new ArgumentException(IrErrors.Access);
             foreach (Access access in _block.Accesses)
             {
-                if (!Array.Exists(_memoryLayouts, layout => layout.Space == access.Space))
+                bool found = false;
+                foreach (MemoryLayout layout in _memoryLayouts)
+                {
+                    if (layout.Space != access.Space)
+                        continue;
+                    found = true;
+                    break;
+                }
+                if (!found)
                     throw new ArgumentException(IrErrors.Access);
             }
             var hash = new HashCode();
@@ -110,22 +121,29 @@ internal static partial class Jit
 
         private static IrBlock Clone(IrBlock block, bool parameterizedPc)
         {
-            Instruction[] instructions = block.Instructions;
-            Key codeKey = block.Key;
-            if (parameterizedPc)
-            {
-                // Explicit frontend contract: all other PC uses are runtime state
-                // loads. Only one entry checkpoint may be made relative to the binding.
-                Instruction[] checkpoints = instructions.Where(node => node.Op == IrOp.Checkpoint).ToArray();
-                if (checkpoints.Length != 1 || checkpoints[0].Immediate != block.Key.Pc || checkpoints[0].High != 0)
-                    throw new ArgumentException(IrErrors.Capture);
-                instructions = instructions.Select(node => node.Op == IrOp.Checkpoint
-                    ? node with { Immediate = 0 } : node).ToArray();
-                codeKey = codeKey with { Pc = 0 };
-            }
-            return new(codeKey, block.StateBytes, instructions, block.Types,
-                block.Accesses, block.Calls, block.Dependencies,
+            Key codeKey = parameterizedPc ? block.Key with { Pc = 0 } : block.Key;
+            var result = new IrBlock(codeKey, block.StateBytes, block.Instructions,
+                block.Types, block.Accesses, block.Calls, block.Dependencies,
                 block.GuestSnapshot, block.Terminal, block.FloatingStatusObservable);
+
+            if (!parameterizedPc)
+                return result;
+
+            int checkpoint = -1;
+            for (int index = 0; index < result.Instructions.Length; index++)
+            {
+                Instruction node = result.Instructions[index];
+                if (node.Op != IrOp.Checkpoint)
+                    continue;
+                if (checkpoint >= 0 || node.Immediate != block.Key.Pc || node.High != 0)
+                    throw new ArgumentException(IrErrors.Capture);
+                checkpoint = index;
+            }
+            if (checkpoint < 0)
+                throw new ArgumentException(IrErrors.Capture);
+
+            result.Instructions[checkpoint] = result.Instructions[checkpoint] with { Immediate = 0 };
+            return result;
         }
     }
 }

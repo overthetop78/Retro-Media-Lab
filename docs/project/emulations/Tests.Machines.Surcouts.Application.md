@@ -198,3 +198,258 @@ Référence : `757c535b0`. Proposition : `Tests.Machines.Surcouts.Corrections.md
 
 - [x] Consolidation des dernières validations ciblées
   - [x] Supprimer `artifacts/Tests_Chips/Common/Dynarec/Temporary/Validation` créé pour B3, et les sorties isolées `artifacts/Tests_Machines/Acorn/Acorn A3010/Temporary/Integration.Validation` avec `Integration.Validation.targets`, après consolidation ; préserver les bancs et builds préexistants.
+
+## Dynarec commun — nettoyage demandé après 1cfc06a0e
+
+Application des corrections de `Dynarec.Common.Nettoyage.md`. Aucun test, build ou benchmark à lancer : validation ultérieure à la décision de l’utilisateur. Aucun commit demandé.
+
+- [x] Lot A — copies et parcours IR
+  - [x] A1 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Contracts/Jit.IR.Contracts.cs` : Supprimer les doubles copies des tableaux et des appels, avec les blocs de remplacement fournis.
+  - [x] A2 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Builder.cs` : Le Builder transfère ses tableaux neufs, avec les blocs de remplacement fournis.
+  - [x] A3 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Contracts/Jit.Code.Identity.cs` : Normalisation du PC sans tableaux LINQ temporaires, avec les blocs de remplacement fournis.
+  - [x] A4 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Contracts/Jit.Code.Identity.cs` : Calculer RequiredArguments une seule fois, avec les blocs de remplacement fournis.
+  - [x] A5 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Contracts/Jit.Code.Identity.cs` : Supprimer les allocations LINQ de validation des layouts, avec les blocs de remplacement fournis.
+  - [x] A6 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Identity.cs` : Ne pas reconstruire les identités lorsqu'il n'y a aucun Copy, avec les blocs de remplacement fournis.
+  - [x] A7 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Constant.Folding.cs` : FoldConstants : copie uniquement à la première transformation, avec les blocs de remplacement fournis.
+  - [x] A8 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.State.Forwarding.cs` : ForwardState : supprimer les closures et les copies de filtrage, avec les blocs de remplacement fournis.
+  - [x] A9 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Optimization.cs` : Éliminer les vérifications répétées sur le snapshot privé, avec les blocs de remplacement fournis.
+  - [x] A10 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Register.Allocator.cs` : RegisterAllocator ne revérifie pas un bloc déjà contrôlé, avec les blocs de remplacement fournis.
+- [x] Lot B — préparation de compilation commune
+  - [x] B0 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Compilation.Service.cs` : ajouter `PrepareCompilation` dans Jit, avant CompilationService, avec le code fourni.
+  - [x] BArm64 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Values.cs` : remplacer le constructeur par l’appel à PrepareCompilation fourni.
+  - [x] BX64 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Values.cs` : remplacer le constructeur par l’appel à PrepareCompilation fourni.
+  - [x] BX86 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Values.cs` : remplacer le constructeur par l’appel à PrepareCompilation fourni.
+- [x] Lot C — coalescence du cache
+  - [x] C1 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Shared.Code.Cache.cs` : ajouter le dictionnaire _inFlight fourni.
+  - [x] C2 — Modifier `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Shared.Code.Cache.cs` : remplacer Acquire et ajouter CompileAndPublish selon les blocs fournis ; conserver les autres mécanismes.
+- [x] Lot D — regroupement exact du manifeste
+  - [x] Écrire les 81 destinations avant les suppressions
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Jit.Compilation.Queue.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.Compilation.Queue.cs`, `Services/Jit.Compilation.Queue.Lifecycle.cs`, `Services/Jit.Compilation.Work.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Jit.Compilation.Service.cs` : reprendre intégralement `Services/Jit.Compilation.Service.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Jit.Compilation.Pool.cs` : reprendre intégralement `Services/Jit.Compilation.Pool.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Jit.Entry.cs` : reprendre intégralement `Services/Jit.Entry.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Jit.Helper.State.Synchronization.cs` : reprendre intégralement `Services/Jit.Helper.State.Synchronization.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Execution.Engine.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.Execution.Engine.cs`, `Services/Jit.Execution.Lifecycle.cs`, `Services/Jit.Execution.Ownership.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Execution.Run.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.Execution.Run.cs`, `Services/Jit.Pending.Signals.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Execution.Compilation.cs` : reprendre intégralement `Services/Jit.Execution.Compilation.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Execution.Diagnostics.cs` : reprendre intégralement `Services/Jit.Execution.Diagnostics.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Execution.Clock.cs` : reprendre intégralement `Services/Jit.Execution.Clock.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Callback.Bridge.cs` : reprendre intégralement `Services/Jit.Callback.Bridge.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Frame.Memory.cs` : reprendre intégralement `Services/Jit.Frame.Memory.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Execution/Jit.Floating.Environment.cs` : reprendre intégralement `Services/Jit.Floating.Environment.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/IR/Jit.IR.Verification.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.IR.Verification.cs`, `Services/Jit.IR.Conditional.Scopes.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/IR/Jit.IR.Optimization.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.IR.Optimization.cs`, `Services/Jit.IR.Identity.cs`, `Services/Jit.IR.Constant.Folding.cs`, `Services/Jit.IR.Dead.Code.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/IR/Jit.IR.Builder.cs` : reprendre intégralement `Services/Jit.IR.Builder.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/IR/Jit.IR.State.Forwarding.cs` : reprendre intégralement `Services/Jit.IR.State.Forwarding.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Registers/Jit.Register.Allocator.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.Register.Allocator.cs`, `Services/Jit.Register.Reservation.cs`, `Services/Jit.Callback.Convention.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Registers/Jit.Liveness.cs` : reprendre intégralement `Services/Jit.Liveness.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Bindings/Jit.Dependency.Index.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.Dependency.Index.cs`, `Services/Jit.Dependency.Invalidation.cs`, `Services/Jit.Dependency.Ticket.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Bindings/Jit.Binding.Registry.cs` : reprendre intégralement `Services/Jit.Binding.Registry.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Bindings/Jit.Block.Binding.cs` : reprendre intégralement `Services/Jit.Block.Binding.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Bindings/Jit.Link.Memory.cs` : reprendre intégralement `Services/Jit.Link.Memory.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Memory/Jit.Native.Memory.Kernel.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.Native.Memory.Kernel.cs`, `Services/Jit.Native.Memory.Access.cs`, `Services/Jit.Native.Memory.Aliases.cs`, `Services/Jit.Native.Memory.Mapping.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Memory/Jit.Native.Page.Table.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Jit.Native.Page.Table.cs`, `Services/Jit.Native.Page.Table.Mapping.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Memory/Jit.Memory.Context.cs` : reprendre intégralement `Services/Jit.Memory.Context.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Memory/Jit.Memory.Value.Codec.cs` : reprendre intégralement `Services/Jit.Memory.Value.Codec.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Code.Owner.cs` : reprendre intégralement `Services/Native.Code.Owner.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Code.Pool.cs` : reprendre intégralement `Services/Native.Code.Pool.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Code.Mapping.cs` : reprendre intégralement `Services/Native.Code.Mapping.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.ExecutableMemory.cs` : reprendre intégralement `Services/Native.ExecutableMemory.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Availability.cs` : reprendre intégralement `Services/Native.Availability.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.CodeBuffer.cs` : reprendre intégralement `Services/Native.CodeBuffer.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Platform.cs` : reprendre intégralement `Services/Native.Platform.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Pending.Releases.cs` : reprendre intégralement `Services/Native.Pending.Releases.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Floating.Probe.cs` : reprendre intégralement `Services/Native.Floating.Probe.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Region.Allocator.cs` : reprendre intégralement `Services/Native.Region.Allocator.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Relocations.cs` : reprendre intégralement `Services/Native.Relocations.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Native.Shared.Code.Cache.cs` : reprendre intégralement `Services/Native.Shared.Code.Cache.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Unwind/Native.Dwarf.Unwind.Encoding.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Native.Dwarf.Unwind.Encoding.cs`, `Services/Native.Dwarf.Unwind.Actions.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Unwind/Native.Windows.Unwind.Encoding.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Native.Windows.Unwind.Encoding.cs`, `Services/Native.Windows.Arm64.Unwind.Encoding.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native/Unwind/Native.Dwarf.Registration.cs` : reprendre intégralement `Services/Native.Dwarf.Registration.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Compiler.cs` : reprendre intégralement `Services/Compilation/Arm64/Jit.Arm64.Compiler.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Control.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/Arm64/Jit.Arm64.Control.cs`, `Services/Compilation/Arm64/Jit.Arm64.Conditional.cs`, `Services/Compilation/Arm64/Jit.Arm64.Guard.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Integer.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/Arm64/Jit.Arm64.Integer.cs`, `Services/Compilation/Arm64/Jit.Arm64.Division.cs`, `Services/Compilation/Arm64/Jit.Arm64.Division.Wide.Word.cs`, `Services/Compilation/Arm64/Jit.Arm64.Leading.Zeros.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Floating.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/Arm64/Jit.Arm64.Vector.cs`, `Services/Compilation/Arm64/Jit.Arm64.Floating.Conversion.cs`, `Services/Compilation/Arm64/Jit.Arm64.Floating.Status.cs`, `Services/Compilation/Arm64/Jit.Arm64.Fma.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Memory.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/Arm64/Jit.Arm64.Memory.cs`, `Services/Compilation/Arm64/Jit.Arm64.Memory.Data.cs`, `Services/Compilation/Arm64/Jit.Arm64.Memory.Lookup.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Calls.cs` : reprendre intégralement `Services/Compilation/Arm64/Jit.Arm64.Calls.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Links.cs` : reprendre intégralement `Services/Compilation/Arm64/Jit.Arm64.Links.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Values.cs` : reprendre intégralement `Services/Compilation/Arm64/Jit.Arm64.Values.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.State.cs` : reprendre intégralement `Services/Compilation/Arm64/Jit.Arm64.State.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Compilation/Jit.Arm64.Entry.cs` : reprendre intégralement `Services/Jit.Entry.Arm64.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Compiler.cs` : reprendre intégralement `Services/Compilation/X64/Jit.X64.Compiler.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Control.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X64/Jit.X64.Control.cs`, `Services/Compilation/X64/Jit.X64.Conditional.cs`, `Services/Compilation/X64/Jit.X64.Guard.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Integer.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X64/Jit.X64.Integer.cs`, `Services/Compilation/X64/Jit.X64.Division.cs`, `Services/Compilation/X64/Jit.X64.Division.Wide.Word.cs`, `Services/Compilation/X64/Jit.X64.Leading.Zeros.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Floating.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X64/Jit.X64.Vector.cs`, `Services/Compilation/X64/Jit.X64.Floating.Conversion.cs`, `Services/Compilation/X64/Jit.X64.Floating.Status.cs`, `Services/Compilation/X64/Jit.X64.Fma.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Memory.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X64/Jit.X64.Memory.cs`, `Services/Compilation/X64/Jit.X64.Memory.Data.cs`, `Services/Compilation/X64/Jit.X64.Memory.Lookup.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Calls.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X64/Jit.X64.Calls.cs`, `Services/Compilation/X64/Jit.X64.Call.Arguments.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Links.cs` : reprendre intégralement `Services/Compilation/X64/Jit.X64.Links.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Values.cs` : reprendre intégralement `Services/Compilation/X64/Jit.X64.Values.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.State.cs` : reprendre intégralement `Services/Compilation/X64/Jit.X64.State.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/Compilation/Jit.X64.Entry.cs` : reprendre intégralement `Services/Jit.Entry.X64.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Compiler.cs` : reprendre intégralement `Services/Compilation/X86/Jit.X86.Compiler.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Control.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X86/Jit.X86.Control.cs`, `Services/Compilation/X86/Jit.X86.Conditional.cs`, `Services/Compilation/X86/Jit.X86.Guard.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Integer.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X86/Jit.X86.Integer.cs`, `Services/Compilation/X86/Jit.X86.Division.cs`, `Services/Compilation/X86/Jit.X86.Division.Wide.Word.cs`, `Services/Compilation/X86/Jit.X86.Leading.Zeros.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Floating.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X86/Jit.X86.Vector.cs`, `Services/Compilation/X86/Jit.X86.Floating.Conversion.cs`, `Services/Compilation/X86/Jit.X86.Floating.Status.cs`, `Services/Compilation/X86/Jit.X86.Fma.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Memory.cs` : réunir les using et les déclarations, dans cet ordre : `Services/Compilation/X86/Jit.X86.Memory.cs`, `Services/Compilation/X86/Jit.X86.Memory.Data.cs`, `Services/Compilation/X86/Jit.X86.Memory.Lookup.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Calls.cs` : reprendre intégralement `Services/Compilation/X86/Jit.X86.Calls.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Links.cs` : reprendre intégralement `Services/Compilation/X86/Jit.X86.Links.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Values.cs` : reprendre intégralement `Services/Compilation/X86/Jit.X86.Values.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.State.cs` : reprendre intégralement `Services/Compilation/X86/Jit.X86.State.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Shifts.cs` : reprendre intégralement `Services/Compilation/X86/Jit.X86.Shifts.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/Compilation/Jit.X86.Entry.cs` : reprendre intégralement `Services/Jit.Entry.X86.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Arm64.Emitter.Arithmetic.cs` : réunir les using et les déclarations, dans cet ordre : `Arm64/Services/Arm64.Emitter.Arithmetic.cs`, `Arm64/Services/Arm64.Emitter.Division.cs`, `Arm64/Services/Arm64.Emitter.Leading.Zeros.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Arm64.Emitter.Simd.cs` : réunir les using et les déclarations, dans cet ordre : `Arm64/Services/Arm64.Emitter.Simd.cs`, `Arm64/Services/Arm64.Emitter.Simd.Common.cs`, `Arm64/Services/Arm64.Emitter.Conversion.cs`, `Arm64/Services/Arm64.Emitter.Fma.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Arithmetic.cs` : réunir les using et les déclarations, dans cet ordre : `X64/Services/X64.Emitter.Arithmetic.cs`, `X64/Services/X64.Emitter.Leading.Zeros.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Simd.cs` : réunir les using et les déclarations, dans cet ordre : `X64/Services/X64.Emitter.Simd.cs`, `X64/Services/X64.Emitter.Simd.Common.cs`, `X64/Services/X64.Emitter.Conversion.cs`, `X64/Services/X64.Emitter.Fma.cs`, `X64/Services/X64.Emitter.Floating.State.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Control.cs` : réunir les using et les déclarations, dans cet ordre : `X64/Services/X64.Emitter.Control.cs`, `X64/Services/X64.Emitter.Exception.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Memory.cs` : réunir les using et les déclarations, dans cet ordre : `X64/Services/X64.Emitter.Memory.cs`, `X64/Services/X64.Emitter.Byte.Order.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Arithmetic.cs` : réunir les using et les déclarations, dans cet ordre : `X86/Services/X86.Emitter.Arithmetic.cs`, `X86/Services/X86.Emitter.Division.cs`, `X86/Services/X86.Emitter.Leading.Zeros.cs`.
+    - [x] Écrire `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Simd.cs` : réunir les using et les déclarations, dans cet ordre : `X86/Services/X86.Emitter.Simd.cs`, `X86/Services/X86.Emitter.Simd.Common.cs`, `X86/Services/X86.Emitter.Conversion.cs`, `X86/Services/X86.Emitter.Fma.cs`, `X86/Services/X86.Emitter.Floating.State.cs`.
+  - [x] Supprimer les seules anciennes sources remplacées
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Compilation.Queue.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Compilation.Queue.Lifecycle.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Compilation.Work.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Compilation.Service.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Compilation.Pool.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Entry.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Helper.State.Synchronization.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Engine.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Lifecycle.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Ownership.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Run.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Pending.Signals.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Compilation.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Diagnostics.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Clock.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Callback.Bridge.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Frame.Memory.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Floating.Environment.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Verification.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Conditional.Scopes.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Optimization.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Identity.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Constant.Folding.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Dead.Code.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.Builder.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.IR.State.Forwarding.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Register.Allocator.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Register.Reservation.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Callback.Convention.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Liveness.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Dependency.Index.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Dependency.Invalidation.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Dependency.Ticket.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Binding.Registry.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Block.Binding.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Link.Memory.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Native.Memory.Kernel.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Native.Memory.Access.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Native.Memory.Aliases.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Native.Memory.Mapping.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Native.Page.Table.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Native.Page.Table.Mapping.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Memory.Context.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Memory.Value.Codec.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Code.Owner.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Code.Pool.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Code.Mapping.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.ExecutableMemory.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Availability.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.CodeBuffer.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Platform.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Pending.Releases.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Floating.Probe.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Region.Allocator.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Relocations.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Shared.Code.Cache.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Dwarf.Unwind.Encoding.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Dwarf.Unwind.Actions.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Windows.Unwind.Encoding.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Windows.Arm64.Unwind.Encoding.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Dwarf.Registration.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Compiler.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Control.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Conditional.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Guard.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Integer.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Division.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Division.Wide.Word.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Leading.Zeros.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Vector.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Floating.Conversion.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Floating.Status.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Fma.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Memory.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Memory.Data.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Memory.Lookup.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Calls.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Links.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.Values.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64/Jit.Arm64.State.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Entry.Arm64.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Compiler.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Control.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Conditional.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Guard.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Integer.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Division.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Division.Wide.Word.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Leading.Zeros.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Vector.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Floating.Conversion.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Floating.Status.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Fma.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Memory.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Memory.Data.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Memory.Lookup.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Calls.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Call.Arguments.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Links.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.Values.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64/Jit.X64.State.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Entry.X64.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Compiler.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Control.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Conditional.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Guard.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Integer.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Division.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Division.Wide.Word.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Leading.Zeros.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Vector.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Floating.Conversion.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Floating.Status.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Fma.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Memory.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Memory.Data.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Memory.Lookup.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Calls.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Links.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Values.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.State.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86/Jit.X86.Shifts.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Entry.X86.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Arm64.Emitter.Division.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Arm64.Emitter.Leading.Zeros.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Arm64.Emitter.Simd.Common.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Arm64.Emitter.Conversion.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/Arm64/Services/Arm64.Emitter.Fma.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Leading.Zeros.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Simd.Common.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Conversion.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Fma.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Floating.State.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Exception.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X64/Services/X64.Emitter.Byte.Order.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Division.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Leading.Zeros.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Simd.Common.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Conversion.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Fma.cs` après écriture de sa destination.
+    - [x] Supprimer `src/RetroMediaLab.Chips/Common/Dynarec/X86/Services/X86.Emitter.Floating.State.cs` après écriture de sa destination.
+  - [x] Supprimer les trois anciens dossiers de compilation devenus vides, un par un
+    - [x] Supprimer le dossier vide `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/Arm64`.
+    - [x] Supprimer le dossier vide `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X64`.
+    - [x] Supprimer le dossier vide `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86`.
+
+Lots A à D appliqués au code : 226 → 158 fichiers C#. Aucun build, test ou benchmark exécuté pour ce nettoyage. La section de validation du document reste différée à la décision de l’utilisateur. Aucun commit effectué.

@@ -96,15 +96,33 @@ internal static partial class Jit
         internal IrBlock(Key key, int stateBytes, Instruction[] instructions,
             IrType[] types, Access[] accesses, CallSite[] calls, Dependency[] dependencies,
             ReadOnlySpan<byte> guestSnapshot, Terminal terminal, bool floatingStatusObservable = true)
+            : this(key, stateBytes, instructions, types, accesses, calls, dependencies,
+                guestSnapshot, terminal, floatingStatusObservable, takeOwnership: false)
+        {
+        }
+
+        // Only use with freshly allocated arrays exclusively owned by the caller.
+        internal static IrBlock FromOwnedArrays(Key key, int stateBytes, Instruction[] instructions,
+            IrType[] types, Access[] accesses, CallSite[] calls, Dependency[] dependencies,
+            ReadOnlySpan<byte> guestSnapshot, Terminal terminal, bool floatingStatusObservable)
+            => new(key, stateBytes, instructions, types, accesses, calls, dependencies,
+                guestSnapshot, terminal, floatingStatusObservable, takeOwnership: true);
+
+        private IrBlock(Key key, int stateBytes, Instruction[] instructions,
+            IrType[] types, Access[] accesses, CallSite[] calls, Dependency[] dependencies,
+            ReadOnlySpan<byte> guestSnapshot, Terminal terminal, bool floatingStatusObservable,
+            bool takeOwnership)
         {
             Key = key;
             StateBytes = stateBytes;
-            Instructions = (Instruction[])instructions.Clone();
-            Types = (IrType[])types.Clone();
-            Accesses = (Access[])accesses.Clone();
-            Calls = calls.Select(c => new CallSite(c.Helper, c.Arguments, c.StateEffects)).ToArray();
+            Instructions = takeOwnership ? instructions : (Instruction[])instructions.Clone();
+            Types = takeOwnership ? types : (IrType[])types.Clone();
+            Accesses = takeOwnership ? accesses : (Access[])accesses.Clone();
+            Calls = takeOwnership ? calls : (CallSite[])calls.Clone();
+            foreach (CallSite call in Calls)
+                ArgumentNullException.ThrowIfNull(call);
             FloatingStatusObservable = floatingStatusObservable;
-            Dependencies = (Dependency[])dependencies.Clone();
+            Dependencies = takeOwnership ? dependencies : (Dependency[])dependencies.Clone();
             GuestSnapshot = guestSnapshot.ToArray();
             Terminal = terminal;
         }
