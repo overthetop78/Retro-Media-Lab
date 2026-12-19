@@ -12,20 +12,7 @@ public partial class Cpu6502
     private sealed unsafe partial class PortableFrontend
     {
         private static bool CanCompileDirectRead(CapturedInstruction instruction)
-        {
-            var operation = (Op)(instruction.Descriptor & N.ByteMask);
-            var mode = (Mode)((instruction.Descriptor >> N.MetadataModeShift) & N.ByteMask);
-            if (mode == Mode.Accumulator)
-                return operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror;
-            if (mode == Mode.Implied)
-                return operation is Op.Tax or Op.Tay or Op.Txa or Op.Tya or Op.Tsx or Op.Txs
-                    or Op.Dex or Op.Dey or Op.Inx or Op.Iny or Op.Clc or Op.Sec or Op.Cli
-                    or Op.Sei or Op.Clv or Op.Nop;
-            return mode is Mode.Immediate or Mode.ZeroPage or Mode.Absolute or Mode.ZeroPageX or Mode.ZeroPageY
-                    or Mode.AbsoluteX or Mode.AbsoluteY or Mode.IndexedIndirect or Mode.IndirectIndexed
-                && operation is Op.Ora or Op.And or Op.Eor or Op.Adc or Op.Sbc or Op.Lda
-                    or Op.Ldx or Op.Ldy or Op.Cmp or Op.Cpx or Op.Cpy or Op.Bit or Op.Nop;
-        }
+            => instruction.DirectReadCandidate;
 
         private sealed partial class PhaseEmitter
         {

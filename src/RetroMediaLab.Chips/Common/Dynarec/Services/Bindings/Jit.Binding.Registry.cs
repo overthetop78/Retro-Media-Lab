@@ -205,7 +205,8 @@ internal static partial class Jit
             if (!_nativeActive)
                 throw new InvalidOperationException(IrErrors.Link);
             _nativeActive = false;
-            ReleaseRetired();
+            if (_retired is not null)
+                ReleaseRetired();
         }
 
         internal void Retire(BlockBinding binding)
@@ -245,16 +246,10 @@ internal static partial class Jit
         internal void RetireAll()
         {
             EnsureOwner();
-            while (_keys.Count != 0)
-            {
-                BlockBinding? first = null;
-                foreach (BlockBinding binding in _keys.Values)
-                {
-                    first = binding;
-                    break;
-                }
-                Retire(first!);
-            }
+            while (_oldest is BlockBinding binding)
+                Retire(binding);
+            if (_keys.Count != 0)
+                throw new InvalidOperationException(IrErrors.Link);
         }
 
         private void ReleaseRetired()

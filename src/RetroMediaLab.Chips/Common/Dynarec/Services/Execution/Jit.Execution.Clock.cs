@@ -1,9 +1,12 @@
+using System.Threading;
+
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
 internal static partial class Jit
 {
     internal sealed unsafe class ExecutionClock(IFrontend frontend)
     {
+        private readonly bool _usesEventDeadline = frontend.UsesEventDeadline;
         private ulong _requested;
         private ulong _committed;
         internal ulong Committed => _committed;
@@ -20,7 +23,10 @@ internal static partial class Jit
         {
             if (executed >= _requested)
                 return 0;
-            return Math.Min(_requested - executed, frontend.CyclesUntilEvent);
+            ulong remaining = _requested - executed;
+            return _usesEventDeadline
+                ? Math.Min(remaining, frontend.CyclesUntilEvent)
+                : remaining;
         }
 
         internal void ProcessDueEvents()
@@ -79,17 +85,29 @@ internal static partial class Jit
 
         private void RefreshHorizon(ExecutionFrame* frame)
         {
-            ulong caller = frame->ExecutedCycles >= _requested ? 0 : _requested - frame->ExecutedCycles;
-            ulong position = checked((ulong)frame->CallbackCycles + frame->DynamicCycles);
-            ulong untilEvent = frontend.CyclesUntilEvent;
-            ulong eventLimit = untilEvent > ulong.MaxValue - position ? ulong.MaxValue : position + untilEvent;
-            ulong limit = Math.Min(caller, eventLimit);
+            ulong limit = frame->ExecutedCycles >= _requested
+                ? 0 : _requested - frame->ExecutedCycles;
+
+            if (_usesEventDeadline)
+            {
+                ulong position = checked((ulong)frame->CallbackCycles + frame->DynamicCycles);
+                ulong untilEvent = frontend.CyclesUntilEvent;
+                if (untilEvent < limit && position < limit - untilEvent)
+                    limit = position + untilEvent;
+            }
+
             frame->RemainingCycles = checked((long)limit);
             ulong projected = checked((ulong)frame->BlockCycles + frame->DynamicCycles);
-            if (projected > limit)
-                AddPending(frame, PendingExit.Deadline);
-            else
-                RemovePending(frame, PendingExit.Deadline);
+            bool required = projected > limit;
+            bool pending = (Volatile.Read(ref frame->Pending)
+                & (uint)PendingExit.Deadline) != 0;
+            if (required != pending)
+            {
+                if (required)
+                    AddPending(frame, PendingExit.Deadline);
+                else
+                    RemovePending(frame, PendingExit.Deadline);
+            }
         }
     }
 }

@@ -74,6 +74,7 @@ internal sealed unsafe partial class Sh2PortableFrontend : J.IFrontend, IDisposa
     {
         if (key != _state.GetJitKey()) throw new InvalidOperationException(N.StateError);
     }
+    public bool UsesEventDeadline => false;
     public ulong CyclesUntilEvent => ulong.MaxValue;
     public void AdvanceCycles(ulong cycles)
     {

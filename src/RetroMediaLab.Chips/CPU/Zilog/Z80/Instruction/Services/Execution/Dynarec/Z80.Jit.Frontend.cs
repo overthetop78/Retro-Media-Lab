@@ -100,6 +100,7 @@ public sealed partial class CpuZ80<TBus> where TBus : class, ICpuZ80Bus
             if (key != _cpu.ExportPortable())
                 throw new InvalidOperationException(N.StateError);
         }
+        public bool UsesEventDeadline => false;
         public ulong CyclesUntilEvent => ulong.MaxValue;
         public void AdvanceCycles(ulong cycles)
         {

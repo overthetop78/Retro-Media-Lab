@@ -18,6 +18,8 @@ internal static partial class Jit
         private readonly ExecutionClock _clock;
         private readonly Func<nint, CodeIdentity> _resolveIdentity;
         private readonly Action<BlockBinding> _retire;
+        [ThreadStatic]
+        private static CallbackBridge? s_cachedOwner;
         private GCHandle _weakOwner;
         private ExecutionFrame* _activeFrame;
         private bool _leased;
@@ -82,6 +84,7 @@ internal static partial class Jit
                 _activeFrame = frame;
                 _failure = null;
                 _leased = true;
+                s_cachedOwner = this;
             }
             catch
             {
@@ -96,6 +99,8 @@ internal static partial class Jit
             EnsureOwner();
             if (!_leased)
                 return;
+            if (ReferenceEquals(s_cachedOwner, this))
+                s_cachedOwner = null;
             ExecutionFrame* frame = _activeFrame;
             _activeFrame = null;
             _identityLinks = 0;
@@ -139,12 +144,18 @@ internal static partial class Jit
             {
                 if (frame == null || frame->OwnerHandle == 0)
                     return (uint)CallbackResult.Fault;
-                owner = GCHandle.FromIntPtr(frame->OwnerHandle).Target as CallbackBridge;
-                if (owner is null)
-                    return (uint)CallbackResult.Fault;
-                owner.EnsureOwner();
+                owner = s_cachedOwner;
+                if (owner is null || owner._activeFrame != frame ||
+                    GCHandle.ToIntPtr(owner._weakOwner) != frame->OwnerHandle)
+                {
+                    owner = GCHandle.FromIntPtr(frame->OwnerHandle).Target as CallbackBridge;
+                    if (owner is null)
+                        return (uint)CallbackResult.Fault;
+                    owner.EnsureOwner();
+                }
                 if (!owner._leased || owner._activeFrame != frame || owner._failure is not null)
                     return (uint)CallbackResult.Fault;
+                s_cachedOwner = owner;
                 return (uint)owner.Execute(frame, arguments, operation);
             }
             catch (Exception exception)
@@ -178,9 +189,18 @@ internal static partial class Jit
             CodeIdentity identity = _identity;
             if (identity.Options.GuestFloatingEnvironment)
                 _frontend.SetFloatingEnvironment(_target, ReadFloatingEnvironment(frame));
-            if (operation != CallbackSlots.Invoke ||
-                (uint)frame->HelperId >= (uint)_frontend.Helpers.Count ||
-                _frontend.Helpers[frame->HelperId].StateEffects != HelperStateEffects.None)
+            int helperId = frame->HelperId;
+            HelperSignature? signature = null;
+            if (operation == CallbackSlots.Invoke)
+            {
+                IReadOnlyList<HelperSignature> helpers = _frontend.Helpers;
+                if ((uint)helperId >= (uint)helpers.Count)
+                    throw new InvalidOperationException(IrErrors.CallbackTiming);
+                signature = helpers[helperId];
+                if (frame->ArgumentCount != signature.Arguments.Length)
+                    throw new InvalidOperationException(IrErrors.CallbackTiming);
+            }
+            if (signature is null || signature.StateEffects != HelperStateEffects.None)
             {
                 var instruction = new Key(frame->CheckpointPc, frame->Mode, frame->Variant);
                 if (operation == CallbackSlots.Invoke)
@@ -192,7 +212,7 @@ internal static partial class Jit
                             throw new InvalidOperationException(IrErrors.CallbackTiming);
                         dirty = frame->AccessId == HelperStateSynchronization.Dirty;
                     }
-                    _frontend.PrepareHelper(frame->HelperId, instruction, dirty);
+                    _frontend.PrepareHelper(helperId, instruction, dirty);
                 }
                 else
                     _frontend.SetInstructionPoint(instruction);
@@ -201,10 +221,7 @@ internal static partial class Jit
             CallbackEffect effect;
             if (operation == CallbackSlots.Invoke)
             {
-                if ((uint)frame->HelperId >= (uint)_frontend.Helpers.Count ||
-                    frame->ArgumentCount != _frontend.Helpers[frame->HelperId].Arguments.Length)
-                    throw new InvalidOperationException(IrErrors.CallbackTiming);
-                effect = _frontend.InvokeHelper(frame->HelperId,
+                effect = _frontend.InvokeHelper(helperId,
                     new ReadOnlySpan<Slot>(arguments, frame->ArgumentCount), out Slot result);
                 frame->Result = result;
             }

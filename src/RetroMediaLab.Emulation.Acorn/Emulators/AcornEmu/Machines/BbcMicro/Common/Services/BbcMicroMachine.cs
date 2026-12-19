@@ -50,6 +50,7 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
     private readonly Winchester _winchester;
     private long _winchesterWakeTick = long.MaxValue;
     private readonly Econet _econet;
+    private readonly bool _econetClockEnabled;
     private readonly Via6522 _via = new();
     private readonly Via6522? _userVia;
     private readonly UserPortPointer? _pointer;
@@ -151,6 +152,7 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
         {
             NextClockEventChanged = next => _winchesterWakeTick = next ?? long.MaxValue
         };
+        _econetClockEnabled = econetInterface;
         _econet = new Econet(econetInterface, econetStation, econetCyclesPerByte);
         if (videoStandard is not (EmulationVideoStandard.Pal or EmulationVideoStandard.Ntsc)) throw new ArgumentOutOfRangeException(nameof(videoStandard));
         _cyclesPerFrame = videoStandard == EmulationVideoStandard.Ntsc ? BbcMicroModelConstants.NtscCyclesPerFrame : BbcMicroModelConstants.CyclesPerFrame;
@@ -289,7 +291,7 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
         if (_ticks >= _pointerWakeTick) _pointer!.AdvanceTo(_ticks);
         _disks.Tick();
         if (_ticks >= _winchesterWakeTick) _winchesterWakeTick = _winchester.AdvanceTo(_ticks);
-        _econet.Tick();
+        if (_econetClockEnabled) _econet.Tick();
         Video.Tick();
         ClockVia();
         if ((_ticks & Io.ViaPhaseMask) == Io.ViaTrailingPhase)

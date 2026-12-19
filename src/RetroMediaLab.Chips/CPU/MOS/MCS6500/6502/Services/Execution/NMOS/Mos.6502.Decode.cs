@@ -1,3 +1,4 @@
+using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums;
 
 namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
@@ -15,6 +16,13 @@ public partial class Cpu6502
         public readonly bool Modifies = operation is Cpu6502Operation.Asl or Cpu6502Operation.Lsr or Cpu6502Operation.Rol
             or Cpu6502Operation.Ror or Cpu6502Operation.Inc or Cpu6502Operation.Dec or Cpu6502Operation.Slo or Cpu6502Operation.Rla
             or Cpu6502Operation.Sre or Cpu6502Operation.Rra or Cpu6502Operation.Dcp or Cpu6502Operation.Isc;
+        public readonly Phase FirstPhase = operation switch
+        {
+            Cpu6502Operation.Brk => Phase.BrkPadding,
+            Cpu6502Operation.Jam => Phase.JamOperand,
+            _ => mode is Cpu6502AddressMode.Implied or Cpu6502AddressMode.Accumulator
+                ? Phase.Implied : Phase.OperandLow
+        };
     }
 
     // L'index est le codage de l'opcode ; chaque ligne correspond à son quartet de poids fort.

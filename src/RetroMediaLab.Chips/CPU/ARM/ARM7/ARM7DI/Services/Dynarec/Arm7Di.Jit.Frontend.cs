@@ -80,6 +80,7 @@ internal static unsafe partial class Arm7Di
         {
             if (key != GetPortableKey()) throw new InvalidOperationException(N.StateError);
         }
+        public bool UsesEventDeadline => false;
         public ulong CyclesUntilEvent => ulong.MaxValue;
         public void AdvanceCycles(ulong cycles)
         {

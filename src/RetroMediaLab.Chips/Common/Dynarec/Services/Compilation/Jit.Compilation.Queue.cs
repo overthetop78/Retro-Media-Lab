@@ -42,6 +42,9 @@ internal static partial class Jit
             _stop = new CancellationTokenSource();
         }
 
+        // Called only by the owning execution engine, between native chains.
+        internal bool HasReady => _pending.Count != 0 && !_ready.IsEmpty;
+
         internal bool CanAccept
         {
             get

@@ -117,6 +117,20 @@ internal static partial class Jit
             }
         }
 
+        internal void RetireCurrentNativeBinding()
+        {
+            EnsureOwner();
+
+            if (_runningFrame == null)
+                throw new InvalidOperationException(IrErrors.Link);
+
+            BlockBinding? binding =
+                _bindings.FindLinkSource(_runningFrame->CurrentLinks);
+
+            if (binding is not null)
+                _bindings.Retire(binding);
+        }
+
         internal void InvalidateCode()
         {
             EnsureOwner();

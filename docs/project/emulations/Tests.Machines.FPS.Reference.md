@@ -4,19 +4,19 @@
 
 1. Identifier le commit exact et les modèles effectivement pris en charge par les catalogues AcornEmu et SegaEmu. Créer le titre de la marque, de l’émulateur et de chaque machine avant de lancer sa mesure.
 2. Une machine = un banc de test, dans son propre dossier machine. Aucun raccordement de banc entre machines. Réutiliser les bancs existants et les adapter au protocole ci-dessous si nécessaire ; ne pas prendre un ancien résultat obtenu avec une autre durée comme référence équivalente.
-3. Conserver les builds validés et identifiés par commit dans `artifacts/Tests_Machines/<Marque>/<Machine>/Reference/{Debug,DebugOptimized,Release}/`, les états dans `States/`, les résultats dans `Results/` et les captures dans `ScreenShots/`. Préserver les anciennes références utiles sans les écraser. Réutiliser les builds compatibles sans les dupliquer ; ces références et états sont à conserver pour les futurs tests.
+3. Conserver les builds de référence validés et identifiés par commit dans `artifacts/Tests_Machines/<Marque>/<Machine>/Reference/{Debug,DebugOptimized,Release}/`, les états dans `States/`, les résultats dans `Results/` et les captures dans `ScreenShots/`. Préserver les anciennes références utiles sans les écraser. Écrire les nouveaux builds dans `Current/{Debug,DebugOptimized,Release}/` du dossier de chaque machine. Réutiliser les builds compatibles sans les dupliquer ; ces références et états sont à conserver pour les futurs tests.
 4. Réutiliser les états et captures existants lorsque leur scénario et leur compatibilité sont vérifiés ; conserver leurs chemins plutôt que les recréer ou les dupliquer. Utiliser directement les médias de `G:\Retro\` et les BIOS/ROM système d’AppData Retro Media Lab, sans copier ni modifier les originaux. Identifier les fichiers et leurs empreintes dans le scénario.
 5. Charger les ROM BIOS/système et un logiciel externe ; privilégier un jeu lorsqu’il en existe un compatible. Une scène graphique effective est obligatoire : ni BIOS seul ni système au repos comme référence FPS. Charger le même état de référence compatible pour les six configurations. À défaut, utiliser le même démarrage et les mêmes entrées reproductibles ; conserver un état si le moteur le permet. Décrire le modèle, CPU, RAM, région, média, firmware et paramètres graphiques.
 6. Après chargement du scénario, chauffer pendant **10 secondes réelles**, puis mesurer pendant **30 secondes réelles**, sans limite de FPS ni synchronisation verticale. Calculer `images réellement émulées / durée réelle mesurée`. Exclure chargement et chauffe ; ne pas compter les présentations de l’interface.
 7. Mesurer un seul passage pour Debug Interpreter, Debug Dynarec, DebugOptimized Interpreter, DebugOptimized Dynarec, Release Interpreter et Release Dynarec. Répéter uniquement une mesure anormale ou incohérente. Vérifier le moteur réellement sélectionné et son activité ; signaler les replis et coprocesseurs non recompilés.
 8. Écrire le résultat dans le tableau et son journal **immédiatement après chaque passage**, avant le suivant. `—` signifie non mesuré, `N/A` signifie effectivement non pris en charge ; un échec technique ne devient pas artificiellement `N/A`.
-9. Pour la relance demandée le 19 décembre 2026, remplacer les valeurs de la ligne Référence après chaque passage réussi. Conserver les anciennes valeurs utiles dans le document de la machine. Ne comparer que des protocoles et scénarios identiques.
+9. Pour la campagne MAJ 1, conserver la ligne Référence et ajouter une ligne `MAJ 1` portant le commit courant. Renseigner chaque case immédiatement après son passage, dans l’ordre des colonnes. Commencer uniquement par la première machine affichée ; les suivantes attendent la décision utilisateur. Ne comparer que des protocoles et scénarios identiques.
 10. Fermer et libérer chaque cœur, processus et ressource possédés dans `finally`, et attendre leur arrêt effectif. Aucun commit sans autorisation.
 
 ## Hôte et version
 
 - Date de relance : 19 décembre 2026.
-- Base Git : `36107b1f96a804a04350301fc8e2940cd5003b0f` ; code courant non commité pour les mesures marquées `+ worktree`. Les empreintes des DLL figurent dans les résultats JSON.
+- Base Git des références historiques : `36107b1f96a804a04350301fc8e2940cd5003b0f` ; les mentions `+ worktree` identifient les anciennes mesures non commitées. Base de MAJ 1 : `ec1e268673091814619503a2e60a67b7f975710d`. Les empreintes des DLL figurent dans les résultats JSON et les manifests de build.
 - CPU : AMD Ryzen 7 5700X, 8 cœurs / 16 threads.
 - RAM physique déclarée par Windows : 34 279 882 752 octets.
 - GPU : NVIDIA GeForce RTX 4070 SUPER ; pilote 32.0.16.2140.
@@ -34,6 +34,7 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model A avec extension RAM 32
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 53.299 | 16.206 | 318.795 | 73.374 | 304.410 | 59.704 |
+| MAJ 1 | ec1e26867 | 49.843 | — | — | — | — | — |
 
 ### BbcMicroModelB
 

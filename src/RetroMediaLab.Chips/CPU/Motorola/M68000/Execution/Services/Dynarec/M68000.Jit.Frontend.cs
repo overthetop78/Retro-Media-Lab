@@ -149,6 +149,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
         {
             if (key != _cpu.GetJitKey()) throw new InvalidOperationException(N.StateError);
         }
+        public bool UsesEventDeadline => false;
         public ulong CyclesUntilEvent => ulong.MaxValue;
         public void AdvanceCycles(ulong cycles)
         {

@@ -1,3 +1,4 @@
+using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
 using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
 using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
 
@@ -12,6 +13,10 @@ public partial class Cpu6502
         public readonly byte RepeatedCycles = repeatedCycles;
         public readonly bool Stores = operation is Op.Sta or Op.Stx or Op.Sty or Op.Stz;
         public readonly bool Modifies = operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror or Op.Inc or Op.Dec or Op.Tsb or Op.Trb;
+        public readonly Phase FirstPhase = mode == Mode.NopOneCycle ? Phase.Opcode
+            : operation == Op.Brk ? Phase.BrkPadding
+            : mode is Mode.Implied or Mode.Accumulator ? Phase.Implied
+            : repeatedCycles != 0 ? Phase.NopRepeat : Phase.OperandLow;
     }
 
     private static class CmosDecode

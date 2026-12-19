@@ -47,6 +47,8 @@ internal static partial class Jit
         private readonly object _gate = new();
         private readonly SemaphoreSlim _slots;
         private readonly Native.SharedCodeCache<Native.Target> _entries = new(BuildEntry);
+        private readonly Native.SharedCodeCache<Native.Target> _compactEntries =
+            new(static target => BuildX64Entry(target, compactEntry: true));
         private readonly Native.SharedCodeCache<CodeIdentity> _code = new(CompileBody,
             CompilationPolicy.MaximumIdleCodeEntries, CompilationPolicy.MaximumIdleCodeBytes);
         private int _clients;
@@ -76,7 +78,7 @@ internal static partial class Jit
             try
             {
                 engine = new ExecutionEngine(frontend, target, options, policy,
-                    memoryLayouts, _entries, _code, _slots);
+                    memoryLayouts, _entries, _code, _slots, _compactEntries);
                 engine.AdoptCompilationOwner(lease);
                 adopted = true;
                 return engine;
@@ -139,7 +141,11 @@ internal static partial class Jit
             finally
             {
                 try { _entries.Dispose(); }
-                finally { _slots.Dispose(); }
+                finally
+                {
+                    try { _compactEntries.Dispose(); }
+                    finally { _slots.Dispose(); }
+                }
             }
         }
 

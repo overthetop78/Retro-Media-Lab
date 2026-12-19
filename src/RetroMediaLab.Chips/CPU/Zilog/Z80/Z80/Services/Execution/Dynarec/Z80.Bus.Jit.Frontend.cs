@@ -83,6 +83,7 @@ public sealed partial class CpuZ80
             EnsureOwner();
             return new(J.CaptureStatus.Ready, new BusInstructionEmitter(key).Compile());
         }
+        public bool UsesEventDeadline => false;
         public ulong CyclesUntilEvent => ulong.MaxValue;
         public void AdvanceCycles(ulong cycles)
         {

@@ -148,12 +148,7 @@ public partial class Cpu6502
                 _nmosInstruction = NmosInstructions[value];
                 _nmosHardwareInterrupt = false;
                 _branchIrqSample = _branchNmiSample = null;
-                _nmosPhase = _nmosInstruction.Operation switch
-                {
-                    Op.Brk => Phase.BrkPadding,
-                    Op.Jam => Phase.JamOperand,
-                    _ => _nmosInstruction.Mode is Mode.Implied or Mode.Accumulator ? Phase.Implied : Phase.OperandLow
-                };
+                _nmosPhase = _nmosInstruction.FirstPhase;
                 break;
             case Phase.OperandLow:
                 if (!ReadNmosCycle(_pc, out value)) return false;

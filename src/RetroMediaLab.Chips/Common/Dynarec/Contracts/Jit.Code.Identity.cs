@@ -7,7 +7,10 @@ internal static partial class Jit
 
     internal readonly record struct CodeOptions(
         bool Optimize, bool FastMemory, bool DirectLinking,
-        bool ForwardGuestState = true, bool GuestFloatingEnvironment = true, bool ParameterizedPc = false, bool TrackHelperStateWrites = false);
+        bool ForwardGuestState = true, bool GuestFloatingEnvironment = true, bool ParameterizedPc = false, bool TrackHelperStateWrites = false)
+    {
+        internal bool CompactEntry { get; init; }
+    }
 
     internal sealed class CodeIdentity : IEquatable<CodeIdentity>
     {
@@ -33,6 +36,11 @@ internal static partial class Jit
             Frontend = frontend;
             Target = target;
             Options = options;
+            if (options.CompactEntry &&
+                (options.GuestFloatingEnvironment ||
+                 target.Architecture != Native.Architecture.X64 ||
+                 target.Convention != Native.CallingConvention.WindowsX64))
+                throw new ArgumentException(IrErrors.Type);
             _memoryLayouts = memoryLayouts.ToArray();
             _bindingKey = block.Key;
             _block = Clone(block, options.ParameterizedPc);

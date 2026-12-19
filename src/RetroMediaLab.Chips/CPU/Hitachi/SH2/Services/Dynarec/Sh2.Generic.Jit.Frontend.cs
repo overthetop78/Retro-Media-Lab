@@ -94,6 +94,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         {
             if (key != _cpu.GetPortableKey()) throw new InvalidOperationException(N.StateError);
         }
+        public bool UsesEventDeadline => false;
         public ulong CyclesUntilEvent => ulong.MaxValue;
         public void AdvanceCycles(ulong cycles)
         {

@@ -17,19 +17,19 @@ public partial class Cpu6502
             new Guid(N.FrontendId), N.FrontendRevision, N.StateRevision, N.HelperRevision);
         private static readonly J.HelperSignature[] HelperSignatures =
         [
-            new(J.IrType.I32, []),
-            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]),
-            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]),
-            new(null, [J.IrType.I32, J.IrType.I32]),
-            new(null, [J.IrType.I32, J.IrType.I32], J.HelperStateEffects.Read),
-            new(null, []),
-            new(J.IrType.I32, []),
-            new(null, []),
-            new(null, []),
-            new(null, [J.IrType.I32]),
-            new(J.IrType.I32, [J.IrType.I32]),
-            new(null, []),
-            new(null, [J.IrType.I32]),
+            new(J.IrType.I32, []), // BeforePhase
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]), // Read
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]), // Write
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32, J.IrType.I32,
+                J.IrType.I32, J.IrType.I32]), // FinishPhase
+            new(null, []), // ResolveVector
+            new(J.IrType.I32, []), // ReadOpcode
+            new(J.IrType.I32, [J.IrType.I32]), // FinishOpcodeAndEndCycle
+            new(null, []), // ResetComplete
+            new(null, [J.IrType.I32]), // MemoryLock
+            new(J.IrType.I32, [J.IrType.I32]), // EndCycle
+            new(null, []), // InvalidateCode
+            new(null, [J.IrType.I32]), // DecodeActualOpcode
             new(J.IrType.I32, [J.IrType.I32, J.IrType.I32], J.HelperStateEffects.None)
         ];
         private static readonly J.MemoryLayout[] Layouts =
@@ -90,12 +90,7 @@ public partial class Cpu6502
         public J.Key GetKey() => _cpu.ExportPortable6502();
         public void SetInstructionPoint(J.Key instruction) => _cpu.ImportPortable6502();
         public void PrepareHelper(int helper, J.Key instruction)
-        {
-            if (helper == N.BranchSampleHelper)
-                _cpu._p = (byte)_cpu.PortableWords[(int)N.Word.P];
-            else
-                _cpu.ImportPortable6502();
-        }
+            => _cpu.ImportPortable6502();
 
         public void PrepareHelper(int helper, J.Key instruction, bool stateDirty)
         {
@@ -157,7 +152,7 @@ public partial class Cpu6502
             {
                 _directReadUnavailable = true;
                 _preciseReadAddresses.Add(_cpu._pc);
-                _engine!.InvalidateCode();
+                _engine!.RetireCurrentNativeBinding();
                 return new(J.CallbackResult.Fault);
             }
             if (access.Space != N.MetadataSpace || access.Bytes != N.MetadataWordBytes
@@ -204,6 +199,10 @@ public partial class Cpu6502
                 {
                     if (_cpu.cmos) _cpu.ClockCmos();
                     else _cpu.ClockNmos();
+                }
+                else if (_cpu._portableAtomicInstructions)
+                {
+                    _cpu.Step();
                 }
                 else
                 {

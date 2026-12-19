@@ -453,3 +453,24 @@ Application des corrections de `Dynarec.Common.Nettoyage.md`. Aucun test, build 
     - [x] Supprimer le dossier vide `src/RetroMediaLab.Chips/Common/Dynarec/Services/Compilation/X86`.
 
 Lots A à D appliqués au code : 226 → 158 fichiers C#. Aucun build, test ou benchmark exécuté pour ce nettoyage. La section de validation du document reste différée à la décision de l’utilisateur. Aucun commit effectué.
+
+## FPS machines — MAJ 1, première machine uniquement
+
+Base : `ec1e268673091814619503a2e60a67b7f975710d`. Reference conservé ; nouveaux builds sous Current. Un passage par case, chauffe 10 s et mesure 30 s, ordre imposé ; la suite des machines attend la décision utilisateur.
+
+- [x] Préparer le BBC Micro Model A
+  - [x] Modifier `docs/project/emulations/Tests.Machines.FPS.Reference.md` : conserver la ligne Référence et ajouter la ligne MAJ 1 à six valeurs non mesurées pour BbcMicroModelA ; préciser Reference/Current dans la méthode.
+  - [x] Modifier `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Benchmarks/Bbc.Micro.Fps.Reference.cs` : associer la série MAJ1 à la ligne MAJ 1 du tableau, sans changer le scénario ni les durées.
+  - [x] Modifier `docs/project/emulations/Acorn/BBC Micro Model A/BBC.Micro.ModelA.Surcouts.md` : préserver les tableaux et résultats historiques utiles du fichier Corrections ; modifier `BBC.Micro.ModelA.Corrections.md` pour ne conserver que Corrections à effectuer et Corrections faites pour la nouvelle campagne.
+- [ ] Mesurer les six cases dans l’ordre
+  - [x] Écrire le nouveau build Debug dans `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Current/Debug/`, en réutilisant le banc existant et les dépendances conservées.
+  - [x] Écrire `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.MAJ1.Debug.Interpreter.json` puis renseigner immédiatement la case Debug Interpreter de MAJ 1 dans `docs/project/emulations/Tests.Machines.FPS.Reference.md` ; consigner les problèmes constatés dans `BBC.Micro.ModelA.Corrections.md`.
+  - [ ] Écrire `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.MAJ1.Debug.Dynarec.json` puis renseigner immédiatement la case Debug Dynarec de MAJ 1 dans `docs/project/emulations/Tests.Machines.FPS.Reference.md` ; consigner les problèmes constatés dans `BBC.Micro.ModelA.Corrections.md`.
+  - [ ] Écrire le nouveau build DebugOptimized dans `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Current/DebugOptimized/`, en réutilisant le banc existant et les dépendances conservées.
+  - [ ] Écrire `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.MAJ1.DebugOptimized.Interpreter.json` puis renseigner immédiatement la case DebugOptimized Interpreter de MAJ 1 dans `docs/project/emulations/Tests.Machines.FPS.Reference.md` ; consigner les problèmes constatés dans `BBC.Micro.ModelA.Corrections.md`.
+  - [ ] Écrire `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.MAJ1.DebugOptimized.Dynarec.json` puis renseigner immédiatement la case DebugOptimized Dynarec de MAJ 1 dans `docs/project/emulations/Tests.Machines.FPS.Reference.md` ; consigner les problèmes constatés dans `BBC.Micro.ModelA.Corrections.md`.
+  - [ ] Écrire le nouveau build Release dans `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Current/Release/`, en réutilisant le banc existant et les dépendances conservées.
+  - [ ] Écrire `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.MAJ1.Release.Interpreter.json` puis renseigner immédiatement la case Release Interpreter de MAJ 1 dans `docs/project/emulations/Tests.Machines.FPS.Reference.md` ; consigner les problèmes constatés dans `BBC.Micro.ModelA.Corrections.md`.
+  - [ ] Écrire `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.MAJ1.Release.Dynarec.json` puis renseigner immédiatement la case Release Dynarec de MAJ 1 dans `docs/project/emulations/Tests.Machines.FPS.Reference.md` ; consigner les problèmes constatés dans `BBC.Micro.ModelA.Corrections.md`.
+- [ ] Clôturer cette machine
+  - [ ] Compléter `docs/project/emulations/Acorn/BBC Micro Model A/BBC.Micro.ModelA.Corrections.md` avec les problèmes constatés et les corrections obligatoires éventuelles ; conserver les builds et arrêter la campagne après cette machine.

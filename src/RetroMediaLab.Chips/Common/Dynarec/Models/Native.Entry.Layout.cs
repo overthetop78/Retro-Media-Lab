@@ -6,8 +6,14 @@ internal static partial class Native
         Target Target, int StackBytes, int FrameBytes, int ContextRegister, int ScratchRegister,
         int[] GeneralRegisters, int[] VectorRegisters, SavedRegister[] Saved)
     {
-        internal static EntryLayout For(Target target)
+        internal static EntryLayout For(Target target) => For(target, compactEntry: false);
+
+        internal static EntryLayout For(Target target, bool compactEntry)
         {
+            if (compactEntry &&
+                (target.Architecture != Architecture.X64 ||
+                 target.Convention != CallingConvention.WindowsX64))
+                throw new ArgumentException(AbiErrors.Platform);
             Abi abi = target.Abi;
             var saved = new List<SavedRegister>();
             switch (target.Architecture)
@@ -25,7 +31,8 @@ internal static partial class Native
                 {
                     bool windows = target.Convention == CallingConvention.WindowsX64;
                     int[] general = windows ? [3, 5, 6, 7, 12, 13, 14, 15] : [3, 5, 12, 13, 14, 15];
-                    int[] vectors = windows ? Enumerable.Range(6, 10).ToArray() : [];
+                    int[] vectors = windows && !compactEntry
+                        ? Enumerable.Range(6, 10).ToArray() : [];
                     int stack = abi.CallStackBytesForPayload(
                         checked(abi.ShadowBytes + vectors.Length * 2 * sizeof(ulong)),
                         general.Length * sizeof(ulong));

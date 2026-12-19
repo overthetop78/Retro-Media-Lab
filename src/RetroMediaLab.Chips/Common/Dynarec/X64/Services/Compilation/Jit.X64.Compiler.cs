@@ -24,7 +24,8 @@ internal static partial class Jit
             EmitTerminal();
             byte[] bytes = _emitter.ToArray();
             var unwind = new Native.UnwindDefinition(
-                Native.EntryLayout.For(_identity.Target), Native.CodeShape.Body,
+                Native.EntryLayout.For(_identity.Target, _identity.Options.CompactEntry),
+                Native.CodeShape.Body,
                 bytes.Length, 0, []);
             return new Native.MachineImage(_identity.Target, bytes, 0, _fixups.ToArray(), unwind);
         }

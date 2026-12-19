@@ -3,11 +3,14 @@ namespace RetroMediaLab.Chips.Common.Dynarec;
 internal static partial class Jit
 {
     internal static Native.MachineImage BuildX64Entry(Native.Target target)
+        => BuildX64Entry(target, compactEntry: false);
+
+    internal static Native.MachineImage BuildX64Entry(Native.Target target, bool compactEntry)
     {
         ValidateExecutionTarget(target);
         if (target.Architecture != Native.Architecture.X64)
             throw new ArgumentException(Native.AbiErrors.Platform);
-        Native.EntryLayout layout = Native.EntryLayout.For(target);
+        Native.EntryLayout layout = Native.EntryLayout.For(target, compactEntry);
         var emitter = new X64.Emitter();
         var actions = new List<Native.FrameAction>();
         bool windows = target.Convention == Native.CallingConvention.WindowsX64;

@@ -19,13 +19,16 @@ public partial class Cpu6502
         private readonly HashSet<ushort> _instructionBlockStarts = [];
 
         private readonly record struct CapturedInstruction(
-            ushort Address, byte Opcode, uint Descriptor, ushort Next, bool EndsBlock);
+            ushort Address, byte Opcode, uint Descriptor, ushort Next, bool EndsBlock,
+            bool DirectReadCandidate);
 
         private J.IrBlock CaptureInstructions(J.Key key)
         {
             if (((key.Mode >> N.PhaseKeyShift) & N.ByteMask) != (uint)Phase.Opcode ||
                 (key.Variant & (N.SinglePhaseVariant | N.PresentOnlyVariant)) != 0)
                 return CompilePhase(key);
+            CompilationOpcode[] compilation = ReferenceEquals(_metadata, PortableDecode.Cmos)
+                ? PortableDecode.CmosCompilation : PortableDecode.NmosCompilation;
             var instructions = new List<CapturedInstruction>(N.MaximumBlockInstructions);
             ushort address = checked((ushort)key.Pc);
             while (instructions.Count < N.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
@@ -33,20 +36,11 @@ public partial class Cpu6502
                 if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
                     break;
                 uint descriptor = _metadata[opcode];
-                var operation = (Op)(descriptor & N.ByteMask);
-                var mode = (Mode)((descriptor >> N.MetadataModeShift) & N.ByteMask);
-                int length = mode switch
-                {
-                    Mode.Implied or Mode.Accumulator or Mode.NopOneCycle => N.SingleByteInstructionLength,
-                    Mode.Absolute or Mode.AbsoluteX or Mode.AbsoluteY or Mode.Indirect or
-                    Mode.AbsoluteIndexedIndirect or Mode.NopAbsolute => N.ThreeByteInstructionLength,
-                    Mode.NopRepeatedOperand when (byte)(descriptor >> N.MetadataRepeatedShift) == N.CmosLongNopRepeatedCycles => N.ThreeByteInstructionLength,
-                    _ => N.TwoByteInstructionLength
-                };
-                ushort next = unchecked((ushort)(address + length));
-                bool stop = mode == Mode.Relative || operation is Op.Brk or Op.Jam or Op.Jsr or
-                    Op.Jmp or Op.Rts or Op.Rti or Op.Plp or Op.Cld or Op.Sed;
-                instructions.Add(new(address, opcode, descriptor, next, stop));
+                CompilationOpcode definition = compilation[opcode];
+                ushort next = unchecked((ushort)(address + definition.Length));
+                bool stop = definition.EndsBlock;
+                instructions.Add(new(address, opcode, descriptor, next, stop,
+                    definition.DirectReadCandidate));
                 if (stop) break;
                 address = next;
             }
@@ -64,10 +58,17 @@ public partial class Cpu6502
             bool directReads = (key.Variant & (N.AtomicReadVariant | N.PreciseReadVariant)) == N.AtomicReadVariant
                 && _cpu.CanDeferReadCycles && !_preciseReadAddresses.Contains(checked((ushort)key.Pc))
                 && CanCompileDirectRead(instructions[0]);
-            if ((key.Variant & N.AtomicReadVariant) != 0)
+            if (directReads)
             {
-                int count = directReads ? instructions.TakeWhile(CanCompileDirectRead).Count() : 1;
-                if (count < instructions.Count) instructions.RemoveRange(count, instructions.Count - count);
+                int count = 0;
+                while (count < instructions.Count
+                    && CanCompileDirectRead(instructions[count])
+                    && !_preciseReadAddresses.Contains(instructions[count].Address))
+                {
+                    count++;
+                }
+                if (count < instructions.Count)
+                    instructions.RemoveRange(count, instructions.Count - count);
                 snapshot = snapshot[..(count * N.CapturedInstructionBytes)];
             }
             var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);

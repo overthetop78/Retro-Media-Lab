@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
@@ -27,7 +28,8 @@ internal static partial class Jit
             {
                 while (executed < requestedCycles)
                 {
-                    _compilations.Pump(_publishCompilation);
+                    if (_compilations.HasReady)
+                        _compilations.Pump(_publishCompilation);
                     PendingExit pending = TakePending(stable);
                     if ((pending & PendingExit.Stop) != 0)
                     {
@@ -73,7 +75,8 @@ internal static partial class Jit
                             case Exit.Budget:
                                 if (executed >= requestedCycles)
                                     return result;
-                                if (executed != before || _clock.BudgetFor(executed) == 0)
+                                if (executed != before || _clock.BudgetFor(executed) == 0 ||
+                                    Volatile.Read(ref stable->Pending) != 0)
                                     continue;
                                 break;
                             case Exit.Fault:
@@ -204,6 +207,16 @@ internal static partial class Jit
         {
             missedSource = null;
             missedSlot = 0;
+            // The entry guard would return Budget before executing any guest code.
+            // Keep the native path when an asynchronous request is already visible.
+            if (!_options.GuestFloatingEnvironment &&
+                horizon < binding.Identity.BaseCycles &&
+                Volatile.Read(ref ((ExecutionFrame*)_frames.DangerousGetHandle())->Pending) == 0)
+            {
+                _frontend.CommitKey(binding.Key);
+                return new ExecutionResult(executed, Exit.Budget);
+            }
+
             ExecutionFrame* frame = session.GetFrame();
             bool bindingsEntered = false;
             try
@@ -278,6 +291,11 @@ internal static partial class Jit
     }
 
     internal static unsafe PendingExit TakePending(ExecutionFrame* frame)
-        => (PendingExit)unchecked((uint)Interlocked.Exchange(
-            ref Unsafe.As<uint, int>(ref frame->Pending), 0));
+    {
+        ref int pending = ref Unsafe.As<uint, int>(ref frame->Pending);
+        if (Volatile.Read(ref pending) == 0)
+            return (PendingExit)0;
+
+        return (PendingExit)unchecked((uint)Interlocked.Exchange(ref pending, 0));
+    }
 }

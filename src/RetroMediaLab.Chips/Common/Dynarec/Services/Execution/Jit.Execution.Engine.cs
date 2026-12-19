@@ -37,7 +37,8 @@ internal static partial class Jit
         internal ExecutionEngine(IFrontend frontend, Native.Target target,
             CodeOptions options, RuntimePolicy policy, ReadOnlySpan<MemoryLayout> memoryLayouts,
             Native.SharedCodeCache<Native.Target> entries,
-            Native.SharedCodeCache<CodeIdentity> code, SemaphoreSlim compilerSlots)
+            Native.SharedCodeCache<CodeIdentity> code, SemaphoreSlim compilerSlots,
+            Native.SharedCodeCache<Native.Target>? compactEntries = null)
         {
             ArgumentNullException.ThrowIfNull(frontend);
             ArgumentNullException.ThrowIfNull(entries);
@@ -50,12 +51,18 @@ internal static partial class Jit
             _ownerThread = Environment.CurrentManagedThreadId;
             _frontend = frontend;
             _target = target;
+            bool guestFloatingEnvironment = frontend.UsesGuestFloatingEnvironment;
+            bool compactEntry = compactEntries is not null &&
+                !guestFloatingEnvironment &&
+                target.Architecture == Native.Architecture.X64 &&
+                target.Convention == Native.CallingConvention.WindowsX64;
             _options = options with
             {
-                GuestFloatingEnvironment = frontend.UsesGuestFloatingEnvironment
+                GuestFloatingEnvironment = guestFloatingEnvironment,
+                CompactEntry = compactEntry
             };
             _policy = policy;
-            _entries = entries;
+            _entries = compactEntry ? compactEntries! : entries;
             _code = code;
             try
             {

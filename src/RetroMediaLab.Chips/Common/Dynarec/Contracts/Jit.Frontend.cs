@@ -66,6 +66,9 @@ internal static partial class Jit
         StepResult InterpretInstruction();
         StepResult HandleFault();
         StepResult HandleInterrupts();
+        // False only when CyclesUntilEvent is always ulong.MaxValue
+        // throughout the lifetime of this frontend.
+        bool UsesEventDeadline => true;
         ulong CyclesUntilEvent { get; }
         void AdvanceCycles(ulong cycles);
         FloatingEnvironment GetFloatingEnvironment(Native.Target target);

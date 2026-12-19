@@ -1,670 +1,343 @@
-# BBC Micro Model A — problèmes et corrections
+# BBC Micro Model A — diagnostic et corrections proposées
 
-## 1. Forte sous-performance du dynarec sur Elite
+Base : `ec1e268673091814619503a2e60a67b7f975710d`. **Corrections appliquées dans le worktree sur demande utilisateur** : invalidation ciblée, capture multi-instructions, repli atomique, tables NMOS/CMOS et métadonnées natives, fusion des helpers précis et garde Econet. Aucun test, build, profilage ou benchmark lancé ; les résultats historiques ci-dessous ne mesurent pas ces changements.
 
-Référence de code : `36107b1f96a804a04350301fc8e2940cd5003b0f`. Scénario : Elite (Acornsoft, 1984), Model A équipé de 32 Kio, ROM MOS 1.20/BASIC II/DFS 0.9H/SAA5050, état de vol conservé sous `artifacts/Tests_Machines/Acorn/BBC Micro Model A/States/`.
+Les extraits avant/après et les réserves conservent la préparation documentaire. Le présent statut actualise les mentions historiques « proposé/non appliqué » ; aucun gain fonctionnel ou de performance n’est déclaré validé.
 
-### Résultats constatés
+## Travail documentaire
 
-| Configuration | Interpréteur (FPS) | Dynarec (FPS) | Écart dynarec/interpréteur | Entrées natives | Entrées / image CRTC |
-|---|---:|---:|---:|---:|---:|
-| Debug | 48.994 | 6.905 | -85.91 % | 8,182,449 | 39338.7 |
-| DebugOptimized | 328.931 | 44.351 | -86.52 % | 52,862,907 | 39716.7 |
-| Release | 308.140 | 42.231 | -86.29 % | 50,306,764 | 39705.4 |
+- [x] Documenter les constats et corrections de la machine et de ses puces
+  - [x] Modifier ce document : expliquer la baisse interpréteur, identifier les appels et invalidations du 6502, puis fournir les unités complètes avant/après et les dépendances des propositions.
 
-Six passages effectués : 10 secondes réelles de chauffe, puis au moins 30 secondes réelles de mesure, un seul passage par configuration. Le compteur est celui du CRTC. L’état initial, son empreinte vidéo et le média sont identiques dans les six configurations. Les entrées natives sont des **entrées du moteur**, pas des instructions invitées. Les nombres d’images finales diffèrent puisque la durée réelle de mesure est fixe. Le résultat établit une sous-performance du mode dynarec sur ce scénario ; il ne quantifie pas isolément le coût de chaque fonction.
+## Pourquoi la baisse de l’interpréteur n’est-elle pas encore attribuée à une modification précise ?
 
-Résultats détaillés : les six `Results/Bbc.Micro.ModelA.Reference.<Configuration>.<Mode>.json` du dossier machine. Aucun blocage ni exception du cœur d’émulation constaté pendant les six passages. Cette campagne ne constitue pas une comparaison exhaustive de fidélité instruction par instruction.
+Debug interpréteur : **53.299 → 49.843 FPS**, soit **-6.49 %**. Un passage historique et un passage MAJ 1, avec charge hôte non maîtrisée, ne prouvent pas une régression reproductible du code. Les empreintes de l’état, de la vidéo initiale, des ROM et du média sont identiques.
 
-### Chaîne d’appel vérifiée
+Le dernier commit ne modifie que le dynarec commun, qui n’est pas appelé quand `UseDynarec` est faux. Entre le commit historique et la base actuelle, `RunClockCycle` a même reçu la garde `_portableRequested && RunPortableClockPhase()`, qui évite l’appel au frontend dans ce mode. Les changements de moteur ne constituent donc pas une explication démontrée de cette baisse. La référence est identifiée « 36107b1f9 + worktree » : son commit seul ne décrit pas exactement ses sources non commitées.
 
-1. `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs` : `RunFrame()` utilise `Cpu.Step()` même lorsque le dynarec est sélectionné.
-2. `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Mos.6502.cs` : `Step()` exécute alors `Clock()` jusqu’à la fin de l’instruction.
-3. `Services/Clock/Mos.6502.Clock.cs` : `RunClockCycle()` appelle `RunPortableClockPhase()`.
-4. `Services/Execution/Dynarec/Mos.6502.Jit.Control.cs` : ce chemin appelle `PortableFrontend.RunOnePhase()`.
-5. `Services/Execution/Dynarec/Mos.6502.Jit.Frontend.cs` : `RunOnePhase()` force `_portableSinglePhase = true` et appelle `_engine.Run(1)`. `CyclesUntilEvent` limite également ce mode à une unité. Chaque cycle refait ainsi l’entrée et la sortie du pilote commun ; les mesures comptent environ 40 000 entrées natives par image.
-6. Le même frontend fournit déjà `RunWhile(Func<bool>)`, qui garde le pilote actif avec `_engine.Run(long.MaxValue)` et consulte la condition de poursuite. Son `finally` appelle `FinishPortableClock()` ; le traitement des horloges reste dans le frontend existant.
+Aucun ralentissement artificiel, retrait du rendu, changement de fréquence ou correction des ROM n’est proposé. Les possibilités d’amélioration statiquement identifiées sont séparées de la cause non établie des −6,48 %.
 
-Le défaut de raccordement est établi : le BBC n’utilise pas le pilote continu disponible. Le coût exact qui lui est imputable et le bénéfice du remplacement restent à mesurer. La traduction par phases et ses callbacks peuvent conserver un coût après ce raccordement ; aucun second défaut distinct n’est affirmé sans preuve.
+## Le dynarec est-il absent ou actif mais trop lent ?
 
-### Code à modifier
+Il est actif : **84,013 entrées natives**, 464 images en 30.0221996 s, **15.455 FPS**. Le résultat est 3.22 fois plus lent que l’interpréteur de MAJ 1. Le problème constaté est la performance, pas une absence d’exécution native.
 
-Fichier unique : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs`.
+Les retraits passent de **15,764 sur 487 images** à **20,249 sur 464 images**, soit 32.37 → 43.64 retraits par image. Ces compteurs ne distinguent pas capacité, invalidation complète et autres causes ; on ne peut pas attribuer tous les retraits au défaut ci-dessous.
 
-#### 1. Ajouter la condition de fin de frame, possédée par la carte
+`BbcMicroMachine.RunFrame` appelle déjà `Cpu.RunInstructionsWhile(_framePending)`. Le remplacer une seconde fois par ce même raccordement ne corrigerait rien. La capture par blocs, les lectures directes et le chaînage existent déjà ; leur couverture et leur invalidation sont les points à réparer.
 
-Avant :
+## Solution proposer par ChatGPT
+
+### Pourquoi retirer tous les blocs pour une lecture directe impossible ?
+
+La proposition est pertinente : `ReadMemorySlow` ajoute l’adresse aux lectures précises puis appelle `InvalidateCode()`. Celui-ci incrémente la génération, retire toutes les liaisons et efface la chauffe. Un accès hors des pages directement mappées n’est pas une modification de tous les programmes compilés.
+
+Le retrait de la liaison native courante doit utiliser la méthode commune définie dans [le document du dynarec commun](../../../../chips/Common/Dynarec/Dynarec.Common.Corrections.md). Appliquer cette méthode avant de remplacer son appel dans le frontend. Elle conserve le code en vie jusqu’à la sortie native, via `BindingRegistry.Retire` et `EndNative`.
+
+Fichier à modifier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Frontend.cs`.
+
+Code à remplacer :
+
 ```csharp
-    private readonly int _cyclesPerFrame;
-```
-
-Après :
-```csharp
-    private readonly int _cyclesPerFrame;
-    private readonly Func<bool> _framePending;
-```
-
-#### 2. Initialiser le délégué une seule fois dans le constructeur
-
-Avant :
-```csharp
-        _nextFrame = _cyclesPerFrame;
-```
-
-Après :
-```csharp
-        _nextFrame = _cyclesPerFrame;
-        _framePending = () => _ticks < _nextFrame;
-```
-
-Cette initialisation produit un seul délégué par carte, plutôt qu’une allocation à chaque frame. La condition lit les échéances courantes de l’instance.
-
-#### 3. Remplacer RunFrame()
-
-Avant :
-```csharp
-    public byte[] RunFrame()
-    {
-        // Les commandes hôtes sont sérialisées entre les frames : le mode de chargement
-        // ne change pas dans cette boucle. La lecture matérielle n'a aucun appel MOS à intercepter.
-        if (_tape.Settings.Mode == EmulationTapePlaybackMode.Direct)
+public J.CallbackEffect ReadMemorySlow(J.Access access, ulong address, Span<byte> bytes)
         {
-            while (_ticks < _nextFrame) { if (!BbcTapeFunctions.TryDirectLoad(Cpu, this, _tape)) Cpu.Step(); }
+            if (access.Space == N.DirectReadSpace)
+            {
+                _directReadUnavailable = true;
+                _preciseReadAddresses.Add(_cpu._pc);
+                _engine!.InvalidateCode();
+                return new(J.CallbackResult.Fault);
+            }
+            if (access.Space != N.MetadataSpace || access.Bytes != N.MetadataWordBytes
+                || bytes.Length != N.MetadataWordBytes
+                || (address & (N.MetadataWordBytes - 1UL)) != 0
+                || address / N.MetadataWordBytes >= (ulong)_metadata.Length)
+                throw new InvalidOperationException(N.MemoryError);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes,
+                _metadata[checked((int)(address / N.MetadataWordBytes))]);
+            return new(J.CallbackResult.Completed);
         }
-        else while (_ticks < _nextFrame) Cpu.Step();
-        CompleteViaBusCycle();
-        _nextFrame += _cyclesPerFrame;
-        return Video.Render();
-    }
 ```
 
-Après :
+Nouveau code complet de cette unité :
+
 ```csharp
-    public byte[] RunFrame()
-    {
-        // Les commandes hôtes sont sérialisées entre les frames : le mode de chargement
-        // ne change pas dans cette boucle. La lecture matérielle n'a aucun appel MOS à intercepter.
-        if (_tape.Settings.Mode == EmulationTapePlaybackMode.Direct)
+public J.CallbackEffect ReadMemorySlow(J.Access access, ulong address, Span<byte> bytes)
         {
-            while (_ticks < _nextFrame) { if (!BbcTapeFunctions.TryDirectLoad(Cpu, this, _tape)) Cpu.Step(); }
+            if (access.Space == N.DirectReadSpace)
+            {
+                _directReadUnavailable = true;
+                _preciseReadAddresses.Add(_cpu._pc);
+                _engine!.RetireCurrentNativeBinding();
+                return new(J.CallbackResult.Fault);
+            }
+            if (access.Space != N.MetadataSpace || access.Bytes != N.MetadataWordBytes
+                || bytes.Length != N.MetadataWordBytes
+                || (address & (N.MetadataWordBytes - 1UL)) != 0
+                || address / N.MetadataWordBytes >= (ulong)_metadata.Length)
+                throw new InvalidOperationException(N.MemoryError);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes,
+                _metadata[checked((int)(address / N.MetadataWordBytes))]);
+            return new(J.CallbackResult.Completed);
         }
-        else if (Cpu.UseDynarec) Cpu.RunWhile(_framePending);
-        else while (_ticks < _nextFrame) Cpu.Step();
-        CompleteViaBusCycle();
-        _nextFrame += _cyclesPerFrame;
-        return Video.Render();
-    }
 ```
 
-La boucle interpréteur reste identique. Le chemin de chargement direct des cassettes garde l’interception `TryDirectLoad()` et ses limites d’instruction. Seul le mode natif hors chargement direct utilise `RunWhile()`. Les ticks matériels restent produits par le CPU et ses callbacks ; `CompleteViaBusCycle()`, l’échéance suivante et le rendu gardent leur position.
+### Pourquoi une instruction connue comme incompatible peut-elle revenir au milieu d’un bloc direct ?
 
-### État et validations de la correction
+Le choix initial vérifie `_preciseReadAddresses` uniquement pour `key.Pc`, alors que `TakeWhile` ne vérifie que le type de l’instruction. La proposition ChatGPT corrige ce second filtre. Une lecture d’E/S peut ensuite être prise par le chemin à phases existant, au lieu de recommencer des essais directs inutiles depuis un bloc précédent.
 
-**Correction appliquée, avec l’ajustement de fin de frame décrit au point 2.** Aucun fichier du dynarec 6502 n’est modifié. Les nouvelles mesures seront consignées après les validations.
+Fichier à modifier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Capture.cs`.
 
-Pour valider ce remplacement : compiler AcornEmu et le banc dans les trois configurations, contrôler sur un nombre fixe de frames l’égalité des registres/RAM/CRTC/VIA/audio entre interpréteur et dynarec, préserver les tests existants de phases et de chargement direct, puis reprendre les six passages depuis le même état. Comparer les FPS et les entrées natives avec cette référence. Conserver les lignes de référence et ajouter une ligne de correction au tableau, sans les remplacer.
+Code à remplacer :
 
-Les problèmes ultérieurs du BBC Micro Model A seront ajoutés à ce document unique.
+```csharp
+private J.IrBlock CaptureInstructions(J.Key key)
+        {
+            if (((key.Mode >> N.PhaseKeyShift) & N.ByteMask) != (uint)Phase.Opcode ||
+                (key.Variant & (N.SinglePhaseVariant | N.PresentOnlyVariant)) != 0)
+                return CompilePhase(key);
+            var instructions = new List<CapturedInstruction>(N.MaximumBlockInstructions);
+            ushort address = checked((ushort)key.Pc);
+            while (instructions.Count < N.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
+            {
+                if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
+                    break;
+                uint descriptor = _metadata[opcode];
+                var operation = (Op)(descriptor & N.ByteMask);
+                var mode = (Mode)((descriptor >> N.MetadataModeShift) & N.ByteMask);
+                int length = mode switch
+                {
+                    Mode.Implied or Mode.Accumulator or Mode.NopOneCycle => N.SingleByteInstructionLength,
+                    Mode.Absolute or Mode.AbsoluteX or Mode.AbsoluteY or Mode.Indirect or
+                    Mode.AbsoluteIndexedIndirect or Mode.NopAbsolute => N.ThreeByteInstructionLength,
+                    Mode.NopRepeatedOperand when (byte)(descriptor >> N.MetadataRepeatedShift) == N.CmosLongNopRepeatedCycles => N.ThreeByteInstructionLength,
+                    _ => N.TwoByteInstructionLength
+                };
+                ushort next = unchecked((ushort)(address + length));
+                bool stop = mode == Mode.Relative || operation is Op.Brk or Op.Jam or Op.Jsr or
+                    Op.Jmp or Op.Rts or Op.Rti or Op.Plp or Op.Cld or Op.Sed;
+                instructions.Add(new(address, opcode, descriptor, next, stop));
+                if (stop) break;
+                address = next;
+            }
+            if (instructions.Count == 0)
+                return CompilePhase(key);
+            _instructionBlockStarts.Add(checked((ushort)key.Pc));
+            byte[] snapshot = new byte[instructions.Count * N.CapturedInstructionBytes];
+            int offset = 0;
+            foreach (var instruction in instructions)
+            {
+                snapshot[offset++] = (byte)instruction.Address;
+                snapshot[offset++] = (byte)(instruction.Address >> N.MetadataModeShift);
+                snapshot[offset++] = instruction.Opcode;
+            }
+            bool directReads = (key.Variant & (N.AtomicReadVariant | N.PreciseReadVariant)) == N.AtomicReadVariant
+                && _cpu.CanDeferReadCycles && !_preciseReadAddresses.Contains(checked((ushort)key.Pc))
+                && CanCompileDirectRead(instructions[0]);
+            if ((key.Variant & N.AtomicReadVariant) != 0)
+            {
+                int count = directReads ? instructions.TakeWhile(CanCompileDirectRead).Count() : 1;
+                if (count < instructions.Count) instructions.RemoveRange(count, instructions.Count - count);
+                snapshot = snapshot[..(count * N.CapturedInstructionBytes)];
+            }
+            var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);
+            J.IrBlock block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
+#if RML_DYNAREC_DIAGNOSTICS
+            _diagnosticCapturedBlocks++;
+            _diagnosticCapturedInstructions += emitter.EmittedInstructions;
+#endif
+            return block;
+        }
+```
 
-## 2. Fin de frame : préserver la frontière d’instruction
+Nouveau code complet de cette unité :
 
-Comparaison directe des DLL Reference Debug initiales avec la première application de RunWhile : **12 frames différentes sur 16** en mode RealTime ; **16/16 strictement identiques** en mode Direct. À la première divergence, frame 1, la référence finit à 81 748 993 cycles, le pilote continu à 81 748 992 ; X et la phase d’instruction diffèrent également. Il ne faut donc pas déclarer la première application neutre fonctionnellement.
+```csharp
+private J.IrBlock CaptureInstructions(J.Key key)
+        {
+            if (((key.Mode >> N.PhaseKeyShift) & N.ByteMask) != (uint)Phase.Opcode ||
+                (key.Variant & (N.SinglePhaseVariant | N.PresentOnlyVariant)) != 0)
+                return CompilePhase(key);
+            var instructions = new List<CapturedInstruction>(N.MaximumBlockInstructions);
+            ushort address = checked((ushort)key.Pc);
+            while (instructions.Count < N.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
+            {
+                if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
+                    break;
+                uint descriptor = _metadata[opcode];
+                var operation = (Op)(descriptor & N.ByteMask);
+                var mode = (Mode)((descriptor >> N.MetadataModeShift) & N.ByteMask);
+                int length = mode switch
+                {
+                    Mode.Implied or Mode.Accumulator or Mode.NopOneCycle => N.SingleByteInstructionLength,
+                    Mode.Absolute or Mode.AbsoluteX or Mode.AbsoluteY or Mode.Indirect or
+                    Mode.AbsoluteIndexedIndirect or Mode.NopAbsolute => N.ThreeByteInstructionLength,
+                    Mode.NopRepeatedOperand when (byte)(descriptor >> N.MetadataRepeatedShift) == N.CmosLongNopRepeatedCycles => N.ThreeByteInstructionLength,
+                    _ => N.TwoByteInstructionLength
+                };
+                ushort next = unchecked((ushort)(address + length));
+                bool stop = mode == Mode.Relative || operation is Op.Brk or Op.Jam or Op.Jsr or
+                    Op.Jmp or Op.Rts or Op.Rti or Op.Plp or Op.Cld or Op.Sed;
+                instructions.Add(new(address, opcode, descriptor, next, stop));
+                if (stop) break;
+                address = next;
+            }
+            if (instructions.Count == 0)
+                return CompilePhase(key);
+            _instructionBlockStarts.Add(checked((ushort)key.Pc));
+            byte[] snapshot = new byte[instructions.Count * N.CapturedInstructionBytes];
+            int offset = 0;
+            foreach (var instruction in instructions)
+            {
+                snapshot[offset++] = (byte)instruction.Address;
+                snapshot[offset++] = (byte)(instruction.Address >> N.MetadataModeShift);
+                snapshot[offset++] = instruction.Opcode;
+            }
+            bool directReads = (key.Variant & (N.AtomicReadVariant | N.PreciseReadVariant)) == N.AtomicReadVariant
+                && _cpu.CanDeferReadCycles && !_preciseReadAddresses.Contains(checked((ushort)key.Pc))
+                && CanCompileDirectRead(instructions[0]);
+            if ((key.Variant & N.AtomicReadVariant) != 0)
+            {
+                int count = directReads
+                    ? instructions.TakeWhile(instruction =>
+                        CanCompileDirectRead(instruction)
+                        && !_preciseReadAddresses.Contains(instruction.Address)).Count()
+                    : 1;
+                if (count < instructions.Count) instructions.RemoveRange(count, instructions.Count - count);
+                snapshot = snapshot[..(count * N.CapturedInstructionBytes)];
+            }
+            var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);
+            J.IrBlock block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
+#if RML_DYNAREC_DIAGNOSTICS
+            _diagnosticCapturedBlocks++;
+            _diagnosticCapturedInstructions += emitter.EmittedInstructions;
+#endif
+            return block;
+        }
+```
 
-La carte BBC incrémente `_ticks` dans son callback `Tick()` à chaque cycle CPU. Le dernier cycle du quota doit encore être exécuté par `Step()` : la boucle existante peut ainsi terminer la même instruction que la référence. Le pilote continu traite les cycles précédents ; aucun timing ni code du CPU n’est changé.
+### Ces deux changements expliquent-ils déjà tous les retraits observés ?
+
+Non. Le chemin de faute et la purge globale sont démontrés par lecture ; leur fréquence pendant les deux fenêtres MAJ 1 ne l’est pas. Les échecs de lecture directe et les vrais opcodes modifiés doivent rester distincts. La proposition ne supprime pas `InvalidateCode()` du moteur ni le contrôle des opcodes. Aucun gain FPS ni nombre de retraits évités n’est annoncé avant validation décidée par l’utilisateur.
+
+## Pourquoi les blocs non directs restent-ils limités à une instruction ?
+
+`CaptureInstructions` applique `: 1` à tous les blocs atomiques qui ne prennent pas le chemin de lecture directe. La présence d’un store, d’un accès précis ou d’une instruction non admise par `CanCompileDirectRead` suffit donc à supprimer le regroupement pour ce bloc. Ce n’est pas une limitation de `PhaseEmitter.Compile` : cette méthode parcourt déjà `_instructions`, contrôle le PC et les opcodes, conserve les fins de bloc et publie les phases/horloges nécessaires.
+
+**Proposition complémentaire, après les deux corrections ChatGPT** : limiter le préfixe uniquement quand il sera émis par `CompileDirectReads`. Sinon conserver la liste capturée pour `Compile`. Conserver huit instructions maximum, la limite de cycles existante, les instructions de fin, les gardes et tous les accès matériels. Cette proposition diminue potentiellement les transitions ; elle ne supprime pas les callbacks par phase du chemin précis et ne garantit pas de résoudre seule le rapport de performance.
+
+Le code à remplacer est la méthode de capture complète donnée dans la section précédente, après application de la solution ChatGPT. Sa version cumulative est :
+
+```csharp
+private J.IrBlock CaptureInstructions(J.Key key)
+        {
+            if (((key.Mode >> N.PhaseKeyShift) & N.ByteMask) != (uint)Phase.Opcode ||
+                (key.Variant & (N.SinglePhaseVariant | N.PresentOnlyVariant)) != 0)
+                return CompilePhase(key);
+            var instructions = new List<CapturedInstruction>(N.MaximumBlockInstructions);
+            ushort address = checked((ushort)key.Pc);
+            while (instructions.Count < N.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
+            {
+                if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
+                    break;
+                uint descriptor = _metadata[opcode];
+                var operation = (Op)(descriptor & N.ByteMask);
+                var mode = (Mode)((descriptor >> N.MetadataModeShift) & N.ByteMask);
+                int length = mode switch
+                {
+                    Mode.Implied or Mode.Accumulator or Mode.NopOneCycle => N.SingleByteInstructionLength,
+                    Mode.Absolute or Mode.AbsoluteX or Mode.AbsoluteY or Mode.Indirect or
+                    Mode.AbsoluteIndexedIndirect or Mode.NopAbsolute => N.ThreeByteInstructionLength,
+                    Mode.NopRepeatedOperand when (byte)(descriptor >> N.MetadataRepeatedShift) == N.CmosLongNopRepeatedCycles => N.ThreeByteInstructionLength,
+                    _ => N.TwoByteInstructionLength
+                };
+                ushort next = unchecked((ushort)(address + length));
+                bool stop = mode == Mode.Relative || operation is Op.Brk or Op.Jam or Op.Jsr or
+                    Op.Jmp or Op.Rts or Op.Rti or Op.Plp or Op.Cld or Op.Sed;
+                instructions.Add(new(address, opcode, descriptor, next, stop));
+                if (stop) break;
+                address = next;
+            }
+            if (instructions.Count == 0)
+                return CompilePhase(key);
+            _instructionBlockStarts.Add(checked((ushort)key.Pc));
+            byte[] snapshot = new byte[instructions.Count * N.CapturedInstructionBytes];
+            int offset = 0;
+            foreach (var instruction in instructions)
+            {
+                snapshot[offset++] = (byte)instruction.Address;
+                snapshot[offset++] = (byte)(instruction.Address >> N.MetadataModeShift);
+                snapshot[offset++] = instruction.Opcode;
+            }
+            bool directReads = (key.Variant & (N.AtomicReadVariant | N.PreciseReadVariant)) == N.AtomicReadVariant
+                && _cpu.CanDeferReadCycles && !_preciseReadAddresses.Contains(checked((ushort)key.Pc))
+                && CanCompileDirectRead(instructions[0]);
+            if (directReads)
+            {
+                int count = 0;
+                while (count < instructions.Count
+                    && CanCompileDirectRead(instructions[count])
+                    && !_preciseReadAddresses.Contains(instructions[count].Address))
+                {
+                    count++;
+                }
+                if (count < instructions.Count)
+                {
+                    instructions.RemoveRange(count, instructions.Count - count);
+                    snapshot = snapshot[..(count * N.CapturedInstructionBytes)];
+                }
+            }
+            var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);
+            J.IrBlock block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
+#if RML_DYNAREC_DIAGNOSTICS
+            _diagnosticCapturedBlocks++;
+            _diagnosticCapturedInstructions += emitter.EmittedInstructions;
+#endif
+            return block;
+        }
+```
+
+La première instruction est déjà admissible et absente de `_preciseReadAddresses` lorsque `directReads` vaut vrai : le préfixe ne devient donc pas vide. Le frontend reste spécifique au 6502 ; aucun sélecteur d’opcode 6502 ne doit être ajouté au Common. Ne pas augmenter arbitrairement `MaximumBlockInstructions`, les capacités de cache ou les fréquences pour présenter un gain.
+
+## Quel appel sans effet peut-on éviter sur le BBC Model A interprété ?
+
+`BbcMicroMachine.Tick` appelle `_econet.Tick()` à chaque cycle. Dans le scénario mesuré, l’interface Econet est absente ; `Econet.Tick` revient immédiatement sur `if (!_enabled) return;`. En Debug, cela reste un appel géré répété pour un périphérique non installé. C’est une possibilité locale de réduction du travail, **pas la cause démontrée des −6,48 %**, ni une promesse de gain important.
+
+Proposition : mémoriser le choix immuable du constructeur dans la carte et conditionner cet appel. Le contrôleur Econet conserve sa propre garde ; la machine garde tous les autres ticks et les transports. Aucun changement de contexte nécessaire : la présence de l’interface appartient à la configuration, pas à un état temporel nouveau. Les ports et cartes qui possèdent Econet continuent à l’horloger.
 
 Fichier : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs`.
 
-Avant (première application) :
-```csharp
-        _framePending = () => _ticks < _nextFrame;
-```
-
-Après :
-```csharp
-        _framePending = () => _ticks < _nextFrame - 1;
-```
-
-Avant :
-```csharp
-        else if (Cpu.UseDynarec) Cpu.RunWhile(_framePending);
-```
-
-Après :
-```csharp
-        else if (Cpu.UseDynarec)
-        {
-            Cpu.RunWhile(_framePending);
-            while (_ticks < _nextFrame) Cpu.Step();
-        }
-```
-
-La réserve d’un cycle représente la dernière itération de la boucle, pas une nouvelle temporisation matérielle. Elle évite aussi de forcer une instruction supplémentaire quand le quota finit déjà sur une frontière. Les instructions bloquées conservent la même boucle Step de fin de quota. Validation contre les DLL Reference à refaire avant les mesures.
-
-### Écart préexistant à distinguer
-
-La première comparaison interpréteur/dynarec a relevé `Cpu.ClockPhaseAdvanced`, y compris dans le chemin Direct qui n’a pas changé. Cet indicateur ne doit pas être corrigé arbitrairement dans ce lot. La comparaison native avant/après ci-dessus utilise les vraies DLL Reference et tous les champs du contexte, sans masquer ce champ.
-
-### Validation du raccordement ajusté
-
-Comparaison directe avec les DLL Debug initiales de `Reference/Debug/`, dont l’empreinte Acorn est vérifiée identique à celle chargée par le banc de référence : **32/32 frames identiques**, sur 16 frames successives en mode RealTime et 16 en mode Direct. Les contextes complets sont comparés sans filtrage, y compris les phases CPU et les horloges ; les empreintes des images et du PCM sont identiques. La cassette est vide dans les deux séries. Le mode Direct garde volontairement l’ancienne boucle même cassette vide.
-
-L’état Elite utilisé pour les FPS contient `Tape.Settings.Mode = 0`, soit RealTime ; avec le dynarec activé, il emprunte donc le nouveau raccordement. Le contrôle ne prouve pas tous les usages des autres modèles BBC ni toutes les interactions cassette ; il couvre le scénario mesuré et le maintien du chemin Direct vide.
-
-Détail conservé : `Results/Bbc.Micro.ModelA.RunWhile.Reference.Comparison.json` du dossier machine. Les états intermédiaires volumineux ont été consolidés en empreintes et compteurs.
-
-### Résultat de l’application
-
-La correction est écrite dans `BbcMicroMachine.cs` et compilée en Debug, DebugOptimized et Release sans erreur ni avertissement. La dernière itération du quota reste traitée par Step ; la comparaison contre les DLL Reference donne 32/32 contextes complets, images et PCM identiques sur le parcours contrôlé.
-
-| Dynarec | Avant (FPS) | Après (FPS) | Écart observé |
-|---|---:|---:|---:|
-| Debug | 6,905 | 8,200 | +18,76 % |
-| DebugOptimized | 44,351 | 55,696 | +25,58 % |
-| Release | 42,231 | 49,440 | +17,07 % |
-
-Les mesures restent indicatives : une charge hôte concurrente a été constatée, et l’utilisateur a demandé de poursuivre dans ces conditions. Le gain causal n’est pas isolé de cette charge. Le dynarec reste plus lent que l’interpréteur sur ce scénario. Aucun fichier du moteur 6502 n’a été modifié. Les builds initiaux sont intacts et les builds corrigés sont conservés dans `Reference/<Configuration>/RunWhile/`. Les lignes de contrôle supplémentaires du référentiel ont été retirées à la demande de l’utilisateur.
-
-## Audits des composants responsables
-
-Les problèmes du frontend CPU et des services partagés sont classés dans leurs documents :
-
-- [Dynarec common — problèmes et corrections](../../../../chips/Common/Dynarec.Common.Problemes.Corrections.md).
-- [MOS 6502 — problèmes et corrections du frontend dynarec](../../../../chips/CPU/MOS/Mos6502/Mos6502.Dynarec.Problemes.Corrections.md).
-
-Le présent fichier conserve les problèmes et corrections du raccordement de la carte BBC. Les compilations et comparaisons antérieures ne constituaient pas un audit complet des deux composants ci-dessus.
-
-## Contrôle après corrections Common et 6502
-
-Les 32 frames du scénario Elite restauré ont des contextes complets, empreintes vidéo et PCM identiques entre le build RunWhile Release conservé et les premières corrections Common/6502. Les modes cassette RealTime et Direct sont couverts (16 frames chacun). Les nouvelles captures ne remplacent ni les états ni les screenshots de référence.
-
-Le premier passage Release a produit 49,536 FPS puis une exception de saturation d’arène à la fermeture. Ce passage n’est pas un résultat de performance validé ; le défaut et sa correction appartiennent au [Dynarec Common](../../../../chips/Common/Dynarec.Common.Problemes.Corrections.md#8-saturation-de-larène-native-pendant-le-contrôle-machine). Les nouvelles mesures reprennent après la correction de capacité. Le tableau FPS de référence reste inchangé.
-
-## FPS des prototypes documentés — Release
-
-Protocole du banc BBC existant : état Elite conservé, 10 s de chauffe réelle puis 30 s de mesure réelle ; frames CRTC, même média, ROM et mémoire. Référence Git : `36107b1f96a804a04350301fc8e2940cd5003b0f`, avec le raccordement RunWhile préexistant. Les propositions Chips sont extraites des Markdown et compilées dans artifacts ; elles ne sont plus appliquées aux fichiers src.
-
-| Prototype | FPS | Écart face à RunWhile (49,440 FPS) | Observation |
-|---|---:|---:|---|
-| Capacité et regroupement initial | 38.757 | -21.61 % | Régression : non retenu comme optimisation |
-| Partage des kernels par PC d’entrée | 55.720 | +12.70 % | Fermeture réussie |
-| Identité conservée dans le pont callbacks | 60.574 | +22.52 % | Fermeture réussie |
-| Allocation des registres selon leur survie aux appels | 63.978 | +29.40 % | Fermeture réussie |
-
-Dernier prototype : 1920 frames en 30.0105233 s ; 191105 entrées natives pendant la fenêtre. Bindings : 9520 → 10830 ; kernels de code partagé : 442 → 610 ; retraits pendant la mesure : 0. DLL Chips SHA-256 : `EAA8693B2276DED9B4DEA8880455B45E531199F051FFE39A4DEA15D16B0E6CA4`.
-
-Ces passages successifs montrent des écarts observés, pas une attribution indépendante parfaite de chaque gain : la charge hôte concurrente autorisée n’est pas maîtrisée. Aucun FPS sous instrumentation n’est inclus. Debug/DebugOptimized ne sont pas poursuivis, conformément à la priorité suivante donnée au moteur commun. Le dynarec reste nettement plus lent que l’interpréteur historique ; le chantier n’est pas déclaré optimisé ni terminé.
-
-Le prototype suivant, synchronisation d’état Common conditionnée aux écritures IR, atteint **77.912 FPS Release** (+57.59 % observés face à RunWhile). Fenêtre : 2338 frames en 30.0080741 s ; 0 retrait ; 634 kernels partagés pour 11046 bindings. SHA-256 Chips : `CBCAB33565B3CD80DE0CCFE0F75CDC5A5C59DD419B3E7782D0F1D0D981795E29`. Ce résultat porte uniquement sur le prototype documentaire ; aucun fichier Chips de production n’est modifié.
-
-Le dernier passage déjà engagé avant l’arrêt des tests, partage de l’identité IR Common, termine à **81.129 FPS Release** (+64.09 % observés face à RunWhile). 655 identités IR sont retenues pour 11160 bindings. SHA-256 Chips : `930EB981B122D76435A6ECDAFB2963495C4BCCA97985971127C86E1AFF5932D5`. Aucun nouvel essai n’est lancé ; l’audit continue uniquement dans les documents.
-
-## Document utilisateur — corrections du chemin natif Common
-
-Les 26 remplacements Common et 15 déclarations de frontends entiers de `Chips.Common.Dynarec.Execution.Corrections.md` sont appliqués. Le raccordement RunWhile BBC préexistant est conservé. Aucune proposition supplémentaire de l’audit précédent n’est intégrée.
-
-Compilation du banc BBC Debug et de ses dépendances réussie : 0 erreur, 0 avertissement. Binaires conservés dans `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Reference/Debug/ExecutionCorrections/`.
-
-Protocole Debug dynarec Elite : état et scénario de référence existants, 10 s de chauffe et 30 s de mesure, frames CRTC.
-
-Résultat terminé : **10.759 FPS**, 323 frames CRTC en 30.0204456 s après 10 s de chauffe. Dynarec demandé et actif : vrai ; 17911 entrées natives pendant la fenêtre. Fermeture complète du processus : code de sortie 0, aucune exception.
-
-| Debug dynarec — Elite | FPS | Écart observé |
-|---|---:|---:|
-| Référence `36107b1f9` | 6.905 | — |
-| Raccordement RunWhile préexistant | 8.200 | — |
-| RunWhile + document Execution.Corrections | 10.759 | +31.22 % vs RunWhile |
-
-Les empreintes de l’état, de l’image initiale, de MOS, BASIC et du média sont identiques aux deux références. Cette comparaison contrôle le départ du scénario ; elle ne constitue pas une comparaison des états finaux, des images ou du PCM après un nombre fixe de frames.
-
-Bindings : 4919 → 7162 ; kernels partagés : 4919 → 7162 ; retraits : 0. Le code continue à se compiler pendant la fenêtre ; il ne s’agit pas d’une mesure intrinsèque exclusivement à chaud. La charge hôte n’est pas maîtrisée : l’écart est observé sur un passage, pas isolé par A/B/B/A. Le dynarec reste très inférieur aux 48,994 FPS interpréteur Debug historiques.
-
-Résultat brut : `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.ExecutionCorrections.Debug.Dynarec.json`. Chips Debug SHA-256 : `E42295AD2822CA24C2B85650CF88FF0F9BE48F9CB9799C8BB3F62D91DE0DC9A8`. Les builds sont conservés pour réutilisation. Aucun autre test ni compilation Release/DebugOptimized effectué dans cette passe ; aucune proposition supplémentaire de l’audit n’est intégrée.
-
-## Ajout des corrections Common au document utilisateur
-
-Compilation Debug et 18/18 tests Common réussis. Frontends CPU conservés : les options Common de PC paramétrable et de suivi fin des écritures des helpers ne sont pas activées par ce lot. Banc et binaires conservés dans `Reference/Debug/CommonCorrections/`. Mesure Elite en cours avec le protocole identique 10 s de chauffe / 30 s de mesure.
-
-Premier passage Common Debug : **9,271 FPS**, contre 10,759 avec le document utilisateur seul (**−13,83 % observés**). 279 frames en 30,0927287 s ; 21 367 entrées natives, 399 retraits de bindings. Résultat terminé sans exception. L’écart doit être confirmé avant toute conclusion causale.
-
-Contrôle à nombre fixe de frames : **32/32 identiques** à `Bbc.Micro.ModelA.Snapshot.Corrections.Before.json` : contexte machine complet, empreintes vidéo et PCM, frontière d’instruction ; 16 frames cassette RealTime et 16 Direct. Comparaison enregistrée dans `Bbc.Micro.ModelA.Common.Debug.Comparison.json`.
-
-### Confirmation Debug avec les deux builds conservés
-
-Ordre A/B/B/A ; A = document utilisateur + raccordement RunWhile préexistant, B = A + corrections Common. Même état Elite, 10 s de chauffe et 30 s de mesure par passage ; aucune compilation du projet entre les passages de confirmation. Les compilations dynarec continuent pendant les fenêtres : il ne s’agit pas d’un benchmark intrinsèque de kernels déjà tous compilés.
-
-| Version | Passage 1 | Passage 2 | Minimum | Moyenne / médiane | Maximum |
-|---|---:|---:|---:|---:|---:|
-| A — document utilisateur | 10.759 | 10.473 | 10.473 | 10.616 | 10.759 |
-| B — avec ajouts Common | 9.271 | 9.863 | 9.271 | 9.567 | 9.863 |
-
-Valeurs en FPS. Écart observé : **-9.88 %**. Les deux passages B restent inférieurs aux deux A ; la charge hôte n’est pas maîtrisée et les premiers passages sont séparés par le travail de validation. Cela confirme une différence sur ces relevés sans isoler chaque correction. **Aucun gain de performance validé pour cette combinaison.**
-
-Aucun retrait de binding dans les deux passages A ; 399 et 294 dans B. Les kernels de B plafonnent ici à 7047 avec pression native, contre 7162/7163 dans A sans retrait. L’allocateur de registres modifie le code émis et peut modifier sa taille ; ni sa responsabilité précise ni son surcoût ne sont démontrés par ces seuls chiffres. Le partage de kernels paramétrés par PC reste désactivé sur le frontend 6502 conservé ; ces résultats ne sont donc pas ceux des prototypes antérieurs avec ce raccordement.
-
-Les ajouts demandés sont présents dans le worktree et fonctionnellement vérifiés sur les cas couverts, mais leur acceptation comme optimisation reste ouverte compte tenu de cette régression. Aucun autre composant modifié pour la compenser ; aucune augmentation de capacité de l’arène. Tous les processus de validation sont terminés, sans exception de fermeture. Les deux builds restent disponibles pour isoler la cause. Aucun commit.
-
-Résumé : `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.Common.Debug.Performance.Comparison.json`.
-
-### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.Code.cs`
-
-Différence avec le code avant ce lot :
-
-```diff
---- Avant/src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.Code.cs
-+++ Apres/src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.Code.cs
-@@ -0,0 +1,18 @@
-+namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
-+
-+internal sealed partial class BbcMicroMachine
-+{
-+    public bool TryReadCode(ushort address, out byte value)
-+    {
-+        // The base BBC mapping below has side-effect-free RAM/ROM reads.
-+        // Master/B+ overlays need a capture contract including their mapping context.
-+        if (_masterMemory is not null || _plusMemory is not null ||
-+            address is >= Io.IoWindowStart and < Io.IoWindowEnd)
-+        {
-+            value = 0;
-+            return false;
-+        }
-+        value = ReadBus(address);
-+        return true;
-+    }
-+}
-```
-
-Nouveau fichier proposé complet :
+Champ actuel :
 
 ```csharp
-using Io = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.BbcMicroIoConstants;
-
-namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
-
-internal sealed partial class BbcMicroMachine
-{
-    public bool TryReadCode(ushort address, out byte value)
-    {
-        // The base BBC mapping below has side-effect-free RAM/ROM reads.
-        // Master/B+ overlays need a capture contract including their mapping context.
-        if (_masterMemory is not null || _plusMemory is not null ||
-            address is >= Io.IoWindowStart and < Io.IoWindowEnd)
-        {
-            value = 0;
-            return false;
-        }
-        value = ReadBus(address);
-        return true;
-    }
-    private readonly bool _deferredReadCycles;
-
-    public bool SupportsDeferredReadCycles => _deferredReadCycles;
-
-    public bool TryGetDirectReadPage(ushort address, out ReadOnlyMemory<byte> bytes, out ushort physicalAddress)
-    {
-        bytes = default;
-        physicalAddress = 0;
-        if (!_deferredReadCycles || (address & (Io.DirectReadPageBytes - 1)) != 0)
-            return false;
-        if (address < Io.DirectRamEnd)
-        {
-            int offset = address & (_ram.Length - 1);
-            bytes = _ram.AsMemory(offset, Io.DirectReadPageBytes);
-            physicalAddress = checked((ushort)offset);
-            return true;
-        }
-        if (address >= Io.MosStart && (address < Io.IoWindowStart || address >= Io.IoWindowEnd))
-        {
-            bytes = _mos.AsMemory(address & Io.MosMask, Io.DirectReadPageBytes);
-            physicalAddress = address;
-            return true;
-        }
-        return false;
-    }
-
-    public void CompleteDirectReadCycle() => CompleteViaBusCycle();
-}
-```
-
-### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Constants/BbcMicroIoConstants.cs`
-
-Nouveau fichier proposé complet :
-
-```csharp
-using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Constants;
-
-namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants;
-
-/// <summary>Décodage du VIA utilisateur et du convertisseur uPD7002 équipant le Model B.</summary>
-internal static class BbcMicroIoConstants
-{
-    internal const int DirectReadPageBytes = 256;
-    internal const int DirectRamEnd = 0x8000;
-    internal const int MosStart = 0xc000;
-    internal const int MosMask = 0x3fff;
-    internal const ushort IoWindowStart = 0xfc00;
-    internal const ushort IoWindowEnd = 0xff00;
-    internal const byte SoundWriteEnableMask = 1;
-    internal const int ViaPhaseMask = 1;
-    internal const int ViaTrailingPhase = 0;
-    internal const byte UnconnectedBus = 0xfe;
-    internal const int UserViaRegisterMask = 15;
-    internal const ushort UserViaStart = 0xfe60;
-    internal const ushort UserViaEnd = 0xfe80;
-    internal const ushort AdcStart = 0xfec0;
-    internal const ushort AdcEnd = 0xfee0;
-    internal const int RegisterMask = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.RegisterMask;
-    internal const int StatusRegister = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.StatusRegister;
-    internal const int HighRegister = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.HighRegister;
-    internal const int LowRegister = 2;
-    internal const byte CommandMask = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.CommandMask;
-    internal const byte ChannelMask = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.ChannelMask;
-    internal const byte TwelveBitMode = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.TwelveBitMode;
-    internal const byte Busy = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.Busy;
-    internal const byte Complete = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.Complete;
-    internal const int EightBitCycles = (int)BbcMicroModelConstants.CpuFrequencyHz * 4 / 1000;
-    internal const int TwelveBitCycles = (int)BbcMicroModelConstants.CpuFrequencyHz * 10 / 1000;
-    internal const int ResultStatusMask = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.ResultStatusMask;
-    internal const int ResultStatusShift = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.ResultStatusShift;
-    internal const int HighShift = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.HighShift;
-    internal const int LowMask = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.LowMask;
-    internal const int AxesPerController = 2;
-    internal const int ChannelCount = RetroMediaLab.Chips.IO.NEC.UPD700x.UPD7002.Constants.Adc7002Constants.ChannelCount;
-    internal const int ControllerCount = 2;
-    internal const byte FirstFireLine = 0x10;
-    internal const byte OpenInputs = 0xff;
-    internal const byte Cb1Interrupt = 0x10;
-}
-```
-
-Validation Debug multi-instructions : **160/160 tests ciblés réussis**, incluant l’exécution native forcée, 24 échéances d’un bloc multi-instructions NMOS/CMOS, modification d’opcode et signaux. **32/32 frames BBC identiques** à la référence conservée : contextes complets, vidéo et PCM, modes RealTime et Direct. Compilation sans erreur ni avertissement. La mesure FPS suit avec le même état Elite.
-
-La variante sans préparation redondante par cycle atteint **10,285 FPS Debug** (contre 8,814 avec frontières seules et 7,299 pour la première capture). Ce n’est pas encore un gain face au document utilisateur seul. Le build instrumenté sert uniquement au diagnostic : 45,7 % de recompilations et environ 78 % du temps moteur dans les corps gérés des callbacks.
-
-Deux échanges sont ensuite supprimés dans le remplacement courant : FinishOpcodeHelper NMOS, dont le traitement utile est réservé au CMOS ; et ExportPortable6502 complet de PreparePhase lorsqu’il ne modifie que FlagsBefore et InstructionAddress. Les changements de phase et resets gardent la copie complète. Les **676 tests** restent réussis et les **32 comparaisons machine** (contextes, vidéo, PCM) restent identiques après ces modifications. La mesure finale sans instrumentation est en cours.
-
-
-### `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs`
-
-Nouveau fichier proposé complet :
-
-```csharp
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Enums;
-using RetroMediaLab.Chips.CPU.Common.Enums;
-using RetroMediaLab.Chips.CPU.Common.Interfaces;
-using RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Services;
-using RetroMediaLab.Chips.Network.Motorola.M6800.Chip6854.Constants;
-using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
-using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip65C12.Services;
-using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Enums;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Services;
-using Master = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Constants.MasterConstants;
-using CompactNonvolatile = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Constants.CompactNonvolatileMemoryConstants;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelBPlus.Services;
-using Plus = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelBPlus.Constants.ModelBPlusConstants;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Contracts;
-using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Constants;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
-using Io = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.BbcMicroIoConstants;
-using TapeConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
-using BbcTapeFunctions = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Functions.TapeFunctions;
-using DiskConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.DiskConstants;
-
-namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
-
-/// <summary>Carte partagée BBC Micro : RAM, ROM, VIA système et périphériques communs aux profils A et B.</summary>
-/// <remarks>Les composants ne connaissent pas les services de l'application. Cette carte possède leur câblage et leur horloge.
-/// À 16 Kio, les adresses 4000–7FFF sont des alias de la RAM basse ; l'extension 32 Kio les rend indépendantes.
-/// Le bus CPU et la vidéo partagent la même mémoire physique.</remarks>
-internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
-{
-    private readonly byte[] _ram;
-    private readonly ModelBPlusMemory? _plusMemory;
-    private readonly MasterMemory? _masterMemory;
-    private readonly MasterClock? _masterClock;
-    private long _masterClockWakeTick = long.MaxValue;
-    private readonly bool _compact;
-    private readonly CompactEeprom? _compactEeprom;
-    private readonly CompactJoystick? _compactJoystick;
-    private readonly TubeUla? _tube;
-    private readonly TurboBoard? _turbo;
-    private readonly Master512Board? _master512;
-    private readonly MemoryExtension _memoryExtension;
-    private readonly byte[] _mos;
-    private readonly SidewaysRoms _roms;
-    private readonly Disks _disks;
-    private readonly Winchester _winchester;
-    private long _winchesterWakeTick = long.MaxValue;
     private readonly Econet _econet;
-    private readonly Via6522 _via = new();
-    private readonly Via6522? _userVia;
-    private readonly UserPortPointer? _pointer;
-    private long _pointerWakeTick = long.MaxValue;
-    private readonly Adc7002? _adc;
-    private long _adcWakeTick = long.MaxValue;
-    private byte _fireInputs = Io.OpenInputs;
-    private readonly Keyboard _keyboard = new();
-    private readonly Audio _audio = new();
-    private readonly Acia6850 _acia = new(TapeConstants.CpuClock, TapeConstants.ExternalAciaClock);
-    private readonly Serial _serial;
-    private readonly Tape _tape;
-    private bool _tapeClockRequired;
-    private byte _latch = 255;
-    private byte _soundDataBus = byte.MaxValue;
-    private int _keyboardColumn;
-    private long _ticks, _nextFrame;
-    private readonly int _cyclesPerFrame;
-    private readonly Func<bool> _framePending;
-    private bool _break;
-    internal Cpu6502 Cpu { get; }
-    // Ces lignes conservent les niveaux par défaut du bus BBC : RDY/DBE hauts,
-    // SO/RESET inactifs ; SYNC n'a pas de récepteur sur cet assemblage.
-    public CpuBusControlSignals ControlSignals =>
-        CpuBusControlSignals.None;
-    public long? ProcessorClockHz => BbcMicroModelConstants.CpuFrequencyHz;
-    internal Video Video { get; }
-    public int? VideoHeight => Video.OutputHeight;
-    public EmulationVideoScanMode VideoScanMode => Video.ScanMode;
-    public bool SupportsPointerCapture => _pointer is not null;
-    public bool Irq => _interruptSources != BbcInterruptSources.None;
-    public bool Nmi => _nmiSources != BbcNmiSources.None;
-    public Action<ReadOnlyMemory<byte>>? NetworkFrameTransmitted { get => _econet.FrameTransmitted; set => _econet.FrameTransmitted = value; }
-    public Action<int>? NetworkPoll { get; set; }
-    public bool ReceiveNetworkFrame(ReadOnlySpan<byte> frame, bool validFcs = true) => _econet.Receive(frame, validFcs);
-    public void SetNetworkLine(bool clockPresent, bool clearToSend = true, bool idle = true) => _econet.SetLine(clockPresent, clearToSend, idle);
-    public int FloppyDriveCount => StorageConstants.DriveCount;
-    public int HardDiskDriveCount => StorageConstants.HardDiskCount;
-    public void AttachFloppy(int index, IEmulationDiskImage? image) => _disks.Attach(index, image);
-    public bool FloppyActive(int index) => _disks.Active(index);
-    public bool FloppyMotor(int index) => _disks.Motor(index);
-    public bool FloppyReading(int index) => _disks.Reading(index);
-    public bool FloppyWriting(int index) => _disks.Writing(index);
-    public long FloppySeekSteps(int index) => _disks.SeekSteps(index);
-    public long FloppyReadBytes(int index) => _disks.ReadBytes(index);
-    public long FloppyWrittenBytes(int index) => _disks.WrittenBytes(index);
-    public void ConfigureFloppySpeed(int index, int percent) => _disks.SetSpeed(index, percent);
-    public void AttachHardDisk(int unit, IEmulationDiskImage? image) => _winchester.Attach(unit, image);
-    public bool HardDiskActive(int unit) => _winchester.Active(unit);
-    public bool HardDiskMotor(int unit) => _winchester.Motor(unit);
-    public bool HardDiskWriting(int unit) => _winchester.Writing(unit);
-    public long HardDiskSeekCount(int unit) => _winchester.SeekCount(unit);
-    public long HardDiskReadBlocks(int unit) => _winchester.ReadBlocks(unit);
-    public long HardDiskWrittenBlocks(int unit) => _winchester.WrittenBlocks(unit);
-    public void ConfigureHardDisk(int unit, int latencyMilliseconds, int speedPercent, int? writeLatencyMilliseconds = null) => _winchester.Configure(unit, latencyMilliseconds, speedPercent, writeLatencyMilliseconds);
-    public IEmulatorTapeTransport TapeTransport => _tape;
-    public void InsertTape(EmulationTapeSignal signal, bool writable = false) => _tape.Insert(signal, writable);
-    public bool TapeHasChanges => _tape.HasChanges;
-    public EmulationTapeSignal RecordedTape => _tape.RecordedSignal;
-    public void MarkTapeSaved() => _tape.MarkSaved();
-    public void RefreshTapeIndex(EmulationTapeSignal signal) => _tape.RefreshIndex(signal);
-    public void ConfigureTape(EmulationTapeSettings settings) => _tape.Configure(settings);
-    public void EjectTape() => _tape.Eject();
+```
 
-    internal BbcMicroMachine(ReadOnlySpan<byte> mos, ReadOnlySpan<byte> basic, int memoryBytes = (int)BbcMicroModelConstants.SixteenKibibytes, ReadOnlySpan<byte> characters = default, bool diskInterface = false, IReadOnlyDictionary<int, byte[]>? optionRoms = null, bool wd1770 = false, bool winchesterInterface = false, bool econetInterface = false, int econetStation = 1, int econetCyclesPerByte = Mc6854Constants.DefaultCyclesPerByte, MemoryExtensionSettings? memoryExtension = null, SidewaysExpansionSettings? sidewaysExpansion = null, bool expandedIo = false, EmulationVideoStandard videoStandard = EmulationVideoStandard.Pal, int modelBPlusMemory = 0, bool master = false, bool compact = false, MasterCoprocessor coprocessor = MasterCoprocessor.None, ReadOnlySpan<byte> coprocessorRom = default, bool userPortPointer = false, bool? analogInterface = null)
-    {
-        if (mos.Length != BbcMicroFirmwareConstants.BankSize || basic.Length != BbcMicroFirmwareConstants.BankSize) throw new ArgumentException("MOS et BASIC doivent chacun contenir 16 384 octets.");
-        if (memoryBytes != BbcMicroModelConstants.SixteenKibibytes && memoryBytes != BbcMicroModelConstants.ThirtyTwoKibibytes) throw new ArgumentOutOfRangeException(nameof(memoryBytes));
-        memoryExtension ??= new(MemoryExtensionConstants.None);
-        if (memoryExtension.Enabled && memoryBytes != BbcMicroModelConstants.ThirtyTwoKibibytes) throw new ArgumentOutOfRangeException(nameof(memoryBytes));
-        if (modelBPlusMemory is not (0 or Plus.BaseBytes or Plus.ExpandedBytes)) throw new ArgumentOutOfRangeException(nameof(modelBPlusMemory));
-        _plusMemory = modelBPlusMemory == 0 ? null : new ModelBPlusMemory();
-        _masterMemory = master ? new MasterMemory() : null;
-        _masterClock = master && !compact ? new MasterClock((byte)econetStation, diskInterface ? (byte)9 : (byte)8, () => _ticks) : null;
-        _compact = compact;
-        _compactEeprom = compact ? new CompactEeprom() : null;
-        if (_compactEeprom is not null)
-        {
-            var initial = _compactEeprom.Export();
-            CompactNonvolatile.InitialConfiguration.CopyTo(initial);
-            _compactEeprom.Import(initial);
-        }
-        _compactJoystick = compact ? new CompactJoystick() : null;
-        if (coprocessor != MasterCoprocessor.None)
-        {
-            if (!master || compact) throw new ArgumentException(nameof(coprocessor));
-            _tube = new TubeUla();
-            if (coprocessor == MasterCoprocessor.Turbo) { _turbo = new TurboBoard(_tube, coprocessorRom); _tube.ResetParasite = _turbo.Reset; }
-            else { _master512 = new Master512Board(_tube, coprocessorRom); _tube.ResetParasite = _master512.Reset; }
-        }
-        _ram = new byte[memoryBytes];
-        _memoryExtension = new(memoryExtension);
-        _deferredReadCycles = !master && modelBPlusMemory == 0 && !memoryExtension.Enabled
-            && !econetInterface && coprocessor == MasterCoprocessor.None;
-        _mos = mos.ToArray();
-        _roms = new SidewaysRoms(basic, optionRoms, sidewaysExpansion, modelBPlusMemory, master, compact ? Master.CompactBasicBank : Master.BasicBank);
-        _disks = new Disks(diskInterface, wd1770);
-        _winchester = new Winchester(winchesterInterface, () => _ticks)
-        {
-            NextClockEventChanged = next => _winchesterWakeTick = next ?? long.MaxValue
-        };
+Nouveau groupe de champs complet :
+
+```csharp
+    private readonly Econet _econet;
+    private readonly bool _econetClockEnabled;
+```
+
+Initialisation actuelle :
+
+```csharp
         _econet = new Econet(econetInterface, econetStation, econetCyclesPerByte);
-        if (videoStandard is not (EmulationVideoStandard.Pal or EmulationVideoStandard.Ntsc)) throw new ArgumentOutOfRangeException(nameof(videoStandard));
-        _cyclesPerFrame = videoStandard == EmulationVideoStandard.Ntsc ? BbcMicroModelConstants.NtscCyclesPerFrame : BbcMicroModelConstants.CyclesPerFrame;
-        _nextFrame = _cyclesPerFrame;
-        _framePending = () => _ticks < _nextFrame - 1;
-        Video = new Video(_ram, characters, videoStandard == EmulationVideoStandard.Ntsc ? Constants.VideoConstants.NtscHeight : Constants.VideoConstants.Height, teletextHighBankOnly: _masterMemory is not null || _plusMemory is not null);
-        Video.VSyncChanged = _via.SetCa1;
-        if (_masterMemory is not null) Video.ReadMemory = address => _masterMemory.ReadVideo(address, _ram);
-        else if (_plusMemory is not null) Video.ReadMemory = address => _plusMemory.ReadVideo(address, _ram);
-        _serial = new Serial(_acia);
-        _tape = new Tape(_serial)
-        {
-            ClockRequiredChanged = required => _tapeClockRequired = required
-        };
-        _via.ReadPortA = () => (_latch & 8) == 0 ? (byte)(_keyboard.Read(_via.OutputA) & (_masterClock?.ReadBus() ?? byte.MaxValue)) : _masterClock?.ReadBus() ?? byte.MaxValue;
-        _userVia = expandedIo ? new Via6522() : null;
-        _userVia?.SetPb6(true);
-        if (userPortPointer)
-        {
-            if (_userVia is null) throw new ArgumentException(nameof(userPortPointer));
-            // La souris Acorn du 512 et le connecteur Compact emploient PB3/PB4,
-            // contrairement à l'AMX sur PB0/PB2. Le VIA reçoit les mêmes fronts physiques.
-            _pointer = new UserPortPointer(compact || coprocessor == MasterCoprocessor.Master512, _userVia.SetCb1, _userVia.SetCb2)
-            {
-                NextSignalChanged = next => _pointerWakeTick = next ?? long.MaxValue
-            };
-            _userVia.ReadPortB = () => _pointer.PortB;
-            _pointer.Pb6Changed = _userVia.SetPb6;
-            _userVia.SetPb6((_pointer.PortB & 0x40) != 0);
-        }
-        else if (_compactJoystick is not null) _userVia!.ReadPortB = () => _compactJoystick.Port;
-        _adc = (analogInterface ?? expandedIo) && !compact ? new Adc7002(_via.SetCb1) : null;
-        if (_adc is not null) _adc.NextClockEventChanged = next => _adcWakeTick = next ?? long.MaxValue;
-        if (_masterClock is not null)
-        {
-            _masterClock.NextClockEventChanged = next => _masterClockWakeTick = next ?? long.MaxValue;
-            _masterClockWakeTick = _masterClock.NextClockEvent ?? long.MaxValue;
-        }
-        UpdateAnalogInputs(EmulationInputSnapshot.Empty.Controllers);
-        _via.ReadPortB = () => _compactEeprom?.ReadPort ?? (_adc is null ? null : (byte?)_fireInputs) ?? Io.OpenInputs;
-        // Les fournisseurs raccordés ci-dessus maintiennent PB6 haut : EEPROM sur PB4/5,
-        // boutons analogiques sur PB4/5, sinon entrées ouvertes.
-        _via.SetPb6(true);
-        _via.WritePortB = WriteLatch;
-        if (_compactEeprom is not null) _via.PortBPinsChanged = _compactEeprom.WritePort;
-        _via.WritePortA = value => _masterClock?.Update(_latch, value);
-        _via.PortAPinsChanged = value =>
-        {
-            _soundDataBus = value;
-            _audio.SetBus(value, (_latch & Io.SoundWriteEnableMask) == 0);
-        };
-        Cpu = master ? new Cpu65C12(this, BbcMicroModelConstants.CpuFrequencyHz) : new Cpu6502(this);
-        ConnectInterrupts();
-        Reset(true);
-    }
-    public void Reset(bool cold)
-    {
-        CompleteViaBusCycle();
-        if (cold)
-        {
-            Array.Clear(_ram);
-            _via.Reset();
-            _userVia?.Reset();
-            _pointer?.SynchronizePins();
-            _adc?.AdvanceTo(_ticks);
-            _adc?.Reset();
-            Video.Reset();
-            _via.SetCa1(Video.VSync);
-            _audio.Reset();
-            _tape.ResetHardware();
-            _roms.Reset();
-            _latch = byte.MaxValue;
-            _soundDataBus = byte.MaxValue;
-            _audio.SetBus(_soundDataBus, writeEnabled: false);
-        }
-        _memoryExtension.Reset(cold);
-        _plusMemory?.Reset(cold);
-        _masterMemory?.Reset(cold);
-        _tube?.Reset(); _turbo?.Reset(); _master512?.Reset();
-        _disks.Reset();
-        _winchester.Reset();
-        _econet.Reset();
-        Cpu.Reset();
-    }
-    public void SetInput(EmulationInputSnapshot snapshot)
-    {
-        _keyboard.SetInput(snapshot.Keys, snapshot.HostCharacters);
-        UpdateAnalogInputs(snapshot.Controllers);
-        _compactJoystick?.SetInput(snapshot.Controllers);
-        _pointer?.SetInput(snapshot.Pointer, _ticks);
-        if (_keyboard.BreakPressed && !_break) Reset(false);
-        _break = _keyboard.BreakPressed;
-    }
-    /// <summary>Change le raccordement vidéo sans réinitialiser les registres, la RAM ou le programme exécuté.</summary>
-    public void SetOption(string key, string value)
-    {
-        if (TryConfigure80186Execution(key, value)) return;
-        if (TryConfigure6502Execution(key, value)) return;
-        if (key != EmulatorConstants.VideoOutput
-            || !EmulatorConstants.VideoOutputs.Contains(value, StringComparer.Ordinal))
-            throw new ArgumentOutOfRangeException(nameof(key));
-        Video.Monochrome = value == EmulatorConstants.MonochromeOutput;
-    }
-    public byte[] RunFrame()
-    {
-        // Les commandes hôtes sont sérialisées entre les frames : le mode de chargement
-        // ne change pas dans cette boucle. La lecture matérielle n'a aucun appel MOS à intercepter.
-        if (_tape.Settings.Mode == EmulationTapePlaybackMode.Direct)
-        {
-            while (_ticks < _nextFrame) { if (!BbcTapeFunctions.TryDirectLoad(Cpu, this, _tape)) Cpu.Step(); }
-        }
-        else if (Cpu.UseDynarec)
-        {
-            Cpu.RunInstructionsWhile(_framePending);
-            while (_ticks < _nextFrame) Cpu.Step();
-        }
-        else while (_ticks < _nextFrame) Cpu.Step();
-        CompleteViaBusCycle();
-        _nextFrame += _cyclesPerFrame;
-        return Video.Render();
-    }
-    /// <summary>La carte remet ses échantillons au cœur ; le Common possède la sortie audio physique.</summary>
-    public short[] DrainAudio() => _audio.DrainSamples();
-    public void Tick()
+```
+
+Nouvelle initialisation complète :
+
+```csharp
+        _econetClockEnabled = econetInterface;
+        _econet = new Econet(econetInterface, econetStation, econetCyclesPerByte);
+```
+
+Fichier à modifier : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs`.
+
+Code à remplacer :
+
+```csharp
+public void Tick()
     {
         CompleteViaBusCycle();
         _ticks++;
@@ -689,140 +362,1643 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
             _via.SetKeyboardLine(_keyboard.ColumnPressed(_keyboardColumn));
         }
     }
-    private byte ReadBus(ushort address)
+```
+
+Nouveau code complet de cette unité :
+
+```csharp
+public void Tick()
     {
-        if (_masterMemory is not null)
+        CompleteViaBusCycle();
+        _ticks++;
+        _turbo?.RunHostCycle();
+        _master512?.RunHostCycle();
+        if ((_ticks & 127) == 0) NetworkPoll?.Invoke(128);
+        _audio.Tick();
+        if (_tapeClockRequired) _tape.Tick();
+        else _serial.Tick();
+        if (_ticks >= _adcWakeTick) _adc!.AdvanceTo(_ticks);
+        if (_ticks >= _masterClockWakeTick) _masterClock!.AdvanceTo(_ticks);
+        if (_ticks >= _pointerWakeTick) _pointer!.AdvanceTo(_ticks);
+        _disks.Tick();
+        if (_ticks >= _winchesterWakeTick) _winchesterWakeTick = _winchester.AdvanceTo(_ticks);
+        if (_econetClockEnabled) _econet.Tick();
+        Video.Tick();
+        ClockVia();
+        if ((_ticks & Io.ViaPhaseMask) == Io.ViaTrailingPhase)
         {
-            if (address < Master.RamEnd || _masterMemory.Private(address)) return _masterMemory.Read(address, Cpu.InstructionAddress, _ram);
-            if (_masterMemory.TestRom(address)) return _mos[address & (Master.BankBytes - 1)];
-            if (TryReadMasterBus(address, out var masterValue)) return masterValue;
+            if ((_latch & 8) != 0) _keyboardColumn = (_keyboardColumn + 1) & 15;
+            else _keyboardColumn = _via.OutputA & 15;
+            _via.SetKeyboardLine(_keyboard.ColumnPressed(_keyboardColumn));
         }
-        if (address < MemoryExtensionConstants.RamEnd) return _plusMemory?.Read(address, Cpu.InstructionAddress, _ram) ?? _memoryExtension.Read(address, _ram);
-        if (_plusMemory?.PrivateSelected(address) == true) return _plusMemory.ReadPrivate(address);
-        if (address < 0xc000) return _roms.Read(address);
-        if (address < 0xfc00 || address >= 0xff00) return _mos[address & 0x3fff];
-        if (address is >= WinchesterDriveConstants.RegisterStart and < WinchesterDriveConstants.RegisterEnd) return _winchester.Read(address);
-        if (address < 0xfe00) return 255;
-        if (address < 0xfe08) return (address & 1) != 0 ? Video.ReadRegister() : (byte)0;
-        if (address < 0xfe10) return _acia.Read((address & 1) != 0);
-        if (address < 0xfe18) return _tape.ReadUla();
-        if (address < 0xfe20) return _econet.ReadStation();
-        if (address < 0xfe28) { _econet.EnableNmi(); return 0xfe; }
-        if (address is >= 0xfe40 and < 0xfe60) return _via.Read(address & 15);
-        if (address is >= Io.UserViaStart and < Io.UserViaEnd) return _userVia?.Read(address & Io.UserViaRegisterMask) ?? Io.UnconnectedBus;
-        if (address is >= Io.AdcStart and < Io.AdcEnd)
-        {
-            _adc?.AdvanceTo(_ticks);
-            return _adc?.Read(address & Io.RegisterMask) ?? Io.UnconnectedBus;
-        }
-        if (address is >= DiskConstants.ControllerStart and < DiskConstants.ControllerEnd) return _disks.Read(address);
-        if (address is >= 0xfea0 and < 0xfec0) return _econet.Read(address);
-        return 0xfe;
     }
-    private void WriteBus(ushort address, byte value)
+```
+
+## Quelles références locales soutiennent ce diagnostic sans constituer un portage ?
+
+- `artifacts/References/Machines/Acorn/BBC Micro/beebjit/jit_compiler.c` : gestion distincte des opcodes/arguments dynamiques (`jit_compiler_check_dynamics` et `jit_compiler_try_make_dynamic_opcode`). La référence traite la modification de code comme une propriété localisée, pas comme une raison de jeter systématiquement tous les blocs pour un accès de données incompatible.
+- Dans RML, `Mos.6502.IR.Phases.cs`, `PhaseEmitter.Compile` montre le regroupement déjà disponible et ses gardes ; `Mos.6502.IR.Direct.Reads.cs` montre le chemin direct et ses retours précis. Les remplacements ci-dessus sont construits sur ces contrats existants : ce n’est pas un portage de Beebjit et aucun gain de Beebjit n’est attribué à RML.
+
+## Quels fichiers faut-il créer, supprimer ou déplacer en production ?
+
+Aucun pour ces propositions. Modifier uniquement les fichiers désignés. Conserver les états Elite, les captures, les builds Reference/Current et les bancs existants. La méthode Common doit être ajoutée avant l’appel du frontend. La version cumulative de capture remplace la version minimale, elle ne s’ajoute pas comme seconde méthode.
+
+## Qu’est-ce qui reste à déterminer ?
+
+La couverture réelle des blocs directs, la fréquence des fautes de pages directes, les vrais opcodes modifiés et le coût restant des callbacks ne sont pas chiffrés par les deux JSON de FPS. Les anciens 10,83/6,65 callbacks par instruction ne sont pas des compteurs MAJ 1. Les modifications proposées ne doivent pas être déclarées compilées, sûres dans tous les cas ou plus rapides avant la validation ultérieure choisie par l’utilisateur. Aucun test n’est demandé ou lancé dans ce travail documentaire.
+
+## Solution proposer par ChatGPT — complément sur les callbacks
+
+### Les nouveaux chiffres démontrent-ils le coût actuel de MAJ 1 ?
+
+Les documents locaux confirment les relevés cités, avec leur portée historique :
+
+- `BBC.Micro.ModelA.Surcouts.md` : 22,199 ms CPU/image interpréteur et 91,502 ms dynarec sous instrumentation ; 90,58 % des échantillons exclusifs résolus dans `RunNative`. Cette attribution ne sépare pas précisément le code natif, les transitions et les callbacks.
+- `docs/chips/CPU/MOS/Mos6502/Mos6502.Dynarec.Problemes.Corrections.md`, section des premières lectures natives : 6,6506 callbacks par instruction native et 73,72 % du temps moteur dans les corps gérés. C’est un relevé antérieur, pas une mesure répétée sur MAJ 1. Les 33 520 060 callbacks cités ne sont pas un nouveau compteur de la campagne actuelle.
+
+La priorité structurelle proposée est fondée : le frontend conserve des helpers élémentaires de lecture, écriture, complétion et fin de cycle. Pour un `STA` zéro-page, sans préparation RESET à chaque phase, l’émission peut faire BeforePhase + Read + AcceptHeldOpcode + EndCycle, puis Read + EndCycle, puis Write + Complete + EndCycle : neuf callbacks pour trois cycles invités. Si la préparation est imposée à chaque phase, ce nombre augmente. Le buffer portable comporte 28 mots de 32 bits, soit 112 octets, même si tous les callbacks ne recopient pas systématiquement tous ces mots.
+
+Les corps gérés comprennent également les ticks matériels du BBC : il ne faut pas assimiler 73,72 % à un coût entièrement supprimable de passage natif/C#. Le cache est un problème réel, mais ne résout pas à lui seul ces échanges.
+
+### Pourquoi exécuter un seul cycle lors d’un repli alors que le mode atomique accepte une instruction entière ?
+
+La correction proposée est pertinente dans ce mode. `InterpretInstruction` place déjà `_portableInterpreting = true`. `Cpu6502.Step` évite alors son entrée dynarec et prend le parcours canonique interprété ; le chemin NMOS sans récepteur d’horloge va vers `StepNmos`. Il respecte la fin d’instruction/interruption ou le cycle retenu.
+
+Le mode `RunOnePhase` doit rester strictement prioritaire et inchangé. Le mode continu non atomique conserve `Clock()`. Le nombre de cycles est toujours calculé par différence réelle de `Cpu.Cycles` ; `CyclesCommitted = true` indique au Common que ces cycles ont déjà fait avancer la carte. L’export en `finally` reste obligatoire, y compris si Step échoue.
+
+Cette correction est indépendante du retrait ciblé et de la capture. Elle évite des allers-retours sur le repli interprété ; elle ne transforme pas les stores ou la pile en accès RAM natifs et ne doit pas être présentée comme une amélioration du mode interpréteur pur.
+
+Fichier à modifier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Frontend.cs`. Remplacer seulement la méthode ci-dessous ; aucun fichier nouveau.
+
+Code à remplacer :
+
+```csharp
+public J.StepResult InterpretInstruction()
+        {
+#if RML_DYNAREC_DIAGNOSTICS
+            _diagnosticInstructionInProgress = false;
+#endif
+            long before = _cpu.Cycles;
+            _cpu._portableInterpreting = true;
+            try
+            {
+                if (_cpu._portableSinglePhase)
+                {
+                    if (_cpu.cmos) _cpu.ClockCmos();
+                    else _cpu.ClockNmos();
+                }
+                else
+                {
+                    _cpu.Clock();
+                }
+            }
+            finally
+            {
+                _cpu._portableInterpreting = false;
+                _cpu.ExportPortable6502();
+            }
+            return new(checked((uint)(_cpu.Cycles - before)),
+                _cpu._portableSinglePhase ? J.Exit.Stopped : J.Exit.Dispatch, true);
+        }
+```
+
+Nouveau code complet :
+
+```csharp
+public J.StepResult InterpretInstruction()
+        {
+#if RML_DYNAREC_DIAGNOSTICS
+            _diagnosticInstructionInProgress = false;
+#endif
+            long before = _cpu.Cycles;
+            _cpu._portableInterpreting = true;
+            try
+            {
+                if (_cpu._portableSinglePhase)
+                {
+                    if (_cpu.cmos) _cpu.ClockCmos();
+                    else _cpu.ClockNmos();
+                }
+                else if (_cpu._portableAtomicInstructions)
+                {
+                    _cpu.Step();
+                }
+                else
+                {
+                    _cpu.Clock();
+                }
+            }
+            finally
+            {
+                _cpu._portableInterpreting = false;
+                _cpu.ExportPortable6502();
+            }
+            return new(checked((uint)(_cpu.Cycles - before)),
+                _cpu._portableSinglePhase ? J.Exit.Stopped : J.Exit.Dispatch, true);
+        }
+```
+
+### Quelles parties de la liste de priorités ne sont pas encore des correctifs complets ?
+
+Les écritures RAM natives, les branches et accès pile spécialisés et le regroupement des événements restent des directions sans implémentation complète dans ces premiers compléments. La fusion `Complete`/`EndCycle`, initialement dans ce cas, dispose désormais des remplacements coordonnés de la section « comment réduire le nombre de callbacks du chemin précis ? » ajoutée plus bas ; ils restent non appliqués et non validés.
+
+En particulier, marquer simplement les pages de lecture `Write` ou différer toutes les écritures avant les ticks serait incorrect : les écritures doivent rester visibles à leur instant matériel, préserver les registres d’E/S, le rendu lisant la RAM, les écritures factices et l’automodification. Supprimer l’import/export sans définir quels helpers modifient l’état peut aussi écraser les résultats natifs ou perdre une interruption. Le regroupement des cycles demande les prochaines échéances réellement observables de la machine, pas un nombre arbitraire.
+
+Les premières propositions traitent les purges excessives, le filtre d’admissibilité, la coupure à une instruction et le repli atomique. Le lot callbacks ajouté ensuite propose en plus une réduction du nombre de transitions du chemin précis. Il ne supprime pas tous les helpers nécessaires ; aucune accélération finale n’est affirmée.
+
+## Complément à traiter dans ce document
+
+- [x] Examiner les vraies tables de données du 6502 avec Beebjit comme référence locale.
+  - [x] Ajouter les constats sur les tables existantes et le code proposé pour précalculer la première phase.
+  - [x] Ajouter les tables de classification de compilation et le remplacement cumulatif de la capture, sans modifier les sources.
+
+## Existe-t-il de vraies tables de données d’opcodes pour les deux moteurs ?
+
+Oui. `NMOS/Mos.6502.Decode.cs` contient les 256 entrées littérales de `NmosInstructions`, indexées directement par l’octet d’opcode. `CMOS/Mos.6502.CMOS.Decode.cs` construit la variante CMOS une seule fois. `Stores` et `Modifies` sont déjà des champs immuables calculés à l’initialisation : ce n’est pas un décodage répété à chaque consultation.
+
+Le natif dispose aussi de `PortableDecode.Nmos` et `PortableDecode.Cmos`, deux tableaux de 256 `uint` épinglés dans `Dynarec/Mos.6502.Jit.Decode.Table.cs`. Leurs mots contiennent opération, mode, répétitions et première phase. Leur construction n’est pas dans la boucle d’exécution native.
+
+La référence locale Beebjit confirme l’usage de véritables données : `artifacts/References/Machines/Acorn/BBC Micro/beebjit/defs_6502.c` expose notamment les modes, longueurs, cycles et propriétés de flags/registres ; `jit_compiler.c`, fonction de décodage autour des lignes 247–264, consulte les tableaux par opcode puis `g_opmodelens[opmode]`. Le principe retenu est ce précalcul, sans recopier des identifiants de modes ou temporisations incompatibles avec RML.
+
+### Quelles classifications restent répétées inutilement ?
+
+La première phase est encore sélectionnée à chaque lecture d’opcode dans l’interpréteur. La capture JIT recalcule longueur et fin de bloc, puis `CanCompileDirectRead` reclassifie l’opération et le mode. Ce dernier coût se situe dans la construction/reconstruction des blocs, pas dans chaque instruction native déjà compilée. Les propositions ci-dessous sont candidates : leur bénéfice n’est pas mesuré.
+
+### Comment précalculer la première phase dans les tables existantes ?
+
+Tous les chemins ci-dessous sont sous `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/`. Ne pas remplacer les 256 définitions ni leurs variantes. Ajouter cet alias dans les deux fichiers de définition si absent :
+```csharp
+using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
+```
+
+Fichier : `NMOS/Mos.6502.Decode.cs`. Remplacer uniquement la structure complète.
+
+Avant :
+```csharp
+    private readonly struct NmosInstruction(Cpu6502Operation operation, Cpu6502AddressMode mode)
     {
-        if (_masterMemory is not null)
-        {
-            if (address < Master.RamEnd || _masterMemory.Private(address)) { _masterMemory.Write(address, Cpu.InstructionAddress, value, _ram); return; }
-            if (TryWriteMasterBus(address, value)) return;
-        }
-        if (address < MemoryExtensionConstants.RamEnd)
-        {
-            if (_plusMemory is not null) _plusMemory.Write(address, Cpu.InstructionAddress, value, _ram);
-            else _memoryExtension.Write(address, value, _ram);
-            return;
-        }
-        if (_plusMemory?.PrivateSelected(address) == true) { _plusMemory.WritePrivate(address, value); return; }
-        if (address < MemoryExtensionConstants.RamEnd + BbcMicroFirmwareConstants.BankSize) { _roms.Write(address, value); return; }
-        if (_memoryExtension.Control(address)) return;
-        if (address is >= WinchesterDriveConstants.RegisterStart and < WinchesterDriveConstants.RegisterEnd) { _winchester.Write(address, value); return; }
-        if (address is >= 0xfe00 and < 0xfe08)
-        {
-            if ((address & 1) == 0) Video.Select(value); else Video.WriteRegister(value);
-        }
-        else if (address is >= 0xfe08 and < 0xfe10) _acia.Write((address & 1) != 0, value);
-        else if (address is >= 0xfe10 and < 0xfe18) _tape.WriteUla(value);
-        else if (address is >= 0xfe18 and < 0xfe20) _econet.DisableNmi();
-        else if (address is >= 0xfe20 and < 0xfe30) Video.WriteUla(address, value);
-        else if (address is >= DiskConstants.RomSelectStart and < DiskConstants.RomSelectEnd)
-        {
-            if (_plusMemory is null || address < Plus.ControlEnd && (address & Plus.ShadowRegister) == Plus.RomRegister) _roms.Select(value);
-            _plusMemory?.Select(address, value);
-        }
-        else if (address is >= 0xfe40 and < 0xfe60) _via.Write(address & 15, value);
-        else if (address is >= Io.UserViaStart and < Io.UserViaEnd) _userVia?.Write(address & Io.UserViaRegisterMask, value);
-        else if (address is >= Io.AdcStart and < Io.AdcEnd)
-        {
-            _adc?.AdvanceTo(_ticks);
-            _adc?.Write(address & Io.RegisterMask, value);
-        }
-        else if (address is >= DiskConstants.ControllerStart and < DiskConstants.ControllerEnd) _disks.Write(address, value);
-        else if (address is >= 0xfea0 and < 0xfec0) _econet.Write(address, value);
+        public readonly Cpu6502Operation Operation = operation;
+        public readonly Cpu6502AddressMode Mode = mode;
+        public readonly bool Stores = operation is Cpu6502Operation.Sta or Cpu6502Operation.Stx or Cpu6502Operation.Sty
+            or Cpu6502Operation.Sax or Cpu6502Operation.Ahx or Cpu6502Operation.Shx or Cpu6502Operation.Shy or Cpu6502Operation.Tas;
+        public readonly bool Modifies = operation is Cpu6502Operation.Asl or Cpu6502Operation.Lsr or Cpu6502Operation.Rol
+            or Cpu6502Operation.Ror or Cpu6502Operation.Inc or Cpu6502Operation.Dec or Cpu6502Operation.Slo or Cpu6502Operation.Rla
+            or Cpu6502Operation.Sre or Cpu6502Operation.Rra or Cpu6502Operation.Dcp or Cpu6502Operation.Isc;
     }
-    /// <summary>PB0–PB2 désignent la sortie du verrou ; PB3 fournit le niveau à mémoriser.</summary>
-    private void WriteLatch(byte value)
+```
+
+Nouvelle structure complète :
+```csharp
+    private readonly struct NmosInstruction(Cpu6502Operation operation, Cpu6502AddressMode mode)
     {
-        _masterClock?.Address(value, _via.OutputA);
-        var mask = 1 << (value & 7);
-        _latch = (value & 8) != 0 ? (byte)(_latch | mask) : (byte)(_latch & ~mask);
-        // IC32 sortie 0 : validation active basse du PSG sur le bus lent PA0–PA7.
-        _audio.SetBus(_soundDataBus, (_latch & Io.SoundWriteEnableMask) == 0);
-        _masterClock?.Update(_latch, _via.OutputA);
-        Video.ScreenWrap = ((_latch >> 4) & 3) switch { 0 => 0x4000, 1 => 0x6000, 2 => 0x3000, _ => 0x5800 };
-    }
-    private void UpdateAnalogInputs(IReadOnlyList<EmulationControllerState> controllers)
-    {
-        _fireInputs = Io.OpenInputs;
-        if (_adc is null) return;
-        _adc.AdvanceTo(_ticks);
-        var fireMask = 1u << EmulationSdk.InputProcessing.ControllerButtonIndex(EmulationControllerCommandIds.A);
-        for (var index = 0; index < Io.ControllerCount; index++)
+        public readonly Cpu6502Operation Operation = operation;
+        public readonly Cpu6502AddressMode Mode = mode;
+        public readonly bool Stores = operation is Cpu6502Operation.Sta or Cpu6502Operation.Stx or Cpu6502Operation.Sty
+            or Cpu6502Operation.Sax or Cpu6502Operation.Ahx or Cpu6502Operation.Shx or Cpu6502Operation.Shy or Cpu6502Operation.Tas;
+        public readonly bool Modifies = operation is Cpu6502Operation.Asl or Cpu6502Operation.Lsr or Cpu6502Operation.Rol
+            or Cpu6502Operation.Ror or Cpu6502Operation.Inc or Cpu6502Operation.Dec or Cpu6502Operation.Slo or Cpu6502Operation.Rla
+            or Cpu6502Operation.Sre or Cpu6502Operation.Rra or Cpu6502Operation.Dcp or Cpu6502Operation.Isc;
+        public readonly Phase FirstPhase = operation switch
         {
-            var controller = index < controllers.Count ? controllers[index] : EmulationControllerState.Empty;
-            _adc.SetChannel(index * Io.AxesPerController, (ushort)(short.MaxValue - controller.LeftX));
-            _adc.SetChannel(index * Io.AxesPerController + 1, (ushort)(short.MaxValue - controller.LeftY));
-            if ((controller.Buttons & fireMask) != 0) _fireInputs &= (byte)~(Io.FirstFireLine << index);
+            Cpu6502Operation.Brk => Phase.BrkPadding,
+            Cpu6502Operation.Jam => Phase.JamOperand,
+            _ => mode is Cpu6502AddressMode.Implied or Cpu6502AddressMode.Accumulator
+                ? Phase.Implied : Phase.OperandLow
+        };
+    }
+```
+
+Fichier : `NMOS/Mos.6502.NMOS.cs`. Remplacer le bloc `case Phase.Opcode` complet ci-dessous dans le switch existant.
+
+Avant :
+```csharp
+            case Phase.Opcode:
+                if (!ReadNmosCycle(_pc, out value, sync: true)) return false;
+                // Une attente sur SYNC laisse les entrées se stabiliser avant d'accepter l'opcode.
+                if (_nmosOpcodeHeld && (_nmiPrevious || _irqPrevious && (_p & InterruptDisable) == 0))
+                {
+                    BeginNmosInterrupt(_nmiPrevious ? C.NmiVector : C.IrqVector, opcodeRead: true);
+                    break;
+                }
+                _nmosOpcodeHeld = false;
+                _pc++;
+                _nmosInstruction = NmosInstructions[value];
+                _nmosHardwareInterrupt = false;
+                _branchIrqSample = _branchNmiSample = null;
+                _nmosPhase = _nmosInstruction.Operation switch
+                {
+                    Op.Brk => Phase.BrkPadding,
+                    Op.Jam => Phase.JamOperand,
+                    _ => _nmosInstruction.Mode is Mode.Implied or Mode.Accumulator ? Phase.Implied : Phase.OperandLow
+                };
+                break;
+```
+
+Nouveau bloc complet :
+```csharp
+            case Phase.Opcode:
+                if (!ReadNmosCycle(_pc, out value, sync: true)) return false;
+                // Une attente sur SYNC laisse les entrées se stabiliser avant d'accepter l'opcode.
+                if (_nmosOpcodeHeld && (_nmiPrevious || _irqPrevious && (_p & InterruptDisable) == 0))
+                {
+                    BeginNmosInterrupt(_nmiPrevious ? C.NmiVector : C.IrqVector, opcodeRead: true);
+                    break;
+                }
+                _nmosOpcodeHeld = false;
+                _pc++;
+                _nmosInstruction = NmosInstructions[value];
+                _nmosHardwareInterrupt = false;
+                _branchIrqSample = _branchNmiSample = null;
+                _nmosPhase = _nmosInstruction.FirstPhase;
+                break;
+```
+
+Fichier : `CMOS/Mos.6502.CMOS.Decode.cs`. Remplacer uniquement la structure complète.
+
+Avant :
+```csharp
+    private readonly struct CmosInstruction(Op operation, Mode mode, byte repeatedCycles = 0)
+    {
+        public readonly Op Operation = operation;
+        public readonly Mode Mode = mode;
+        public readonly byte RepeatedCycles = repeatedCycles;
+        public readonly bool Stores = operation is Op.Sta or Op.Stx or Op.Sty or Op.Stz;
+        public readonly bool Modifies = operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror or Op.Inc or Op.Dec or Op.Tsb or Op.Trb;
+    }
+```
+
+Nouvelle structure complète :
+```csharp
+    private readonly struct CmosInstruction(Op operation, Mode mode, byte repeatedCycles = 0)
+    {
+        public readonly Op Operation = operation;
+        public readonly Mode Mode = mode;
+        public readonly byte RepeatedCycles = repeatedCycles;
+        public readonly bool Stores = operation is Op.Sta or Op.Stx or Op.Sty or Op.Stz;
+        public readonly bool Modifies = operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror or Op.Inc or Op.Dec or Op.Tsb or Op.Trb;
+        public readonly Phase FirstPhase = mode == Mode.NopOneCycle ? Phase.Opcode
+            : operation == Op.Brk ? Phase.BrkPadding
+            : mode is Mode.Implied or Mode.Accumulator ? Phase.Implied
+            : repeatedCycles != 0 ? Phase.NopRepeat : Phase.OperandLow;
+    }
+```
+
+Fichier : `CMOS/Mos.6502.CMOS.cs`. Remplacer le bloc `case Phase.Opcode` complet ci-dessous dans le switch existant.
+
+Avant :
+```csharp
+            case Phase.Opcode:
+                if (!ReadCmosCycle(_pc, out value, sync: true)) return false;
+                if (_cmosOpcodeHeld && (_nmiPrevious || _irqPrevious && (_p & InterruptDisable) == 0))
+                {
+                    BeginCmosInterrupt(_nmiPrevious ? C.NmiVector : C.IrqVector, opcodeRead: true);
+                    break;
+                }
+                _cmosOpcodeHeld = _cmosHardwareInterrupt = false;
+                _pc++;
+                _cmosInstruction = CmosDecode.Instructions[value];
+                _cmosNopRemaining = _cmosInstruction.RepeatedCycles;
+                if (_cmosInstruction.Mode == Mode.NopOneCycle) CompleteCmosInstruction();
+                else _cmosPhase = _cmosInstruction.Operation == Op.Brk ? Phase.BrkPadding
+                    : _cmosInstruction.Mode is Mode.Implied or Mode.Accumulator ? Phase.Implied
+                    : _cmosNopRemaining != 0 ? Phase.NopRepeat : Phase.OperandLow;
+                break;
+```
+
+Nouveau bloc complet :
+```csharp
+            case Phase.Opcode:
+                if (!ReadCmosCycle(_pc, out value, sync: true)) return false;
+                if (_cmosOpcodeHeld && (_nmiPrevious || _irqPrevious && (_p & InterruptDisable) == 0))
+                {
+                    BeginCmosInterrupt(_nmiPrevious ? C.NmiVector : C.IrqVector, opcodeRead: true);
+                    break;
+                }
+                _cmosOpcodeHeld = _cmosHardwareInterrupt = false;
+                _pc++;
+                _cmosInstruction = CmosDecode.Instructions[value];
+                _cmosNopRemaining = _cmosInstruction.RepeatedCycles;
+                if (_cmosInstruction.FirstPhase == Phase.Opcode)
+                    CompleteCmosInstruction();
+                else
+                    _cmosPhase = _cmosInstruction.FirstPhase;
+                break;
+```
+
+Conserver l’appel `CompleteCmosInstruction` pour le NOP CMOS d’un cycle : affecter seulement `Phase.Opcode` perdrait ses effets de fin d’instruction. Les interruptions, lectures SYNC et attentes restent avant la consultation de la table. Aucune valeur matérielle ni format de contexte sauvegardé ne change dans cette proposition.
+
+### Comment remplacer les classifications répétées de capture par des données ?
+
+Compléter les tableaux existants avec une table immuable de longueur, fin de bloc et admissibilité de lecture directe. La construire une fois à partir des métadonnées canoniques évite une deuxième définition manuelle des opcodes. Les tableaux `uint` épinglés et leur format restent identiques. Les conditions dynamiques (`CanDeferReadCycles`, adresses déjà incompatibles) restent contrôlées à la capture.
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Decode.Table.cs`.
+
+Avant — contenu intégral :
+```csharp
+using N = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
+using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
+using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
+using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
+
+namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
+
+public partial class Cpu6502
+{
+    private static class PortableDecode
+    {
+        internal static readonly uint[] Nmos = Create(false);
+        internal static readonly uint[] Cmos = Create(true);
+
+        private static uint[] Create(bool cmos)
+        {
+            var table = GC.AllocateArray<uint>(N.OpcodeCount, pinned: true);
+            for (int opcode = 0; opcode < table.Length; opcode++)
+            {
+                Op operation;
+                Mode mode;
+                byte repeated;
+                if (cmos)
+                {
+                    CmosInstruction definition = CmosDecode.Instructions[opcode];
+                    operation = definition.Operation;
+                    mode = definition.Mode;
+                    repeated = definition.RepeatedCycles;
+                }
+                else
+                {
+                    NmosInstruction definition = NmosInstructions[opcode];
+                    operation = definition.Operation;
+                    mode = definition.Mode;
+                    repeated = 0;
+                }
+                Phase first;
+                if (cmos && mode == Mode.NopOneCycle)
+                    first = Phase.Opcode;
+                else if (operation == Op.Brk)
+                    first = Phase.BrkPadding;
+                else if (!cmos && operation == Op.Jam)
+                    first = Phase.JamOperand;
+                else if (mode is Mode.Implied or Mode.Accumulator)
+                    first = Phase.Implied;
+                else if (cmos && repeated != 0)
+                    first = Phase.NopRepeat;
+                else
+                    first = Phase.OperandLow;
+                table[opcode] = (byte)operation
+                    | ((uint)(byte)mode << N.MetadataModeShift)
+                    | ((uint)repeated << N.MetadataRepeatedShift)
+                    | ((uint)(byte)first << N.MetadataPhaseShift);
+            }
+            return table;
         }
     }
 }
 ```
 
+Nouveau fichier complet :
+```csharp
+using N = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Constants.Cpu6502JitConstants;
+using Mode = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502AddressMode;
+using Op = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502Operation;
+using Phase = RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Enums.Cpu6502BusPhase;
 
-## Raccordement des lectures natives
+namespace RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 
-Le BBC de base fournit les pages RAM et MOS stables. La fenêtre d'E/S et les banques sideways restent sur les accès précis ; les cartes Master/B+, extensions RAM et configurations Econet/coprocesseur ne déclarent pas cette capacité.
+public partial class Cpu6502
+{
+    private readonly struct CompilationOpcode(byte length, bool endsBlock, bool directReadCandidate)
+    {
+        internal readonly byte Length = length;
+        internal readonly bool EndsBlock = endsBlock;
+        internal readonly bool DirectReadCandidate = directReadCandidate;
+    }
 
-Après chaque tick différé, `CompleteDirectReadCycle()` appelle `CompleteViaBusCycle()` : le front VIA reste après l'échantillonnage IRQ du CPU, dans le même ordre que `Read()`.
+    private static class PortableDecode
+    {
+        internal static readonly uint[] Nmos = Create(false);
+        internal static readonly uint[] Cmos = Create(true);
+        internal static readonly CompilationOpcode[] NmosCompilation = CreateCompilation(Nmos);
+        internal static readonly CompilationOpcode[] CmosCompilation = CreateCompilation(Cmos);
 
-Le scheduler appelle `RunInstructionsWhile()` ; le traitement final termine l'instruction comme Step. Le contrat public RunWhile par cycle est conservé.
+        private static CompilationOpcode[] CreateCompilation(uint[] metadata)
+        {
+            var table = new CompilationOpcode[N.OpcodeCount];
+            for (int opcode = 0; opcode < table.Length; opcode++)
+            {
+                uint descriptor = metadata[opcode];
+                var operation = (Op)(descriptor & N.ByteMask);
+                var mode = (Mode)((descriptor >> N.MetadataModeShift) & N.ByteMask);
+                byte length = mode switch
+                {
+                    Mode.Implied or Mode.Accumulator or Mode.NopOneCycle => N.SingleByteInstructionLength,
+                    Mode.Absolute or Mode.AbsoluteX or Mode.AbsoluteY or Mode.Indirect or
+                    Mode.AbsoluteIndexedIndirect or Mode.NopAbsolute => N.ThreeByteInstructionLength,
+                    Mode.NopRepeatedOperand when (byte)(descriptor >> N.MetadataRepeatedShift)
+                        == N.CmosLongNopRepeatedCycles => N.ThreeByteInstructionLength,
+                    _ => N.TwoByteInstructionLength
+                };
+                bool stop = mode == Mode.Relative || operation is Op.Brk or Op.Jam or Op.Jsr
+                    or Op.Jmp or Op.Rts or Op.Rti or Op.Plp or Op.Cld or Op.Sed;
+                bool direct;
+                if (mode == Mode.Accumulator)
+                    direct = operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror;
+                else if (mode == Mode.Implied)
+                    direct = operation is Op.Tax or Op.Tay or Op.Txa or Op.Tya or Op.Tsx or Op.Txs
+                        or Op.Dex or Op.Dey or Op.Inx or Op.Iny or Op.Clc or Op.Sec or Op.Cli
+                        or Op.Sei or Op.Clv or Op.Nop;
+                else
+                    direct = (mode is Mode.Immediate or Mode.ZeroPage or Mode.Absolute
+                            or Mode.ZeroPageX or Mode.ZeroPageY or Mode.AbsoluteX or Mode.AbsoluteY
+                            or Mode.IndexedIndirect or Mode.IndirectIndexed)
+                        && (operation is Op.Ora or Op.And or Op.Eor or Op.Adc or Op.Sbc or Op.Lda
+                            or Op.Ldx or Op.Ldy or Op.Cmp or Op.Cpx or Op.Cpy or Op.Bit or Op.Nop);
+                table[opcode] = new(length, stop, direct);
+            }
+            return table;
+        }
 
-Validation : **32/32 états machine complets, vidéo et PCM identiques** à `Bbc.Micro.ModelA.Snapshot.Corrections.Before.json`. Les fichiers de scénario, ROM, état et capture existants sont réutilisés.
+
+        private static uint[] Create(bool cmos)
+        {
+            var table = GC.AllocateArray<uint>(N.OpcodeCount, pinned: true);
+            for (int opcode = 0; opcode < table.Length; opcode++)
+            {
+                Op operation;
+                Mode mode;
+                byte repeated;
+                Phase first;
+                if (cmos)
+                {
+                    CmosInstruction definition = CmosDecode.Instructions[opcode];
+                    operation = definition.Operation;
+                    mode = definition.Mode;
+                    repeated = definition.RepeatedCycles;
+                    first = definition.FirstPhase;
+                }
+                else
+                {
+                    NmosInstruction definition = NmosInstructions[opcode];
+                    operation = definition.Operation;
+                    mode = definition.Mode;
+                    repeated = 0;
+                    first = definition.FirstPhase;
+                }
+                table[opcode] = (byte)operation
+                    | ((uint)(byte)mode << N.MetadataModeShift)
+                    | ((uint)repeated << N.MetadataRepeatedShift)
+                    | ((uint)(byte)first << N.MetadataPhaseShift);
+            }
+            return table;
+        }
+    }
+}
+```
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Capture.cs`.
+
+Remplacer la déclaration de données :
+```csharp
+        private readonly record struct CapturedInstruction(
+            ushort Address, byte Opcode, uint Descriptor, ushort Next, bool EndsBlock);
+```
+
+Par cette déclaration complète :
+```csharp
+        private readonly record struct CapturedInstruction(
+            ushort Address, byte Opcode, uint Descriptor, ushort Next, bool EndsBlock,
+            bool DirectReadCandidate);
+```
+
+Pour `CaptureInstructions`, le code actuel complet figure dans les corrections de capture précédentes. **La version cumulative suivante remplace ces versions**, en réunissant table de compilation, exclusion des adresses précises au milieu d’un bloc et maintien des blocs non directs de plusieurs instructions. Ne pas appliquer ensuite une ancienne version de cette méthode.
+
+Nouveau code complet de `CaptureInstructions` :
+```csharp
+        private J.IrBlock CaptureInstructions(J.Key key)
+        {
+            if (((key.Mode >> N.PhaseKeyShift) & N.ByteMask) != (uint)Phase.Opcode ||
+                (key.Variant & (N.SinglePhaseVariant | N.PresentOnlyVariant)) != 0)
+                return CompilePhase(key);
+            CompilationOpcode[] compilation = ReferenceEquals(_metadata, PortableDecode.Cmos)
+                ? PortableDecode.CmosCompilation : PortableDecode.NmosCompilation;
+            var instructions = new List<CapturedInstruction>(N.MaximumBlockInstructions);
+            ushort address = checked((ushort)key.Pc);
+            while (instructions.Count < N.MaximumBlockInstructions && _cpu.bus.TryReadCode(address, out byte opcode))
+            {
+                if (instructions.Count != 0 && _instructionBlockStarts.Contains(address))
+                    break;
+                uint descriptor = _metadata[opcode];
+                CompilationOpcode definition = compilation[opcode];
+                ushort next = unchecked((ushort)(address + definition.Length));
+                bool stop = definition.EndsBlock;
+                instructions.Add(new(address, opcode, descriptor, next, stop,
+                    definition.DirectReadCandidate));
+                if (stop) break;
+                address = next;
+            }
+            if (instructions.Count == 0)
+                return CompilePhase(key);
+            _instructionBlockStarts.Add(checked((ushort)key.Pc));
+            byte[] snapshot = new byte[instructions.Count * N.CapturedInstructionBytes];
+            int offset = 0;
+            foreach (var instruction in instructions)
+            {
+                snapshot[offset++] = (byte)instruction.Address;
+                snapshot[offset++] = (byte)(instruction.Address >> N.MetadataModeShift);
+                snapshot[offset++] = instruction.Opcode;
+            }
+            bool directReads = (key.Variant & (N.AtomicReadVariant | N.PreciseReadVariant)) == N.AtomicReadVariant
+                && _cpu.CanDeferReadCycles && !_preciseReadAddresses.Contains(checked((ushort)key.Pc))
+                && CanCompileDirectRead(instructions[0]);
+            if (directReads)
+            {
+                int count = 0;
+                while (count < instructions.Count
+                    && CanCompileDirectRead(instructions[count])
+                    && !_preciseReadAddresses.Contains(instructions[count].Address))
+                {
+                    count++;
+                }
+                if (count < instructions.Count)
+                    instructions.RemoveRange(count, instructions.Count - count);
+                snapshot = snapshot[..(count * N.CapturedInstructionBytes)];
+            }
+            var emitter = new PhaseEmitter(key, instructions.ToArray(), _cpu._samplesReset);
+            J.IrBlock block = directReads ? emitter.CompileDirectReads(snapshot) : emitter.Compile(snapshot);
+#if RML_DYNAREC_DIAGNOSTICS
+            _diagnosticCapturedBlocks++;
+            _diagnosticCapturedInstructions += emitter.EmittedInstructions;
+#endif
+            return block;
+        }
+```
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.IR.Direct.Reads.cs`.
+
+Avant — méthode complète :
+```csharp
+        private static bool CanCompileDirectRead(CapturedInstruction instruction)
+        {
+            var operation = (Op)(instruction.Descriptor & N.ByteMask);
+            var mode = (Mode)((instruction.Descriptor >> N.MetadataModeShift) & N.ByteMask);
+            if (mode == Mode.Accumulator)
+                return operation is Op.Asl or Op.Lsr or Op.Rol or Op.Ror;
+            if (mode == Mode.Implied)
+                return operation is Op.Tax or Op.Tay or Op.Txa or Op.Tya or Op.Tsx or Op.Txs
+                    or Op.Dex or Op.Dey or Op.Inx or Op.Iny or Op.Clc or Op.Sec or Op.Cli
+                    or Op.Sei or Op.Clv or Op.Nop;
+            return mode is Mode.Immediate or Mode.ZeroPage or Mode.Absolute or Mode.ZeroPageX or Mode.ZeroPageY
+                    or Mode.AbsoluteX or Mode.AbsoluteY or Mode.IndexedIndirect or Mode.IndirectIndexed
+                && operation is Op.Ora or Op.And or Op.Eor or Op.Adc or Op.Sbc or Op.Lda
+                    or Op.Ldx or Op.Ldy or Op.Cmp or Op.Cpx or Op.Cpy or Op.Bit or Op.Nop;
+        }
+```
+
+Nouvelle méthode complète :
+```csharp
+        private static bool CanCompileDirectRead(CapturedInstruction instruction)
+            => instruction.DirectReadCandidate;
+```
+
+### Qu’est-ce que ces tables ne doivent pas précalculer ?
+
+Les adresses effectives dépendant des registres, franchissements de page, résultats ALU, retenues, flags, conditions de branchement et interruptions restent dynamiques. Les opcodes attendus restent comparés aux octets réellement lus pour l’automodification. Les fonctions de référence Beebjit relatives aux instructions dynamiques ne justifient pas de supprimer ces gardes.
+
+Dans `Mos.6502.IR.Phases.cs`, un opcode capturé publie déjà son descripteur constant ; le décodage de l’opcode réel est réservé au chemin nécessitant ce décodage. Les passes de repli des constantes du Common s’exécutent pendant la compilation. De même, le switch C# du compilateur d’IR sélectionne les instructions à émettre : ce n’est pas un switch exécuté par chaque instruction native produite. Le remplacer par des délégués n’apporterait pas la table de données demandée.
+
+Le bénéfice recherché ici est la suppression de classifications statiques répétées. Il ne remplace pas le traitement des callbacks, de la granularité ou des invalidations identifiés plus haut. Aucune augmentation de FPS n’est affirmée. Aucun fichier de production n’est créé, supprimé ou modifié par cette analyse ; les blocs ci-dessus sont des propositions à appliquer ultérieurement.
+
+## Solution proposer par ChatGPT — faut-il réutiliser FirstPhase dans la table native ?
+
+Oui. Après les ajouts proposés à `NmosInstruction` et `CmosInstruction`, la table native doit consommer `definition.FirstPhase` au lieu de refaire la classification. Le **nouveau fichier complet proposé** `Mos.6502.Jit.Decode.Table.cs` ci-dessus est corrigé directement : les deux branches de `Create` lisent ce champ. L’extrait « Avant » conserve le code antérieur pour désigner le remplacement.
+
+Cette modification dépend des structures complètes `NmosInstruction` et `CmosInstruction` proposées plus haut. Elle ne s’applique pas isolément avant leur champ `FirstPhase`. Le mot `uint` garde ses offsets et son format ; le tableau reste épinglé, et les tables de compilation restent dérivées des mêmes métadonnées.
+
+Le calcul supprimé se faisait **une fois pendant la construction des tables**, pas à chaque instruction native. C’est une centralisation pertinente, sans preuve de gain significatif de FPS. Le bénéfice éventuel en boucle interprétée vient de l’utilisation de la première phase déjà stockée, proposée séparément plus haut.
+
+### L’appréciation et l’ordre proposés changent-ils le périmètre actuel ?
+
+Non. Retrait ciblé, exclusion des adresses incompatibles, regroupement des blocs et repli atomique restent des propositions à appliquer et valider ; les optimisations de table et le garde Econet sont également non appliqués. Le dernier ordre suggéré est consigné dans le document Common : Common, blocs 6502, repli atomique, tables, puis validations machine sur demande. Ce n’est pas une instruction d’exécuter maintenant ces changements ou ces tests.
+
+La réduction du nombre de callbacks demeure non résolue par les seuls correctifs communs. Ceux-ci peuvent diminuer leur coût unitaire et éviter des entrées ou invalidations inutiles, sans garantir à eux seuls des blocs suffisamment longs ni moins d’appels matériels par instruction.
+
+## Complément callbacks — travail documentaire
+
+- [x] Intégrer les fusions pertinentes proposées dans `Mos.6502.Dynarec.Callbacks.Corrections.md`.
+  - [x] Ajouter dans ce document l’appréciation de cohérence, les différences avec les propositions existantes et les décomptes statiques.
+  - [x] Ajouter dans ce document les remplacements complets proposés pour les cinq fichiers du frontend 6502, sans toucher aux sources.
+  - [x] Modifier les mentions précédentes devenues incomplètes et préciser les dépendances, limites et versions de contrat.
+
+## Solution proposer par ChatGPT — comment réduire le nombre de callbacks du chemin précis ?
+
+Source : `Mos.6502.Dynarec.Callbacks.Corrections.md`, document fourni, base annoncée `ec1e26867`. Le présent ajout compare cette proposition aux corrections déjà écrites ; aucun nouvel audit des sources, compilation, test ou mesure n’est exécuté. Les remplacements restent proposés, **non appliqués**.
+
+### Est-ce déjà couvert par les correctifs précédents ?
+
+Non. Les correctifs Common réduisent certains coûts unitaires et les entrées inutiles ; le repli `Step` et les blocs multi-instructions réduisent d’autres frontières. La fusion `Complete`/`EndCycle` était seulement une direction sans code complet. Le présent lot fournit maintenant ses remplacements coordonnés, ainsi que la fusion préparation/lecture/acceptation d’opcode et le traitement CMOS.
+
+### Le regroupement proposé est-il cohérent ?
+
+Oui comme proposition à valider : il garde les opérations CPU en IR et les mêmes méthodes d’accès au bus ; les actions fusionnées restent à l’intérieur de leur cycle. Il distingue les sorties RESET consommé, changement de phase, lecture non réussie et diversion de l’opcode tenu. Les complétions et échantillonnages sont déclarés pendant la compilation, réinitialisés avant chaque phase émise, puis exécutés dans le helper de fin de cette phase. Ils ne sont pas reportés à l’instruction suivante.
+
+Le lot est distinct du chemin de lecture directe : celui-ci garde `CommitReadCycles` et son contrat sans effet sur l’état. Le nouveau `FinishPhase` doit importer les valeurs CPU modifiées par l’IR, échantillonner le branchement avant la complétion, puis fermer le cycle et exporter l’état. Les signatures, identifiants, appels émis et dispatcher doivent être remplacés ensemble.
+
+La fusion réduit aussi le nombre de passages par le pont où les échéances et demandes en attente sont examinées. Sa cohérence structurelle ne prouve donc pas encore l’équivalence de toutes les frontières d’événements, de RESET/RDY/IRQ/NMI ou des sorties anticipées. Ces limites restent explicites ; aucun retrait de protection Common n’est proposé.
+
+### Quels gains sont seulement des décomptes statiques ?
+
+| Instruction, chemin précis, sans préparation RESET répétée | Avant | Après | Cycles invités |
+|---|---:|---:|---:|
+| NMOS STA zp | 9 | 6 | 3 |
+| NMOS LDA #imm | 7 | 4 | 2 |
+| NMOS branchement non pris | 8 | 4 | 2 |
+| CMOS NOP d'un cycle | 5 | 2 | 1 |
+
+Ces nombres sont des décomptes de l'émission de helpers sur des instructions sans faute, sans attente et sans interruption. Ils ne constituent pas une mesure de FPS, ni un taux garanti sur l'ensemble d'Elite. Une instruction directe déjà compilée avec CommitReadCycles bénéficie de son chemin existant et reste à un callback. La préparation RESET reste émise séparément sur les phases hors opcode lorsque requise.
+
+Exemple STA zp : avant (BeforePhase, Read, AcceptHeldOpcode, EndCycle) + (Read, EndCycle) + (Write, Complete, EndCycle). Après (ReadOpcode, EndCycle) + (Read, EndCycle) + (Write, FinishPhase). Chaque cycle et son accès matériel sont conservés ; la fermeture de l'oscillateur reste après l'opération CPU de ce cycle.
 
 
-## Renouvellement de la référence — 19 décembre 2026
+### Quels fichiers sont concernés et dans quel ordre ?
 
-Ancienne référence `36107b1f9`, Elite, chauffe 10 s puis mesure 30 s : Debug interpréteur 48,994 FPS ; Debug dynarec 6,905 FPS ; DebugOptimized interpréteur 328,931 FPS ; DebugOptimized dynarec 44,351 FPS ; Release interpréteur 308,140 FPS ; Release dynarec 42,231 FPS.
+Les cinq fichiers et leurs remplacements exacts suivent. Aucun ajout, déplacement ou suppression de fichier de production. La suppression des quatre anciens identifiants de helpers concerne le **contrat proposé**, pas la suppression des fonctionnalités. Ne pas remplacer intégralement `Mos.6502.Jit.Frontend.cs` : conserver les corrections précédentes de lecture directe, de capture et de repli ; seuls les signatures et `PrepareHelper` sont concernés ici.
 
-La relance remplace les cellules du référentiel au fil des passages. Les défauts nouvellement rencontrés seront décrits ici avec des pistes, sans code de correction et sans modification de production.
+Le numéro 8 est la succession proposée de la base 7 du document. Il doit identifier ce nouveau contrat de façon unique lors d’une application ultérieure. Le format d’état reste en révision 1. Les cinq arguments de `FinishPhase` utilisent le calcul de capacité déjà prévu par le Common ; aucun agrandissement arbitraire de tampon n’est proposé.
+
+### Comment distinguer les sorties du chargement d’opcode et réviser son contrat ?
+
+#### Résultats du chargement d'opcode fusionné
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Constants/Mos.6502.Jit.Constants.cs`
+
+**Ancien :**
+
+```csharp
+    internal const uint ReadSuccess = 1u << 8;
+```
+
+**Nouveau :**
+
+```csharp
+    internal const uint ReadSuccess = 1u << 8;
+    internal const uint OpcodePhaseConsumed = 1u << 9;
+    internal const uint OpcodePhaseChanged = 1u << 10;
+    internal const uint OpcodeDiverted = 1u << 11;
+```
+
+#### Contrat des helpers : suppression des entrées redondantes
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Constants/Mos.6502.Jit.Constants.cs`
+
+**Ancien :**
+
+```csharp
+    internal const int BeforePhaseHelper = 0;
+    internal const int ReadHelper = 1;
+    internal const int WriteHelper = 2;
+    internal const int CompleteHelper = 3;
+    internal const int BranchSampleHelper = 4;
+    internal const int ResolveVectorHelper = 5;
+    internal const int AcceptHeldOpcodeHelper = 6;
+    internal const int FinishOpcodeHelper = 7;
+    internal const int ResetCompleteHelper = 8;
+    internal const int MemoryLockHelper = 9;
+    internal const int EndCycleHelper = 10;
+    internal const int InvalidateCodeHelper = 11;
+    internal const int DecodeActualOpcodeHelper = 12;
+    internal const int CommitReadCyclesHelper = 13;
+    internal const int HelperCount = 14;
+```
+
+**Nouveau :**
+
+```csharp
+    internal const int BeforePhaseHelper = 0;
+    internal const int ReadHelper = 1;
+    internal const int WriteHelper = 2;
+    internal const int FinishPhaseHelper = 3;
+    internal const int ResolveVectorHelper = 4;
+    internal const int ReadOpcodeHelper = 5;
+    internal const int FinishOpcodeAndEndCycleHelper = 6;
+    internal const int ResetCompleteHelper = 7;
+    internal const int MemoryLockHelper = 8;
+    internal const int EndCycleHelper = 9;
+    internal const int InvalidateCodeHelper = 10;
+    internal const int DecodeActualOpcodeHelper = 11;
+    internal const int CommitReadCyclesHelper = 12;
+    internal const int HelperCount = 13;
+```
+
+#### Version de contrat : ne pas réutiliser les anciens blocs
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Constants/Mos.6502.Jit.Constants.cs`
+
+**Ancien :**
+
+```csharp
+    internal const ulong FrontendRevision = 7;
+    internal const ulong StateRevision = 1;
+    internal const ulong HelperRevision = 7;
+```
+
+**Nouveau :**
+
+```csharp
+    internal const ulong FrontendRevision = 8;
+    internal const ulong StateRevision = 1;
+    internal const ulong HelperRevision = 8;
+```
+
+### Comment raccorder les signatures et la synchronisation du frontend ?
+
+#### Signatures du frontend
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Frontend.cs`
+
+**Ancien :**
+
+```csharp
+        private static readonly J.HelperSignature[] HelperSignatures =
+        [
+            new(J.IrType.I32, []),
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]),
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]),
+            new(null, [J.IrType.I32, J.IrType.I32]),
+            new(null, [J.IrType.I32, J.IrType.I32], J.HelperStateEffects.Read),
+            new(null, []),
+            new(J.IrType.I32, []),
+            new(null, []),
+            new(null, []),
+            new(null, [J.IrType.I32]),
+            new(J.IrType.I32, [J.IrType.I32]),
+            new(null, []),
+            new(null, [J.IrType.I32]),
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32], J.HelperStateEffects.None)
+        ];
+```
+
+**Nouveau :**
+
+```csharp
+        private static readonly J.HelperSignature[] HelperSignatures =
+        [
+            new(J.IrType.I32, []), // BeforePhase
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]), // Read
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]), // Write
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32, J.IrType.I32,
+                J.IrType.I32, J.IrType.I32]), // FinishPhase
+            new(null, []), // ResolveVector
+            new(J.IrType.I32, []), // ReadOpcode
+            new(J.IrType.I32, [J.IrType.I32]), // FinishOpcodeAndEndCycle
+            new(null, []), // ResetComplete
+            new(null, [J.IrType.I32]), // MemoryLock
+            new(J.IrType.I32, [J.IrType.I32]), // EndCycle
+            new(null, []), // InvalidateCode
+            new(null, [J.IrType.I32]), // DecodeActualOpcode
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32], J.HelperStateEffects.None)
+        ];
+```
+
+#### Supprimer la spécialisation de l'ancien helper de branchement
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Frontend.cs`
+
+**Ancien :**
+
+```csharp
+        public void PrepareHelper(int helper, J.Key instruction)
+        {
+            if (helper == N.BranchSampleHelper)
+                _cpu._p = (byte)_cpu.PortableWords[(int)N.Word.P];
+            else
+                _cpu.ImportPortable6502();
+        }
+```
+
+**Nouveau :**
+
+```csharp
+        public void PrepareHelper(int helper, J.Key instruction)
+            => _cpu.ImportPortable6502();
+```
+
+### Comment exécuter les actions fusionnées sans réordonner les accès matériels ?
+
+#### Dispatcher : fusion de fin d'instruction, branchement et fin de cycle
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Callbacks.cs`
+
+**Ancien :**
+
+```csharp
+        public J.CallbackEffect InvokeHelper(
+            int helper, ReadOnlySpan<J.Slot> arguments, out J.Slot result)
+        {
+            result = default;
+            switch (helper)
+            {
+                case N.BeforePhaseHelper:
+                    RequireArguments(arguments, 0);
+                    long preparationStart = _cpu.Cycles;
+                    result.Low = PreparePhase();
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (result.Low != N.PhaseReady) _diagnosticInstructionInProgress = false;
+#endif
+                    return new(J.CallbackResult.Completed,
+                        checked((uint)(_cpu.Cycles - preparationStart)), 0, true);
+                case N.CommitReadCyclesHelper:
+                    return CommitReadCycles(arguments, out result);
+                case N.ReadHelper:
+                    return ReadCycle(arguments, out result);
+                case N.WriteHelper:
+                    return WriteCycle(arguments, out result);
+            }
+            long before = _cpu.Cycles;
+            switch (helper)
+            {
+                case N.CompleteHelper:
+                    RequireArguments(arguments, 2);
+                    if (arguments[1].Low == 0) break;
+                    Phase next = (Phase)arguments[0].Low;
+                    if (_cpu.cmos)
+                    {
+                        if (next != Phase.Opcode)
+                            throw new InvalidOperationException(N.StateError);
+                        _cpu.CompleteCmosInstruction();
+                    }
+                    else _cpu.CompleteNmosInstruction(next);
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (_diagnosticInstructionInProgress) _diagnosticNativeInstructions++;
+                    _diagnosticInstructionInProgress = false;
+#endif
+                    break;
+                case N.BranchSampleHelper:
+                    RequireArguments(arguments, 2);
+                    if (arguments[0].Low == 0) break;
+                    bool irq = _cpu._irqPrevious && (_cpu._p & InterruptDisable) == 0;
+                    if (arguments[1].Low != 0)
+                    {
+                        _cpu._branchIrqSample |= irq;
+                        _cpu._branchNmiSample |= _cpu._nmiPrevious;
+                    }
+                    else
+                    {
+                        _cpu._branchIrqSample = irq;
+                        _cpu._branchNmiSample = _cpu._nmiPrevious;
+                    }
+                    break;
+                case N.ResolveVectorHelper:
+                    RequireArguments(arguments, 0);
+                    if (_cpu.cmos)
+                    {
+                        if (_cpu._cmosHardwareInterrupt && _cpu._cmosVector == C.IrqVector
+                            && _cpu._nmiPending)
+                        {
+                            _cpu._cmosVector = C.NmiVector;
+                            _cpu._nmiPending = _cpu._nmiAccepted = false;
+                        }
+                    }
+                    else
+                    {
+                        _cpu._nmosVector = _cpu.InterruptVector(
+                            _cpu._nmosVector, _cpu._nmosHardwareInterrupt);
+                    }
+                    break;
+                case N.AcceptHeldOpcodeHelper:
+                    RequireArguments(arguments, 0);
+                    result.Low = AcceptHeldOpcode() ? 1UL : 0UL;
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (result.Low == 0) _diagnosticInstructionInProgress = true;
+#endif
+                    break;
+                case N.FinishOpcodeHelper:
+                    RequireArguments(arguments, 0);
+                    if (_cpu.cmos && _cpu._cmosInstruction.Mode == Mode.NopOneCycle)
+                        _cpu.CompleteCmosInstruction();
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (_cpu.cmos && _cpu._cmosInstruction.Mode == Mode.NopOneCycle)
+                    {
+                        _diagnosticNativeInstructions++;
+                        _diagnosticInstructionInProgress = false;
+                    }
+                    else _diagnosticInstructionInProgress = true;
+#endif
+                    break;
+                case N.ResetCompleteHelper:
+                    RequireArguments(arguments, 0);
+                    _cpu._irqPending = false;
+                    _cpu._nmiAccepted = _cpu._nmiPrevious;
+                    if (_cpu.cmos) _cpu._cmosPhase = Phase.Opcode;
+                    else _cpu._nmosPhase = Phase.Opcode;
+                    break;
+                case N.MemoryLockHelper:
+                    RequireArguments(arguments, 1);
+                    _cpu.SetMemoryLock(arguments[0].Low != 0);
+                    break;
+                case N.DecodeActualOpcodeHelper:
+                    RequireArguments(arguments, 1);
+                    if (arguments[0].Low >= (ulong)_metadata.Length)
+                        throw new InvalidOperationException(N.StateError);
+                    uint actualDescriptor = _metadata[checked((int)arguments[0].Low)];
+                    uint[] words = _cpu.PortableWords;
+                    words[(int)N.Word.Operation] = actualDescriptor & N.ByteMask;
+                    words[(int)N.Word.AddressMode] = (actualDescriptor >> N.MetadataModeShift) & N.ByteMask;
+                    words[(int)N.Word.RepeatedCycles] = (actualDescriptor >> N.MetadataRepeatedShift) & N.ByteMask;
+                    words[(int)N.Word.NopRemaining] = words[(int)N.Word.RepeatedCycles];
+                    words[(int)N.Word.Phase] = actualDescriptor >> N.MetadataPhaseShift;
+                    _cpu.ImportPortable6502();
+                    break;
+                case N.InvalidateCodeHelper:
+#if RML_DYNAREC_DIAGNOSTICS
+                    _diagnosticOpcodeMismatches++;
+#endif
+                    RequireArguments(arguments, 0);
+                    _instructionBlockStarts.Clear();
+                    _engine!.InvalidateCode();
+                    break;
+                case N.EndCycleHelper:
+                    RequireArguments(arguments, 1);
+                    _cpu.FinishPortableClock();
+                    result.Low = (!_cpu._portableSinglePhase && _canContinue?.Invoke() != true) ||
+                        (arguments[0].Low == 0 && _cpu._samplesReset) ? 1UL : 0UL;
+                    break;
+                default:
+                    throw new InvalidOperationException(N.StateError);
+            }
+            if (helper != N.BranchSampleHelper)
+                _cpu.ExportPortable6502();
+            return new(J.CallbackResult.Completed,
+                checked((uint)(_cpu.Cycles - before)), 0, true);
+        }
+```
+
+**Nouveau :**
+
+```csharp
+        public J.CallbackEffect InvokeHelper(
+            int helper, ReadOnlySpan<J.Slot> arguments, out J.Slot result)
+        {
+            result = default;
+            switch (helper)
+            {
+                case N.BeforePhaseHelper:
+                    RequireArguments(arguments, 0);
+                    long preparationStart = _cpu.Cycles;
+                    result.Low = PreparePhase();
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (result.Low != N.PhaseReady) _diagnosticInstructionInProgress = false;
+#endif
+                    return new(J.CallbackResult.Completed,
+                        checked((uint)(_cpu.Cycles - preparationStart)), 0, true);
+                case N.ReadOpcodeHelper:
+                    return ReadOpcodeCycle(arguments, out result);
+                case N.CommitReadCyclesHelper:
+                    return CommitReadCycles(arguments, out result);
+                case N.ReadHelper:
+                    return ReadCycle(arguments, out result);
+                case N.WriteHelper:
+                    return WriteCycle(arguments, out result);
+            }
+            long before = _cpu.Cycles;
+            switch (helper)
+            {
+                case N.FinishPhaseHelper:
+                    RequireArguments(arguments, 5);
+                    SampleBranch(arguments[2].Low != 0, arguments[3].Low != 0);
+                    if (arguments[1].Low != 0)
+                        CompleteInstruction((Phase)arguments[0].Low);
+                    result.Low = EndCycle(arguments[4].Low != 0);
+                    break;
+                case N.ResolveVectorHelper:
+                    RequireArguments(arguments, 0);
+                    if (_cpu.cmos)
+                    {
+                        if (_cpu._cmosHardwareInterrupt && _cpu._cmosVector == C.IrqVector
+                            && _cpu._nmiPending)
+                        {
+                            _cpu._cmosVector = C.NmiVector;
+                            _cpu._nmiPending = _cpu._nmiAccepted = false;
+                        }
+                    }
+                    else
+                    {
+                        _cpu._nmosVector = _cpu.InterruptVector(
+                            _cpu._nmosVector, _cpu._nmosHardwareInterrupt);
+                    }
+                    break;
+                case N.FinishOpcodeAndEndCycleHelper:
+                    RequireArguments(arguments, 1);
+                    if (_cpu.cmos && _cpu._cmosInstruction.Mode == Mode.NopOneCycle)
+                    {
+                        _cpu.CompleteCmosInstruction();
+#if RML_DYNAREC_DIAGNOSTICS
+                        _diagnosticNativeInstructions++;
+                        _diagnosticInstructionInProgress = false;
+#endif
+                    }
+#if RML_DYNAREC_DIAGNOSTICS
+                    else _diagnosticInstructionInProgress = true;
+#endif
+                    result.Low = EndCycle(arguments[0].Low != 0);
+                    break;
+                case N.ResetCompleteHelper:
+                    RequireArguments(arguments, 0);
+                    _cpu._irqPending = false;
+                    _cpu._nmiAccepted = _cpu._nmiPrevious;
+                    if (_cpu.cmos) _cpu._cmosPhase = Phase.Opcode;
+                    else _cpu._nmosPhase = Phase.Opcode;
+                    break;
+                case N.MemoryLockHelper:
+                    RequireArguments(arguments, 1);
+                    _cpu.SetMemoryLock(arguments[0].Low != 0);
+                    break;
+                case N.DecodeActualOpcodeHelper:
+                    RequireArguments(arguments, 1);
+                    if (arguments[0].Low >= (ulong)_metadata.Length)
+                        throw new InvalidOperationException(N.StateError);
+                    uint actualDescriptor = _metadata[checked((int)arguments[0].Low)];
+                    uint[] words = _cpu.PortableWords;
+                    words[(int)N.Word.Operation] = actualDescriptor & N.ByteMask;
+                    words[(int)N.Word.AddressMode] = (actualDescriptor >> N.MetadataModeShift) & N.ByteMask;
+                    words[(int)N.Word.RepeatedCycles] = (actualDescriptor >> N.MetadataRepeatedShift) & N.ByteMask;
+                    words[(int)N.Word.NopRemaining] = words[(int)N.Word.RepeatedCycles];
+                    words[(int)N.Word.Phase] = actualDescriptor >> N.MetadataPhaseShift;
+                    _cpu.ImportPortable6502();
+                    break;
+                case N.InvalidateCodeHelper:
+#if RML_DYNAREC_DIAGNOSTICS
+                    _diagnosticOpcodeMismatches++;
+#endif
+                    RequireArguments(arguments, 0);
+                    _instructionBlockStarts.Clear();
+                    _engine!.InvalidateCode();
+                    break;
+                case N.EndCycleHelper:
+                    RequireArguments(arguments, 1);
+                    result.Low = EndCycle(arguments[0].Low != 0);
+                    break;
+                default:
+                    throw new InvalidOperationException(N.StateError);
+            }
+            _cpu.ExportPortable6502();
+            return new(J.CallbackResult.Completed,
+                checked((uint)(_cpu.Cycles - before)), 0, true);
+        }
+
+        private void CompleteInstruction(Phase next)
+        {
+            if (_cpu.cmos)
+            {
+                if (next != Phase.Opcode)
+                    throw new InvalidOperationException(N.StateError);
+                _cpu.CompleteCmosInstruction();
+            }
+            else _cpu.CompleteNmosInstruction(next);
+#if RML_DYNAREC_DIAGNOSTICS
+            if (_diagnosticInstructionInProgress) _diagnosticNativeInstructions++;
+            _diagnosticInstructionInProgress = false;
+#endif
+        }
+
+        private void SampleBranch(bool enabled, bool accumulate)
+        {
+            if (!enabled) return;
+            bool irq = _cpu._irqPrevious && (_cpu._p & InterruptDisable) == 0;
+            if (accumulate)
+            {
+                _cpu._branchIrqSample |= irq;
+                _cpu._branchNmiSample |= _cpu._nmiPrevious;
+            }
+            else
+            {
+                _cpu._branchIrqSample = irq;
+                _cpu._branchNmiSample = _cpu._nmiPrevious;
+            }
+        }
+
+        private ulong EndCycle(bool prepareEveryPhase)
+        {
+            _cpu.FinishPortableClock();
+            return (!_cpu._portableSinglePhase && _canContinue?.Invoke() != true) ||
+                (!prepareEveryPhase && _cpu._samplesReset) ? 1UL : 0UL;
+        }
+```
+
+#### Chargement d'opcode : préparation, lecture, acceptation dans un seul callback
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Jit.Callbacks.cs`
+
+**Ancien :**
+
+```csharp
+        private J.CallbackEffect ReadCycle(ReadOnlySpan<J.Slot> arguments, out J.Slot result)
+        {
+            RequireArguments(arguments, 2);
+            if (arguments[0].Low > ushort.MaxValue)
+                throw new InvalidOperationException(N.StateError);
+            ushort address = (ushort)arguments[0].Low;
+            bool sync = arguments[1].Low != 0;
+            long before = _cpu.Cycles;
+            _cpu.BeginPortableClock(address, writing: false, value: 0, sync: sync);
+            byte value = 0;
+            bool success = false;
+            if (_cpu.PreparePortableTransfer())
+                success = _cpu.cmos
+                    ? _cpu.ReadCmosCycle(address, out value, sync)
+                    : _cpu.ReadNmosCycle(address, out value, sync);
+            _cpu._clockPhaseAdvanced = success;
+            if (!success) _cpu.FinishPortableClock();
+            _cpu.ExportPortable6502();
+            result = new J.Slot { Low = value | (success ? N.ReadSuccess : 0u) };
+            uint elapsed = checked((uint)(_cpu.Cycles - before));
+            return new(J.CallbackResult.Completed,
+                elapsed == 0 ? 0u : elapsed - 1,
+                elapsed == 0 ? 0u : 1u, true);
+        }
+```
+
+**Nouveau :**
+
+```csharp
+        private J.CallbackEffect ReadOpcodeCycle(ReadOnlySpan<J.Slot> arguments, out J.Slot result)
+        {
+            RequireArguments(arguments, 0);
+            long before = _cpu.Cycles;
+            uint preparation = PreparePhase();
+            uint preparationCycles = checked((uint)(_cpu.Cycles - before));
+            if (preparation != N.PhaseReady)
+            {
+#if RML_DYNAREC_DIAGNOSTICS
+                _diagnosticInstructionInProgress = false;
+#endif
+                result = new J.Slot
+                {
+                    Low = preparation == N.PhaseConsumed
+                        ? N.OpcodePhaseConsumed : N.OpcodePhaseChanged
+                };
+                return new(J.CallbackResult.Completed, preparationCycles, 0, true);
+            }
+
+            J.CallbackEffect effect = ReadBusCycle(_cpu._pc, sync: true,
+                acceptOpcode: true, out result);
+            return new(effect.Result, checked(effect.ExtraCycles + preparationCycles),
+                effect.AdvancedBaseCycles, true);
+        }
+
+        private J.CallbackEffect ReadCycle(ReadOnlySpan<J.Slot> arguments, out J.Slot result)
+        {
+            RequireArguments(arguments, 2);
+            if (arguments[0].Low > ushort.MaxValue)
+                throw new InvalidOperationException(N.StateError);
+            return ReadBusCycle((ushort)arguments[0].Low,
+                arguments[1].Low != 0, acceptOpcode: false, out result);
+        }
+
+        private J.CallbackEffect ReadBusCycle(ushort address, bool sync,
+            bool acceptOpcode, out J.Slot result)
+        {
+            long before = _cpu.Cycles;
+            _cpu.BeginPortableClock(address, writing: false, value: 0, sync: sync);
+            byte value = 0;
+            bool success = false;
+            if (_cpu.PreparePortableTransfer())
+                success = _cpu.cmos
+                    ? _cpu.ReadCmosCycle(address, out value, sync)
+                    : _cpu.ReadNmosCycle(address, out value, sync);
+            _cpu._clockPhaseAdvanced = success;
+            if (!success) _cpu.FinishPortableClock();
+            uint elapsed = checked((uint)(_cpu.Cycles - before));
+
+            bool diverted = false;
+            uint acceptCycles = 0;
+            if (success && acceptOpcode)
+            {
+                before = _cpu.Cycles;
+                diverted = AcceptHeldOpcode();
+                acceptCycles = checked((uint)(_cpu.Cycles - before));
+#if RML_DYNAREC_DIAGNOSTICS
+                if (!diverted) _diagnosticInstructionInProgress = true;
+#endif
+            }
+
+            _cpu.ExportPortable6502();
+            result = new J.Slot
+            {
+                Low = value | (success ? N.ReadSuccess : 0u)
+                    | (diverted ? N.OpcodeDiverted : 0u)
+            };
+            return new(J.CallbackResult.Completed,
+                checked((elapsed == 0 ? 0u : elapsed - 1) + acceptCycles),
+                elapsed == 0 ? 0u : 1u, true);
+        }
+```
+
+### Comment émettre ces fusions et conserver les sorties anticipées ?
+
+#### État de compilation : différer seulement la déclaration de fin de phase
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.IR.Phases.cs`
+
+**Ancien :**
+
+```csharp
+            private J.Value _opcodeMismatch = J.Value.None;
+```
+
+**Nouveau :**
+
+```csharp
+            private J.Value _opcodeMismatch = J.Value.None;
+            private J.Value _completionEnabled = J.Value.None;
+            private Phase _completionNext;
+            private J.Value _branchSampleEnabled = J.Value.None;
+            private J.Value _branchSampleAccumulate = J.Value.None;
+```
+
+#### Émission de la terminaison fusionnée
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.IR.Phases.cs`
+
+**Ancien :**
+
+```csharp
+            private void Call(int helper, ReadOnlySpan<J.Value> arguments, uint? cycles = null)
+                => _b.Call(helper, null, arguments, CallbackOffset(cycles ?? _cycles),
+                    helper == N.BranchSampleHelper ? J.HelperStateEffects.Read : J.HelperStateEffects.ReadWrite);
+            private void Complete()
+            {
+                Complete(Const(1));
+                _nextPhase = Phase.Opcode;
+            }
+            private void Complete(J.Value enabled, Phase next = Phase.Opcode)
+                => Call(N.CompleteHelper, [Const((uint)next), enabled]);
+```
+
+**Nouveau :**
+
+```csharp
+            private void Call(int helper, ReadOnlySpan<J.Value> arguments, uint? cycles = null)
+                => _b.Call(helper, null, arguments, CallbackOffset(cycles ?? _cycles),
+                    J.HelperStateEffects.ReadWrite);
+
+            private void Complete()
+            {
+                Complete(Const(1));
+                _nextPhase = Phase.Opcode;
+            }
+
+            private void Complete(J.Value enabled, Phase next = Phase.Opcode)
+            {
+                if (!_completionEnabled.IsNone)
+                    throw new InvalidOperationException(N.StateError);
+                _completionEnabled = enabled;
+                _completionNext = next;
+            }
+
+            private void SampleBranch(J.Value enabled, J.Value accumulate)
+            {
+                if (!_branchSampleEnabled.IsNone)
+                    throw new InvalidOperationException(N.StateError);
+                _branchSampleEnabled = enabled;
+                _branchSampleAccumulate = accumulate;
+            }
+
+            private J.Value EmitEndCycle(uint totalCycles)
+            {
+                J.Value prepare = Const(_prepareEveryPhase ? 1u : 0u);
+                uint cycles = checked(totalCycles - _checkpointCycleBase);
+                if (_cmos && _phase == Phase.Opcode)
+                    return _b.Call(N.FinishOpcodeAndEndCycleHelper, J.IrType.I32,
+                        [prepare], cycles);
+                if (!_completionEnabled.IsNone || !_branchSampleEnabled.IsNone)
+                {
+                    J.Value complete = _completionEnabled.IsNone ? Const(0) : _completionEnabled;
+                    J.Value sample = _branchSampleEnabled.IsNone ? Const(0) : _branchSampleEnabled;
+                    J.Value accumulate = _branchSampleAccumulate.IsNone
+                        ? Const(0) : _branchSampleAccumulate;
+                    return _b.Call(N.FinishPhaseHelper, J.IrType.I32,
+                        [Const((uint)_completionNext), complete, sample, accumulate, prepare], cycles);
+                }
+                return _b.Call(N.EndCycleHelper, J.IrType.I32, [prepare], cycles);
+            }
+```
+
+#### Boucle de compilation complète : préparer une seule fois
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.IR.Phases.cs`
+
+**Ancien :**
+
+```csharp
+            internal J.IrBlock Compile(ReadOnlySpan<byte> snapshot)
+            {
+                _b.Checkpoint(_key.Pc, 0);
+                uint totalCycles;
+                int instructionIndex = 0;
+                while (true)
+                {
+                    _nextPhase = null;
+                    _exitCondition = J.Value.None;
+                    _opcodeMismatch = J.Value.None;
+                    if (_phase == Phase.Opcode && _instructions is not null)
+                    {
+                        CapturedInstruction instruction = _instructions[instructionIndex];
+                        _expectedOpcode = instruction.Opcode;
+                        _expectedDescriptor = instruction.Descriptor;
+                        _operation = (Op)(instruction.Descriptor & N.ByteMask);
+                        _mode = (Mode)((instruction.Descriptor >> N.MetadataModeShift) & N.ByteMask);
+                        _repeated = (byte)(instruction.Descriptor >> N.MetadataRepeatedShift);
+                        if (_cmos)
+                        {
+                            var definition = new CmosInstruction(_operation, _mode, _repeated);
+                            _stores = definition.Stores;
+                            _modifies = definition.Modifies;
+                        }
+                        else
+                        {
+                            var definition = new NmosInstruction(_operation, _mode);
+                            _stores = definition.Stores;
+                            _modifies = definition.Modifies;
+                        }
+                        if (_completedCycles != 0)
+                        {
+                            _b.Checkpoint(instruction.Address, _completedCycles);
+                            _checkpointCycleBase = _completedCycles;
+                            _b.Guard(NotBool(Equal(Load(N.Word.Pc), Const(instruction.Address))),
+                                Destination(), J.Exit.Dispatch, _completedCycles);
+                        }
+                    }
+                    if (_prepareEveryPhase || _phase == Phase.Opcode)
+                    {
+                        J.Value state = _b.Call(N.BeforePhaseHelper, J.IrType.I32, [], CallbackOffset(0));
+                        _b.Guard(Equal(state, Const(N.PhaseConsumed)), Destination(),
+                            _single || _present ? J.Exit.Stopped : J.Exit.CodeChanged, _completedCycles);
+                        _b.Guard(Equal(state, Const(N.PhaseChanged)), Destination(), J.Exit.CodeChanged, _completedCycles);
+                    }
+                    EmitPhase();
+                    totalCycles = checked(_completedCycles + _cycles);
+                    J.Value deadline = _b.Call(N.EndCycleHelper, J.IrType.I32, [Const(_prepareEveryPhase ? 1u : 0u)], checked(totalCycles - _checkpointCycleBase));
+                    if (!_opcodeMismatch.IsNone)
+                    {
+                        _b.BeginIf(_opcodeMismatch);
+                        Call(N.InvalidateCodeHelper, [], _cycles);
+                        _b.EndIf();
+                        _b.Guard(_opcodeMismatch, Destination(), J.Exit.CodeChanged, totalCycles);
+                    }
+                    if (!_exitCondition.IsNone)
+                        break; // The terminal retains both native chaining slots.
+                    if (_single || _present || _nextPhase is not Phase nextPhase ||
+                        totalCycles >= (_instructions is null ? N.MaximumPhaseCycles : N.MaximumBlockCycles))
+                        break;
+                    if (nextPhase == Phase.Opcode)
+                    {
+                        if (_instructions is null || _instructions[instructionIndex].EndsBlock ||
+                            ++instructionIndex == _instructions.Length)
+                            break;
+                    }
+                    _b.Guard(deadline, Destination(), J.Exit.Budget, totalCycles);
+                    _completedCycles = totalCycles;
+                    _phase = nextPhase;
+                }
+                J.Destination next = Destination();
+                if (_instructions is not null)
+                {
+                    EmittedInstructions = Math.Min(_instructions.Length, instructionIndex + 1);
+                    snapshot = snapshot[..(EmittedInstructions * N.CapturedInstructionBytes)];
+                }
+                return _b.Finish(new J.Terminal(_exitCondition, next, next, totalCycles, _return), snapshot, []);
+            }
+```
+
+**Nouveau :**
+
+```csharp
+            internal J.IrBlock Compile(ReadOnlySpan<byte> snapshot)
+            {
+                _b.Checkpoint(_key.Pc, 0);
+                uint totalCycles;
+                int instructionIndex = 0;
+                while (true)
+                {
+                    _nextPhase = null;
+                    _exitCondition = J.Value.None;
+                    _opcodeMismatch = J.Value.None;
+                    _completionEnabled = J.Value.None;
+                    _completionNext = Phase.Opcode;
+                    _branchSampleEnabled = J.Value.None;
+                    _branchSampleAccumulate = J.Value.None;
+                    if (_phase == Phase.Opcode && _instructions is not null)
+                    {
+                        CapturedInstruction instruction = _instructions[instructionIndex];
+                        _expectedOpcode = instruction.Opcode;
+                        _expectedDescriptor = instruction.Descriptor;
+                        _operation = (Op)(instruction.Descriptor & N.ByteMask);
+                        _mode = (Mode)((instruction.Descriptor >> N.MetadataModeShift) & N.ByteMask);
+                        _repeated = (byte)(instruction.Descriptor >> N.MetadataRepeatedShift);
+                        if (_cmos)
+                        {
+                            var definition = new CmosInstruction(_operation, _mode, _repeated);
+                            _stores = definition.Stores;
+                            _modifies = definition.Modifies;
+                        }
+                        else
+                        {
+                            var definition = new NmosInstruction(_operation, _mode);
+                            _stores = definition.Stores;
+                            _modifies = definition.Modifies;
+                        }
+                        if (_completedCycles != 0)
+                        {
+                            _b.Checkpoint(instruction.Address, _completedCycles);
+                            _checkpointCycleBase = _completedCycles;
+                            _b.Guard(NotBool(Equal(Load(N.Word.Pc), Const(instruction.Address))),
+                                Destination(), J.Exit.Dispatch, _completedCycles);
+                        }
+                    }
+                    if (_prepareEveryPhase && _phase != Phase.Opcode)
+                    {
+                        J.Value state = _b.Call(N.BeforePhaseHelper, J.IrType.I32, [], CallbackOffset(0));
+                        _b.Guard(Equal(state, Const(N.PhaseConsumed)), Destination(),
+                            _single || _present ? J.Exit.Stopped : J.Exit.CodeChanged, _completedCycles);
+                        _b.Guard(Equal(state, Const(N.PhaseChanged)), Destination(), J.Exit.CodeChanged, _completedCycles);
+                    }
+                    EmitPhase();
+                    totalCycles = checked(_completedCycles + _cycles);
+                    J.Value deadline = EmitEndCycle(totalCycles);
+                    if (!_opcodeMismatch.IsNone)
+                    {
+                        _b.BeginIf(_opcodeMismatch);
+                        Call(N.InvalidateCodeHelper, [], _cycles);
+                        _b.EndIf();
+                        _b.Guard(_opcodeMismatch, Destination(), J.Exit.CodeChanged, totalCycles);
+                    }
+                    if (!_exitCondition.IsNone)
+                        break; // The terminal retains both native chaining slots.
+                    if (_single || _present || _nextPhase is not Phase nextPhase ||
+                        totalCycles >= (_instructions is null ? N.MaximumPhaseCycles : N.MaximumBlockCycles))
+                        break;
+                    if (nextPhase == Phase.Opcode)
+                    {
+                        if (_instructions is null || _instructions[instructionIndex].EndsBlock ||
+                            ++instructionIndex == _instructions.Length)
+                            break;
+                    }
+                    _b.Guard(deadline, Destination(), J.Exit.Budget, totalCycles);
+                    _completedCycles = totalCycles;
+                    _phase = nextPhase;
+                }
+                J.Destination next = Destination();
+                if (_instructions is not null)
+                {
+                    EmittedInstructions = Math.Min(_instructions.Length, instructionIndex + 1);
+                    snapshot = snapshot[..(EmittedInstructions * N.CapturedInstructionBytes)];
+                }
+                return _b.Finish(new J.Terminal(_exitCondition, next, next, totalCycles, _return), snapshot, []);
+            }
+```
+
+#### Émission opcode complète : conserver les quatre sorties
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.IR.Phases.cs`
+
+**Ancien :**
+
+```csharp
+            private void Opcode()
+            {
+                J.Value opcode = Read(Load(N.Word.Pc), sync: true);
+                if (_expectedOpcode is byte expected)
+                    _opcodeMismatch = NotBool(Equal(opcode, Const(expected)));
+                J.Value diverted = _b.Call(N.AcceptHeldOpcodeHelper, J.IrType.I32, [], CallbackOffset(_cycles));
+                _b.Guard(diverted, Destination(), _return, checked(_completedCycles + _cycles));
+                Store(N.Word.Pc, Add(Load(N.Word.Pc), Const(1)));
+                if (_expectedOpcode.HasValue)
+                {
+                    PublishDescriptor(Const(_expectedDescriptor));
+                    _b.BeginIf(_opcodeMismatch);
+                    Call(N.DecodeActualOpcodeHelper, [opcode]);
+                    _b.EndIf();
+                }
+                else
+                {
+                    J.Value address = _b.Unary(J.IrOp.ZeroExtend,
+                        ShiftLeft(opcode, N.MetadataWordShift), J.IrType.I64);
+                    J.Value descriptor = _b.Read(address, J.IrType.I32,
+                        new J.Access(N.MetadataSpace, N.MetadataWordBytes, N.MetadataWordBytes,
+                            J.ByteOrder.Little, SignExtend: false), CallbackOffset(_cycles));
+                    PublishDescriptor(descriptor);
+                }
+                if (_cmos) Call(N.FinishOpcodeHelper, []);
+                if (_expectedOpcode.HasValue)
+                    _nextPhase = (Phase)(_expectedDescriptor >> N.MetadataPhaseShift);
+            }
+```
+
+**Nouveau :**
+
+```csharp
+            private void Opcode()
+            {
+                J.Value encoded = _b.Call(N.ReadOpcodeHelper, J.IrType.I32, [], CallbackOffset(0));
+                _b.Guard(NonZero(And(encoded, N.OpcodePhaseConsumed)), Destination(),
+                    _single || _present ? J.Exit.Stopped : J.Exit.CodeChanged, _completedCycles);
+                _b.Guard(NonZero(And(encoded, N.OpcodePhaseChanged)), Destination(),
+                    J.Exit.CodeChanged, _completedCycles);
+                _b.Guard(Equal(And(encoded, N.ReadSuccess), Const(0)),
+                    Destination(), _return, checked(_completedCycles + _cycles));
+                _b.Guard(NonZero(And(encoded, N.OpcodeDiverted)), Destination(),
+                    _return, checked(_completedCycles + _cycles));
+                J.Value opcode = Byte(encoded);
+                if (_expectedOpcode is byte expected)
+                    _opcodeMismatch = NotBool(Equal(opcode, Const(expected)));
+                Store(N.Word.Pc, Add(Load(N.Word.Pc), Const(1)));
+                if (_expectedOpcode.HasValue)
+                {
+                    PublishDescriptor(Const(_expectedDescriptor));
+                    _b.BeginIf(_opcodeMismatch);
+                    Call(N.DecodeActualOpcodeHelper, [opcode]);
+                    _b.EndIf();
+                }
+                else
+                {
+                    J.Value address = _b.Unary(J.IrOp.ZeroExtend,
+                        ShiftLeft(opcode, N.MetadataWordShift), J.IrType.I64);
+                    J.Value descriptor = _b.Read(address, J.IrType.I32,
+                        new J.Access(N.MetadataSpace, N.MetadataWordBytes, N.MetadataWordBytes,
+                            J.ByteOrder.Little, SignExtend: false), CallbackOffset(_cycles));
+                    PublishDescriptor(descriptor);
+                }
+                if (_expectedOpcode.HasValue)
+                    _nextPhase = (Phase)(_expectedDescriptor >> N.MetadataPhaseShift);
+            }
+```
+
+#### Branche sur franchissement de page
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.IR.Phases.cs`
+
+**Ancien :**
+
+```csharp
+                        if (!_cmos) Call(N.BranchSampleHelper, [Const(1), Const(1)]);
+```
+
+**Nouveau :**
+
+```csharp
+                        if (!_cmos) SampleBranch(Const(1), Const(1));
+```
+
+#### Branche relative : conserver l'échantillonnage avant complétion
+
+Fichier : `src/RetroMediaLab.Chips/CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.IR.Addressing.cs`
+
+**Ancien :**
+
+```csharp
+                        if (!_cmos)
+                            Call(N.BranchSampleHelper, [taken, Const(0)]);
+```
+
+**Nouveau :**
+
+```csharp
+                        if (!_cmos)
+                            SampleBranch(taken, Const(0));
+```
+
+### Quelles invariantes empêchent de considérer la fusion comme déjà validée ?
+
+- PreparePhase peut consommer un cycle en RESET : l'ancien callback publiait ces cycles comme ExtraCycles, sans AdvancedBaseCycles avant de sortir au checkpoint. ReadOpcode publie exactement cette distinction et retourne OpcodePhaseConsumed. Un changement de phase sans lecture sort à la durée déjà exécutée. Lorsque la phase est prête, la lecture se fait à _cpu._pc *après* la préparation.
+- ReadBusCycle conserve le temps mesuré avant l'acceptation ; le premier cycle déjà exécuté est AdvancedBaseCycles, les autres cycles et le temps de préparation/acceptation sont ExtraCyclesCommitted, comme dans la somme des anciens callbacks. Les gardes de lecture annulée et diversion chargent la même durée statique que les anciens gardes. La réception de RDY/RESET après présentation et les fronts d'horloge utilisent les mêmes méthodes.
+- FinishPhase s'exécute au décalage de fin du cycle, comme les anciens Complete, BranchSample et EndCycle. Il échantillonne les IRQ/NMI avant Complete, clôt l'horloge après Complete, puis vérifie la même échéance. L'import d'état entier de ce callback contient le P natif et la phase déjà calculés par l'IR. La complétion est conditionnelle, y compris pour un branchement pris ou JAM. Le nouvel export final est unique.
+- Aucun changement des valeurs des opcodes, des pages mémoire, des opérations ALU, de la fréquence ou des délais des périphériques. Les callbacks matériel nécessaires restent (lecture/écriture, ticks, signaux). Le pont Common actualise l'échéance après la transaction fusionnée plutôt qu'entre deux actions sans garde d'événement intermédiaire. Les validations des frontières d'événements et de l'état portable doivent donc être exécutées avant de retenir la fusion ; ne pas supposer que le décompte statique garantit l'équivalence.
+- Les helpers Receive/Write existants continuent de traiter les accès bus dans le même ordre. Aucun SuppressGCTransition.
 
 
-### Référence renouvelée du worktree courant
+### Comment combiner ce lot avec les propositions précédentes ?
 
-| Configuration | Interpréteur (FPS) | Dynarec (FPS) |
-|---|---:|---:|
-| Debug | 53,299 | 16,206 |
-| DebugOptimized | 318,795 | 73,374 |
-| Release | 304,410 | 59,704 |
+Conserver le retrait ciblé lors d’une lecture directe impossible, les adresses précises exclues des blocs directs, la capture cumulative, le repli atomique et les tables proposées. Ce lot ne remplace aucune de leurs méthodes complètes. Dans `Mos.6502.Jit.Frontend.cs`, modifier seulement les unités indiquées ici ; ne pas rétablir l’ancien `ReadMemorySlow` ou l’ancien `InterpretInstruction` en recopiant le fichier du commit de base.
 
-Même état Elite et même empreinte vidéo initiale que la référence précédente. Les mesures utilisent 10 secondes de chauffe et 30 secondes réelles, avec une charge hôte non maîtrisée. Aucun défaut fonctionnel nouveau constaté sur le premier passage.
+L’invalidation d’un **opcode réellement modifié**, conservée dans `InvalidateCodeHelper`, est distincte de l’échec d’une lecture directe déjà traité par retrait ciblé. Le nouvel extrait du dispatcher ne réintroduit pas de purge dans le chemin de lecture directe. La nouvelle numérotation des helpers oblige à mettre à jour ensemble tous les appels émis de ce lot et les signatures ; les anciens corps compilés ne doivent pas être réutilisés sous le contrat révisé.
 
+Les remplacements de `Complete`, `SampleBranch` et `EmitEndCycle` concernent le chemin précis émis par `Compile`. Les champs de déclaration de fin de phase doivent être réinitialisés avant chaque phase, comme dans la nouvelle boucle complète. Ne pas déplacer `FinishPortableClock` après la phase suivante ni transformer cette fusion en regroupement arbitraire de cycles.
 
-Constat de performance Debug : le dynarec actif reste environ 3,29 fois plus lent que l'interpréteur sur cette scène. Pistes à examiner après la campagne : écritures RAM et pile encore traitées par phases, regroupement des instructions entre événements observables et synchronisations d'état restantes. Ce sont des pistes, pas des corrections validées. Aucun nouveau défaut fonctionnel n'est établi par ce seul écart de FPS.
+### Qu’est-ce qui reste hors de ce complément ?
 
+Les écritures natives directes, la pile native, la suppression générale des synchronisations d’état et le regroupement des événements machine ne sont pas implémentés par ces extraits. Les lectures/écritures matérielles, écritures factices, mémoire automodifiante et effets vidéo/DMA restent à préserver. Le chemin direct de lecture conserve son callback par instruction ; aucun contrat de pages écrivables n’est ajouté.
 
-Constat DebugOptimized : 318,795 FPS interpréteur contre 73,374 FPS dynarec actif, soit environ 4,34 fois moins. Le relevé compte 62 409 retraits de bindings en 30 secondes ; ce volume motive une piste sur la pression de l'arène et les recompilations, en plus des callbacks déjà identifiés. Le nombre de retraits ne prouve pas à lui seul leur coût ; aucun profilage supplémentaire ni correction n'est engagé pendant cette relance.
+Les nombres 9→6, 7→4, 8→4 et 5→2 restent les décomptes statiques du document fourni dans ses cas définis. Ils ne prouvent ni le taux moyen sous Elite ni l’équivalence temporelle ni un gain de FPS. Les compilations, traces bus et mesures proposées dans le fichier fourni ne sont pas lancées ; leur exécution reste une décision ultérieure de l’utilisateur.
 
+## Quelles corrections sont maintenant appliquées ?
 
-Constat Release : 59,704 FPS dynarec actif contre 304,410 FPS interpréteur ; 50 335 retraits de bindings. Release dynarec est aussi inférieur au passage DebugOptimized (73,374 FPS). Pistes : variation de charge hôte, placement/code généré ou différences de configuration ; cette série unique ne permet pas de trancher. Les résultats restent publiés tels que mesurés. Aucun plantage ni échec d'acquisition pendant les six passages.
+- Retrait de la liaison native courante lors d’un échec de lecture directe, sans purge générale du cache.
+- Exclusion des adresses précises au milieu des blocs directs et maintien de blocs précis multi-instructions.
+- Repli atomique par `Step`, avec priorité du mode phase unique et export conservé en `finally`.
+- Première phase précalculée dans les définitions NMOS/CMOS, réutilisée par l’interpréteur et `PortableDecode.Create`.
+- Tables de longueur, fin de bloc et admissibilité de lecture directe ; capture et consommateur adaptés.
+- Garde du tick Econet en l’absence de l’interface.
+- Contrats frontend/helpers révisés à 8, état conservé en révision 1 ; fusion `ReadOpcode`, `FinishPhase` et `FinishOpcodeAndEndCycle`, avec dispatcher, signatures et appels IR remplacés ensemble.
 
-Builds conservés : `Reference/{Debug,DebugOptimized,Release}/Current/` du dossier BBC Micro Model A. État de départ et empreinte vidéo initiale identiques dans les six JSON de référence. Les anciennes références chiffrées restent consignées ci-dessus.
+Aucun fichier de production créé, déplacé ou supprimé. Les quatre identifiants de helpers remplacés n’ont plus d’utilisation dans le code 6502. Les emplacements d’invalidation réelle d’opcode restent distincts de l’échec de lecture directe. Les corrections Common nécessaires sont appliquées dans le même worktree.
+
+Les décomptes de callbacks du document restent statiques. Aucune nouvelle valeur de FPS, de ns ou d’allocations n’est disponible. Compilation, événements/interruptions, cycles bus, restauration d’état et ABI restent à valider lorsque l’utilisateur demandera ces vérifications. Aucun commit effectué.

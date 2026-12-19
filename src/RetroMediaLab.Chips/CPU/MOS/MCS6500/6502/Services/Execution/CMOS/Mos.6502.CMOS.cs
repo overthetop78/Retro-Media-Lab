@@ -56,10 +56,10 @@ public partial class Cpu6502
                 _pc++;
                 _cmosInstruction = CmosDecode.Instructions[value];
                 _cmosNopRemaining = _cmosInstruction.RepeatedCycles;
-                if (_cmosInstruction.Mode == Mode.NopOneCycle) CompleteCmosInstruction();
-                else _cmosPhase = _cmosInstruction.Operation == Op.Brk ? Phase.BrkPadding
-                    : _cmosInstruction.Mode is Mode.Implied or Mode.Accumulator ? Phase.Implied
-                    : _cmosNopRemaining != 0 ? Phase.NopRepeat : Phase.OperandLow;
+                if (_cmosInstruction.FirstPhase == Phase.Opcode)
+                    CompleteCmosInstruction();
+                else
+                    _cmosPhase = _cmosInstruction.FirstPhase;
                 break;
             case Phase.NopRepeat:
                 if (!ReadCmosCycle(_pc, out value)) return false;

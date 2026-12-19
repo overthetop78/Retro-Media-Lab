@@ -1,3 +1,5 @@
+using System.Threading;
+
 namespace RetroMediaLab.Chips.Common.Dynarec;
 internal static partial class Native
 {
@@ -60,6 +62,9 @@ internal static partial class Native
 
         internal static int Drain()
         {
+            if (Volatile.Read(ref _count) == 0)
+                return 0;
+
             int attempts;
             lock (Gate) attempts = _count;
             int released = 0;

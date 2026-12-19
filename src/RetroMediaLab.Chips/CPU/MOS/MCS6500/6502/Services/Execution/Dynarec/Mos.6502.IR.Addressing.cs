@@ -126,7 +126,7 @@ public partial class Cpu6502
                         J.Value taken = BranchTaken();
                         Next(taken, Phase.BranchTaken, Phase.Opcode);
                         if (!_cmos)
-                            Call(N.BranchSampleHelper, [taken, Const(0)]);
+                            SampleBranch(taken, Const(0));
                         Complete(NotBool(taken));
                         break;
                     case Mode.ZeroPage:
