@@ -2002,3 +2002,25 @@ Les nombres 9→6, 7→4, 8→4 et 5→2 restent les décomptes statiques du doc
 Aucun fichier de production créé, déplacé ou supprimé. Les quatre identifiants de helpers remplacés n’ont plus d’utilisation dans le code 6502. Les emplacements d’invalidation réelle d’opcode restent distincts de l’échec de lecture directe. Les corrections Common nécessaires sont appliquées dans le même worktree.
 
 Les décomptes de callbacks du document restent statiques. Aucune nouvelle valeur de FPS, de ns ou d’allocations n’est disponible. Compilation, événements/interruptions, cycles bus, restauration d’état et ABI restent à valider lorsque l’utilisateur demandera ces vérifications. Aucun commit effectué.
+
+## Quel problème reste observé pendant MAJ 2 ?
+
+Commit `973acc91b`. Build Debug reconstruit dans Current ; même état Elite et mêmes empreintes initiales de vidéo, ROM et média que la référence. Dix secondes de chauffe et trente secondes mesurées, sans instrumentation de profilage. Interpréteur : 54,324 FPS ; dynarec : 21,653 FPS. Le dynarec reste environ 2,51 fois plus lent malgré son amélioration par rapport à la référence historique (16,206 FPS). Il n’est donc pas considéré comme corrigé en performances.
+
+Activité native mesurée : 24 599 entrées et 792 retraits pour 650 images. Ces compteurs ne mesurent pas les callbacks ni leur coût et ne suffisent pas à attribuer le ralentissement restant. La granularité et les accès/helpers encore nécessaires restent des pistes à traiter après les mesures demandées. Aucun autre correctif n’est appliqué pendant cette campagne.
+
+## Que confirme la campagne MAJ 2 terminée ?
+
+Les six passages du commit `973acc91b` sont inscrits dans la ligne MAJ 2 du référentiel FPS. Les trois builds sont conservés dans `Current/{Debug,DebugOptimized,Release}`, avec leurs manifests et empreintes. Compilation du banc et de ses dépendances réussie dans les trois configurations, sans avertissement ni erreur après reprise du build Release. Le manque d’espace pendant sa première préparation n’est pas un défaut d’émulation.
+
+Même état Elite, vidéo initiale, ROM, média, RAM et mode cassette pour les six résultats ; 10 secondes de chauffe et 30 secondes mesurées. Aucun profileur activé. Chaque passage est terminé avec un code de sortie nul ; les trois passages interprétés n’ont aucune entrée native et les trois passages dynarec ont une activité native effective.
+
+| Configuration | Interpréteur MAJ 2 | Dynarec MAJ 2 | Rapport temps/image dynarec / interpréteur |
+|---|---:|---:|---:|
+| Debug | 54.324 FPS | 21.653 FPS | ×2.51 |
+| DebugOptimized | 313.658 FPS | 138.495 FPS | ×2.26 |
+| Release | 324.398 FPS | 132.031 FPS | ×2.46 |
+
+Le problème de performance du dynarec reste ouvert : il demeure plus lent que l’interpréteur dans les trois configurations. Les gains par rapport aux références historiques ne permettent pas d’attribuer séparément le bénéfice à chaque correction. Charge hôte non maîtrisée et une mesure par cas : les écarts ne prouvent pas à eux seuls une régression ou un gain causal reproductible. Les empreintes initiales communes et la réussite des passages ne remplacent pas une validation complète des cycles, interruptions et contrats ABI.
+
+Pistes restantes : nombre et coût des callbacks du chemin précis, synchronisations d’état encore nécessaires, part du code invité couverte par les lectures directes, longueur des blocs et fréquence des sorties. Cette campagne sans instrumentation ne mesure pas ces contributions ; aucune cause nouvelle n’est présentée comme démontrée et aucune correction supplémentaire n’est appliquée.

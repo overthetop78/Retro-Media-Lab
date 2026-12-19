@@ -10,13 +10,13 @@
 6. Après chargement du scénario, chauffer pendant **10 secondes réelles**, puis mesurer pendant **30 secondes réelles**, sans limite de FPS ni synchronisation verticale. Calculer `images réellement émulées / durée réelle mesurée`. Exclure chargement et chauffe ; ne pas compter les présentations de l’interface.
 7. Mesurer un seul passage pour Debug Interpreter, Debug Dynarec, DebugOptimized Interpreter, DebugOptimized Dynarec, Release Interpreter et Release Dynarec. Répéter uniquement une mesure anormale ou incohérente. Vérifier le moteur réellement sélectionné et son activité ; signaler les replis et coprocesseurs non recompilés.
 8. Écrire le résultat dans le tableau et son journal **immédiatement après chaque passage**, avant le suivant. `—` signifie non mesuré, `N/A` signifie effectivement non pris en charge ; un échec technique ne devient pas artificiellement `N/A`.
-9. Pour la campagne MAJ 1, conserver la ligne Référence et ajouter une ligne `MAJ 1` portant le commit courant. Renseigner chaque case immédiatement après son passage, dans l’ordre des colonnes. Commencer uniquement par la première machine affichée ; les suivantes attendent la décision utilisateur. Ne comparer que des protocoles et scénarios identiques.
+9. Pour la campagne MAJ 2, conserver la ligne Référence et remplacer la ligne `MAJ 1` par `MAJ 2` portant le commit courant. Renseigner chaque case immédiatement après son passage, dans l’ordre des colonnes. Commencer uniquement par la première machine affichée ; les suivantes attendent la décision utilisateur. Ne comparer que des protocoles et scénarios identiques.
 10. Fermer et libérer chaque cœur, processus et ressource possédés dans `finally`, et attendre leur arrêt effectif. Aucun commit sans autorisation.
 
 ## Hôte et version
 
 - Date de relance : 19 décembre 2026.
-- Base Git des références historiques : `36107b1f96a804a04350301fc8e2940cd5003b0f` ; les mentions `+ worktree` identifient les anciennes mesures non commitées. Base de MAJ 1 : `ec1e268673091814619503a2e60a67b7f975710d`. Les empreintes des DLL figurent dans les résultats JSON et les manifests de build.
+- Base Git des références historiques : `36107b1f96a804a04350301fc8e2940cd5003b0f` ; les mentions `+ worktree` identifient les anciennes mesures non commitées. Base de MAJ 2 : `973acc91bfc09f605cda80abc0fb989b316ab8c4`. Les empreintes des DLL figurent dans les résultats JSON et les manifests de build.
 - CPU : AMD Ryzen 7 5700X, 8 cœurs / 16 threads.
 - RAM physique déclarée par Windows : 34 279 882 752 octets.
 - GPU : NVIDIA GeForce RTX 4070 SUPER ; pilote 32.0.16.2140.
@@ -34,7 +34,7 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model A avec extension RAM 32
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 53.299 | 16.206 | 318.795 | 73.374 | 304.410 | 59.704 |
-| MAJ 1 | ec1e26867 | 49.843 | — | — | — | — | — |
+| MAJ 2 | 973acc91b | 54.324 | 21.653 | 313.658 | 138.495 | 324.398 | 132.031 |
 
 ### BbcMicroModelB
 
@@ -231,6 +231,7 @@ Scénario : **Space Harrier (Europe)**, Master System I Z80, VDP 8 bits, PAL et 
 | Tests | Commit | Debug Interpreter | Debug Dynarec | DebugOptimized Interpreter | DebugOptimized Dynarec | Release Interpreter | Release Dynarec |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 184.061 | 31.167 | 3599.404 | 231.565 | 3644.591 | 229.752 |
+| MAJ 2 | 973acc91b | 354.106 | 31.152 | 3865.884 | 213.988 | 4006.319 | 187.378 |
 
 ### MasterSystemII
 

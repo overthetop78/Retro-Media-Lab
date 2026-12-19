@@ -474,3 +474,31 @@ Base : `ec1e268673091814619503a2e60a67b7f975710d`. Reference conservé ; nouveau
   - [ ] Écrire `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Results/Bbc.Micro.ModelA.MAJ1.Release.Dynarec.json` puis renseigner immédiatement la case Release Dynarec de MAJ 1 dans `docs/project/emulations/Tests.Machines.FPS.Reference.md` ; consigner les problèmes constatés dans `BBC.Micro.ModelA.Corrections.md`.
 - [ ] Clôturer cette machine
   - [ ] Compléter `docs/project/emulations/Acorn/BBC Micro Model A/BBC.Micro.ModelA.Corrections.md` avec les problèmes constatés et les corrections obligatoires éventuelles ; conserver les builds et arrêter la campagne après cette machine.
+
+## BBC Micro Model A — campagne FPS MAJ 2
+
+- [x] Remesurer uniquement la première machine avec les corrections du commit `973acc91b`.
+  - [x] Modifier `artifacts/Tests_Machines/Acorn/BBC Micro Model A/Benchmarks/Bbc.Micro.Fps.Reference.cs` pour reconnaître la série MAJ2 et `docs/project/emulations/Tests.Machines.FPS.Reference.md` pour remplacer la ligne MAJ 1 par MAJ 2 vide.
+  - [x] Reconstruire `Current/Debug` du dossier machine et y écrire `Build.Manifest.json` avec le commit et les empreintes des nouvelles DLL.
+  - [x] Écrire les résultats Debug Interpreter puis Debug Dynarec dans les JSON MAJ2 de `Results/` et dans les deux cellules correspondantes du référentiel.
+  - [x] Reconstruire `Current/DebugOptimized` et y écrire son `Build.Manifest.json`.
+  - [x] Écrire les résultats DebugOptimized Interpreter puis Dynarec dans les JSON MAJ2 de `Results/` et les cellules correspondantes.
+  - [x] Reconstruire `Current/Release` et y écrire son `Build.Manifest.json`.
+  - [x] Écrire les résultats Release Interpreter puis Dynarec dans les JSON MAJ2 de `Results/` et les cellules correspondantes.
+  - [x] Actualiser `docs/project/emulations/Acorn/BBC Micro Model A/BBC.Micro.ModelA.Corrections.md` avec les résultats ou les défauts constatés, en conservant les builds et états.
+
+Blocage de préparation Release : MSB3021/MSB3027 lors de la copie des dépendances du banc vers Current/Release, espace F: insuffisant (45 056 octets disponibles au contrôle). Build terminé en échec ; aucun passage Release lancé. Les quatre JSON MAJ2 Debug/DebugOptimized et leurs cellules du référentiel sont conservés. Aucun défaut d’émulation déduit de cet échec de copie. Reprendre le build Release après libération d’espace ; ne pas relancer les quatre mesures réussies.
+
+Reprise terminée : espace F: disponible, build Release réussi sans erreur ni avertissement, puis deux passages Release réussis. Les six mesures MAJ 2 sont renseignées. Builds Current, références et états conservés ; aucune nouvelle mesure des quatre premiers cas.
+
+## Master System — campagne FPS MAJ 2
+
+- [x] Mesurer les six configurations de la Master System au commit `973acc91b`.
+  - [x] Modifier `artifacts/Tests_Machines/Sega/MasterSystem/Benchmarks/MasterSystem.Fps.Reference.cs` pour ajouter la série MAJ2 sans écraser les résultats Reference, et ajouter la ligne MAJ 2 sous Référence dans `docs/project/emulations/Tests.Machines.FPS.Reference.md`.
+  - [x] Construire `artifacts/Tests_Machines/Sega/MasterSystem/Current/Debug` et y écrire `Build.Manifest.json`.
+  - [x] Écrire les JSON MAJ2 Debug Interpreter puis Dynarec dans `Results/` et les cellules correspondantes du référentiel après chaque passage.
+  - [x] Construire `artifacts/Tests_Machines/Sega/MasterSystem/Current/DebugOptimized` et y écrire `Build.Manifest.json`.
+  - [x] Écrire les JSON MAJ2 DebugOptimized Interpreter puis Dynarec dans `Results/` et les cellules correspondantes.
+  - [x] Construire `artifacts/Tests_Machines/Sega/MasterSystem/Current/Release` et y écrire `Build.Manifest.json`.
+  - [x] Écrire les JSON MAJ2 Release Interpreter puis Dynarec dans `Results/` et les cellules correspondantes.
+  - [x] Actualiser `docs/project/emulations/Sega/MasterSystem/MasterSystem.Corrections.md` avec les constats de la campagne, en conservant les builds et états.
