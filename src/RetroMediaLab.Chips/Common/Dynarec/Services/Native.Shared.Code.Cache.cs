@@ -189,6 +189,29 @@ internal static partial class Native
             ReleaseAll(releases);
         }
 
+        internal void TrimIdleForCapacity(int requestedBytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requestedBytes);
+            while (!CodePool.HasCapacity(requestedBytes))
+            {
+                CodeOwner release;
+                lock (_gate)
+                {
+                    ObjectDisposedException.ThrowIf(_disposed, this);
+                    if (_idle.First is not { } node)
+                        return;
+                    CacheEntry entry = node.Value;
+                    RemoveIdle(entry);
+                    _entries.Remove(entry.Key);
+                    release = entry.Code;
+                }
+
+                // Releasing can unregister unwind metadata and take the pool lock.
+                // Never perform this operation with the dictionary lock held.
+                release.Dispose();
+            }
+        }
+
         public void Dispose()
         {
             List<CodeOwner>? releases = null;

@@ -14,7 +14,7 @@ internal sealed partial class EmulatorCore
         var settings = _floppySettings[drive];
         var enabled = allowSound && _floppyConnected[drive] && settings is { Speed: C.DefaultSpeed }
             && bool.Parse(settings.Options?.GetValueOrDefault(C.MechanicalSoundOption, bool.TrueString) ?? bool.TrueString);
-        mechanics.Configure(Functions.ArchimedesFunctions.IsModel(_definition.Model) ? S.Floppy35 : StoragePresentationConstants.FloppySound,
+        mechanics.Configure(Functions.Arm26MachineFunctions.IsModel(_definition.Model) ? S.Floppy35 : StoragePresentationConstants.FloppySound,
             EmulationMechanicalSoundSettings.ReadVolume(settings?.Options), enabled);
     }
 

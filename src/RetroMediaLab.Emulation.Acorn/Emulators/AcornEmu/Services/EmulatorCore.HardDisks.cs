@@ -5,7 +5,7 @@ using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
 using NativeStorage = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions.StorageFunctions;
 using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants.StorageConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Dictionaries;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Dictionaries;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -42,14 +42,14 @@ internal sealed partial class EmulatorCore
     private void InsertHardDisk(MediaConfiguration media)
     {
         var unit = media.Slot.Index;
-        if (media.Category != MediaCategory.HardDisk || unit < 0 || unit >= _hardDisks.Length || !_hardDiskConnected[unit] || !(ArchimedesFunctions.IsIntegrated(_definition.Model)?RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Constants.ArchimedesDriveConstants.IdeExtensions:C.HardDiskExtensions).Contains(Path.GetExtension(media.Path), StringComparer.OrdinalIgnoreCase)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(media));
+        if (media.Category != MediaCategory.HardDisk || unit < 0 || unit >= _hardDisks.Length || !_hardDiskConnected[unit] || !(Arm26MachineFunctions.IsIntegrated(_definition.Model)?RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesDriveConstants.IdeExtensions:C.HardDiskExtensions).Contains(Path.GetExtension(media.Path), StringComparer.OrdinalIgnoreCase)) throw new ArgumentException(ErrorMessages.IncompatibleMedia, nameof(media));
         var settings = _hardDiskSettings[unit];
         var image = AcornDiskFunctions.Open(media.Path, !media.IsReadOnly && !settings.Protected, mechanics: _hardDiskMechanics[unit]);
         var transferred = false;
         try
         {
-            var supported = ArchimedesFunctions.IsIntegrated(_definition.Model)?ArchimedesDriveModels.SupportsIde(image):ArchimedesFunctions.IsModel(_definition.Model)
-                ? ArchimedesDriveModels.SupportsHardDisk(image)
+            var supported = Arm26MachineFunctions.IsIntegrated(_definition.Model)?(_definition.Model switch { MachineModel.AcornArchimedes => Machines.Archimedes.Board.Dictionaries.ArchimedesDriveModels.SupportsIde(image), MachineModel.AcornA3000 => Machines.A3000.Board.Dictionaries.A3000DriveModels.SupportsIde(image), MachineModel.AcornA3010 => Machines.A3010.Board.Dictionaries.A3010DriveModels.SupportsIde(image), MachineModel.AcornA3020 => Machines.A3020.Board.Dictionaries.A3020DriveModels.SupportsIde(image), MachineModel.AcornA4000 => Machines.A4000.Board.Dictionaries.A4000DriveModels.SupportsIde(image), _ => Machines.Archimedes.Board.Dictionaries.ArchimedesDriveModels.SupportsIde(image) }):Arm26MachineFunctions.IsModel(_definition.Model)
+                ? (_definition.Model switch { MachineModel.AcornArchimedes => Machines.Archimedes.Board.Dictionaries.ArchimedesDriveModels.SupportsHardDisk(image), MachineModel.AcornA3000 => Machines.A3000.Board.Dictionaries.A3000DriveModels.SupportsHardDisk(image), MachineModel.AcornA3010 => Machines.A3010.Board.Dictionaries.A3010DriveModels.SupportsHardDisk(image), MachineModel.AcornA3020 => Machines.A3020.Board.Dictionaries.A3020DriveModels.SupportsHardDisk(image), MachineModel.AcornA4000 => Machines.A4000.Board.Dictionaries.A4000DriveModels.SupportsHardDisk(image), _ => Machines.Archimedes.Board.Dictionaries.ArchimedesDriveModels.SupportsHardDisk(image) })
                 : RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Dictionaries.HardDiskFormats.Supports(image);
             if (!supported) throw new InvalidDataException(ErrorMessages.IncompatibleMedia);
             EjectHardDisk(unit); _machine!.AttachHardDisk(unit, image); _hardDisks[unit] = image; transferred = true;

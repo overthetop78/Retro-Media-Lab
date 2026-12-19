@@ -7514,3 +7514,384 @@ Sur les 2 959 echantillons du thread dans Monitor.Enter_Slowpath, 56,94 % passen
 Services/Jit.Frame.Memory.cs verrouille _gate dans Acquire, GetPointer, End et EnsureCapacity. ExecutionEngine possede sa propre instance FrameMemory. Les piles montrent des sessions successives depuis PortableFrontend.RunOnePhase ; elles ne prouvent pas qu un verrou de frame est partage entre les deux moteurs ni que 19,82 % du temps est bloque. Piste : mesurer le cout des acquisitions repetées et etudier la duree de la session/lease, en conservant protection SafeHandle, epoch et proprietaire d execution. Aucune suppression de verrou ni correction dans cette campagne.
 
 Piles detaillees : Profiling/Surcouts/Dynarec/Contention.Piles.json du Master Turbo.
+
+## B1 — Récupération proportionnée du cache natif (19 décembre 2026)
+La récupération utilise désormais `CodePool.HasCapacity(requestedBytes)`, qui vérifie une région contiguë après alignement et collecte des libérations en attente. Le cache retire les entrées inactives les plus anciennes jusqu’à satisfaction du besoin. Chaque `CodeOwner` est libéré hors du verrou du dictionnaire. Le callback historique et `TrimIdle()` restent disponibles. Les leases actives, les tables unwind et le retry de publication en cas de concurrence restent inchangés.
+
+### Code appliqué
+
+`src/RetroMediaLab.Chips/Common/Dynarec/Services/Native.Shared.Code.Cache.cs` : méthode ajoutée, sans remplacement de `TrimIdle`.
+
+```csharp
+internal void TrimIdleForCapacity(int requestedBytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requestedBytes);
+            while (!CodePool.HasCapacity(requestedBytes))
+            {
+                CodeOwner release;
+                lock (_gate)
+                {
+                    ObjectDisposedException.ThrowIf(_disposed, this);
+                    if (_idle.First is not { } node)
+                        return;
+                    CacheEntry entry = node.Value;
+                    RemoveIdle(entry);
+                    _entries.Remove(entry.Key);
+                    release = entry.Code;
+                }
+
+                // Releasing can unregister unwind metadata and take the pool lock.
+                // Never perform this operation with the dictionary lock held.
+                release.Dispose();
+            }
+        }
+```
+
+`src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Binding.Registry.cs` — avant :
+
+```csharp
+internal bool ReclaimCapacity(int bytes)
+        {
+            EnsureOwner();
+            if (_nativeActive)
+                return false;
+            if (!Native.CodePool.HasCapacity(bytes))
+                _releaseIdle?.Invoke();
+            while (!Native.CodePool.HasCapacity(bytes))
+            {
+                if (_oldest is null)
+                    return false;
+                Retire(_oldest);
+                _releaseIdle?.Invoke();
+            }
+            return true;
+        }
+```
+
+Après :
+
+```csharp
+private void ReleaseIdleForCapacity(int bytes)
+        {
+            if (_releaseIdleForCapacity is not null)
+                _releaseIdleForCapacity(bytes);
+            else
+                _releaseIdle?.Invoke();
+        }
+
+internal bool ReclaimCapacity(int bytes)
+        {
+            EnsureOwner();
+            if (_nativeActive)
+                return false;
+            if (Native.CodePool.HasCapacity(bytes))
+                return true;
+
+            ReleaseIdleForCapacity(bytes);
+            while (!Native.CodePool.HasCapacity(bytes))
+            {
+                if (_oldest is null)
+                    return false;
+                Retire(_oldest);
+                ReleaseIdleForCapacity(bytes);
+            }
+            return true;
+        }
+```
+
+Le constructeur conserve `Action? releaseIdle = null` et ajoute `Action<int>? releaseIdleForCapacity = null`, mémorisé dans `_releaseIdleForCapacity`. `Jit.Execution.Engine.cs` passe désormais `releaseIdleForCapacity: _code.TrimIdleForCapacity`.
+
+### Validation fonctionnelle
+
+Le projet ciblé préexistant compile les vrais fichiers permanents `Jit.Cache.Corrections.Tests.cs` et `Mos.6502.Dynarec.Corrections.Tests.cs`, contre les DLL courantes. Résultats : **26/26 cache et 807/807 6502 en Debug et Release**. Les huit nouveaux cas couvrent récupération minimale, absence de besoin, fragmentation, conservation du code utilisé par une autre instance, compatibilité/priorité des callbacks, refus pendant une entrée native et reprise d’une désinscription unwind Windows ayant échoué. Les pages ne sont pas réutilisées avant la réussite de cette désinscription.
+
+### Mesure intrinsèque
+
+Comparaison A/B/B/A, processus .NET distincts, Debug et Release, tiering et ReadyToRun désactivés uniquement dans ces processus. Référence : DLL Chips juste avant B1, travail basé sur `757c535b0`, incluant les corrections A précédentes. Après : même base avec les trois fichiers B1 modifiés. Le benchmark réutilise le projet ciblé et les compilateurs natifs communs.
+
+Arène contrôlée de 9 pages de 4 096 octets : un bloc reste détenu, huit deviennent inactifs. Chaque bloc réserve réellement **3 904 octets**, données unwind et alignement inclus. Une tentative de publication supplémentaire échoue réellement avant chaque récupération. Demandes : 1, 4 ou 8 réservations contiguës. Deux essais de chauffe puis 12 essais mesurés par cas et passage ; les tableaux regroupent les deux passages de chaque version, soit 24 observations. Remplissage, réflexion, assertions et empreintes sont hors chronométrage. La récupération utilise le vrai `BindingRegistry.ReclaimCapacity` et le callback de sa version. La réacquisition vise la clé récente 8.
+
+| Configuration | Besoin en blocs | Récupération avant → après (µs, médiane) | Écart | Réacquisition avant → après (µs, médiane) | Entrées retirées avant → après |
+|---|---:|---:|---:|---:|---:|
+| Debug | 1 | 61.600 → 11.000 | -82.14 % | 51.200 → 0.600 | 8 → 1 |
+| Debug | 4 | 61.800 → 37.700 | -39.00 % | 42.700 → 0.650 | 8 → 4 |
+| Debug | 8 | 61.150 → 61.900 | +1.23 % | 41.550 → 42.550 | 8 → 8 |
+| Release | 1 | 72.100 → 9.250 | -87.17 % | 36.850 → 0.300 | 8 → 1 |
+| Release | 4 | 73.350 → 29.900 | -59.24 % | 21.300 → 0.200 | 8 → 4 |
+| Release | 8 | 66.850 → 59.650 | -10.77 % | 19.450 → 16.550 | 8 → 8 |
+
+Dispersion de récupération, minimum / moyenne / maximum en µs :
+
+| Configuration | Besoin | Avant | Après |
+|---|---:|---:|---:|
+| Debug | 1 | 61.000 / 63.642 / 82.800 | 10.500 / 11.704 / 19.100 |
+| Debug | 4 | 61.000 / 66.737 / 79.700 | 32.600 / 39.250 / 62.500 |
+| Debug | 8 | 60.600 / 61.192 / 62.400 | 61.300 / 62.704 / 71.400 |
+| Release | 1 | 57.500 / 77.925 / 131.800 | 8.800 / 10.121 / 20.800 |
+| Release | 4 | 57.800 / 73.179 / 110.200 | 29.500 / 30.738 / 41.400 |
+| Release | 8 | 57.500 / 73.838 / 113.300 | 57.500 / 62.867 / 85.400 |
+
+La récupération libère **31 232 octets avant**, contre **3 904 / 15 616 / 31 232 octets après**, selon le besoin. Allocation mesurée pendant `ReclaimCapacity` : **176 → 0 octet**. Ces scénarios ne retirent aucune liaison de moteur (`Retirements = 0`, `Count = 0`) : ils isolent la récupération des entrées déjà inactives. Chaque essai contient une publication refusée avant la récupération. Le comptage local de la factory confirme **une émission et recompilation de la clé récente avant**, contre **zéro après** pour les besoins 1 et 4 ; le besoin 8 impose cette recompilation dans les deux versions.
+
+La réacquisition alloue encore sa lease : **80 octets après** pour les entrées conservées, contre **28 128 octets Debug / 28 016 Release** quand elle doit réémettre et republier le bloc. Il ne s’agit pas d’un chemin de réacquisition sans allocation.
+
+Les besoins partiels évitent bien une purge disproportionnée. Le besoin total Debug est légèrement plus lent (+1,23 % à la médiane de récupération) ; les résultats de purge complète varient entre passages et ne justifient pas de promettre une accélération universelle. Le nombre exact d’appels à `PendingReleases.Drain` n’est pas instrumenté ici : aucun nombre d’appels n’est déduit des échantillons de profilage. Les essais ne prouvent pas encore le gain FPS Master 512/Saturn/BBC, ni un comportement de performance identique sous forte concurrence de compilation.
+
+SHA-256 des DLL réellement exécutées :
+
+- Debug Before : `5F1B22506435D61771EA35FADFEFCA1666F6CA334CF72D92DBAFCA50833BD1CC`.
+- Debug After : `B0C0E96F18C5E8B8ED0EF81150A330C542B1E0A6CFEDDE0B1769D4CFA580A46A`.
+- Release Before : `DCA95AAB9261EB1162E80D9425EFAE95C05DF19E8C7C9211F44E21217F6B6052`.
+- Release After : `ABF154F626B7158D2C77DC9EEA6E6C1143B403767496FC74F621253A69118AF5`.
+
+## B2 — Pointeur frame acquis sous le verrou existant (19 décembre 2026)
+
+`NativeSession.GetFrame` recevait un lease par `Acquire`, puis appelait `Lease.Pointer`, qui reprenait le même verrou. L’overload fourni remet le pointeur pendant la première acquisition. Le `SafeHandle`, son AddRef, le lease, l’epoch, `EnsureCapacity`, `End`, les callbacks et le transfert de propriétaire restent conservés. Le pointeur n’est utilisé que pendant le lease.
+
+### Code appliqué
+
+`src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Frame.Memory.cs` — avant :
+
+```csharp
+internal Lease Acquire(int homeBytes, int argumentCount)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(homeBytes);
+            ArgumentOutOfRangeException.ThrowIfNegative(argumentCount);
+            bool reference = false;
+            DangerousAddRef(ref reference);
+            try
+            {
+                lock (_gate)
+                {
+                    if (_executing)
+                        throw new InvalidOperationException(IrErrors.FrameBusy);
+                    ulong epoch = checked(_epoch + 1);
+                    Grow(ref _homes, ref _homeBytes, checked((nuint)homeBytes));
+                    Grow(ref _arguments, ref _argumentBytes,
+                        checked((nuint)argumentCount * AllocationConstants.SlotBytes));
+                    ExecutionFrame* frame = (ExecutionFrame*)DangerousGetHandle();
+                    frame->Homes = _homes;
+                    frame->HomeBytes = _homeBytes;
+                    frame->Arguments = _arguments;
+                    frame->ArgumentCapacity = _argumentBytes / AllocationConstants.SlotBytes;
+                    _epoch = epoch;
+                    _executing = true;
+                    return new Lease(this, epoch);
+                }
+            }
+            catch
+            {
+                if (reference)
+                    DangerousRelease();
+                throw;
+            }
+        }
+```
+
+Après :
+
+```csharp
+internal Lease Acquire(int homeBytes, int argumentCount)
+            => Acquire(homeBytes, argumentCount, out _);
+
+        internal Lease Acquire(int homeBytes, int argumentCount,
+            out ExecutionFrame* pointer)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(homeBytes);
+            ArgumentOutOfRangeException.ThrowIfNegative(argumentCount);
+            bool reference = false;
+            DangerousAddRef(ref reference);
+            try
+            {
+                lock (_gate)
+                {
+                    if (_executing)
+                        throw new InvalidOperationException(IrErrors.FrameBusy);
+                    ulong epoch = checked(_epoch + 1);
+                    Grow(ref _homes, ref _homeBytes, checked((nuint)homeBytes));
+                    Grow(ref _arguments, ref _argumentBytes,
+                        checked((nuint)argumentCount * AllocationConstants.SlotBytes));
+                    ExecutionFrame* frame = (ExecutionFrame*)DangerousGetHandle();
+                    frame->Homes = _homes;
+                    frame->HomeBytes = _homeBytes;
+                    frame->Arguments = _arguments;
+                    frame->ArgumentCapacity = _argumentBytes / AllocationConstants.SlotBytes;
+                    _epoch = epoch;
+                    _executing = true;
+                    pointer = frame;
+                    return new Lease(this, epoch);
+                }
+            }
+            catch
+            {
+                if (reference)
+                    DangerousRelease();
+                throw;
+            }
+        }
+```
+
+`src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Execution.Run.cs` — avant :
+
+```csharp
+internal ExecutionFrame* GetFrame()
+            {
+                int homes = engine._bindings.RequiredHomeBytes;
+                int arguments = engine._bindings.RequiredArguments;
+                if (_frame == null)
+                {
+                    _lease = engine._frames.Acquire(homes, arguments);
+                    _frame = _lease.Pointer;
+                    engine._memory.DangerousAddRef(ref _memoryReference);
+                    engine._callbacks.Enter(_frame);
+                    _callbacksEntered = true;
+                }
+                else if ((nuint)homes > _frame->HomeBytes ||
+                    (nuint)arguments > _frame->ArgumentCapacity)
+                {
+                    _lease.EnsureCapacity(homes, arguments);
+                }
+                return _frame;
+            }
+```
+
+Après :
+
+```csharp
+internal ExecutionFrame* GetFrame()
+            {
+                int homes = engine._bindings.RequiredHomeBytes;
+                int arguments = engine._bindings.RequiredArguments;
+                if (_frame == null)
+                {
+                    _lease = engine._frames.Acquire(homes, arguments, out _frame);
+                    engine._memory.DangerousAddRef(ref _memoryReference);
+                    engine._callbacks.Enter(_frame);
+                    _callbacksEntered = true;
+                }
+                else if ((nuint)homes > _frame->HomeBytes ||
+                    (nuint)arguments > _frame->ArgumentCapacity)
+                {
+                    _lease.EnsureCapacity(homes, arguments);
+                }
+                return _frame;
+            }
+```
+
+### Tests et mesures
+
+**836/836 tests ciblés en Debug et Release** : 29 cas du fichier cache/corrections commun et 807 cas 6502. Les trois nouveaux cas vérifient identité entre pointeur acquis et `Lease.Pointer`, extension des buffers, refus de double acquisition, fermeture différée du SafeHandle pendant un lease, refus après fermeture et paramètres négatifs sans prise de lease. Les tests existants de frame et d’exécution native restent réussis. Aucun nouveau mécanisme de durée de vie n’est ajouté.
+
+Comparaison A/B/B/A contre les DLL juste avant B2 (B1 inclus), deux processus par version/configuration. Chaque passage chauffe 100 000 acquisitions puis mesure cinq lots de 1 000 000 cycles acquisition/pointeur/fin. Buffers stabilisés à 64 octets homes et huit arguments. Le corps avant appelle réellement `Acquire` puis `Pointer` ; le corps après appelle l’overload avec `out pointer`. La sélection par réflexion est faite une fois hors mesure ; aucune invocation réfléchie dans la boucle. Tiering et ReadyToRun désactivés uniquement dans les processus de mesure.
+
+| Configuration | Avant (ns, médiane) | Après (ns, médiane) | Écart | Allocation par lot |
+|---|---:|---:|---:|---:|
+| Debug | 70.692 | 51.015 | -27.83 % | 0 octet |
+| Release | 33.136 | 26.766 | -19.22 % | 0 octet |
+
+Minimum / moyenne / maximum des dix lots par version :
+
+| Configuration | Avant (ns) | Après (ns) |
+|---|---:|---:|
+| Debug | 66.897 / 74.793 / 97.469 | 49.772 / 51.410 / 54.026 |
+| Release | 32.023 / 33.283 / 35.207 | 24.934 / 29.929 / 38.323 |
+
+Le gain intrinsèque est mesuré dans les deux configurations ; la dispersion Release après reste visible. Aucun résultat FPS ni baisse du nombre de sessions par image n’est déduit de cette mesure : la granularité du frontend ne change pas. Les comparaisons machine Master Turbo/Atom/SG-1000 restent à effectuer.
+
+SHA-256 des DLL exécutées :
+
+- Debug Before : `B0C0E96F18C5E8B8ED0EF81150A330C542B1E0A6CFEDDE0B1769D4CFA580A46A`.
+- Debug After : `359049AB042F07546DAEB4FC7782A1C755836CA0D5F8926D9024285AF7D9D93A`.
+- Release Before : `ABF154F626B7158D2C77DC9EEA6E6C1143B403767496FC74F621253A69118AF5`.
+- Release After : `3B80AE03B0214564EAEDFE3A194B3672AF9793130398773C165B469A6E643834`.
+
+## B3 — Laisser la tête non terminée au prochain Pump (19 décembre 2026)
+
+Un worker peut mettre un `CompilationWork` dans `_ready` avant que sa Task soit marquée terminée. Le propriétaire inspecte désormais la tête, et la laisse en place si `Completion.IsCompleted` est faux. Il ne supprime pas alors son entrée `_pending`, son ticket ou sa génération. Le prochain passage dépile seulement les Tasks achevées ; `GetResult` conserve la propagation des erreurs. `Dispose` garde son attente volontaire de fermeture. Les workers, tickets, générations et frontières de publication native ne changent pas.
+
+### Code appliqué
+
+`src/RetroMediaLab.Chips/Common/Dynarec/Services/Jit.Compilation.Queue.Lifecycle.cs` — avant :
+
+```csharp
+internal void Pump(Action<CompilationWork> install)
+        {
+            EnsureOwner();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(install);
+            if (_pumping)
+                throw new InvalidOperationException(IrErrors.Compilation);
+            if (_ready.IsEmpty)
+                return;
+            _pumping = true;
+            try
+            {
+                while (_ready.TryDequeue(out CompilationWork? work))
+                {
+                    _pending.Remove(work.Identity.Key);
+                    try
+                    {
+                        work.Completion.GetAwaiter().GetResult();
+                        install(work);
+                    }
+                    finally
+                    {
+                        work.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                _pumping = false;
+            }
+        }
+```
+
+Après :
+
+```csharp
+internal void Pump(Action<CompilationWork> install)
+        {
+            EnsureOwner();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(install);
+            if (_pumping)
+                throw new InvalidOperationException(IrErrors.Compilation);
+            if (_pending.Count == 0 || _ready.IsEmpty)
+                return;
+            _pumping = true;
+            try
+            {
+                while (_ready.TryPeek(out CompilationWork? next))
+                {
+                    if (!next.Completion.IsCompleted)
+                        break;
+                    if (!_ready.TryDequeue(out CompilationWork? work))
+                        break;
+
+                    _pending.Remove(work.Identity.Key);
+                    try
+                    {
+                        work.Completion.GetAwaiter().GetResult();
+                        install(work);
+                    }
+                    finally
+                    {
+                        work.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                _pumping = false;
+            }
+        }
+```
+
+### Validation
+
+**839/839 cas ciblés en Debug et Release** : 32 cas cache/corrections commun et 807 cas 6502. Les trois nouveaux cas injectent précisément la fenêtre de publication avant achèvement : première Task non terminée en tête, seconde Task déjà terminée derrière. `Pump` revient en laissant les deux travaux et leurs tickets intacts ; après achèvement, il publie une fois dans l’ordre FIFO. Les variantes Task en erreur et annulée vérifient la propagation de l’exception, la libération du ticket et la publication du travail suivant au prochain passage. La capacité de file est pleine avant traitement et disponible après.
+
+Un timer de garde de cinq secondes rendrait une régression bloquante observable par un échec plutôt que par une suspension indéfinie du test. Il est désarmé et ses callbacks sont attendus dans `finally`. Ce timer n’est pas une mesure de performance et ne représente pas la durée réelle de la fenêtre worker. Les validations préexistantes de compilation asynchrone sous pression et de fermeture restent réussies.
+
+Aucun gain FPS, temps d’attente cumulé ni taux d’occurrence en jeu n’est annoncé : ils ne sont pas mesurés par ces tests fonctionnels. L’observation historique de piles Monitor ne permet pas de déduire ce nombre d’attentes. Ce changement corrige cette possibilité de blocage ponctuel, sans prétendre expliquer à lui seul le ralentissement général.

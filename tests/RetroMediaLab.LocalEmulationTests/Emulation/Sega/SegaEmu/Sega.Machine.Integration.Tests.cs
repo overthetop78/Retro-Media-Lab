@@ -18,6 +18,63 @@ namespace RetroMediaLab.Tests.Emulation.Sega.SegaEmu;
 
 public sealed class MachineIntegrationTests
 {
+    [Theory]
+    [InlineData(ModelConstants.MasterSystem)]
+    [InlineData(ModelConstants.GameGear)]
+    [InlineData(ModelConstants.MegaDrive)]
+    public void NativeZ80MappingCachePreservesDelegateEqualityAndMappingChanges(string model)
+    {
+        SegaBoard? board = null;
+        try
+        {
+            board = BoardFactory.Create(model, Resources());
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(SegaBoard);
+            var readField = type.GetField("z80_readmem", flags)!;
+            var writeField = type.GetField("z80_writemem", flags)!;
+            var ramRead = (Func<uint, byte>)type.GetField("_nativeZ80RamRead", flags)!.GetValue(board)!;
+            var ramWrite = (Action<uint, byte>)type.GetField("_nativeZ80RamWrite", flags)!.GetValue(board)!;
+            var mapped = type.GetProperty("NativeZ80RamMapped", flags)!.GetMethod!
+                .CreateDelegate<Func<bool>>(board);
+            var bus = (ICpuZ80NativeMemoryBus)board;
+
+            readField.SetValue(board, ramRead);
+            writeField.SetValue(board, ramWrite);
+            Assert.True(mapped());
+            Assert.True(mapped());
+            Assert.True(bus.TryGetNativeMemoryVersion(out long originalVersion));
+            bus.GetNativeMemory(0, out var originalRead, out var originalWrite);
+
+            var equalRead = (Func<uint, byte>)Delegate.CreateDelegate(ramRead.GetType(), ramRead.Target, ramRead.Method);
+            var equalWrite = (Action<uint, byte>)Delegate.CreateDelegate(ramWrite.GetType(), ramWrite.Target, ramWrite.Method);
+            Assert.NotSame(ramRead, equalRead);
+            Assert.NotSame(ramWrite, equalWrite);
+            Assert.Equal(ramRead, equalRead);
+            Assert.Equal(ramWrite, equalWrite);
+            readField.SetValue(board, equalRead);
+            writeField.SetValue(board, equalWrite);
+            Assert.True(mapped());
+            Assert.True(bus.TryGetNativeMemoryVersion(out long equalVersion));
+            Assert.Equal(originalVersion, equalVersion);
+            bus.GetNativeMemory(0, out var equalMemoryRead, out var equalMemoryWrite);
+            Assert.Equal(originalRead, equalMemoryRead);
+            Assert.Equal(originalWrite, equalMemoryWrite);
+
+            readField.SetValue(board, new Func<uint, byte>(_ => 0));
+            Assert.False(mapped());
+            Assert.False(mapped());
+            readField.SetValue(board, equalRead);
+            Assert.True(mapped());
+            writeField.SetValue(board, new Action<uint, byte>((_, _) => { }));
+            Assert.False(mapped());
+            writeField.SetValue(board, equalWrite);
+            Assert.True(mapped());
+            Assert.True(bus.TryGetNativeMemoryVersion(out long restoredVersion));
+            Assert.Equal(originalVersion, restoredVersion);
+        }
+        finally { board?.Dispose(); }
+    }
+
     public static TheoryData<string, string, byte, string> Machines => new()
     {
         { ModelConstants.Sg1000, "Sg1000Machine", 1, ".sg" },

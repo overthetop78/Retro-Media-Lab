@@ -40,17 +40,17 @@ Top 25 Functions (Exclusive)                                                  In
 3.  RuntimeHelpers.CreateSpan(value class System.RuntimeFieldHandle)          13.2%               13.2%               
 4.  Thread.Sleep(int32)                                                       3.54%               3.54%               
 5.  ArchimedesVidc.PixelClock()                                               2.25%               0.8%                
-6.  ArchimedesMachine.AdvanceMasterTicks(int32)                               18.96%              0.71%               
+6.  Arm26.Machine.AdvanceMasterTicks(int32)                               18.96%              0.71%               
 7.  ArchimedesVidc.DrawPixel(int32,int32)                                     0.45%               0.36%               
 8.  Wd1770Drive.Tick()                                                        0.75%               0.34%               
-9.  ArchimedesMachine.RefreshControlInputs()                                  0.85%               0.33%               
-10. ArchimedesMachine.AccessCycle(unsigned int32,bool,bool)                   17.62%              0.33%               
+9.  Arm26.Machine.RefreshControlInputs()                                  0.85%               0.33%               
+10. Arm26.Machine.AccessCycle(unsigned int32,bool,bool)                   17.62%              0.33%               
 11. ArchimedesVidc.AdvanceMasterClocks(int32)                                 15.98%              0.28%               
 12. CpuArm26.Step()                                                           21.36%              0.22%               
 13. ArchimedesVidc.NextVideoColor()                                           0.33%               0.21%               
 14. ArchimedesVidc.AdvanceSound(int32)                                        13.44%              0.2%                
 15. ArchimedesIoc.Advance(int32)                                              0.19%               0.18%               
-16. ArchimedesMachine.StartDma()                                              0.44%               0.17%               
+16. Arm26.Machine.StartDma()                                              0.44%               0.17%               
 17. ArchimedesVidc.get_CursorRaster()                                         0.21%               0.15%               
 18. Wd1770Drive.Advance(int32)                                                0.88%               0.13%               
 19. ArchimedesMemc.Translate(unsigned int32,bool,bool,unsigned int32&)        0.19%               0.13%               
@@ -71,11 +71,11 @@ Thread 39012, 19827 echantillons entre Go et Measured ; les autres threads d att
 |---|---:|
 | `System.Runtime.CompilerServices.RuntimeHelpers.CreateSpan(value class System.RuntimeFieldHandle)` | 61,24 % |
 | `RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.PixelClock()` | 3,75 % |
-| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32)` | 3,33 % |
+| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32)` | 3,33 % |
 | `RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.DrawPixel(int32,int32)` | 1,67 % |
 | `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services.Wd1770Drive.Tick()` | 1,62 % |
-| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RefreshControlInputs()` | 1,58 % |
-| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool)` | 1,56 % |
+| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RefreshControlInputs()` | 1,58 % |
+| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool)` | 1,56 % |
 | `RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceMasterClocks(int32)` | 1,35 % |
 | `RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.Step()` | 1,05 % |
 | `RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.NextVideoColor()` | 0,98 % |
@@ -106,7 +106,7 @@ Top 25 Functions (Exclusive)                                                  In
 12. Windows+Unwind.TryRegister(int,int,unsigned int32)                        0.02%               0.02%               
 13. PathHelper.Normalize(class System.String)                                 0.01%               0.01%               
 14. Monitor.Enter_Slowpath(class System.Object)                               0.01%               0.01%               
-15. ArchimedesMachine.AdvanceMasterTicks(int32)                               0.22%               0.01%               
+15. Arm26.Machine.AdvanceMasterTicks(int32)                               0.22%               0.01%               
 16. Jit+CallbackBridge.Execute(value class ExecutionFrame*,value class Slo    0.27%               0.01%               
 17. Jit+CallbackBridge.Dispatch(value class ExecutionFrame*,value class Sl    0.27%               0.01%               
 18. ArchimedesVidc.PixelClock()                                               0.03%               0.01%               
@@ -114,7 +114,7 @@ Top 25 Functions (Exclusive)                                                  In
 20. ArchimedesVidc.DrawPixel(int32,int32)                                     0.01%               0.01%               
 21. X64+Emitter.Prefix(value class Width,value class System.Nullable`1<val    0.01%               0.01%               
 22. Jit.AnalyzeLiveness(class IrBlock)                                        0.01%               0.01%               
-23. ArchimedesMachine.RefreshControlInputs()                                  0.01%               0.01%               
+23. Arm26.Machine.RefreshControlInputs()                                  0.01%               0.01%               
 24. Jit.Inputs(class IrBlock,value class Instruction,value class System.Sp    0.01%               0%                  
 25. Wd1770Drive.Tick()                                                        0.01%               0%                  
 ```
@@ -128,7 +128,7 @@ Thread 51220, 19838 echantillons entre Go et Measured.
 |---|---:|
 | `RetroMediaLab.Chips.Common.Dynarec.Jit+ExecutionEngine.RunNative(class BlockBinding,unsigned int64,unsigned int64,value class NativeSession&,class BlockBinding&,int32&)` | 95,97 % |
 | `System.Runtime.CompilerServices.RuntimeHelpers.CreateSpan(value class System.RuntimeFieldHandle)` | 1,76 % |
-| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32)` | 0,14 % |
+| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32)` | 0,14 % |
 | `System.Threading.Monitor.Enter_Slowpath(class System.Object)` | 0,11 % |
 | `RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Execute(value class ExecutionFrame*,value class Slot*,int32)` | 0,11 % |
 | `System.Array.Clone()` | 0,09 % |
@@ -136,7 +136,7 @@ Thread 51220, 19838 echantillons entre Go et Measured.
 | `RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Dispatch(value class ExecutionFrame*,value class Slot*,int32)` | 0,09 % |
 | `RetroMediaLab.Chips.Common.Dynarec.Jit.Verify(class IrBlock)` | 0,08 % |
 | `RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.DrawPixel(int32,int32)` | 0,08 % |
-| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RefreshControlInputs()` | 0,07 % |
+| `RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RefreshControlInputs()` | 0,07 % |
 | `System.Buffer.MemmoveInternal(unsigned int8&,unsigned int8&,unsigned int)` | 0,06 % |
 
 Limite importante : RunNative est la frontiere geree du code compile. Ses 95,97 % ne prouvent pas que la methode C# consomme cette part ; EventPipe ne detaille pas correctement le code natif ni tous ses callbacks. Ne pas attribuer automatiquement ces echantillons au dispatcher commun.
@@ -150,7 +150,7 @@ Limite importante : RunNative est la frontiere geree du code compile. Ses 95,97 
 
 Ecart CPU/image observe : 52,92 %. Empreintes video et CPU initiales identiques. La charge hote et l instrumentation limitent la comparaison des FPS. Aucun changement de production.
 
-Le chemin interpreteur revele AdvanceSound -> SampleSound -> get_LeftStereoWeights -> CreateSpan. Le getter LeftStereoWeights retourne un ReadOnlySpan a partir d une expression de collection dans src/RetroMediaLab.Chips/Video/Acorn/Archimedes/VIDC/Constants/ArchimedesVidcConstants.cs ; les deux poids sont consultes dans Services/ArchimedesVidc.Sound.cs. Piste : etudier le cout Debug de ces acces repetes sans changer les coefficients ni annoncer un gain avant mesure.
+Le chemin interpreteur revele AdvanceSound -> SampleSound -> get_LeftStereoWeights -> CreateSpan. Le getter LeftStereoWeights retourne un ReadOnlySpan a partir d une expression de collection dans src/RetroMediaLab.Chips/CPU/ARM/ARM250/Modules/VLSI/VIDC/Common/Constants/Vidc.Constants.cs ; les deux poids sont consultes dans Services/Vidc.Sound.cs. Piste : etudier le cout Debug de ces acces repetes sans changer les coefficients ni annoncer un gain avant mesure.
 
 ### Compteurs PerfMon — Debug Interpreter
 
@@ -183,3 +183,7 @@ Echantillonnage a environ 1 seconde ; 100 % CPU correspond a un coeur. La memoir
 
 19838 evenements du thread dans la fenetre, 0 sans pile ; pertes annoncees pour toute la trace : 0. Intervalle demande : 1 ms.
 
+
+## Correspondance avec le code actuel
+
+Les symboles des relevés désignent le binaire profilé au commit de référence. Le montage à puces distinctes utilise `Memory/VLSI/MEMC/VL86C110/`, `IO/VLSI/IOC/VL86C410/` et `Video/VLSI/VIDC/VL86C310/`. La logique de chaque famille est dans son `Common` ; les raccordements entre composants sont dans AcornEmu. Les anciens noms de symboles désignent les profils historiques ; ils ne sont pas les références du code courant.

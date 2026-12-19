@@ -1,9 +1,9 @@
-using RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Enums;
+using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.MEMC.Common.Enums;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Contracts;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Enums;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Factories;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Enums;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
 using C = RetroMediaLab.Emulation.Acorn.Common.Machines.Archimedes.Constants.ArchimedesModelConstants;
@@ -23,14 +23,14 @@ public sealed class AcornEmuArchimedesConfigurationTests
     {
         var configuration = new MachineConfiguration(model, core: Emulator.AcornEmu);
         const string key = "acornemu.arm26-execution";
-        Assert.False(ArchimedesFunctions.UseDynarec(configuration));
-        Assert.Equal("interpreter", ArchimedesFunctions.Defaults(configuration)[key]);
+        Assert.False(Arm26MachineFunctions.UseDynarec(configuration));
+        Assert.Equal("interpreter", Arm26MachineFunctions.Defaults(configuration)[key]);
         var options = new Dictionary<string, string>(configuration.Options) { [key] = "dynarec" };
         configuration = configuration with { Options = options };
-        Assert.True(ArchimedesFunctions.UseDynarec(configuration));
-        ArchimedesFunctions.Validate(configuration);
+        Assert.True(Arm26MachineFunctions.UseDynarec(configuration));
+        Arm26MachineFunctions.Validate(configuration);
         options[key] = "invalid";
-        Assert.Throws<ArgumentException>(() => ArchimedesFunctions.Validate(configuration));
+        Assert.Throws<ArgumentException>(() => Arm26MachineFunctions.Validate(configuration));
     }
 
     [Fact]
@@ -39,16 +39,16 @@ public sealed class AcornEmuArchimedesConfigurationTests
         var configuration = new MachineConfiguration(MachineModel.AcornA3000, core: Emulator.AcornEmu);
         var adapter = new AcornEmuMachineFactory();
         Assert.Equal(MachineFamily.Archimedes, configuration.Family);
-        Assert.Equal(ArchimedesMemcRevision.Memc1A, ArchimedesFunctions.MemoryController(configuration));
-        Assert.False(ArchimedesFunctions.HasSerialPort(configuration));
-        Assert.False(ArchimedesFunctions.HasSt506(configuration));
+        Assert.Equal(MemcRevision.Memc1A, Arm26MachineFunctions.MemoryController(configuration));
+        Assert.False(Arm26MachineFunctions.HasSerialPort(configuration));
+        Assert.False(Arm26MachineFunctions.HasSt506(configuration));
         Assert.Single(adapter.DescribeStorage(configuration).AvailableDevices);
         Assert.Single(adapter.DescribeMediaDevices(configuration));
-        Assert.False(ArchimedesFunctions.SupportsArthur(configuration));
+        Assert.False(Arm26MachineFunctions.SupportsArthur(configuration));
         adapter.ValidateOptions(configuration);
         var options = new Dictionary<string, string>(configuration.Options) { [C.SerialOption] = bool.TrueString };
         configuration = configuration with { Options = options };
-        Assert.True(ArchimedesFunctions.HasSerialPort(configuration));
+        Assert.True(Arm26MachineFunctions.HasSerialPort(configuration));
         adapter.ValidateOptions(configuration);
         options[C.St506Option] = bool.TrueString;
         Assert.Throws<ArgumentException>(() => adapter.ValidateOptions(configuration));
@@ -61,7 +61,7 @@ public sealed class AcornEmuArchimedesConfigurationTests
     {
         var configuration = new MachineConfiguration(MachineModel.AcornA3000, core: Emulator.AcornEmu);
         var options = new Dictionary<string, string>(configuration.Options) { [S.MainMemory] = size };
-        Assert.Throws<ArgumentException>(() => ArchimedesFunctions.Validate(configuration with { Options = options }));
+        Assert.Throws<ArgumentException>(() => Arm26MachineFunctions.Validate(configuration with { Options = options }));
     }
 
     [Fact]
@@ -75,9 +75,9 @@ public sealed class AcornEmuArchimedesConfigurationTests
                 [S.MainMemory] = C.ExpandedMemoryKib.ToString(System.Globalization.CultureInfo.InvariantCulture)
             }
         };
-        ArchimedesFunctions.Validate(configuration);
-        Assert.Equal(C.ExpandedMemoryKib * C.Kibibyte, ArchimedesFunctions.MemoryBytes(configuration));
-        Assert.Equal(ArchimedesMemcRevision.Memc1A, ArchimedesFunctions.MemoryController(configuration));
+        Arm26MachineFunctions.Validate(configuration);
+        Assert.Equal(C.ExpandedMemoryKib * C.Kibibyte, Arm26MachineFunctions.MemoryBytes(configuration));
+        Assert.Equal(MemcRevision.Memc1A, Arm26MachineFunctions.MemoryController(configuration));
     }
 
     [Fact]
@@ -85,9 +85,9 @@ public sealed class AcornEmuArchimedesConfigurationTests
     {
         var configuration = new MachineConfiguration(MachineModel.AcornA3000, core: Emulator.AcornEmu);
         var arthur = RetroMediaLab.Emulation.Acorn.Common.Machines.Archimedes.Dictionaries.AcornArchimedesModel.Get(
-            "1181ff9c2c2f3d6d414054ec33b2260404bafc81", FirmwareCategory.OperatingSystem, ArchimedesFunctions.SupportsArthur(configuration));
+            "1181ff9c2c2f3d6d414054ec33b2260404bafc81", FirmwareCategory.OperatingSystem, Arm26MachineFunctions.SupportsArthur(configuration));
         var riscOs = RetroMediaLab.Emulation.Acorn.Common.Machines.Archimedes.Dictionaries.AcornArchimedesModel.Get(
-            "3487729e87bebc9cb51665838c27beff22f7b3bd", FirmwareCategory.OperatingSystem, ArchimedesFunctions.SupportsArthur(configuration));
+            "3487729e87bebc9cb51665838c27beff22f7b3bd", FirmwareCategory.OperatingSystem, Arm26MachineFunctions.SupportsArthur(configuration));
         Assert.Equal(EmulationFirmwareCompatibility.Incompatible, arthur);
         Assert.Equal(EmulationFirmwareCompatibility.Official, riscOs);
     }
@@ -96,10 +96,10 @@ public sealed class AcornEmuArchimedesConfigurationTests
     public void NewCmosCountsThePhysicalDriveSelectsAndAdjustsItsChecksum()
     {
         var time = new DateTime(2024, 1, 1);
-        var reference = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Constants.ArchimedesCmosConstants
-            .Create(ArchimedesCmosProfile.RiscOs3, time);
-        var expanded = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Constants.ArchimedesCmosConstants
-            .Create(ArchimedesCmosProfile.RiscOs3, time, 4, 2);
+        var reference = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesCmosConstants
+            .Create(Arm26CmosProfile.RiscOs3, time);
+        var expanded = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Constants.ArchimedesCmosConstants
+            .Create(Arm26CmosProfile.RiscOs3, time, 4, 2);
         Assert.Equal(1, reference[0xc7 - 0x10]);
         Assert.Equal(20, expanded[0xc7 - 0x10]);
         Assert.Equal(unchecked((byte)(reference[0x3f - 0x10] + 19)), expanded[0x3f - 0x10]);
@@ -146,7 +146,7 @@ public sealed class AcornEmuArchimedesConfigurationTests
         Assert.Equal(6, adapter.DescribeStorage(configuration).AvailableDevices.Count);
         var third = new EmulationMediaSlot(EmulationMediaCategory.FloppyDrive, 3);
         var secondHardDisk = new EmulationMediaSlot(EmulationMediaCategory.HardDisk, 1);
-        configuration = ArchimedesFunctions.SelectSlots(configuration, [EmulationMediaSlot.Floppy0, third, secondHardDisk]);
+        configuration = Arm26MachineFunctions.SelectSlots(configuration, [EmulationMediaSlot.Floppy0, third, secondHardDisk]);
         var devices = adapter.DescribeMediaDevices(configuration);
         Assert.Equal(new[] { EmulationMediaSlot.Floppy0, third, secondHardDisk }, devices.Select(device => device.Slot));
         var activity = adapter.MediaActivity(configuration, new Dictionary<int, bool> { [6] = true, [9] = true });
@@ -164,10 +164,10 @@ public sealed class AcornEmuArchimedesConfigurationTests
         {
             [S.MainMemory] = C.ExpandedMemoryKib.ToString(System.Globalization.CultureInfo.InvariantCulture)
         };
-        Assert.Throws<ArgumentException>(() => ArchimedesFunctions.Validate(configuration with { Options = options }));
-        options[C.MemcOption] = nameof(ArchimedesMemcRevision.Memc1A);
+        Assert.Throws<ArgumentException>(() => Arm26MachineFunctions.Validate(configuration with { Options = options }));
+        options[C.MemcOption] = nameof(MemcRevision.Memc1A);
         configuration = configuration with { Options = options };
-        ArchimedesFunctions.Validate(configuration);
-        Assert.Equal(C.ExpandedMemoryKib * C.Kibibyte, ArchimedesFunctions.MemoryBytes(configuration));
+        Arm26MachineFunctions.Validate(configuration);
+        Assert.Equal(C.ExpandedMemoryKib * C.Kibibyte, Arm26MachineFunctions.MemoryBytes(configuration));
     }
 }

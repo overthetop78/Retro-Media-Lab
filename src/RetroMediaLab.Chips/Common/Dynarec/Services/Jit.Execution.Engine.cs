@@ -64,7 +64,8 @@ internal static partial class Jit
                     policy.CodePageShift, _memory.ObservationChanged);
                 _memory.AttachIndex(_dependencies);
                 _bindings = new BindingRegistry(_instance, policy.MaximumBindings,
-                    _dependencies, SignalCodeChanged, _code.TrimIdle);
+                    _dependencies, SignalCodeChanged,
+                    releaseIdleForCapacity: _code.TrimIdleForCapacity);
                 _clock = new ExecutionClock(frontend);
                 _callbacks = new CallbackBridge(target, frontend, _memory, _clock,
                     _bindings.ResolveIdentity, _bindings.Retire);

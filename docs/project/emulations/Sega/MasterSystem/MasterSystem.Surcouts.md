@@ -183,3 +183,93 @@ Echantillonnage a environ 1 seconde ; 100 % CPU correspond a un coeur. La memoir
 
 Echantillonnage a environ 1 seconde ; 100 % CPU correspond a un coeur. La memoire privee n est pas le nombre d octets alloues par le GC. Les defauts de page incluent les defauts logiciels et ne prouvent pas des lectures disque.
 
+
+## Correction A2 — cache de classification du mapping RAM Z80
+
+Référence de code : `757c535b0`. Dans `Buses/Sega.Board.Chip.Wiring.cs`, `NativeZ80RamMapped` conserve désormais le résultat de l’égalité des delegates tant que les quatre références de lecture/écriture courantes et RAM demeurent identiques. Une référence remplacée réexécute l’égalité structurelle antérieure ; deux delegates distincts mais égaux restent donc reconnus. `TryGetNativeMemoryVersion` et `GetNativeMemory` restent inchangés.
+
+Trois cas permanents vérifient Master System, Game Gear et Mega Drive : références identiques, delegates distincts mais égaux, changement de lecture, changement d’écriture, retour au mapping RAM, identité des fenêtres et de la version. Résultats : **3/3 en Debug et 3/3 en Release**, sur le fichier `Sega.Machine.Integration.Tests.cs` compilé isolément. Les cartes sont libérées dans `finally`.
+
+Le projet global LocalEmulationTests échoue avant l’exécution sur des références SH-2 de `Mega32XIntegrationTests.cs` et `Arm7Di.Interpret` de `Dreamcast.Memory.Tests.cs`. Ces fichiers hors périmètre ne sont pas modifiés. Les deux appels `Dispose` incorrects dans les tests ARM250, introduits pendant la séparation des cartes, sont corrigés via le contrat `IDisposable` réellement porté par les instances.
+
+Protocole de la mesure intrinsèque : appel réel à `ICpuZ80NativeMemoryBus.TryGetNativeMemoryVersion`, après 250 000 consultations de chauffe, cinq échantillons de 2 000 000 consultations par scénario, ordre A/B/B/A. A recompilé uniquement le bloc antérieur sans cache ; B conserve le remplacement fourni. Les autres sources et dépendances sont identiques. Tiered compilation et ReadyToRun désactivés dans les seuls processus de mesure. Chaque résultat enregistre le SHA-256 de la DLL Sega effectivement chargée, les ns/appel et les octets alloués dans la boucle. Aucun gain FPS n’est encore établi.
+
+### Mesure intrinsèque A2 — Debug
+
+SHA-256 A : `66BE8A7A4D0CE158EC1DB4F97A22554EB2938AC5FCF561E11E51E01677965F00`. SHA-256 B : `F37A7C5E0118849EE021C8E212E16457F088FA4C9E7BC96F4D1234CE16D00839`.
+
+| Machine | Mapping | Avant, médiane ns | Après, médiane ns | Écart | Avant min–max ns | Après min–max ns | Octets mesurés après |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| GameGear | EqualRamDelegates | 37,413 | 16,757 | -55,21 % | 36,890–39,003 | 16,626–17,890 | 0 |
+| GameGear | OriginalMapping | 58,211 | 45,926 | -21,10 % | 56,396–61,586 | 44,572–47,810 | 0 |
+| GameGear | SameRamDelegates | 14,724 | 16,707 | +13,47 % | 14,251–15,575 | 16,634–18,987 | 0 |
+| MasterSystem | EqualRamDelegates | 37,191 | 16,103 | -56,70 % | 36,650–39,696 | 15,870–17,363 | 0 |
+| MasterSystem | OriginalMapping | 57,946 | 45,147 | -22,09 % | 57,081–58,825 | 43,500–47,947 | 0 |
+| MasterSystem | SameRamDelegates | 13,837 | 16,100 | +16,36 % | 13,182–14,411 | 15,923–17,027 | 0 |
+| MegaDrive | EqualRamDelegates | 38,102 | 16,379 | -57,01 % | 37,065–40,312 | 16,227–17,273 | 0 |
+| MegaDrive | OriginalMapping | 38,774 | 16,307 | -57,94 % | 37,408–39,975 | 16,253–16,811 | 0 |
+| MegaDrive | SameRamDelegates | 13,949 | 16,286 | +16,75 % | 13,390–14,920 | 16,236–17,677 | 0 |
+
+### Mesure intrinsèque A2 — Release
+
+SHA-256 A : `44A6E9AD636FFA6B1C28048B204C998C1CA504813A6D65C5C534B3B56E1AADF4`. SHA-256 B : `D897F3538099BA67369F42B23ACAD4B6AC70AB6365B4E0255D25731C2FB2AF57`.
+
+| Machine | Mapping | Avant, médiane ns | Après, médiane ns | Écart | Avant min–max ns | Après min–max ns | Octets mesurés après |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| GameGear | EqualRamDelegates | 24,625 | 5,985 | -75,70 % | 23,993–26,101 | 5,658–6,115 | 0 |
+| GameGear | OriginalMapping | 37,799 | 29,140 | -22,91 % | 36,899–38,800 | 28,659–30,710 | 0 |
+| GameGear | SameRamDelegates | 4,291 | 6,001 | +39,85 % | 3,932–5,182 | 5,647–9,122 | 0 |
+| MasterSystem | EqualRamDelegates | 24,135 | 5,714 | -76,33 % | 23,523–24,981 | 5,433–7,860 | 0 |
+| MasterSystem | OriginalMapping | 36,985 | 33,075 | -10,57 % | 36,245–38,537 | 28,160–38,635 | 0 |
+| MasterSystem | SameRamDelegates | 3,881 | 5,816 | +49,84 % | 3,470–4,250 | 5,462–6,534 | 0 |
+| MegaDrive | EqualRamDelegates | 25,659 | 6,098 | -76,23 % | 24,250–27,289 | 5,647–6,512 | 0 |
+| MegaDrive | OriginalMapping | 25,583 | 6,086 | -76,21 % | 24,694–26,763 | 5,640–7,846 | 0 |
+| MegaDrive | SameRamDelegates | 4,117 | 6,118 | +48,58 % | 3,921–4,620 | 5,654–7,787 | 0 |
+
+Chaque médiane regroupe les dix échantillons des deux passages de la même version. `OriginalMapping` conserve les delegates installés par la carte chargée avec le programme synthétique en mémoire. `SameRamDelegates` affecte exactement les instances des delegates RAM ; `EqualRamDelegates` affecte des instances distinctes de même méthode/cible. La réflexion et la construction des delegates sont exclues de la fenêtre chronométrée. Les octets correspondent aux 20 000 000 consultations mesurées pour chaque couple machine/scénario.
+
+Le cache réduit le coût du mapping initial de ces trois cartes et des delegates égaux distincts. Il ajoute un surcoût au cas des instances RAM exactement identiques ; ce cas ne doit pas être masqué par les autres gains. La mesure porte sur des consultations stables, pas sur la fréquence des changements de mapping en jeu. Les FPS des jeux restent à mesurer avant de conclure sur leur gain global. Les empreintes et FPS historiques de référence restent inchangés.
+
+### Code remplacé A2
+
+```csharp
+    private bool NativeZ80RamMapped => z80_readmem == _nativeZ80RamRead && z80_writemem == _nativeZ80RamWrite;
+```
+
+### Code appliqué A2
+
+```csharp
+    private Delegate? _nativeZ80LastRead;
+    private Delegate? _nativeZ80LastWrite;
+    private Delegate? _nativeZ80LastRamRead;
+    private Delegate? _nativeZ80LastRamWrite;
+    private bool _nativeZ80RamMappingKnown;
+    private bool _nativeZ80RamMapping;
+
+    private bool NativeZ80RamMapped
+    {
+        get
+        {
+            var read = z80_readmem;
+            var write = z80_writemem;
+            var ramRead = _nativeZ80RamRead;
+            var ramWrite = _nativeZ80RamWrite;
+
+            if (_nativeZ80RamMappingKnown &&
+                ReferenceEquals(read, _nativeZ80LastRead) &&
+                ReferenceEquals(write, _nativeZ80LastWrite) &&
+                ReferenceEquals(ramRead, _nativeZ80LastRamRead) &&
+                ReferenceEquals(ramWrite, _nativeZ80LastRamWrite))
+                return _nativeZ80RamMapping;
+
+            bool mapped = read == ramRead && write == ramWrite;
+            _nativeZ80LastRead = read;
+            _nativeZ80LastWrite = write;
+            _nativeZ80LastRamRead = ramRead;
+            _nativeZ80LastRamWrite = ramWrite;
+            _nativeZ80RamMapping = mapped;
+            _nativeZ80RamMappingKnown = true;
+            return mapped;
+        }
+    }
+```

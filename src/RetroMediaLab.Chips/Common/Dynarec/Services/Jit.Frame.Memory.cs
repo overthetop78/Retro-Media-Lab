@@ -27,6 +27,10 @@ internal static partial class Jit
         public override bool IsInvalid => handle == 0;
 
         internal Lease Acquire(int homeBytes, int argumentCount)
+            => Acquire(homeBytes, argumentCount, out _);
+
+        internal Lease Acquire(int homeBytes, int argumentCount,
+            out ExecutionFrame* pointer)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(homeBytes);
             ArgumentOutOfRangeException.ThrowIfNegative(argumentCount);
@@ -49,6 +53,7 @@ internal static partial class Jit
                     frame->ArgumentCapacity = _argumentBytes / AllocationConstants.SlotBytes;
                     _epoch = epoch;
                     _executing = true;
+                    pointer = frame;
                     return new Lease(this, epoch);
                 }
             }

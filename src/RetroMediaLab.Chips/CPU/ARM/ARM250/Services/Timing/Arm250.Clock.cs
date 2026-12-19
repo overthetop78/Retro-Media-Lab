@@ -35,9 +35,9 @@ public sealed partial class Arm250
         long whole = clocks / C.ReferenceClockHz;
         while (whole > int.MaxValue / 4)
         {
-            Video.AdvanceMasterClocks(int.MaxValue / 4);
+            _video.AdvanceMasterClocks(int.MaxValue / 4);
             whole -= int.MaxValue / 4;
         }
-        if (whole != 0) Video.AdvanceMasterClocks((int)whole);
+        if (whole != 0) _video.AdvanceMasterClocks((int)whole);
     }
 }

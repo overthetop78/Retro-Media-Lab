@@ -41,7 +41,7 @@ Les résultats du lot sont consignés ci-dessous. Le code de production et les t
 
 Les tests incluent pipeline, exceptions, abandons, instructions, cache/CP15, remplissage différé, SWP ARM250, horloge vidéo intégrée et contextes CPU/ARM250. Les contrôles de carte retenus couvrent exécution ARM2/ARM3, écritures CAM, séquentialité MEMC, cycles de multiplication, fusion des cycles et reset, horloge interne ARM3 et bus verrouillé/DMA. Les autres périphériques et campagnes de démarrage ne sont pas relancés.
 
-Commandes de compilation : `dotnet build src/RetroMediaLab.Emulation.Acorn/RetroMediaLab.Emulation.Acorn.csproj -c Debug --no-restore --verbosity quiet`, puis équivalent Release ; Chips est construit dans ses références. Tests puce : `dotnet test tests/RetroMediaLab.Chips.Tests/RetroMediaLab.Chips.Tests.csproj -c Debug --no-restore --filter FullyQualifiedName~CPU.ARM.Common.ARM26 --verbosity quiet`, puis Release. LocalEmulationTests est compilé avec `BuildProjectReferences=false`, puis exécuté sans compilation supplémentaire avec les onze méthodes concernées de `AcornEmuArchimedesBoardTests` : ArmExecutesResetRomAndWritesPhysicalRam, ArmWordStoresKeepTheCamAddressPinsThatSelectPhysicalPages, MemcForcesNonSequentialCyclesAtFourWordBoundaries, LockedBusDefersSoundDmaAndUnlockRestoresTheProgrammedStereoImage, MultiplyRepeatsMemoryCyclesOnlyOnMemc1, MergedFetchSharesOneClockExceptAtTheMemc1Boundary, NonInstructionAccessAndIndependentCycleCancelPendingMerge, ResetDoesNotRetainAMergedFetch, MemoryRevisionControlsArm2InternalClockLength, ResetRetainsMemoryRevisionAndReplacesThePreviousBusCycle, Arm3FastInternalClockDoesNotInheritTheArm2MemoryStretch.
+Commandes de compilation : `dotnet build src/RetroMediaLab.Emulation.Acorn/RetroMediaLab.Emulation.Acorn.csproj -c Debug --no-restore --verbosity quiet`, puis équivalent Release ; Chips est construit dans ses références. Tests puce : `dotnet test tests/RetroMediaLab.Chips.Tests/RetroMediaLab.Chips.Tests.csproj -c Debug --no-restore --filter FullyQualifiedName~CPU.ARM.Common.ARM26 --verbosity quiet`, puis Release. LocalEmulationTests est compilé avec `BuildProjectReferences=false`, puis exécuté sans compilation supplémentaire avec les onze méthodes concernées de `AcornEmuArm26BoardTests` : ArmExecutesResetRomAndWritesPhysicalRam, ArmWordStoresKeepTheCamAddressPinsThatSelectPhysicalPages, MemcForcesNonSequentialCyclesAtFourWordBoundaries, LockedBusDefersSoundDmaAndUnlockRestoresTheProgrammedStereoImage, MultiplyRepeatsMemoryCyclesOnlyOnMemc1, MergedFetchSharesOneClockExceptAtTheMemc1Boundary, NonInstructionAccessAndIndependentCycleCancelPendingMerge, ResetDoesNotRetainAMergedFetch, MemoryRevisionControlsArm2InternalClockLength, ResetRetainsMemoryRevisionAndReplacesThePreviousBusCycle, Arm3FastInternalClockDoesNotInheritTheArm2MemoryStretch.
 
 Le projet transversal de tests signale uniquement l'avertissement NU1900 de Sega déjà connu, concernant l'accès aux données de vulnérabilités NuGet. Il n'empêche ni la compilation ni les validations ciblées. Aucun nouveau test permanent n'est ajouté.
 
@@ -110,7 +110,7 @@ Référence : `e3aa9c544924c5469e11f8aa8b84d050d798ca83`. Après : commit `d2346
 
 Le dictionnaire de fragments reste partagé et borné. Chaque CPU acquiert une référence par instruction compilée dont il se sert ; cette acquisition se fait sous le verrou déjà utilisé lors de la recherche/compilation. Les entrées chaudes ne font aucun comptage de références, ne prennent aucun verrou et ne font aucune allocation supplémentaire. Une instance conserve ses références pendant sa session native, même si une collision remplace une entrée de sa table locale.
 
-La désactivation du mode natif ou `CpuArm26.Dispose()` rend toutes ses références. La dernière référence à un fragment retire celui-ci du dictionnaire et libère sa mémoire exécutable. Une nouvelle session peut le compiler à nouveau. Une finalisation de secours protège les sessions abandonnées ; les propriétaires normaux libèrent explicitement le CPU : `Arm250.Dispose()` et `ArchimedesMachine.Dispose()`, déjà appelé par la fermeture du cœur Acorn. Les ressources et bus empruntés ne sont pas détruits. Comme le pipeline et les registres, un CPU ne doit pas être exécuté et fermé simultanément ; des CPU distincts peuvent partager les fragments.
+La désactivation du mode natif ou `CpuArm26.Dispose()` rend toutes ses références. La dernière référence à un fragment retire celui-ci du dictionnaire et libère sa mémoire exécutable. Une nouvelle session peut le compiler à nouveau. Une finalisation de secours protège les sessions abandonnées ; les propriétaires normaux libèrent explicitement le CPU : `Arm250.Dispose()` et `Arm26.Machine.Dispose()`, déjà appelé par la fermeture du cœur Acorn. Les ressources et bus empruntés ne sont pas détruits. Comme le pipeline et les registres, un CPU ne doit pas être exécuté et fermé simultanément ; des CPU distincts peuvent partager les fragments.
 
 Les tests vérifient la même adresse entre deux utilisateurs, la survie après le premier départ, la fermeture effective du SafeHandle au dernier départ, la recompilation ultérieure et la libération par désactivation/fermeture du CPU.
 
@@ -520,9 +520,9 @@ Même état de reprise, 200 images de chauffe, restauration exacte et 200 images
 
 | Fonction — part exclusive des échantillons RunFrame/DrainAudio | Avant | Après |
 |---|---:|---:|
-| ArchimedesMachine.AccessCycle | 13.71 % | 12.82 % |
+| Arm26.Machine.AccessCycle | 13.71 % | 12.82 % |
 | Arm250FloppyDrive.Advance | 13.59 % | 13.33 % |
-| ArchimedesMachine.AdvanceMasterTicks | 6.69 % | 6.38 % |
+| Arm26.Machine.AdvanceMasterTicks | 6.69 % | 6.38 % |
 | CpuArm26.RunWhile | 6.55 % | 7.58 % |
 | ArchimedesVidc.PixelClock | 5.84 % | 6.23 % |
 | Upd765.Advance | 4.84 % | 4.50 % |
@@ -531,7 +531,7 @@ Même état de reprise, 200 images de chauffe, restauration exacte et 200 images
 | Arm26Block généré | 3.61 % | 3.52 % |
 | CpuArm26.BeginCompiledInstruction | 0.82 % | 1.01 % |
 
-AccessCycle se trouve dans src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/Archimedes/Common/Services/ArchimedesMachine.Bus.cs (méthodes AccessCycle et AdvanceMasterTicks). Arm250FloppyDrive.Advance appartient à Hardware/Arm250/Services/Disk/Arm250.Floppy.Timing.cs dans la même machine. RunWhile et CompileObservedBlock appartiennent aux deux fichiers ARM26 de blocs. Les coûts des périphériques/VIDC sont signalés, sans aucun changement de ces composants.
+AccessCycle se trouve dans src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/Common/ARM26/Services/Arm26.Machine.Bus.cs (méthodes AccessCycle et AdvanceMasterTicks). Arm250FloppyDrive.Advance appartient à Hardware/Arm250/Services/Disk/Arm250.Floppy.Timing.cs dans la même machine. RunWhile et CompileObservedBlock appartiennent aux deux fichiers ARM26 de blocs. Les coûts des périphériques/VIDC sont signalés, sans aucun changement de ces composants.
 
 Les parts inclusives ne sont pas additionnées aux parts exclusives : BeginCompiledInstruction apparaît dans environ la moitié des piles à cause de ses appels au bus, mais sa part exclusive reste voisine de 1 %. Ce serait une erreur de lui attribuer seul le coût de ses descendants. De même, RunWhile est un ancêtre de presque toute l’émulation : son pourcentage inclusif ne constitue pas un surcoût propre du dispatcher.
 

@@ -8,16 +8,16 @@ public sealed partial class Arm250
     public void Reset(bool cold)
     {
         ResetPeripherals(cold);
-        Cpu.Reset();
+        _cpu.Reset();
     }
 
     public void ResetPeripherals(bool cold)
     {
-        Ioc.Reset(cold);
-        Memory.Reset(cold);
+        _ioc.Reset(cold);
+        _memory.Reset(cold);
         if (cold)
         {
-            Video.Reset();
+            _video.Reset();
             _videoControl = 0;
             _videoPhase = 0;
             _videoClockHz = C.ReferenceClockHz;

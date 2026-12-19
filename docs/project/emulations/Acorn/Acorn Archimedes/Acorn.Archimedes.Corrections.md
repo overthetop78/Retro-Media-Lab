@@ -6,7 +6,7 @@ Les anciens bancs Arm26.Fps.Diagnostic et leurs builds sont conserves sous le do
 
 Jeu local choisi : Elite (Hybrid Technology, 1991), ADF originale du dossier Archimedes. La racine contient !System, !élite et le commandant Jameson. Le nom accentue reste inchange sur le disque. Le [FileSwitch du PRM](https://www.riscos.com/support/developers/prm/fileswitch.html) accepte les jokers en nom de feuille ; `!*lite` selectionne l'application, avec * pour une suite de caracteres. Le [PRM Filer](https://www.riscos.com/support/developers/prm/filers.html) decrit Filer_Run comme l'equivalent du double-clic dans le bureau.
 
-Montage du scenario : ARM2 8 MHz, RAM 4 Mio (extension prise en charge), MEMC1, VIDC, IOC, WD177x et RISC OS 3.11 original d'AppData. CMOS initialise avec la date de reference 1993-01-01 12:00 et un lecteur equipe. Le profil de carte et les chemins logiciels reprennent ArchimedesFunctions et l'ancien banc ; aucun algorithme CPU ou bus ne change.
+Montage du scenario : ARM2 8 MHz, RAM 4 Mio (extension prise en charge), MEMC1, VIDC, IOC, WD177x et RISC OS 3.11 original d'AppData. CMOS initialise avec la date de reference 1993-01-01 12:00 et un lecteur equipe. Le profil de carte et les chemins logiciels reprennent Arm26MachineFunctions et l'ancien banc ; aucun algorithme CPU ou bus ne change.
 
 La sauvegarde complete n'est exposee que pour les cartes ARM250 ; le profil ARM2 rejoue son demarrage selon le protocole. Le demarrage du jeu est a verifier avant les mesures. Aucun patch de firmware, de jeu ou de RAM depuis l'hote.
 
@@ -101,7 +101,7 @@ Release : interpreteur 178,761 FPS, dynarec 95,695 FPS (-46,47 % sur ce passage)
 
 ## Signification du compteur et piste commune ARM26
 
-`ArchimedesMachine.NativeInstructions` expose `_cpu.NativeInstructions`. Dans `CPU/ARM/Common/ARM26/Services/Execution/Dynarec/Arm26.Jit.Callbacks.cs`, le callback de debut d'instruction appelle `TryBeginInstruction`, exporte le controle portable puis incremente NativeInstructions et CompiledInstructions ensemble. L'egalite de ces deux compteurs est donc attendue ; elle ne mesure ni les entrees de blocs, ni le nombre total de callbacks, ni la proportion de temps en code natif.
+`Arm26.Machine.NativeInstructions` expose `_cpu.NativeInstructions`. Dans `CPU/ARM/Common/ARM26/Services/Execution/Dynarec/Arm26.Jit.Callbacks.cs`, le callback de debut d'instruction appelle `TryBeginInstruction`, exporte le controle portable puis incremente NativeInstructions et CompiledInstructions ensemble. L'egalite de ces deux compteurs est donc attendue ; elle ne mesure ni les entrees de blocs, ni le nombre total de callbacks, ni la proportion de temps en code natif.
 
 Ce callback par instruction et ses synchronisations sont une piste concrete de surcout du raccordement ARM26. Son poids n'est pas mesure ici. Toute modification eventuelle appartiendra au chantier ARM26/dynarec approprie, pas a une correction speculative du materiel Archimedes. Aucun code de production modifie.
 

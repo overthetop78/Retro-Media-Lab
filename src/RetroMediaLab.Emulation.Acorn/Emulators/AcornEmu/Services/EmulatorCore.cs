@@ -13,7 +13,7 @@ using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
 using TapeConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 using AtomSettings = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornAtom.Constants.AtomModelConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Dictionaries;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Dictionaries;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Dictionaries;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
@@ -33,8 +33,8 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
             SupportedContentExtensions = new HashSet<string>(AtomFunctions.TapeExtensions.Concat(AtomFloppyDriveModels.All.SelectMany(drive => drive.AcceptedExtensions)), StringComparer.OrdinalIgnoreCase);
         else if (model == MachineModel.AcornElectron)
             SupportedContentExtensions = new HashSet<string>(TapeConstants.Extensions, StringComparer.OrdinalIgnoreCase);
-        else if (ArchimedesFunctions.IsModel(model))
-            SupportedContentExtensions = new HashSet<string>(ArchimedesDriveModels.Floppies.SelectMany(drive => drive.AcceptedExtensions)
+        else if (Arm26MachineFunctions.IsModel(model))
+            SupportedContentExtensions = new HashSet<string>((_definition.Model switch { MachineModel.AcornArchimedes => Machines.Archimedes.Board.Dictionaries.ArchimedesDriveModels.Floppies, MachineModel.AcornA3000 => Machines.A3000.Board.Dictionaries.A3000DriveModels.Floppies, MachineModel.AcornA3010 => Machines.A3010.Board.Dictionaries.A3010DriveModels.Floppies, MachineModel.AcornA3020 => Machines.A3020.Board.Dictionaries.A3020DriveModels.Floppies, MachineModel.AcornA4000 => Machines.A4000.Board.Dictionaries.A4000DriveModels.Floppies, _ => Machines.Archimedes.Board.Dictionaries.ArchimedesDriveModels.Floppies }).SelectMany(drive => drive.AcceptedExtensions)
                 .Concat(StorageConstants.HardDiskExtensions), StringComparer.OrdinalIgnoreCase);
     }
     private bool _disposed;
@@ -59,7 +59,7 @@ internal sealed partial class EmulatorCore : IEmulatorCore, IEmulatorTapeTranspo
     public long? ProcessorClockHz => _machine?.ProcessorClockHz;
     public int SampleRate => BbcAudioConstants.SampleRate;
     public bool SupportsSaveStates => _machine?.StateType is not null;
-    public bool SupportsPointerCapture => ArchimedesFunctions.IsModel(_definition.Model) || _machine?.SupportsPointerCapture == true;
+    public bool SupportsPointerCapture => Arm26MachineFunctions.IsModel(_definition.Model) || _machine?.SupportsPointerCapture == true;
     public bool ShutdownRequested { get; private set; }
     public EmulationVideoStandard? Region => _definition.Region;
     public HostProcessState HostProcessState => HostProcessState.InProcess;

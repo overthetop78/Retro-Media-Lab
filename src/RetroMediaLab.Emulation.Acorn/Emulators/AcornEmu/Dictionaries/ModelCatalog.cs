@@ -2,7 +2,7 @@ using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Dictionaries;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Dictionaries;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Dictionaries;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Dictionaries;
+
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Constants;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Constants;
@@ -33,7 +33,11 @@ internal static class ModelCatalog
         .. AcornEmuSystemModelCatalog.All,
         .. AcornEmuAtomModelCatalog.All,
         .. AcornEmuElectronModelCatalog.All,
-        .. AcornEmuArchimedesModelCatalog.All
+        .. Machines.Archimedes.Dictionaries.AcornEmuArchimedesModelCatalog.All,
+        .. Machines.A3000.Dictionaries.AcornEmuA3000ModelCatalog.All,
+        .. Machines.A3010.Dictionaries.AcornEmuA3010ModelCatalog.All,
+        .. Machines.A3020.Dictionaries.AcornEmuA3020ModelCatalog.All,
+        .. Machines.A4000.Dictionaries.AcornEmuA4000ModelCatalog.All
     ];
 
     private static BbcMicroMachine CreateModelA(MachineConfiguration configuration) => CreateBoard(configuration, expandedIo: ModelAIoFunctions.UserPort(configuration));
@@ -54,7 +58,7 @@ internal static class ModelCatalog
 
     internal static AcornEmuModelDefinition Get(MachineConfiguration configuration)
     {
-        if (SystemFunctions.IsModel(configuration) || AtomFunctions.IsModel(configuration) || ElectronFunctions.IsModel(configuration) || ArchimedesFunctions.IsModel(configuration)) return Get(configuration.Model);
+        if (SystemFunctions.IsModel(configuration) || AtomFunctions.IsModel(configuration) || ElectronFunctions.IsModel(configuration) || Arm26MachineFunctions.IsModel(configuration)) return Get(configuration.Model);
         var standard = VideoStandardFunctions.Resolve(configuration);
         var ntsc = standard == EmulationVideoStandard.Ntsc;
         return Get(configuration.Model) with

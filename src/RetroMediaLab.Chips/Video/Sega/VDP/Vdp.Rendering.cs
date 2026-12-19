@@ -4,14 +4,17 @@ namespace RetroMediaLab.Chips.Video.Sega.VDP;
 
 public sealed partial class Vdp
 {
-    private void merge(ArrayPointer<byte> srca, ArrayPointer<byte> srcb, ArrayPointer<byte> dst, ArrayPointer<byte> table, int width)
+    private void merge(ArrayPointer<byte> srca, ArrayPointer<byte> srcb,
+        ArrayPointer<byte> dst, ArrayPointer<byte> table, int width)
     {
-        unchecked
-        {
-            do {
-            (dst++)[0] = table[(int)(((unchecked((int)((srcb++)[0])) << 8) | unchecked((int)((srca++)[0]))))];
-            } while (((--width) != 0));
-        }
+        if (width <= 0) return;
+        ReadOnlySpan<byte> a = srca.Bytes(width);
+        ReadOnlySpan<byte> b = srcb.Bytes(width);
+        Span<byte> output = dst.Bytes(width);
+        ReadOnlySpan<byte> lookup = table.Bytes(MergeLutEntries);
+
+        for (int x = 0; x < width; x++)
+            output[x] = lookup[(b[x] << 8) | a[x]];
     }
     private void render_bg_m5(int line)
     {
@@ -1324,38 +1327,39 @@ public sealed partial class Vdp
     {
         unchecked
         {
-            int width = (bitmap.viewport.w + (2 * bitmap.viewport.x));
-            ArrayPointer<byte> src = (new ArrayPointer<byte>(linebuf, (int)(0) * 512) + (int)((32 - bitmap.viewport.x)));
-            line = ((line + bitmap.viewport.y) % unchecked((int)(lines_per_frame)));
-            if ((line < 0)) return;
-            if (((interlaced != 0) && (config.render != 0))) {
-            line = ((line * 2) + unchecked((int)(odd_frame)));
-            }
+            int width = bitmap.viewport.w + 2 * bitmap.viewport.x;
+            line = (line + bitmap.viewport.y) % (int)lines_per_frame;
+            if (line < 0 || width <= 0) return;
+            if (interlaced != 0 && config.render != 0)
+                line = line * 2 + (int)odd_frame;
+
+            ReadOnlySpan<byte> source = linebuf.AsSpan(
+                RemapLineOrigin - bitmap.viewport.x, width);
+            Span<uint> output = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(
+                bitmap.data.AsSpan(line * bitmap.pitch, checked(width * sizeof(uint))));
+            var lcd = config.lcd;
+            if (lcd == 0)
             {
-            ArrayPointer<uint> dst = new ArrayPointer<byte>(bitmap.data, (int)((line * bitmap.pitch))).Cast<uint>();
-            if ((config.lcd != 0)) {
-            do {
+                for (int x = 0; x < width; x++)
+                    output[x] = pixel[source[x]];
+                return;
+            }
+
+            for (int x = 0; x < width; x++)
             {
-            uint pixel_out = pixel[(int)((src++)[0])];
-            uint pixel_old = dst[0];
-            byte r = unchecked((byte)(((pixel_out & unchecked((uint)(16711680))) >> 16)));
-            byte g = unchecked((byte)(((pixel_out & unchecked((uint)(65280))) >> 8)));
-            byte b = unchecked((byte)(((pixel_out & unchecked((uint)(255))) >> 0)));
-            int r_decay = unchecked((int)((((pixel_old & unchecked((uint)(16711680))) >> 16) - unchecked((uint)(r)))));
-            int g_decay = unchecked((int)((((pixel_old & unchecked((uint)(65280))) >> 8) - unchecked((uint)(g)))));
-            int b_decay = unchecked((int)((((pixel_old & unchecked((uint)(255))) >> 0) - unchecked((uint)(b)))));
-            if ((r_decay > 0)) r += unchecked((byte)(((config.lcd * r_decay) >> 8)));
-            if ((g_decay > 0)) g += unchecked((byte)(((config.lcd * g_decay) >> 8)));
-            if ((b_decay > 0)) b += unchecked((byte)(((config.lcd * b_decay) >> 8)));
-            (dst++)[0] = unchecked((uint)(((((255 << 24) | (unchecked((int)(r)) << 16)) | (unchecked((int)(g)) << 8)) | unchecked((int)(b)))));
-            }
-            ;
-            } while (((--width) != 0));
-            } else {
-            do {
-            (dst++)[0] = pixel[(int)((src++)[0])];
-            } while (((--width) != 0));
-            }
+                uint value = pixel[source[x]];
+                uint previous = output[x];
+                byte red = (byte)((value >> RemapRedShift) & RemapChannelMask);
+                byte green = (byte)((value >> RemapGreenShift) & RemapChannelMask);
+                byte blue = (byte)(value & RemapChannelMask);
+                int redDecay = (int)((previous >> RemapRedShift) & RemapChannelMask) - red;
+                int greenDecay = (int)((previous >> RemapGreenShift) & RemapChannelMask) - green;
+                int blueDecay = (int)(previous & RemapChannelMask) - blue;
+                if (redDecay > 0) red += (byte)((lcd * redDecay) >> RemapDecayShift);
+                if (greenDecay > 0) green += (byte)((lcd * greenDecay) >> RemapDecayShift);
+                if (blueDecay > 0) blue += (byte)((lcd * blueDecay) >> RemapDecayShift);
+                output[x] = RemapAlphaMask | ((uint)red << RemapRedShift) |
+                    ((uint)green << RemapGreenShift) | blue;
             }
         }
     }

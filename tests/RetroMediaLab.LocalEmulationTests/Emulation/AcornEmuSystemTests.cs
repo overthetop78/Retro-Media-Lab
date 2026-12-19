@@ -12,11 +12,99 @@ using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Interfaces;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services;
+using RetroMediaLab.Chips.Video.Philips.SAA50xx.SAA5050.Services;
+using V = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornSystem.Common.Constants.SystemVideoConstants;
+using S = RetroMediaLab.Chips.Video.Philips.SAA50xx.SAA5050.Constants.Saa5050Constants;
 
 namespace RetroMediaLab.Tests.Emulation;
 
 public sealed class AcornEmuSystemTests
 {
+    [Theory]
+    [InlineData(-13, 0, 0)]
+    [InlineData(-1, 0, 0)]
+    [InlineData(0, 0, 0)]
+    [InlineData(1, 0, 0)]
+    [InlineData(1, 0, 1)]
+    [InlineData(11, 0, 0)]
+    [InlineData(11, 0, 1)]
+    [InlineData(12, 0, 1)]
+    [InlineData(469, 0, 39)]
+    [InlineData(479, 0, 39)]
+    [InlineData(480, 0, 39)]
+    [InlineData(481, 0, 39)]
+    [InlineData(0, -1, 0)]
+    [InlineData(0, 249, 0)]
+    [InlineData(0, 250, 0)]
+    public void TeletextCellGroupingPreservesClippingCursorAndPipeline(int firstX, int line, int cursorCell)
+    {
+        var actual = new SystemVideo(false, Enumerable.Repeat((byte)0x1f, 960).ToArray());
+        var expected = new SystemVideo(false, Enumerable.Repeat((byte)0x1f, 960).ToArray());
+        try
+        {
+            foreach (var video in new[] { actual, expected })
+            {
+                ProgramTeletext(video, 0, 9);
+                byte[] characters = [17, 127, 18, 65, 25, 30, 127, 31];
+                for (int address = 0x0400; address < 0x0800; address++)
+                    video.Write(address, characters[address % characters.Length]);
+                for (int clock = 0; clock < 130; clock++) video.TickCharacter();
+                video.Write(0x0800, 10); video.Write(0x0801, 0);
+                video.Write(0x0800, 11); video.Write(0x0801, 9);
+                var crtc = TeletextField<Crtc6845>(video, "_crtc");
+                int addressOfCursor = crtc.MemoryAddress - crtc.Column + cursorCell;
+                video.Write(0x0800, 14); video.Write(0x0801, (byte)(addressOfCursor >> 8));
+                video.Write(0x0800, 15); video.Write(0x0801, (byte)addressOfCursor);
+                Assert.True(crtc.CursorForCell(addressOfCursor));
+                typeof(Crtc6845).GetField("_scanline", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(crtc, line);
+                typeof(SystemVideo).GetField("_teletextLineHalfDot", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(video, firstX + V.TeletextViewportHalfDots - 1);
+                Array.Fill(TeletextField<byte[]>(video, "_drawing"), (byte)0xa5);
+            }
+            var clockActual = typeof(SystemVideo).GetMethod("ClockTeletext", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .CreateDelegate<Action>(actual);
+            clockActual();
+            ClockTeletextReference(expected);
+            Assert.Equal(TeletextField<byte[]>(expected, "_drawing"), TeletextField<byte[]>(actual, "_drawing"));
+            Assert.Equal(TeletextField<int>(expected, "_teletextLineHalfDot"), TeletextField<int>(actual, "_teletextLineHalfDot"));
+            Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(TeletextField<TeletextSaa5050>(expected, "_teletext").CaptureState()),
+                JsonSerializer.SerializeToUtf8Bytes(TeletextField<TeletextSaa5050>(actual, "_teletext").CaptureState()));
+        }
+        finally { actual.Reset(); expected.Reset(); }
+    }
+
+    private static T TeletextField<T>(SystemVideo video, string name)
+        => (T)typeof(SystemVideo).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(video)!;
+
+    private static void ClockTeletextReference(SystemVideo video)
+    {
+        var chip = TeletextField<TeletextSaa5050>(video, "_teletext");
+        var crtc = TeletextField<Crtc6845>(video, "_crtc");
+        var ram = TeletextField<byte[]>(video, "_ram");
+        chip.Data = ram[crtc.MemoryAddress & (ram.Length - 1)];
+        chip.SetLoadOutputShiftEnable(crtc.DisplayEnabled);
+        chip.SetCharacterClock(true);
+        chip.SetCharacterClock(false);
+        var pixels = MemoryMarshal.Cast<byte, uint>(TeletextField<byte[]>(video, "_drawing").AsSpan());
+        int line = crtc.Scanline;
+        int lineAddress = crtc.MemoryAddress - crtc.Column;
+        ulong samples = chip.ClockHalfDots(V.TeletextHalfDotsPerCharacter);
+        int position = TeletextField<int>(video, "_teletextLineHalfDot");
+        for (int halfDot = 0; halfDot < V.TeletextHalfDotsPerCharacter; halfDot++)
+        {
+            int x = ++position - V.TeletextViewportHalfDots;
+            if ((uint)x >= V.Width || (uint)line >= V.Height) continue;
+            bool cursor = crtc.CursorForCell(lineAddress + x / V.TeletextCellPixels);
+            int rgb = (int)(samples >> (halfDot * S.ColourBits)) & S.ColourMask;
+            pixels[line * V.Width + x] = V.TeletextColours[rgb ^ (cursor ? V.White : 0)];
+        }
+        typeof(SystemVideo).GetField("_teletextLineHalfDot", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(video, position);
+    }
+
     [Theory]
     [InlineData(1_000_000, 8)]
     [InlineData(2_000_000, 16)]

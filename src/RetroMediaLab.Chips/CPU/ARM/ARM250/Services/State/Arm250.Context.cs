@@ -12,7 +12,7 @@ public sealed partial class Arm250
         using var writer = new BinaryWriter(stream);
         writer.Write(0xa2500001u); writer.Write(SHA256.HashData(_rom.Span));
         writer.Write(_videoControl); writer.Write(_videoPhase); writer.Write(_videoClockHz);
-        foreach (byte[] part in new[] { Cpu.SaveContext(), Memory.SaveContext(), Ioc.SaveContext(), Video.SaveContext() })
+        foreach (byte[] part in new[] { _cpu.SaveContext(), _memory.SaveContext(), _ioc.SaveContext(), _video.SaveContext() })
         {
             writer.Write(part.Length); writer.Write(part);
         }
@@ -25,8 +25,8 @@ public sealed partial class Arm250
     {
         var parsed = ParseContext(state) ?? throw new ArgumentException("Invalid ARM250 context.", nameof(state));
         // Every owner was validated before the first mutation. Child loads are silent.
-        Memory.LoadContext(parsed.Memory); Ioc.LoadContext(parsed.Ioc);
-        Video.LoadContext(parsed.Video); Cpu.LoadContext(parsed.Cpu);
+        _memory.LoadContext(parsed.Memory); _ioc.LoadContext(parsed.Ioc);
+        _video.LoadContext(parsed.Video); _cpu.LoadContext(parsed.Cpu);
         _videoControl = parsed.Control; _videoPhase = parsed.Phase; _videoClockHz = parsed.Clock;
     }
 
@@ -47,8 +47,8 @@ public sealed partial class Arm250
             int selected = (control >> 2) & 3;
             if (selected < 3 && clock != (selected == 0 ? C.ReferenceClockHz : selected == 1 ? C.VgaClockHz : C.HighVideoClockHz)) return null;
             byte[] cpu = ReadContextPart(reader), memory = ReadContextPart(reader), ioc = ReadContextPart(reader), video = ReadContextPart(reader);
-            if (stream.Position != stream.Length || !Cpu.CanLoadContext(cpu) || !Memory.CanLoadContext(memory)
-                || !Ioc.CanLoadContext(ioc) || !Video.CanLoadContext(video)) return null;
+            if (stream.Position != stream.Length || !_cpu.CanLoadContext(cpu) || !_memory.CanLoadContext(memory)
+                || !_ioc.CanLoadContext(ioc) || !_video.CanLoadContext(video)) return null;
             return new(control, phase, clock, cpu, memory, ioc, video);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException) { return null; }

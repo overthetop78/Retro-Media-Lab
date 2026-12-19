@@ -29,6 +29,7 @@ internal static partial class Jit
         private readonly DependencyIndex _index;
         private readonly Action _signalCodeChanged;
         private readonly Action? _releaseIdle;
+        private readonly Action<int>? _releaseIdleForCapacity;
         private readonly Dictionary<Key, BlockBinding> _keys = [];
         private readonly Dictionary<nint, BlockBinding> _links = [];
         private BlockBinding? _retired;
@@ -40,7 +41,8 @@ internal static partial class Jit
         internal int RequiredArguments { get; private set; }
 
         internal BindingRegistry(object instance, int maximumBindings,
-            DependencyIndex index, Action signalCodeChanged, Action? releaseIdle = null)
+            DependencyIndex index, Action signalCodeChanged, Action? releaseIdle = null,
+            Action<int>? releaseIdleForCapacity = null)
         {
             ArgumentNullException.ThrowIfNull(instance);
             ArgumentNullException.ThrowIfNull(index);
@@ -54,6 +56,7 @@ internal static partial class Jit
             _index = index;
             _signalCodeChanged = signalCodeChanged;
             _releaseIdle = releaseIdle;
+            _releaseIdleForCapacity = releaseIdleForCapacity;
         }
 
         internal bool TryGet(Key key, out BlockBinding? binding)
@@ -68,19 +71,29 @@ internal static partial class Jit
             return !_nativeActive && !_keys.ContainsKey(key);
         }
 
+        private void ReleaseIdleForCapacity(int bytes)
+        {
+            if (_releaseIdleForCapacity is not null)
+                _releaseIdleForCapacity(bytes);
+            else
+                _releaseIdle?.Invoke();
+        }
+
         internal bool ReclaimCapacity(int bytes)
         {
             EnsureOwner();
             if (_nativeActive)
                 return false;
-            if (!Native.CodePool.HasCapacity(bytes))
-                _releaseIdle?.Invoke();
+            if (Native.CodePool.HasCapacity(bytes))
+                return true;
+
+            ReleaseIdleForCapacity(bytes);
             while (!Native.CodePool.HasCapacity(bytes))
             {
                 if (_oldest is null)
                     return false;
                 Retire(_oldest);
-                _releaseIdle?.Invoke();
+                ReleaseIdleForCapacity(bytes);
             }
             return true;
         }

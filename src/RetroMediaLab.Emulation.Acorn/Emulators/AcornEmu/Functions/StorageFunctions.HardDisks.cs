@@ -10,7 +10,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
 /// <summary>Unités Winchester optionnelles et paramètres persistants transmis par les contrats de stockage communs.</summary>
 internal static partial class StorageFunctions
 {
-    internal static bool HardDiskConnected(MachineConfiguration configuration, int unit) => ArchimedesFunctions.IsModel(configuration) ? ArchimedesFunctions.HardDiskConnected(configuration, unit) : !MasterFunctions.IsEt(configuration) && !MasterFunctions.IsCompact(configuration) && ( configuration.Options.TryGetValue(C.HardDiskKey(unit, C.ConnectedOption), out var value) ? bool.Parse(value) : configuration.Media.Any(media => media.Slot == new EmulationMediaSlot(EmulationMediaCategory.HardDisk, unit)));
+    internal static bool HardDiskConnected(MachineConfiguration configuration, int unit) => Arm26MachineFunctions.IsModel(configuration) ? Arm26MachineFunctions.HardDiskConnected(configuration, unit) : !MasterFunctions.IsEt(configuration) && !MasterFunctions.IsCompact(configuration) && ( configuration.Options.TryGetValue(C.HardDiskKey(unit, C.ConnectedOption), out var value) ? bool.Parse(value) : configuration.Media.Any(media => media.Slot == new EmulationMediaSlot(EmulationMediaCategory.HardDisk, unit)));
     internal static bool HasWinchester(MachineConfiguration configuration) => Enumerable.Range(0, C.HardDiskCount).Any(unit => HardDiskConnected(configuration, unit));
     internal static bool NeedsDiskRom(MachineConfiguration configuration) => HasInterface(configuration) || HasWinchester(configuration);
 
@@ -33,7 +33,7 @@ internal static partial class StorageFunctions
         return
         [
             new(C.SpeedOption, EmulationMachineTab.Storage, StoragePresentationConstants.BehaviorGroup, C.SpeedResource, EmulationSettingsEditor.Selection, settings.Speed.ToString(CultureInfo.InvariantCulture), C.Speeds.Select(speed => speed == C.MaximumSpeed ? new EmulationSettingsChoice(speed, C.MaximumSpeedResource) : new(speed, string.Empty, speed + C.PercentSuffix)).ToArray(), RequiresRestart: true, UseRadioButtons: true),
-            .. (ArchimedesFunctions.IsModel(configuration)
+            .. (Arm26MachineFunctions.IsModel(configuration)
                 ? new[] { Delay(C.ReadLatencyOption, C.ReadLatencyResource, settings.ReadLatency), Delay(C.WriteLatencyOption, C.WriteLatencyResource, settings.WriteLatency) }
                 : []),
             Flag(C.ProtectedOption, C.ProtectionResource, settings.Protected),

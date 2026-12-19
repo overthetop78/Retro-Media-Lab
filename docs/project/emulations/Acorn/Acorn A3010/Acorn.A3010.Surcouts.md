@@ -26,16 +26,16 @@ Thread 39428 : 19912 echantillons dans la fenetre Go/Measured. Thread selectionn
 | Fonction exclusive | Part |
 |---|---:|
 | System.Runtime.CompilerServices.RuntimeHelpers.CreateSpan(value class System.RuntimeFieldHandle) | 29,85 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250FloppyDrive.Advance(int32) | 4,19 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Hardware.Arm250.Services.Arm250FloppyDrive.Advance(int32) | 4,19 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.PixelClock() | 3,16 % |
 | RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services.Upd765.get_NextEventTicks() | 3,13 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32) | 3,12 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32) | 3,12 % |
 | RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services.Upd765.Advance(int32) | 2,52 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250Board.Advance(int32) | 2,49 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250FloppyDrive.PrepareEvent() | 2,28 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Hardware.Arm250.Services.Arm250Board.Advance(int32) | 2,49 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Hardware.Arm250.Services.Arm250FloppyDrive.PrepareEvent() | 2,28 % |
 | RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services.Upc82C711.MotorEnabled(int32) | 1,80 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool) | 1,68 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250FloppyDrive.Motor(int32) | 1,59 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool) | 1,68 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Hardware.Arm250.Services.Arm250FloppyDrive.Motor(int32) | 1,59 % |
 | RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services.Upd765DriveControl.Advance(int32) | 1,54 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.DrawPixel(int32,int32) | 1,46 % |
 | RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services.Upd765DriveControl.get_NextEventUnits() | 1,44 % |
@@ -45,18 +45,18 @@ Thread 39428 : 19912 echantillons dans la fenetre Go/Measured. Thread selectionn
 
 | Fonction et descendants | Part |
 |---|---:|
-| A3010FpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine,int32) | 99,94 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RunFrame() | 99,93 % |
+| A3010FpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26Machine,int32) | 99,94 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RunFrame() | 99,93 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.Step() | 99,58 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32) | 87,10 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool) | 83,02 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32) | 87,10 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool) | 83,02 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.ReadWord(unsigned int32,bool,bool,bool,unsigned int32&) | 69,67 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.TryReadWord(unsigned int32,bool,bool,bool,unsigned int32&) | 69,11 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.TryReadWord(unsigned int32,bool,bool,bool,unsigned int32&) | 69,11 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.Execute(unsigned int32) | 45,28 % |
 | RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250.AdvanceVideo(int32) | 42,31 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceMasterClocks(int32) | 41,15 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250Board.Advance(int32) | 37,87 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250FloppyDrive.Advance(int32) | 32,16 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Hardware.Arm250.Services.Arm250Board.Advance(int32) | 37,87 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Hardware.Arm250.Services.Arm250FloppyDrive.Advance(int32) | 32,16 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceSound(int32) | 30,69 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.SampleSound() | 29,85 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Constants.ArchimedesVidcConstants.get_LeftStereoWeights() | 29,60 % |
@@ -82,7 +82,7 @@ Thread 42880 : 19914 echantillons dans la fenetre Go/Measured. Thread selectionn
 | System.Buffer.MemmoveInternal(unsigned int8&,unsigned int8&,unsigned int) | 0,09 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit.Verify(class IrBlock) | 0,07 % |
 | System.Threading.Thread.Sleep(int32) | 0,04 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services.Arm250FloppyDrive.Advance(int32) | 0,04 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Hardware.Arm250.Services.Arm250FloppyDrive.Advance(int32) | 0,04 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.PixelClock() | 0,03 % |
 | RetroMediaLab.Chips.Controllers.NEC.FDC.UPD765.Common.Services.Upd765.Advance(int32) | 0,03 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit.Inputs(class IrBlock,value class Instruction,value class System.Span`1<value class Value>) | 0,03 % |
@@ -96,17 +96,17 @@ Thread 42880 : 19914 echantillons dans la fenetre Go/Measured. Thread selectionn
 | Fonction et descendants | Part |
 |---|---:|
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26+PortableFrontend.RunWhile(class System.Func`1<bool>) | 99,95 % |
-| A3010FpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine,int32) | 99,95 % |
+| A3010FpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26Machine,int32) | 99,95 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+ExecutionEngine.Run(unsigned int64) | 99,95 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.RunWhile(class System.Func`1<bool>) | 99,95 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RunFrame() | 99,95 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RunFrame() | 99,95 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+ExecutionEngine.RunNative(class BlockBinding,unsigned int64,unsigned int64,value class NativeSession&,class BlockBinding&,int32&) | 98,93 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32) | 2,01 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32) | 2,01 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Dispatch(value class ExecutionFrame*,value class Slot*,int32) | 1,91 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Invoke(value class ExecutionFrame*,value class Slot*) | 1,91 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Execute(value class ExecutionFrame*,value class Slot*,int32) | 1,90 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26+PortableFrontend.InvokeHelper(int32,value class System.ReadOnlySpan`1<value class Slot>,value class Slot&) | 1,84 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool) | 1,81 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool) | 1,81 % |
 | RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250.AdvanceVideo(int32) | 1,68 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceMasterClocks(int32) | 1,68 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceSound(int32) | 1,58 % |
@@ -156,7 +156,7 @@ Echantillonnage a environ 1 seconde ; 100 % CPU correspond a un coeur. La memoir
 Les getters de ponderation stereo apparaissent dans les piles suivantes :
 - RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Constants.ArchimedesVidcConstants.get_LeftStereoWeights() : 29,60 % inclusifs.
 
-Les coefficients ReadOnlySpan sont definis dans src/RetroMediaLab.Chips/Video/Acorn/Archimedes/VIDC/Constants/ArchimedesVidcConstants.cs et consultes dans Services/ArchimedesVidc.Sound.cs. Piste : examiner le cout Debug de leur acces repete. Il ne s agit ni d un nombre d allocations ni d un gain prouve ; aucun changement de production.
+Les coefficients ReadOnlySpan sont definis dans src/RetroMediaLab.Chips/CPU/ARM/ARM250/Constants/Video/Arm250.Vidc.Constants.cs et consultes dans Services/Video/Arm250.Vidc.Sound.cs. Piste : examiner le cout Debug de leur acces repete. Il ne s agit ni d un nombre d allocations ni d un gain prouve ; aucun changement de production.
 
 ### Piste de raccordement disquette
 
@@ -172,3 +172,7 @@ Arm250FloppyDrive.Advance figure parmi les couts exclusifs mesures, avec les acc
 
 19914 evenements du thread dans la fenetre, 0 sans pile ; pertes annoncees pour toute la trace : 0. Intervalle demande : 1 ms.
 
+
+## Correspondance avec le code actuel
+
+Les symboles des relevés désignent le binaire profilé au commit de référence. Leurs blocs actuels sont privés dans ARM250 : `CPU/ARM/ARM250/Services/Memory/Arm250.Memc.*.cs`, `Services/IO/Arm250.Ioc.*.cs` et `Services/Video/Arm250.Vidc.*.cs`. Les constantes vidéo sont dans `CPU/ARM/ARM250/Constants/Video/Arm250.Vidc.Constants.cs`. Les blocs intégrés ne dérivent pas des services des contrôleurs externes. Le câblage interne appartient à ARM250 ; la carte emprunte leurs contrats matériels.

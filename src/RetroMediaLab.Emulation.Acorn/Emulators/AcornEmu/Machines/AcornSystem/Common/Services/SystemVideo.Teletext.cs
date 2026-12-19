@@ -47,19 +47,37 @@ internal sealed partial class SystemVideo
         chip.SetLoadOutputShiftEnable(_crtc.DisplayEnabled);
         chip.SetCharacterClock(true);
         chip.SetCharacterClock(false);
-        var pixels = MemoryMarshal.Cast<byte, uint>(_drawing.AsSpan());
-        var line = _crtc.Scanline;
-        var lineAddress = _crtc.MemoryAddress - _crtc.Column;
-        // The chip owns TR6 and its pipeline phase; the packed result retains
-        // the RGB produced after every real half-dot of the 6 MHz input.
+
+        int line = _crtc.Scanline;
+        int lineAddress = _crtc.MemoryAddress - _crtc.Column;
         var samples = chip.ClockHalfDots(C.TeletextHalfDotsPerCharacter);
-        for (var halfDot = 0; halfDot < C.TeletextHalfDotsPerCharacter; halfDot++)
+
+        int firstX = _teletextLineHalfDot + 1 - C.TeletextViewportHalfDots;
+        _teletextLineHalfDot += C.TeletextHalfDotsPerCharacter;
+        if ((uint)line >= C.Height) return;
+
+        int start = Math.Max(0, -firstX);
+        int end = Math.Min(C.TeletextHalfDotsPerCharacter, C.Width - firstX);
+        if (start >= end) return;
+
+        Span<uint> row = MemoryMarshal.Cast<byte, uint>(_drawing.AsSpan())
+            .Slice(line * C.Width, C.Width);
+        ReadOnlySpan<uint> colours = C.TeletextColours;
+
+        int halfDot = start;
+        while (halfDot < end)
         {
-            var x = ++_teletextLineHalfDot - C.TeletextViewportHalfDots;
-            if ((uint)x >= C.Width || (uint)line >= C.Height) continue;
-            var cursor = _crtc.CursorForCell(lineAddress + x / C.TeletextCellPixels);
-            var rgb = (int)(samples >> (halfDot * S.ColourBits)) & S.ColourMask;
-            pixels[line * C.Width + x] = C.TeletextColours[rgb ^ (cursor ? C.White : 0)];
+            int x = firstX + halfDot;
+            int cell = x / C.TeletextCellPixels;
+            int groupEnd = Math.Min(end,
+                halfDot + C.TeletextCellPixels - x % C.TeletextCellPixels);
+            int colourMask = _crtc.CursorForCell(lineAddress + cell) ? C.White : 0;
+
+            for (; halfDot < groupEnd; halfDot++, x++)
+            {
+                int rgb = (int)(samples >> (halfDot * S.ColourBits)) & S.ColourMask;
+                row[x] = colours[rgb ^ colourMask];
+            }
         }
     }
 }

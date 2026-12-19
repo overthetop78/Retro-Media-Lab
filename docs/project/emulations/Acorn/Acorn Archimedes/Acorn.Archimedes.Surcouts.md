@@ -27,17 +27,17 @@ Thread 8840 : 19951 echantillons dans la fenetre Go/Measured. Thread selectionne
 |---|---:|
 | System.Runtime.CompilerServices.RuntimeHelpers.CreateSpan(value class System.RuntimeFieldHandle) | 61,37 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.PixelClock() | 3,56 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32) | 3,21 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32) | 3,21 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.DrawPixel(int32,int32) | 1,95 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool) | 1,86 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RefreshControlInputs() | 1,59 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool) | 1,86 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RefreshControlInputs() | 1,59 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceMasterClocks(int32) | 1,58 % |
 | RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services.Wd1770Drive.Tick() | 1,57 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceSound(int32) | 0,98 % |
 | RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Services.ArchimedesIoc.Advance(int32) | 0,97 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.Step() | 0,93 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.NextVideoColor() | 0,92 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.StartDma() | 0,74 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.StartDma() | 0,74 % |
 | RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services.Wd1770Drive.Advance(int32) | 0,67 % |
 | RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Services.ArchimedesIoc.SetFiq(unsigned int8,bool) | 0,63 % |
 
@@ -45,17 +45,17 @@ Thread 8840 : 19951 echantillons dans la fenetre Go/Measured. Thread selectionne
 
 | Fonction et descendants | Part |
 |---|---:|
-| ArchimedesFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine,int32) | 99,98 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RunFrame() | 99,96 % |
+| ArchimedesFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26Machine,int32) | 99,98 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RunFrame() | 99,96 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.Step() | 99,68 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32) | 88,76 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool) | 85,99 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32) | 88,76 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool) | 85,99 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceMasterClocks(int32) | 74,55 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceSound(int32) | 62,43 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.SampleSound() | 61,46 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Constants.ArchimedesVidcConstants.get_LeftStereoWeights() | 60,94 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.ReadWord(unsigned int32,bool,bool,bool,unsigned int32&) | 58,45 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.TryReadWord(unsigned int32,bool,bool,bool,unsigned int32&) | 58,08 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.TryReadWord(unsigned int32,bool,bool,bool,unsigned int32&) | 58,08 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.Execute(unsigned int32) | 54,15 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.BlockTransfer(unsigned int32) | 17,98 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.BlockTransferDecoded(unsigned int32,int32,unsigned int32,unsigned int32) | 17,95 % |
@@ -89,34 +89,34 @@ Thread 42220 : 19930 echantillons dans la fenetre Go/Measured. Thread selectionn
 | System.Runtime.CompilerServices.RuntimeHelpers.CreateSpan(value class System.RuntimeFieldHandle) | 3,31 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Execute(value class ExecutionFrame*,value class Slot*,int32) | 0,40 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.PixelClock() | 0,25 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32) | 0,24 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32) | 0,24 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Dispatch(value class ExecutionFrame*,value class Slot*,int32) | 0,16 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceMasterClocks(int32) | 0,16 % |
 | RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services.Wd1770Drive.Tick() | 0,14 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26+PortableFrontend.BeginInstruction(value class System.ReadOnlySpan`1<value class Slot>,value class Slot&) | 0,12 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.DrawPixel(int32,int32) | 0,11 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool) | 0,10 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool) | 0,10 % |
 | RetroMediaLab.Chips.Memory.Acorn.Archimedes.MEMC.Services.ArchimedesMemc.Translate(unsigned int32,bool,bool,unsigned int32&) | 0,10 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26+PortableFrontend.InvokeHelper(int32,value class System.ReadOnlySpan`1<value class Slot>,value class Slot&) | 0,09 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RefreshControlInputs() | 0,09 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.StartDma() | 0,09 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RefreshControlInputs() | 0,09 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.StartDma() | 0,09 % |
 
 ### Fonctions RML inclusives
 
 | Fonction et descendants | Part |
 |---|---:|
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.RunFrame() | 99,95 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.RunFrame() | 99,95 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26+PortableFrontend.RunWhile(class System.Func`1<bool>) | 99,95 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+ExecutionEngine.Run(unsigned int64) | 99,95 % |
-| ArchimedesFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine,int32) | 99,95 % |
+| ArchimedesFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26Machine,int32) | 99,95 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26.RunWhile(class System.Func`1<bool>) | 99,95 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+ExecutionEngine.RunNative(class BlockBinding,unsigned int64,unsigned int64,value class NativeSession&,class BlockBinding&,int32&) | 99,29 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Dispatch(value class ExecutionFrame*,value class Slot*,int32) | 7,42 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Invoke(value class ExecutionFrame*,value class Slot*) | 7,42 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Execute(value class ExecutionFrame*,value class Slot*,int32) | 7,23 % |
 | RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services.CpuArm26+PortableFrontend.InvokeHelper(int32,value class System.ReadOnlySpan`1<value class Slot>,value class Slot&) | 6,23 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AdvanceMasterTicks(int32) | 5,28 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine.AccessCycle(unsigned int32,bool,bool) | 5,25 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AdvanceMasterTicks(int32) | 5,28 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Common.ARM26.Services.Arm26.Machine.AccessCycle(unsigned int32,bool,bool) | 5,25 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceMasterClocks(int32) | 4,20 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.AdvanceSound(int32) | 3,37 % |
 | RetroMediaLab.Chips.Video.Acorn.Archimedes.VIDC.Services.ArchimedesVidc.SampleSound() | 3,31 % |
@@ -170,3 +170,7 @@ Collecte de 20 secondes demandee sur le PID 37388 ; rapport conserve dans Profil
 
 19930 evenements du thread dans la fenetre, 0 sans pile ; pertes annoncees pour toute la trace : 0. Intervalle demande : 1 ms.
 
+
+## Correspondance avec le code actuel
+
+Les symboles des relevés désignent le binaire profilé au commit de référence. Le montage à puces distinctes utilise `Memory/VLSI/MEMC/VL86C110/`, `IO/VLSI/IOC/VL86C410/` et `Video/VLSI/VIDC/VL86C310/`. La logique de chaque famille est dans son `Common` ; les raccordements entre composants sont dans AcornEmu. Les anciens noms de symboles désignent les profils historiques ; ils ne sont pas les références du code courant.

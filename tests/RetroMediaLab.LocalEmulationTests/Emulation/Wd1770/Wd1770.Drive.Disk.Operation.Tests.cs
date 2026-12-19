@@ -549,11 +549,11 @@ public sealed class AcornEmuWd1770Tests
     {
         using var oldDisk = new Disk(0x31);
         using var newDisk = new Disk(0x72);
-        var board = new RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine(new byte[256], 4 << 20);
+        var board = new RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Services.ArchimedesMachine(new byte[256], 4 << 20);
         try
         {
             board.AttachFloppy(0, oldDisk);
-            var drive = (Controller)typeof(RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Services.ArchimedesMachine)
+            var drive = (Controller)typeof(RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Services.ArchimedesBoard)
                 .GetField("_floppy", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(board)!;
             Assert.True(board.TryWriteWord(0x03250018, 8, false, false));
             Assert.True(board.TryWriteWord(0x03250040, 0xde, false, false));

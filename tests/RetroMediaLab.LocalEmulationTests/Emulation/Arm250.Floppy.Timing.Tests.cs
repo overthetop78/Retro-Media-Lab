@@ -1,6 +1,7 @@
-using RetroMediaLab.Chips.IO.Acorn.Archimedes.IOC.Services;
+using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.IOC.VL86C410.Services;
+using RetroMediaLab.Chips.CPU.ARM.ARM250.Modules.VLSI.IOC.Common.Services;
 using RetroMediaLab.Chips.IO.ChipsAndTechnologies.SuperIO.Chip82C711.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Common.Hardware.Arm250.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.A3010.Board.Hardware.Arm250.Services;
 
 namespace RetroMediaLab.Tests.Emulation;
 
@@ -11,7 +12,7 @@ public sealed class Arm250FloppyTimingTests
     [InlineData(12345)]
     public void DeferredEventTimesSurviveContextRestoration(int ticks)
     {
-        var drive = new Arm250FloppyDrive(_ => null, new ArchimedesIoc());
+        var drive = new Arm250FloppyDrive(_ => null, new Vl86C410());
         var controller = new Upc82C711(drive.Status, drive.Step, driveTypeHigh: true, alternatePrecompensation: false);
         drive.Connect(controller);
         drive.Advance(ticks);
@@ -27,7 +28,7 @@ public sealed class Arm250FloppyTimingTests
     public void WriteCaptureRetainsCrystalPhaseAndDuration(int ticks)
     {
         using var disk = new Intel8271.MemoryTrackDisk();
-        var drive = new Arm250FloppyDrive(unit => unit == 0 ? disk : null, new ArchimedesIoc());
+        var drive = new Arm250FloppyDrive(unit => unit == 0 ? disk : null, new Vl86C410());
         var controller = new Upc82C711(drive.Status, drive.Step, driveTypeHigh: true, alternatePrecompensation: false);
         drive.Connect(controller);
         try

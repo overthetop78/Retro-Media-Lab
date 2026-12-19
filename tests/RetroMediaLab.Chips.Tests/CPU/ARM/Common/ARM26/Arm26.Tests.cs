@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.ARM.ARM250.Interfaces;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Services;
@@ -357,9 +358,9 @@ public sealed partial class Arm26Tests
         var bus=new ArmBus();
         bus.Words[0]=0xe3a00c01;bus.Words[4]=0xe3a01037;bus.Words[8]=0xe1002091;bus.Words[256]=77;
         var chip=new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(bus,new byte[4],1024*1024);
-        chip.Reset(true);Run(chip.Cpu,3);
-        Assert.Equal(77u,chip.Cpu.GetRegister(2));Assert.Equal(55u,bus.Words[256]);
-        Assert.Equal(new[]{true,false},bus.LockStates);Assert.Equal(1024*1024,chip.Memory.RamBytes);
+        chip.Reset(true);Run(((ICpuArm26)chip),3);
+        Assert.Equal(77u,((ICpuArm26)chip).GetRegister(2));Assert.Equal(55u,bus.Words[256]);
+        Assert.Equal(new[]{true,false},bus.LockStates);Assert.Equal(1024*1024,((IArm250Memory)chip).RamBytes);
         Assert.Throws<ArgumentOutOfRangeException>(()=>new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(bus,new byte[4],8*1024*1024));
     }
 
@@ -374,13 +375,13 @@ public sealed partial class Arm26Tests
         foreach(var chip in new[]{a,b})
         {
             chip.WriteVideoControl(control);
-            chip.Video.Write(0x80000000u | (31u<<14));chip.Video.Write(0xa0000000u | (3u<<14));chip.Video.Write(0xe000000cu);
+            ((IArm250Video)chip).Write(0x80000000u | (31u<<14));((IArm250Video)chip).Write(0xa0000000u | (3u<<14));((IArm250Video)chip).Write(0xe000000cu);
             Assert.Equal(frequency,chip.VideoClockHz);
         }
         a.AdvanceVideo(1601);for(int i=0;i<1601;i++)b.AdvanceVideo(1);
-        Assert.Equal(a.Video.Frame,b.Video.Frame);Assert.Equal(a.Video.Raster,b.Video.Raster);
-        Assert.Equal(a.Video.HorizontalPixel,b.Video.HorizontalPixel);
-        Assert.Equal(a.Video.TakeAudioSample(),b.Video.TakeAudioSample());
+        Assert.Equal(((IArm250Video)a).Frame,((IArm250Video)b).Frame);Assert.Equal(((IArm250Video)a).Raster,((IArm250Video)b).Raster);
+        Assert.Equal(((IArm250Video)a).HorizontalPixel,((IArm250Video)b).HorizontalPixel);
+        Assert.Equal(((IArm250Video)a).TakeAudioSample(),((IArm250Video)b).TakeAudioSample());
         a.WriteVideoControl(12);Assert.True(a.ReservedVideoClock);Assert.Equal(frequency,a.VideoClockHz);
     }
 
@@ -393,13 +394,13 @@ public sealed partial class Arm26Tests
         var bus = new ArmBus(); bus.Words[0] = 0xe2800001; bus.Words[4] = 0xeafffffd;
         var chip = new RetroMediaLab.Chips.CPU.ARM.ARM250.Services.Arm250(bus, new byte[4], 1024 * 1024);
         chip.Reset(true); chip.WriteVideoControl(8); chip.WriteVideoControl(control);
-        chip.Video.Write(0x80000000u | (31u << 14)); chip.Video.Write(0xa0000000u | (3u << 14));
-        chip.Video.Write(0xe000000cu); chip.Memory.WritePhysicalWord(256, 0x12345678);
-        chip.AdvanceVideo(123); chip.Ioc.Advance(7); Run(chip.Cpu, 3);
+        ((IArm250Video)chip).Write(0x80000000u | (31u << 14)); ((IArm250Video)chip).Write(0xa0000000u | (3u << 14));
+        ((IArm250Video)chip).Write(0xe000000cu); ((IArm250Memory)chip).WritePhysicalWord(256, 0x12345678);
+        chip.AdvanceVideo(123); ((IArm250Io)chip).Advance(7); Run(((ICpuArm26)chip), 3);
         byte[] snapshot = chip.SaveContext();
         void Resume()
         {
-            for (int i = 0; i < 17; i++) { chip.AdvanceVideo(37 + i % 3); chip.Ioc.Advance(3); chip.Cpu.Step(); }
+            for (int i = 0; i < 17; i++) { chip.AdvanceVideo(37 + i % 3); ((IArm250Io)chip).Advance(3); ((ICpuArm26)chip).Step(); }
         }
         Resume(); byte[] expected = chip.SaveContext();
         for (int repeat = 0; repeat < 3; repeat++)
@@ -407,8 +408,8 @@ public sealed partial class Arm26Tests
             int accesses = bus.Accesses.Count;
             Assert.True(chip.CanLoadContext(snapshot)); chip.LoadContext(snapshot);
             Assert.Equal(accesses, bus.Accesses.Count);
-            Assert.Equal(control, chip.VideoControl); Assert.Equal(0x12345678u, chip.Memory.ReadPhysicalWord(256));
-            Resume(); Assert.Equal(expected, chip.SaveContext()); chip.Memory.WritePhysicalWord(256, 0);
+            Assert.Equal(control, chip.VideoControl); Assert.Equal(0x12345678u, ((IArm250Memory)chip).ReadPhysicalWord(256));
+            Resume(); Assert.Equal(expected, chip.SaveContext()); ((IArm250Memory)chip).WritePhysicalWord(256, 0);
         }
         byte[] before = chip.SaveContext();
         Assert.False(chip.CanLoadContext(snapshot.AsSpan(0, snapshot.Length - 1)));
@@ -465,7 +466,7 @@ public sealed partial class Arm26Tests
         return (cpu, bus);
     }
 
-    private static void Run(CpuArm26 cpu, int instructions)
+    private static void Run(ICpuArm26 cpu, int instructions)
     {
         for (var index = 0; index < instructions; index++) cpu.Step();
     }

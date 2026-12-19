@@ -12,6 +12,194 @@ public sealed class NativeCodeCapacityCollection { }
 [Collection("NativeCodeCapacity")]
 public sealed unsafe class CacheCorrectionsTests
 {
+    [Fact]
+    public void CapacityTrimKeepsIdleEntriesWhenThePoolAlreadyHasSpace()
+        => WithCodeArena(4, () =>
+        {
+            using var cache = new Native.SharedCodeCache<int>(CapacityImage, 8, 8L * Environment.SystemPageSize);
+            int requested;
+            using (var first = cache.Acquire(0)) requested = Reserved(first);
+            using (cache.Acquire(1)) { }
+            Assert.True(Native.CodePool.HasCapacity(requested));
+            cache.TrimIdleForCapacity(requested);
+            Assert.True(CacheContains(cache, 0));
+            Assert.True(CacheContains(cache, 1));
+        });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void CapacityTrimReleasesOnlyTheOldestEntriesNeeded(int requiredSlots)
+        => WithCodeArena(4, () =>
+        {
+            using var cache = new Native.SharedCodeCache<int>(CapacityImage, 8, 8L * Environment.SystemPageSize);
+            int reserved;
+            using (var first = cache.Acquire(0)) reserved = Reserved(first);
+            using (cache.Acquire(1)) { }
+            using var activeSecond = cache.Acquire(2);
+            using var activeThird = cache.Acquire(3);
+            nint activeAddress = activeThird.Address;
+            int requested = checked(requiredSlots * reserved);
+            Assert.False(Native.CodePool.HasCapacity(requested));
+            cache.TrimIdleForCapacity(requested);
+            Assert.True(Native.CodePool.HasCapacity(requested));
+            Assert.False(CacheContains(cache, 0));
+            Assert.Equal(requiredSlots == 1, CacheContains(cache, 1));
+            Assert.Equal(activeAddress, activeThird.Address);
+            Assert.True(CacheContains(cache, 2));
+            Assert.True(CacheContains(cache, 3));
+        });
+
+    [Fact]
+    public void CapacityTrimDoesNotMistakeFragmentedFreeBytesForAContiguousRegion()
+        => WithCodeArena(4, () =>
+        {
+            using var cache = new Native.SharedCodeCache<int>(CapacityImage, 8, 8L * Environment.SystemPageSize);
+            int reserved;
+            using (var first = cache.Acquire(0)) reserved = Reserved(first);
+            using var middle = cache.Acquire(1);
+            using (cache.Acquire(2)) { }
+            using var last = cache.Acquire(3);
+            nint lastAddress = last.Address;
+            int requested = checked(2 * reserved);
+            cache.TrimIdleForCapacity(requested);
+            Assert.False(Native.CodePool.HasCapacity(requested));
+            Assert.False(CacheContains(cache, 0));
+            Assert.False(CacheContains(cache, 2));
+            Assert.Equal(lastAddress, last.Address);
+            middle.Dispose();
+            cache.TrimIdleForCapacity(requested);
+            Assert.True(Native.CodePool.HasCapacity(requested));
+            Assert.False(CacheContains(cache, 1));
+            Assert.Equal(lastAddress, last.Address);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CapacityReclaimPreservesTheLegacyCallbackAndPrefersTheCapacityCallback(bool useCapacityCallback)
+        => WithCodeArena(1, () =>
+        {
+            int bytes = Environment.SystemPageSize;
+            using var occupied = Native.CodePool.Allocate(bytes);
+            object instance = new();
+            var index = new J.DependencyIndex(instance, Environment.CurrentManagedThreadId, 12, (_, _) => { });
+            int legacy = 0, targeted = 0;
+            using var bindings = new J.BindingRegistry(instance, 1, index, () => { },
+                () => { legacy++; occupied.Dispose(); },
+                useCapacityCallback ? request => { Assert.Equal(bytes, request); targeted++; occupied.Dispose(); } : null);
+            bindings.BeginNative();
+            try { Assert.False(bindings.ReclaimCapacity(bytes)); }
+            finally { bindings.EndNative(); }
+            Assert.Equal(0, legacy + targeted);
+            Assert.True(bindings.ReclaimCapacity(bytes));
+            Assert.Equal(useCapacityCallback ? 0 : 1, legacy);
+            Assert.Equal(useCapacityCallback ? 1 : 0, targeted);
+        });
+
+    [Fact]
+    public void CapacityTrimKeepsCodeHeldByAnotherEngineExecutable()
+        => WithCodeArena(8, () =>
+        {
+            var firstFrontend = new Frontend();
+            var secondFrontend = new Frontend();
+            using var service = new J.CompilationService(1);
+            using var first = service.CreateEngine(firstFrontend, Native.Platform.Current,
+                new(true, true, true), new(1, 1, 4, 1, 12), []);
+            using var second = service.CreateEngine(secondFrontend, Native.Platform.Current,
+                new(true, true, true), new(1, 1, 4, 1, 12), []);
+            var firstBinding = Install(first, firstFrontend, 0);
+            var secondBinding = Install(second, secondFrontend, 0);
+            var cache = Field<Native.SharedCodeCache<J.CodeIdentity>>(first, "_code");
+            Assert.Same(cache, Field<Native.SharedCodeCache<J.CodeIdentity>>(second, "_code"));
+            Field<J.BindingRegistry>(first, "_bindings").Retire(firstBinding);
+            cache.TrimIdleForCapacity(8 * Environment.SystemPageSize);
+            Assert.False(secondBinding.IsRetired);
+            Assert.Equal(1UL, second.Run(1).Cycles);
+            Assert.Equal(1UL, secondFrontend.GetKey().Pc);
+        });
+
+    [Fact]
+    public void CapacityTrimRetainsPagesUntilFailedWindowsUnwindRemovalCanBeRetried()
+    {
+        if (!OperatingSystem.IsWindows() || Native.Platform.Architecture != Native.Architecture.X64) return;
+        WithCodeArena(4, () =>
+        {
+            using var cache = new Native.SharedCodeCache<int>(CapacityImage, 8, 8L * Environment.SystemPageSize);
+            using var anchor = cache.Acquire(0);
+            using var failed = cache.Acquire(1);
+            using var other = cache.Acquire(2);
+            using var last = cache.Acquire(3);
+            var owner = Field<Native.CodeOwner>(Field<object>(failed, "_entry"), "Code");
+            var allocation = Field<Native.CodePool.Allocation>(owner, "_allocation");
+            nint table = Field<nint>(owner, "_windowsTable");
+            nint address = failed.Address;
+            int requested = Reserved(failed);
+            int pending = Native.PendingReleases.Count;
+            bool removed = false;
+            try
+            {
+                Assert.True(RetroMediaLab.Chips.Common.Dynarec.Windows.Unwind.Unregister(table));
+                removed = true;
+                failed.Dispose();
+                cache.TrimIdleForCapacity(requested);
+                Assert.Equal(pending + 1, Native.PendingReleases.Count);
+                Assert.False(Field<bool>(allocation, "_disposed"));
+                Assert.False(Native.CodePool.HasCapacity(requested));
+                RetroMediaLab.Chips.Common.Dynarec.Windows.Unwind.Register(table, address);
+                removed = false;
+                Assert.Equal(1, Native.PendingReleases.Drain());
+                Assert.True(Field<bool>(allocation, "_disposed"));
+                Assert.True(Native.CodePool.HasCapacity(requested));
+            }
+            finally
+            {
+                if (removed) RetroMediaLab.Chips.Common.Dynarec.Windows.Unwind.Register(table, address);
+                Native.PendingReleases.Drain();
+            }
+        });
+    }
+
+    private static void WithCodeArena(int pages, Action action)
+    {
+        int previous = (int)typeof(Native.CodePool).GetField("_capacity", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        Native.CodePool.Configure(checked(pages * Environment.SystemPageSize));
+        try { action(); }
+        finally { Native.PendingReleases.Drain(); Native.CodePool.Configure(previous); }
+    }
+
+    private static bool CacheContains(Native.SharedCodeCache<int> cache, int key)
+    {
+        bool found = cache.TryAcquire(key, out var lease);
+        try { return found; }
+        finally { lease?.Dispose(); }
+    }
+
+    private static int Reserved(Native.SharedCodeCache<int>.Lease lease)
+        => Field<int>(Field<Native.CodePool.Allocation>(
+            Field<Native.CodeOwner>(Field<object>(lease, "_entry"), "Code"), "_allocation"), "_reserved");
+
+    internal static Native.MachineImage CapacityImage(int key)
+    {
+        var target = Native.Platform.Current;
+        var builder = new J.Builder(new((ulong)key, 0, 0), sizeof(uint), false);
+        builder.Checkpoint((ulong)key, 0);
+        var next = new J.Destination(builder.Constant((ulong)key + 1), builder.Constant(0UL), builder.Constant(0UL));
+        var block = builder.Finish(new(J.Value.None, next, next, 1, J.Exit.Dispatch), [], []);
+        var identity = new J.CodeIdentity(new Frontend().Contract, target, new(true, true, true), [], block);
+        var image = target.Architecture switch
+        {
+            Native.Architecture.X64 => new J.X64BlockCompiler(identity).Compile(),
+            Native.Architecture.X86 => new J.X86BlockCompiler(identity).Compile(),
+            Native.Architecture.Arm64 => new J.Arm64BlockCompiler(identity).Compile(),
+            _ => throw new PlatformNotSupportedException()
+        };
+        byte[] bytes = new byte[Environment.SystemPageSize - 256];
+        Assert.InRange(image.Bytes.Length, 1, bytes.Length);
+        image.Bytes.CopyTo(bytes);
+        return new(target, bytes, 0, image.Fixups, image.Unwind with { CodeBytes = bytes.Length });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -159,6 +347,56 @@ public sealed unsafe class CacheCorrectionsTests
         Assert.Throws<InvalidOperationException>(() => { using var busy = memory.Acquire(0, 0); });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AtomicFrameAcquirePreservesPointerAndDeferredClosing(bool closeWhileLeased)
+    {
+        using var memory = new J.FrameMemory();
+        var lease = memory.Acquire(16, 1, out var frame);
+        try
+        {
+            Assert.True(frame == lease.Pointer);
+            frame->Homes[0].Low = 17;
+            Assert.Equal(17UL, lease.Pointer->Homes[0].Low);
+            lease.EnsureCapacity(1024, 8);
+            Assert.True(frame == lease.Pointer);
+            Assert.True(frame->HomeBytes >= 1024);
+            Assert.True(frame->ArgumentCapacity >= 8);
+            frame->Arguments[7].Low = 123;
+            Assert.Equal(123UL, lease.Pointer->Arguments[7].Low);
+            Assert.Throws<InvalidOperationException>(() => { using var busy = memory.Acquire(0, 0, out _); });
+            if (closeWhileLeased)
+            {
+                memory.Dispose();
+                Assert.False(memory.IsInvalid);
+                Assert.True(frame == lease.Pointer);
+                Assert.Equal(123UL, frame->Arguments[7].Low);
+            }
+        }
+        finally { lease.Dispose(); }
+        if (closeWhileLeased)
+        {
+            Assert.True(memory.IsInvalid);
+            Assert.Throws<ObjectDisposedException>(() => { using var closed = memory.Acquire(0, 0, out _); });
+        }
+        else
+        {
+            using var next = memory.Acquire(0, 0, out var nextFrame);
+            Assert.True(nextFrame == next.Pointer);
+        }
+    }
+
+    [Fact]
+    public void AtomicFrameAcquireRejectsInvalidSizesWithoutTakingTheLease()
+    {
+        using var memory = new J.FrameMemory();
+        Assert.Throws<ArgumentOutOfRangeException>(() => { using var invalid = memory.Acquire(-1, 0, out _); });
+        Assert.Throws<ArgumentOutOfRangeException>(() => { using var invalid = memory.Acquire(0, -1, out _); });
+        using var valid = memory.Acquire(0, 0, out var frame);
+        Assert.True(frame == valid.Pointer);
+    }
+
     [Fact]
     public void CapacityProbeAccountsForContiguousSpaceAndCoalescedReleases()
     {
@@ -202,6 +440,93 @@ public sealed unsafe class CacheCorrectionsTests
         {
             if (!transferred) ticket.Dispose();
         }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void PumpLeavesAnUnfinishedHeadQueuedAndPreservesCompletedOutcomes(int outcome)
+    {
+        object instance = new();
+        var index = new J.DependencyIndex(instance, Environment.CurrentManagedThreadId, 12, (_, _) => { });
+        using var slots = new SemaphoreSlim(1);
+        using var cache = new Native.SharedCodeCache<J.CodeIdentity>(_ => throw new InvalidOperationException());
+        using var queue = new J.CompilationQueue(Environment.CurrentManagedThreadId, 2, cache, slots);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var first = QueuedWork(0, index);
+        using var second = QueuedWork(1, index);
+        first.Completion = completion.Task;
+        var pending = Field<Dictionary<J.Key, J.CompilationWork>>(queue, "_pending");
+        var ready = Field<System.Collections.Concurrent.ConcurrentQueue<J.CompilationWork>>(queue, "_ready");
+        pending.Add(first.Identity.Key, first);
+        pending.Add(second.Identity.Key, second);
+        ready.Enqueue(first);
+        ready.Enqueue(second);
+        var installed = new List<ulong>();
+        void Install(J.CompilationWork work)
+        {
+            Assert.Equal(7UL, work.Generation);
+            Assert.True(work.Ticket.IsCurrent);
+            installed.Add(work.Identity.Key.Pc);
+        }
+        // A regression must fail rather than leave the test runner blocked forever.
+        var watchdog = new Timer(_ => completion.TrySetResult(), null,
+            TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);
+        try
+        {
+            Assert.False(queue.CanAccept);
+            queue.Pump(Install);
+            Assert.False(completion.Task.IsCompleted);
+            Assert.Empty(installed);
+            Assert.Equal(2, pending.Count);
+            Assert.True(ready.TryPeek(out var head));
+            Assert.Same(first, head);
+            Assert.True(first.Ticket.IsCurrent);
+            Assert.True(second.Ticket.IsCurrent);
+            if (outcome == 1)
+            {
+                completion.SetException(new InvalidOperationException());
+                Assert.Throws<InvalidOperationException>(() => queue.Pump(Install));
+            }
+            else if (outcome == 2)
+            {
+                completion.SetCanceled();
+                Assert.Throws<TaskCanceledException>(() => queue.Pump(Install));
+            }
+            else
+            {
+                completion.SetResult();
+                queue.Pump(Install);
+            }
+            queue.Pump(Install);
+            Assert.Equal(outcome == 0 ? new ulong[] { 0, 1 } : new ulong[] { 1 }, installed);
+            Assert.Empty(pending);
+            Assert.True(ready.IsEmpty);
+            Assert.False(first.Ticket.IsCurrent);
+            Assert.False(second.Ticket.IsCurrent);
+            Assert.True(queue.CanAccept);
+            queue.Pump(Install);
+            Assert.Equal(outcome == 0 ? 2 : 1, installed.Count);
+        }
+        finally
+        {
+            completion.TrySetResult();
+            using var callbacksEnded = new ManualResetEvent(false);
+            watchdog.Dispose(callbacksEnded);
+            callbacksEnded.WaitOne();
+        }
+    }
+
+    private static J.CompilationWork QueuedWork(ulong pc, J.DependencyIndex index)
+    {
+        var builder = new J.Builder(new(pc, 0, 0), sizeof(uint), false);
+        builder.Checkpoint(pc, 0);
+        var next = new J.Destination(builder.Constant(pc + 1), builder.Constant(0UL), builder.Constant(0UL));
+        var block = builder.Finish(new(J.Value.None, next, next, 1, J.Exit.Dispatch), [], []);
+        var identity = new J.CodeIdentity(new Frontend().Contract, Native.Platform.Current,
+            new(true, true, true), [], block);
+        return new(identity, index.Capture([]), 7);
     }
 
     [Fact]

@@ -173,7 +173,39 @@ internal abstract partial class SegaBoard : ICpuZ80NativeMemoryBus
     void ICpuZ80Bus.WriteMemory(int address, byte value) => z80_writemem((uint)address, value);
     byte ICpuZ80Bus.ReadPort(int port) => z80_readport((uint)port);
     void ICpuZ80Bus.WritePort(int port, byte value) => z80_writeport((uint)port, value);
-    private bool NativeZ80RamMapped => z80_readmem == _nativeZ80RamRead && z80_writemem == _nativeZ80RamWrite;
+    private Delegate? _nativeZ80LastRead;
+    private Delegate? _nativeZ80LastWrite;
+    private Delegate? _nativeZ80LastRamRead;
+    private Delegate? _nativeZ80LastRamWrite;
+    private bool _nativeZ80RamMappingKnown;
+    private bool _nativeZ80RamMapping;
+
+    private bool NativeZ80RamMapped
+    {
+        get
+        {
+            var read = z80_readmem;
+            var write = z80_writemem;
+            var ramRead = _nativeZ80RamRead;
+            var ramWrite = _nativeZ80RamWrite;
+
+            if (_nativeZ80RamMappingKnown &&
+                ReferenceEquals(read, _nativeZ80LastRead) &&
+                ReferenceEquals(write, _nativeZ80LastWrite) &&
+                ReferenceEquals(ramRead, _nativeZ80LastRamRead) &&
+                ReferenceEquals(ramWrite, _nativeZ80LastRamWrite))
+                return _nativeZ80RamMapping;
+
+            bool mapped = read == ramRead && write == ramWrite;
+            _nativeZ80LastRead = read;
+            _nativeZ80LastWrite = write;
+            _nativeZ80LastRamRead = ramRead;
+            _nativeZ80LastRamWrite = ramWrite;
+            _nativeZ80RamMapping = mapped;
+            _nativeZ80RamMappingKnown = true;
+            return mapped;
+        }
+    }
     bool ICpuZ80NativeMemoryBus.TryGetNativeMemoryVersion(out long version)
     {
         bool ram = NativeZ80RamMapped;

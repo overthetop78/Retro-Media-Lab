@@ -42,7 +42,7 @@ internal sealed partial class EmulatorCore
         var transferred = false;
         try
         {
-            NativeStorage.ValidateMedia(image, settings);
+            NativeStorage.ValidateMedia(_definition.Model, image, settings);
             EjectFloppy(drive);
             _machine!.AttachFloppy(drive, image); _floppyImages[drive] = image; transferred = true;
             _floppyMechanics[drive]!.Insert();

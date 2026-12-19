@@ -32,8 +32,8 @@ public sealed class AcornEmuDiskControllerTests
     public void PhysicalImagesRespectDriveGeometryWithoutInventingASectorLayout(string model, int cylinders, int heads, bool accepted)
     {
         using var image = new MemoryDisk { Cylinders = cylinders, Heads = heads, SectorsPerTrack = 0, SectorBytes = 0, DeclaredSectorCount = 0 };
-        if (accepted) NativeStorage.ValidateMedia(image, new(model, "100", false, false));
-        else Assert.Throws<InvalidDataException>(() => NativeStorage.ValidateMedia(image, new(model, "100", false, false)));
+        if (accepted) NativeStorage.ValidateMedia(MachineModel.BbcMicroModelB, image, new(model, "100", false, false));
+        else Assert.Throws<InvalidDataException>(() => NativeStorage.ValidateMedia(MachineModel.BbcMicroModelB, image, new(model, "100", false, false)));
     }
 
     [Theory]
@@ -53,15 +53,15 @@ public sealed class AcornEmuDiskControllerTests
     {
         using var image = new MemoryDisk { Cylinders = cylinders, Heads = heads, SectorsPerTrack = sectors };
         var settings = new FloppyDriveSettings(model, "100", false, false);
-        if (accepted) NativeStorage.ValidateMedia(image, settings);
-        else Assert.Throws<InvalidDataException>(() => NativeStorage.ValidateMedia(image, settings));
+        if (accepted) NativeStorage.ValidateMedia(MachineModel.BbcMicroModelB, image, settings);
+        else Assert.Throws<InvalidDataException>(() => NativeStorage.ValidateMedia(MachineModel.BbcMicroModelB, image, settings));
     }
 
     [Fact]
     public void DriveRejectsInconsistentImageCapacity()
     {
         using var image = new MemoryDisk { Cylinders = 40, Heads = 1, SectorsPerTrack = 10, DeclaredSectorCount = 399 };
-        Assert.Throws<InvalidDataException>(() => NativeStorage.ValidateMedia(image, new("ss40", "100", false, false)));
+        Assert.Throws<InvalidDataException>(() => NativeStorage.ValidateMedia(MachineModel.BbcMicroModelB, image, new("ss40", "100", false, false)));
     }
 
     [Theory]

@@ -9,6 +9,7 @@ public sealed partial class Mc6847
     public int TryAdvanceStableHalfClocks(int halfClocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(halfClocks);
+        if (halfClocks == 0) return 0;
         var half = _timing.HalfClock;
         var count = Math.Min(halfClocks, C.HalfClocksPerLine - half - 1);
         if (half >= C.ActiveHalfClockStart && half < C.ActiveHalfClockEnd)
@@ -29,8 +30,10 @@ public sealed partial class Mc6847
                     ? C.HalfClocksPerLine - C.HorizontalSyncEnd : C.HalfClocksPerLine;
             count = Math.Min(count, boundary - half - 1);
         }
+        if (count <= 0) return 0;
         if (_timing.ActiveLine && _nextFetchHalfClock > half)
             count = Math.Min(count, _nextFetchHalfClock - half - 1);
+        if (count <= 0) return 0;
         if (Active && _displayValid && _cellDot < _pixels.PixelCount)
         {
             var remaining = _pixels.PixelCount - _cellDot - 1;

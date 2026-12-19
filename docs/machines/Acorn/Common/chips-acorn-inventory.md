@@ -10,12 +10,12 @@ Les chemins concernent les implémentations existantes ; leur déplacement ne si
 | `Components/Hd63463/` | `Controllers/Hitachi/HDC/HD63463/` |
 | `Components/Intel80186/` | `CPU/Intel/MCS80x86/80186/` |
 | `Components/Intel8271/` | `Controllers/Intel/FDC/8271/` |
-| `Components/Ioc/` | `IO/Acorn/Archimedes/IOC/` |
+| `Components/Ioc/` | `IO/VLSI/IOC/` |
 | `Components/Mc6809/` | `CPU/Motorola/M6800/6809/` |
 | `Components/Mc6845/` | `Video/Motorola/M6845/6845/` |
 | `Components/Mc6850/` | `IO/Motorola/M6800/6850/` |
 | `Components/Mc6854/` | `Network/Motorola/M6800/6854/` |
-| `Components/Memc/` | `Memory/Acorn/Archimedes/MEMC/` |
+| `Components/Memc/` | `Memory/VLSI/MEMC/` |
 | `Components/Mos6502/` | `CPU/MOS/MCS6500/6502/` |
 | `Components/Mos6522/` | `IO/MOS/MCS6500/6522/` |
 | `Components/Mos6551/` | `IO/MOS/MCS6500/6551/` |
@@ -25,7 +25,7 @@ Les chemins concernent les implémentations existantes ; leur déplacement ne si
 | `Components/Sn76489/` | `Audio/TexasInstruments/SN764xx/SN76489/` |
 | `Components/Upc82C711/` | `IO/ChipsAndTechnologies/SuperIO/82C711/` |
 | `Components/Upd765/` | `Controllers/NEC/UPD765/UPD765/` |
-| `Components/Vidc/` | `Video/Acorn/Archimedes/VIDC/` |
+| `Components/Vidc/` | `Video/VLSI/VIDC/` |
 | `Components/Wd1770/` | `Controllers/WesternDigital/WD177x/WD1770/` |
 | `Components/Common/` | `CPU/Common/` |
 | `Machines/AcornAtom/Common/Services/AtomPpi8255.cs` | `IO/Intel/MCS80/8255/Services/AtomPpi8255.cs` |

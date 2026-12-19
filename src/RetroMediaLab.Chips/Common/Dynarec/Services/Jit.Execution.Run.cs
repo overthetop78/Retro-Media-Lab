@@ -167,8 +167,7 @@ internal static partial class Jit
                 int arguments = engine._bindings.RequiredArguments;
                 if (_frame == null)
                 {
-                    _lease = engine._frames.Acquire(homes, arguments);
-                    _frame = _lease.Pointer;
+                    _lease = engine._frames.Acquire(homes, arguments, out _frame);
                     engine._memory.DangerousAddRef(ref _memoryReference);
                     engine._callbacks.Enter(_frame);
                     _callbacksEntered = true;

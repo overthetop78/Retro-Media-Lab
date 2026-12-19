@@ -11,13 +11,18 @@ internal static partial class Jit
             ArgumentNullException.ThrowIfNull(install);
             if (_pumping)
                 throw new InvalidOperationException(IrErrors.Compilation);
-            if (_ready.IsEmpty)
+            if (_pending.Count == 0 || _ready.IsEmpty)
                 return;
             _pumping = true;
             try
             {
-                while (_ready.TryDequeue(out CompilationWork? work))
+                while (_ready.TryPeek(out CompilationWork? next))
                 {
+                    if (!next.Completion.IsCompleted)
+                        break;
+                    if (!_ready.TryDequeue(out CompilationWork? work))
+                        break;
+
                     _pending.Remove(work.Identity.Key);
                     try
                     {
