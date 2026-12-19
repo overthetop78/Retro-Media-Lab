@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.CPU.ARM.ARM7.ARM7DI;
 
 internal static class Arm7JitConstants
 {
+    internal const uint RegisterBits = sizeof(uint) * 8;
     internal enum Point : uint { None, Execute, Complete }
     internal enum Helper
     {

@@ -49,7 +49,7 @@ internal static partial class Jit
 
         private void EmitFloatingTransition(bool toHost)
         {
-            if (toHost)
+            if (toHost && _identity.Options.GuestFloatingEnvironment)
             {
                 _emitter.ReadFpcr(Arm64.Register.X2);
                 StoreGeneral(Arm64.Register.X2, Context, FrameOffsets.GuestFpcr, sizeof(ulong));
@@ -69,16 +69,24 @@ internal static partial class Jit
             if ((uint)slot >= CallbackSlots.Count)
                 throw new ArgumentOutOfRangeException(nameof(slot));
             EmitCallRegisterSaves(acrossCall, restore: false);
-            StoreFrame64(FrameOffsets.CheckpointPc, _checkpointPc);
+            if (_identity.Options.ParameterizedPc)
+            {
+                LoadGeneral(Context, FrameOffsets.Pc, Arm64.Register.X2, sizeof(ulong));
+                StoreGeneral(Arm64.Register.X2, Context, FrameOffsets.CheckpointPc, sizeof(ulong));
+            }
+            else
+                StoreFrame64(FrameOffsets.CheckpointPc, _checkpointPc);
             StoreFrame32(FrameOffsets.CallbackCycles, checked(_checkpointCycles + cycleOffset));
             StoreFrame32(FrameOffsets.CallbackLimit, _callbackLimits[_instructionIndex]);
-            EmitFloatingTransition(toHost: true);
+            if (_identity.Options.GuestFloatingEnvironment)
+                EmitFloatingTransition(toHost: true);
             _emitter.Move(Context, Arm64.Register.X0);
             LoadGeneral(Context, FrameOffsets.Arguments, Arm64.Register.X1, IntPtr.Size);
             LoadGeneral(Context, FrameOffsets.HelperTable, AddressScratch, IntPtr.Size);
             _emitter.Load(AddressScratch, checked(slot * IntPtr.Size), AddressScratch, IntPtr.Size);
             _emitter.CallRegister(AddressScratch);
-            EmitFloatingTransition(toHost: false);
+            if (_identity.Options.GuestFloatingEnvironment)
+                EmitFloatingTransition(toHost: false);
             EmitCallRegisterSaves(acrossCall, restore: true);
             _emitter.Compare(Arm64.Register.X0, Arm64.Register.Zero, wide: false);
             var success = _emitter.CreateLabel();
@@ -110,6 +118,9 @@ internal static partial class Jit
         private void EmitUserCall(Instruction node, InstructionAllocation allocation)
         {
             CallSite call = _block.Calls[node.Auxiliary];
+            if (_identity.Options.TrackHelperStateWrites)
+                StoreFrame32(FrameOffsets.AccessId, (uint)(_helperStateDirty[_instructionIndex]
+                    ? HelperStateSynchronization.Dirty : HelperStateSynchronization.Clean));
             EmitArguments(allocation.Inputs);
             StoreFrame32(FrameOffsets.HelperId, checked((uint)call.Helper));
             EmitNativeCallback(CallbackSlots.Invoke, allocation.AcrossCall, checked((uint)node.Immediate));

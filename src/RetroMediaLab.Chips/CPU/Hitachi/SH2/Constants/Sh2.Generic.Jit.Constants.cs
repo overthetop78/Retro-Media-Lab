@@ -16,6 +16,7 @@ internal static partial class Sh2GenericJitConstants
         Charge, Illegal, IllegalSlot, Sleep, DtIdleWindow, RefreshReadPage
     }
     internal const int RegisterCount = 16, RegisterBytes = RegisterCount * sizeof(uint);
+    internal const uint RegisterBits = sizeof(uint) * 8;
     internal const int RegisterPageShift = 6, PointBits = sizeof(byte) * 8;
     internal const ulong RegisterSpace = 1, PointMask = byte.MaxValue;
     internal const ulong IdleAccelerationProfile = 1;

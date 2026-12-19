@@ -241,13 +241,4 @@ internal sealed partial class MdCartridge : IDisposable
         zbank_memory_map[0x3a].read = _svp.ReadCellByte;
     }
     private void svp_reset() => _svp!.Reset();
-    public void Dispose()
-    {
-        try { _gameGenie.Dispose(); }
-        finally
-        {
-            try { _actionReplay.Dispose(); }
-            finally { _svp = null; }
-        }
-    }
 }

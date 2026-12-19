@@ -68,6 +68,7 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
     private int _keyboardColumn;
     private long _ticks, _nextFrame;
     private readonly int _cyclesPerFrame;
+    private readonly Func<bool> _framePending;
     private bool _break;
     internal Cpu6502 Cpu { get; }
     // Ces lignes conservent les niveaux par défaut du bus BBC : RDY/DBE hauts,
@@ -141,6 +142,8 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
         }
         _ram = new byte[memoryBytes];
         _memoryExtension = new(memoryExtension);
+        _deferredReadCycles = !master && modelBPlusMemory == 0 && !memoryExtension.Enabled
+            && !econetInterface && coprocessor == MasterCoprocessor.None;
         _mos = mos.ToArray();
         _roms = new SidewaysRoms(basic, optionRoms, sidewaysExpansion, modelBPlusMemory, master, compact ? Master.CompactBasicBank : Master.BasicBank);
         _disks = new Disks(diskInterface, wd1770);
@@ -152,6 +155,7 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
         if (videoStandard is not (EmulationVideoStandard.Pal or EmulationVideoStandard.Ntsc)) throw new ArgumentOutOfRangeException(nameof(videoStandard));
         _cyclesPerFrame = videoStandard == EmulationVideoStandard.Ntsc ? BbcMicroModelConstants.NtscCyclesPerFrame : BbcMicroModelConstants.CyclesPerFrame;
         _nextFrame = _cyclesPerFrame;
+        _framePending = () => _ticks < _nextFrame - 1;
         Video = new Video(_ram, characters, videoStandard == EmulationVideoStandard.Ntsc ? Constants.VideoConstants.NtscHeight : Constants.VideoConstants.Height, teletextHighBankOnly: _masterMemory is not null || _plusMemory is not null);
         Video.VSyncChanged = _via.SetCa1;
         if (_masterMemory is not null) Video.ReadMemory = address => _masterMemory.ReadVideo(address, _ram);
@@ -257,6 +261,11 @@ internal sealed partial class BbcMicroMachine : ICpuBus, IAcornMachine
         if (_tape.Settings.Mode == EmulationTapePlaybackMode.Direct)
         {
             while (_ticks < _nextFrame) { if (!BbcTapeFunctions.TryDirectLoad(Cpu, this, _tape)) Cpu.Step(); }
+        }
+        else if (Cpu.UseDynarec)
+        {
+            Cpu.RunInstructionsWhile(_framePending);
+            while (_ticks < _nextFrame) Cpu.Step();
         }
         else while (_ticks < _nextFrame) Cpu.Step();
         CompleteViaBusCycle();

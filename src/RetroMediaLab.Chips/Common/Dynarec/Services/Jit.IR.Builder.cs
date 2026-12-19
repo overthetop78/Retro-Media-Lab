@@ -97,12 +97,13 @@ internal static partial class Jit
                 Immediate: cyclesBeforeAccess, Auxiliary: index));
         }
 
-        internal Value Call(int helper, IrType? resultType, ReadOnlySpan<Value> arguments, uint cyclesBeforeCall = 0)
+        internal Value Call(int helper, IrType? resultType, ReadOnlySpan<Value> arguments, uint cyclesBeforeCall = 0,
+            HelperStateEffects stateEffects = HelperStateEffects.ReadWrite)
         {
             ObjectDisposedException.ThrowIf(_finished, this);
             Value result = resultType is IrType type ? Define(type) : Value.None;
             int index = _calls.Count;
-            _calls.Add(new CallSite(helper, arguments));
+            _calls.Add(new CallSite(helper, arguments, stateEffects));
             _instructions.Add(new(IrOp.Call, result, Value.None, Value.None, Value.None,
                 Immediate: cyclesBeforeCall, Auxiliary: index));
             return result;

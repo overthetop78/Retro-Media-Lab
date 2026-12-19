@@ -90,6 +90,8 @@ public sealed partial class CpuArm26
                 throw new InvalidOperationException(N.UnannouncedCycles);
         }
 
+        public bool UsesGuestFloatingEnvironment => false;
+
         public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target)
             => J.FloatingEnvironment.Default;
         public void SetFloatingEnvironment(Native.Target target, J.FloatingEnvironment environment)

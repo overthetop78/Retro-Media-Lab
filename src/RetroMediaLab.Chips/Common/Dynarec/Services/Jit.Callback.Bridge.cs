@@ -8,6 +8,9 @@ internal static partial class Jit
 {
     internal sealed unsafe class CallbackBridge : SafeHandle
     {
+#if RML_DYNAREC_DIAGNOSTICS
+        private long _diagnosticCallbacks, _diagnosticCallbackTicks;
+#endif
         private int _ownerThread;
         private readonly Native.Target _target;
         private readonly IFrontend _frontend;
@@ -18,6 +21,8 @@ internal static partial class Jit
         private GCHandle _weakOwner;
         private ExecutionFrame* _activeFrame;
         private bool _leased;
+        private nint _identityLinks;
+        private CodeIdentity? _identity;
         private ExceptionDispatchInfo? _failure;
 
         internal CallbackBridge(Native.Target target, IFrontend frontend,
@@ -44,7 +49,7 @@ internal static partial class Jit
                     checked((nuint)(CallbackSlots.Count * IntPtr.Size))));
                 if (handle == 0)
                     throw new OutOfMemoryException();
-                _weakOwner = GCHandle.Alloc(new WeakReference<CallbackBridge>(this));
+                _weakOwner = GCHandle.Alloc(this, GCHandleType.Weak);
                 nint* table = (nint*)handle;
                 table[CallbackSlots.Invoke] =
                     (nint)(delegate* unmanaged[Cdecl]<ExecutionFrame*, Slot*, uint>)&Invoke;
@@ -93,11 +98,20 @@ internal static partial class Jit
                 return;
             ExecutionFrame* frame = _activeFrame;
             _activeFrame = null;
+            _identityLinks = 0;
+            _identity = null;
             _leased = false;
             frame->OwnerHandle = 0;
             frame->HelperTable = 0;
             frame->HelperCount = 0;
             DangerousRelease();
+        }
+
+        internal void ResetIdentity()
+        {
+            EnsureOwner();
+            _identityLinks = 0;
+            _identity = null;
         }
 
         internal void ThrowFailure()
@@ -125,8 +139,8 @@ internal static partial class Jit
             {
                 if (frame == null || frame->OwnerHandle == 0)
                     return (uint)CallbackResult.Fault;
-                object? target = GCHandle.FromIntPtr(frame->OwnerHandle).Target;
-                if (target is not WeakReference<CallbackBridge> weak || !weak.TryGetTarget(out owner))
+                owner = GCHandle.FromIntPtr(frame->OwnerHandle).Target as CallbackBridge;
+                if (owner is null)
                     return (uint)CallbackResult.Fault;
                 owner.EnsureOwner();
                 if (!owner._leased || owner._activeFrame != frame || owner._failure is not null)
@@ -147,12 +161,42 @@ internal static partial class Jit
 
         private CallbackResult Execute(ExecutionFrame* frame, Slot* arguments, int operation)
         {
+#if RML_DYNAREC_DIAGNOSTICS
+            long diagnosticStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            _diagnosticCallbacks++;
+            try
+            {
+#endif
             if (arguments != frame->Arguments || frame->ArgumentCount < 0 ||
                 (nuint)frame->ArgumentCount > frame->ArgumentCapacity)
                 throw new InvalidOperationException(IrErrors.CallbackTiming);
-            CodeIdentity identity = _resolveIdentity(frame->CurrentLinks);
-            _frontend.SetFloatingEnvironment(_target, ReadFloatingEnvironment(frame));
-            _frontend.SetInstructionPoint(new Key(frame->CheckpointPc, frame->Mode, frame->Variant));
+            if (_identity is null || _identityLinks != frame->CurrentLinks)
+            {
+                _identity = _resolveIdentity(frame->CurrentLinks);
+                _identityLinks = frame->CurrentLinks;
+            }
+            CodeIdentity identity = _identity;
+            if (identity.Options.GuestFloatingEnvironment)
+                _frontend.SetFloatingEnvironment(_target, ReadFloatingEnvironment(frame));
+            if (operation != CallbackSlots.Invoke ||
+                (uint)frame->HelperId >= (uint)_frontend.Helpers.Count ||
+                _frontend.Helpers[frame->HelperId].StateEffects != HelperStateEffects.None)
+            {
+                var instruction = new Key(frame->CheckpointPc, frame->Mode, frame->Variant);
+                if (operation == CallbackSlots.Invoke)
+                {
+                    bool dirty = true;
+                    if (identity.Options.TrackHelperStateWrites)
+                    {
+                        if (frame->AccessId is not (HelperStateSynchronization.Clean or HelperStateSynchronization.Dirty))
+                            throw new InvalidOperationException(IrErrors.CallbackTiming);
+                        dirty = frame->AccessId == HelperStateSynchronization.Dirty;
+                    }
+                    _frontend.PrepareHelper(frame->HelperId, instruction, dirty);
+                }
+                else
+                    _frontend.SetInstructionPoint(instruction);
+            }
             _clock.BeforeCallback(frame, identity.BaseCycles);
             CallbackEffect effect;
             if (operation == CallbackSlots.Invoke)
@@ -197,10 +241,17 @@ internal static partial class Jit
                 }
             }
             _clock.AfterCallback(frame, effect);
-            FloatingEnvironment environment = _frontend.GetFloatingEnvironment(_target);
-            ValidateFloatingEnvironment(_target, environment);
-            WriteFloatingEnvironment(frame, environment);
+            if (identity.Options.GuestFloatingEnvironment)
+            {
+                FloatingEnvironment environment = _frontend.GetFloatingEnvironment(_target);
+                ValidateFloatingEnvironment(_target, environment);
+                WriteFloatingEnvironment(frame, environment);
+            }
             return effect.Result;
+#if RML_DYNAREC_DIAGNOSTICS
+            }
+            finally { _diagnosticCallbackTicks += System.Diagnostics.Stopwatch.GetTimestamp() - diagnosticStart; }
+#endif
         }
 
         private void EnsureOwner()

@@ -13,6 +13,7 @@ public partial class Cpu6502
         private uint PreparePhase()
         {
             Phase before = _cpu.cmos ? _cpu._cmosPhase : _cpu._nmosPhase;
+            bool resetWasHeld = _cpu.cmos ? _cpu._cmosResetHeld : _cpu._nmosResetHeld;
             if (_cpu._samplesReset && _cpu.ResetInputActive)
             {
                 if (_cpu._portableSinglePhase)
@@ -58,8 +59,17 @@ public partial class Cpu6502
                 }
             }
             Phase after = _cpu.cmos ? _cpu._cmosPhase : _cpu._nmosPhase;
-            _cpu.ExportPortable6502();
-            return before == after ? N.PhaseReady : N.PhaseChanged;
+            if (before != after || resetWasHeld)
+            {
+                _cpu.ExportPortable6502();
+                return before == after ? N.PhaseReady : N.PhaseChanged;
+            }
+            if (before == Phase.Opcode)
+            {
+                _cpu.PortableWords[(int)N.Word.FlagsBefore] = _cpu.cmos ? _cpu._cmosFlagsBefore : _cpu._nmosFlagsBefore;
+                _cpu.PortableWords[(int)N.Word.InstructionAddress] = _cpu._instructionAddress;
+            }
+            return N.PhaseReady;
         }
 
         public J.CallbackEffect InvokeHelper(
@@ -68,6 +78,17 @@ public partial class Cpu6502
             result = default;
             switch (helper)
             {
+                case N.BeforePhaseHelper:
+                    RequireArguments(arguments, 0);
+                    long preparationStart = _cpu.Cycles;
+                    result.Low = PreparePhase();
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (result.Low != N.PhaseReady) _diagnosticInstructionInProgress = false;
+#endif
+                    return new(J.CallbackResult.Completed,
+                        checked((uint)(_cpu.Cycles - preparationStart)), 0, true);
+                case N.CommitReadCyclesHelper:
+                    return CommitReadCycles(arguments, out result);
                 case N.ReadHelper:
                     return ReadCycle(arguments, out result);
                 case N.WriteHelper:
@@ -76,10 +97,6 @@ public partial class Cpu6502
             long before = _cpu.Cycles;
             switch (helper)
             {
-                case N.BeforePhaseHelper:
-                    RequireArguments(arguments, 0);
-                    result.Low = PreparePhase();
-                    break;
                 case N.CompleteHelper:
                     RequireArguments(arguments, 2);
                     if (arguments[1].Low == 0) break;
@@ -91,6 +108,10 @@ public partial class Cpu6502
                         _cpu.CompleteCmosInstruction();
                     }
                     else _cpu.CompleteNmosInstruction(next);
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (_diagnosticInstructionInProgress) _diagnosticNativeInstructions++;
+                    _diagnosticInstructionInProgress = false;
+#endif
                     break;
                 case N.BranchSampleHelper:
                     RequireArguments(arguments, 2);
@@ -127,11 +148,22 @@ public partial class Cpu6502
                 case N.AcceptHeldOpcodeHelper:
                     RequireArguments(arguments, 0);
                     result.Low = AcceptHeldOpcode() ? 1UL : 0UL;
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (result.Low == 0) _diagnosticInstructionInProgress = true;
+#endif
                     break;
                 case N.FinishOpcodeHelper:
                     RequireArguments(arguments, 0);
                     if (_cpu.cmos && _cpu._cmosInstruction.Mode == Mode.NopOneCycle)
                         _cpu.CompleteCmosInstruction();
+#if RML_DYNAREC_DIAGNOSTICS
+                    if (_cpu.cmos && _cpu._cmosInstruction.Mode == Mode.NopOneCycle)
+                    {
+                        _diagnosticNativeInstructions++;
+                        _diagnosticInstructionInProgress = false;
+                    }
+                    else _diagnosticInstructionInProgress = true;
+#endif
                     break;
                 case N.ResetCompleteHelper:
                     RequireArguments(arguments, 0);
@@ -144,14 +176,38 @@ public partial class Cpu6502
                     RequireArguments(arguments, 1);
                     _cpu.SetMemoryLock(arguments[0].Low != 0);
                     break;
-                case N.EndCycleHelper:
+                case N.DecodeActualOpcodeHelper:
+                    RequireArguments(arguments, 1);
+                    if (arguments[0].Low >= (ulong)_metadata.Length)
+                        throw new InvalidOperationException(N.StateError);
+                    uint actualDescriptor = _metadata[checked((int)arguments[0].Low)];
+                    uint[] words = _cpu.PortableWords;
+                    words[(int)N.Word.Operation] = actualDescriptor & N.ByteMask;
+                    words[(int)N.Word.AddressMode] = (actualDescriptor >> N.MetadataModeShift) & N.ByteMask;
+                    words[(int)N.Word.RepeatedCycles] = (actualDescriptor >> N.MetadataRepeatedShift) & N.ByteMask;
+                    words[(int)N.Word.NopRemaining] = words[(int)N.Word.RepeatedCycles];
+                    words[(int)N.Word.Phase] = actualDescriptor >> N.MetadataPhaseShift;
+                    _cpu.ImportPortable6502();
+                    break;
+                case N.InvalidateCodeHelper:
+#if RML_DYNAREC_DIAGNOSTICS
+                    _diagnosticOpcodeMismatches++;
+#endif
                     RequireArguments(arguments, 0);
+                    _instructionBlockStarts.Clear();
+                    _engine!.InvalidateCode();
+                    break;
+                case N.EndCycleHelper:
+                    RequireArguments(arguments, 1);
                     _cpu.FinishPortableClock();
+                    result.Low = (!_cpu._portableSinglePhase && _canContinue?.Invoke() != true) ||
+                        (arguments[0].Low == 0 && _cpu._samplesReset) ? 1UL : 0UL;
                     break;
                 default:
                     throw new InvalidOperationException(N.StateError);
             }
-            _cpu.ExportPortable6502();
+            if (helper != N.BranchSampleHelper)
+                _cpu.ExportPortable6502();
             return new(J.CallbackResult.Completed,
                 checked((uint)(_cpu.Cycles - before)), 0, true);
         }

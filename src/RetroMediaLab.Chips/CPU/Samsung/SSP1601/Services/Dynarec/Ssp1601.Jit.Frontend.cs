@@ -81,6 +81,8 @@ public sealed partial class Ssp1601
         public ulong CyclesUntilEvent => (ulong)Math.Max(0, _owner._cycles);
         public void AdvanceCycles(ulong cycles)
             => _owner._cycles = unchecked(_owner._cycles - checked((int)cycles));
+        public bool UsesGuestFloatingEnvironment => false;
+
         public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target) => J.FloatingEnvironment.Default;
         public void SetFloatingEnvironment(Native.Target target, J.FloatingEnvironment environment) { }
         public J.StepResult HandleInterrupts() => new(0, J.Exit.Dispatch, true);

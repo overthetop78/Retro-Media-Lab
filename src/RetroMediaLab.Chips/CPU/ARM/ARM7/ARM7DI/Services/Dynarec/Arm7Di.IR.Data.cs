@@ -12,7 +12,7 @@ internal static unsafe partial class Arm7Di
             => _b.Unary(signed ? J.IrOp.SignExtend : J.IrOp.ZeroExtend, value, J.IrType.I64);
         private J.Value Low32(J.Value value) => _b.Unary(J.IrOp.Truncate, value, J.IrType.I32);
         private J.Value High32(J.Value value)
-            => Low32(_b.Binary(J.IrOp.ShiftRight, value, _b.Constant(32UL), J.IrType.I64));
+            => Low32(_b.Binary(J.IrOp.ShiftRight, value, U(N.RegisterBits), J.IrType.I64));
         private Shifted DataOperand()
         {
             if ((_opcode & (1u << 25)) != 0) return ImmediateOperand();
@@ -117,7 +117,7 @@ internal static unsafe partial class Arm7Di
                 if (accumulate)
                 {
                     J.Value old = _b.Binary(J.IrOp.Or,
-                        _b.Binary(J.IrOp.ShiftLeft, Wide(Register(high)), _b.Constant(32UL), J.IrType.I64),
+                        _b.Binary(J.IrOp.ShiftLeft, Wide(Register(high)), U(N.RegisterBits), J.IrType.I64),
                         Wide(Register(low)), J.IrType.I64);
                     result = _b.Binary(J.IrOp.Add, result, old, J.IrType.I64);
                 }

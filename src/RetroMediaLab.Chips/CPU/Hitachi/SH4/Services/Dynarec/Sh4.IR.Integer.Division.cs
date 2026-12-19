@@ -50,7 +50,7 @@ internal sealed partial class Sh4PortableEmitter
                 bool signed = op.Operation == shop_div32s;
                 J.Value low = Read(op.Source1), divisor = Read(op.Source2), high = Read(op.Source3);
                 J.Value dividend = _b.Binary(J.IrOp.Or,
-                    _b.Binary(J.IrOp.ShiftLeft, Extend(high, false), _b.Constant(32UL), J.IrType.I64),
+                    _b.Binary(J.IrOp.ShiftLeft, Extend(high, false), U(Sh4PortableConstants.RegisterBits), J.IrType.I64),
                     Extend(low, false), J.IrType.I64);
                 J.Value zero = Zero(divisor);
                 J.Value quotient;

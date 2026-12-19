@@ -32,14 +32,24 @@ internal static partial class Jit
         emitter.Load(X86.Register.Esp, layout.FrameBytes, context);
         emitter.Load(context, FrameOffsets.Homes, homes);
         emitter.StoreMxcsr(context, FrameOffsets.HostMxcsr);
+        emitter.Load(context, FrameOffsets.SkipGuestFloatingEnvironment, X86.Register.Eax);
+        emitter.Test(X86.Register.Eax, X86.Register.Eax);
+        var skipLoad = emitter.CreateLabel();
+        emitter.Jump(skipLoad, X86.Condition.NotZero);
         emitter.LoadMxcsr(context, FrameOffsets.GuestMxcsr);
+        emitter.Mark(skipLoad);
         int returnFixup = emitter.ReserveAddress(X86.Register.Eax);
         emitter.Store(X86.Register.Eax, context, FrameOffsets.ReturnAddress);
         emitter.Load(context, FrameOffsets.Entry, X86.Register.Eax);
         emitter.JumpRegister(X86.Register.Eax);
 
         int returnOffset = emitter.Position;
+        emitter.Load(context, FrameOffsets.SkipGuestFloatingEnvironment, X86.Register.Eax);
+        emitter.Test(X86.Register.Eax, X86.Register.Eax);
+        var skipStore = emitter.CreateLabel();
+        emitter.Jump(skipStore, X86.Condition.NotZero);
         emitter.StoreMxcsr(context, FrameOffsets.GuestMxcsr);
+        emitter.Mark(skipStore);
         emitter.LoadMxcsr(context, FrameOffsets.HostMxcsr);
         if (layout.StackBytes != 0)
         {

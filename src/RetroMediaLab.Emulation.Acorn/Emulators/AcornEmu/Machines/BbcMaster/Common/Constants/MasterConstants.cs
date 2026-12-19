@@ -2,6 +2,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Co
 
 internal static class MasterConstants
 {
+    internal const int StateVersion = 1;
     internal const int MainBytes = 32768;
     internal const int ShadowBytes = 20480;
     internal const int AndyBytes = 4096;

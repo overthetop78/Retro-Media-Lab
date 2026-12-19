@@ -23,8 +23,12 @@ public partial class Cpu6502
             uint operation = (uint)(cmos ? _cmosInstruction.Operation : _nmosInstruction.Operation);
             uint mode = (uint)(cmos ? _cmosInstruction.Mode : _nmosInstruction.Mode);
             uint repeated = cmos ? _cmosInstruction.RepeatedCycles : 0u;
+            // The previous instruction's descriptor does not specialize an opcode-entry block.
+            if (phase == (uint)Phase.Opcode)
+                operation = mode = repeated = 0;
             return (uint)Variant
                 | ((_p & Decimal) != 0 ? 1UL << N.DecimalKeyShift : 0UL)
+                | (_samplesReset ? 1UL << N.ResetSamplingKeyShift : 0UL)
                 | ((ulong)phase << N.PhaseKeyShift)
                 | ((ulong)operation << N.OperationKeyShift)
                 | ((ulong)mode << N.AddressModeKeyShift)
@@ -83,7 +87,10 @@ public partial class Cpu6502
         }
         ulong modeKey = Portable6502Mode;
         ulong variant = (_clockPresentOnly ? N.PresentOnlyVariant : 0UL)
-            | (_portableSinglePhase ? N.SinglePhaseVariant : 0UL);
+            | (_portableSinglePhase ? N.SinglePhaseVariant : 0UL)
+            | (_portableAtomicInstructions ? N.AtomicReadVariant : 0UL)
+            | (_portableAtomicInstructions && (cmos ? _cmosPhase : _nmosPhase) == Phase.Opcode
+                && !CanDeferReadCycles ? N.PreciseReadVariant : 0UL);
         words[(int)N.Word.ModeLow] = (uint)modeKey;
         words[(int)N.Word.ModeHigh] = (uint)(modeKey >> N.StateWordBits);
         words[(int)N.Word.VariantLow] = (uint)variant;

@@ -12,7 +12,7 @@ internal sealed partial class Sh2NativeInstructionEmitter
         => _b.Binary(J.IrOp.Multiply, Wide(first, signed), Wide(second, signed), J.IrType.I64);
     private J.Value Low32(J.Value value) => _b.Unary(J.IrOp.Truncate, value, J.IrType.I32);
     private J.Value High32(J.Value value)
-        => Low32(_b.Binary(J.IrOp.ShiftRight, value, _b.Constant(32UL), J.IrType.I64));
+        => Low32(_b.Binary(J.IrOp.ShiftRight, value, U(N.RegisterBits), J.IrType.I64));
     private void StoreProduct(J.Value product)
     {
         Store(N.Word.MultiplyHigh, High32(product));

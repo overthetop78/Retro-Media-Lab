@@ -31,18 +31,33 @@ internal sealed unsafe partial class Sh4PortableFrontend
     {
         ulong point = *(ulong*)(_context.NativeAddress + N.InstructionPointOffset);
         uint address = (uint)point;
-        if (address != unchecked((uint)key.Pc))
+        bool delaySlot = (point >> 32) != 0;
+        if (address != unchecked((uint)key.Pc) &&
+            !(delaySlot && unchecked(address - sizeof(ushort)) == unchecked((uint)key.Pc)))
             throw new InvalidOperationException(N.StateError);
         _context.ProgramCounter = unchecked(address + sizeof(ushort));
     }
 
+    public void PrepareHelper(int helper, J.Key instruction)
+    {
+        // FinishGuestBlock has already installed the branch destination.
+        if ((N.Helper)helper != N.Helper.UpdateInterrupts)
+            SetInstructionPoint(instruction);
+    }
+
     public void CommitKey(J.Key key)
     {
+        uint prepaid = *(uint*)(_context.NativeAddress + N.PrepaidCyclesOffset);
+        AbandonPrepayment();
+        if (_context.CpuRunning)
+            _context.CycleCounter += checked((int)prepaid);
         _context.ProgramCounter = unchecked((uint)key.Pc);
         RefreshControlKey();
-        if (*(ulong*)(_context.NativeAddress + N.KeyModeOffset) != key.Mode ||
-            *(ulong*)(_context.NativeAddress + N.KeyVariantOffset) != key.Variant)
-            throw new InvalidOperationException(N.StateError);
+        ulong actualMode = *(ulong*)(_context.NativeAddress + N.KeyModeOffset);
+        ulong actualVariant = *(ulong*)(_context.NativeAddress + N.KeyVariantOffset);
+        if (actualMode != key.Mode || actualVariant != key.Variant)
+            throw new InvalidOperationException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                N.KeyStateError, key.Pc, key.Mode, key.Variant, actualMode, actualVariant));
     }
 
     public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target)
@@ -64,7 +79,11 @@ internal sealed unsafe partial class Sh4PortableFrontend
         _floatingEnvironment = environment;
     }
 
-    public ulong CyclesUntilEvent => _context.CycleCounter > 0 ? (uint)_context.CycleCounter : 0;
+    internal void AbandonPrepayment()
+        => *(uint*)(_context.NativeAddress + N.PrepaidCyclesOffset) = 0;
+
+    public ulong CyclesUntilEvent => (ulong)Math.Max(0L,
+        (long)_context.CycleCounter + *(uint*)(_context.NativeAddress + N.PrepaidCyclesOffset));
 
     public void AdvanceCycles(ulong cycles)
     {

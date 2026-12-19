@@ -68,6 +68,7 @@ internal static partial class Jit
                         if (_frames is not null)
                             Release(_frames.Dispose);
                         _heat.Clear();
+                        _heatOrder.Clear();
                         _disposed = true;
                         if (_compilerOwner is not null)
                             Release(_compilerOwner.Dispose);

@@ -323,7 +323,7 @@ internal sealed partial class MdCartridge
             if ((!(cart.hw.time_w != null))) {
             cart.hw.time_w = default_time_w;
             }
-            ggenie_shutdown();
+            _gameGenie.Dispose();
             areplay_shutdown();
             switch (config.lock_on) {
             case 1:

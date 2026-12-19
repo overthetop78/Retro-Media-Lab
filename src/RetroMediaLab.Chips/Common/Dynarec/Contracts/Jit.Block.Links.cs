@@ -9,6 +9,8 @@ internal static partial class Jit
         internal const int Taken = 0;
         internal const int NotTaken = 1;
         internal const int Count = 2;
+        internal const int Ways = 4;
+        internal const int StorageCount = Count * Ways;
     }
 
     [StructLayout(LayoutKind.Sequential)]

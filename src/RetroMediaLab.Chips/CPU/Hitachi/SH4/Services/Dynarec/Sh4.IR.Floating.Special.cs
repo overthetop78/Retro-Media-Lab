@@ -11,7 +11,7 @@ internal sealed partial class Sh4PortableEmitter
         || (Native.Platform.Current.Features & Native.HostFeatures.Fma) != 0;
 
     private J.Value CallValue(N.Helper helper, J.IrType result, params J.Value[] values)
-        => _b.Call((int)helper, result, values);
+        => _b.Call((int)helper, result, values, _callbackCycleOffset);
 
     private bool TryEmitSpecialFloating(Sh4ShilOpcode op)
     {
@@ -28,8 +28,8 @@ internal sealed partial class Sh4PortableEmitter
                 }
                 for (int lane = 0; lane < 16; lane++)
                 {
-                    Write(op.Destination, second[lane], lane);
-                    Write(op.Destination2, first[lane], lane);
+                    Write(op.Destination, first[lane], lane);
+                    Write(op.Destination2, second[lane], lane);
                 }
                 return true;
             }

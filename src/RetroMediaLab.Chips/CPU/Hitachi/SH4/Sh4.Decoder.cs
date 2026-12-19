@@ -935,12 +935,16 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
         _state.Info.HasFpu = false;
     }
 
-    internal void UpdateBlockCycles(Sh4RuntimeBlockInfo block, ushort opcode) =>
+    internal void UpdateBlockCycles(Sh4RuntimeBlockInfo block, ushort opcode)
+    {
+        block.InstructionCyclesBefore[unchecked((int)(_state.Cpu.ProgramCounter - block.VirtualAddress))] = block.GuestCycles;
         block.GuestCycles += (uint)_cycles.CountCycles(opcode);
+    }
 
     internal bool DecodeBlock(Sh4RuntimeBlockInfo block, uint maxCycles)
     {
         _block = block;
+        block.TimingClockMegahertz = driver.Sh4Clock;
         SetupState(block.VirtualAddress, block.FpuConfiguration);
         block.GuestOpcodes = 0;
         _cycles.Initialize(driver.Context);
@@ -1010,6 +1014,8 @@ internal sealed partial class Sh4Decoder(Sh4RecompilerDriver driver)
                         {
                             decode(this, opcode);
                         }
+                        if (descriptor.SetsFpscr && !_state.Cpu.IsDelaySlot)
+                            EndBlock(pc + 2, BET_StaticJump, false);
                         _state.Cpu.ProgramCounter += 2;
                     }
                     break;

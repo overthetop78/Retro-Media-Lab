@@ -53,5 +53,5 @@ internal sealed partial class Sh4PortableEmitter
         => _b.Unary(signed ? J.IrOp.SignExtend : J.IrOp.ZeroExtend, value, J.IrType.I64);
     private J.Value Low(J.Value value) => _b.Unary(J.IrOp.Truncate, value, J.IrType.I32);
     private J.Value High(J.Value value)
-        => Low(_b.Binary(J.IrOp.ShiftRight, value, _b.Constant(32UL), J.IrType.I64));
+        => Low(_b.Binary(J.IrOp.ShiftRight, value, U(Sh4PortableConstants.RegisterBits), J.IrType.I64));
 }

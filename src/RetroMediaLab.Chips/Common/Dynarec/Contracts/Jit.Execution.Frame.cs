@@ -67,6 +67,7 @@ internal static partial class Jit
         internal ulong HostFpsr;
         internal ulong GuestFpcr;
         internal ulong GuestFpsr;
+        internal ulong SkipGuestFloatingEnvironment;
     }
 
     internal static class FrameOffsets
@@ -109,6 +110,7 @@ internal static partial class Jit
         internal static readonly int HostFpsr = Offset(nameof(ExecutionFrame.HostFpsr));
         internal static readonly int GuestFpcr = Offset(nameof(ExecutionFrame.GuestFpcr));
         internal static readonly int GuestFpsr = Offset(nameof(ExecutionFrame.GuestFpsr));
+        internal static readonly int SkipGuestFloatingEnvironment = Offset(nameof(ExecutionFrame.SkipGuestFloatingEnvironment));
 
         private static int Offset(string field)
             => checked((int)Marshal.OffsetOf<ExecutionFrame>(field));

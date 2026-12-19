@@ -2,6 +2,7 @@ namespace RetroMediaLab.Chips.Timers.Hitachi.HD1468xx.HD146818.Constants;
 
 public static class Hd146818Constants
 {
+    public const int StateVersion = 1;
     public const int RegisterCount = 64;
     public const int AddressMask = RegisterCount - 1;
     public const int Seconds = 0;

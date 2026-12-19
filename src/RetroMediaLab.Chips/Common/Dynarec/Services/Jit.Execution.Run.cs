@@ -16,7 +16,8 @@ internal static partial class Jit
             var timing = _timing;
             long runStart = timing is null ? 0 : Stopwatch.GetTimestamp();
             ulong executed = 0;
-            nint missedLinks = 0;
+            BlockBinding? missedSource = null;
+            var session = new NativeSession(this);
             int missedSlot = 0;
             ExecutionFrame* stable = (ExecutionFrame*)_frames.DangerousGetHandle();
             _clock.Begin(requestedCycles);
@@ -52,11 +53,11 @@ internal static partial class Jit
                     bool hasBinding = _bindings.TryGet(key, out BlockBinding? binding);
                     if (hasBinding && !_nativeBlocked && AcquireEntry())
                     {
-                        if (missedLinks != 0)
-                            _bindings.LinkMiss(missedLinks, missedSlot, binding!);
+                        if (missedSource is not null)
+                            _bindings.LinkMiss(missedSource, missedSlot, binding!);
                         ulong before = executed;
                         ExecutionResult result = RunNative(binding!, executed, horizon,
-                            out missedLinks, out missedSlot);
+                            ref session, out missedSource, out missedSlot);
                         executed = result.Cycles;
                         switch (result.Reason)
                         {
@@ -93,7 +94,7 @@ internal static partial class Jit
                     else if (!hasBinding)
                         ObserveForCompilation(key);
 
-                    missedLinks = 0;
+                    missedSource = null;
                     StepResult step = _frontend.InterpretInstruction();
                     if (step.Cycles == 0 && step.Reason is not (Exit.Halt or Exit.Stopped or Exit.Fault)
                         && (step.Reason != Exit.Dispatch || _frontend.GetKey() == key))
@@ -108,10 +109,14 @@ internal static partial class Jit
             }
             finally
             {
-                if (timing is not null)
-                    timing.Total += Stopwatch.GetTimestamp() - runStart;
-                _running = false;
-                GC.KeepAlive(this);
+                try { session.Dispose(); }
+                finally
+                {
+                    if (timing is not null)
+                        timing.Total += Stopwatch.GetTimestamp() - runStart;
+                    _running = false;
+                    GC.KeepAlive(this);
+                }
             }
         }
 
@@ -136,25 +141,72 @@ internal static partial class Jit
                 Native.TryClassifyUnavailable(exception, out Native.Availability unavailable);
                 LastNativeUnavailability = unavailable;
                 _nativeBlocked = !unavailable.Retryable;
+                if (exception is Native.CodePool.CapacityException capacity)
+                {
+                    _requiredNativeCapacity = Math.Max(_requiredNativeCapacity, capacity.RequestedBytes);
+                    if (_bindings.ReclaimCapacity(_requiredNativeCapacity))
+                        _requiredNativeCapacity = 0;
+                }
                 _entryRetryRemaining = _policy.RetryDispatches;
                 return false;
             }
         }
 
-        private ExecutionResult RunNative(BlockBinding binding, ulong executed, ulong horizon,
-            out nint missedLinks, out int missedSlot)
+        // A Run owns the stable frame and callback table until it returns.
+        // Compilation can publish larger blocks between native chains, never during them.
+        private ref struct NativeSession(ExecutionEngine engine)
         {
-            missedLinks = 0;
+            private FrameMemory.Lease _lease;
+            private ExecutionFrame* _frame;
+            private bool _memoryReference;
+            private bool _callbacksEntered;
+
+            internal ExecutionFrame* GetFrame()
+            {
+                int homes = engine._bindings.RequiredHomeBytes;
+                int arguments = engine._bindings.RequiredArguments;
+                if (_frame == null)
+                {
+                    _lease = engine._frames.Acquire(homes, arguments);
+                    _frame = _lease.Pointer;
+                    engine._memory.DangerousAddRef(ref _memoryReference);
+                    engine._callbacks.Enter(_frame);
+                    _callbacksEntered = true;
+                }
+                else if ((nuint)homes > _frame->HomeBytes ||
+                    (nuint)arguments > _frame->ArgumentCapacity)
+                {
+                    _lease.EnsureCapacity(homes, arguments);
+                }
+                return _frame;
+            }
+
+            public void Dispose()
+            {
+                try
+                {
+                    if (_callbacksEntered) engine._callbacks.Leave();
+                }
+                finally
+                {
+                    try
+                    {
+                        if (_memoryReference) engine._memory.DangerousRelease();
+                    }
+                    finally { _lease.Dispose(); }
+                }
+            }
+        }
+
+        private ExecutionResult RunNative(BlockBinding binding, ulong executed, ulong horizon,
+            ref NativeSession session, out BlockBinding? missedSource, out int missedSlot)
+        {
+            missedSource = null;
             missedSlot = 0;
-            using FrameMemory.Lease lease = _frames.Acquire(
-                _bindings.RequiredHomeBytes, _bindings.RequiredArguments);
-            ExecutionFrame* frame = lease.Pointer;
-            bool memoryReference = false;
-            bool callbacksEntered = false;
+            ExecutionFrame* frame = session.GetFrame();
             bool bindingsEntered = false;
             try
             {
-                _memory.DangerousAddRef(ref memoryReference);
                 frame->State = (void*)_frontend.StatePointer;
                 frame->StateBytes = checked((nuint)_frontend.StateBytes);
                 frame->MemorySpaces = _memory.RootTable;
@@ -169,11 +221,13 @@ internal static partial class Jit
                 frame->ExecutedCycles = executed;
                 frame->RemainingCycles = checked((long)horizon);
                 frame->Reason = Exit.Dispatch;
-                FloatingEnvironment environment = _frontend.GetFloatingEnvironment(_target);
-                ValidateFloatingEnvironment(_target, environment);
-                WriteFloatingEnvironment(frame, environment);
-                _callbacks.Enter(frame);
-                callbacksEntered = true;
+                frame->SkipGuestFloatingEnvironment = _options.GuestFloatingEnvironment ? 0UL : 1UL;
+                if (_options.GuestFloatingEnvironment)
+                {
+                    FloatingEnvironment environment = _frontend.GetFloatingEnvironment(_target);
+                    ValidateFloatingEnvironment(_target, environment);
+                    WriteFloatingEnvironment(frame, environment);
+                }
                 _bindings.BeginNative();
                 bindingsEntered = true;
                 _runningFrame = frame;
@@ -191,35 +245,20 @@ internal static partial class Jit
                         timing.Execution += Stopwatch.GetTimestamp() - executionStart;
                 }
                 _callbacks.ThrowFailure();
-                _frontend.SetFloatingEnvironment(_target, ReadFloatingEnvironment(frame));
+                if (_options.GuestFloatingEnvironment)
+                    _frontend.SetFloatingEnvironment(_target, ReadFloatingEnvironment(frame));
                 _frontend.CommitKey(new Key(frame->Pc, frame->Mode, frame->Variant));
                 _clock.AfterNative(frame);
-                missedLinks = frame->MissLinks;
+                missedSource = frame->MissLinks != 0 ? _bindings.FindLinkSource(frame->MissLinks) : null;
                 missedSlot = frame->MissSlot;
                 return new ExecutionResult(frame->ExecutedCycles, frame->Reason);
             }
             finally
             {
                 _runningFrame = null;
-                try
-                {
-                    if (callbacksEntered)
-                        _callbacks.Leave();
-                }
-                finally
-                {
-                    try
-                    {
-                        if (bindingsEntered)
-                            _bindings.EndNative();
-                    }
-                    finally
-                    {
-                        if (memoryReference)
-                            _memory.DangerousRelease();
-                        GC.KeepAlive(this);
-                    }
-                }
+                _callbacks.ResetIdentity();
+                if (bindingsEntered)
+                    _bindings.EndNative();
             }
         }
     }

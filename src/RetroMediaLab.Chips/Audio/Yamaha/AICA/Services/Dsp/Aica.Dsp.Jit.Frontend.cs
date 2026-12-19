@@ -78,6 +78,8 @@ internal static unsafe partial class AicaDsp
             if (cycles > _remaining) throw new InvalidOperationException(PortableStateError);
             _remaining -= (uint)cycles;
         }
+        public bool UsesGuestFloatingEnvironment => false;
+
         public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target) => J.FloatingEnvironment.Default;
         public void SetFloatingEnvironment(Native.Target target, J.FloatingEnvironment environment) { }
         public J.StepResult HandleInterrupts() => new(0, J.Exit.Dispatch, true);

@@ -88,6 +88,8 @@ public sealed partial class Cpu6809
         {
             if (cycles != 0) throw new InvalidOperationException(N.ClockError);
         }
+        public bool UsesGuestFloatingEnvironment => false;
+
         public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target)
             => J.FloatingEnvironment.Default;
         public void SetFloatingEnvironment(Native.Target target, J.FloatingEnvironment environment) { }

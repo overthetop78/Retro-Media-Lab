@@ -20,22 +20,35 @@ public partial class Cpu6502
         {
             private readonly J.Builder _b;
             private readonly J.Key _key;
-            private readonly Phase _phase;
-            private readonly Op _operation;
-            private readonly Mode _mode;
-            private readonly byte _repeated;
+            private Phase _phase;
+            private Phase? _nextPhase;
+            private uint _completedCycles;
+            private uint _checkpointCycleBase;
+            internal int EmittedInstructions { get; private set; }
+            private Op _operation;
+            private Mode _mode;
+            private byte _repeated;
             private readonly bool _cmos;
             private readonly bool _decimalMode;
-            private readonly bool _stores;
-            private readonly bool _modifies;
+            private bool _stores;
+            private bool _modifies;
             private readonly bool _single;
             private readonly bool _present;
             private readonly uint _cycles;
             private readonly J.Exit _return;
+            private J.Value _exitCondition = J.Value.None;
 
-            internal PhaseEmitter(J.Key key)
+            private readonly CapturedInstruction[]? _instructions;
+            private readonly bool _prepareEveryPhase;
+            private byte? _expectedOpcode;
+            private uint _expectedDescriptor;
+            private J.Value _opcodeMismatch = J.Value.None;
+
+            internal PhaseEmitter(J.Key key, CapturedInstruction[]? instructions = null, bool prepareEveryPhase = true)
             {
                 _key = key;
+                _instructions = instructions;
+                _prepareEveryPhase = prepareEveryPhase;
                 var variant = (Cpu6502Variant)(key.Mode & N.ModelMask);
                 _phase = (Phase)((key.Mode >> N.PhaseKeyShift) & N.ByteMask);
                 _operation = (Op)((key.Mode >> N.OperationKeyShift) & N.ByteMask);
@@ -81,7 +94,8 @@ public partial class Cpu6502
             private J.Value Word(J.Value value) => And(value, N.WordMask);
             private J.Value ShiftLeft(J.Value value, int bits) => Binary(J.IrOp.ShiftLeft, value, Const((uint)bits));
             private J.Value ShiftRight(J.Value value, int bits) => Binary(J.IrOp.ShiftRight, value, Const((uint)bits));
-            private J.Value Load(N.Word word) => _b.LoadState(N.Offset(word), J.IrType.I32);
+            private J.Value Load(N.Word word) => _directRegisters is not null && (int)word < N.CachedRegisterCount
+                ? _directRegisters[(int)word] : _b.LoadState(N.Offset(word), J.IrType.I32);
 
             private void Store(N.Word word, J.Value value)
             {
@@ -95,67 +109,167 @@ public partial class Cpu6502
                         or N.Word.RepeatedCycles or N.Word.Phase => Byte(value),
                     _ => value
                 };
+                if (_directRegisters is not null && (int)word < N.CachedRegisterCount)
+                    _directRegisters[(int)word] = value;
                 _b.StoreState(N.Offset(word), value);
             }
 
-            private void Next(Phase next) => Store(N.Word.Phase, Const((uint)next));
+            private void Next(Phase next)
+            {
+                _nextPhase = next;
+                Store(N.Word.Phase, Const((uint)next));
+            }
             private void Next(J.Value condition, Phase yes, Phase no)
-                => Store(N.Word.Phase, _b.Choose(condition, Const((uint)yes), Const((uint)no)));
+            {
+                _nextPhase = no;
+                _exitCondition = condition;
+                Store(N.Word.Phase, _b.Choose(condition, Const((uint)yes), Const((uint)no)));
+            }
             private J.Destination Destination()
                 => new(_b.Unary(J.IrOp.ZeroExtend, Load(N.Word.Pc), J.IrType.I64),
                     _b.LoadState(N.Offset(N.Word.ModeLow), J.IrType.I64),
                     _b.LoadState(N.Offset(N.Word.VariantLow), J.IrType.I64));
+            private uint CallbackOffset(uint cycles) => checked(_completedCycles - _checkpointCycleBase + cycles);
             private void Call(int helper, ReadOnlySpan<J.Value> arguments, uint? cycles = null)
-                => _b.Call(helper, null, arguments, cycles ?? _cycles);
+                => _b.Call(helper, null, arguments, CallbackOffset(cycles ?? _cycles),
+                    helper == N.BranchSampleHelper ? J.HelperStateEffects.Read : J.HelperStateEffects.ReadWrite);
             private void Complete()
-                => Complete(Const(1));
+            {
+                Complete(Const(1));
+                _nextPhase = Phase.Opcode;
+            }
             private void Complete(J.Value enabled, Phase next = Phase.Opcode)
                 => Call(N.CompleteHelper, [Const((uint)next), enabled]);
 
             private J.Value Read(J.Value address, bool sync = false)
             {
                 J.Value encoded = _b.Call(N.ReadHelper, J.IrType.I32,
-                    [Word(address), Const(sync ? 1u : 0u)]);
-                _b.Guard(Equal(And(encoded, N.ReadSuccess), Const(0)), Destination(), _return, _cycles);
+                    [Word(address), Const(sync ? 1u : 0u)], CallbackOffset(0));
+                _b.Guard(Equal(And(encoded, N.ReadSuccess), Const(0)), Destination(), _return, checked(_completedCycles + _cycles));
                 return Byte(encoded);
             }
 
             private void Write(J.Value address, J.Value value)
             {
-                J.Value encoded = _b.Call(N.WriteHelper, J.IrType.I32, [Word(address), Byte(value)]);
-                _b.Guard(Equal(And(encoded, N.ReadSuccess), Const(0)), Destination(), _return, _cycles);
+                J.Value encoded = _b.Call(N.WriteHelper, J.IrType.I32, [Word(address), Byte(value)], CallbackOffset(0));
+                _b.Guard(Equal(And(encoded, N.ReadSuccess), Const(0)), Destination(), _return, checked(_completedCycles + _cycles));
             }
 
             internal J.IrBlock Compile(ReadOnlySpan<byte> snapshot)
             {
                 _b.Checkpoint(_key.Pc, 0);
-                J.Value state = _b.Call(N.BeforePhaseHelper, J.IrType.I32, []);
-                _b.Guard(Equal(state, Const(N.PhaseConsumed)), Destination(),
-                    _single || _present ? J.Exit.Stopped : J.Exit.CodeChanged, 0);
-                _b.Guard(Equal(state, Const(N.PhaseChanged)), Destination(), J.Exit.CodeChanged, 0);
-                EmitPhase();
-                Call(N.EndCycleHelper, []);
+                uint totalCycles;
+                int instructionIndex = 0;
+                while (true)
+                {
+                    _nextPhase = null;
+                    _exitCondition = J.Value.None;
+                    _opcodeMismatch = J.Value.None;
+                    if (_phase == Phase.Opcode && _instructions is not null)
+                    {
+                        CapturedInstruction instruction = _instructions[instructionIndex];
+                        _expectedOpcode = instruction.Opcode;
+                        _expectedDescriptor = instruction.Descriptor;
+                        _operation = (Op)(instruction.Descriptor & N.ByteMask);
+                        _mode = (Mode)((instruction.Descriptor >> N.MetadataModeShift) & N.ByteMask);
+                        _repeated = (byte)(instruction.Descriptor >> N.MetadataRepeatedShift);
+                        if (_cmos)
+                        {
+                            var definition = new CmosInstruction(_operation, _mode, _repeated);
+                            _stores = definition.Stores;
+                            _modifies = definition.Modifies;
+                        }
+                        else
+                        {
+                            var definition = new NmosInstruction(_operation, _mode);
+                            _stores = definition.Stores;
+                            _modifies = definition.Modifies;
+                        }
+                        if (_completedCycles != 0)
+                        {
+                            _b.Checkpoint(instruction.Address, _completedCycles);
+                            _checkpointCycleBase = _completedCycles;
+                            _b.Guard(NotBool(Equal(Load(N.Word.Pc), Const(instruction.Address))),
+                                Destination(), J.Exit.Dispatch, _completedCycles);
+                        }
+                    }
+                    if (_prepareEveryPhase || _phase == Phase.Opcode)
+                    {
+                        J.Value state = _b.Call(N.BeforePhaseHelper, J.IrType.I32, [], CallbackOffset(0));
+                        _b.Guard(Equal(state, Const(N.PhaseConsumed)), Destination(),
+                            _single || _present ? J.Exit.Stopped : J.Exit.CodeChanged, _completedCycles);
+                        _b.Guard(Equal(state, Const(N.PhaseChanged)), Destination(), J.Exit.CodeChanged, _completedCycles);
+                    }
+                    EmitPhase();
+                    totalCycles = checked(_completedCycles + _cycles);
+                    J.Value deadline = _b.Call(N.EndCycleHelper, J.IrType.I32, [Const(_prepareEveryPhase ? 1u : 0u)], checked(totalCycles - _checkpointCycleBase));
+                    if (!_opcodeMismatch.IsNone)
+                    {
+                        _b.BeginIf(_opcodeMismatch);
+                        Call(N.InvalidateCodeHelper, [], _cycles);
+                        _b.EndIf();
+                        _b.Guard(_opcodeMismatch, Destination(), J.Exit.CodeChanged, totalCycles);
+                    }
+                    if (!_exitCondition.IsNone)
+                        break; // The terminal retains both native chaining slots.
+                    if (_single || _present || _nextPhase is not Phase nextPhase ||
+                        totalCycles >= (_instructions is null ? N.MaximumPhaseCycles : N.MaximumBlockCycles))
+                        break;
+                    if (nextPhase == Phase.Opcode)
+                    {
+                        if (_instructions is null || _instructions[instructionIndex].EndsBlock ||
+                            ++instructionIndex == _instructions.Length)
+                            break;
+                    }
+                    _b.Guard(deadline, Destination(), J.Exit.Budget, totalCycles);
+                    _completedCycles = totalCycles;
+                    _phase = nextPhase;
+                }
                 J.Destination next = Destination();
-                return _b.Finish(new J.Terminal(J.Value.None, next, next, _cycles, _return), snapshot, []);
+                if (_instructions is not null)
+                {
+                    EmittedInstructions = Math.Min(_instructions.Length, instructionIndex + 1);
+                    snapshot = snapshot[..(EmittedInstructions * N.CapturedInstructionBytes)];
+                }
+                return _b.Finish(new J.Terminal(_exitCondition, next, next, totalCycles, _return), snapshot, []);
             }
 
             private void Opcode()
             {
                 J.Value opcode = Read(Load(N.Word.Pc), sync: true);
-                J.Value diverted = _b.Call(N.AcceptHeldOpcodeHelper, J.IrType.I32, [], _cycles);
-                _b.Guard(diverted, Destination(), _return, _cycles);
+                if (_expectedOpcode is byte expected)
+                    _opcodeMismatch = NotBool(Equal(opcode, Const(expected)));
+                J.Value diverted = _b.Call(N.AcceptHeldOpcodeHelper, J.IrType.I32, [], CallbackOffset(_cycles));
+                _b.Guard(diverted, Destination(), _return, checked(_completedCycles + _cycles));
                 Store(N.Word.Pc, Add(Load(N.Word.Pc), Const(1)));
-                J.Value address = _b.Unary(J.IrOp.ZeroExtend,
-                    ShiftLeft(opcode, N.MetadataWordShift), J.IrType.I64);
-                J.Value descriptor = _b.Read(address, J.IrType.I32,
-                    new J.Access(N.MetadataSpace, N.MetadataWordBytes, N.MetadataWordBytes,
-                        J.ByteOrder.Little, SignExtend: false), _cycles);
+                if (_expectedOpcode.HasValue)
+                {
+                    PublishDescriptor(Const(_expectedDescriptor));
+                    _b.BeginIf(_opcodeMismatch);
+                    Call(N.DecodeActualOpcodeHelper, [opcode]);
+                    _b.EndIf();
+                }
+                else
+                {
+                    J.Value address = _b.Unary(J.IrOp.ZeroExtend,
+                        ShiftLeft(opcode, N.MetadataWordShift), J.IrType.I64);
+                    J.Value descriptor = _b.Read(address, J.IrType.I32,
+                        new J.Access(N.MetadataSpace, N.MetadataWordBytes, N.MetadataWordBytes,
+                            J.ByteOrder.Little, SignExtend: false), CallbackOffset(_cycles));
+                    PublishDescriptor(descriptor);
+                }
+                if (_cmos) Call(N.FinishOpcodeHelper, []);
+                if (_expectedOpcode.HasValue)
+                    _nextPhase = (Phase)(_expectedDescriptor >> N.MetadataPhaseShift);
+            }
+
+            private void PublishDescriptor(J.Value descriptor)
+            {
                 Store(N.Word.Operation, Byte(descriptor));
                 Store(N.Word.AddressMode, Byte(ShiftRight(descriptor, N.MetadataModeShift)));
                 Store(N.Word.RepeatedCycles, Byte(ShiftRight(descriptor, N.MetadataRepeatedShift)));
                 Store(N.Word.NopRemaining, Load(N.Word.RepeatedCycles));
                 Store(N.Word.Phase, Byte(ShiftRight(descriptor, N.MetadataPhaseShift)));
-                Call(N.FinishOpcodeHelper, []);
             }
 
             private void EmitPhase()

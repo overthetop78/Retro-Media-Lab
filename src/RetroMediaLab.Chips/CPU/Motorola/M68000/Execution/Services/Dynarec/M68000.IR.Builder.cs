@@ -23,7 +23,7 @@ public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
             _key = key;
             _opcode = (ushort)(key.Mode >> N.OpcodeShift);
             _descriptor = M.Get(checked((uint)(key.Mode >> N.GroupShift)));
-            _b = new J.Builder(key, N.StateBytes);
+            _b = new J.Builder(key, N.StateBytes, floatingStatusObservable: false);
             _b.Checkpoint(key.Pc, 0);
         }
 

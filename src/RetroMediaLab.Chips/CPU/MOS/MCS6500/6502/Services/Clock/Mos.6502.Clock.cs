@@ -163,7 +163,7 @@ public partial class Cpu6502
 
     private void RunClockCycle()
     {
-        if (RunPortableClockPhase()) return;
+        if (_portableRequested && RunPortableClockPhase()) return;
         if (cmos) ClockCmos();
         else ClockNmos();
     }

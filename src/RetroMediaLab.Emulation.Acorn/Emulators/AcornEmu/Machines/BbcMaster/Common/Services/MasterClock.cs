@@ -6,7 +6,7 @@ using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Constants;
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Services;
 
 /// <summary>Câblage CMOS du BBC Master sur le VIA et son bus lent.</summary>
-internal sealed class MasterClock
+internal sealed partial class MasterClock
 {
     private readonly Hd146818 _clock = new(BbcMicroModelConstants.CpuFrequencyHz);
     private readonly Func<long> _referenceClock;

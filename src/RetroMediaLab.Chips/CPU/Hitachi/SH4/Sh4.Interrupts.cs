@@ -181,7 +181,9 @@ internal sealed partial class Sh4Interrupts(Sh4Context context, Sh4Debugger debu
         Debug.Assert(exception is >= Sh4ExceptionEvent.TlbMissRead and <= Sh4ExceptionEvent.SlotIllegalInstruction
             or Sh4ExceptionEvent.FpuDisabled or Sh4ExceptionEvent.SlotFpuDisabled or Sh4ExceptionEvent.UserBreak);
         if (context.StatusRegister.Bl)
-            throw new InvalidOperationException("Fatal: SH4 exception when blocked");
+            throw new InvalidOperationException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                BlockedExceptionError, exception, pc, context.ProgramCounter,
+                context.StatusRegister.GetFull(), context.Spc));
         _cacheRegisters.ExceptionEvent = (ushort)exception;
 
         context.Ssr = context.StatusRegister.GetFull();

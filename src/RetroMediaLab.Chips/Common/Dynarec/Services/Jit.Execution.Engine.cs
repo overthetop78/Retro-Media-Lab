@@ -13,6 +13,7 @@ internal static partial class Jit
         private readonly Native.SharedCodeCache<Native.Target> _entries;
         private readonly Native.SharedCodeCache<CodeIdentity> _code;
         private readonly Dictionary<Key, uint> _heat = [];
+        private readonly Queue<Key> _heatOrder = new();
         private readonly FrameMemory _frames = null!;
         private readonly NativeMemoryKernel _memory = null!;
         private readonly DependencyIndex _dependencies = null!;
@@ -47,7 +48,10 @@ internal static partial class Jit
             _ownerThread = Environment.CurrentManagedThreadId;
             _frontend = frontend;
             _target = target;
-            _options = options;
+            _options = options with
+            {
+                GuestFloatingEnvironment = frontend.UsesGuestFloatingEnvironment
+            };
             _policy = policy;
             _entries = entries;
             _code = code;
@@ -60,7 +64,7 @@ internal static partial class Jit
                     policy.CodePageShift, _memory.ObservationChanged);
                 _memory.AttachIndex(_dependencies);
                 _bindings = new BindingRegistry(_instance, policy.MaximumBindings,
-                    _dependencies, SignalCodeChanged);
+                    _dependencies, SignalCodeChanged, _code.TrimIdle);
                 _clock = new ExecutionClock(frontend);
                 _callbacks = new CallbackBridge(target, frontend, _memory, _clock,
                     _bindings.ResolveIdentity, _bindings.Retire);

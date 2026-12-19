@@ -15,6 +15,7 @@ internal static partial class Jit
         private readonly Arm64.Emitter _emitter = new();
         private readonly List<Native.Relocation> _fixups = [];
         private readonly bool _hasCallbacks;
+        private readonly bool[] _helperStateDirty;
         private readonly uint[] _callbackLimits;
         private int _instructionIndex;
 
@@ -24,11 +25,13 @@ internal static partial class Jit
             if (identity.Target.Architecture != Native.Architecture.Arm64)
                 throw new ArgumentException(Native.AbiErrors.Platform);
             _identity = identity;
-            IrBlock block = identity.CreateCompilationBlock();
+            IrBlock block = identity.ReadCompilationBlock();
             _block = identity.Options.Optimize
                 ? Optimize(block, identity.Options.ForwardGuestState)
                 : block;
             _plan = new RegisterAllocator(_block, identity.Target).Build();
+            _helperStateDirty = identity.Options.TrackHelperStateWrites
+                ? HelperStateSynchronization.Analyze(_block) : [];
             _checkpointPc = _block.Key.Pc;
             _hasCallbacks = _block.Instructions.Any(node => node.IsBarrier);
             _callbackLimits = new uint[_block.Instructions.Length];

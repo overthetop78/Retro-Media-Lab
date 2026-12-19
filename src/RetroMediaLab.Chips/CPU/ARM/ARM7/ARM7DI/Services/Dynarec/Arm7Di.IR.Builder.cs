@@ -15,7 +15,7 @@ internal static unsafe partial class Arm7Di
         {
             _key = key;
             _opcode = (uint)(key.Mode >> N.PointBits);
-            _b = new J.Builder(key, N.StateBytes);
+            _b = new J.Builder(key, N.StateBytes, floatingStatusObservable: false);
             _b.Checkpoint(key.Pc, 0);
         }
         private J.Value U(uint value) => _b.Constant(value);

@@ -27,6 +27,12 @@ internal static partial class Jit
                 alias = new Alias(value, (nint)descriptor, pages);
                 RegisterAlias(alias);
                 index.BeforeWrite(new Dependency(space, address, table.Layout.PageBytes), onRetired);
+                if (old is not null &&
+                    (old.Value.PhysicalSpace != space || old.Value.PhysicalAddress != address))
+                {
+                    index.BeforeWrite(new Dependency(old.Value.PhysicalSpace,
+                        old.Value.PhysicalAddress, old.Value.ValidBytes), onRetired);
+                }
                 if (alias.Observed != 0)
                     value.Flags |= PageFlags.Observed;
                 table.PublishPage(address, value);
@@ -76,6 +82,11 @@ internal static partial class Jit
             try
             {
                 index.BeforeWrite(new Dependency(space, address, table.Layout.PageBytes), onRetired);
+                if (alias.Value.PhysicalSpace != space || alias.Value.PhysicalAddress != address)
+                {
+                    index.BeforeWrite(new Dependency(alias.Value.PhysicalSpace,
+                        alias.Value.PhysicalAddress, alias.Value.ValidBytes), onRetired);
+                }
                 _mappings.Remove(key);
                 UnregisterAlias(alias);
                 table.UnmapPage(address);

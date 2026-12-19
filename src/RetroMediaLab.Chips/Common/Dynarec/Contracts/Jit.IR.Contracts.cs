@@ -53,15 +53,29 @@ internal static partial class Jit
         internal bool IsBarrier => Op is IrOp.ReadMemory or IrOp.WriteMemory or IrOp.Call or IrOp.If or IrOp.EndIf;
     }
 
+    [Flags]
+    internal enum HelperStateEffects : byte
+    {
+        None = 0,
+        Read = 1,
+        Write = 2,
+        ReadWrite = Read | Write
+    }
+
     internal sealed class CallSite
     {
         private readonly Value[] _arguments;
         internal int Helper { get; }
+        internal HelperStateEffects StateEffects { get; }
         internal ReadOnlySpan<Value> Arguments => _arguments;
-        internal CallSite(int helper, ReadOnlySpan<Value> arguments)
+        internal CallSite(int helper, ReadOnlySpan<Value> arguments,
+            HelperStateEffects stateEffects = HelperStateEffects.ReadWrite)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(helper);
+            if ((stateEffects & ~HelperStateEffects.ReadWrite) != 0)
+                throw new ArgumentException(IrErrors.Type);
             Helper = helper;
+            StateEffects = stateEffects;
             _arguments = arguments.ToArray();
         }
     }
@@ -88,7 +102,7 @@ internal static partial class Jit
             Instructions = (Instruction[])instructions.Clone();
             Types = (IrType[])types.Clone();
             Accesses = (Access[])accesses.Clone();
-            Calls = calls.Select(c => new CallSite(c.Helper, c.Arguments)).ToArray();
+            Calls = calls.Select(c => new CallSite(c.Helper, c.Arguments, c.StateEffects)).ToArray();
             FloatingStatusObservable = floatingStatusObservable;
             Dependencies = (Dependency[])dependencies.Clone();
             GuestSnapshot = guestSnapshot.ToArray();

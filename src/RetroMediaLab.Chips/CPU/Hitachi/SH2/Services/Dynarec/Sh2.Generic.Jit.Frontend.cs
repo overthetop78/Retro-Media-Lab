@@ -99,6 +99,8 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         {
             if (cycles != 0) throw new InvalidOperationException(N.ClockError);
         }
+        public bool UsesGuestFloatingEnvironment => false;
+
         public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target) => J.FloatingEnvironment.Default;
         public void SetFloatingEnvironment(Native.Target target, J.FloatingEnvironment environment) { }
         public J.StepResult HandleInterrupts() => new(0, J.Exit.Dispatch, true);

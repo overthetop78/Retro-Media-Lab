@@ -21,17 +21,21 @@ public partial class Cpu6502
             new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]),
             new(J.IrType.I32, [J.IrType.I32, J.IrType.I32]),
             new(null, [J.IrType.I32, J.IrType.I32]),
-            new(null, [J.IrType.I32, J.IrType.I32]),
+            new(null, [J.IrType.I32, J.IrType.I32], J.HelperStateEffects.Read),
             new(null, []),
             new(J.IrType.I32, []),
             new(null, []),
             new(null, []),
             new(null, [J.IrType.I32]),
-            new(null, [])
+            new(J.IrType.I32, [J.IrType.I32]),
+            new(null, []),
+            new(null, [J.IrType.I32]),
+            new(J.IrType.I32, [J.IrType.I32, J.IrType.I32], J.HelperStateEffects.None)
         ];
         private static readonly J.MemoryLayout[] Layouts =
         [
-            new(N.MetadataSpace, N.MetadataAddressBits, N.MetadataAddressBits, Flat: true)
+            new(N.MetadataSpace, N.MetadataAddressBits, N.MetadataAddressBits, Flat: true),
+            new(N.DirectReadSpace, N.DirectAddressBits, N.DirectPageShift, Flat: false)
         ];
 
         private readonly Cpu6502 _cpu;
@@ -55,7 +59,8 @@ public partial class Cpu6502
             try
             {
                 _engine = _lease.Service.CreateEngine(this, Native.Platform.Current,
-                    new J.CodeOptions(Optimize: true, FastMemory: true, DirectLinking: true),
+                    new J.CodeOptions(Optimize: true, FastMemory: true, DirectLinking: true,
+                        GuestFloatingEnvironment: false, TrackHelperStateWrites: true),
                     new J.RuntimePolicy(N.HotThreshold, N.RetryDispatches, N.MaximumBindings,
                         J.CompilationPolicy.MaximumCompilers, N.DependencyPageShift), Layouts);
                 adopted = true;
@@ -84,6 +89,19 @@ public partial class Cpu6502
         public IReadOnlyList<J.HelperSignature> Helpers => HelperSignatures;
         public J.Key GetKey() => _cpu.ExportPortable6502();
         public void SetInstructionPoint(J.Key instruction) => _cpu.ImportPortable6502();
+        public void PrepareHelper(int helper, J.Key instruction)
+        {
+            if (helper == N.BranchSampleHelper)
+                _cpu._p = (byte)_cpu.PortableWords[(int)N.Word.P];
+            else
+                _cpu.ImportPortable6502();
+        }
+
+        public void PrepareHelper(int helper, J.Key instruction, bool stateDirty)
+        {
+            if (stateDirty)
+                PrepareHelper(helper, instruction);
+        }
 
         public void CommitKey(J.Key key)
         {
@@ -100,6 +118,8 @@ public partial class Cpu6502
             if (cycles != 0)
                 throw new InvalidOperationException(N.ClockError);
         }
+
+        public bool UsesGuestFloatingEnvironment => false;
 
         public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target)
             => J.FloatingEnvironment.Default;
@@ -118,17 +138,28 @@ public partial class Cpu6502
                 PhysicalSpace = N.MetadataSpace,
                 PhysicalAddress = 0
             });
+            AttachDirectReads(context);
             _memory = context;
         }
 
         public void DetachMemory(J.MemoryContext context)
         {
             if (ReferenceEquals(_memory, context))
-                _memory = null;
+            {
+                try { ReleaseDirectReads(); }
+                finally { _memory = null; }
+            }
         }
 
         public J.CallbackEffect ReadMemorySlow(J.Access access, ulong address, Span<byte> bytes)
         {
+            if (access.Space == N.DirectReadSpace)
+            {
+                _directReadUnavailable = true;
+                _preciseReadAddresses.Add(_cpu._pc);
+                _engine!.InvalidateCode();
+                return new(J.CallbackResult.Fault);
+            }
             if (access.Space != N.MetadataSpace || access.Bytes != N.MetadataWordBytes
                 || bytes.Length != N.MetadataWordBytes
                 || (address & (N.MetadataWordBytes - 1UL)) != 0
@@ -142,7 +173,11 @@ public partial class Cpu6502
         public J.CallbackEffect WriteMemorySlow(J.Access access, ulong address, ReadOnlySpan<byte> bytes)
             => throw new InvalidOperationException(N.MemoryError);
         public J.StepResult HandleFault()
-            => throw new InvalidOperationException(N.StateError);
+        {
+            if (!_directReadUnavailable) throw new InvalidOperationException(N.StateError);
+            _directReadUnavailable = false;
+            return InterpretInstruction();
+        }
         public J.StepResult HandleInterrupts()
         {
             long before = _cpu.Cycles;
@@ -153,11 +188,14 @@ public partial class Cpu6502
         public J.CaptureResult Capture(J.Key key)
         {
             EnsureOwner();
-            return new(J.CaptureStatus.Ready, CompilePhase(key));
+            return new(J.CaptureStatus.Ready, CaptureInstructions(key));
         }
 
         public J.StepResult InterpretInstruction()
         {
+#if RML_DYNAREC_DIAGNOSTICS
+            _diagnosticInstructionInProgress = false;
+#endif
             long before = _cpu.Cycles;
             _cpu._portableInterpreting = true;
             try
@@ -196,7 +234,7 @@ public partial class Cpu6502
             }
         }
 
-        internal void RunWhile(Func<bool> canContinue)
+        internal void RunWhile(Func<bool> canContinue, bool atomicInstructions = false)
         {
             EnsureOwner();
             ArgumentNullException.ThrowIfNull(canContinue);
@@ -205,6 +243,7 @@ public partial class Cpu6502
             _cpu.RequireCycleBoundary();
             _running = true;
             _canContinue = canContinue;
+            _cpu._portableAtomicInstructions = atomicInstructions;
             try
             {
                 while (canContinue())
@@ -220,6 +259,7 @@ public partial class Cpu6502
                 finally
                 {
                     _canContinue = null;
+                    _cpu._portableAtomicInstructions = false;
                     _running = false;
                 }
             }
@@ -235,6 +275,8 @@ public partial class Cpu6502
         internal void Invalidate()
         {
             AssertCanDispose();
+            _instructionBlockStarts.Clear();
+            _preciseReadAddresses.Clear();
             _engine!.InvalidateCode();
         }
 

@@ -8,15 +8,23 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 internal sealed partial class Sh4PortableEmitter
 {
     private void Call(N.Helper helper, params J.Value[] values)
-        => _b.Call((int)helper, null, values);
+        => _b.Call((int)helper, null, values, _callbackCycleOffset);
 
     private J.Value ContextWord(uint offset) => _b.LoadState(checked((int)offset), J.IrType.I32);
     private void ContextWord(uint offset, J.Value value) => _b.StoreState(checked((int)offset), value);
 
     private J.Destination Destination(J.Value pc)
-        => new(Extend(pc, false),
-            _b.LoadState(N.KeyModeOffset, J.IrType.I64),
-            _b.LoadState(N.KeyVariantOffset, J.IrType.I64));
+    {
+        J.Value mode = _b.Binary(J.IrOp.Or,
+            Extend(And(ContextWord(Sh4ContextLayout.Fpscr), N.FpscrCodeMask), false),
+            _b.Binary(J.IrOp.And, _b.LoadState(N.KeyModeOffset, J.IrType.I64),
+                _b.Constant(N.MmuMode), J.IrType.I64), J.IrType.I64);
+        J.Value variant = _b.Binary(J.IrOp.Or,
+            Extend(And(ContextWord(Sh4ContextLayout.SrStatus), N.StatusCodeMask), false),
+            _b.Binary(J.IrOp.And, _b.LoadState(N.KeyVariantOffset, J.IrType.I64),
+                _b.Constant(~(ulong)uint.MaxValue), J.IrType.I64), J.IrType.I64);
+        return new(Extend(pc, false), mode, variant);
+    }
 
     private bool TryEmitControl(Sh4ShilOpcode op)
     {
@@ -43,17 +51,17 @@ internal sealed partial class Sh4PortableEmitter
             {
                 J.Value present = NonZero(And(ContextWord(Sh4ContextLayout.SrStatus), op.Source3.Immediate));
                 J.Value invalid = op.Source2.Immediate == (uint)Sh4ExceptionEvent.SlotIllegalInstruction
-                    ? present : Zero(present);
+                    ? Zero(present) : present;
                 _b.BeginIf(invalid);
                 Call(N.Helper.RaiseException, U(op.Source1.Immediate), U(op.Source2.Immediate));
                 J.Value pc = ContextWord(Sh4ContextLayout.Pc);
-                _b.Guard(U(1), Destination(pc), J.Exit.Stopped, 0);
+                _b.Guard(U(1), Destination(pc), J.Exit.Stopped, _instructionCycles);
                 _b.EndIf();
                 return true;
             }
             case shop_illegal:
                 Call(N.Helper.Illegal, Read(op.Source1), Read(op.Source2));
-                _b.Guard(U(1), Destination(ContextWord(Sh4ContextLayout.Pc)), J.Exit.Stopped, 0);
+                _b.Guard(U(1), Destination(ContextWord(Sh4ContextLayout.Pc)), J.Exit.Stopped, _instructionCycles);
                 return true;
             case shop_debug_1:
                 Call(N.Helper.Debug1, Read(op.Source1));

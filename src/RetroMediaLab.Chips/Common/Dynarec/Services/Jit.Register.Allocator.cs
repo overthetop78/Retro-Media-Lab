@@ -7,6 +7,7 @@ internal static partial class Jit
         private readonly IrBlock _block;
         private readonly Native.Target _target;
         private readonly LiveValue?[] _live;
+        private readonly int[] _nextNativeCall;
         private readonly Location?[] _locations;
         private readonly bool[] _homeValid;
         private readonly int[] _general;
@@ -24,6 +25,15 @@ internal static partial class Jit
             _block = block;
             _target = target;
             _live = AnalyzeLiveness(block);
+            _nextNativeCall = new int[block.Instructions.Length + 1];
+            int nextCall = int.MaxValue;
+            _nextNativeCall[^1] = nextCall;
+            for (int position = block.Instructions.Length - 1; position >= 0; position--)
+            {
+                if (block.Instructions[position].Op is IrOp.Call or IrOp.ReadMemory or IrOp.WriteMemory)
+                    nextCall = position;
+                _nextNativeCall[position] = nextCall;
+            }
             _locations = new Location?[block.Types.Length];
             _homeValid = new bool[block.Types.Length];
             _general = RegisterPools.General(target.Architecture);

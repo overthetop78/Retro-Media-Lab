@@ -61,6 +61,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
                 case N.Helper.Illegal:
                     _context.RaiseException(unchecked(first - (second == 1 ? 2u : 0u)),
                         second == 1 ? Sh4ExceptionEvent.SlotIllegalInstruction : Sh4ExceptionEvent.IllegalInstruction);
+                    AbandonPrepayment();
                     break;
                 case N.Helper.Debug1:
                     Trace.WriteLine(string.Format(N.DebugOneFormat, first));
@@ -71,6 +72,7 @@ internal sealed unsafe partial class Sh4PortableFrontend
                 case N.Helper.FloatProtected:
                 case N.Helper.Fallback:
                     result.Low = unchecked((uint)Sh4OpcodeTable.ExecuteProtectedFallback((nint)_context.NativeAddress, first, second));
+                    if (result.Low != 0) AbandonPrepayment();
                     break;
                 case N.Helper.FloatConvert: result.Low = ConvertFloating(first, second); break;
                 case N.Helper.FloatInnerProduct: result.Low = InnerProduct(first, second); break;
@@ -78,7 +80,10 @@ internal sealed unsafe partial class Sh4PortableFrontend
                 case N.Helper.FloatSineCosine: result.Low = SineCosine(first); break;
                 case N.Helper.FloatFusedMultiplyAdd: result.Low = FusedMultiplyAdd(first, second, third); break;
                 case N.Helper.DivideOverflow: throw new OverflowException();
-                case N.Helper.RaiseException: _context.RaiseException(first, (Sh4ExceptionEvent)second); break;
+                case N.Helper.RaiseException:
+                    _context.RaiseException(first, (Sh4ExceptionEvent)second);
+                    AbandonPrepayment();
+                    break;
                 case N.Helper.UpdateInterrupts: _context.Interrupts.Update(); break;
                 case N.Helper.InvalidateCode: _engine!.InvalidateCode(); break;
                 default: throw new InvalidOperationException(N.StateError);

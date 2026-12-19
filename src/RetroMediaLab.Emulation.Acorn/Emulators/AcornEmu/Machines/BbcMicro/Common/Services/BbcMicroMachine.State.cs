@@ -1,19 +1,27 @@
+using S = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.BbcMicroStateConstants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Contracts;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Services;
 
 internal sealed partial class BbcMicroMachine
 {
-    // Les autres assemblages seront raccordés avec leurs données propres ; ne pas
-    // proposer de sauvegarde partielle lorsqu'un de leurs composants est présent.
-    public Type? StateType => _masterMemory is null && _tube is null
+    // Les assemblages optionnels non raccordés ne proposent pas de sauvegarde partielle.
+    public Type? StateType => (_tube is null || _turbo is not null)
         && !_compact && !_winchester.Enabled ? typeof(BbcMicroState) : null;
 
     public object CaptureState()
     {
         if (StateType is null) throw new NotSupportedException();
+        var masterClock = _masterClock?.CaptureState();
         return new BbcMicroState
         {
+            Version = S.Version,
+            Tube = _tube?.CaptureState(),
+            Turbo = _turbo?.CaptureState(),
+            MasterMemory = _masterMemory?.CaptureState(),
+            MasterClock = masterClock,
+            Pointer = _pointer?.CaptureState(),
+            PointerWakeTick = _pointerWakeTick,
             Ram = (byte[])_ram.Clone(),
             PlusMemory = _plusMemory?.CaptureState(),
             CyclesPerFrame = _cyclesPerFrame,
@@ -50,11 +58,26 @@ internal sealed partial class BbcMicroMachine
     public void RestoreState(object state)
     {
         if (StateType is null) throw new NotSupportedException();
-        if (state is not BbcMicroState saved || saved.Ram?.Length != _ram.Length
+        if (state is not BbcMicroState saved || saved.Version is < 0 or > S.Version
+            || (_masterMemory is not null && saved.Version < 1)
+            || (_tube is not null && saved.Version != S.Version)
+            || (_tube is null) != (saved.Tube is null)
+            || (_turbo is null) != (saved.Turbo is null)
+            || (_masterMemory is null) != (saved.MasterMemory is null)
+            || (_masterClock is null) != (saved.MasterClock is null)
+            || (_pointer is null) != (saved.Pointer is null)
+            || saved.Ram?.Length != _ram.Length
             || saved.CyclesPerFrame != _cyclesPerFrame || (_userVia is null) != (saved.UserVia is null)
             || (_adc is null) != (saved.Adc is null) || (_plusMemory is null) != (saved.PlusMemory is null))
             throw new ArgumentException(nameof(state));
         saved.Ram.CopyTo(_ram, 0);
+        _ticks = saved.Ticks;
+        _masterMemory?.RestoreState(saved.MasterMemory!);
+        _masterClock?.RestoreState(saved.MasterClock!);
+        _pointer?.RestoreState(saved.Pointer!);
+        _pointerWakeTick = saved.PointerWakeTick;
+        _tube?.RestoreState(saved.Tube!);
+        _turbo?.RestoreState(saved.Turbo!);
         if (_plusMemory is not null) _plusMemory.RestoreState(saved.PlusMemory!);
         _roms.RestoreState(saved.SidewaysRam);
         _memoryExtension.RestoreState(saved.MemoryExtension);

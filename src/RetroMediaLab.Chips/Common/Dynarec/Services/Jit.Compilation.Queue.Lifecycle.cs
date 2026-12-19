@@ -11,16 +11,12 @@ internal static partial class Jit
             ArgumentNullException.ThrowIfNull(install);
             if (_pumping)
                 throw new InvalidOperationException(IrErrors.Compilation);
+            if (_ready.IsEmpty)
+                return;
             _pumping = true;
-            _ready.Clear();
             try
             {
-                foreach (CompilationWork work in _pending.Values)
-                {
-                    if (work.Completion.IsCompleted)
-                        _ready.Add(work);
-                }
-                foreach (CompilationWork work in _ready)
+                while (_ready.TryDequeue(out CompilationWork? work))
                 {
                     _pending.Remove(work.Identity.Key);
                     try
@@ -36,7 +32,6 @@ internal static partial class Jit
             }
             finally
             {
-                _ready.Clear();
                 _pumping = false;
             }
         }
@@ -65,7 +60,10 @@ internal static partial class Jit
                     try
                     {
                         work.Completion.GetAwaiter().GetResult();
-                        if (work.Error is not null)
+                        // Native resource unavailability is handled as a retryable
+                        // compilation outcome by Pump; closing must use the same rule.
+                        if (work.Error is not null &&
+                            !Native.TryClassifyUnavailable(work.Error, out _))
                             Remember(ref errors, work.Error);
                     }
                     catch (Exception exception)

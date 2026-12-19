@@ -93,6 +93,7 @@ internal sealed unsafe partial class Sh4RecompilerDriver : Sh4Interpreter
                     }
                     catch (Sh4InstructionException exception)
                     {
+                        _portableFrontend.AbandonPrepayment();
                         Context.RaiseException(exception.ProgramCounter, exception.Event);
                         if (_portableColdFault) _portableColdCycles.AddCycles(N.ColdExceptionCycles);
                         else Context.CycleCounter += N.NativeExceptionRefund;

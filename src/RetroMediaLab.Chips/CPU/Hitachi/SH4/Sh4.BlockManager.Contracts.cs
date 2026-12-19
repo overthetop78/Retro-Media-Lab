@@ -7,6 +7,8 @@ internal sealed class Sh4RuntimeBlockInfo
     internal uint GuestCodeSize { get; set; }
     internal Sh4Fpscr FpuConfiguration { get; set; }
     internal uint GuestCycles { get; set; }
+    internal float TimingClockMegahertz { get; set; }
+    internal Dictionary<int, uint> InstructionCyclesBefore { get; } = [];
     internal uint GuestOpcodes { get; set; }
     internal bool HasFpuOperation { get; set; }
     internal uint BranchAddress { get; set; }

@@ -19,7 +19,8 @@ internal static partial class Jit
         }
         private void StoreKey(ulong pc)
         {
-            StoreFrame64(FrameOffsets.Pc, pc);
+            if (!_identity.Options.ParameterizedPc)
+                StoreFrame64(FrameOffsets.Pc, pc);
             StoreFrame64(FrameOffsets.Mode, _block.Key.Mode);
             StoreFrame64(FrameOffsets.Variant, _block.Key.Variant);
         }

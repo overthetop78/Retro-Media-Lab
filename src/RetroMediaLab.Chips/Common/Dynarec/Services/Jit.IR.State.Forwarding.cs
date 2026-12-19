@@ -17,6 +17,21 @@ internal static partial class Jit
         for (int index = 0; index < block.Instructions.Length; index++)
         {
             Instruction node = block.Instructions[index];
+            if (node.Op == IrOp.Call)
+            {
+                HelperStateEffects effects = block.Calls[node.Auxiliary].StateEffects;
+                if ((effects & HelperStateEffects.Write) == 0)
+                {
+                    // A read-only helper observes stores but cannot invalidate values.
+                    // A state-independent helper neither observes nor changes them.
+                    if ((effects & HelperStateEffects.Read) != 0)
+                    {
+                        for (int slot = 0; slot < values.Count; slot++)
+                            values[slot] = values[slot] with { StoreIndex = -1 };
+                    }
+                    continue;
+                }
+            }
             if (node.IsBarrier || node.Op is IrOp.Checkpoint or IrOp.Guard)
             {
                 values.Clear();

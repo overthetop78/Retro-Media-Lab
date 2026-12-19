@@ -48,15 +48,32 @@ internal static partial class Jit
 
             int first = AllocationConstants.NoRegister;
             int second = AllocationConstants.NoRegister;
-            foreach (int register in pool)
+            // Reserve caller-saved registers for short-lived values. Values that
+            // cross an actual native callback prefer the ABI's preserved registers.
+            int callPosition = Live(value.Id).Definition == position ? position + 1 : position;
+            bool crossesCall = _nextNativeCall[callPosition] < Live(value.Id).LastUse;
+            for (int pass = 0; pass < 2; pass++)
             {
-                if (owners[register] != AllocationConstants.NoRegister)
-                    continue;
-                if (first == AllocationConstants.NoRegister)
-                    first = register;
-                else
-                    second = register;
-                if (required == 1 || second != AllocationConstants.NoRegister)
+                bool preferPreserved = pass == 0 ? crossesCall : !crossesCall;
+                foreach (int register in pool)
+                {
+                    if (owners[register] != AllocationConstants.NoRegister)
+                        continue;
+                    bool preserved = vector
+                        ? ((_target.Abi.PreservedVectors >> register) & 1UL) != 0 &&
+                            _target.Abi.PreservedVectorBits >= Bytes(value.Type) * 8
+                        : ((_target.Abi.PreservedRegisters >> register) & 1UL) != 0;
+                    if (preserved != preferPreserved)
+                        continue;
+                    if (first == AllocationConstants.NoRegister)
+                        first = register;
+                    else
+                        second = register;
+                    if (required == 1 || second != AllocationConstants.NoRegister)
+                        break;
+                }
+                if (first != AllocationConstants.NoRegister &&
+                    (required == 1 || second != AllocationConstants.NoRegister))
                     break;
             }
 

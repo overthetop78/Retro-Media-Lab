@@ -33,7 +33,10 @@ internal static partial class Jit
                 EmitReturn();
                 return;
             }
-            EmitTailLink(slot);
+            bool variable = key[0].Kind != LocationKind.Constant ||
+                key[1].Kind != LocationKind.Constant ||
+                key[2].Kind != LocationKind.Constant;
+            EmitTailLink(slot, variable ? LinkConstants.Ways : 1);
         }
 
         private void StoreKeyValue(int frameOffset, Location value)
@@ -42,7 +45,7 @@ internal static partial class Jit
             _emitter.Store(source, Context, frameOffset, X64.Width.Qword);
         }
 
-        private void EmitTailLink(int slot)
+        private void EmitTailLink(int slot, int ways)
         {
             if (!_identity.Options.DirectLinking)
             {
@@ -52,26 +55,26 @@ internal static partial class Jit
                 return;
             }
 
-            int offset = checked(slot * LinkOffsets.Stride);
-            var missing = new List<int>();
             _emitter.Load(Context, FrameOffsets.CurrentLinks, AddressScratch, X64.Width.Qword);
-            _emitter.Load(AddressScratch, checked(offset + LinkOffsets.Entry),
-                X64.Register.Rax, X64.Width.Qword);
-            _emitter.Test(X64.Register.Rax, X64.Register.Rax, X64.Width.Qword);
-            missing.Add(_emitter.ReserveJump(X64.Condition.Zero));
-            CompareLinkField(checked(offset + LinkOffsets.Pc), FrameOffsets.Pc, missing);
-            CompareLinkField(checked(offset + LinkOffsets.Mode), FrameOffsets.Mode, missing);
-            CompareLinkField(checked(offset + LinkOffsets.Variant), FrameOffsets.Variant, missing);
-            _emitter.Load(AddressScratch, checked(offset + LinkOffsets.Links),
-                X64.Register.Rcx, X64.Width.Qword);
-            _emitter.Store(X64.Register.Rcx, Context, FrameOffsets.CurrentLinks, X64.Width.Qword);
-            _emitter.JumpRegister(X64.Register.Rax);
-
-            int missOffset = _emitter.Position;
-            foreach (int patch in missing)
-                _emitter.PatchJump(patch, missOffset);
-            _emitter.Load(Context, FrameOffsets.CurrentLinks, X64.Register.Rcx, X64.Width.Qword);
-            _emitter.Store(X64.Register.Rcx, Context, FrameOffsets.MissLinks, X64.Width.Qword);
+            for (int way = 0; way < ways; way++)
+            {
+                int offset = checked((slot + way * LinkConstants.Count) * LinkOffsets.Stride);
+                var missing = new List<int>();
+                _emitter.Load(AddressScratch, checked(offset + LinkOffsets.Entry),
+                    X64.Register.Rax, X64.Width.Qword);
+                _emitter.Test(X64.Register.Rax, X64.Register.Rax, X64.Width.Qword);
+                missing.Add(_emitter.ReserveJump(X64.Condition.Zero));
+                CompareLinkField(checked(offset + LinkOffsets.Pc), FrameOffsets.Pc, missing);
+                CompareLinkField(checked(offset + LinkOffsets.Mode), FrameOffsets.Mode, missing);
+                CompareLinkField(checked(offset + LinkOffsets.Variant), FrameOffsets.Variant, missing);
+                _emitter.Load(AddressScratch, checked(offset + LinkOffsets.Links),
+                    X64.Register.Rcx, X64.Width.Qword);
+                _emitter.Store(X64.Register.Rcx, Context, FrameOffsets.CurrentLinks, X64.Width.Qword);
+                _emitter.JumpRegister(X64.Register.Rax);
+                foreach (int patch in missing)
+                    _emitter.PatchJump(patch, _emitter.Position);
+            }
+            _emitter.Store(AddressScratch, Context, FrameOffsets.MissLinks, X64.Width.Qword);
             _emitter.StoreImmediate(slot, Context, FrameOffsets.MissSlot, X64.Width.Dword);
             StoreReason(Exit.Dispatch);
             EmitReturn();

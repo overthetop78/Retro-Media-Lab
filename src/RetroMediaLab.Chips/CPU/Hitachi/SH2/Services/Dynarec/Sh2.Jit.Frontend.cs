@@ -79,6 +79,8 @@ internal sealed unsafe partial class Sh2PortableFrontend : J.IFrontend, IDisposa
     {
         if (cycles != 0) throw new InvalidOperationException(N.ClockError);
     }
+    public bool UsesGuestFloatingEnvironment => false;
+
     public J.FloatingEnvironment GetFloatingEnvironment(Native.Target target) => J.FloatingEnvironment.Default;
     public void SetFloatingEnvironment(Native.Target target, J.FloatingEnvironment environment) { }
     public J.StepResult HandleInterrupts() => new(0, J.Exit.Dispatch, true);

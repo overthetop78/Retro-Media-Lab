@@ -45,7 +45,7 @@ internal static partial class Jit
                     changed |= old != arguments[index];
                 }
                 node = node with { Auxiliary = calls.Count };
-                calls.Add(new CallSite(oldCall.Helper, arguments));
+                calls.Add(new CallSite(oldCall.Helper, arguments, oldCall.StateEffects));
             }
 
             changed |= node.A != original.A || node.B != original.B || node.C != original.C;

@@ -3,7 +3,7 @@ using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Co
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Services;
 
 /// <summary>LYNNE (20 Kio), ANDY (4 Kio) et HAZEL (8 Kio) ; le MOS sélectionne les accès par ACCCON et ROMSEL.</summary>
-internal sealed class MasterMemory
+internal sealed partial class MasterMemory
 {
     private readonly byte[] _shadow = new byte[C.ShadowBytes];
     private readonly byte[] _andy = new byte[C.AndyBytes];

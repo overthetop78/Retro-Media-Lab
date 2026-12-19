@@ -40,7 +40,7 @@ internal sealed partial class Sh4PortableEmitter
         ContextWord(Sh4ContextLayout.Pc, U(unchecked(pc + sizeof(ushort))));
         J.Value failed = CallValue(N.Helper.FloatProtected, J.IrType.I32,
             U(op.GuestOpcode), U(unchecked(pc - (op.DelaySlot ? 1u : 0u))));
-        _b.Guard(NonZero(failed), Destination(ContextWord(Sh4ContextLayout.Pc)), J.Exit.Stopped, 0);
+        _b.Guard(NonZero(failed), Destination(ContextWord(Sh4ContextLayout.Pc)), J.Exit.Stopped, _instructionCycles);
     }
 
     private void EmitTypedFloatingConversion(Sh4ShilOpcode op)

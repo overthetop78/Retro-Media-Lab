@@ -2,6 +2,8 @@ namespace RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Constants;
 
 public static class TubeConstants
 {
+    public const int StateVersion = 1;
+    public const int TurboStateVersion = 1;
     public const int Channels = 4;
     public const int RegisterMask = 7;
     public const int ChannelOneCapacity = 24;

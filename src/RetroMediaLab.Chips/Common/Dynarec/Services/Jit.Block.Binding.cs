@@ -8,19 +8,23 @@ internal static partial class Jit
 
         private readonly record struct Incoming(BlockBinding Source, int Slot);
         private readonly object _instance;
+        private readonly Key _key;
         private int _ownerThread;
         private readonly LinkMemory _links;
         private readonly Native.SharedCodeCache<CodeIdentity>.Lease _code;
-        private readonly BlockBinding?[] _targets = new BlockBinding?[LinkConstants.Count];
+        private readonly BlockBinding?[] _targets = new BlockBinding?[LinkConstants.StorageCount];
         private readonly HashSet<Incoming> _incoming = [];
+        private readonly int[] _nextWay = new int[LinkConstants.Count];
         private bool _retired;
         private bool _disposed;
 
         internal CodeIdentity Identity { get; }
-        internal Key Key => Identity.Key;
+        internal Key Key => _key;
         internal ulong Generation { get; }
         internal Dependency[] Dependencies { get; }
         internal BlockBinding? RetiredNext { get; set; }
+        internal BlockBinding? CachePrevious { get; set; }
+        internal BlockBinding? CacheNext { get; set; }
         internal bool AwaitingRelease { get; set; }
         internal bool IsRetired => _retired;
         internal bool BelongsTo(object instance) => ReferenceEquals(_instance, instance);
@@ -46,8 +50,11 @@ internal static partial class Jit
             _instance = instance;
             _ownerThread = ownerThread;
             Generation = generation;
-            Identity = identity;
-            Dependencies = identity.CopyDependencies();
+            _key = identity.Key;
+            Identity = code.Key;
+            if (!Identity.Equals(identity))
+                throw new ArgumentException(IrErrors.Link);
+            Dependencies = Identity.CopyDependencies();
             _links = new LinkMemory();
             _code = code;
         }
@@ -80,6 +87,28 @@ internal static partial class Jit
             }
         }
 
+        internal void LinkPolymorphic(int slot, BlockBinding target)
+        {
+            EnsureOwner();
+            if ((uint)slot >= LinkConstants.Count)
+                throw new ArgumentOutOfRangeException(nameof(slot));
+            int empty = -1;
+            for (int way = 0; way < LinkConstants.Ways; way++)
+            {
+                int index = slot + way * LinkConstants.Count;
+                if (ReferenceEquals(_targets[index], target))
+                    return;
+                if (_targets[index] is null && empty < 0)
+                    empty = index;
+            }
+            if (empty < 0)
+            {
+                empty = slot + _nextWay[slot] * LinkConstants.Count;
+                _nextWay[slot] = (_nextWay[slot] + 1) % LinkConstants.Ways;
+            }
+            LinkTo(empty, target);
+        }
+
         internal void Unlink(int slot)
         {
             EnsureOwner();
@@ -107,7 +136,7 @@ internal static partial class Jit
                 }
                 first.Source.Unlink(first.Slot);
             }
-            for (int slot = 0; slot < LinkConstants.Count; slot++)
+            for (int slot = 0; slot < LinkConstants.StorageCount; slot++)
                 Unlink(slot);
         }
 
@@ -120,7 +149,7 @@ internal static partial class Jit
 
         private static void CheckSlot(int slot)
         {
-            if ((uint)slot >= LinkConstants.Count)
+            if ((uint)slot >= LinkConstants.StorageCount)
                 throw new ArgumentOutOfRangeException(nameof(slot));
         }
 

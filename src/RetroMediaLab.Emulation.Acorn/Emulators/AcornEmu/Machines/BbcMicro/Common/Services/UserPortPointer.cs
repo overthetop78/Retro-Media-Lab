@@ -6,7 +6,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <remarks>Les compteurs bornés représentent les déplacements hôtes à rééchantillonner, pas une FIFO
 /// ajoutée au matériel. Les fronts de quadrature entrent dans le VIA à leur échéance ; ses registres,
 /// modes, interruptions et horloges restent entièrement possédés par le circuit existant.</remarks>
-internal sealed class UserPortPointer
+internal sealed partial class UserPortPointer
 {
     private readonly byte _xMask, _yMask, _leftMask, _middleMask, _rightMask;
     private readonly Action<bool> _setCb1, _setCb2;
@@ -83,7 +83,7 @@ internal sealed class UserPortPointer
     private void SetDirection(byte mask, bool high) => PortB = high ? (byte)(PortB | mask) : (byte)(PortB & ~mask);
 
     /// <summary>Répartit les déplacements relatifs reçus sur leur fenêtre temporelle, axe par axe.</summary>
-    private struct Motion
+    private partial struct Motion
     {
         private long _start, _duration, _total, _emitted, _remaining;
         internal readonly bool Positive => _remaining > 0;

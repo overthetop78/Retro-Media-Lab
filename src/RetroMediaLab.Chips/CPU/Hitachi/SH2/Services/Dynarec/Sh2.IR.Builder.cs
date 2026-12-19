@@ -17,7 +17,7 @@ internal sealed partial class Sh2NativeInstructionEmitter
         _key = key;
         _opcode = (ushort)(key.Mode >> N.PointBits);
         _kind = Sh2InstructionSet.Decode((key.Variant & N.Sh1Profile) != 0, _opcode);
-        _b = new J.Builder(key, layout.StateBytes);
+        _b = new J.Builder(key, layout.StateBytes, floatingStatusObservable: false);
         _b.Checkpoint(key.Pc, 0);
     }
     private int Rn => (_opcode >> 8) & (N.RegisterCount - 1);

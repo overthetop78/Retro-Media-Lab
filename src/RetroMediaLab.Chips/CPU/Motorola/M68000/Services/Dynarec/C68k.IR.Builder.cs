@@ -21,7 +21,7 @@ internal sealed partial class C68k
             _key = key;
             _opcode = (ushort)(key.Mode >> N.PointBits);
             _tag = JitOpcodeTags.Value[_opcode];
-            _b = new J.Builder(key, layout.StateBytes);
+            _b = new J.Builder(key, layout.StateBytes, floatingStatusObservable: false);
             _b.Checkpoint(key.Pc, 0);
         }
 

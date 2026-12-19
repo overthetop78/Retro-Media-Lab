@@ -41,7 +41,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                         Register(Rn, Sub(Register(Rn), loops));
                         Store(N.Word.PollingEpoch, Add(Load(N.Word.PollingEpoch), loops));
                         Store(N.Word.PendingCounter, Pc);
-                        J.Value clocks = Low32(_b.Binary(J.IrOp.ShiftRight, window, _b.Constant(32UL), J.IrType.I64));
+                        J.Value clocks = Low32(_b.Binary(J.IrOp.ShiftRight, window, U(N.RegisterBits), J.IrType.I64));
                         Charge(Binary(J.IrOp.Multiply, loops, clocks));
                         _b.EndIf();
                     }
@@ -254,7 +254,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
                         _b.Binary(J.IrOp.Subtract, first, source, J.IrType.I64),
                         _b.Binary(J.IrOp.Add, first, source, J.IrType.I64));
                     Register(Rn, Low32(result));
-                    J.Value high = Low32(_b.Binary(J.IrOp.ShiftRight, result, _b.Constant(32UL), J.IrType.I64));
+                    J.Value high = Low32(_b.Binary(J.IrOp.ShiftRight, result, U(N.RegisterBits), J.IrType.I64));
                     J.Value q = Xor(Xor(sign, m), And(high, 1));
                     StatusBit(N.QuotientBit, q);
                     SetT(Sub(U(1), Xor(q, m)));

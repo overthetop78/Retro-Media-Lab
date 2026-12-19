@@ -3,6 +3,7 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Broches des connecteurs et adaptation des déplacements hôtes ; aucune fréquence de puce ajoutée.</summary>
 internal static class UserPortPointerConstants
 {
+    internal const int StateVersion = 1;
     internal const string ConnectedOption = "acornemu.userPort.pointer";
     internal const string Group = "Emulation.Tab.Mouse";
     internal const string EnabledLabel = "Emulation.Value.Enabled";

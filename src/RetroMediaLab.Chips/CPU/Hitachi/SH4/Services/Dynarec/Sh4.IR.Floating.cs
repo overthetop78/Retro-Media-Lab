@@ -12,7 +12,7 @@ internal sealed partial class Sh4PortableEmitter
         J.Value high = Extend(Read(parameter, lane: 0), false);
         J.Value low = Extend(Read(parameter, lane: 1), false);
         return _b.Binary(J.IrOp.Or,
-            _b.Binary(J.IrOp.ShiftLeft, high, _b.Constant(32UL), J.IrType.I64), low, J.IrType.I64);
+            _b.Binary(J.IrOp.ShiftLeft, high, U(Sh4PortableConstants.RegisterBits), J.IrType.I64), low, J.IrType.I64);
     }
 
     private J.Value Floating(Sh4ShilParameter parameter, bool wide)

@@ -17,8 +17,10 @@ internal static partial class Jit
     {
         private readonly IrType[] _arguments;
         internal IrType? Result { get; }
+        internal HelperStateEffects StateEffects { get; }
         internal ReadOnlySpan<IrType> Arguments => _arguments;
-        internal HelperSignature(IrType? result, ReadOnlySpan<IrType> arguments)
+        internal HelperSignature(IrType? result, ReadOnlySpan<IrType> arguments,
+            HelperStateEffects stateEffects = HelperStateEffects.ReadWrite)
         {
             if (result is IrType type && !Enum.IsDefined(type))
                 throw new ArgumentException(IrErrors.Type);
@@ -27,6 +29,9 @@ internal static partial class Jit
                 if (!Enum.IsDefined(argument))
                     throw new ArgumentException(IrErrors.Type);
             }
+            if ((stateEffects & ~HelperStateEffects.ReadWrite) != 0)
+                throw new ArgumentException(IrErrors.Type);
+            StateEffects = stateEffects;
             Result = result;
             _arguments = arguments.ToArray();
         }
@@ -44,12 +49,19 @@ internal static partial class Jit
     internal interface IFrontend
     {
         FrontendContract Contract { get; }
+        // False only for frontends using integer IR exclusively and callbacks
+        // which do not change the host floating-point control environment.
+        bool UsesGuestFloatingEnvironment => true;
         nint StatePointer { get; }
         int StateBytes { get; }
         IReadOnlyList<HelperSignature> Helpers { get; }
         Key GetKey();
         void CommitKey(Key key);
         void SetInstructionPoint(Key instruction);
+        void PrepareHelper(int helper, Key instruction) => SetInstructionPoint(instruction);
+        // Opt-in frontends guarantee that writable helpers export canonical state.
+        // Legacy frontends retain their full synchronization through this default.
+        void PrepareHelper(int helper, Key instruction, bool stateDirty) => PrepareHelper(helper, instruction);
         CaptureResult Capture(Key key);
         StepResult InterpretInstruction();
         StepResult HandleFault();

@@ -32,7 +32,10 @@ internal static partial class Jit
                 EmitReturn();
                 return;
             }
-            EmitTailLink(slot);
+            bool variable = key[0].Kind != LocationKind.Constant ||
+                key[1].Kind != LocationKind.Constant ||
+                key[2].Kind != LocationKind.Constant;
+            EmitTailLink(slot, variable ? LinkConstants.Ways : 1);
         }
         private void StoreKeyValue(int frameOffset, Location value)
         {
@@ -40,7 +43,7 @@ internal static partial class Jit
             _emitter.Store(X86.Register.Eax, Context, frameOffset);
             _emitter.Store(X86.Register.Edx, Context, frameOffset + sizeof(uint));
         }
-        private void EmitTailLink(int slot)
+        private void EmitTailLink(int slot, int ways)
         {
             if (!_identity.Options.DirectLinking)
             {
@@ -48,25 +51,29 @@ internal static partial class Jit
                 EmitReturn();
                 return;
             }
-            int offset = checked(slot * LinkOffsets.Stride);
-            var missing = _emitter.CreateLabel();
             _emitter.Load(Context, FrameOffsets.CurrentLinks, X86.Register.Ecx);
-            _emitter.Load(X86.Register.Ecx, offset + LinkOffsets.Entry, X86.Register.Eax);
-            _emitter.Test(X86.Register.Eax, X86.Register.Eax);
-            _emitter.Jump(missing, X86.Condition.Zero);
-            CompareLinkField(offset + LinkOffsets.Pc, FrameOffsets.Pc, missing);
-            CompareLinkField(offset + LinkOffsets.Mode, FrameOffsets.Mode, missing);
-            CompareLinkField(offset + LinkOffsets.Variant, FrameOffsets.Variant, missing);
-            _emitter.Load(X86.Register.Ecx, offset + LinkOffsets.Links, X86.Register.Edx);
-            _emitter.Load(X86.Register.Ecx, offset + LinkOffsets.Entry, X86.Register.Eax);
-            _emitter.Store(X86.Register.Edx, Context, FrameOffsets.CurrentLinks);
-            _emitter.JumpRegister(X86.Register.Eax);
-            _emitter.Mark(missing);
+            for (int way = 0; way < ways; way++)
+            {
+                int offset = checked((slot + way * LinkConstants.Count) * LinkOffsets.Stride);
+                var missing = _emitter.CreateLabel();
+                _emitter.Load(X86.Register.Ecx, offset + LinkOffsets.Entry, X86.Register.Eax);
+                _emitter.Test(X86.Register.Eax, X86.Register.Eax);
+                _emitter.Jump(missing, X86.Condition.Zero);
+                CompareLinkField(offset + LinkOffsets.Pc, FrameOffsets.Pc, missing);
+                CompareLinkField(offset + LinkOffsets.Mode, FrameOffsets.Mode, missing);
+                CompareLinkField(offset + LinkOffsets.Variant, FrameOffsets.Variant, missing);
+                _emitter.Load(X86.Register.Ecx, offset + LinkOffsets.Links, X86.Register.Edx);
+                _emitter.Load(X86.Register.Ecx, offset + LinkOffsets.Entry, X86.Register.Eax);
+                _emitter.Store(X86.Register.Edx, Context, FrameOffsets.CurrentLinks);
+                _emitter.JumpRegister(X86.Register.Eax);
+                _emitter.Mark(missing);
+            }
             _emitter.Store(X86.Register.Ecx, Context, FrameOffsets.MissLinks);
             StoreConstantWord(Context, FrameOffsets.MissSlot, checked((uint)slot));
             StoreReason(Exit.Dispatch);
             EmitReturn();
         }
+
         private void CompareLinkField(int linkOffset, int frameOffset, X86.Emitter.Label missing)
         {
             for (int word = 0; word < sizeof(ulong) / sizeof(uint); word++)

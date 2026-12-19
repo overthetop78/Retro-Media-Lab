@@ -22,6 +22,7 @@ internal static class Sh2JitConstants
     }
     internal const int RegisterCount = 16;
     internal const int RegisterBytes = RegisterCount * sizeof(uint);
+    internal const uint RegisterBits = sizeof(uint) * 8;
     internal const int RegisterPageShift = 6;
     internal const int OpcodeBits = sizeof(ushort) * 8;
     internal const int PointBits = sizeof(byte) * 8;

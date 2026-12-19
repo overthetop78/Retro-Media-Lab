@@ -5,6 +5,12 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Décodage du VIA utilisateur et du convertisseur uPD7002 équipant le Model B.</summary>
 internal static class BbcMicroIoConstants
 {
+    internal const int DirectReadPageBytes = 256;
+    internal const int DirectRamEnd = 0x8000;
+    internal const int MosStart = 0xc000;
+    internal const int MosMask = 0x3fff;
+    internal const ushort IoWindowStart = 0xfc00;
+    internal const ushort IoWindowEnd = 0xff00;
     internal const byte SoundWriteEnableMask = 1;
     internal const int ViaPhaseMask = 1;
     internal const int ViaTrailingPhase = 0;

@@ -73,18 +73,30 @@ internal static partial class Jit
             if ((uint)slot >= CallbackSlots.Count)
                 throw new ArgumentOutOfRangeException(nameof(slot));
             EmitCallRegisterSaves(acrossCall, restore: false);
-            StoreFrame64(FrameOffsets.CheckpointPc, _checkpointPc);
+            if (_identity.Options.ParameterizedPc)
+            {
+                _emitter.Load(Context, FrameOffsets.Pc, X86.Register.Eax);
+                _emitter.Store(X86.Register.Eax, Context, FrameOffsets.CheckpointPc);
+                _emitter.Load(Context, FrameOffsets.Pc + sizeof(uint), X86.Register.Eax);
+                _emitter.Store(X86.Register.Eax, Context, FrameOffsets.CheckpointPc + sizeof(uint));
+            }
+            else
+                StoreFrame64(FrameOffsets.CheckpointPc, _checkpointPc);
             StoreConstantWord(Context, FrameOffsets.CallbackCycles, checked(_checkpointCycles + cycleOffset));
             StoreConstantWord(Context, FrameOffsets.CallbackLimit, _callbackLimits[_instructionIndex]);
-            _emitter.StoreMxcsr(Context, FrameOffsets.GuestMxcsr);
-            _emitter.LoadMxcsr(Context, FrameOffsets.HostMxcsr);
+            if (_identity.Options.GuestFloatingEnvironment)
+            {
+                _emitter.StoreMxcsr(Context, FrameOffsets.GuestMxcsr);
+                _emitter.LoadMxcsr(Context, FrameOffsets.HostMxcsr);
+            }
             _emitter.Store(Context, X86.Register.Esp, 0);
             _emitter.Load(Context, FrameOffsets.Arguments, X86.Register.Eax);
             _emitter.Store(X86.Register.Eax, X86.Register.Esp, IntPtr.Size);
             _emitter.Load(Context, FrameOffsets.HelperTable, X86.Register.Ecx);
             _emitter.Load(X86.Register.Ecx, checked(slot * IntPtr.Size), X86.Register.Ecx);
             _emitter.CallRegister(X86.Register.Ecx);
-            _emitter.LoadMxcsr(Context, FrameOffsets.GuestMxcsr);
+            if (_identity.Options.GuestFloatingEnvironment)
+                _emitter.LoadMxcsr(Context, FrameOffsets.GuestMxcsr);
             EmitCallRegisterSaves(acrossCall, restore: true);
             _emitter.Test(X86.Register.Eax, X86.Register.Eax);
             var success = _emitter.CreateLabel();
@@ -119,6 +131,9 @@ internal static partial class Jit
         private void EmitUserCall(Instruction node, InstructionAllocation allocation)
         {
             CallSite call = _block.Calls[node.Auxiliary];
+            if (_identity.Options.TrackHelperStateWrites)
+                StoreConstantWord(Context, FrameOffsets.AccessId, (uint)(_helperStateDirty[_instructionIndex]
+                    ? HelperStateSynchronization.Dirty : HelperStateSynchronization.Clean));
             EmitArguments(allocation.Inputs);
             StoreConstantWord(Context, FrameOffsets.HelperId, checked((uint)call.Helper));
             EmitNativeCallback(CallbackSlots.Invoke, allocation.AcrossCall, checked((uint)node.Immediate));

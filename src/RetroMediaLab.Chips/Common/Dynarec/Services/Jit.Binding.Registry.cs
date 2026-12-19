@@ -28,16 +28,19 @@ internal static partial class Jit
         private readonly int _maximumBindings;
         private readonly DependencyIndex _index;
         private readonly Action _signalCodeChanged;
+        private readonly Action? _releaseIdle;
         private readonly Dictionary<Key, BlockBinding> _keys = [];
         private readonly Dictionary<nint, BlockBinding> _links = [];
         private BlockBinding? _retired;
+        private BlockBinding? _oldest;
+        private BlockBinding? _newest;
         private bool _nativeActive;
         private bool _disposed;
         internal int RequiredHomeBytes { get; private set; }
         internal int RequiredArguments { get; private set; }
 
         internal BindingRegistry(object instance, int maximumBindings,
-            DependencyIndex index, Action signalCodeChanged)
+            DependencyIndex index, Action signalCodeChanged, Action? releaseIdle = null)
         {
             ArgumentNullException.ThrowIfNull(instance);
             ArgumentNullException.ThrowIfNull(index);
@@ -50,12 +53,36 @@ internal static partial class Jit
             _maximumBindings = maximumBindings;
             _index = index;
             _signalCodeChanged = signalCodeChanged;
+            _releaseIdle = releaseIdle;
         }
 
         internal bool TryGet(Key key, out BlockBinding? binding)
         {
             EnsureOwner();
             return _keys.TryGetValue(key, out binding);
+        }
+
+        internal bool CanInstall(Key key)
+        {
+            EnsureOwner();
+            return !_nativeActive && !_keys.ContainsKey(key);
+        }
+
+        internal bool ReclaimCapacity(int bytes)
+        {
+            EnsureOwner();
+            if (_nativeActive)
+                return false;
+            if (!Native.CodePool.HasCapacity(bytes))
+                _releaseIdle?.Invoke();
+            while (!Native.CodePool.HasCapacity(bytes))
+            {
+                if (_oldest is null)
+                    return false;
+                Retire(_oldest);
+                _releaseIdle?.Invoke();
+            }
+            return true;
         }
 
         internal CodeIdentity ResolveIdentity(nint links)
@@ -79,9 +106,12 @@ internal static partial class Jit
             {
                 EnsureOwner();
                 ArgumentNullException.ThrowIfNull(identity);
-                if (_nativeActive || _keys.ContainsKey(identity.Key) ||
-                    _keys.Count >= _maximumBindings)
+                if (!CanInstall(identity.Key))
                     return false;
+                // FIFO replacement is outside native execution: no bookkeeping on
+                // chained hot-path entries, and all incoming links retire normally.
+                if (_keys.Count >= _maximumBindings)
+                    Retire(_oldest!);
                 _keys.EnsureCapacity(checked(_keys.Count + 1));
                 _links.EnsureCapacity(checked(_links.Count + 1));
                 candidate = new BlockBinding(_instance, _ownerThread, generation, identity, code);
@@ -91,6 +121,12 @@ internal static partial class Jit
                 _links.Add(candidate.Links, candidate);
                 RequiredHomeBytes = Math.Max(RequiredHomeBytes, identity.RequiredHomeBytes);
                 RequiredArguments = Math.Max(RequiredArguments, identity.RequiredArguments);
+                candidate.CachePrevious = _newest;
+                if (_newest is not null)
+                    _newest.CacheNext = candidate;
+                else
+                    _oldest = candidate;
+                _newest = candidate;
                 binding = candidate;
                 installed = true;
                 Installations++;
@@ -120,14 +156,26 @@ internal static partial class Jit
             }
         }
 
-        internal void LinkMiss(nint sourceLinks, int slot, BlockBinding target)
+        internal BlockBinding? FindLinkSource(nint sourceLinks)
         {
             EnsureOwner();
-            if (_nativeActive || sourceLinks == 0)
-                return;
-            if (_links.TryGetValue(sourceLinks, out BlockBinding? source) &&
-                !source.IsRetired && !target.IsRetired)
-                source.LinkTo(slot, target);
+            return sourceLinks != 0 &&
+                _links.TryGetValue(sourceLinks, out BlockBinding? source) && !source.IsRetired
+                ? source : null;
+        }
+
+        internal void LinkMiss(nint sourceLinks, int slot, BlockBinding target)
+        {
+            BlockBinding? source = FindLinkSource(sourceLinks);
+            if (source is not null)
+                LinkMiss(source, slot, target);
+        }
+
+        internal void LinkMiss(BlockBinding source, int slot, BlockBinding target)
+        {
+            EnsureOwner();
+            if (!_nativeActive && !source.IsRetired && !target.IsRetired)
+                source.LinkPolymorphic(slot, target);
         }
 
         internal void BeginNative()
@@ -159,7 +207,19 @@ internal static partial class Jit
             _index.Untrack(binding);
             if (_keys.TryGetValue(binding.Key, out BlockBinding? installed) &&
                 ReferenceEquals(installed, binding))
+            {
                 _keys.Remove(binding.Key);
+                if (binding.CachePrevious is { } previous)
+                    previous.CacheNext = binding.CacheNext;
+                else
+                    _oldest = binding.CacheNext;
+                if (binding.CacheNext is { } next)
+                    next.CachePrevious = binding.CachePrevious;
+                else
+                    _newest = binding.CachePrevious;
+                binding.CachePrevious = null;
+                binding.CacheNext = null;
+            }
             binding.AwaitingRelease = true;
             binding.RetiredNext = _retired;
             _retired = binding;

@@ -8,7 +8,7 @@ internal static partial class Jit
     {
         internal LinkMemory() : base(0, ownsHandle: true)
         {
-            nuint bytes = checked((nuint)(LinkOffsets.Stride * LinkConstants.Count));
+            nuint bytes = checked((nuint)(LinkOffsets.Stride * LinkConstants.StorageCount));
             void* slots = NativeMemory.AllocZeroed(bytes);
             if (slots == null)
                 throw new OutOfMemoryException();
@@ -51,7 +51,7 @@ internal static partial class Jit
         private LinkSlot* Get(int index)
         {
             ObjectDisposedException.ThrowIf(IsClosed, this);
-            if ((uint)index >= LinkConstants.Count)
+            if ((uint)index >= LinkConstants.StorageCount)
                 throw new ArgumentOutOfRangeException(nameof(index));
             return (LinkSlot*)handle + index;
         }

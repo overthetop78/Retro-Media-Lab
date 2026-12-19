@@ -6,7 +6,8 @@ internal static partial class Jit
         private readonly object _gate = new();
         private readonly SemaphoreSlim _slots;
         private readonly Native.SharedCodeCache<Native.Target> _entries = new(BuildEntry);
-        private readonly Native.SharedCodeCache<CodeIdentity> _code = new(CompileBody);
+        private readonly Native.SharedCodeCache<CodeIdentity> _code = new(CompileBody,
+            CompilationPolicy.MaximumIdleCodeEntries, CompilationPolicy.MaximumIdleCodeBytes);
         private int _clients;
         private bool _closing;
 
@@ -76,7 +77,7 @@ internal static partial class Jit
                 close = _closing && _clients == 0;
             }
             if (close)
-                _slots.Dispose();
+                CloseResources();
         }
         public void Dispose()
         {
@@ -89,8 +90,18 @@ internal static partial class Jit
                 close = _clients == 0;
             }
             if (close)
-                _slots.Dispose();
+                CloseResources();
         }
+        private void CloseResources()
+        {
+            try { _code.Dispose(); }
+            finally
+            {
+                try { _entries.Dispose(); }
+                finally { _slots.Dispose(); }
+            }
+        }
+
         private sealed class ClientLease(CompilationService owner) : IDisposable
         {
             private CompilationService? _owner = owner;

@@ -10,6 +10,18 @@ public interface ICpuBus
     /// <summary>Raccordement fixe des broches auxiliaires. All préserve les bus existants et les bancs de signaux.</summary>
     CpuBusControlSignals ControlSignals => CpuBusControlSignals.All;
     byte Read(ushort address);
+    /// <summary>Lit le code visible sans transfert, tick ni effet d'E/S. False si le bus ne fournit pas cette capacité.</summary>
+    bool TryReadCode(ushort address, out byte value) { value = 0; return false; }
+    /// <summary>Autorise le report des ticks d'une instruction de lecture entière.
+    /// Les ticks ne modifient pas les pages directes et n'observent pas les registres CPU.
+    /// La capacité et les pages restent stables jusqu'à la libération du CPU.</summary>
+    bool SupportsDeferredReadCycles => false;
+    /// <summary>Page de 256 octets sans effet de lecture, empruntée par le CPU.
+    /// Le propriétaire conserve le stockage ; le CPU libère uniquement son épinglage.</summary>
+    bool TryGetDirectReadPage(ushort address, out ReadOnlyMemory<byte> bytes, out ushort physicalAddress)
+    { bytes = default; physicalAddress = 0; return false; }
+    /// <summary>Termine le cycle d'une lecture directe après Tick et l'échantillonnage des interruptions.</summary>
+    void CompleteDirectReadCycle() { }
     /// <summary>Niveau des données lorsque les sorties d'adresse et R/W du CPU sont libérées par BE.</summary>
     byte ReadFloatingData() => byte.MaxValue;
     void Write(ushort address, byte value);

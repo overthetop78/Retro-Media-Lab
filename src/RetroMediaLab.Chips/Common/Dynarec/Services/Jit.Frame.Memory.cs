@@ -60,6 +60,31 @@ internal static partial class Jit
             }
         }
 
+        private void EnsureCapacity(ulong epoch, int homeBytes, int argumentCount)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(homeBytes);
+            ArgumentOutOfRangeException.ThrowIfNegative(argumentCount);
+            lock (_gate)
+            {
+                if (!_executing || _epoch != epoch)
+                    throw new ObjectDisposedException(nameof(Lease));
+                ExecutionFrame* frame = (ExecutionFrame*)DangerousGetHandle();
+                try
+                {
+                    Grow(ref _homes, ref _homeBytes, checked((nuint)homeBytes));
+                    Grow(ref _arguments, ref _argumentBytes,
+                        checked((nuint)argumentCount * AllocationConstants.SlotBytes));
+                }
+                finally
+                {
+                    frame->Homes = _homes;
+                    frame->HomeBytes = _homeBytes;
+                    frame->Arguments = _arguments;
+                    frame->ArgumentCapacity = _argumentBytes / AllocationConstants.SlotBytes;
+                }
+            }
+        }
+
         private ExecutionFrame* GetPointer(ulong epoch)
         {
             lock (_gate)
@@ -125,6 +150,10 @@ internal static partial class Jit
             }
             internal ExecutionFrame* Pointer
                 => (_owner ?? throw new ObjectDisposedException(nameof(Lease))).GetPointer(_epoch);
+            internal void EnsureCapacity(int homeBytes, int argumentCount)
+                => (_owner ?? throw new ObjectDisposedException(nameof(Lease)))
+                    .EnsureCapacity(_epoch, homeBytes, argumentCount);
+
             public void Dispose()
             {
                 FrameMemory? owner = _owner;

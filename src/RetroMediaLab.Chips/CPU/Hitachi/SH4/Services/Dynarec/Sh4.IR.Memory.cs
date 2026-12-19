@@ -19,7 +19,7 @@ internal sealed partial class Sh4PortableEmitter
             op.Operation == shop_readm && bytes < sizeof(uint));
         if (op.Operation == shop_readm)
         {
-            J.Value value = _b.Read(wideAddress, bytes == sizeof(ulong) ? J.IrType.I64 : J.IrType.I32, access);
+            J.Value value = _b.Read(wideAddress, bytes == sizeof(ulong) ? J.IrType.I64 : J.IrType.I32, access, _callbackCycleOffset);
             if (bytes == sizeof(ulong))
             {
                 // FMOV.D copies raw memory order, unlike arithmetic DR reconstruction.
@@ -34,8 +34,8 @@ internal sealed partial class Sh4PortableEmitter
             if (bytes == sizeof(ulong))
                 value = _b.Binary(J.IrOp.Or, Extend(value, false),
                     _b.Binary(J.IrOp.ShiftLeft, Extend(Read(op.Source2, lane: 1), false),
-                        _b.Constant(32UL), J.IrType.I64), J.IrType.I64);
-            _b.Write(wideAddress, value, access);
+                        U(N.RegisterBits), J.IrType.I64), J.IrType.I64);
+            _b.Write(wideAddress, value, access, _callbackCycleOffset);
         }
         return true;
     }

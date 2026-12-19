@@ -7,22 +7,24 @@ internal static partial class Jit
 
     internal readonly record struct CodeOptions(
         bool Optimize, bool FastMemory, bool DirectLinking,
-        bool ForwardGuestState = true);
+        bool ForwardGuestState = true, bool GuestFloatingEnvironment = true, bool ParameterizedPc = false, bool TrackHelperStateWrites = false);
 
     internal sealed class CodeIdentity : IEquatable<CodeIdentity>
     {
         private readonly IrBlock _block;
+        private readonly Key _bindingKey;
         private readonly MemoryLayout[] _memoryLayouts;
         private readonly int _hash;
         internal FrontendContract Frontend { get; }
         internal Native.Target Target { get; }
         internal CodeOptions Options { get; }
-        internal Key Key => _block.Key;
+        internal Key Key => _bindingKey;
         internal uint BaseCycles => _block.Terminal.Cycles;
         internal int RequiredHomeBytes => checked(_block.Types.Length * AllocationConstants.SlotBytes);
         internal int RequiredArguments => Math.Max(RegisterPools.MemoryHelperArguments,
             _block.Calls.Length == 0 ? 0 : _block.Calls.Max(call => call.Arguments.Length));
         internal Access GetAccess(int index) => _block.Accesses[index];
+        internal ReadOnlySpan<Dependency> CapturedDependencies => _block.Dependencies;
         internal Dependency[] CopyDependencies() => (Dependency[])_block.Dependencies.Clone();
         internal ReadOnlySpan<MemoryLayout> MemoryLayouts => _memoryLayouts;
 
@@ -33,8 +35,14 @@ internal static partial class Jit
             Target = target;
             Options = options;
             _memoryLayouts = memoryLayouts.ToArray();
-            _block = Clone(block);
+            _bindingKey = block.Key;
+            _block = Clone(block, options.ParameterizedPc);
             Verify(_block);
+            if (!options.GuestFloatingEnvironment &&
+                (_block.FloatingStatusObservable ||
+                 _block.Types.Any(type => type is not (IrType.I32 or IrType.I64)) ||
+                 _block.Instructions.Any(node => node.Op is IrOp.ClearFloatingStatus or IrOp.ReadFloatingStatus)))
+                throw new ArgumentException(IrErrors.Type);
             foreach (MemoryLayout layout in _memoryLayouts) layout.Validate();
             if (_memoryLayouts.Select(layout => layout.Space).Distinct().Count() != _memoryLayouts.Length)
                 throw new ArgumentException(IrErrors.Access);
@@ -60,13 +68,16 @@ internal static partial class Jit
             foreach (CallSite call in _block.Calls)
             {
                 hash.Add(call.Helper);
+                hash.Add(call.StateEffects);
                 hash.Add(call.Arguments.Length);
                 foreach (Value argument in call.Arguments) hash.Add(argument);
             }
             _hash = hash.ToHashCode();
         }
 
-        internal IrBlock CreateCompilationBlock() => Clone(_block);
+        // This snapshot is privately owned. Compiler passes must use copy-on-write;
+        // no frontend retains its arrays. Keep Key and GuestSnapshot in identity.
+        internal IrBlock ReadCompilationBlock() => _block;
 
         public bool Equals(CodeIdentity? other)
         {
@@ -88,7 +99,7 @@ internal static partial class Jit
             {
                 CallSite left = _block.Calls[index];
                 CallSite right = other._block.Calls[index];
-                if (left.Helper != right.Helper || !left.Arguments.SequenceEqual(right.Arguments))
+                if (left.Helper != right.Helper || left.StateEffects != right.StateEffects || !left.Arguments.SequenceEqual(right.Arguments))
                     return false;
             }
             return true;
@@ -97,9 +108,24 @@ internal static partial class Jit
         public override bool Equals(object? other) => other is CodeIdentity identity && Equals(identity);
         public override int GetHashCode() => _hash;
 
-        private static IrBlock Clone(IrBlock block)
-            => new(block.Key, block.StateBytes, block.Instructions, block.Types,
+        private static IrBlock Clone(IrBlock block, bool parameterizedPc)
+        {
+            Instruction[] instructions = block.Instructions;
+            Key codeKey = block.Key;
+            if (parameterizedPc)
+            {
+                // Explicit frontend contract: all other PC uses are runtime state
+                // loads. Only one entry checkpoint may be made relative to the binding.
+                Instruction[] checkpoints = instructions.Where(node => node.Op == IrOp.Checkpoint).ToArray();
+                if (checkpoints.Length != 1 || checkpoints[0].Immediate != block.Key.Pc || checkpoints[0].High != 0)
+                    throw new ArgumentException(IrErrors.Capture);
+                instructions = instructions.Select(node => node.Op == IrOp.Checkpoint
+                    ? node with { Immediate = 0 } : node).ToArray();
+                codeKey = codeKey with { Pc = 0 };
+            }
+            return new(codeKey, block.StateBytes, instructions, block.Types,
                 block.Accesses, block.Calls, block.Dependencies,
                 block.GuestSnapshot, block.Terminal, block.FloatingStatusObservable);
+        }
     }
 }

@@ -3,6 +3,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH4;
 internal static class Sh4PortableConstants
 {
     internal const int VirtualRegionShift = 29;
+    internal const uint RegisterBits = sizeof(uint) * 8;
     internal const uint ControlRegion = 7;
 
     internal enum Helper
@@ -32,6 +33,8 @@ internal static class Sh4PortableConstants
     internal const uint StatusCodeMask = 0x70008000;
     internal const ulong MmuMode = 1UL << 32;
     internal const int InstructionPointOffset = 400;
+    internal const int PrepaidCyclesOffset = InstructionPointOffset + sizeof(ulong);
+    internal const float NominalClockMegahertz = 200f;
     internal const uint StoreQueueRegion = 0x38;
     internal const string DebugOneFormat = "debug_1: {0:X8}";
     internal const string DebugThreeFormat = "debug_3: {0:X8}, {1:X8}, {2:X8}";
@@ -40,11 +43,12 @@ internal static class Sh4PortableConstants
     internal const uint FloatInfinity = 0x7F800000, FloatCanonicalNaN = 0x7FBFFFFF;
     internal const string ParameterError = "Invalid SH-4 SHIL parameter.";
     internal const string StateError = "Invalid SH-4 portable native state.";
+    internal const string KeyStateError = "Invalid SH-4 native key at {0:X8}: expected {1:X16}/{2:X16}, actual {3:X16}/{4:X16}.";
     internal const string ClockError = "SH-4 cycles belong to the machine scheduler.";
     internal const string ContextCommitError = "SH-4 context reservation was not committed at its requested address.";
     internal const string ContextAlreadyBound = "SH-4 context storage is already bound.";
     internal const string FrontendId = "1d14acc1-d365-4453-8772-ce69863d71e2";
-    internal const ulong FrontendRevision = 1, StateRevision = 1, HelperRevision = 1;
+    internal const ulong FrontendRevision = 1, StateRevision = 2, HelperRevision = 1;
     internal const uint HotThreshold = 2, RetryDispatches = 64;
     internal const int MaximumBindings = 4096, DependencyPageShift = 12;
 }

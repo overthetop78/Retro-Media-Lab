@@ -1,3 +1,6 @@
+using RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Contracts;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Contracts;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Contracts;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Contracts;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelBPlus.Contracts;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Contracts;
@@ -9,6 +12,13 @@ namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Com
 /// <summary>Données de la carte commune BBC ; la sérialisation est assurée par EmulatorCore.</summary>
 internal sealed record BbcMicroState
 {
+    public int Version { get; init; }
+    public TubeUlaState? Tube { get; init; }
+    public TurboBoardState? Turbo { get; init; }
+    public MasterMemoryState? MasterMemory { get; init; }
+    public MasterClockState? MasterClock { get; init; }
+    public UserPortPointerState? Pointer { get; init; }
+    public long PointerWakeTick { get; init; } = long.MaxValue;
     public required byte[] Ram { get; init; }
     public required ModelBPlusMemoryState? PlusMemory { get; init; }
     public required int CyclesPerFrame { get; init; }

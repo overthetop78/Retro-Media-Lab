@@ -31,7 +31,7 @@ internal static partial class Jit
                     block.Types[input.Id] != input.Type || !scopes.CanUse(input.Id))
                     throw new ArgumentException(IrErrors.Definition);
             }
-            bool effectOnly = node.Op is IrOp.StoreState or IrOp.WriteMemory or IrOp.Checkpoint or IrOp.Guard or IrOp.If or IrOp.EndIf;
+            bool effectOnly = node.Op is IrOp.StoreState or IrOp.WriteMemory or IrOp.Checkpoint or IrOp.Guard or IrOp.If or IrOp.EndIf or IrOp.ClearFloatingStatus;
             if (node.Op != IrOp.Call && effectOnly != node.Result.IsNone)
                 throw new ArgumentException(IrErrors.Result);
             if (!node.Result.IsNone)

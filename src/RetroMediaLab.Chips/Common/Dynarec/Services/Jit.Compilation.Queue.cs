@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 namespace RetroMediaLab.Chips.Common.Dynarec;
 
@@ -21,7 +22,7 @@ internal static partial class Jit
         private readonly SemaphoreSlim _slots;
         private readonly CancellationTokenSource _stop;
         private readonly Dictionary<Key, CompilationWork> _pending = [];
-        private readonly List<CompilationWork> _ready;
+        private readonly ConcurrentQueue<CompilationWork> _ready = new();
         private bool _disposed;
         private bool _pumping;
 
@@ -37,7 +38,6 @@ internal static partial class Jit
             _maximumPending = maximumPending;
             _cache = cache;
             _slots = slots;
-            _ready = new List<CompilationWork>(maximumPending);
             _stop = new CancellationTokenSource();
         }
 
@@ -82,7 +82,11 @@ internal static partial class Jit
                     flow = ExecutionContext.SuppressFlow();
                     suppressed = true;
                 }
-                work.Completion = Task.Run(() => CompileAsync(work));
+                work.Completion = Task.Run(async () =>
+                {
+                    try { await CompileAsync(work).ConfigureAwait(false); }
+                    finally { _ready.Enqueue(work); }
+                });
                 return true;
             }
             catch

@@ -9,7 +9,7 @@ using Model = RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMaster.Constants.
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Services;
 
 /// <summary>Carte interne ADC06 : 65C102 à 4 MHz, 64 Kio de RAM et ROM de démarrage déconnectable.</summary>
-internal sealed class TurboBoard : ICpuBus, IDisposable
+internal sealed partial class TurboBoard : ICpuBus, IDisposable
 {
     private readonly TubeUla _tube;
     private readonly byte[] _ram = new byte[C.TurboRamBytes];

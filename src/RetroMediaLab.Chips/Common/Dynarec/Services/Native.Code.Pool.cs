@@ -9,6 +9,22 @@ internal static partial class Native
         private static RegionAllocator? _allocator;
         private static int _active;
 
+        internal sealed class CapacityException(int requestedBytes)
+            : OutOfMemoryException(MappingErrors.Full)
+        {
+            internal int RequestedBytes { get; } = requestedBytes;
+        }
+
+        internal static bool HasCapacity(int bytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+            int aligned = checked((bytes + MappingConstants.CodeAlignment - 1)
+                & -MappingConstants.CodeAlignment);
+            PendingReleases.Drain();
+            lock (Gate)
+                return _allocator?.CanAllocate(aligned) ?? aligned <= _capacity;
+        }
+
         internal static void Configure(int capacity)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
@@ -40,7 +56,7 @@ internal static partial class Native
                 if (offset < 0)
                 {
                     if (_active == 0) CloseMapping();
-                    throw new OutOfMemoryException(MappingErrors.Full);
+                    throw new CapacityException(aligned);
                 }
                 try
                 {

@@ -5,13 +5,25 @@ internal static partial class Jit
     internal sealed unsafe partial class ExecutionEngine
     {
         private bool _nativeBlocked;
+        private int _requiredNativeCapacity;
 
         private void ObserveForCompilation(Key key)
         {
-            if (_nativeBlocked || _compilations.IsPending(key))
+            if (_nativeBlocked || _compilations.IsPending(key) || !_bindings.CanInstall(key))
                 return;
+            if (_requiredNativeCapacity != 0)
+            {
+                if (!_bindings.ReclaimCapacity(_requiredNativeCapacity))
+                    return;
+                _requiredNativeCapacity = 0;
+            }
             if (!_heat.TryGetValue(key, out uint remaining))
+            {
+                if (_heat.Count >= _policy.MaximumBindings)
+                    _heat.Remove(_heatOrder.Dequeue());
+                _heatOrder.Enqueue(key);
                 remaining = _policy.HotThreshold;
+            }
             if (remaining > 1)
             {
                 _heat[key] = remaining - 1;
@@ -24,18 +36,19 @@ internal static partial class Jit
             capture.Validate();
             if (capture.Status != CaptureStatus.Ready)
                 return;
-            IrBlock block = capture.Block!;
-            ValidateCapture(key, block);
             var identity = new CodeIdentity(_frontend.Contract, _target,
-                _options, _memory.Layouts, block);
-            DependencyIndex.Ticket ticket = _dependencies.Capture(block.Dependencies);
+                _options, _memory.Layouts, capture.Block!);
+            ValidateCapture(key, identity);
+            DependencyIndex.Ticket ticket = _dependencies.Capture(identity.CapturedDependencies);
             bool transferred = false;
             try
             {
                 if (_code.TryAcquire(identity, out var cached))
                 {
                     if (_bindings.Install(_generation, identity, cached!, out var installed))
+                    {
                         ObserveInstallation(installed!);
+                    }
                     return;
                 }
                 transferred = _compilations.Request(identity, ticket, _generation);
@@ -47,10 +60,10 @@ internal static partial class Jit
             }
         }
 
-        private void ValidateCapture(Key key, IrBlock block)
+        private void ValidateCapture(Key key, CodeIdentity identity)
         {
-            Verify(block);
-            if (block.Key != key || block.StateBytes != _frontend.StateBytes)
+            IrBlock block = identity.ReadCompilationBlock();
+            if (identity.Key != key || block.StateBytes != _frontend.StateBytes)
                 throw new InvalidOperationException(IrErrors.Capture);
             foreach (Instruction instruction in block.Instructions)
             {
@@ -60,7 +73,8 @@ internal static partial class Jit
                 if ((uint)call.Helper >= (uint)_frontend.Helpers.Count)
                     throw new InvalidOperationException(IrErrors.Capture);
                 HelperSignature signature = _frontend.Helpers[call.Helper];
-                if (call.Arguments.Length != signature.Arguments.Length ||
+                if (call.StateEffects != signature.StateEffects ||
+                    call.Arguments.Length != signature.Arguments.Length ||
                     (instruction.Result.IsNone ? (IrType?)null : instruction.Result.Type) != signature.Result)
                     throw new InvalidOperationException(IrErrors.Capture);
                 for (int index = 0; index < call.Arguments.Length; index++)
@@ -82,6 +96,12 @@ internal static partial class Jit
                 {
                     LastNativeUnavailability = unavailable;
                     _nativeBlocked = !unavailable.Retryable;
+                    if (exception is Native.CodePool.CapacityException capacity)
+                    {
+                        _requiredNativeCapacity = Math.Max(_requiredNativeCapacity, capacity.RequestedBytes);
+                        if (_bindings.ReclaimCapacity(_requiredNativeCapacity))
+                            _requiredNativeCapacity = 0;
+                    }
                     return;
                 }
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
@@ -90,9 +110,11 @@ internal static partial class Jit
                 return;
             if (_bindings.TryGet(work.Identity.Key, out _))
                 return;
-            // Install consumes the lease even if capacity prevents publication.
+            // Install consumes the lease and retires the oldest binding at capacity.
             if (_bindings.Install(_generation, work.Identity, work.TakeCode(), out var installed))
+            {
                 ObserveInstallation(installed!);
+            }
         }
 
         internal void InvalidateCode()
@@ -101,6 +123,7 @@ internal static partial class Jit
             _generation = checked(_generation + 1);
             _bindings.RetireAll();
             _heat.Clear();
+            _heatOrder.Clear();
         }
 
         internal void RetryNativeCompilation()
@@ -110,8 +133,10 @@ internal static partial class Jit
                 throw new InvalidOperationException(IrErrors.FrameBusy);
             _nativeBlocked = false;
             _entryRetryRemaining = 0;
+            _requiredNativeCapacity = 0;
             LastNativeUnavailability = null;
             _heat.Clear();
+            _heatOrder.Clear();
         }
     }
 }

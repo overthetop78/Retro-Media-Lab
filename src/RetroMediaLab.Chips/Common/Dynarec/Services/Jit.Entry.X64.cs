@@ -40,14 +40,22 @@ internal static partial class Jit
         emitter.Move(windows ? X64.Register.Rcx : X64.Register.Rdi, context, X64.Width.Qword);
         emitter.Load(context, FrameOffsets.Homes, homes, X64.Width.Qword);
         emitter.StoreMxcsr(context, FrameOffsets.HostMxcsr);
+        emitter.Load(context, FrameOffsets.SkipGuestFloatingEnvironment, X64.Register.Rax, X64.Width.Dword);
+        emitter.Test(X64.Register.Rax, X64.Register.Rax, X64.Width.Dword);
+        int skipLoad = emitter.ReserveJump(X64.Condition.NotZero);
         emitter.LoadMxcsr(context, FrameOffsets.GuestMxcsr);
+        emitter.PatchJump(skipLoad, emitter.Position);
         int returnFixup = emitter.ReserveAddress(X64.Register.Rax);
         emitter.Store(X64.Register.Rax, context, FrameOffsets.ReturnAddress, X64.Width.Qword);
         emitter.Load(context, FrameOffsets.Entry, X64.Register.Rax, X64.Width.Qword);
         emitter.JumpRegister(X64.Register.Rax);
 
         int returnOffset = emitter.Position;
+        emitter.Load(context, FrameOffsets.SkipGuestFloatingEnvironment, X64.Register.Rax, X64.Width.Dword);
+        emitter.Test(X64.Register.Rax, X64.Register.Rax, X64.Width.Dword);
+        int skipStore = emitter.ReserveJump(X64.Condition.NotZero);
         emitter.StoreMxcsr(context, FrameOffsets.GuestMxcsr);
+        emitter.PatchJump(skipStore, emitter.Position);
         emitter.LoadMxcsr(context, FrameOffsets.HostMxcsr);
         for (int index = layout.VectorRegisters.Length - 1; index >= 0; index--)
         {

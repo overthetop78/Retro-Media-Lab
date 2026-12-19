@@ -18,6 +18,15 @@ internal static partial class Native
             _blocks.Add(new(0, capacity));
         }
 
+        internal bool CanAllocate(int bytes)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+            foreach (FreeBlock block in _blocks)
+                if (block.Size >= bytes)
+                    return true;
+            return false;
+        }
+
         internal int Allocate(int bytes)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);

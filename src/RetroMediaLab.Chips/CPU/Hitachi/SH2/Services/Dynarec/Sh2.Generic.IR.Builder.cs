@@ -19,7 +19,7 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
             _key = key;
             _opcode = (ushort)(key.Mode >> N.PointBits);
             _kind = Sh2GenericInstructionSet.Decode(_opcode);
-            _b = new J.Builder(key, layout.StateBytes);
+            _b = new J.Builder(key, layout.StateBytes, floatingStatusObservable: false);
             _b.Checkpoint(key.Pc, 0);
         }
         private int Rn => (_opcode >> 8) & (N.RegisterCount - 1);
@@ -45,10 +45,10 @@ public partial class Sh2<TBus> where TBus : Contracts.ISh2Bus
         private J.Value Wide(J.Value value, bool signed)
             => _b.Unary(signed ? J.IrOp.SignExtend : J.IrOp.ZeroExtend, value, J.IrType.I64);
         private J.Value AccumulatorLow => Low32(Accumulator);
-        private J.Value AccumulatorHigh => Low32(_b.Binary(J.IrOp.ShiftRight, Accumulator, _b.Constant(32UL), J.IrType.I64));
+        private J.Value AccumulatorHigh => Low32(_b.Binary(J.IrOp.ShiftRight, Accumulator, U(N.RegisterBits), J.IrType.I64));
         private void StoreAccumulatorParts(J.Value high, J.Value low)
             => StoreAccumulator(_b.Binary(J.IrOp.Or,
-                _b.Binary(J.IrOp.ShiftLeft, Wide(high, false), _b.Constant(32UL), J.IrType.I64),
+                _b.Binary(J.IrOp.ShiftLeft, Wide(high, false), U(N.RegisterBits), J.IrType.I64),
                 Wide(low, false), J.IrType.I64));
         private static J.Access RegisterAccess => new(N.RegisterSpace, sizeof(uint), sizeof(uint), J.ByteOrder.Little, false);
         private J.Value Register(int index)
