@@ -289,7 +289,7 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
         uint paletteIndex = 0;
         if (IsPaletted())
         {
-            if (IsGpuHandledPaletted(_customTextures, Tsp, Tcw, Area))
+            if (IsGpuHandledPaletted(_module, _customTextures, Tsp, Tcw, Area))
             {
                 TextureType = PvrTextureType._8;
                 GpuPalette = true;

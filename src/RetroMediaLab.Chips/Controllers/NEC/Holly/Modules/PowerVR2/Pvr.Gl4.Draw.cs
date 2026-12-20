@@ -327,7 +327,7 @@ internal static unsafe partial class PvrGl4
         cache.DepthMask(1);
     }
 
-    private static uint CreateColorFboTexture(int width, int height)
+    private static uint CreateColorFboTexture(PvrGlGraphicsContext graphicsContext, int width, int height)
     {
         PvrGlCache cache = PvrGl.CommandCache;
         uint texture = cache.GenTexture();
@@ -351,7 +351,7 @@ internal static unsafe partial class PvrGl4
         for (int i = 0; i < 2; i++)
         {
             PvrGl.BindFramebuffer(PvrGl.Framebuffer, graphicsContext.OitTargets.GeometryFbo[i]);
-            graphicsContext.OitTargets.OpaqueTextureId[i] = CreateColorFboTexture(width, height);
+            graphicsContext.OitTargets.OpaqueTextureId[i] = CreateColorFboTexture(graphicsContext, width, height);
 
             uint depthStencil = i == 0 ? graphicsContext.OitTargets.StencilTextureId : graphicsContext.OitTargets.DepthTextureId;
             cache.BindTexture(PvrGl.Texture2D, depthStencil);

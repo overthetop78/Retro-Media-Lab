@@ -605,7 +605,7 @@ void main()
         }
         PvrGlVertexArray.Unbind(context);
         context.QuadDrawer = new PvrGlQuadDrawer(context);
-        PvrGles.Check(graphicsContext.Module);
+        PvrGles.Check(context.Module);
     }
 
     internal static void Resize(PvrGlGraphicsContext graphicsContext, int width, int height)

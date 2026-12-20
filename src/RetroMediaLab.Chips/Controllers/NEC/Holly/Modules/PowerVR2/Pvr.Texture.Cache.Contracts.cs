@@ -108,10 +108,10 @@ internal abstract unsafe partial class PvrBaseTextureCacheData
 
     internal virtual bool Force32BitTexture(PvrTextureType type) => false;
 
-    internal static bool IsGpuHandledPaletted(PvrCustomTexture customTextures, TSP tsp, TCW tcw, int area) =>
+    internal static bool IsGpuHandledPaletted(PvrGraphicsModule module, PvrCustomTexture customTextures, TSP tsp, TCW tcw, int area) =>
         (PixelFormat)tcw.PixelFmt is (PixelFormat.PixelPal4 or PixelFormat.PixelPal8)
-        && _module.TextureUpscale == 1
-        && !_module.DumpTextures
+        && module.TextureUpscale == 1
+        && !module.DumpTextures
         && !customTextures.Enabled()
         && tsp.FilterMode <= 1
         && tcw.MipMapped == 0
@@ -152,7 +152,7 @@ internal abstract class PvrBaseTextureCache<T> where T : PvrBaseTextureCacheData
         ulong key = tsp.full & TspTextureCacheMask;
         if ((PixelFormat)tcw.PixelFmt is PixelFormat.PixelPal4 or PixelFormat.PixelPal8)
         {
-            if (PvrBaseTextureCacheData.IsGpuHandledPaletted(_customTextures, tsp, tcw, area))
+            if (PvrBaseTextureCacheData.IsGpuHandledPaletted(_module, _customTextures, tsp, tcw, area))
                 key |= (ulong)(tcw.full & TcwPalTextureCacheMask) << 32;
             else
                 key |= ((ulong)tcw.full << 32) | ((_module.Registers.PAL_RAM_CTRL & 3u) << 6) | (tsp.FilterMode != 0 ? 1u << 8 : 0u);

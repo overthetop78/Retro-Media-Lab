@@ -17,9 +17,9 @@ internal static partial class Dynarec
                     : throw Errors.Create(ErrorCode.Target);
                 HostArchitecture architecture = RuntimeInformation.ProcessArchitecture switch
                 {
-                    System.Runtime.InteropServices.Architecture.X86 => HostArchitecture.X86,
-                    System.Runtime.InteropServices.Architecture.X64 => HostArchitecture.X64,
-                    System.Runtime.InteropServices.Architecture.Arm64 => HostArchitecture.Arm64,
+                    global::System.Runtime.InteropServices.Architecture.X86 => HostArchitecture.X86,
+                    global::System.Runtime.InteropServices.Architecture.X64 => HostArchitecture.X64,
+                    global::System.Runtime.InteropServices.Architecture.Arm64 => HostArchitecture.Arm64,
                     _ => throw Errors.Create(ErrorCode.Target)
                 };
                 if (architecture == HostArchitecture.X86 && system == HostSystem.MacOS)

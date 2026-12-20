@@ -386,7 +386,7 @@ internal sealed partial class PvrDx11Context
         {
             Renderer = null;
         }
-        Term();
+        TerminateResources();
         if (Init(true))
         {
             Renderer = wasOit

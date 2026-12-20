@@ -18,14 +18,14 @@ public sealed partial class Yx5200
         _remoteNumberPending = false;
         _amplifierEnabled = false;
         _amplifierGain = 0;
-        _equalizerPreset = Enums.Yx5200EqualizerPreset.Normal;
+        _equalizerPreset = Yx5200EqualizerPreset.Normal;
         _equalizerAudioApplied = false;
         _mode = Yx5200PlaybackMode.Single;
         _randomSeed = 1;
-        _selectedDevice = _media.AvailableDevices.Contains(Enums.Yx5200MediaDevice.Usb)
-            ? Enums.Yx5200MediaDevice.Usb : _media.AvailableDevices.Contains(Enums.Yx5200MediaDevice.Sd)
-                ? Enums.Yx5200MediaDevice.Sd : Enums.Yx5200MediaDevice.Flash;
-        _trackAddress = new(_selectedDevice, Enums.Yx5200MediaKind.Index, 0, 0);
+        _selectedDevice = _media.AvailableDevices.Contains(Yx5200MediaDevice.Usb)
+            ? Yx5200MediaDevice.Usb : _media.AvailableDevices.Contains(Yx5200MediaDevice.Sd)
+                ? Yx5200MediaDevice.Sd : Yx5200MediaDevice.Flash;
+        _trackAddress = new(_selectedDevice, Yx5200MediaKind.Index, 0, 0);
         if (_media.AvailableDevices.Count == 0) Sleep();
     }
 

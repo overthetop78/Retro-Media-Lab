@@ -10,10 +10,10 @@ public sealed partial class CpuArm26
     // Cache unifié virtuel : quatre ensembles, 64 voies, lignes de quatre mots.
     // Une entrée contient réellement les données : une écriture DMA ne devient
     // visible qu'après invalidation, comme sur le composant sans cohérence DMA.
-    private readonly uint[] _cacheWords = model == Arm26Model.Arm3 ? new uint[Arm3Constants.CacheWordCount] : [];
-    private readonly uint[] _cacheTags = model == Arm26Model.Arm3 ? new uint[Arm3Constants.CacheLineCount] : [];
-    private readonly bool[] _cacheValid = model == Arm26Model.Arm3 ? new bool[Arm3Constants.CacheLineCount] : [];
-    private readonly Dictionary<uint, int> _cacheIndex = new(model == Arm26Model.Arm3 ? Arm3Constants.CacheLineCount : 0);
+    private readonly uint[] _cacheWords;
+    private readonly uint[] _cacheTags;
+    private readonly bool[] _cacheValid;
+    private readonly Dictionary<uint, int> _cacheIndex;
     // Derived lookup hints, never part of the serialized ARM3 cache.
     private int _instructionCacheHint = Arm3Constants.NoPendingCacheLine;
     private int _dataCacheHint = Arm3Constants.NoPendingCacheLine;

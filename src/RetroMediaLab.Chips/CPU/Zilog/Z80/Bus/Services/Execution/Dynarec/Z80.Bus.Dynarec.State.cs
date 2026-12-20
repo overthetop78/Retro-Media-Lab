@@ -76,7 +76,7 @@ public sealed partial class CpuZ80
         MemoryMarshal.Write(MemoryMarshal.AsBytes(w.AsSpan()).Slice(Z80BusCompilationConstants.ModeOffset), in mode);
         ulong variant = BusJitVariant;
         MemoryMarshal.Write(MemoryMarshal.AsBytes(w.AsSpan()).Slice(Z80BusCompilationConstants.VariantOffset), in variant);
-        return new(_registers.PC, mode, variant);
+        return new(_registers.PC, mode, variant, 0);
     }
 
     private bool BusJitRequiresSample => _flow is

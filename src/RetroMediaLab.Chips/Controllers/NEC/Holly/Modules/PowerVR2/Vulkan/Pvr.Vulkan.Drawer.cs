@@ -640,7 +640,7 @@ internal unsafe sealed partial class PvrVulkanScreenDrawer
             ImageView[] attachments = [default, _depthAttachment.GetImageView()];
             while (_colorAttachments.Count < size)
             {
-                PvrVulkanFramebufferAttachment attachment = new(vulkan.GetPhysicalDevice(), device);
+                PvrVulkanFramebufferAttachment attachment = new(vulkan);
                 _colorAttachments.Add(attachment);
                 ImageUsageFlags usage = ImageUsageFlags.ColorAttachmentBit;
                 if (GetContext().Module.EmulateFramebuffer)

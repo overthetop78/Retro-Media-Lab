@@ -17,8 +17,6 @@ Pour la campagne `MultiThread`, ajouter une ligne portant ce nom et le commit co
 
 ## Hôte et version
 
-- Date de relance : 19 décembre 2026.
-- Base Git des références historiques : `36107b1f96a804a04350301fc8e2940cd5003b0f` ; les mentions `+ worktree` identifient les anciennes mesures non commitées. Base de MAJ 2 : `973acc91bfc09f605cda80abc0fb989b316ab8c4`. Les empreintes des DLL figurent dans les résultats JSON et les manifests de build.
 - CPU : AMD Ryzen 7 5700X, 8 cœurs / 16 threads.
 - RAM physique déclarée par Windows : 34 279 882 752 octets.
 - GPU : NVIDIA GeForce RTX 4070 SUPER ; pilote 32.0.16.2140.
@@ -37,7 +35,7 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model A avec extension RAM 32
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 53.299 | 16.206 | 318.795 | 73.374 | 304.410 | 59.704 |
 | MAJ 2 | 973acc91b | 54.324 | 21.653 | 313.658 | 138.495 | 324.398 | 132.031 |
-| MultiThread | f933fe0268 | — | — | — | — | — | — |
+| MultiThread | 5f630b46ca | — | — | — | — | — | — |
 
 ### BbcMicroModelB
 

@@ -607,7 +607,7 @@ internal partial class Sh4Interpreter
         context.Mac = 0;
     }
 
-    private static void ExecuteBranchDelaySlot() => Instance!.ExecuteDelaySlot();
+    private void ExecuteBranchDelaySlot() => ExecuteDelaySlot();
 
     internal partial void Execute_i0000_nnnn_0010_0011(Sh4Context context, uint opcode)
     {
@@ -633,7 +633,7 @@ internal partial class Sh4Interpreter
     internal partial void Execute_i0000_0000_0010_1011(Sh4Context context, uint opcode)
     {
         uint target = context.Spc;
-        bool interruptPending = Instance!.ExecuteReturnFromExceptionDelaySlot();
+        bool interruptPending = ExecuteReturnFromExceptionDelaySlot();
         context.ProgramCounter = target;
         if (interruptPending)
             _interrupts.Update();

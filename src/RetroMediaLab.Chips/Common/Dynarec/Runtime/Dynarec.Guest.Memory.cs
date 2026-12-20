@@ -356,9 +356,9 @@ internal static unsafe partial class Dynarec
                                 nuint writeEnd = checked((nuint)start + (nuint)count);
                                 nuint backingEnd = checked((nuint)backing.Native->Host + (nuint)backing.Native->Length);
                                 nuint end = writeEnd < backingEnd ? writeEnd : backingEnd;
-                                ulong offset = (ulong)(begin - (nuint)backing.Native->Host);
+                                ulong backingOffset = (ulong)(begin - (nuint)backing.Native->Host);
                                 NotifyChanged(_layout.Space(alias.Space).Id,
-                                    checked(alias.Address + offset), (ulong)(end - begin));
+                                    checked(alias.Address + backingOffset), (ulong)(end - begin));
                             }
                     }
                 bytes -= count;

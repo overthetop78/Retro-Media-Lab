@@ -1,3 +1,4 @@
+using Arm3Constants = RetroMediaLab.Chips.CPU.ARM.ARM3.Constants.Arm3Constants;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Enums;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Contracts;
 using RetroMediaLab.Chips.CPU.ARM.Common.ARM26.Interfaces;
@@ -23,6 +24,10 @@ public sealed partial class CpuArm26 : ICpuArm26
     {
         this.bus = bus;
         this.model = model;
+        _cacheWords = model == Arm26Model.Arm3 ? new uint[Arm3Constants.CacheWordCount] : [];
+        _cacheTags = model == Arm26Model.Arm3 ? new uint[Arm3Constants.CacheLineCount] : [];
+        _cacheValid = model == Arm26Model.Arm3 ? new bool[Arm3Constants.CacheLineCount] : [];
+        _cacheIndex = new Dictionary<uint, int>(model == Arm26Model.Arm3 ? Arm3Constants.CacheLineCount : 0);
     }
     private readonly uint[] _registers = GC.AllocateArray<uint>(Arm26CompilationConstants.StateWords, pinned: true);
     private readonly uint[,] _banks = new uint[Arm26Constants.ModeCount, Arm26Constants.FiqBankedRegisters];

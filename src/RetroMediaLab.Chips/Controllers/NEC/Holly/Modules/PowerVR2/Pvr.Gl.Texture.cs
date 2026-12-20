@@ -31,7 +31,7 @@ internal sealed unsafe partial class PvrGlTextureCacheData
             case PvrTextureType._8:
                 bytesPerPixel = 1;
                 glType = PvrGl.UnsignedByte;
-                components = _cache.Context.GetMajorVersion() >= 3 ? PvrGl.Red : PvrGl.Alpha;
+                components = (uint)(_cache.Context.GetMajorVersion() >= 3 ? PvrGl.Red : PvrGl.Alpha);
                 internalFormat = PvrGles.R8;
                 break;
             default:

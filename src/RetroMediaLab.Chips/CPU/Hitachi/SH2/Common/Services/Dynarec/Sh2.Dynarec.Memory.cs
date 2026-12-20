@@ -41,7 +41,7 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
         private byte[]? _physicalMapped;
         private bool _readViewsInstalled;
 
-        private void PinReadView<T>(ulong space, Memory<T> source, bool writable = false) where T : unmanaged
+        private void PinReadView<T>(ulong space, ReadOnlyMemory<T> source, bool writable = false) where T : unmanaged
         {
             if (source.IsEmpty) throw new InvalidOperationException(Sh2CompilationConstants.MemoryError);
             Dynarec.GuestMemory context = _memory ?? throw new InvalidOperationException(Sh2CompilationConstants.MemoryError);

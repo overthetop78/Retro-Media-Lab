@@ -63,9 +63,9 @@ internal sealed partial class Sh4PortableEmitter
             {
                 if (resumed && !op.DelaySlot)
                 {
-                    uint before = InstructionCyclesBefore(op.GuestOffset);
-                    StoreState(Sh4CompilationConstants.PrepaidCyclesOffset, U(_block.GuestCycles - before));
-                    Charge(before);
+                    uint resumeCyclesBefore = InstructionCyclesBefore(op.GuestOffset);
+                    StoreState(Sh4CompilationConstants.PrepaidCyclesOffset, U(_block.GuestCycles - resumeCyclesBefore));
+                    Charge(resumeCyclesBefore);
                     _b.Exit(Dynarec.ExitReason.Stop, Destination(U(pc)));
                     return FinishRegion();
                 }

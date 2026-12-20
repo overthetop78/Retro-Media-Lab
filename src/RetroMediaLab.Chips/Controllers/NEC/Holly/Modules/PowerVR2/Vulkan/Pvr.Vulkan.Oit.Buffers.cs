@@ -147,7 +147,7 @@ internal unsafe sealed class PvrVulkanOitBuffers
 
     private sealed class CounterReadback(PvrVulkanOitBuffers owner) : IPvrVulkanDeletable
     {
-        internal readonly PvrVulkanBuffer Buffer = new(sizeof(uint), BufferUsageFlags.TransferDstBit,
+        internal readonly PvrVulkanBuffer Buffer = new(owner._context, sizeof(uint), BufferUsageFlags.TransferDstBit,
             MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCachedBit);
         internal ulong Capacity;
         internal bool Pending;

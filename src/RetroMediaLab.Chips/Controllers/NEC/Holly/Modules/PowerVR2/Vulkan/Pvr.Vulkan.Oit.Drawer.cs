@@ -457,7 +457,7 @@ internal abstract unsafe partial class PvrVulkanOitDrawer
         GetContext().Api.CmdBindVertexBuffers(commandBuffer, 0, 1, &buffer, &offset);
     }
 
-    private static void ShaderWriteBarrier(CommandBuffer commandBuffer)
+    private void ShaderWriteBarrier(CommandBuffer commandBuffer)
     {
         MemoryBarrier barrier = new() { SType = StructureType.MemoryBarrier,
             SrcAccessMask = AccessFlags.ShaderWriteBit, DstAccessMask = AccessFlags.ShaderReadBit };

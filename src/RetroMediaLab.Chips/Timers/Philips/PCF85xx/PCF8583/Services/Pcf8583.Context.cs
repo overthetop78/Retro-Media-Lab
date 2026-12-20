@@ -28,11 +28,11 @@ public sealed partial class Pcf8583
         return stream.ToArray();
     }
 
-    public bool CanLoadContext(ReadOnlySpan<byte> state) => ParseContext(Pcf8583BusState) is not null;
+    public bool CanLoadContext(ReadOnlySpan<byte> state) => ParseContext(state) is not null;
 
     public void LoadContext(ReadOnlySpan<byte> state)
     {
-        var parsed = ParseContext(Pcf8583BusState) ?? throw new ArgumentException("Invalid PCF8583 context.", nameof(Pcf8583BusState));
+        var parsed = ParseContext(state) ?? throw new ArgumentException("Invalid PCF8583 context.", nameof(state));
         parsed._memory.CopyTo(_memory, 0); parsed._capture.CopyTo(_capture, 0);
         _fraction = parsed._fraction;
         _state = parsed._state;
@@ -49,10 +49,10 @@ public sealed partial class Pcf8583
 
     private Pcf8583? ParseContext(ReadOnlySpan<byte> state)
     {
-        if (Pcf8583BusState.Length != ContextSize) return null;
+        if (state.Length != ContextSize) return null;
         try
         {
-            using var stream = new MemoryStream(Pcf8583BusState.ToArray(), writable: false);
+            using var stream = new MemoryStream(state.ToArray(), writable: false);
             using var reader = new BinaryReader(stream);
             if (reader.ReadUInt32() != 0x85830001u || reader.ReadInt32() != _ticksPerSecond
                 || reader.ReadInt32() != _slaveAddress) return null;
