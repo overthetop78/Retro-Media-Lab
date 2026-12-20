@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Buffers.Binary;
 using System.IO;
 using System.Net;
@@ -301,5 +302,21 @@ internal static class DreamcastNetwork
         public int ModemAvailable() => DreamcastNetworkSession.ModemAvailable();
         public void ReceiveEthernetFrame(ReadOnlySpan<byte> frame) => DreamcastNetworkSession.ReceiveEthernetFrame(frame);
         public void Dispose() => Release();
+    }
+}
+
+internal sealed partial class DreamcastEmulator
+{
+    internal partial void SetNetworkState(bool online)
+    {
+        if (TryRunOnExecutionOwner(() => SetNetworkState(online))) return;
+        if (DreamcastSettings.Network.Online != online)
+        {
+            DreamcastSettings.Network.Online = online;
+            Debug.WriteLine($"Network state {(online ? 1 : 0)}");
+            ConfigureOnlineSession(online);
+            DreamcastEvents.Broadcast(DreamcastEvent.Network);
+        }
+        DreamcastSettings.Input.FastForwardMode &= !online;
     }
 }

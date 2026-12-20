@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;

@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
 

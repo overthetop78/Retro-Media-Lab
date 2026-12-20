@@ -562,7 +562,7 @@ internal static class BbcMicroStateConstants
 }
 ```
 
-### `src\RetroMediaLab.Emulation.Acorn\Emulators\AcornEmu\Machines\BbcMicro\Common\Contracts\BbcMicro.State.cs`
+### `src\RetroMediaLab.Emulation.Acorn\Emulators\AcornEmu\Machines\BbcMicro\Common\Contracts\Bbc.Micro.State.cs`
 
 Code à remplacer :
 

@@ -1,7 +1,7 @@
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
 using RetroMediaLab.Chips.IO.MOS.MCS6500.Chip6522.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services;
 
 namespace RetroMediaLab.Tests.Emulation;
 

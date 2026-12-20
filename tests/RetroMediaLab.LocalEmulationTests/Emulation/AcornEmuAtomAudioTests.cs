@@ -1,7 +1,7 @@
 using RetroMediaLab.Emulation.Contracts;
 using RetroMediaLab.Emulation.Enums;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
-using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Constants.AtomConstants;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services;
+using C = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Constants.AtomConstants;
 
 namespace RetroMediaLab.Tests.Emulation;
 

@@ -15,7 +15,7 @@ d'optimisation Dreamcast.
 - [x] 4. Restreindre l'accès du mixeur aux lecteurs.
   - [x] Créer une interface audio en lecture/rendu seulement dans Audio.Contracts, modifier les notifications et `MediaDriveAudioController.cs` pour n'exposer aucune commande de lecteur ; adapter les relais existants sans perdre les événements historiques.
 - [x] 5. Vérifier les autres responsabilités de l'audit.
-  - [x] Inscrire ici le résultat de l'analyse du mixage PCM/mécanique, d'`AcornEmu/Functions/AudioMixerFunctions.cs` et des 24 relais de contrôleurs : distinguer ce qui produit réellement du PCM de ce qui décrit la configuration ou relaie la synchronisation, sans supprimer une compatibilité nécessaire.
+  - [x] Inscrire ici le résultat de l'analyse du mixage PCM/mécanique, d'`AcornEmu/Functions/Audio.Mixer.Functions.cs` et des 24 relais de contrôleurs : distinguer ce qui produit réellement du PCM de ce qui décrit la configuration ou relaie la synchronisation, sans supprimer une compatibilité nécessaire.
   - [x] Ajouter ici le schéma et la documentation des anciens espaces de noms conservés pour compatibilité binaire.
 - [x] 6. Valider le lot.
   - [x] Conserver l'héritage binaire original de `IMediaDriveMechanics.cs` et `IMediaRuntimePreparation.cs`, implémenter les nouvelles interfaces sur les classes concrètes, ajouter `MediaEngineComposition.RuntimeAudio` et adapter la composition App et les tests à cette entrée en lecture seule.
@@ -94,7 +94,7 @@ chaque contrat après un événement réel, sans dupliquer les calculs sonores.
   en plus le relais des paramètres EQ historiques. Aucun algorithme de
   restitution ne doit être dupliqué dans ces relais ; les supprimer en masse
   ne corrigerait pas un traitement sonore et modifierait leurs points d'accès.
-- `AcornEmu/Functions/AudioMixerFunctions.cs` construit des blocs de réglages,
+- `AcornEmu/Functions/Audio.Mixer.Functions.cs` construit des blocs de réglages,
   identifie les options de stockage correspondantes et empêche leur application
   en double. Il ne mélange ni ne filtre aucun échantillon. Ses clés existantes
   sont conservées et ne sont pas déplacées vers une bibliothèque de rendu.

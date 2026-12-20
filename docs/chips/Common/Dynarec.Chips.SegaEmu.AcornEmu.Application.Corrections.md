@@ -84,13 +84,13 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Functions/Mos.6502.Execution.Functions.cs` avec le contenu et les changements du point 15.
     - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Factories/AcornEmuMachineFactory.cs` avec le contenu et les changements du point 15.
     - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Services/EmulatorCore.cs` avec le contenu et les changements du point 15.
-    - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Common/Services/AtomMachine.Execution.cs` avec le contenu et les changements du point 15.
-    - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornElectron/Common/Services/ElectronMachine.Execution.cs` avec le contenu et les changements du point 15.
+    - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Services/Atom.Board.Execution.cs` avec le contenu et les changements du point 15.
+    - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornElectron/Services/Electron.Board.Execution.cs` avec le contenu et les changements du point 15.
     - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.cs` avec le contenu et les changements du point 15.
     - [x] Remplacer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Tube/Services/TurboBoard.cs` avec le contenu et les changements du point 15.
     - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Common/Services/AcornSystemMachine.cs` avec le contenu et les changements du point 15.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Common/Services/AtomMachine.cs` avec le contenu et les changements du point 15.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornElectron/Common/Services/ElectronMachine.cs` avec le contenu et les changements du point 15.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Atom.Board.cs` avec le contenu et les changements du point 15.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornElectron/Electron.Board.cs` avec le contenu et les changements du point 15.
     - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/BbcMicroMachine.Execution.cs` avec le contenu et les changements du point 15.
   - [x] Appliquer le point 16.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Motorola/M6800/6809/Constants/Motorola.6809.Jit.Constants.cs` avec le contenu et les changements du point 16.
@@ -1003,3 +1003,103 @@ Le raccordement SH4 sauvegarde désormais les résultats des accès et services 
 Les appels 6502, Z80 par instructions, 6809 et 80186 utilisent une borne de budget acceptée par le runtime signé. Le contrôle 6502 ne référence plus la plateforme de l'ancien moteur.
 
 Modifications de sources uniquement : aucune compilation, aucun test ni benchmark exécuté pour cette reprise. Les résultats des sections précédentes ne valident pas ces nouveaux raccordements.
+
+
+## Nomenclature des fichiers Acorn — complément appliqué
+
+Les fichiers ci-dessous sont renommés sans changement de type, namespace, algorithme ou valeur : les octets source sont conservés par le déplacement. Les références de chemins identifiables sont actualisées. Les anciennes mentions ambiguës de noms de fichiers génériques restent historiques ; le document de raccordements gelé reste inchangé.
+
+| Ancien chemin | Nouveau chemin |
+|---|---|
+| `Services/EmulatorCore.TapeSound.cs` | `Services/Emulator.Core.Tape.Sound.cs` |
+| `Services/EmulatorCore.State.cs` | `Services/Emulator.Core.State.cs` |
+| `Services/EmulatorCore.StartupAudio.cs` | `Services/Emulator.Core.Startup.Audio.cs` |
+| `Services/EmulatorCore.Network.cs` | `Services/Emulator.Core.Network.cs` |
+| `Services/EmulatorCore.MechanicalSoundSettings.cs` | `Services/Emulator.Core.Mechanical.Sound.Settings.cs` |
+| `Services/EmulatorCore.Keyboard.cs` | `Services/Emulator.Core.Keyboard.cs` |
+| `Services/EmulatorCore.HardDiskSound.cs` | `Services/Emulator.Core.Hard.Disk.Sound.cs` |
+| `Services/EmulatorCore.HardDisks.cs` | `Services/Emulator.Core.Hard.Disks.cs` |
+| `Services/EmulatorCore.FloppySound.cs` | `Services/Emulator.Core.Floppy.Sound.cs` |
+| `Services/EmulatorCore.Disks.cs` | `Services/Emulator.Core.Disks.cs` |
+| `Services/EconetTransport.cs` | `Services/Econet.Transport.cs` |
+| `Services/EconetAun.cs` | `Services/Econet.Aun.cs` |
+| `Services/AnalogTape.cs` | `Services/Analog.Tape.cs` |
+| `Dictionaries/ModelCatalog.cs` | `Dictionaries/Model.Catalog.cs` |
+| `Dictionaries/HardDiskFormats.cs` | `Dictionaries/Hard.Disk.Formats.cs` |
+| `Dictionaries/FloppyDriveModels.cs` | `Dictionaries/Floppy.Drive.Models.cs` |
+| `Functions/VideoStandardFunctions.cs` | `Functions/Video.Standard.Functions.cs` |
+| `Functions/SystemFunctions.Storage.cs` | `Functions/System.Functions.Storage.cs` |
+| `Functions/SystemFunctions.Firmware.cs` | `Functions/System.Functions.Firmware.cs` |
+| `Functions/SystemFunctions.cs` | `Functions/System.Functions.cs` |
+| `Functions/StorageFunctions.HardDisks.cs` | `Functions/Storage.Functions.Hard.Disks.cs` |
+| `Functions/StorageFunctions.cs` | `Functions/Storage.Functions.cs` |
+| `Functions/SidewaysExpansionFunctions.cs` | `Functions/Sideways.Expansion.Functions.cs` |
+| `Functions/PointerInputFunctions.cs` | `Functions/Pointer.Input.Functions.cs` |
+| `Functions/NetworkFunctions.cs` | `Functions/Network.Functions.cs` |
+| `Functions/ModelBPlusFunctions.cs` | `Functions/ModelBPlus.Functions.cs` |
+| `Functions/ModelAIoFunctions.cs` | `Functions/ModelA.Io.Functions.cs` |
+| `Functions/MemoryExtensionFunctions.cs` | `Functions/Memory.Extension.Functions.cs` |
+| `Functions/FloppyExtensionFunctions.cs` | `Functions/Floppy.Extension.Functions.cs` |
+| `Functions/FirmwareFunctions.cs` | `Functions/Firmware.Functions.cs` |
+| `Functions/ElectronFunctions.Storage.cs` | `Functions/Electron.Functions.Storage.cs` |
+| `Functions/ElectronFunctions.Firmware.cs` | `Functions/Electron.Functions.Firmware.cs` |
+| `Functions/ElectronFunctions.cs` | `Functions/Electron.Functions.cs` |
+| `Functions/AudioMixerFunctions.cs` | `Functions/Audio.Mixer.Functions.cs` |
+| `Functions/AtomFunctions.Storage.cs` | `Functions/Atom.Functions.Storage.cs` |
+| `Functions/AtomFunctions.Firmware.cs` | `Functions/Atom.Functions.Firmware.cs` |
+| `Functions/AtomFunctions.cs` | `Functions/Atom.Functions.cs` |
+| `Machines/BbcMaster/Tube/Enums/MasterCoprocessor.cs` | `Machines/BbcMaster/Tube/Enums/Master.Coprocessor.cs` |
+| `Machines/BbcMaster/Common/Dictionaries/AcornEmuMasterModelCatalog.cs` | `Machines/BbcMaster/Common/Dictionaries/Acorn.Emu.Master.Model.Catalog.cs` |
+| `Machines/BbcMicro/Common/Enums/BbcNmiSources.cs` | `Machines/BbcMicro/Common/Enums/Bbc.Nmi.Sources.cs` |
+| `Machines/BbcMicro/Common/Enums/BbcInterruptSources.cs` | `Machines/BbcMicro/Common/Enums/Bbc.Interrupt.Sources.cs` |
+| `Machines/BbcMicro/Common/Services/UserPortPointer.cs` | `Machines/BbcMicro/Common/Services/User.Port.Pointer.cs` |
+| `Machines/BbcMicro/Common/Services/SidewaysRoms.State.cs` | `Machines/BbcMicro/Common/Services/Sideways.Roms.State.cs` |
+| `Machines/BbcMicro/Common/Services/SidewaysRoms.cs` | `Machines/BbcMicro/Common/Services/Sideways.Roms.cs` |
+| `Machines/BbcMicro/Common/Services/MemoryExtension.State.cs` | `Machines/BbcMicro/Common/Services/Memory.Extension.State.cs` |
+| `Machines/BbcMicro/Common/Services/MemoryExtension.cs` | `Machines/BbcMicro/Common/Services/Memory.Extension.cs` |
+| `Machines/BbcMicro/Common/Contracts/BbcMicro.State.cs` | `Machines/BbcMicro/Common/Contracts/Bbc.Micro.State.cs` |
+| `Machines/BbcMicro/Common/Constants/VideoConstants.cs` | `Machines/BbcMicro/Common/Constants/Video.Constants.cs` |
+| `Machines/BbcMicro/Common/Constants/UserPortPointerConstants.cs` | `Machines/BbcMicro/Common/Constants/User.Port.Pointer.Constants.cs` |
+| `Machines/BbcMicro/Common/Constants/TapeConstants.cs` | `Machines/BbcMicro/Common/Constants/Tape.Constants.cs` |
+| `Machines/BbcMicro/Common/Constants/DiskConstants.cs` | `Machines/BbcMicro/Common/Constants/Disk.Constants.cs` |
+| `Machines/BbcMicro/Common/Constants/AudioConstants.cs` | `Machines/BbcMicro/Common/Constants/Audio.Constants.cs` |
+| `Machines/BbcMicro/Common/Hardware/Winchester/Services/Winchester.TrackSignals.Mechanics.cs` | `Machines/BbcMicro/Common/Hardware/Winchester/Services/Winchester.Track.Signals.Mechanics.cs` |
+| `Machines/BbcMicro/Common/Hardware/Winchester/Services/Winchester.TrackSignals.cs` | `Machines/BbcMicro/Common/Hardware/Winchester/Services/Winchester.Track.Signals.cs` |
+| `Machines/BbcMicro/Common/Hardware/Winchester/Scsi/Services/Scsi.HostAdapter.cs` | `Machines/BbcMicro/Common/Hardware/Winchester/Scsi/Services/Scsi.Host.Adapter.cs` |
+| `Machines/BbcMicro/Common/Hardware/Winchester/Scsi/Interfaces/IScsi.HostAdapter.cs` | `Machines/BbcMicro/Common/Hardware/Winchester/Scsi/Interfaces/IScsi.Host.Adapter.cs` |
+
+Aucun build, test ou benchmark exécuté pour ces renommages.
+
+
+## Retrait du cœur SH2 antérieur à la composition SH7095
+
+Les machines Saturn et 32X utilisent l’API de leurs instances SH7095, avec le cœur interne de `CPU/Hitachi/SH2/Common`. L’ancien `Sh2Core`, son `Sh2Bus`, son cache, son interpréteur et son frontend natif n’avaient plus de consommateur de production. Ils sont retirés, sans toucher aux fichiers de Common ni de Contracts.
+
+Fichiers supprimés :
+
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Bus.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Cache.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Cache.State.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Core.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Idle.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Interpreter.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.State.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Constants/Sh2.Compilation.Constants.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Sh2.Cpu.Access.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Arithmetic.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Branches.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Builder.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Compiler.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Logical.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.System.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Transfers.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.Execution.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.Frontend.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.Services.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.State.cs`
+
+Les deux fixtures `tests/RetroMediaLab.Chips.Tests/CPU/Hitachi/SH2/Sh2.Idle.Tests.cs` et `Sh2.Bus.Wait.Tests.cs` sont également retirées : elles instancient exclusivement l’ancien cœur, testent son optimisation d’attente et son ancienne API de bus. Les fixtures existantes du cœur Common et du SH7095 restent présentes ; aucune équivalence de couverture supplémentaire n’est revendiquée. Aucun attendu de test n’est modifié.
+
+Le type privé `Mega32X.Sh2Bus` reste un bus de carte distinct ; il ne s’agit pas de l’ancien type Chips supprimé. Les tables de classification des instructions, le décodeur et le frontend réellement utilisés par SH7095 et SH7034 restent dans Common. Les handlers du cœur courant sont conservés à l’identique.
+
+Aucun build, test ou benchmark exécuté pour ce retrait.

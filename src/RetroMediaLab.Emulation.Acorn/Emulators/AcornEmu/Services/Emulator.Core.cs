@@ -11,7 +11,7 @@ using BbcAudioConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machi
 using RetroMediaLab.Emulation.Acorn.Common.Machines.BbcMicro.Functions;
 using TapeConstants = RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.Common.Constants.TapeConstants;
 using AtomSettings = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornAtom.Constants.AtomModelConstants;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Dictionaries;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Dictionaries;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.Archimedes.Board.Dictionaries;
 
 namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;

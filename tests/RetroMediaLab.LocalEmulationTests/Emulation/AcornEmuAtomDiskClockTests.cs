@@ -1,6 +1,6 @@
 using System.Reflection;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services;
 using RetroMediaLab.Tests.Emulation.Intel8271;
 using Fdc = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Services.Intel8271;
 using H = RetroMediaLab.Chips.Controllers.Intel.FDC.Chip8271.Constants.Intel8271Constants;

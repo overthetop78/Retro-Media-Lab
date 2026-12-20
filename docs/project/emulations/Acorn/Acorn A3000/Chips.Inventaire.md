@@ -57,3 +57,22 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 - Les invalidations demandées par un helper sont appliquées après le retour de l’instruction native. Le prochain début d’instruction restitue la main avant d’exécuter davantage de code invalidé.
 - Le frontend possède les ressources du runtime et les libère sur son thread propriétaire. Le stockage des registres reste celui de la puce. Aucun worker n’est créé par le CPU ; le raccordement multithreading de la machine reste à traiter.
 - Portage source effectué, sans compilation, test ni mesure de performances. Son fonctionnement natif reste à valider sur instruction utilisateur.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+ARM2 ou ARM3 selon la board sélectionnée : frontend ARM26 commun ; UseDynarec et RunWhile restent exposés par l’API du CPU.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/A3000/A3000.Board.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/A3000/A3000.Arm3.Board.cs`
+
+### Propriétaires et workers
+
+Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent leur état d’instance ; la présence d’un frontend natif ne crée pas de worker. Les possibilités de travail parallèle indiquées dans le tableau d’intérêt restent distinctes des workers effectivement raccordés.
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

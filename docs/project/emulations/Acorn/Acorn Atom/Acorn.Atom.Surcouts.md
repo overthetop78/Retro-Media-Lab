@@ -35,9 +35,9 @@ Thread 51240 : 19936 echantillons dans la fenetre Go/Measured. Thread selectionn
 | RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services.Mc6847Timing.get_Scanline() | 3,55 % |
 | RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services.Mc6847Timing.get_Active() | 3,53 % |
 | RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services.Mc6847.ClockMemory() | 2,62 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine.Read(unsigned int16) | 2,45 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine.Read(unsigned int16) | 2,45 % |
 | RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services.Mc6847Timing.get_HalfClock() | 2,43 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine.ClockVideo() | 2,35 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine.ClockVideo() | 2,35 % |
 | RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services.Mc6847.SetClock(bool) | 2,21 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.AdvanceInputClocksCore(int64) | 2,11 % |
 
@@ -45,8 +45,8 @@ Thread 51240 : 19936 echantillons dans la fenetre Go/Measured. Thread selectionn
 
 | Fonction et descendants | Part |
 |---|---:|
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine.RunFrame() | 99,76 % |
-| AcornAtomFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine,int32) | 99,76 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine.RunFrame() | 99,76 % |
+| AcornAtomFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine,int32) | 99,76 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Step() | 99,19 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Clock() | 96,81 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.AdvanceInputClocks(int64) | 95,05 % |
@@ -57,8 +57,8 @@ Thread 51240 : 19936 echantillons dans la fenetre Go/Measured. Thread selectionn
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.ExecuteNmosPhase(bool) | 78,24 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.ReadNmosCycle(unsigned int16,unsigned int8&,bool) | 68,65 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Tick() | 67,15 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine.Tick() | 66,03 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine.ClockVideo() | 63,59 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine.Tick() | 66,03 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine.ClockVideo() | 63,59 % |
 | RetroMediaLab.Chips.Video.Motorola.M6847.Chip6847.Services.AtomVideo.AdvanceClocks(int32) | 61,17 % |
 
 Les parts inclusives se recouvrent. Les piles non resolues et le code natif peuvent limiter la precision ; la charge hote est non maitrisee. Les FPS sous instrumentation ne remplacent pas les references.
@@ -94,8 +94,8 @@ Thread 41320 : 19907 echantillons dans la fenetre Go/Measured. Thread selectionn
 | Fonction et descendants | Part |
 |---|---:|
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Step() | 99,93 % |
-| AcornAtomFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine,int32) | 99,93 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services.AtomMachine.RunFrame() | 99,93 % |
+| AcornAtomFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine,int32) | 99,93 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services.AtomMachine.RunFrame() | 99,93 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Clock() | 99,92 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.AdvanceInputClocks(int64) | 99,91 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.AdvanceInputClocksCore(int64) | 99,91 % |

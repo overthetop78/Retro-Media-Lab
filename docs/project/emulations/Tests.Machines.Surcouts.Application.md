@@ -74,7 +74,7 @@ Référence : `757c535b0`. Proposition : `Tests.Machines.Surcouts.Corrections.md
   - [x] Modifier `Machines/{A3010,A3020,A4000}/Board/Hardware/Arm250/Services/Arm250.Board*.cs`, leurs constantes et leurs constructeurs : supprimer le sélecteur multimodèle, conserver l'identifiant binaire de contexte de chaque carte et ses périphériques actuels ; supprimer leurs fichiers `Arm250.Board.Model.cs`.
   - [x] Modifier les cartes et constructeurs `Machines/{Archimedes,A3000,A3010,A3020,A4000}` pour ne construire que leur propre assemblage matériel ; retirer les fichiers d'assemblage ARM250 inutilisés d'Archimedes et A3000.
   - [x] Modifier les références des tests et bancs concernés pour les signatures des cartes propres à chaque machine, sans exécuter de campagne de tests.
-- [x] Modifier `Functions/StorageFunctions.cs`, `Services/EmulatorCore.Disks.cs` et `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmu.Disk.Controller.Tests.cs` : transmettre explicitement le modèle à la validation du média, au lieu de la variable `configuration` inexistante introduite pendant la séparation.
+- [x] Modifier `Functions/StorageFunctions.cs`, `Services/Emulator.Core.Disks.cs` et `tests/RetroMediaLab.LocalEmulationTests/Emulation/AcornEmu.Disk.Controller.Tests.cs` : transmettre explicitement le modèle à la validation du média, au lieu de la variable `configuration` inexistante introduite pendant la séparation.
 
 - [x] Finaliser le rangement et sa documentation
   - [x] Supprimer le dossier vide `src/RetroMediaLab.Chips/Memory/VLSI` après contrôle de son contenu.

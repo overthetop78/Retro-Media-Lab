@@ -1466,3 +1466,2580 @@ Le build Release inclut en plus le diagnostic detaille de l exception BL ; les a
 Dernier interpreteur Release sur le meme binaire que le dynarec : 1028 images / 30.024459 s = 34.239 FPS ; SHA Chips 44A981F7CFD25675175450283758D25322FF1E7A256D846AEC14C38E990D41A7. Ce passage remplace 33,533 FPS dans la ligne actuelle, sans effacer cette ancienne mesure du present historique.
 
 Le comparateur ponctuel externe et ses trois instantanes diagnostiques sont supprimes apres consolidation. Son mode et sa reference Compile sont retires du banc ; les deux fonctions d inspection requises par le watchdog sont conservees dans le banc FPS existant. Les resultats definitifs, builds des trois configurations, contexte Practice V65 et captures sont preserves. Aucun binaire de reference n est supprime. Aucun processus de mesure ne reste actif.
+
+## Horloge audio liée à la machine
+
+Fichiers : `Dreamcast.Audio.Clock.cs` et `Dreamcast.Emulator.cs`. Les identifiants de scheduler et leurs callbacks étaient statiques et retrouvaient les puces par le singleton global. L’horloge reçoit désormais les instances SH-4 et AICA de son propriétaire. Les périodes, l’ordre RTC/audio et les `finally` de désenregistrement sont conservés.
+
+### Horloge — code remplacé
+
+```csharp
+using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal static class DreamcastAudioClock
+{
+    // Preserve the existing cadence; the rational clock change is explicitly deferred.
+    internal static int SampleSchedulerId { get; private set; } = -1;
+    internal static int RtcSchedulerId { get; private set; } = -1;
+
+    private static int AicaUpdate(int tag, int cycles, int jitter, nint argument)
+    {
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.AdvanceArm7(1);
+        return DreamcastAudioClockConstants.AicaTick;
+    }
+
+    private static int DreamcastSecond(int tag, int cycles, int jitter, nint argument)
+    {
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.AdvanceRtcSecond();
+#if DC_PROFILER
+        Sh4Machine.AdvanceProfilingPeriod();
+#endif
+        return DreamcastAudioClockConstants.MainClock;
+    }
+
+    internal static void Init()
+    {
+        bool initialized = false;
+        try
+        {
+            // Same registration order as the former AICA lifecycle.
+            if (RtcSchedulerId == -1)
+                RtcSchedulerId = DreamcastBoard.Instance.Sh4.RegisterPeripheralEvent(0, DreamcastSecond);
+            if (SampleSchedulerId == -1)
+                SampleSchedulerId = DreamcastBoard.Instance.Sh4.RegisterPeripheralEvent(0, AicaUpdate);
+            initialized = true;
+        }
+        finally
+        {
+            if (!initialized) Term();
+        }
+    }
+
+    internal static void Reset(bool hard)
+    {
+        if (!hard) return;
+        DreamcastBoard.Instance.Sh4.RequestPeripheralEvent(SampleSchedulerId, DreamcastAudioClockConstants.AicaTick);
+        DreamcastBoard.Instance.Sh4.RequestPeripheralEvent(RtcSchedulerId, DreamcastAudioClockConstants.MainClock);
+    }
+
+    internal static void Term()
+    {
+        try
+        {
+            if (SampleSchedulerId != -1)
+                DreamcastBoard.Instance.Sh4.UnregisterPeripheralEvent(SampleSchedulerId);
+        }
+        finally
+        {
+            SampleSchedulerId = -1;
+            try
+            {
+                if (RtcSchedulerId != -1)
+                    DreamcastBoard.Instance.Sh4.UnregisterPeripheralEvent(RtcSchedulerId);
+            }
+            finally { RtcSchedulerId = -1; }
+        }
+    }
+}
+```
+
+### Horloge — nouveau code complet
+
+```csharp
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed class DreamcastAudioClock
+{
+    private readonly Sh4Machine _cpu;
+    private readonly AicaMachine _aica;
+
+    internal DreamcastAudioClock(Sh4Machine cpu, AicaMachine aica)
+    {
+        ArgumentNullException.ThrowIfNull(cpu);
+        ArgumentNullException.ThrowIfNull(aica);
+        _cpu = cpu;
+        _aica = aica;
+    }
+
+    // Preserve the existing cadence; the rational clock change is explicitly deferred.
+    internal int SampleSchedulerId { get; private set; } = -1;
+    internal int RtcSchedulerId { get; private set; } = -1;
+
+    private int AicaUpdate(int tag, int cycles, int jitter, nint argument)
+    {
+        _aica.AdvanceArm7(1);
+        return DreamcastAudioClockConstants.AicaTick;
+    }
+
+    private int DreamcastSecond(int tag, int cycles, int jitter, nint argument)
+    {
+        _aica.AdvanceRtcSecond();
+#if DC_PROFILER
+        Sh4Machine.AdvanceProfilingPeriod();
+#endif
+        return DreamcastAudioClockConstants.MainClock;
+    }
+
+    internal void Init()
+    {
+        bool initialized = false;
+        try
+        {
+            // Same registration order as the former AICA lifecycle.
+            if (RtcSchedulerId == -1)
+                RtcSchedulerId = _cpu.RegisterPeripheralEvent(0, DreamcastSecond);
+            if (SampleSchedulerId == -1)
+                SampleSchedulerId = _cpu.RegisterPeripheralEvent(0, AicaUpdate);
+            initialized = true;
+        }
+        finally
+        {
+            if (!initialized) Term();
+        }
+    }
+
+    internal void Reset(bool hard)
+    {
+        if (!hard) return;
+        _cpu.RequestPeripheralEvent(SampleSchedulerId, DreamcastAudioClockConstants.AicaTick);
+        _cpu.RequestPeripheralEvent(RtcSchedulerId, DreamcastAudioClockConstants.MainClock);
+    }
+
+    internal void Term()
+    {
+        try
+        {
+            if (SampleSchedulerId != -1)
+                _cpu.UnregisterPeripheralEvent(SampleSchedulerId);
+        }
+        finally
+        {
+            SampleSchedulerId = -1;
+            try
+            {
+                if (RtcSchedulerId != -1)
+                    _cpu.UnregisterPeripheralEvent(RtcSchedulerId);
+            }
+            finally { RtcSchedulerId = -1; }
+        }
+    }
+}
+```
+
+### Propriété de l’horloge — avant
+
+```csharp
+    private readonly DreamcastMemoryMap _memoryMap;
+
+    private DreamcastEmulator()
+    {
+        _memoryMap = new DreamcastMemoryMap(Sh4, BoardSerialIds, AicaChip);
+    }
+```
+
+### Propriété de l’horloge — après
+
+```csharp
+    private readonly DreamcastMemoryMap _memoryMap;
+    private readonly DreamcastAudioClock _audioClock;
+
+    private DreamcastEmulator()
+    {
+        _audioClock = new DreamcastAudioClock(Sh4, AicaChip);
+        _memoryMap = new DreamcastMemoryMap(Sh4, BoardSerialIds, AicaChip);
+    }
+```
+
+Dans les six accès existants de `Reset`, `Init`, `Term` et du raccordement des scheduler IDs, `DreamcastAudioClock.` est remplacé par `_audioClock.`. Aucun thread n’est créé par l’horloge. Les puces sont empruntées à la machine ; leur destruction ne relève pas de cette horloge. Modifications appliquées sans compilation ni exécution.
+
+## Erreurs de portée des raccordements Dreamcast
+
+### SetPlatform accédait à un champ d’instance depuis une méthode statique
+
+Fichier : `Dreamcast.Emulator.cs`. Les deux appels proviennent de `Init` et `LoadGame`, qui sont des méthodes d’instance. `SetPlatform` devient une méthode de cette instance ; la cartographie, la plateforme, Holly et AICA sont ceux de la machine propriétaire. Les valeurs et l’ordre des réglages sont conservés.
+
+Ancien code :
+
+```csharp
+    private static void SetPlatform(Sh4PlatformSystem system)
+    {
+        const uint KiB = 1024;
+        const uint MiB = 1024 * KiB;
+        var platform = Instance.Sh4.Platform;
+        if (platform.VramSize != 0)
+            _memoryMap.UnprotectVram(0, platform.VramSize);
+        switch (system)
+        {
+            case Sh4PlatformSystem.Dreamcast:
+                platform.RamSize = DreamcastOptions.RamMod32MB.Value ? 32 * MiB : 16 * MiB;
+                platform.VramSize = 8 * MiB;
+                platform.AramSize = 2 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 128 * KiB;
+                break;
+            case Sh4PlatformSystem.Naomi:
+                platform.RamSize = 32 * MiB;
+                platform.VramSize = 16 * MiB;
+                platform.AramSize = 8 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 32 * KiB;
+                break;
+            case Sh4PlatformSystem.Naomi2:
+                platform.RamSize = 32 * MiB;
+                platform.VramSize = 16 * MiB;
+                platform.AramSize = 8 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 32 * KiB;
+                break;
+            case Sh4PlatformSystem.Atomiswave:
+                platform.RamSize = 16 * MiB;
+                platform.VramSize = 8 * MiB;
+                platform.AramSize = 2 * MiB;
+                platform.BiosSize = 128 * KiB;
+                platform.FlashSize = 128 * KiB;
+                break;
+            case Sh4PlatformSystem.SystemSp:
+                platform.RamSize = 32 * MiB;
+                platform.VramSize = 16 * MiB;
+                platform.AramSize = 8 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 128 * KiB;
+                break;
+            default:
+                Sh4Machine.Die("Unsupported platform");
+                break;
+        }
+        platform.System = system;
+        platform.RamMask = platform.RamSize - 1;
+        platform.VramMask = platform.VramSize - 1;
+        platform.AramMask = platform.AramSize - 1;
+        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.ConfigureRam(platform.AramSize, platform.AramMask);
+        Instance.Holly.GraphicsConfigureHardware(new HollyGraphicsHardware(
+            platform.VramSize, platform.VramMask, platform.IsArcade,
+            platform.System == Sh4PlatformSystem.Naomi2));
+        Instance.Sh4.InitializeMappings();
+    }
+```
+
+Nouveau code complet de la méthode :
+
+```csharp
+    private void SetPlatform(Sh4PlatformSystem system)
+    {
+        const uint KiB = 1024;
+        const uint MiB = 1024 * KiB;
+        var platform = Sh4.Platform;
+        if (platform.VramSize != 0)
+            _memoryMap.UnprotectVram(0, platform.VramSize);
+        switch (system)
+        {
+            case Sh4PlatformSystem.Dreamcast:
+                platform.RamSize = DreamcastOptions.RamMod32MB.Value ? 32 * MiB : 16 * MiB;
+                platform.VramSize = 8 * MiB;
+                platform.AramSize = 2 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 128 * KiB;
+                break;
+            case Sh4PlatformSystem.Naomi:
+                platform.RamSize = 32 * MiB;
+                platform.VramSize = 16 * MiB;
+                platform.AramSize = 8 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 32 * KiB;
+                break;
+            case Sh4PlatformSystem.Naomi2:
+                platform.RamSize = 32 * MiB;
+                platform.VramSize = 16 * MiB;
+                platform.AramSize = 8 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 32 * KiB;
+                break;
+            case Sh4PlatformSystem.Atomiswave:
+                platform.RamSize = 16 * MiB;
+                platform.VramSize = 8 * MiB;
+                platform.AramSize = 2 * MiB;
+                platform.BiosSize = 128 * KiB;
+                platform.FlashSize = 128 * KiB;
+                break;
+            case Sh4PlatformSystem.SystemSp:
+                platform.RamSize = 32 * MiB;
+                platform.VramSize = 16 * MiB;
+                platform.AramSize = 8 * MiB;
+                platform.BiosSize = 2 * MiB;
+                platform.FlashSize = 128 * KiB;
+                break;
+            default:
+                Sh4Machine.Die("Unsupported platform");
+                break;
+        }
+        platform.System = system;
+        platform.RamMask = platform.RamSize - 1;
+        platform.VramMask = platform.VramSize - 1;
+        platform.AramMask = platform.AramSize - 1;
+        AicaChip.ConfigureRam(platform.AramSize, platform.AramMask);
+        Holly.GraphicsConfigureHardware(new HollyGraphicsHardware(
+            platform.VramSize, platform.VramMask, platform.IsArcade,
+            platform.System == Sh4PlatformSystem.Naomi2));
+        Sh4.InitializeMappings();
+    }
+```
+
+### DreamcastEvents utilisait Holly hors de sa portée
+
+Fichier : `Dreamcast.Emulator.cs`, méthode `DreamcastEvents.BroadcastInternal`. Le routeur d’événements retrouve la puce publique par la machine, au lieu de l’identifiant `Holly` absent de sa classe.
+
+Ancien code :
+
+```csharp
+        Holly?.GraphicsBroadcast((PvrMachineEvent)kind);
+```
+
+Nouveau code :
+
+```csharp
+        DreamcastEmulator.Instance.Holly?.GraphicsBroadcast((PvrMachineEvent)kind);
+```
+
+Corrections appliquées aux sources. Aucune compilation ni exécution effectuée.
+
+## Catalogue de compatibilité et configuration du contenu
+
+La méthode mélangée a été retirée. Les associations utilisent une comparaison ordinale ; les espaces des identifiants, les réglages, les traces et leur ordre sont conservés. Les règles IP.BIN sont séparées des exceptions par jeu.
+
+### Code retiré de `Dreamcast.Emulator.cs`
+
+```csharp
+    private static void LoadSpecialSettings()
+    {
+        string productId = DreamcastSettings.Content.GameId;
+        Trace.TraceInformation($"Game ID is [{productId}]");
+        if (Instance.Sh4.Platform.IsConsole)
+        {
+            if (productId == "T13008D 05" || productId == "T13006N"
+                    || productId == "T40205N"
+                    || productId == "T40204D 50"
+                    || productId == "MK-51052"
+                    || productId == "HDR-0076"
+                    || productId == "MK-51007"
+                    || productId == "HDR-0013"
+                    || productId == "6108099"
+                    || productId == "T2106M"
+                    || productId == "T18702M"
+                    || productId == "T40401N"
+                    || productId == "T-45001D05"
+                    || productId == "MK-51058"
+                    || productId == "HDR-0078"
+                    || productId == "MK-5105850"
+                    || productId == "T22904N"
+                    || productId == "T7016D  50"
+                    || productId == "MK-51059"
+                    || productId == "MK-5105950"
+                    || productId == "HDR-0016"
+                    || productId == "T46902M"
+                    || productId == "HDR-0115"
+                    || productId == "T17716N"
+                    || productId == "T17715D"
+                    || productId == "T4503M"
+                    || productId == "T20108M"
+                    || productId == "T47101M"
+                    || productId == "T16801M"
+                    || productId == "T18704M"
+                    || productId == "T20133M"
+                    || productId == "HDR-0072"
+                    || productId == "HDR-0152"
+                    || productId == "HDR-0124"
+                    || productId == "T23203M"
+                    || productId == "T27802M"
+                    || productId == "T20128M"
+                    || productId == "T20104M"
+                    || productId == "T20105M"
+                    || productId == "T20130M"
+                    || productId == "T20112M"
+                    || productId == "T36901M"
+                    || productId == "T46901M"
+                    || productId == "T9507N"
+                    || productId == "T9505D"
+                    || productId == "T9513M"
+                    || productId == "T30701D 50"
+                    || productId == "T9507M"
+                    || productId == "T20109M"
+                    || productId == "T38701M")
+            {
+                Trace.TraceInformation($"Enabling RTT Copy to VRAM for game {productId}");
+                DreamcastOptions.RenderToTextureBuffer.Override(true);
+            }
+            if (productId == "HDR-0176" || productId == "RDC-0057")
+            {
+                Trace.TraceInformation($"Enabling translucent depth multipass for game {productId}");
+                DreamcastOptions.TranslucentPolygonDepthMask.Override(true);
+            }
+            if (productId == "MK-51182")
+            {
+                Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
+                DreamcastOptions.ExtraDepthScale.Override(1e8f);
+            }
+            else if (productId == "T-8109N"
+                    || productId == "T8107D  50"
+                    || productId == "T-8101M"
+                    || productId ==  "DR001")
+            {
+                Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
+                DreamcastOptions.ExtraDepthScale.Override(100f);
+            }
+            else if (productId == "T15110N"
+                    || productId == "T15105D 50")
+            {
+                Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
+                DreamcastOptions.ExtraDepthScale.Override(0.1f);
+            }
+            else if (productId == "T-8116N"
+                    || productId == "T-8112D-50")
+            {
+                Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
+                DreamcastOptions.ExtraDepthScale.Override(1000f);
+            }
+            else if (productId == "T1247M")
+            {
+                Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
+                DreamcastOptions.ExtraDepthScale.Override(10000f);
+            }
+            ReadOnlySpan<byte> areas = DreamcastReios.IpMetadata.AreaSymbols;
+            bool regionUsa = areas.Contains((byte)'U');
+            bool regionEurope = areas.Contains((byte)'E');
+            bool regionJapan = areas.Contains((byte)'J');
+            if (regionUsa || regionEurope || regionJapan)
+            {
+                switch (DreamcastOptions.Region.Value)
+                {
+                case 0:
+                    if (!regionJapan)
+                    {
+                        Trace.TraceInformation($"Japan region not supported. Using {(regionUsa ? "USA" : "Europe")} instead");
+                        DreamcastOptions.Region.Override(regionUsa ? 1 : 2);
+                    }
+                    break;
+                case 1:
+                    if (!regionUsa)
+                    {
+                        Trace.TraceInformation($"USA region not supported. Using {(regionEurope ? "Europe" : "Japan")} instead");
+                        DreamcastOptions.Region.Override(regionEurope ? 2 : 0);
+                    }
+                    break;
+                case 2:
+                    if (!regionEurope)
+                    {
+                        Trace.TraceInformation($"Europe region not supported. Using {(regionUsa ? "USA" : "Japan")} instead");
+                        DreamcastOptions.Region.Override(regionUsa ? 1 : 0);
+                    }
+                    break;
+                case 3:
+                    if (regionUsa)
+                        DreamcastOptions.Region.Override(1);
+                    else if (regionEurope)
+                        DreamcastOptions.Region.Override(2);
+                    else
+                        DreamcastOptions.Region.Override(0);
+                    break;
+                }
+            }
+            else
+                Trace.TraceWarning("No region specified in IP.BIN");
+            if (DreamcastOptions.Broadcast.Value == 4)
+                DreamcastOptions.Broadcast.Override(DreamcastOptions.Region.Value == 2 ? 1 : 0);
+            if (DreamcastOptions.Cable.Value <= 1 && (!DreamcastReios.IpMetadata.SupportsVga()
+                    || productId == "T-12504N"
+                    || productId == "12502D-50"))
+            {
+                Trace.TraceInformation("Game doesn't support VGA. Using TV Composite instead");
+                DreamcastOptions.Cable.Override(3);
+            }
+            if (DreamcastOptions.Cable.Value == 2 &&
+                    (productId == "T40602N"
+                    || productId == "T9710N"
+                    || productId == "MK-51152"
+                    || productId == "T-9701N"
+                    || productId == "T1203N"
+                    || productId == "T1203M"
+                    || productId == "T13002N"
+                    || productId == "T13003N"
+                    || productId == "T1209N"
+                    || productId == "T1208M"
+                    || productId == "T1235M"
+                    || productId == "T22901N"
+                    || productId == "T28202M"
+                    || productId == "T9512N"))
+            {
+                Trace.TraceInformation("Game doesn't support RGB. Using TV Composite instead");
+                DreamcastOptions.Cable.Override(3);
+            }
+            if (productId == "T7001D  50"
+                || productId == "T40505D 50"
+                || productId == "T18702M"
+                || productId == "T0019M"
+                || productId == "T0020M"
+                || productId == "HDR-0187"
+                || productId == "T15104D 50"
+                || productId == "MK-51152"
+                || DreamcastReios.IpMetadata.IsMilCd())
+            {
+                Trace.TraceInformation("Forcing real BIOS");
+                DreamcastOptions.UseReios.Override(false);
+            }
+            else if (productId == "T17708N"
+                || productId == "T17711D"
+                || productId == "T46509M"
+                || productId == "T36901M")
+            {
+                Trace.TraceInformation("Forcing HLE BIOS");
+                DreamcastOptions.UseReios.Override(true);
+            }
+            if (productId == "T-9707N"
+                || productId == "MK-51146"
+                || productId == "T-9702D-50"
+                || productId == "T41601N"
+                || productId == "T-8116N"
+                || productId == "T1206N")
+            {
+                Trace.TraceInformation("Forcing NTSC broadcasting");
+                DreamcastOptions.Broadcast.Override(0);
+            }
+            else if (productId == "T-9709D-50"
+                || productId == "T-8112D-50"
+                || productId == "T7014D  50"
+                || productId == "T10001D 50"
+                || productId == "MK-5101050"
+                || productId == "12502D-50"
+                || productId == "T46605D 80")
+            {
+                Trace.TraceInformation("Forcing PAL broadcasting");
+                DreamcastOptions.Broadcast.Override(1);
+            }
+            if (productId == "T1102M"
+                    || productId == "T00000A"
+                    || productId == "T15124N 00"
+                    || productId == "T9503M"
+                    || productId == "T5202M"
+                    || productId == "T5301M")
+            {
+                Trace.TraceInformation("Forcing Full Framebuffer Emulation");
+                DreamcastOptions.EmulateFramebuffer.Override(true);
+            }
+            if (productId == "T-8102N")
+            {
+                Trace.TraceInformation("Forcing English Language");
+                DreamcastOptions.Language.Override(1);
+            }
+            if (productId == "T-9701N"
+                    || productId == "T9701D")
+            {
+                Trace.TraceInformation("Disabling Native Depth Interpolation");
+                DreamcastOptions.NativeDepthInterpolation.Override(false);
+            }
+            int layers = 0;
+            if (productId == "MK-51011"
+                    || productId == "MK-5101153")
+                layers = 72;
+            else if (productId == "T13001N"
+                    || productId == "HDR-0003"
+                    || productId == "T13001D-05"
+                    || productId == "T13001D 18")
+                layers = 80;
+            else if (productId == "T2102M"
+                    || productId == "T-8118N"
+                    || productId == "T-8117D-50"
+                    || productId == "T13002N"
+                    || productId == "T13002D")
+                layers = 64;
+            else if (productId == "T2106M")
+                layers = 48;
+            else if (productId == "T1212M")
+                layers = 96;
+            else if (productId == "T-9707N"
+                    || productId == "T-9709D-50"
+                    || productId == "T17721N"
+                    || productId == "T46604D")
+                layers = 152;
+            else if (productId == "MK-51033"
+                    || productId == "MK-5103350"
+                    || productId == "HDR-0103")
+                layers = 96;
+            else if (productId == "T40203N")
+                layers = 80;
+            else if (productId == "T40212N"
+                    || productId == "T17726D 50")
+                layers = 86;
+            else if (productId == "T44102N")
+                layers = 100;
+            else if (productId == "T12502N"
+                    || productId == "T12501D 50")
+                layers = 200;
+            else if (productId == "T9708D  50")
+                layers = 173;
+            else if (productId == "MK-51038"
+                    || productId == "MK-5103850"
+                    || productId == "HDR-0026"
+                    || productId == "36801N"
+                    || productId == "36802D 80"
+                    || productId == "36802D 18")
+                layers = 116;
+            else if (productId == "T15112N")
+                layers = 44;
+            else if (productId == "T1208N"
+                    || productId == "T7009D50")
+                layers = 56;
+            if (layers != 0) {
+                Trace.TraceInformation($"Forcing {layers} transparent layers");
+                DreamcastOptions.PerPixelLayers.Override(layers);
+            }
+            if (productId == "HDR-0113"
+                    || productId == "HDR-0091")
+            {
+                Trace.TraceInformation("Forcing DCNet use");
+                DreamcastOptions.UseDCNet.Override(true);
+            }
+            if ((productId == "HDR-0164"
+                    || productId == "MK-5118450")
+                    && DreamcastReios.IpMetadata.DiscNumber[..5].SequenceEqual("4/4  "u8))
+                DreamcastOptions.WidescreenGameHacks.Override(false);
+        }
+        else if (Instance.Sh4.Platform.IsArcade)
+        {
+            if (productId == "COSMIC SMASH IN JAPAN"
+                    || productId == "MONKEY BALL JAPAN VERSION")
+            {
+                Trace.TraceInformation($"Enabling translucent depth multipass for game {productId}");
+                DreamcastOptions.TranslucentPolygonDepthMask.Override(true);
+            }
+            if (productId == "BEACH SPIKERS JAPAN"
+                    || productId == "CHOCO MARKER"
+                    || productId == "LOVE AND BERRY USA VER1.003"
+                    || productId == "LOVE AND BERRY USA VER2.000")
+            {
+                Trace.TraceInformation($"Enabling RTT Copy to VRAM for game {productId}");
+                DreamcastOptions.RenderToTextureBuffer.Override(true);
+            }
+            if (productId == "RADIRGY NOA")
+            {
+                Trace.TraceInformation($"Disabling Free Play for game {productId}");
+                DreamcastOptions.ForceFreePlay.Override(false);
+            }
+            if (productId == "VIRTUAL-ON ORATORIO TANGRAM") {
+                Trace.TraceInformation($"Forcing Japan region for game {productId}");
+                DreamcastOptions.Region.Override(0);
+            }
+            if (productId == "CAPCOM VS SNK PRO  JAPAN")
+            {
+                Trace.TraceInformation($"Enabling Extra depth scaling for game {productId}");
+                DreamcastOptions.ExtraDepthScale.Override(10000f);
+            }
+            if (productId == "SEGA STRIKE FIGHTER IN JPN-SLAVE")
+                DreamcastSettings.Aica.MuteAudio = true;
+        }
+    }
+```
+
+### Raccordement remplacé dans `LoadGameSpecificSettings()`
+
+Avant :
+```csharp
+        LoadSpecialSettings();
+```
+
+Après :
+```csharp
+        Instance.ApplyGamePatches();
+```
+
+### Organisation effectivement appliquée
+
+Tous les chemins ci-dessous sont relatifs à `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/`.
+
+| Ancien emplacement dans Dreamcast/Dreamcast.Emulator.cs | Nouveau fichier |
+|---|---|
+| Listes de jeux et valeurs forcées | Dreamcast/Compatibility/Dictionaries/Dreamcast.Game.Patches.cs |
+| Application des exceptions console/arcade | Dreamcast/Compatibility/Services/Dreamcast.Game.Patch.Apply.cs |
+| Choix IP.BIN de région, broadcast et câble | Dreamcast/Configuration/Services/Dreamcast.Content.Configuration.cs |
+| LoadGameSpecificSettings | Dreamcast/Configuration/Services/Dreamcast.Game.Configuration.cs |
+| Contraintes GGPO/hardcore, aux mêmes points d'appel | Dreamcast/Configuration/Services/Dreamcast.Session.Configuration.cs |
+| Tailles du switch SetPlatform | Dreamcast, Naomi, Naomi2, Atomiswave et SystemSp : <Machine>.Hardware.Description.cs |
+| Application de SetPlatform aux instances et mappings | Dreamcast/Dreamcast.Platform.Configuration.cs |
+| Callbacks et ports de Init | Dreamcast/Dreamcast.Hardware.Bindings.cs |
+| LoadGame, UnloadGame et titre BIOS | Dreamcast/Dreamcast.Content.Lifecycle.cs |
+| InsertGdRom, OpenGdRom, DiscChange | Dreamcast/Dreamcast.Media.cs |
+| Périphérique série tactile : propriété et raccordement | Dreamcast/Dreamcast.Serial.Peripherals.cs |
+| RunInternal, Run, Step, StepRange, RestartCpu, GetSh4Executor | Dreamcast/Dreamcast.Execution.cs |
+| Start, Stop, producteurs, commandes et fermeture propriétaire | Dreamcast/Dreamcast.Execution.Workers.cs |
+| Render, RenderVblankBudget, VBlank | Dreamcast/Dreamcast.Video.Scheduling.cs |
+| LoadState | Dreamcast/Dreamcast.State.Restore.cs |
+| SetNetworkState | Dreamcast/Dreamcast.Network.cs : partial DreamcastEmulator ajouté au service existant |
+| Déclarations et implémentation DreamcastEvents | Dreamcast/Events/Services/Dreamcast.Events.cs |
+| Réactions Maple, audio et Holly autrefois exécutées dans BroadcastInternal | Dreamcast/Dreamcast.Hardware.Events.cs |
+
+Le code des méthodes déplacées provient de `78071f74618bf91bc811b7a30defbcc5c4fe1e36`, avec les corrections de portée consignées ci-dessus. Les méthodes d'instance utilisent leurs propres puces. Les callbacks installés par Init capturent cette instance. Le service d'événements appelle la réaction installée par la machine avant les abonnés ordinaires : Maple, audio si nécessaire, Holly, puis abonnés. Le détachement est effectué dans les finally de l'initialisation échouée et de la fermeture.
+
+`Hks0100TouchScreen.cs` est renommé en `Hks0100.Touch.Screen.cs`, contenu identique. Son identifiant d'activation HDR-0094 appartient au catalogue de compatibilité. Le titre invariant Dreamcast BIOS reste une métadonnée de contenu. Les chaînes de notification traduites réutilisent leur base existante.
+
+Les valeurs sérialisées de configuration restent identiques. Les valeurs initiales de Dreamcast.Options.cs sont remplacées comme suit :
+
+```csharp
+// Avant
+internal static readonly Option<int> Sh4Clock = new(200, value => DreamcastBoard.Instance.Sh4.SetClock(value));
+internal static readonly Option<int> Cable = new(3, value => DreamcastBoard.Instance.Sh4.SetCable(value));
+internal static readonly Option<int> Region = new(1);
+internal static readonly Option<int> Broadcast = new(0);
+internal static readonly Option<int> Language = new(1);
+
+// Après
+internal static readonly Option<int> Sh4Clock = new(DreamcastHardwareDescription.CpuClockMegahertz, value => DreamcastBoard.Instance.Sh4.SetClock(value));
+internal static readonly Option<int> Cable = new(DreamcastConfigurationConstants.CompositeCable, value => DreamcastBoard.Instance.Sh4.SetCable(value));
+internal static readonly Option<int> Region = new(DreamcastConfigurationConstants.UsaRegion);
+internal static readonly Option<int> Broadcast = new(DreamcastConfigurationConstants.NtscBroadcast);
+internal static readonly Option<int> Language = new(DreamcastConfigurationConstants.EnglishLanguage);
+```
+
+La fréquence de référence reste 200 MHz, l'étirement widescreen 134, et le budget VBlank non cadencé 50 ms. Les motifs de patch absents de la source restent non renseignés. Les traces VGA/RGB conservent le motif connu d'incompatibilité de sortie.
+
+### Code livré des fichiers créés et de l'orchestrateur
+
+#### `Compatibility/Contracts/Dreamcast.Game.Patch.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Contracts;
+
+/// <summary>One ordered set of overrides associated with an exact product ID by the catalogue.</summary>
+/// <remarks>Null fields leave the setting unchanged. Reasons remain absent when the source gives none.</remarks>
+internal sealed record DreamcastGamePatch(
+    bool? RenderToTextureBuffer = null,
+    bool? TranslucentPolygonDepthMask = null,
+    float? ExtraDepthScale = null,
+    int? Region = null,
+    int? Cable = null,
+    bool? UseReios = null,
+    int? Broadcast = null,
+    bool? EmulateFramebuffer = null,
+    int? Language = null,
+    bool? NativeDepthInterpolation = null,
+    int? PerPixelLayers = null,
+    bool? UseDCNet = null,
+    bool? WidescreenGameHacks = null,
+    bool? ForceFreePlay = null,
+    bool? MuteAudio = null,
+    string? TraceMessage = null,
+    string? Reason = null,
+    bool RequireFourthDisc = false);
+```
+
+#### `Compatibility/Dictionaries/Dreamcast.Game.Patches.cs`
+
+```csharp
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Contracts;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Dictionaries;
+
+internal static class DreamcastGamePatches
+{
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> ConsoleBeforeContent =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["T13008D 05"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T13006N"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T40205N"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T40204D 50"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["MK-51052"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0076"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["MK-51007"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0013"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["6108099"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T2106M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T18702M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T40401N"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T-45001D05"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["MK-51058"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0078"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["MK-5105850"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T22904N"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T7016D  50"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["MK-51059"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["MK-5105950"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0016"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T46902M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0115"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T17716N"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T17715D"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T4503M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20108M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T47101M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T16801M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T18704M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20133M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0072"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0152"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0124"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T23203M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T27802M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20128M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20104M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20105M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20130M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20112M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T36901M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T46901M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T9507N"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T9505D"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T9513M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T30701D 50"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T9507M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T20109M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["T38701M"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["HDR-0176"] = [new(TranslucentPolygonDepthMask: true, TraceMessage: "Enabling translucent depth multipass for game {0}")],
+            ["RDC-0057"] = [new(TranslucentPolygonDepthMask: true, TraceMessage: "Enabling translucent depth multipass for game {0}")],
+            ["MK-51182"] = [new(ExtraDepthScale: 1e8f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T-8109N"] = [new(ExtraDepthScale: 100f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T8107D  50"] = [new(ExtraDepthScale: 100f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T-8101M"] = [new(ExtraDepthScale: 100f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["DR001"] = [new(ExtraDepthScale: 100f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T15110N"] = [new(ExtraDepthScale: 0.1f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T15105D 50"] = [new(ExtraDepthScale: 0.1f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T-8116N"] = [new(ExtraDepthScale: 1000f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T-8112D-50"] = [new(ExtraDepthScale: 1000f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["T1247M"] = [new(ExtraDepthScale: 10000f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+        };
+
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> Vga =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["T-12504N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support VGA. Using TV Composite instead")],
+            ["12502D-50"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support VGA. Using TV Composite instead")],
+        };
+
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> Rgb =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["T40602N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T9710N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["MK-51152"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T-9701N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T1203N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T1203M"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T13002N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T13003N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T1209N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T1208M"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T1235M"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T22901N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T28202M"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+            ["T9512N"] = [new(Cable: DreamcastConfigurationConstants.CompositeCable, TraceMessage: "Game doesn't support RGB. Using TV Composite instead")],
+        };
+
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> RealBios =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["T7001D  50"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+            ["T40505D 50"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+            ["T18702M"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+            ["T0019M"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+            ["T0020M"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+            ["HDR-0187"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+            ["T15104D 50"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+            ["MK-51152"] = [new(UseReios: false, TraceMessage: "Forcing real BIOS")],
+        };
+
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> HleBios =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["T17708N"] = [new(UseReios: true, TraceMessage: "Forcing HLE BIOS")],
+            ["T17711D"] = [new(UseReios: true, TraceMessage: "Forcing HLE BIOS")],
+            ["T46509M"] = [new(UseReios: true, TraceMessage: "Forcing HLE BIOS")],
+            ["T36901M"] = [new(UseReios: true, TraceMessage: "Forcing HLE BIOS")],
+        };
+
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> Broadcast =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["T-9707N"] = [new(Broadcast: DreamcastConfigurationConstants.NtscBroadcast, TraceMessage: "Forcing NTSC broadcasting")],
+            ["MK-51146"] = [new(Broadcast: DreamcastConfigurationConstants.NtscBroadcast, TraceMessage: "Forcing NTSC broadcasting")],
+            ["T-9702D-50"] = [new(Broadcast: DreamcastConfigurationConstants.NtscBroadcast, TraceMessage: "Forcing NTSC broadcasting")],
+            ["T41601N"] = [new(Broadcast: DreamcastConfigurationConstants.NtscBroadcast, TraceMessage: "Forcing NTSC broadcasting")],
+            ["T-8116N"] = [new(Broadcast: DreamcastConfigurationConstants.NtscBroadcast, TraceMessage: "Forcing NTSC broadcasting")],
+            ["T1206N"] = [new(Broadcast: DreamcastConfigurationConstants.NtscBroadcast, TraceMessage: "Forcing NTSC broadcasting")],
+            ["T-9709D-50"] = [new(Broadcast: DreamcastConfigurationConstants.PalBroadcast, TraceMessage: "Forcing PAL broadcasting")],
+            ["T-8112D-50"] = [new(Broadcast: DreamcastConfigurationConstants.PalBroadcast, TraceMessage: "Forcing PAL broadcasting")],
+            ["T7014D  50"] = [new(Broadcast: DreamcastConfigurationConstants.PalBroadcast, TraceMessage: "Forcing PAL broadcasting")],
+            ["T10001D 50"] = [new(Broadcast: DreamcastConfigurationConstants.PalBroadcast, TraceMessage: "Forcing PAL broadcasting")],
+            ["MK-5101050"] = [new(Broadcast: DreamcastConfigurationConstants.PalBroadcast, TraceMessage: "Forcing PAL broadcasting")],
+            ["12502D-50"] = [new(Broadcast: DreamcastConfigurationConstants.PalBroadcast, TraceMessage: "Forcing PAL broadcasting")],
+            ["T46605D 80"] = [new(Broadcast: DreamcastConfigurationConstants.PalBroadcast, TraceMessage: "Forcing PAL broadcasting")],
+        };
+
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> ConsoleAfterBroadcast =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["T1102M"] = [new(EmulateFramebuffer: true, TraceMessage: "Forcing Full Framebuffer Emulation")],
+            ["T00000A"] = [new(EmulateFramebuffer: true, TraceMessage: "Forcing Full Framebuffer Emulation")],
+            ["T15124N 00"] = [new(EmulateFramebuffer: true, TraceMessage: "Forcing Full Framebuffer Emulation")],
+            ["T9503M"] = [new(EmulateFramebuffer: true, TraceMessage: "Forcing Full Framebuffer Emulation")],
+            ["T5202M"] = [new(EmulateFramebuffer: true, TraceMessage: "Forcing Full Framebuffer Emulation")],
+            ["T5301M"] = [new(EmulateFramebuffer: true, TraceMessage: "Forcing Full Framebuffer Emulation")],
+            ["T-8102N"] = [new(Language: DreamcastConfigurationConstants.EnglishLanguage, TraceMessage: "Forcing English Language")],
+            ["T-9701N"] = [new(NativeDepthInterpolation: false, TraceMessage: "Disabling Native Depth Interpolation")],
+            ["T9701D"] = [new(NativeDepthInterpolation: false, TraceMessage: "Disabling Native Depth Interpolation")],
+            ["MK-51011"] = [new(PerPixelLayers: 72, TraceMessage: "Forcing {0} transparent layers")],
+            ["MK-5101153"] = [new(PerPixelLayers: 72, TraceMessage: "Forcing {0} transparent layers")],
+            ["T13001N"] = [new(PerPixelLayers: 80, TraceMessage: "Forcing {0} transparent layers")],
+            ["HDR-0003"] = [new(PerPixelLayers: 80, TraceMessage: "Forcing {0} transparent layers")],
+            ["T13001D-05"] = [new(PerPixelLayers: 80, TraceMessage: "Forcing {0} transparent layers")],
+            ["T13001D 18"] = [new(PerPixelLayers: 80, TraceMessage: "Forcing {0} transparent layers")],
+            ["T2102M"] = [new(PerPixelLayers: 64, TraceMessage: "Forcing {0} transparent layers")],
+            ["T-8118N"] = [new(PerPixelLayers: 64, TraceMessage: "Forcing {0} transparent layers")],
+            ["T-8117D-50"] = [new(PerPixelLayers: 64, TraceMessage: "Forcing {0} transparent layers")],
+            ["T13002N"] = [new(PerPixelLayers: 64, TraceMessage: "Forcing {0} transparent layers")],
+            ["T13002D"] = [new(PerPixelLayers: 64, TraceMessage: "Forcing {0} transparent layers")],
+            ["T2106M"] = [new(PerPixelLayers: 48, TraceMessage: "Forcing {0} transparent layers")],
+            ["T1212M"] = [new(PerPixelLayers: 96, TraceMessage: "Forcing {0} transparent layers")],
+            ["T-9707N"] = [new(PerPixelLayers: 152, TraceMessage: "Forcing {0} transparent layers")],
+            ["T-9709D-50"] = [new(PerPixelLayers: 152, TraceMessage: "Forcing {0} transparent layers")],
+            ["T17721N"] = [new(PerPixelLayers: 152, TraceMessage: "Forcing {0} transparent layers")],
+            ["T46604D"] = [new(PerPixelLayers: 152, TraceMessage: "Forcing {0} transparent layers")],
+            ["MK-51033"] = [new(PerPixelLayers: 96, TraceMessage: "Forcing {0} transparent layers")],
+            ["MK-5103350"] = [new(PerPixelLayers: 96, TraceMessage: "Forcing {0} transparent layers")],
+            ["HDR-0103"] = [new(PerPixelLayers: 96, TraceMessage: "Forcing {0} transparent layers")],
+            ["T40203N"] = [new(PerPixelLayers: 80, TraceMessage: "Forcing {0} transparent layers")],
+            ["T40212N"] = [new(PerPixelLayers: 86, TraceMessage: "Forcing {0} transparent layers")],
+            ["T17726D 50"] = [new(PerPixelLayers: 86, TraceMessage: "Forcing {0} transparent layers")],
+            ["T44102N"] = [new(PerPixelLayers: 100, TraceMessage: "Forcing {0} transparent layers")],
+            ["T12502N"] = [new(PerPixelLayers: 200, TraceMessage: "Forcing {0} transparent layers")],
+            ["T12501D 50"] = [new(PerPixelLayers: 200, TraceMessage: "Forcing {0} transparent layers")],
+            ["T9708D  50"] = [new(PerPixelLayers: 173, TraceMessage: "Forcing {0} transparent layers")],
+            ["MK-51038"] = [new(PerPixelLayers: 116, TraceMessage: "Forcing {0} transparent layers")],
+            ["MK-5103850"] = [new(PerPixelLayers: 116, TraceMessage: "Forcing {0} transparent layers")],
+            ["HDR-0026"] = [new(PerPixelLayers: 116, TraceMessage: "Forcing {0} transparent layers")],
+            ["36801N"] = [new(PerPixelLayers: 116, TraceMessage: "Forcing {0} transparent layers")],
+            ["36802D 80"] = [new(PerPixelLayers: 116, TraceMessage: "Forcing {0} transparent layers")],
+            ["36802D 18"] = [new(PerPixelLayers: 116, TraceMessage: "Forcing {0} transparent layers")],
+            ["T15112N"] = [new(PerPixelLayers: 44, TraceMessage: "Forcing {0} transparent layers")],
+            ["T1208N"] = [new(PerPixelLayers: 56, TraceMessage: "Forcing {0} transparent layers")],
+            ["T7009D50"] = [new(PerPixelLayers: 56, TraceMessage: "Forcing {0} transparent layers")],
+            ["HDR-0113"] = [new(UseDCNet: true, TraceMessage: "Forcing DCNet use")],
+            ["HDR-0091"] = [new(UseDCNet: true, TraceMessage: "Forcing DCNet use")],
+            ["HDR-0164"] = [new(WidescreenGameHacks: false, RequireFourthDisc: true)],
+            ["MK-5118450"] = [new(WidescreenGameHacks: false, RequireFourthDisc: true)],
+        };
+
+    internal static readonly IReadOnlyDictionary<string, DreamcastGamePatch[]> Arcade =
+        new Dictionary<string, DreamcastGamePatch[]>(StringComparer.Ordinal)
+        {
+            ["COSMIC SMASH IN JAPAN"] = [new(TranslucentPolygonDepthMask: true, TraceMessage: "Enabling translucent depth multipass for game {0}")],
+            ["MONKEY BALL JAPAN VERSION"] = [new(TranslucentPolygonDepthMask: true, TraceMessage: "Enabling translucent depth multipass for game {0}")],
+            ["BEACH SPIKERS JAPAN"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["CHOCO MARKER"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["LOVE AND BERRY USA VER1.003"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["LOVE AND BERRY USA VER2.000"] = [new(RenderToTextureBuffer: true, TraceMessage: "Enabling RTT Copy to VRAM for game {0}")],
+            ["RADIRGY NOA"] = [new(ForceFreePlay: false, TraceMessage: "Disabling Free Play for game {0}")],
+            ["VIRTUAL-ON ORATORIO TANGRAM"] = [new(Region: DreamcastConfigurationConstants.JapanRegion, TraceMessage: "Forcing Japan region for game {0}")],
+            ["CAPCOM VS SNK PRO  JAPAN"] = [new(ExtraDepthScale: 10000f, TraceMessage: "Enabling Extra depth scaling for game {0}")],
+            ["SEGA STRIKE FIGHTER IN JPN-SLAVE"] = [new(MuteAudio: true)],
+        };
+
+    internal const string TouchScreenProductId = "HDR-0094";
+}
+```
+
+#### `Compatibility/Services/Dreamcast.Game.Patch.Apply.cs`
+
+```csharp
+using System.Diagnostics;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Contracts;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Dictionaries;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private void ApplyGamePatches()
+    {
+        string productId = DreamcastSettings.Content.GameId;
+        Trace.TraceInformation($"Game ID is [{productId}]");
+        if (Sh4.Platform.IsConsole)
+        {
+            ApplyGamePatches(DreamcastGamePatches.ConsoleBeforeContent, productId);
+            ConfigureContentRegion();
+            if (!ConfigureContentCable() &&
+                DreamcastOptions.Cable.Value <= DreamcastConfigurationConstants.LastVgaCable)
+                ApplyGamePatches(DreamcastGamePatches.Vga, productId);
+            if (DreamcastOptions.Cable.Value == DreamcastConfigurationConstants.RgbCable)
+                ApplyGamePatches(DreamcastGamePatches.Rgb, productId);
+            if (DreamcastGamePatches.RealBios.ContainsKey(productId))
+                ApplyGamePatches(DreamcastGamePatches.RealBios, productId);
+            else if (DreamcastReios.IpMetadata.IsMilCd())
+                ApplyGamePatch(new(UseReios: false, TraceMessage: "Forcing real BIOS"), productId);
+            else
+                ApplyGamePatches(DreamcastGamePatches.HleBios, productId);
+            ApplyGamePatches(DreamcastGamePatches.Broadcast, productId);
+            ApplyGamePatches(DreamcastGamePatches.ConsoleAfterBroadcast, productId);
+        }
+        else if (Sh4.Platform.IsArcade)
+            ApplyGamePatches(DreamcastGamePatches.Arcade, productId);
+    }
+
+    private static void ApplyGamePatches(
+        IReadOnlyDictionary<string, DreamcastGamePatch[]> catalogue, string productId)
+    {
+        if (!catalogue.TryGetValue(productId, out var patches))
+            return;
+        foreach (DreamcastGamePatch patch in patches)
+            ApplyGamePatch(patch, productId);
+    }
+
+    private static void ApplyGamePatch(DreamcastGamePatch patch, string productId)
+    {
+        if (patch.RequireFourthDisc &&
+            !DreamcastReios.IpMetadata.DiscNumber[..5].SequenceEqual("4/4  "u8))
+            return;
+        if (patch.TraceMessage is { } message)
+        {
+            if (patch.PerPixelLayers is { } layers)
+                Trace.TraceInformation(message, layers);
+            else
+                Trace.TraceInformation(message, productId);
+        }
+        if (patch.RenderToTextureBuffer is { } renderToTextureBuffer)
+            DreamcastOptions.RenderToTextureBuffer.Override(renderToTextureBuffer);
+        if (patch.TranslucentPolygonDepthMask is { } translucentPolygonDepthMask)
+            DreamcastOptions.TranslucentPolygonDepthMask.Override(translucentPolygonDepthMask);
+        if (patch.ExtraDepthScale is { } extraDepthScale)
+            DreamcastOptions.ExtraDepthScale.Override(extraDepthScale);
+        if (patch.Region is { } region)
+            DreamcastOptions.Region.Override(region);
+        if (patch.Cable is { } cable)
+            DreamcastOptions.Cable.Override(cable);
+        if (patch.UseReios is { } useReios)
+            DreamcastOptions.UseReios.Override(useReios);
+        if (patch.Broadcast is { } broadcast)
+            DreamcastOptions.Broadcast.Override(broadcast);
+        if (patch.EmulateFramebuffer is { } emulateFramebuffer)
+            DreamcastOptions.EmulateFramebuffer.Override(emulateFramebuffer);
+        if (patch.Language is { } language)
+            DreamcastOptions.Language.Override(language);
+        if (patch.NativeDepthInterpolation is { } nativeDepthInterpolation)
+            DreamcastOptions.NativeDepthInterpolation.Override(nativeDepthInterpolation);
+        if (patch.PerPixelLayers is { } perPixelLayers)
+            DreamcastOptions.PerPixelLayers.Override(perPixelLayers);
+        if (patch.UseDCNet is { } useDCNet)
+            DreamcastOptions.UseDCNet.Override(useDCNet);
+        if (patch.WidescreenGameHacks is { } widescreenGameHacks)
+            DreamcastOptions.WidescreenGameHacks.Override(widescreenGameHacks);
+        if (patch.ForceFreePlay is { } forceFreePlay)
+            DreamcastOptions.ForceFreePlay.Override(forceFreePlay);
+        if (patch.MuteAudio is { } muteAudio)
+            DreamcastSettings.Aica.MuteAudio = muteAudio;
+    }
+}
+```
+
+#### `Configuration/Constants/Dreamcast.Configuration.Constants.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal static class DreamcastConfigurationConstants
+{
+    internal const int JapanRegion = 0;
+    internal const int UsaRegion = 1;
+    internal const int EuropeRegion = 2;
+    internal const int AutomaticRegion = 3;
+    internal const int LastVgaCable = 1;
+    internal const int RgbCable = 2;
+    internal const int CompositeCable = 3;
+    internal const int NtscBroadcast = 0;
+    internal const int PalBroadcast = 1;
+    internal const int AutomaticBroadcast = 4;
+    internal const int EnglishLanguage = 1;
+    internal const int WidescreenCheatStretching = 134;
+}
+```
+
+#### `Configuration/Services/Dreamcast.Content.Configuration.cs`
+
+```csharp
+using System.Diagnostics;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private static void ConfigureContentRegion()
+    {
+        ReadOnlySpan<byte> areas = DreamcastReios.IpMetadata.AreaSymbols;
+        bool regionUsa = areas.Contains((byte)'U');
+        bool regionEurope = areas.Contains((byte)'E');
+        bool regionJapan = areas.Contains((byte)'J');
+        if (regionUsa || regionEurope || regionJapan)
+        {
+            switch (DreamcastOptions.Region.Value)
+            {
+            case DreamcastConfigurationConstants.JapanRegion:
+                if (!regionJapan)
+                {
+                    Trace.TraceInformation($"Japan region not supported. Using {(regionUsa ? "USA" : "Europe")} instead");
+                    DreamcastOptions.Region.Override(regionUsa ? DreamcastConfigurationConstants.UsaRegion : DreamcastConfigurationConstants.EuropeRegion);
+                }
+                break;
+            case DreamcastConfigurationConstants.UsaRegion:
+                if (!regionUsa)
+                {
+                    Trace.TraceInformation($"USA region not supported. Using {(regionEurope ? "Europe" : "Japan")} instead");
+                    DreamcastOptions.Region.Override(regionEurope ? DreamcastConfigurationConstants.EuropeRegion : DreamcastConfigurationConstants.JapanRegion);
+                }
+                break;
+            case DreamcastConfigurationConstants.EuropeRegion:
+                if (!regionEurope)
+                {
+                    Trace.TraceInformation($"Europe region not supported. Using {(regionUsa ? "USA" : "Japan")} instead");
+                    DreamcastOptions.Region.Override(regionUsa ? DreamcastConfigurationConstants.UsaRegion : DreamcastConfigurationConstants.JapanRegion);
+                }
+                break;
+            case DreamcastConfigurationConstants.AutomaticRegion:
+                if (regionUsa)
+                    DreamcastOptions.Region.Override(DreamcastConfigurationConstants.UsaRegion);
+                else if (regionEurope)
+                    DreamcastOptions.Region.Override(DreamcastConfigurationConstants.EuropeRegion);
+                else
+                    DreamcastOptions.Region.Override(DreamcastConfigurationConstants.JapanRegion);
+                break;
+            }
+        }
+        else
+            Trace.TraceWarning("No region specified in IP.BIN");
+        if (DreamcastOptions.Broadcast.Value == DreamcastConfigurationConstants.AutomaticBroadcast)
+            DreamcastOptions.Broadcast.Override(DreamcastOptions.Region.Value == DreamcastConfigurationConstants.EuropeRegion
+                ? DreamcastConfigurationConstants.PalBroadcast : DreamcastConfigurationConstants.NtscBroadcast);
+    }
+
+    private static bool ConfigureContentCable()
+    {
+        if (DreamcastOptions.Cable.Value <= DreamcastConfigurationConstants.LastVgaCable &&
+            !DreamcastReios.IpMetadata.SupportsVga())
+        {
+            Trace.TraceInformation("Game doesn't support VGA. Using TV Composite instead");
+            DreamcastOptions.Cable.Override(DreamcastConfigurationConstants.CompositeCable);
+            return true;
+        }
+        return false;
+    }
+}
+```
+
+#### `Configuration/Services/Dreamcast.Game.Configuration.cs`
+
+```csharp
+using System.Text;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    internal static partial void LoadGameSpecificSettings()
+    {
+        if (Instance.Sh4.Platform.IsConsole)
+        {
+            DreamcastReios.DiskId();
+            string gameId = Encoding.Latin1.GetString(DreamcastReios.IpMetadata.ProductNumber).TrimEnd();
+            int terminator = gameId.IndexOf('\0');
+            if (terminator >= 0)
+                gameId = gameId[..terminator];
+            DreamcastSettings.Content.GameId = gameId;
+            if (gameId.Length == 0)
+                return;
+        }
+
+        Instance.ApplyGamePatches();
+        DreamcastOptions.SetGameId(DreamcastSettings.Content.GameId);
+        Instance.Holly.GraphicsInitCustomTextures();
+        DreamcastOptions.Load(true);
+
+        ConfigureSessionOptions();
+    }
+}
+```
+
+#### `Configuration/Services/Dreamcast.Session.Configuration.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private static void ConfigureSessionOptions()
+    {
+        if (DreamcastOptions.GGPOEnable.Value || DreamcastSettings.RaHardcoreMode)
+            DreamcastOptions.Sh4Clock.Override(DreamcastHardwareDescription.CpuClockMegahertz);
+        if (DreamcastSettings.RaHardcoreMode)
+        {
+            DreamcastOptions.WidescreenGameHacks.Override(false);
+            DreamcastOptions.DynarecEnabled.Override(true);
+        }
+    }
+
+    private static void ConfigureSessionAchievements()
+    {
+#if USE_RACHIEVEMENTS
+        if (DreamcastOptions.GGPOEnable.Value)
+            DreamcastOptions.EnableAchievements.Override(false);
+        DreamcastSettings.RaHardcoreMode = DreamcastOptions.EnableAchievements.Value
+            && DreamcastOptions.AchievementsHardcoreMode.Value && DreamcastHost.ArcadeDevices?.NetworkSupported != true;
+#endif
+    }
+
+    private static void ConfigureSessionFramebuffer()
+    {
+        if (DreamcastOptions.GGPOEnable.Value && DreamcastOptions.ThreadedRendering.Value)
+            DreamcastOptions.EmulateFramebuffer.Override(false);
+    }
+
+    private void ConfigureOnlineSession(bool online)
+    {
+        if (online && Sh4.Platform.IsConsole && DreamcastOptions.Sh4Clock.Value != DreamcastHardwareDescription.CpuClockMegahertz)
+        {
+            DreamcastOptions.Sh4Clock.Override(DreamcastHardwareDescription.CpuClockMegahertz);
+            GetSh4Executor().ResetCache();
+        }
+    }
+}
+```
+
+#### `Dreamcast.Hardware.Description.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal static class DreamcastHardwareDescription
+{
+    private const uint KiB = 1024;
+    private const uint MiB = 1024 * KiB;
+    internal const int CpuClockMegahertz = 200;
+    internal const uint ExpandedRamBytes = 32 * MiB;
+
+    internal static (uint RamSize, uint VramSize, uint AramSize, uint BiosSize, uint FlashSize) Memory { get; } =
+        (16 * MiB, 8 * MiB, 2 * MiB, 2048 * KiB, 128 * KiB);
+}
+```
+
+#### `../Naomi/Naomi.Hardware.Description.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi;
+
+internal static class NaomiHardwareDescription
+{
+    private const uint KiB = 1024;
+    private const uint MiB = 1024 * KiB;
+
+    internal static (uint RamSize, uint VramSize, uint AramSize, uint BiosSize, uint FlashSize) Memory { get; } =
+        (32 * MiB, 16 * MiB, 8 * MiB, 2048 * KiB, 32 * KiB);
+}
+```
+
+#### `../Naomi2/Naomi2.Hardware.Description.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi2;
+
+internal static class Naomi2HardwareDescription
+{
+    private const uint KiB = 1024;
+    private const uint MiB = 1024 * KiB;
+
+    internal static (uint RamSize, uint VramSize, uint AramSize, uint BiosSize, uint FlashSize) Memory { get; } =
+        (32 * MiB, 16 * MiB, 8 * MiB, 2048 * KiB, 32 * KiB);
+}
+```
+
+#### `../Atomiswave/Atomiswave.Hardware.Description.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Atomiswave;
+
+internal static class AtomiswaveHardwareDescription
+{
+    private const uint KiB = 1024;
+    private const uint MiB = 1024 * KiB;
+
+    internal static (uint RamSize, uint VramSize, uint AramSize, uint BiosSize, uint FlashSize) Memory { get; } =
+        (16 * MiB, 8 * MiB, 2 * MiB, 128 * KiB, 128 * KiB);
+}
+```
+
+#### `../SystemSp/SystemSp.Hardware.Description.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.SystemSp;
+
+internal static class SystemSpHardwareDescription
+{
+    private const uint KiB = 1024;
+    private const uint MiB = 1024 * KiB;
+
+    internal static (uint RamSize, uint VramSize, uint AramSize, uint BiosSize, uint FlashSize) Memory { get; } =
+        (32 * MiB, 16 * MiB, 8 * MiB, 2048 * KiB, 128 * KiB);
+}
+```
+
+#### `Dreamcast.Platform.Configuration.cs`
+
+```csharp
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private void SetPlatform(Sh4PlatformSystem system)
+    {
+        var platform = Sh4.Platform;
+        if (platform.VramSize != 0)
+            _memoryMap.UnprotectVram(0, platform.VramSize);
+        switch (system)
+        {
+            case Sh4PlatformSystem.Dreamcast:
+                (platform.RamSize, platform.VramSize, platform.AramSize, platform.BiosSize, platform.FlashSize) =
+                    DreamcastHardwareDescription.Memory;
+                if (DreamcastOptions.RamMod32MB.Value)
+                    platform.RamSize = DreamcastHardwareDescription.ExpandedRamBytes;
+                break;
+            case Sh4PlatformSystem.Naomi:
+                (platform.RamSize, platform.VramSize, platform.AramSize, platform.BiosSize, platform.FlashSize) =
+                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi.NaomiHardwareDescription.Memory;
+                break;
+            case Sh4PlatformSystem.Naomi2:
+                (platform.RamSize, platform.VramSize, platform.AramSize, platform.BiosSize, platform.FlashSize) =
+                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi2.Naomi2HardwareDescription.Memory;
+                break;
+            case Sh4PlatformSystem.Atomiswave:
+                (platform.RamSize, platform.VramSize, platform.AramSize, platform.BiosSize, platform.FlashSize) =
+                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Atomiswave.AtomiswaveHardwareDescription.Memory;
+                break;
+            case Sh4PlatformSystem.SystemSp:
+                (platform.RamSize, platform.VramSize, platform.AramSize, platform.BiosSize, platform.FlashSize) =
+                    global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.SystemSp.SystemSpHardwareDescription.Memory;
+                break;
+            default:
+                Sh4Machine.Die("Unsupported platform");
+                break;
+        }
+        platform.System = system;
+        platform.RamMask = platform.RamSize - 1;
+        platform.VramMask = platform.VramSize - 1;
+        platform.AramMask = platform.AramSize - 1;
+        AicaChip.ConfigureRam(platform.AramSize, platform.AramMask);
+        Holly.GraphicsConfigureHardware(new HollyGraphicsHardware(
+            platform.VramSize, platform.VramMask, platform.IsArcade,
+            platform.System == Sh4PlatformSystem.Naomi2));
+        Sh4.InitializeMappings();
+    }
+}
+```
+
+#### `Dreamcast.Hardware.Bindings.cs`
+
+```csharp
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private void BindHardware(DreamcastHollyHost hollyHost)
+    {
+        DreamcastOptions.ApplyGraphicsOptions();
+        _memoryMap.BindHolly(Holly);
+        AicaChip.BindHostInputs(new AicaHostInputs(
+            () => Sh4.RollbackEnabled,
+            version => Sh4.Platform.System == Sh4PlatformSystem.Atomiswave &&
+                version < DreamcastStateCompatibilityConstants.AtomiswaveAudioRamLayoutVersion
+                ? DreamcastStateCompatibilityConstants.LegacyAtomiswaveAudioRamPadding : 0,
+            static (condition, expression, function, file, line) =>
+                Sh4Machine.Verify(condition, expression, function, file, line)));
+        Sh4.BindMachine(
+            BoardSerialIds.WriteBoardId, BoardSerialIds.ReadBoardId, GetSh4Executor,
+            static () => DreamcastSettings.Aica.MuteAudio,
+            static () => DreamcastSettings.Input.FastForwardMode,
+            RequestReset, RestartCpu, () =>
+            {
+                GetSh4Executor().Stop();
+                DreamcastHost.RequestShutdown?.Invoke();
+            }, DreamcastReios.Trap);
+        Holly.GraphicsBind(VBlank, () => GetSh4Executor().Stop());
+        Holly.GraphicsBindClock(hollyHost, Sh4.GetClockCycles);
+        DreamcastHostStorage.BindGraphicsStorage(Holly);
+        MapleSettings.BindGraphicsPointingInput(Holly);
+        Holly.GraphicsBindHostInputs(new HollyGraphicsHostInputs(
+            static () => DreamcastSettings.Input.FastForwardMode,
+            () => Sh4.Content.GameId,
+            () => Sh4.Content.Path,
+            Sh4.GetWritableDataPath,
+            Sh4HostNotifications.Translate,
+            Sh4Machine.EnterHostFloatingPointMode,
+            Sh4.RestoreGuestFloatingPointMode));
+        Holly.GraphicsBindDiagnostics(
+            static (condition, expression, function, file, line) =>
+                Sh4Machine.Verify(condition, expression, function, file, line),
+            static (reason, function, file, line) => Sh4Machine.Die(reason, function, file, line));
+        DreamcastFirmwareStorage.Bind(new(
+            static () => new(
+                DreamcastOptions.Region.Value, DreamcastOptions.Language.Value, DreamcastOptions.Broadcast.Value,
+                DreamcastOptions.IspUsername.Value, DreamcastSettings.Content.FileName, DreamcastSettings.Content.GameId,
+                DreamcastOptions.MultiboardSlaves.Value, DreamcastSettings.Naomi.Slave,
+                DreamcastSettings.Naomi.DrivingSimSlave != 0, DreamcastOptions.GGPOEnable.Value,
+                DreamcastSettings.Network.Md5.Bios, DreamcastSettings.Network.Md5.NvMemory,
+                DreamcastSettings.Network.Md5.NvMemory2),
+            DreamcastHostStorage.FindFlash, DreamcastHostStorage.GetFlashSavePath,
+            DreamcastHostStorage.GetArcadeFlashPath, DreamcastHostStorage.GetFileBasename, DreamcastResources.Load,
+            DreamcastReios.SetFlash, DreamcastReios.Reset));
+        MapleMachine.BindHost(static () => DreamcastOptions.UsePhysicalVmuMemory.Value, Run);
+    }
+}
+```
+
+#### `Dreamcast.Content.Lifecycle.cs`
+
+```csharp
+using System.Diagnostics;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private const string BiosTitle = "Dreamcast BIOS";
+
+    internal partial void LoadGame(string? path, DreamcastLoadProgress? progress)
+    {
+        Init();
+        try
+        {
+            Debug.WriteLine($"Loading game {path ?? "(nil)"}");
+
+            if (!string.IsNullOrEmpty(path))
+            {
+                DreamcastSettings.Content.Path = path;
+                try
+                {
+                    var file = DreamcastHostStorage.GetFileInfo(DreamcastSettings.Content.Path);
+                    DreamcastSettings.Content.FileName = file.Name;
+                    if (DreamcastSettings.Content.Title.Length == 0)
+                        DreamcastSettings.Content.Title = DreamcastHostStorage.GetFileBasename(file.Name);
+                }
+                catch (DreamcastStorageException)
+                {
+                    if (!DreamcastSettings.Naomi.Slave)
+                        throw;
+                    DreamcastSettings.Content.FileName = path;
+                }
+            }
+            else
+            {
+                DreamcastSettings.Content.Path = string.Empty;
+                DreamcastSettings.Content.FileName = string.Empty;
+            }
+
+            SetPlatform(GetGamePlatform(DreamcastSettings.Content.FileName));
+            Sh4.MapDefaultMemory();
+            DreamcastOptions.Reset();
+            DreamcastOptions.Load(false);
+            Reset(true);
+            DreamcastSettings.Network.Md5.Clear();
+            MapleMachine.ClearDigests();
+
+            if (Sh4.Platform.IsConsole)
+            {
+                if (DreamcastSettings.Content.Path.Length == 0)
+                {
+                    if (!DreamcastFirmwareStorage.LoadFiles())
+                        throw new DreamcastException(string.Format(Sh4HostNotifications.Translate("No BIOS file found in {0}"),
+                            DreamcastHostStorage.GetFlashSavePath("", "")));
+                    DreamcastDiscDrive.InitDrive("");
+                }
+                else
+                {
+                    string extension = DreamcastHostStorage.GetFileExtension(DreamcastSettings.Content.Path);
+                    if (extension != "elf")
+                    {
+                        if (DreamcastDiscDrive.InitDrive(DreamcastSettings.Content.Path))
+                        {
+                            LoadGameSpecificSettings();
+                            if (DreamcastOptions.UseReios.Value || !DreamcastFirmwareStorage.LoadFiles())
+                            {
+                                DreamcastFirmwareStorage.LoadHle();
+                                Trace.TraceInformation("Did not load BIOS, using reios");
+                                if (!DreamcastOptions.UseReios.Value && DreamcastOptions.UseReios.IsReadOnly)
+                                    Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("This game requires a real BIOS"), 15000);
+                            }
+                        }
+                        else
+                        {
+                            DreamcastSettings.Content.Path = string.Empty;
+                            if (!DreamcastFirmwareStorage.LoadFiles())
+                                throw new DreamcastException(Sh4HostNotifications.Translate("This media cannot be loaded"));
+                            DreamcastDiscDrive.InitDrive("");
+                        }
+                    }
+                    else
+                    {
+                        DreamcastFirmwareStorage.LoadHle();
+                        DreamcastDiscDrive.InitDrive("");
+                    }
+                }
+
+                if (DreamcastSettings.Content.Path.Length == 0)
+                    DreamcastSettings.Content.Title = BiosTitle;
+                if (progress is not null)
+                    progress.Progress = 1.0f;
+            }
+            else if (Sh4.Platform.IsArcade)
+            {
+                DreamcastHost.RequireArcadeDevices().LoadRom(DreamcastSettings.Content.Path, DreamcastSettings.Content.FileName, progress);
+                DreamcastFirmwareStorage.LoadFiles();
+                LoadGameSpecificSettings();
+                DreamcastHost.RequireArcadeDevices().LoadBios(path);
+            }
+
+            MapleMachine.DestroyDevices();
+            MapleMachine.CreateDevices();
+            AttachSerialPeripherals();
+            if (Sh4.Platform.IsNaomi)
+                DreamcastHost.RequireArcadeDevices().ConfigureEeprom();
+
+            ConfigureSessionAchievements();
+            if (DreamcastHost.ResetCheats?.Invoke(DreamcastSettings.Content.GameId) == true)
+            {
+                Sh4HostNotifications.Notify(Sh4HostNotifications.Translate("Widescreen cheat activated"), 2000);
+                DreamcastOptions.ScreenStretching.Override(DreamcastConfigurationConstants.WidescreenCheatStretching);
+            }
+            LoadGameSpecificSettings();
+            DreamcastHost.BeginNetworkHandshake?.Invoke();
+            DreamcastSettings.Input.FastForwardMode = false;
+            DreamcastEvents.Broadcast(DreamcastEvent.Start);
+            if (DreamcastSettings.Content.Path.Length != 0)
+            {
+#if !LIBRETRO
+                if (DreamcastOptions.GGPOEnable.Value)
+                    DreamcastStateFiles.Load(-1);
+                else if (DreamcastOptions.AutoLoadState.Value
+                    && DreamcastHost.ArcadeDevices?.NetworkSupported != true && !DreamcastSettings.Naomi.Multiboard)
+                    DreamcastStateFiles.Load(DreamcastOptions.SavestateSlot.Value);
+#endif
+            }
+            if (progress is not null)
+            {
+#if GDB_SERVER
+                if (DreamcastOptions.GDB.Value && DreamcastOptions.GDBWaitForConnection.Value)
+                    progress.Label = "Waiting for debugger...";
+                else
+#endif
+                    progress.Label = Sh4HostNotifications.Translate("Starting...");
+            }
+            _state = State.Loaded;
+        }
+        catch
+        {
+            _state = State.Error;
+            throw;
+        }
+    }
+
+    internal partial void UnloadGame()
+    {
+        try
+        {
+            Stop();
+        }
+        catch (Exception)
+        {
+        }
+
+        if (_state is State.Loaded or State.Error)
+        {
+#if !LIBRETRO
+            if (_state == State.Loaded && DreamcastOptions.AutoSaveState.Value
+                && DreamcastSettings.Content.Path.Length != 0 && !DreamcastSettings.Naomi.Multiboard
+                && !DreamcastOptions.GGPOEnable.Value && DreamcastHost.ArcadeDevices?.NetworkSupported != true)
+                DreamcastStateFiles.SaveAutomatic(false);
+#endif
+            try
+            {
+                Reset(true);
+            }
+            catch (DreamcastException error)
+            {
+                Trace.TraceError(error.Message);
+            }
+            finally
+            {
+                DetachSerialPeripherals();
+            }
+            MapleMachine.DestroyDevices(true);
+            DreamcastOptions.Reset();
+            DreamcastOptions.Load(false);
+            DreamcastSettings.Content.Reset();
+            Sh4.Platform.System = Sh4PlatformSystem.Dreamcast;
+            Holly.GraphicsTerminateCustomTextures();
+            _state = State.Init;
+            DreamcastEvents.Broadcast(DreamcastEvent.Terminate);
+        }
+    }
+}
+```
+
+#### `Dreamcast.Media.cs`
+
+```csharp
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    internal partial void InsertGdRom(string path)
+    {
+        if (Sh4.Platform.IsArcade)
+            return;
+        DreamcastDiscDrive.InsertDisk(path);
+        DreamcastSettings.Content.Path = path;
+        DiscChange();
+    }
+
+    internal partial void OpenGdRom()
+    {
+        if (Sh4.Platform.IsArcade)
+            return;
+        DreamcastDiscDrive.OpenLid();
+        DreamcastSettings.Content.Path = string.Empty;
+        DiscChange();
+    }
+
+    private static partial void DiscChange()
+    {
+        DreamcastOptions.Reset();
+        DreamcastOptions.Load(false);
+        Instance.Holly.GraphicsTerminateCustomTextures();
+        if (DreamcastSettings.Content.Path.Length != 0)
+        {
+            var file = DreamcastHostStorage.GetFileInfo(DreamcastSettings.Content.Path);
+            DreamcastSettings.Content.FileName = file.Name;
+            LoadGameSpecificSettings();
+        }
+        else
+        {
+            DreamcastSettings.Content.Reset();
+            DreamcastSettings.Content.Title = BiosTitle;
+        }
+
+        if (DreamcastHost.ResetCheats?.Invoke(DreamcastSettings.Content.GameId) == true)
+            DreamcastOptions.ScreenStretching.Override(DreamcastConfigurationConstants.WidescreenCheatStretching);
+        DreamcastEvents.Broadcast(DreamcastEvent.DiscChange);
+    }
+}
+```
+
+#### `Dreamcast.Serial.Peripherals.cs`
+
+```csharp
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Compatibility.Dictionaries;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private readonly Hks0100TouchScreen _touchScreen = new();
+
+    private void AttachSerialPeripherals()
+    {
+        if (Sh4.Platform.IsConsole &&
+            DreamcastSettings.Content.GameId == DreamcastGamePatches.TouchScreenProductId)
+        {
+            _touchScreen.Reset();
+            Sh4.AttachSerialFifoPeripheral(_touchScreen);
+        }
+    }
+
+    private void DetachSerialPeripherals() => Sh4.DetachSerialFifoPeripheral(_touchScreen);
+}
+```
+
+#### `Dreamcast.Execution.cs`
+
+```csharp
+using System.Diagnostics;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private partial void RunInternal()
+    {
+        _runner.Init();
+        try
+        {
+            if (_singleStep)
+            {
+                GetSh4Executor().Step();
+                _singleStep = false;
+            }
+            else if (_stepRangeTo != 0)
+            {
+                while (Sh4.ProgramCounter >= _stepRangeFrom
+                    && Sh4.ProgramCounter < _stepRangeTo)
+                {
+                    GetSh4Executor().Step();
+                }
+                _stepRangeFrom = 0;
+                _stepRangeTo = 0;
+            }
+            else
+            {
+                do
+                {
+                    _resetRequested = false;
+                    GetSh4Executor().Run();
+                    if (_resetRequested)
+                    {
+                        DreamcastFirmwareStorage.SaveFiles();
+                        Reset(false);
+                        if (!RestartCpu())
+                            _resetRequested = false;
+                    }
+                }
+                while (_resetRequested);
+            }
+        }
+        catch
+        {
+            _runner.Term();
+            throw;
+        }
+    }
+
+    internal partial void Run()
+    {
+        Sh4Machine.Verify(_state == State.Running);
+        _startTime = Sh4.GetClockCycles();
+        if (!_singleStep && _stepRangeTo == 0)
+            GetSh4Executor().Start();
+        try
+        {
+            RunInternal();
+            if (Ggpo.Active())
+                Ggpo.NextFrame();
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError($"Exception: {error.Message}");
+            SetNetworkState(false);
+            _state = State.Error;
+            GetSh4Executor().Stop();
+            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+            throw;
+        }
+    }
+
+    internal partial void Step()
+    {
+        _singleStep = true;
+        Start();
+        Stop();
+    }
+
+    internal partial void StepRange(uint from, uint to)
+    {
+        _stepRangeFrom = from;
+        _stepRangeTo = to;
+        Start();
+        Stop();
+    }
+
+    internal partial bool RestartCpu()
+    {
+        lock (_mutex)
+        {
+            if (_state != State.Running)
+                return false;
+            GetSh4Executor().Start();
+            return true;
+        }
+    }
+
+    internal partial Sh4Execution GetSh4Executor()
+    {
+#if !SH4_DYNAREC_NONE
+        if (DreamcastOptions.DynarecEnabled.Value)
+            return _recompiler!;
+#endif
+        return _interpreter!;
+    }
+}
+```
+
+#### `Dreamcast.Execution.Workers.cs`
+
+```csharp
+using System.Diagnostics;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private DreamcastExecutionWorker? _vblankProducer;
+
+    internal partial void Start()
+    {
+        if (!DreamcastOptions.ThreadedRendering.Value || !DreamcastOptions.VblankPacing.Value)
+            StopVblankProducer();
+        if (_state == State.Running)
+            return;
+        if (_state != State.Loaded)
+        {
+            Trace.TraceWarning($"Unexpected emu state {(int)_state}");
+            return;
+        }
+
+        _state = State.Running;
+        Sh4.SetMemoryHandlers();
+        ConfigureSessionFramebuffer();
+        Sh4.SetUpSerialPort();
+        Sh4.ProtectWatchedMemory();
+
+        if (DreamcastOptions.ThreadedRendering.Value && !DreamcastOptions.VblankPacing.Value)
+        {
+            lock (_mutex)
+            {
+                ReleaseCpuExecutionOwner();
+                GetSh4Executor().Start();
+                _continuousProducer = new DreamcastExecutionWorker(
+                    RunThread, CancelVblankExecution, Holly.GraphicsWakeRenderConsumer,
+                    ReleaseCpuExecutionOwner);
+                try { _continuousGeneration = _continuousProducer.Request(); }
+                catch
+                {
+                    try { _continuousProducer.Dispose(); }
+                    finally { _continuousProducer = null; }
+                    throw;
+                }
+            }
+        }
+        else
+        {
+            _stopRequested = false;
+            DreamcastAudioOutput.Reset();
+        }
+
+        DreamcastEvents.Broadcast(DreamcastEvent.Resume);
+    }
+
+    internal partial void Stop()
+    {
+        if (_state != State.Running)
+        {
+            try { StopVblankProducer(); }
+            finally { StopContinuousProducer(); }
+            return;
+        }
+        if (DreamcastOptions.GGPOEnable.Value)
+            DreamcastHost.EndNetworkHandshake?.Invoke();
+
+        try
+        {
+            lock (_mutex)
+            {
+                _state = State.Loaded;
+                GetSh4Executor().Stop();
+            }
+        }
+        finally
+        {
+            try { StopVblankProducer(); }
+            finally { StopContinuousProducer(); }
+        }
+        if (DreamcastOptions.ThreadedRendering.Value && !DreamcastOptions.VblankPacing.Value)
+        {
+            if (_continuousProducer?.IsWorkerThread == true)
+            {
+                StopContinuousProducer();
+                return;
+            }
+            try
+            {
+                Holly.GraphicsCancelEmulationWait();
+            }
+            finally
+            {
+                try
+                {
+                    CheckStatus(true);
+                }
+                catch (DreamcastException error)
+                {
+                    Trace.TraceWarning(error.Message);
+                    throw;
+                }
+            }
+            DreamcastFirmwareStorage.SaveFiles();
+            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+        }
+        else
+        {
+#if ANDROID
+            _stopRequested = true;
+#else
+            DreamcastAudioOutput.Reset();
+            DreamcastFirmwareStorage.SaveFiles();
+            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+#endif
+        }
+    }
+
+    private void RunThread()
+    {
+        Thread.CurrentThread.Name ??= "SegaEmu-emu";
+        DreamcastAudioOutput.Reset();
+        try
+        {
+            while ((_state == State.Running || _singleStep || _stepRangeTo != 0)
+                && _continuousProducer?.ExitRequested != true)
+            {
+                _startTime = Sh4.GetClockCycles();
+                RunInternal();
+                if (!Ggpo.NextFrame())
+                    break;
+            }
+        }
+        catch
+        {
+            SetNetworkState(false);
+            GetSh4Executor().Stop();
+            throw;
+        }
+        finally
+        {
+            DreamcastAudioOutput.Reset();
+        }
+    }
+
+    private partial bool CheckStatus(bool wait)
+    {
+        try
+        {
+            DreamcastExecutionWorker? result;
+            long generation;
+            lock (_mutex)
+            {
+                result = _continuousProducer;
+                generation = _continuousGeneration;
+            }
+            if (result is not null)
+            {
+                if (!wait && !result.IsCompleted(generation))
+                    return true;
+                try { result.Complete(generation); }
+                finally { StopContinuousProducer(); }
+            }
+            return false;
+        }
+        catch
+        {
+            DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+            _state = State.Error;
+            throw;
+        }
+    }
+
+    private void CancelVblankExecution()
+    {
+        try { GetSh4Executor().Stop(); }
+        finally
+        {
+            try { AicaChip.RequestExecutionExit(); }
+            finally { Holly.GraphicsCancelEmulationWait(); }
+        }
+    }
+
+    private void StopVblankProducer()
+    {
+        DreamcastExecutionWorker? producer;
+        lock (_mutex)
+            producer = _vblankProducer;
+        if (producer is null)
+            return;
+        try
+        {
+            producer.Dispose();
+        }
+        finally
+        {
+            lock (_mutex)
+                if (ReferenceEquals(_vblankProducer, producer) && !producer.IsAlive)
+                    _vblankProducer = null;
+        }
+    }
+
+    private void StopContinuousProducer()
+    {
+        DreamcastExecutionWorker? producer;
+        lock (_mutex) producer = _continuousProducer;
+        if (producer is null) return;
+        try { producer.Dispose(); }
+        finally
+        {
+            lock (_mutex)
+                if (ReferenceEquals(_continuousProducer, producer) && !producer.IsAlive)
+                    _continuousProducer = null;
+        }
+    }
+
+    private bool TryRunOnExecutionOwner(Action action)
+    {
+        DreamcastExecutionWorker? producer;
+        long generation;
+        bool continuous;
+        lock (_mutex)
+        {
+            continuous = _continuousProducer is not null;
+            producer = _continuousProducer ?? _vblankProducer;
+            generation = _continuousGeneration;
+        }
+        if (producer is null || producer.IsWorkerThread) return false;
+        try
+        {
+            if (!continuous)
+            {
+                producer.InvokeOwner(action);
+                return true;
+            }
+            producer.InvokeOwner(() =>
+            {
+                action();
+                if (_state == State.Running) GetSh4Executor().Start();
+            });
+            producer.Complete(generation);
+            lock (_mutex)
+                if (_state == State.Running && ReferenceEquals(_continuousProducer, producer))
+                    _continuousGeneration = producer.Request();
+            return true;
+        }
+        catch
+        {
+            if (continuous) StopContinuousProducer();
+            else StopVblankProducer();
+            throw;
+        }
+    }
+
+    private void DrainVblankProducer()
+    {
+        if (_vblankProducer?.IsWorkerThread == true) return;
+        try { _vblankProducer?.Drain(); }
+        finally { StopVblankProducer(); }
+    }
+
+    private void ReleaseCpuExecutionOwner()
+    {
+        try { _recompiler?.ReleaseExecutionResources(); }
+        finally
+        {
+            try { AicaChip.ReleaseExecutionResources(); }
+            finally { _runner.Term(); }
+        }
+    }
+}
+```
+
+#### `Constants/Dreamcast.Video.Scheduling.Constants.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal static class DreamcastVideoSchedulingConstants
+{
+    internal const ulong UnpacedVblankBudgetMilliseconds = 50;
+}
+```
+
+#### `Dreamcast.Video.Scheduling.cs`
+
+```csharp
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    internal partial bool Render()
+    {
+        if (!DreamcastOptions.ThreadedRendering.Value || !DreamcastOptions.VblankPacing.Value)
+            StopVblankProducer();
+        if (!DreamcastOptions.ThreadedRendering.Value)
+        {
+            StopContinuousProducer();
+            if (_stopRequested)
+            {
+                _stopRequested = false;
+                DreamcastAudioOutput.Reset();
+                DreamcastFirmwareStorage.SaveFiles();
+                DreamcastEvents.Broadcast(DreamcastEvent.Pause);
+                return false;
+            }
+            if (_state != State.Running)
+                return false;
+            Run();
+            return true;
+        }
+        if (DreamcastOptions.VblankPacing.Value)
+            return RenderVblankBudget();
+        if (!CheckStatus())
+            return false;
+        if (_state != State.Running)
+            return false;
+        return Holly.GraphicsSingleFrame(true);
+    }
+
+    private bool RenderVblankBudget()
+    {
+        DreamcastExecutionWorker producer;
+        long generation;
+        lock (_mutex)
+        {
+            if (_state != State.Running)
+                return false;
+            if (_vblankProducer is { IsAlive: false } finished)
+            {
+                finished.Dispose();
+                _vblankProducer = null;
+            }
+            if (_vblankProducer is null)
+            {
+                ReleaseCpuExecutionOwner();
+                _vblankProducer = new DreamcastExecutionWorker(
+                    Run, CancelVblankExecution, Holly.GraphicsWakeRenderConsumer,
+                    ReleaseCpuExecutionOwner);
+            }
+            producer = _vblankProducer;
+            generation = producer.Request();
+        }
+        Exception? renderFailure = null;
+        try
+        {
+            Holly.GraphicsRenderUntilProducerStops(() => producer.IsCompleted(generation));
+        }
+        catch (Exception error)
+        {
+            renderFailure = error;
+            _state = State.Error;
+            CancelVblankExecution();
+            throw;
+        }
+        finally
+        {
+            bool producerFailed = true;
+            try
+            {
+                producer.Complete(generation);
+                producerFailed = false;
+            }
+            catch (Exception executionFailure) when (renderFailure is not null)
+            {
+                throw new AggregateException(renderFailure, executionFailure);
+            }
+            finally
+            {
+                if (producerFailed || renderFailure is not null || _state == State.Error)
+                {
+                    _state = State.Error;
+                    StopVblankProducer();
+                }
+            }
+        }
+
+        return true;
+    }
+
+    internal partial void VBlank()
+    {
+        DreamcastEvents.Broadcast(DreamcastEvent.VBlank);
+        _runner.ExecuteTasks();
+        if (!DreamcastOptions.VblankPacing.Value
+            && unchecked(Sh4.GetClockCycles() - _startTime) <= DreamcastVideoSchedulingConstants.UnpacedVblankBudgetMilliseconds * (Sh4Machine.MainClock / 1000))
+            return;
+        if (Ggpo.Active())
+            Ggpo.EndOfFrame();
+        else if (!DreamcastOptions.ThreadedRendering.Value || DreamcastOptions.VblankPacing.Value)
+            GetSh4Executor().Stop();
+    }
+}
+```
+
+#### `Dreamcast.State.Restore.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    internal partial void LoadState(DreamcastStateDeserializer reader)
+    {
+        if (TryRunOnExecutionOwner(() => LoadState(reader))) return;
+        DrainVblankProducer();
+        if (!Holly.GraphicsHasPreloadedCustomTextures())
+        {
+            Holly.GraphicsTerminateCustomTextures();
+            Holly.GraphicsInitCustomTextures();
+        }
+        Sh4.FlushMmuTable();
+#if !SH4_DYNAREC_NONE
+        _recompiler!.ResetCompiledBlocks();
+#endif
+        Sh4.UnprotectWatchedMemory();
+        Sh4.ResetMemoryWatch();
+
+        DreamcastAudioOutput.Reset();
+        DreamcastStateSerializer.Deserialize(reader);
+
+        Sh4.SetMmuState();
+        GetSh4Executor().ResetCache();
+        DreamcastEvents.Broadcast(DreamcastEvent.LoadState);
+    }
+}
+```
+
+#### `Events/Services/Dreamcast.Events.cs`
+
+```csharp
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed class DreamcastEvents
+{
+    internal delegate void Callback(DreamcastEvent kind, nint argument);
+
+    private static readonly DreamcastEvents Instance = new();
+    private readonly List<(Callback Callback, nint Argument)>[] _callbacks = new List<(Callback, nint)>[(int)DreamcastEvent.Max + 1];
+
+    private DreamcastEvents()
+    {
+        for (int i = 0; i < _callbacks.Length; i++)
+            _callbacks[i] = [];
+    }
+
+    internal static void Listen(DreamcastEvent kind, Callback callback, nint argument = 0) =>
+        Instance.Register(kind, callback, argument);
+
+    internal static void Unlisten(DreamcastEvent kind, Callback callback, nint argument = 0) =>
+        Instance.Unregister(kind, callback, argument);
+
+    internal static void Broadcast(DreamcastEvent kind) => Instance.BroadcastInternal(kind);
+
+    private Action<DreamcastEvent>? _machineReaction;
+
+    internal static void BindMachine(Action<DreamcastEvent> reaction) => Instance._machineReaction = reaction;
+
+    internal static void UnbindMachine(Action<DreamcastEvent> reaction)
+    {
+        if (Instance._machineReaction == reaction)
+            Instance._machineReaction = null;
+    }
+
+    private void Register(DreamcastEvent kind, Callback callback, nint argument)
+    {
+        Unregister(kind, callback, argument);
+        _callbacks[(int)kind].Add((callback, argument));
+    }
+
+    private void Unregister(DreamcastEvent kind, Callback callback, nint argument)
+    {
+        var callbacks = _callbacks[(int)kind];
+        int index = callbacks.IndexOf((callback, argument));
+        if (index >= 0)
+            callbacks.RemoveAt(index);
+    }
+
+    private void BroadcastInternal(DreamcastEvent kind)
+    {
+        _machineReaction?.Invoke(kind);
+        foreach ((Callback callback, nint argument) in _callbacks[(int)kind])
+            callback(kind, argument);
+    }
+}
+```
+
+#### `Dreamcast.Hardware.Events.cs`
+
+```csharp
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
+using RetroMediaLab.Chips.Controllers.NEC.Holly;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    private void BindHardwareEvents() => DreamcastEvents.BindMachine(HandleHardwareEvent);
+
+    private void UnbindHardwareEvents() => DreamcastEvents.UnbindMachine(HandleHardwareEvent);
+
+    private void HandleHardwareEvent(DreamcastEvent kind)
+    {
+        switch (kind)
+        {
+            case DreamcastEvent.Start:
+                MapleMachine.NotifyStart();
+                break;
+            case DreamcastEvent.Terminate:
+                MapleMachine.NotifyTerminate();
+                DreamcastAudioOutput.Reset();
+                break;
+            case DreamcastEvent.LoadState:
+                MapleMachine.NotifyLoadState();
+                break;
+        }
+        Holly?.GraphicsBroadcast((PvrMachineEvent)kind);
+    }
+}
+```
+
+#### `Dreamcast.Emulator.cs`
+
+```csharp
+using System.Diagnostics;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Firmware;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Hardware.Maple;
+using HollyChip = RetroMediaLab.Chips.Controllers.NEC.Holly.Holly;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Holly;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Naomi.Hardware.Serial;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.Memory;
+using RetroMediaLab.Chips.Audio.Yamaha.AICA;
+using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.Hardware.GDROM;
+using RetroMediaLab.Chips.CPU.Hitachi.SH4;
+
+namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
+
+internal sealed partial class DreamcastEmulator
+{
+    internal NaomiSerialIds BoardSerialIds { get; } = new();
+    internal HollyChip Holly { get; private set; } = null!;
+    internal Sh4Machine Sh4 { get; } = new();
+    internal AicaMachine AicaChip { get; } = new();
+    private readonly DreamcastMemoryMap _memoryMap;
+    private readonly DreamcastAudioClock _audioClock;
+
+    private DreamcastEmulator()
+    {
+        _audioClock = new DreamcastAudioClock(Sh4, AicaChip);
+        _memoryMap = new DreamcastMemoryMap(Sh4, BoardSerialIds, AicaChip);
+    }
+
+    private readonly GdRomMedia _gdRomMedia = new();
+    internal static readonly DreamcastEmulator Instance = new();
+
+    internal partial void Reset(bool hard)
+    {
+        if (TryRunOnExecutionOwner(() => Reset(hard))) return;
+        DrainVblankProducer();
+        if (hard)
+        {
+            DreamcastHost.EndNetworkHandshake?.Invoke();
+            Sh4.UnprotectWatchedMemory();
+            Sh4.ResetMemoryWatch();
+        }
+        Sh4.ResetScheduler(hard);
+        Holly.GraphicsReset(hard);
+        AicaChip.Reset(hard);
+        if (hard)
+        {
+            DreamcastMapleVmu.ResetTone();
+            GdRom.Media.ResetAudioSamples();
+        }
+        _audioClock.Reset(hard);
+        GetSh4Executor().Reset(true);
+        Sh4.ResetMemory(hard);
+    }
+
+    internal partial void Init()
+    {
+        if (_state is not (State.Uninitialized or State.Terminated))
+        {
+            Sh4Machine.Verify(_state == State.Init);
+            return;
+        }
+
+        DreamcastConsoleState.ResetDma();
+        Sh4.BindMemoryMap(_memoryMap);
+        var hollyHost = new DreamcastHollyHost(Sh4, AicaChip, RequestReset);
+        Holly = new HollyChip(hollyHost, MapleMachine.Bus);
+        bool initialized = false;
+        try
+        {
+            BindHardwareEvents();
+            BindHardware(hollyHost);
+            Sh4.ReserveAddressSpace();
+            SetPlatform(Sh4PlatformSystem.Dreamcast);
+            Hardware.GDROM.GdRom.Media = _gdRomMedia;
+            Holly.AttachG1Device(Hardware.GDROM.GdRom.BusDevice);
+            DreamcastDiscDrive.Init();
+            Holly.GraphicsInit();
+            AicaChip.Init();
+            DreamcastMapleVmu.ResetTone();
+            GdRom.Media.ResetAudioSamples();
+            AicaChip.ReadExternalAudio = GdRom.Media.ReadAudioSample;
+            _audioClock.Init();
+            Sh4.InitializeMemory();
+            Sh4.BindExternalClockSlots(() => new Sh4SchedulerSaveSlots(
+                _audioClock.SampleSchedulerId, _audioClock.RtcSchedulerId,
+                Holly.G1EventId, Holly.MapleEventId, Holly.G2EventId,
+                Holly.GraphicsRenderEndEventId, Holly.GraphicsVblankEventId));
+            DreamcastReios.Init();
+
+#if !SH4_DYNAREC_NONE
+            _recompiler = Sh4.CreateRecompiler();
+            _recompiler.Initialize();
+            if (DreamcastOptions.DynarecEnabled.Value)
+                Trace.TraceInformation("Using Recompiler");
+            else
+#endif
+                Trace.TraceInformation("Using Interpreter");
+            _interpreter = Sh4.CreateInterpreter();
+            _interpreter.Initialize();
+            _state = State.Init;
+            initialized = true;
+        }
+        finally
+        {
+            if (!initialized)
+            {
+                try { Holly.Dispose(); }
+                finally { UnbindHardwareEvents(); }
+            }
+        }
+    }
+
+    internal static partial Sh4PlatformSystem GetGamePlatform(string filename)
+    {
+        if (DreamcastSettings.Naomi.Slave)
+            return Sh4PlatformSystem.Naomi;
+        if (filename.Length == 0)
+            return Sh4PlatformSystem.Dreamcast;
+        string extension = DreamcastHostStorage.GetFileExtension(filename);
+        if (extension.Length == 0)
+            return Sh4PlatformSystem.Dreamcast;
+        if (extension is "zip" or "7z" or "bin" or "dat" or "lst")
+            return DreamcastHost.RequireArcadeDevices().GetPlatform(filename);
+        return Sh4PlatformSystem.Dreamcast;
+    }
+
+    internal partial void Term()
+    {
+        try
+        {
+            UnloadGame();
+            if (_state == State.Init)
+            {
+                Sh4.TerminateDebugger();
+                if (_interpreter is { } interpreter)
+                {
+                    try { interpreter.Terminate(); }
+                    finally { _interpreter = null; }
+                }
+                if (_recompiler is { } recompiler)
+                {
+                    try { recompiler.Terminate(); }
+                    finally { _recompiler = null; }
+                }
+                Holly.GraphicsTerminateCustomTextures();
+                DreamcastReios.Term();
+                try { _audioClock.Term(); }
+                finally
+                {
+                    try { AicaChip.Term(); }
+                    finally { AicaChip.ReadExternalAudio = null; }
+                }
+                Holly.GraphicsTerm();
+                Sh4.TerminateMemory();
+                DreamcastDiscDrive.Term();
+                DreamcastHost.EndNetworkSession?.Invoke();
+                _state = State.Terminated;
+            }
+        }
+        finally
+        {
+            try
+            {
+                try { StopVblankProducer(); }
+                finally
+                {
+                    try { StopContinuousProducer(); }
+                    finally { _runner.Term(); }
+                }
+            }
+            finally
+            {
+                try { _audioClock.Term(); }
+                finally
+                {
+                    AicaChip.ReadExternalAudio = null;
+                    try { Holly?.Dispose(); }
+                    finally
+                    {
+                        try { Sh4.ReleaseAddressSpace(); }
+                        finally { UnbindHardwareEvents(); }
+                    }
+                }
+            }
+        }
+    }
+
+    internal partial void RequestReset()
+    {
+        _resetRequested = true;
+        if (DreamcastOptions.GGPOEnable.Value)
+            DreamcastHost.EndNetworkHandshake?.Invoke();
+        GetSh4Executor().Stop();
+    }
+
+}
+```
+
+#### Partial ajouté dans `Dreamcast.Network.cs`
+
+```csharp
+internal sealed partial class DreamcastEmulator
+{
+    internal partial void SetNetworkState(bool online)
+    {
+        if (TryRunOnExecutionOwner(() => SetNetworkState(online))) return;
+        if (DreamcastSettings.Network.Online != online)
+        {
+            DreamcastSettings.Network.Online = online;
+            Debug.WriteLine($"Network state {(online ? 1 : 0)}");
+            ConfigureOnlineSession(online);
+            DreamcastEvents.Broadcast(DreamcastEvent.Network);
+        }
+        DreamcastSettings.Input.FastForwardMode &= !online;
+    }
+}
+```
+
+Validation : revue statique et contrôle du diff uniquement ; compilation, comportement et performances non mesurés dans ce lot.

@@ -82,3 +82,68 @@ Six passages termines sans erreur : meme scene courante, memes etats initiaux SH
 Pistes : granularite SH2 et C68k, synchronisations et helpers. En Release natif, 31 242 846 entrees maitre, 95 156 494 esclave et 5 072 119 sonores pour 224 trames ; ces compteurs ne mesurent pas les callbacks. Les corrections de types IR/contrats ont permis l execution des chemins natifs ; elles ne constituent pas une optimisation mesuree avant/apres. Le faible debit natif reste explicite, sans le masquer par un repli interprete.
 
 Limites conservees : charge hote non maitrisee ; progression libre du jeu pendant les durees reelles, cinematographique atteinte sur le passage Release interprete. Les images initiales identiques ne prouvent pas une charge identique pendant toute la mesure ni une fidelite exhaustive des instructions natives. Les captures finales montrent la progression ; aucun gain causal de version revendique. Builds et references conserves.
+
+## Vue CPU absente du chargement rapide
+
+Fichier : `Saturn.Machine.cs`, méthode `QuickLoadGame`. Le symbole `registers` n’était pas déclaré dans cette méthode. Les deux écritures finales utilisent directement l’API publique du SH7095 maître ; les valeurs PC et SP sont conservées.
+
+Ancien code :
+
+```csharp
+        registers.PC = 0x06002E00;
+        registers[15] = CdBlock.GetMasterStackAddress();
+```
+
+Nouveau code :
+
+```csharp
+        _master.ProgramCounter = 0x06002E00;
+        _master[15] = CdBlock.GetMasterStackAddress();
+```
+
+Correction appliquée aux sources, sans compilation ni exécution.
+
+
+## Contrat public du mode mémoire SH7095
+
+`Sh7095MemoryMode` était déjà un paramètre public de configuration du CPU, et non un enum d'état interne. Son fichier est déplacé de `CPU/Hitachi/SH7095/Enums/Sh7095.Memory.Mode.cs` vers `CPU/Hitachi/SH7095/Contracts/Sh7095.Memory.Mode.cs` pour rendre cette frontière explicite. Les deux valeurs, le type et les traitements mémoire sont conservés.
+
+Ancien fichier :
+```csharp
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+
+/// <summary>Host memory policy; not a hardware variant or part of the chip context.</summary>
+public enum Sh7095MemoryMode { Cached, DirectMapped }
+```
+
+Nouveau fichier :
+```csharp
+namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
+
+/// <summary>Host memory policy; not a hardware variant or part of the chip context.</summary>
+public enum Sh7095MemoryMode { Cached, DirectMapped }
+```
+
+Dans `Saturn.Machine.cs`, l'import est remplacé :
+```csharp
+// Ancien
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+// Nouveau
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
+```
+
+Les dix partials SH7095 utilisant ce type ajoutent l'import Contracts et gardent leurs enums internes lorsqu'ils en ont besoin. Les trois fixtures existantes suivent ce contrat public. Aucun comportement, algorithme, format d'état ni valeur de configuration ne change. Aucune compilation ni exécution effectuée.
+
+
+## Pourquoi le source du banc FPS Saturn doit-il encore être raccordé ?
+
+Le fichier existant `artifacts/Tests_Machines/Sega/Saturn/Benchmarks/Saturn.Fps.Reference.cs` décrit encore l'ancienne composition Saturn : casts vers `Sh2Core`, CPU sonore recherché dans SCSP, propriétés `UseSoundCpuDynarec` attribuées à SCSP, et diagnostics obtenus via `_engine.GetDiagnostics()`. Ces accès ne correspondent plus aux propriétaires et au runtime actuels. Ce constat est obtenu par lecture du source, sans exécuter le banc.
+
+Corrections à effectuer lors de sa reprise :
+
+- Utiliser les instances publiques SH7095 et leur API de contexte pour les empreintes des deux CPU. Identifier le schéma de l'empreinte pour ne pas comparer silencieusement les anciens états JSON du cœur retiré à un nouvel encodage.
+- Atteindre le CPU sonore par le propriétaire `SaturnScspHost` de la machine ; SCSP conserve seulement son DSP intégré et son API matérielle.
+- Router les changements de mode et les captures sur les propriétaires effectifs lorsque des workers sont actifs.
+- Remplacer la collecte des entrées natives de l'ancien moteur par une collecte réellement prise en charge. Le nouveau moteur ne fournit pas `_engine.GetDiagnostics()` ; ni des cycles CPU généraux ni le nombre de blocs compilés ne prouvent le nombre d'entrées natives. Ne pas supprimer le contrôle d'activité native ni inventer un compteur pour faire passer le banc.
+
+Les builds, sources et résultats de référence conservés ne sont pas exécutés, reconstruits ou supprimés par ce constat. Les sources sous `Temporary/Scu.Reference` restent une copie historique de l'ancien montage ; elles ne sont pas un consommateur de production du code courant.

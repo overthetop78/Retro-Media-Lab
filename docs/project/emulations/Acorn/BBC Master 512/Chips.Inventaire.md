@@ -105,3 +105,23 @@ Déplacements appliqués sans compilation ni exécution.
 ### Nomenclature des fichiers 80186
 
 Les fichiers du processeur utilisent désormais le préfixe `Cpu.80186`, notamment `CPU/Intel/MCS80x86/80186/Services/Cpu.80186.cs`, comme les fichiers `Execution/Dynarec/Cpu.80186.*.cs`. Les types et l’API du processeur restent identiques ; ces renommages conservent le contenu des fichiers.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+MOS/65Cxx : frontend 6502 commun ; sélection par l’API UseDynarec du CPU. Le coprocesseur 80186 dispose de son frontend et de son option séparée ; les deux états CPU restent distincts.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/BbcMaster.512.Board.cs`
+
+### Propriétaires et workers
+
+L’option `acornemu.coprocessor-threading` choisit le worker du coprocesseur 80186. La board hôte fournit les budgets ; les requêtes Tube sont exécutées sur leur propriétaire et la fermeture rejoint le worker avant la libération des ressources de la board. Les options CPU 6502 et 80186 restent indépendantes de cette option.
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Master512/Services/BbcMaster.512.Board.Worker.cs`
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

@@ -21,7 +21,7 @@ using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
-using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
@@ -616,8 +616,8 @@ internal sealed partial class SaturnMachine : IDisposable
         }
         _connections.NotifySh2Write(address, blocks << 11);
 
-        registers.PC = 0x06002E00;
-        registers[15] = CdBlock.GetMasterStackAddress();
+        _master.ProgramCounter = 0x06002E00;
+        _master[15] = CdBlock.GetMasterStackAddress();
         return true;
     }
 

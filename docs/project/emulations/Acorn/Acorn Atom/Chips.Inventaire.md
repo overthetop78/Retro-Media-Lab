@@ -45,5 +45,45 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Hardware/Video/Services/Atom.Video.cs`
 - `src/RetroMediaLab.Chips/Video/Motorola/M6847/6847/Services/Mc6847.cs`
 
-- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Common/Services/AtomMachine.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Atom.Board.cs`
 
+
+
+## Carte Atom et propriétaire des instances
+
+Le dossier machine ne contient plus le sous-dossier `Common`. Le fichier principal est `AcornAtom/Atom.Board.cs`, avec ses partials `Services/Atom.Board.Bus.cs`, `Atom.Board.Clock.cs`, `Atom.Board.Execution.cs` et `Atom.Board.Media.cs`. Le type interne `AtomMachine` et ses algorithmes sont conservés.
+
+Les fichiers auxiliaires suivent la même nomenclature : `Services/Atom.Keyboard.cs`, `Dictionaries/Atom.Keyboard.Map.cs`, `Atom.Floppy.Drive.Models.cs`, `Acorn.Emu.Atom.Model.Catalog.cs`, `Constants/Atom.Constants.cs` et `Atom.Drive.Constants.cs`. Les consommateurs, fixtures, banc et chemins documentés suivent les nouveaux emplacements.
+
+Ancien préfixe de namespace :
+```csharp
+RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common
+```
+Nouveau préfixe :
+```csharp
+RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom
+```
+
+La board conserve ses instances de CPU et de périphériques. Le raccordement natif 6502 existant, sélectionné par `Cpu6502.UseDynarec`, reste celui de `CPU/MOS/MCS6500/6502/Services/Execution/Dynarec/Mos.6502.Dynarec.Frontend.cs`. Les contrôleurs à logique fixe et le MC6847 ne sont pas des unités exécutant un programme à traduire. Le récepteur vidéo spécifique à Atom reste dans `Hardware/Video`, distinct de la puce MC6847.
+
+Le rangement ne modifie ni la boucle d'image, ni l'horloge, ni les modes cassette/disquette, ni la destruction propriétaire du CPU. Il ne crée pas de worker ; ce montage conserve son exécution sur le thread appelant. La propriété autonome des puces ne signifie pas que la machine les exécute déjà en parallèle.
+
+Modifications de chemins et de namespaces appliquées ; aucune compilation ni exécution effectuée.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+MOS/65Cxx : frontend 6502 commun ; sélection par l’API UseDynarec du CPU.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornAtom/Atom.Board.cs`
+
+### Propriétaires et workers
+
+Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent leur état d’instance ; la présence d’un frontend natif ne crée pas de worker. Les possibilités de travail parallèle indiquées dans le tableau d’intérêt restent distinctes des workers effectivement raccordés.
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

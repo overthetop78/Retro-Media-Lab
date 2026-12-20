@@ -219,6 +219,66 @@ Le rendu composé VDP1/VDP2 reste dans `SaturnVideoSoftware`. L’ancien contrat
 
 ### API physique CPU
 
-Les machines utilisent les instances publiques `Sh7095`. Les anciennes classes `Sh2Core` et `Sh2Bus`, qui n’ont plus de consommateur machine, sont rendues internes. Les deux fixtures existantes de l’ancien interpréteur continuent d’y accéder dans l’assembly de tests autorisé ; aucun de leurs comportements ni de leurs attendus n’est modifié. Le cœur partagé réellement utilisé par SH7095 reste interne sous `SH2/Common`.
+Les machines utilisent les instances publiques `Sh7095`. Les anciennes classes `Sh2Core` et `Sh2Bus`, leur frontend et leurs deux fixtures spécifiques sont retirés après le remplacement de leurs consommateurs de production. Le cœur partagé réellement utilisé par SH7095 reste interne sous `SH2/Common` ; ses tables, son décodeur et ses handlers sont conservés.
 
 Les API vidéo sont déclarées sous `RetroMediaLab.Chips.Video.Sega.VDP1` et `RetroMediaLab.Chips.Video.Sega.VDP2`, conformément à leurs dossiers.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+Deux SH7095 : deux contextes du frontend SH2/Common. Le SH7034 du CD LLE utilise son frontend SH1. Le CPU sonore 68000, le DSP SCSP et le DSP SCU ont leurs raccordements et sélections propres ; les modules restent atteints par leur puce propriétaire.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/Saturn.Machine.cs`
+
+### Propriétaires et workers
+
+Les paramètres `useCpuWorkers` et `useThreads` sélectionnent les propriétaires prévus par la machine : les deux SH7095, le traitement sonore et les traitements de composition vidéo concernés. Les files de signaux, les budgets CPU et les commandes de propriété restent dans Saturn. Un worker CPU exécute sa propre instance ; il ne partage pas l’état invité de l’autre CPU.
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/Saturn.Cpu.Workers.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/Saturn.Scsp.Host.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/Saturn.Video.Software.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Saturn/Saturn.Titan.cs`
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.
+
+
+La sélection du mode mémoire SH7095 utilise le contrat public `SH7095.Contracts.Sh7095MemoryMode`. Les enums de traitement interne restent séparés de cette API de configuration ; Cached et DirectMapped conservent leurs valeurs et leurs chemins existants.
+
+
+## Retrait du cœur SH2 antérieur à la composition SH7095
+
+Les machines Saturn et 32X utilisent l’API de leurs instances SH7095, avec le cœur interne de `CPU/Hitachi/SH2/Common`. L’ancien `Sh2Core`, son `Sh2Bus`, son cache, son interpréteur et son frontend natif n’avaient plus de consommateur de production. Ils sont retirés, sans toucher aux fichiers de Common ni de Contracts.
+
+Fichiers supprimés :
+
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Bus.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Cache.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Cache.State.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Core.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Idle.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.Interpreter.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Sh2.State.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Constants/Sh2.Compilation.Constants.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Sh2.Cpu.Access.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Arithmetic.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Branches.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Builder.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Compiler.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Logical.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.System.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Compilation.Transfers.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.Execution.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.Frontend.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.Services.cs`
+- `src/RetroMediaLab.Chips/CPU/Hitachi/SH2/Services/Dynarec/Sh2.Dynarec.State.cs`
+
+Les deux fixtures `tests/RetroMediaLab.Chips.Tests/CPU/Hitachi/SH2/Sh2.Idle.Tests.cs` et `Sh2.Bus.Wait.Tests.cs` sont également retirées : elles instancient exclusivement l’ancien cœur, testent son optimisation d’attente et son ancienne API de bus. Les fixtures existantes du cœur Common et du SH7095 restent présentes ; aucune équivalence de couverture supplémentaire n’est revendiquée. Aucun attendu de test n’est modifié.
+
+Le type privé `Mega32X.Sh2Bus` reste un bus de carte distinct ; il ne s’agit pas de l’ancien type Chips supprimé. Les tables de classification des instructions, le décodeur et le frontend réellement utilisés par SH7095 et SH7034 restent dans Common. Les handlers du cœur courant sont conservés à l’identique.
+
+Aucun build, test ou benchmark exécuté pour ce retrait.

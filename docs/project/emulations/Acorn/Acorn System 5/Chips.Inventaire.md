@@ -67,3 +67,21 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 - Le circuit de caractères VDU80 (carte 400,019) et ses sources de tests sont reclassés sous System5/Hardware/Vdu80 ; l’ancien assemblage SystemVideo partagé est supprimé.
 
 - La carte disquette 400,004 raccordée au 4 MHz du System 5, ses lignes de lecteur et son adaptateur de média appartiennent à System5/Hardware/Floppy. Le contrôleur Intel8271 reste une puce externe empruntée par ce câblage. Les sources sont déplacées sans changer les signaux, les échéances ni les opérations de média ; la source de tests existante est classée avec le System 5, sans exécution.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+MOS/65Cxx : frontend 6502 commun ; sélection par l’API UseDynarec du CPU.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Acorn.System5.Board.cs`
+
+### Propriétaires et workers
+
+Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent leur état d’instance ; la présence d’un frontend natif ne crée pas de worker. Les possibilités de travail parallèle indiquées dans le tableau d’intérêt restent distinctes des workers effectivement raccordés.
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

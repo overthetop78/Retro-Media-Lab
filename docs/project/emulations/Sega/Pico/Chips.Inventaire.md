@@ -48,3 +48,20 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 - `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Audio/Sound.Unit.cs`
 - `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Pico/Pico.Board.Hardware.cs`
 
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+68000 : frontend M68000 Execution sélectionné par les réglages CPU de la board. Le moteur ADPCM à logique fixe n’est pas une cible dynarec.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Pico/Pico.Board.cs`
+
+### Propriétaires et workers
+
+Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent leur état d’instance ; la présence d’un frontend natif ne crée pas de worker. Les possibilités de travail parallèle indiquées dans le tableau d’intérêt restent distinctes des workers effectivement raccordés.
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

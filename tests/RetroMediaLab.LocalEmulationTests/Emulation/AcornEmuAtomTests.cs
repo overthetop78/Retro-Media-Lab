@@ -5,7 +5,7 @@ using RetroMediaLab.Emulation.Acorn.Common.Machines.Common.Enums;
 using RetroMediaLab.Emulation.Acorn.Common.Machines.AcornAtom.Constants;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Factories;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Functions;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Common.Services;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornAtom.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Enums;
 using RetroMediaLab.Emulation.Contracts;

@@ -129,8 +129,8 @@ Le moteur ne peut pas produire une liste fiable de tous les ports applicatifs ou
   - [x] Raccordement du module Acorn existant.
     - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Modules/AcornEmulationModule.cs` : description des interfaces Econet configurées.
     - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Constants/NetworkConstants.cs` : constantes une par ligne, paramètres d’adressage et version du registre.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Functions/NetworkFunctions.cs` : description typée, extraction des coordonnées et contrôle natif de station.
-    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Services/EmulatorCore.Network.cs` et `EconetTransport.cs` : déclaration de présence, correspondants actifs automatiques, maintien des correspondants externes explicites, libération dans les blocs `finally` des propriétaires existants.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Functions/Network.Functions.cs` : description typée, extraction des coordonnées et contrôle natif de station.
+    - [x] Modifier `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Services/Emulator.Core.Network.cs` et `Econet.Transport.cs` : déclaration de présence, correspondants actifs automatiques, maintien des correspondants externes explicites, libération dans les blocs `finally` des propriétaires existants.
   - [x] Tableau de consultation.
     - [x] Créer `src/RetroMediaLab.App/Constants/Emulation/EmulationNetworkLayoutConstants.cs`, `Contracts/Emulation/Network/EmulationNetworkRow.cs` et `Views/Controls/Emulation/Network/EmulationNetworkSection.cs` : tableau compact en lecture seule, état, machine, interface, réseau, protocoles, format, transport, IP, port, adresses natives, relais et point non IP.
     - [x] Modifier `EmulationSection.cs`, `EmulationSectionLayoutFunctions.cs`, `EmulationSectionConfigurationFunctions.cs` et `EmulationSectionTabDragFunctions.cs` dans `src/RetroMediaLab.App/Views/Controls/Emulation/Machine/` : onglet fixe, configurations opaques transmises au registre et préservation des onglets de machines.

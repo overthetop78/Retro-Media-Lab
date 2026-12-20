@@ -103,3 +103,23 @@ L'option est raccordée au catalogue CPU, à la configuration initiale et aux ch
 La carte coprocesseur 65C102 et ses fichiers de signaux, de routage Tube, de constantes et de contexte sont rangés sous `Machines/BbcMaster/Turbo/Coprocessor/`, avec les noms `BbcMaster.Turbo.Coprocessor.*.cs`. Elle appartient à cette machine. Les consommateurs utilisent ses nouveaux namespaces ; les algorithmes et le raccordement des workers restent identiques. Les anciens dossiers partagés Tube/Services, Tube/Contracts et Tube/Constants devenus vides sont supprimés.
 
 Déplacements appliqués sans compilation ni exécution.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+MOS/65Cxx : frontend 6502 commun ; sélection par l’API UseDynarec du CPU. Le 65C102 du coprocesseur utilise également le frontend 6502 ; l’option CPU est transmise aux deux instances.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/BbcMaster.Turbo.Board.cs`
+
+### Propriétaires et workers
+
+L’option `acornemu.coprocessor-threading` choisit le worker du coprocesseur 65C102. La board hôte fournit les budgets ; les requêtes Tube sont exécutées sur leur propriétaire et la fermeture rejoint le worker avant la libération des ressources de la board. Le mode CPU natif reste indépendant de cette option.
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Turbo/Services/BbcMaster.Turbo.Board.Worker.cs`
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

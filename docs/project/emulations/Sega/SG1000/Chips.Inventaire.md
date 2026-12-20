@@ -55,3 +55,23 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 - Les options existantes sélectionnent trois assemblages autonomes : SG1000.Board.cs (Sg1000Machine), SG1000II.Board.cs (Sg1000IIMachine) et SG1000II.Ram.Expansion.Board.cs (Sg1000IIRamExpansionMachine), chacun avec ses propres partials dans Machines/Sg1000. BoardFactory choisit le type avant le chargement à partir du montage déjà enregistré. Chaque board accepte uniquement son propre identifiant matériel. Les options, mappings et octets de contexte de chaque montage sont conservés. Le banc SG1000 existant et ses binaires restent en place. Aucun build ni test exécuté.
 
 - Les interfaces IMdCartridgeBus, IScdHost, IMegaSdBus et IYx5200MediaProvider et leurs implémentations copiées sont retirées de cette board. Aucun champ ni création de 68000, Mega-CD, SVP, MegaSD ou YX5200 ne subsiste dans ce montage 8 bits. Les partials Main.Memory, Z80.Bank.Window, Media et Yx5200 sans route active sont supprimés. Les six ports ISmsCartridgeBus, les fenêtres mémoire Z80 et les signaux IRQ Z80 sont conservés. Les sorties IRQ68000 ne sont pas câblées ; les opérations CD et DMA68000 sont explicitement non prises en charge. La lecture des ROM cartouches et des BIOS 8 bits reste dans la board ; aucun matériel CD n’est créé pour sonder un fichier. Le compteur de cycles garde ses accès et valeurs ; les buffers68000 absents et leur effacement sont retirés. Les finally ferment les ressources effectivement possédées par la machine. Lecture et édition des sources uniquement : aucune compilation, aucun test ni mesure exécuté.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+Z80 Instruction : la board transmet le choix natif à CpuConfigurationFunctions.CreateZ80, qui renseigne UseDynarec.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Sg1000/SG1000.Board.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Sg1000/SG1000II.Board.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Sg1000/SG1000II.Ram.Expansion.Board.cs`
+
+### Propriétaires et workers
+
+Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent leur état d’instance ; la présence d’un frontend natif ne crée pas de worker. Les possibilités de travail parallèle indiquées dans le tableau d’intérêt restent distinctes des workers effectivement raccordés.
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

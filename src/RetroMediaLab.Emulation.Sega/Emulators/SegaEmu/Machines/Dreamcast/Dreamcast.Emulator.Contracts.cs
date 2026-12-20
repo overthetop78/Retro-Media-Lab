@@ -17,32 +17,6 @@ internal enum DreamcastEvent
     Max = LocaleChange
 }
 
-internal sealed partial class DreamcastEvents
-{
-    internal delegate void Callback(DreamcastEvent kind, nint argument);
-
-    private static readonly DreamcastEvents Instance = new();
-    private readonly List<(Callback Callback, nint Argument)>[] _callbacks = new List<(Callback, nint)>[(int)DreamcastEvent.Max + 1];
-
-    private DreamcastEvents()
-    {
-        for (int i = 0; i < _callbacks.Length; i++)
-            _callbacks[i] = [];
-    }
-
-    internal static void Listen(DreamcastEvent kind, Callback callback, nint argument = 0) =>
-        Instance.Register(kind, callback, argument);
-
-    internal static void Unlisten(DreamcastEvent kind, Callback callback, nint argument = 0) =>
-        Instance.Unregister(kind, callback, argument);
-
-    internal static void Broadcast(DreamcastEvent kind) => Instance.BroadcastInternal(kind);
-
-    private partial void Register(DreamcastEvent kind, Callback callback, nint argument);
-    private partial void Unregister(DreamcastEvent kind, Callback callback, nint argument);
-    private partial void BroadcastInternal(DreamcastEvent kind);
-}
-
 internal sealed class DreamcastLoadProgress
 {
     private bool _cancelled;

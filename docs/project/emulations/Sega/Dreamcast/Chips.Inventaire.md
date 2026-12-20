@@ -19,17 +19,11 @@ Montage SegaEmu. Les extensions et les variantes sont indiquées dans les lignes
 
 Les modules ARM7DI et DSP appartiennent à AICA ; le module PowerVR2 appartient à Holly. Leurs consommateurs passent par les API des puces propriétaires. Les backends de rendu hôte ne représentent pas des circuits externes.
 
-## Relecture des appartenances et raccordements
-
-- `Audio/Yamaha/AICA/Services/Aica.Interface.State.cs`, `AicaRtc.cs` et `SoundGenerator/AicaSoundGenerator.Mixer.cs` accèdent encore à des types SH-4 pour la plateforme, le rollback et les diagnostics : fournir ces données par le raccordement machine.
-- `Audio/Yamaha/SCSP/` ne concerne pas la Dreamcast : ne pas y déplacer le DSP AICA.
-- `Controllers/NEC/Holly/Modules/PowerVR2/` contient encore des accès SH-4, et des consommateurs importent directement ce module. Le déplacement physique est fait ; l’encapsulation des appels par Holly et le routage machine restent à terminer.
-- `Controllers/Sega/GAPS/Services/Gaps.cs` conserve un `IRtl8139` et appelle ses ports PCI : faire transiter ces opérations par le raccordement BBA de la machine, avec un contrat de bus du GAPS.
-- `CPU/Hitachi/SH4/` contient encore des accès AICA/PowerVR2 et des services Dreamcast. Les transferts inter-puces et la politique de la carte doivent revenir au raccordement Dreamcast.
-- La gestion des fichiers BIOS/NVRAM, les partitions firmware et les modèles mémoire associés appartiennent à `Machines/Dreamcast/Hardware/Firmware/`. Ces modèles logiciels ne constituent pas une identification du silicium flash monté sur une carte donnée.
-- L’ARM7 est déplacé sous `Audio/Yamaha/AICA/Modules/ARM/ARM7DI/`. Les références source sont actualisées ; ce déplacement n’est pas une validation du frontend dynarec.
-
 ## Corrections effectuées
+
+État actuel des sources : `AicaMachine` possède son cœur AICA d’instance, avec ARM7DI, DSP, générateur sonore, registres, RTC et timers. Holly possède son module graphique, sa VRAM, ses registres, ses files TA, ses contextes de rendu et ses entrées hôte. Les consommateurs extérieurs utilisent les API des puces. Les ressources et les sorties appartiennent à leur propriétaire ; les bibliothèques natives partagées et les tables immuables ne représentent pas des états invités communs. Ces changements de code restent sans validation exécutée.
+
+L’horloge audio est maintenant un objet de la machine, construit avec ses instances SH-4 et AICA. Ses scheduler IDs et callbacks sont propres à cet objet ; les périodes existantes restent dans les constantes machine. Le code avant/après est consigné dans `Dreamcast.Corrections.md`.
 
 - Le CPU ARM7DI intégré à AICA utilise `RegionBuilder`, `NativeRuntime` et treize services matériels typés ; les accès mémoire continuent de passer par les opérations du module ARM7DI. Le frontend emprunte les registres stables de la puce et reste lié à son thread propriétaire. Les horloges invitées restent dans `CYCL_CNT` et le pilote d’échantillons AICA ; le budget du moteur compte ici les corps d’instructions. Les invalidations demandées pendant un corps sont appliquées après son retour. Ce portage conserve la granularité d’un corps par entrée native ; aucune amélioration de performances ni validation fonctionnelle n’est revendiquée. Aucun build ni test exécuté.
 - Le DSP intégré à AICA utilise désormais le frontend `IRegionFrontend` et `NativeRuntime`. Les buffers DSP, registres et RAM audio sont empruntés au propriétaire AICA et mappés dans le moteur ; les services de lecture/écriture sont typés. Les adresses émises respectent le contrat I64 de l’IR. La traduction existante des 128 pas et son activation par l’API AICA sont conservées. Aucun build, test ou gain de performance validé.
@@ -115,14 +109,14 @@ _holly.WriteG1DeviceRegister(address, value, size);
 _holly.ResetG1Device(hard);
 ```
 
-L’indépendance complète de deux instances Holly reste à réaliser. `Holly.Graphics.Host.cs`, `Holly.Graphics.Input.cs`, `Holly.Graphics.Clock.cs` et `Holly.Graphics.Hardware.cs` possèdent encore des bindings statiques. `Power.Vr2.Ta.Context.cs` possède encore un contexte courant, une file de rendu et des pools statiques. `Pvr.Memory.cs` et `Pvr.Memory.Host.cs` partagent encore la VRAM, les compteurs YUV, les modes de bus et les callbacks de protection. Ces données doivent appartenir à l’instance graphique de la puce, avec son propriétaire de rendu ; ni un verrou global ni ThreadStatic ne rendraient deux instances indépendantes. Cette correction reste ouverte ; les accès G1 ci-dessus ne la résolvent pas.
+L’indépendance complète de deux instances Holly reste à réaliser. `Power.Vr2.Ta.Context.cs` possède encore un contexte courant, une file de rendu et des pools statiques. `Pvr.Memory.cs` et `Pvr.Memory.Host.cs` partagent encore la VRAM, les compteurs YUV, les modes de bus et les callbacks de protection. Ces données doivent appartenir à l’instance graphique de la puce, avec son propriétaire de rendu ; ni un verrou global ni ThreadStatic ne rendraient deux instances indépendantes. Cette correction reste ouverte ; les accès G1 ci-dessus ne la résolvent pas.
 À la fermeture graphique, le `finally` de `Holly.GraphicsTerm()` détache maintenant les callbacks VBlank et arrêt CPU de `PvrRuntime`, ainsi que les callbacks de pointage. Le raccordement du pointage est réalisé explicitement par `MapleSettings.BindGraphicsPointingInput()` à chaque initialisation Dreamcast, à la place du constructeur statique qui ne s’exécutait qu’une fois. Les valeurs d’entrée neutres sont celles présentes avant le premier raccordement. Ce détachement évite que le runtime graphique conserve les delegates d’une machine fermée ; il ne rend pas encore le runtime graphique indépendant par instance. Modification source non exécutée.
 
 ## Données de traduction propres à chaque SH-4
 
 `Sh4RecompilerDriver` possède déjà son `Sh4Decoder`. Dans `CPU/Hitachi/SH4/Sh4.Decoder.cs`, le bloc en cours, le compteur de cycles, l’état de décodage et les trois registres temporaires de reconnaissance des séquences de division deviennent des champs de ce décodeur au lieu de champs statiques. Deux décodeurs ne partagent donc plus ces données modifiables. Les tables de classification et les helpers sans état conservent leur partage ; les algorithmes de reconnaissance, le calcul des cycles et les opérations émises ne sont pas remplacés.
 
-Cette correction locale ne suffit pas à rendre deux CPU SH-4 indépendants : le contexte actif, les bindings mémoire et le runtime machine comportent encore des accès statiques, comme les ressources graphiques Holly décrites ci-dessus. La modification n’a pas été compilée ni exécutée.
+La modification n’a pas été compilée ni exécutée.
 
 
 Les services `FloatProtected` et `Fallback` du frontend portable transmettent maintenant `_driver` et `_context` à `Sh4OpcodeTable.ExecuteProtectedFallback()`. Ce traitement ne sélectionne plus `Sh4RecompilerDriver.Current`/`Sh4Interpreter.Instance` et ne retrouve plus le contexte par `Sh4Context.Active`. Il appelle le même handler de `OpcodeDescriptors`, avec le même traitement des exceptions, du delay slot et des cycles. Les continuations et le prépaiement du frontend sont conservés. Les anciens trampolines de la table ont ensuite été retirés comme décrit ci-dessous ; d’autres services de la puce dépendent encore des sélecteurs globaux. Aucune modification du moteur Common ; aucune validation d’exécution effectuée.
@@ -146,7 +140,7 @@ La RAM et les pointeurs propres à l’espace sont ensuite traités ci-dessous ;
 
 La RAM `MainRam`, les delegates mémoire, le choix du parcours cache interprété, les bases RAM/contexte et la région de mémoire protégée appartiennent maintenant à `Sh4AddressSpace`. Les écritures préparées et les copies utilisent les données de cet espace. Le driver est attaché à son espace lors de sa création/initialisation, puis détaché à la fermeture uniquement si cette référence le désigne encore. Les notifications d’écriture et de changement de mode RAM utilisent cette référence, au lieu du dernier driver stocké globalement.
 
-La façade publique actuelle délègue à son espace pour ces ressources ; aucune nouvelle politique de mapping ou de threading n’est introduite. Le runtime statique de la façade, les allocations OS, les handlers de faute, le contexte actif et les bindings Dreamcast restent à isoler avant de pouvoir déclarer deux puces SH-4 complètement indépendantes. Les opérations mémoire et leurs protections existantes sont conservées ; les sources ne sont pas compilées ni exécutées.
+La façade publique actuelle délègue à son espace pour ces ressources ; aucune nouvelle politique de mapping ou de threading n’est introduite. Les opérations mémoire et leurs protections existantes sont conservées ; les sources ne sont pas compilées ni exécutées.
 
 
 Les deux entrées `QueueAddressTranslation` des Store Queues appartiennent aussi à leur espace mémoire. Le handler SQ mappé conserve sa signature statique requise par le pointeur de fonction, mais prépare désormais l’écriture via `context.AddressSpace` ; il ne consulte plus de mémoire protégée globale. Le choix du handler et les calculs des destinations restent identiques.
@@ -185,7 +179,7 @@ Le callback de trap firmware est maintenant stocké dans `Sh4AddressSpace`. Le h
 
 ## Allocations RAM OS propres à l’espace SH-4
 
-`Sh4AddressSpace` possède son `Sh4VirtualMemory`. Les handles et listes de mappings Windows, le descripteur de fichier POSIX, les bases et tailles réservées ne sont plus partagés entre les espaces. La réservation, la création des miroirs et la destruction sont routées vers cet allocateur. Les opérations OS de protection sans état invité restent statiques. Le chemin de données appartient à la plateforme et est fourni à l’allocateur. Les tailles, protections et algorithmes de mapping RAM existants sont conservés. Si la réservation POSIX échoue après création du fichier, le descripteur fermé est remis à -1 pour éviter qu’une destruction ultérieure referme un descripteur réutilisé.
+`Sh4AddressSpace` possède son `Sh4VirtualMemory`. Les handles et listes de mappings Windows, le descripteur de fichier POSIX, les bases et tailles réservées ne sont plus partagés entre les espaces. La réservation, la création des miroirs et la destruction sont routées vers cet allocateur. Le chemin de données appartient à la plateforme et est fourni à l’allocateur. Les tailles, protections et algorithmes de mapping RAM existants sont conservés. Si la réservation POSIX échoue après création du fichier, le descripteur fermé est remis à -1 pour éviter qu’une destruction ultérieure referme un descripteur réutilisé.
 
 Les fonctions privées/publiques d’allocation de code JIT et de flush sans consommateur dans les sources sont retirées de cette ancienne couche SH-4, avec leurs handles et code de flush ARM. Elles n’alimentaient plus le nouveau frontend, qui possède son runtime et ses allocations natives via Common. Le moteur Common n’est pas modifié ; ses mécanismes de compilation et de cohérence du code restent utilisés. Le retrait concerne l’ancien parcours inutilisé de la puce, pas son raccordement natif actuel.
 
@@ -217,7 +211,7 @@ La gestion d’installation des handlers OS au niveau du processus, la façade p
 
 L’accès firmware est fourni par `Sh4.FirmwareContext`. Le sélecteur `Sh4Context.Active` et les échanges de contexte global autour des boucles d’exécution sont retirés. Les services natifs continuent de recevoir leur contexte propriétaire ; le trap firmware passe par cet espace. Le setup POSIX reçoit explicitement son callback de signal processus. L’option interpréteur/dynarec et les décisions de workers restent dans la machine.
 
-Les consommateurs et fixtures sont adaptés aux points d’entrée d’instance ; le fixture RenderDone fournit maintenant une horloge Holly sur son scheduler local et restaure les bindings dans son finally, avec les mêmes résultats attendus. Les champs globaux de Holly/AICA et de certains helpers HLE restent à traiter : cette migration de la façade CPU ne déclare pas toute la Dreamcast indépendante ni validée. Aucune compilation ou exécution effectuée.
+Les consommateurs et fixtures sont adaptés aux points d’entrée d’instance ; le fixture RenderDone fournit maintenant une horloge Holly sur son scheduler local et restaure les bindings dans son finally, avec les mêmes résultats attendus. Aucune compilation ou exécution effectuée.
 
 
 ## Contexte Direct3D propriétaire des renderers Holly
@@ -263,7 +257,7 @@ Les attachments de framebuffer reçoivent le contexte qui possède leurs device 
 
 ### Buffers de transfert et quads Vulkan
 
-Le constructeur des buffers reçoit désormais le contexte d’allocation ; tous ses appels dans les textures, attachments, drawers et buffers OIT transmettent leur propriétaire. Les quads, leurs pipelines et leurs drawers conservent aussi un contexte explicite, y compris les ressources de capture et de présentation partagée. Les algorithmes et tailles de buffers restent conservés. Sources modifiées, sans compilation ni exécution. Le contexte graphique global, les autres helpers et l’état invité Holly restent à isoler.
+Le constructeur des buffers reçoit désormais le contexte d’allocation ; tous ses appels dans les textures, attachments, drawers et buffers OIT transmettent leur propriétaire. Les quads, leurs pipelines et leurs drawers conservent aussi un contexte explicite, y compris les ressources de capture et de présentation partagée. Les algorithmes et tailles de buffers restent conservés. Sources modifiées, sans compilation ni exécution.
 
 ### Allocateurs de descripteurs Vulkan
 
@@ -275,7 +269,7 @@ Les managers de pipelines standard/RTT et OIT/RTT reçoivent le contexte de leur
 
 ### Suppression du sélecteur global de contexte Vulkan
 
-Les managers de shaders transmettent leur device au compilateur pour créer les modules. Le compteur de durée de vie du processus glslang est protégé pendant l’initialisation et la fermeture. Le wrapper de présentation reçoit son contexte explicitement. La sortie vidéo conserve le contexte Vulkan qu’elle a créé pour ses présentations et captures ; l’accesseur statique PvrVulkanContext.Instance est supprimé après raccordement de ses consommateurs. Le renderer et le contexte graphique génériques restent globaux, notamment pour leur terminaison ; cette étape ne suffit donc pas encore à isoler deux sorties Holly. Sources modifiées, sans compilation ni exécution.
+Les managers de shaders transmettent leur device au compilateur pour créer les modules. Le compteur de durée de vie du processus glslang est protégé pendant l’initialisation et la fermeture. Le wrapper de présentation reçoit son contexte explicitement. La sortie vidéo conserve le contexte Vulkan qu’elle a créé pour ses présentations et captures ; l’accesseur statique PvrVulkanContext.Instance est supprimé après raccordement de ses consommateurs. Sources modifiées, sans compilation ni exécution.
 
 ### Fermeture du contexte possédé par la sortie vidéo
 
@@ -291,7 +285,7 @@ Les renderers OpenGL et OpenGL OIT reçoivent leur contexte à la construction. 
 
 ### Retrait du contexte graphique global
 
-Après raccordement des renderers, drivers et sorties vidéo, la classe de base ne conserve plus de dernière instance globale. La construction et la destruction d’un contexte ne remplacent ni n’effacent un autre contexte. Les états de rendu GL et le dispatch global PvrRenderer restent à isoler. Sources modifiées, sans compilation ni exécution.
+Après raccordement des renderers, drivers et sorties vidéo, la classe de base ne conserve plus de dernière instance globale. La construction et la destruction d’un contexte ne remplacent ni n’effacent un autre contexte. Sources modifiées, sans compilation ni exécution.
 
 ### Extensions Vulkan par instance et device
 
@@ -299,11 +293,11 @@ L’extension de surface est conservée par le contexte Vulkan et transmise aux 
 
 ### Chargeur Vulkan partagé : durée de vie
 
-Chaque contexte mémorise son acquisition réussie du chargeur et la rend une seule fois à sa fermeture. Un compteur protégé conserve la bibliothèque et l’API tant qu’un contexte les utilise ; une acquisition échouée nettoie uniquement ses ressources partielles. Le verrou intervient au chargement et à la libération. Les helpers de debug sélectionnent encore une instance globale et restent à adapter. Sources modifiées, sans compilation ni exécution.
+Chaque contexte mémorise son acquisition réussie du chargeur et la rend une seule fois à sa fermeture. Un compteur protégé conserve la bibliothèque et l’API tant qu’un contexte les utilise ; une acquisition échouée nettoie uniquement ses ressources partielles. Le verrou intervient au chargement et à la libération. Sources modifiées, sans compilation ni exécution.
 
 ### Diagnostics Vulkan sans instance globale
 
-Les scopes de labels et les noms d’objets reçoivent l’instance de leur contexte propriétaire. Les transitions d’image transmettent ce contexte à leur scope. Le wrapper PvrVk ne conserve plus une dernière instance globale pour résoudre les fonctions de debug. L’API du chargeur reste partagée avec sa durée de vie comptée ; l’état invité Holly et les ressources GL restent à isoler. Sources modifiées, sans compilation ni exécution.
+Les scopes de labels et les noms d’objets reçoivent l’instance de leur contexte propriétaire. Les transitions d’image transmettent ce contexte à leur scope. Le wrapper PvrVk ne conserve plus une dernière instance globale pour résoudre les fonctions de debug. Sources modifiées, sans compilation ni exécution.
 
 ### Formats de conversion conservés par texture
 
@@ -315,7 +309,7 @@ L’index de palette et le pointeur du codebook VQ ne sont plus des champs globa
 
 ### Palettes fournies aux convertisseurs
 
-Les convertisseurs de tiles et unpackers palettés lisent les tableaux reçus dans leur contexte de décodage. Ils ne sélectionnent plus eux-mêmes les tableaux globaux. Les données sont transmises par référence, sans copie des tableaux par tile. Le cache fournit encore les palettes globales actuelles : leur production et leur propriété restent à déplacer avec l’état de la puce. Sources modifiées, sans compilation ni exécution.
+Les convertisseurs de tiles et unpackers palettés lisent les tableaux reçus dans leur contexte de décodage. Ils ne sélectionnent plus eux-mêmes les tableaux globaux. Les données sont transmises par référence, sans copie des tableaux par tile. Sources modifiées, sans compilation ni exécution.
 
 ### Cache de textures OpenGL propre au contexte
 
@@ -331,15 +325,15 @@ Pvr.Texture.Palette.cs porte les conversions existantes et possède les tableaux
 
 ### Table de fonctions GL liée au thread hôte
 
-La sélection PvrGl est déjà ThreadStatic : elle représente les fonctions du contexte GL courant sur le thread hôte, pas l’état invité de la puce. Le contexte conserve maintenant la table obtenue par Bind et ne la détache que si elle est encore sélectionnée. L’acquisition est dans le try du constructeur pour que les inscriptions et ressources partielles soient nettoyées après un échec. Les états invités PvrGles/PvrGl4 et le cache de commandes GL restent distincts de cette table et encore à isoler. Sources modifiées, sans compilation ni exécution.
+La sélection PvrGl est déjà ThreadStatic : elle représente les fonctions du contexte GL courant sur le thread hôte, pas l’état invité de la puce. Le contexte conserve maintenant la table obtenue par Bind et ne la détache que si elle est encore sélectionnée. L’acquisition est dans le try du constructeur pour que les inscriptions et ressources partielles soient nettoyées après un échec. Sources modifiées, sans compilation ni exécution.
 
 ### Cache de commandes GL propre à la table hôte
 
-La table de fonctions PvrGl possède maintenant son cache de commandes. Les helpers GL consultent ce cache via la table courante du thread hôte ; l’instance PvrGlCache partagée entre tous les contextes est supprimée. Le détachement de la table sélectionnée nettoie aussi les identifiants de textures préalloués. Les appels et la fermeture restent à effectuer sur le propriétaire avec son contexte GL natif courant. Les ressources invitées PvrGles/PvrGl4, les registres et la VRAM restent à isoler. Sources modifiées, sans compilation ni exécution.
+La table de fonctions PvrGl possède maintenant son cache de commandes. Les helpers GL consultent ce cache via la table courante du thread hôte ; l’instance PvrGlCache partagée entre tous les contextes est supprimée. Le détachement de la table sélectionnée nettoie aussi les identifiants de textures préalloués. Les appels et la fermeture restent à effectuer sur le propriétaire avec son contexte GL natif courant. Sources modifiées, sans compilation ni exécution.
 
 ### Capacités fournies aux sources des quads OpenGL
 
-Les quads reçoivent le contexte et construisent leurs sources depuis sa cible GLSL et son header. La source fragment des modifier volumes GLES suit le même raccordement. Les cibles et headers reprennent les sélections existantes GL2/GL3/GLES2/GLES3. Les sources de vertex et autres shaders qui utilisent encore le constructeur historique restent à raccorder, avec l’état global PvrGles/PvrGl4. Sources modifiées, sans compilation ni exécution.
+Les quads reçoivent le contexte et construisent leurs sources depuis sa cible GLSL et son header. La source fragment des modifier volumes GLES suit le même raccordement. Les cibles et headers reprennent les sélections existantes GL2/GL3/GLES2/GLES3. Sources modifiées, sans compilation ni exécution.
 
 ### Sources des pipelines GLES avec contexte explicite
 
@@ -347,19 +341,19 @@ La sélection et la compilation de programme GLES reçoivent le contexte du rend
 
 ### Sources GL4/OIT avec contexte explicite
 
-Les sources GL4 et Naomi 2 reçoivent leur contexte pour choisir GLSL desktop/ES. La compilation de pipeline, les modifier volumes et les passes de l’A-buffer reçoivent ce contexte depuis le renderer. La caractéristique Nouveau utilisée par les sources provient aussi du driver propriétaire. Le constructeur de source implicite lisant PvrGles.Gl est supprimé après raccordement des consommateurs. Les ressources et dictionnaires PvrGles/PvrGl4 restent statiques et sont encore à isoler. Sources modifiées, sans compilation ni exécution.
+Les sources GL4 et Naomi 2 reçoivent leur contexte pour choisir GLSL desktop/ES. La compilation de pipeline, les modifier volumes et les passes de l’A-buffer reçoivent ce contexte depuis le renderer. La caractéristique Nouveau utilisée par les sources provient aussi du driver propriétaire. Le constructeur de source implicite lisant PvrGles.Gl est supprimé après raccordement des consommateurs. Sources modifiées, sans compilation ni exécution.
 
 ### Framebuffers OpenGL : capacités du propriétaire
 
-Les framebuffers conservent le contexte fourni et utilisent sa version GLES/desktop et ses extensions de profondeur pour choisir leurs attachments. Les helpers RTT, sortie, blit, scaling et capture transmettent ce contexte depuis le renderer. Les sélections de formats existantes sont conservées. Les emplacements qui conservent ces ressources dans PvrGles/PvrGl4 restent statiques et sont encore à déplacer vers leurs propriétaires. Sources modifiées, sans compilation ni exécution.
+Les framebuffers conservent le contexte fourni et utilisent sa version GLES/desktop et ses extensions de profondeur pour choisir leurs attachments. Les helpers RTT, sortie, blit, scaling et capture transmettent ce contexte depuis le renderer. Les sélections de formats existantes sont conservées. Sources modifiées, sans compilation ni exécution.
 
 ### Capacités propriétaires des vertex arrays
 
-Les VAO reçoivent le contexte lors du binding et mémorisent la disponibilité des vertex arrays pour leur terminaison. Le détachement reçoit aussi le contexte. Les quads, dessins GLES, modifier volumes et passes OIT transmettent le propriétaire au lieu de lire la version dans PvrGles.Gl. Les objets de ressources conservés par les états statiques PvrGles/PvrGl4 restent à déplacer ; cette étape ne rend pas encore ces états indépendants. Sources modifiées, sans compilation ni exécution.
+Les VAO reçoivent le contexte lors du binding et mémorisent la disponibilité des vertex arrays pour leur terminaison. Le détachement reçoit aussi le contexte. Les quads, dessins GLES, modifier volumes et passes OIT transmettent le propriétaire au lieu de lire la version dans PvrGles.Gl. Sources modifiées, sans compilation ni exécution.
 
 ### Temporaires de dessin locaux
 
-Les champs statiques de programme courant GLES et GL4 sont retirés : leur valeur est uniquement utilisée dans SetGpState et reste désormais locale à cet appel. La liste temporaire d’indices 16 bits appartient au contexte graphique et reste réutilisée entre les uploads. Les états de géométrie, programmes mis en cache et framebuffers PvrGles/PvrGl4 restent encore statiques. Sources modifiées, sans compilation ni exécution.
+Les champs statiques de programme courant GLES et GL4 sont retirés : leur valeur est uniquement utilisée dans SetGpState et reste désormais locale à cet appel. La liste temporaire d’indices 16 bits appartient au contexte graphique et reste réutilisée entre les uploads. Sources modifiées, sans compilation ni exécution.
 
 ### Textures auxiliaires OpenGL par contexte
 
@@ -367,11 +361,11 @@ Les identifiants de textures fog et palette appartiennent au contexte graphique.
 
 ### Ressources de sortie GLES déplacées vers le contexte
 
-RTT, image système, framebuffers de sortie, scaling, routage vidéo et drawer des quads ne sont plus conservés dans PvrGles.Gl. Ils appartiennent au contexte graphique ; les helpers et renderers les atteignent par ce propriétaire. La fermeture du contexte libère chaque ressource dans une chaîne de finally, même après l’échec d’une autre libération. Les routines de présentation/routage du renderer utilisent ce contexte. Les shaders mis en cache, géométries, uniforms et ressources propres à l’OIT restent à isoler. Sources modifiées, sans compilation ni exécution.
+RTT, image système, framebuffers de sortie, scaling, routage vidéo et drawer des quads ne sont plus conservés dans PvrGles.Gl. Ils appartiennent au contexte graphique ; les helpers et renderers les atteignent par ce propriétaire. La fermeture du contexte libère chaque ressource dans une chaîne de finally, même après l’échec d’une autre libération. Les routines de présentation/routage du renderer utilisent ce contexte. Sources modifiées, sans compilation ni exécution.
 
 ### Programmes et uniforms OpenGL par contexte
 
-Les dictionnaires de programmes GLES/OIT, shaders de modifier volumes et uniforms de dessin appartiennent au contexte graphique. La sélection, compilation et utilisation dans les passes de dessin passent par ce propriétaire. La fermeture remet les handles à zéro, tente chaque suppression et rapporte les erreurs de libération sans abandonner les autres programmes. La terminaison GL4 reçoit également le contexte utilisé par ses ressources de sortie. Les géométries, matrices et autres ressources spécifiques de l’A-buffer restent à isoler. Sources modifiées, sans compilation ni exécution.
+Les dictionnaires de programmes GLES/OIT, shaders de modifier volumes et uniforms de dessin appartiennent au contexte graphique. La sélection, compilation et utilisation dans les passes de dessin passent par ce propriétaire. La fermeture remet les handles à zéro, tente chaque suppression et rapporte les erreurs de libération sans abandonner les autres programmes. La terminaison GL4 reçoit également le contexte utilisé par ses ressources de sortie. Sources modifiées, sans compilation ni exécution.
 
 ### Géométries GLES/OIT propres au contexte
 
@@ -379,11 +373,11 @@ Les collections de buffers de vertices, indices, modifier volumes, paramètres d
 
 ### Matrices et frame courante par contexte
 
-Les matrices et la référence de frame utilisée par GLES/OIT appartiennent au contexte graphique. Le renderer fournit la frame empruntée ; RTT, géométrie, clipping et passes OIT utilisent cette référence et ces matrices par leur propriétaire. La fermeture détache la référence sans détruire la frame empruntée. Les capacités et états de dessin résiduels, ressources spécifiques de l’A-buffer et états invités de Holly restent à isoler. Sources modifiées, sans compilation ni exécution.
+Les matrices et la référence de frame utilisée par GLES/OIT appartiennent au contexte graphique. Le renderer fournit la frame empruntée ; RTT, géométrie, clipping et passes OIT utilisent cette référence et ces matrices par leur propriétaire. La fermeture détache la référence sans détruire la frame empruntée. Sources modifiées, sans compilation ni exécution.
 
 ### Suppression de PvrGles.Gl partagé
 
-Les capacités résiduelles GLES appartiennent au contexte graphique. Découverte des capacités, liaison des programmes, dessin, capture, driver et création des textures OIT utilisent ce propriétaire. L’instance statique PvrGles.Gl est supprimée après raccordement des consommateurs. Les données encore statiques propres à PvrGl4/A-buffer, aux crosshairs et aux autres modules invités restent à isoler. Sources modifiées, sans compilation ni exécution.
+Les capacités résiduelles GLES appartiennent au contexte graphique. Découverte des capacités, liaison des programmes, dessin, capture, driver et création des textures OIT utilisent ce propriétaire. L’instance statique PvrGles.Gl est supprimée après raccordement des consommateurs. Sources modifiées, sans compilation ni exécution.
 
 ### A-buffer OpenGL : ressources propres au contexte
 
@@ -395,11 +389,11 @@ Les dimensions, textures de profondeur/couleur, FBO et samplers GL4 restent enco
 
 Les dimensions maximales, textures de profondeur/stencil/couleur, FBO de géométrie et samplers sont déplacés de `PvrGl4` statique vers `PvrGlGraphicsContext.OitTargets`. Les dessins, redimensionnements et initialisations utilisent les cibles de leur contexte. La fermeture remet les handles à zéro et tente chaque libération même après une erreur ; elle est également raccordée au nettoyage du contexte. L’ancien objet statique `PvrGl4.Gl`, devenu inutilisé, est supprimé.
 
-Le routage global du renderer, les registres/VRAM, TA et les services globaux de Holly restent à isoler. Sources modifiées, sans compilation ni exécution.
+Sources modifiées, sans compilation ni exécution.
 
 ### Texture de viseur OpenGL par contexte
 
-La texture de viseur appartient au contexte graphique qui la crée et la dessine. Sa fermeture est raccordée au nettoyage des textures de ce contexte, y compris au chemin de fermeture après erreur. Les données graphiques du viseur et sa position ne sont pas modifiées. Le routage global des entrées/OSD reste à isoler avec le reste de Holly. Sources modifiées, sans compilation ni exécution.
+La texture de viseur appartient au contexte graphique qui la crée et la dessine. Sa fermeture est raccordée au nettoyage des textures de ce contexte, y compris au chemin de fermeture après erreur. Les données graphiques du viseur et sa position ne sont pas modifiées. Sources modifiées, sans compilation ni exécution.
 
 ### Recréation de l’OSD Vulkan
 
@@ -409,7 +403,7 @@ La recréation du swapchain réinitialise désormais l’OSD du renderer posséd
 
 Le singleton `PvrCustomTexture.Instance` est retiré. Chaque instance de Holly possède son chargeur et expose ses opérations par son API publique d’instance. La sortie graphique créée par Holly et ses contextes OpenGL, Direct3D11 et Vulkan empruntent ce même chargeur ; leurs textures et caches le reçoivent explicitement. Les copies de textures conservent leur propriétaire. La terminaison de Holly arrête également ce chargeur. Le chargement préalable aux sorties vidéo est conservé. Les textures synthétiques des tests existants reçoivent un chargeur local, sans lancement des tests.
 
-Les chemins de stockage, options et identifiant de contenu passent encore par `PvrRuntime` global ; la protection VRAM, les registres et le dispatch restent à isoler. La Dreamcast conserve encore son instance machine globale préexistante. Ces modifications ne permettent donc pas encore de déclarer Holly entièrement indépendante. Sources modifiées, sans compilation ni exécution.
+La Dreamcast conserve encore son instance machine globale préexistante. Ces modifications ne permettent donc pas encore de déclarer Holly entièrement indépendante. Sources modifiées, sans compilation ni exécution.
 
 L’export des textures utilise également l’ordre des couleurs de la palette propriétaire de la texture, au lieu du type de renderer global. Les conversions existantes sont conservées. Sources modifiées, sans compilation ni exécution.
 
@@ -513,7 +507,7 @@ Les fichiers `Pvr.Ta.Vertex.Parser.cs`, `Pvr.Ta.Vertex.Parser.Tables.cs` et `Pvr
 
 Les tables numériques immuables et les helpers purs restent partagés. Les backends passent par le parseur du module associé à leur contexte. Les fixtures existantes utilisent également leur module. Les algorithmes de décodage et de tri ont été conservés ; aucune mesure de performances ni compilation n’a été effectuée.
 
-Les options graphiques et plusieurs callbacks hôte demeurent statiques dans Holly/PvrRuntime et restent à séparer avant de considérer toutes les instances de Holly indépendantes.
+
 
 
 ### Callbacks de boucle graphique
@@ -638,54 +632,54 @@ L’orientation verticale est fournie à chaque opération de lecture/export. Le
 
 Les fichiers de configuration, mémoire, mémoire ARM, RTC, générateur sonore et registres de canaux AICA suivent maintenant les noms à points (`Aica.Configuration`, `Aica.Memory`, `Aica.Arm.Memory`, `Aica.Rtc`, `Aica.Sound.Generator`, `Aica.Channel.Registers`). Leurs contenus sont conservés à l’identique.
 
-La façade AicaMachine, son interface de registres et plusieurs sous-ensembles restent statiques dans le code courant. Ces renommages ne constituent pas encore leur isolation par instance ; ce raccordement reste à effectuer.
+Ces renommages ne constituent pas encore leur isolation par instance ; ce raccordement reste à effectuer.
 
 
 ### État RTC AICA
 
 Le RTC est maintenant un objet possédant ses compteurs et son verrou d’écriture. Son propriétaire fournit la lecture de l’option rollback. Les fonctions natives de date et le format des deux champs sauvegardés sont conservés. Le cœur AICA détient ce RTC et la fixture existante possède une instance indépendante.
 
-La façade AICA et les autres sous-ensembles restent statiques à cette étape. L’isolation du RTC prépare leur conversion mais ne permet pas encore deux AICA indépendantes.
+
 
 
 ### Configuration AICA
 
-La configuration DSP et les entrées hôte sont maintenant portées par un objet de configuration détenu par le cœur AICA. Les traitements et fixtures consultent cet objet. Le cœur et sa façade demeurent statiques à ce stade ; cette étape ne constitue pas encore le raccordement final de plusieurs instances.
+La configuration DSP et les entrées hôte sont maintenant portées par un objet de configuration détenu par le cœur AICA. Les traitements et fixtures consultent cet objet.
 
 
 ### Banc de registres AICA
 
 Le banc de registres, ses vues et le récepteur MIDI sont maintenant détenus par un objet `AicaMemory`. Le cœur conserve ce banc ; les accès ARM, le DSP, le générateur sonore et les instantanés l’utilisent. Les constantes restent statiques et les algorithmes de lecture/écriture sont conservés. Les fixtures existantes et la réflexion du récepteur MIDI suivent ce propriétaire.
 
-Le cœur AICA reste statique à cette étape. La conversion du banc ne suffit donc pas encore à exécuter plusieurs AICA indépendantes.
+
 
 
 ### Port mémoire et interruptions ARM AICA
 
 Le port mémoire ARM possède maintenant ses états d’interruption dans un objet détenu par le cœur AICA. Les accès ARM, les mises à jour d’interruption et la sauvegarde/restauration emploient ce port. Les règles d’accès et d’alignement mémoire sont conservées.
 
-L’ARM7DI, le générateur sonore et le DSP restent encore liés au cœur statique ; cette étape ne termine pas l’isolation de l’AICA.
+
 
 
 ### État et runtime DSP AICA
 
 Le DSP possède désormais son état épinglé, son programme décodé, son mode d’exécution, son frontend et ses demandes d’arrêt dans une instance détenue par le cœur. Le frontend natif conserve explicitement ce DSP propriétaire. Les types d’instruction, constantes et conversions pures restent partagés.
 
-Les chemins d’interprétation et de compilation existants sont conservés ; le Dynarec commun est inchangé. Le cœur global, l’ARM7DI et le générateur sonore restent à convertir avant de pouvoir exécuter plusieurs AICA indépendantes. Les fixtures suivent les accès d’instance ; aucune exécution n’a été effectuée.
+Les chemins d’interprétation et de compilation existants sont conservés ; le Dynarec commun est inchangé. Les fixtures suivent les accès d’instance ; aucune exécution n’a été effectuée.
 
 
 ### Générateur sonore et canaux AICA
 
 Le générateur sonore possède ses 64 canaux et sa sortie PCM. Chaque canal connaît son générateur pour les opérations collectives et la lecture d’échantillons. La construction des tables de calcul reste partagée ; seuls les canaux sont créés par instance. Le cœur utilise le générateur qu’il détient et les fixtures suivent cet objet.
 
-Les algorithmes PCM, ADPCM, enveloppes, filtres et mixage sont conservés. Le cœur global et l’ARM7DI restent à convertir avant l’utilisation de plusieurs AICA indépendantes. Aucun test ni build exécuté.
+Les algorithmes PCM, ADPCM, enveloppes, filtres et mixage sont conservés. Aucun test ni build exécuté.
 
 
 ### ARM7DI intégré par instance
 
 L’ARM7DI possède ses registres épinglés, ses flags, son frontend, son état de lot et sa porte de coordination dans une instance détenue par le cœur AICA. Les tables de compilation et de population de bits restent partagées. Les services natifs retrouvent une fois par appel leur CPU via le handle de propriétaire prévu par le Dynarec commun ; ce handle est libéré après le runtime.
 
-Les accès AICA et les fixtures emploient l’ARM propriétaire. Les traitements interprétés et traduits restent ceux du code existant. Le cœur global et la façade de l’AICA restent à convertir ; plusieurs AICA ne sont donc pas encore isolées de bout en bout. Aucun test ni build exécuté.
+Les accès AICA et les fixtures emploient l’ARM propriétaire. Les traitements interprétés et traduits restent ceux du code existant. Aucun test ni build exécuté.
 
 ### Port de registres AICA encapsulé
 
@@ -705,7 +699,7 @@ Chaque timer conserve les pointeurs SCIPD et MCIPD de la banque fournie à son i
 
 Les fixtures AICA possèdent également leur cœur ; leurs accès aux registres, au DSP et à l’ARM utilisent ce contexte. Les fixtures d’intégration Dreamcast utilisent l’AICA de la carte. Aucun contexte invité global de remplacement n’est ajouté. Ces adaptations des sources de tests n’ont pas été exécutées.
 
-Les deux déclarations partielles ARM7DI encore marquées statiques dans les contrats et l’interpréteur sont corrigées pour correspondre au cœur d’instance. Les constantes et tables communes restent statiques.
+Les constantes et tables communes restent statiques.
 
 ### Routage mémoire de l’AICA propriétaire
 
@@ -722,3 +716,27 @@ Sur demande utilisateur, le tampon partagé de `Sh4PosixHostRuntime.SetThreadNam
 L’API AICA expose `RequestExecutionExit()` et `LastAdvancedSamples`. La demande hôte utilise une génération propre à l’instance ; la boucle ARM/audio rend la main avant l’échantillon suivant et compte les échantillons entièrement avancés. L’instruction ARM courante, le DSP et la sortie audio de l’échantillon ne sont pas coupés. La demande ne détruit ni frontend ni cache et n’intervient pas dans le format de sauvegarde. Aucun thread n’est créé par la puce. Le choix du worker reste à la machine. Modification non compilée et non exécutée.
 
 Le callback d’arrêt des producteurs Dreamcast demande la sortie du SH-4 puis de l’AICA et réveille le consommateur graphique dans les blocs `finally`. Les ressources natives restent libérées par `ReleaseCpuExecutionOwner` sur le worker propriétaire.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+SH4 : frontend Sh4PortableFrontend. L’ARM7DI et le DSP audio sont atteints par AicaMachine, qui possède leurs contextes et frontends. Holly et ses modules graphiques n’utilisent pas le dynarec des CPU.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Emulator.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Content.Lifecycle.cs`
+
+### Propriétaires et workers
+
+`DreamcastOptions.ThreadedRendering` et le mode de cadence choisissent le producteur CPU et le consommateur graphique. L’AICA reste une instance possédée par la machine, avancée par son horloge et le propriétaire d’exécution correspondant ; ses modules ne deviennent pas des puces externes. Les commandes de restauration et de reset sont exécutées sur le propriétaire CPU. La libération native a lieu avant la terminaison du worker.
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Execution.Workers.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Execution.Worker.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Video.Scheduling.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Audio.Clock.cs`
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

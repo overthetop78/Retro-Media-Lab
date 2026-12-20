@@ -28,7 +28,7 @@ Thread 10092 : 19931 echantillons dans la fenetre Go/Measured. Thread selectionn
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronRamSequencer.Drive(unsigned int8,bool,bool,bool) | 9,01 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.RenderPoint(int32) | 7,19 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.TickAlignedClock(int32) | 5,02 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine.RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Interfaces.IElectronRamPins.Drive(unsigned int8,bool,bool,bool,unsigned int8) | 4,96 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine.RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Interfaces.IElectronRamPins.Drive(unsigned int8,bool,bool,bool,unsigned int8) | 4,96 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.FinishClock(int32) | 3,90 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideoTiming.Advance(int32,bool) | 3,14 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.BeginRamClock(int32) | 2,58 % |
@@ -45,19 +45,19 @@ Thread 10092 : 19931 echantillons dans la fenetre Go/Measured. Thread selectionn
 
 | Fonction et descendants | Part |
 |---|---:|
-| AcornElectronFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine,int32) | 99,86 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine.RunFrame() | 99,86 % |
+| AcornElectronFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine,int32) | 99,86 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine.RunFrame() | 99,86 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Step() | 99,56 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.StepNmos() | 99,01 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.ExecuteNmosPhase(bool) | 97,95 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.ReadNmosCycle(unsigned int16,unsigned int8&,bool) | 83,05 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine.Tick() | 81,80 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine.Tick() | 81,80 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronUla.Tick() | 80,52 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.Tick() | 68,42 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.TickAlignedClock(int32) | 66,52 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Tick() | 47,48 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine.SynchronizeBus(unsigned int16,bool,unsigned int8) | 40,38 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine.Read(unsigned int16) | 36,39 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine.SynchronizeBus(unsigned int16,bool,unsigned int8) | 40,38 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine.Read(unsigned int16) | 36,39 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronRamSequencer.Drive(unsigned int8,bool,bool,bool) | 16,23 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.WriteNmosCycle(unsigned int16,unsigned int8) | 11,35 % |
 
@@ -81,7 +81,7 @@ Thread 8704 : 19896 echantillons dans la fenetre Go/Measured. Thread selectionne
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.ExportPortable6502() | 0,05 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CallbackBridge.Execute(value class ExecutionFrame*,value class Slot*,int32) | 0,04 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.RenderPoint(int32) | 0,03 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine.RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Interfaces.IElectronRamPins.Drive(unsigned int8,bool,bool,bool,unsigned int8) | 0,03 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine.RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Interfaces.IElectronRamPins.Drive(unsigned int8,bool,bool,bool,unsigned int8) | 0,03 % |
 | RetroMediaLab.Chips.Common.Dynarec.Jit+CodeIdentity..ctor(value class FrontendContract,value class Target,value class CodeOptions,value class System.ReadOnlySpan`1<value class MemoryLayout>,class IrBlock) | 0,03 % |
 | RetroMediaLab.Chips.Custom.Acorn.Electron.ULA.Services.ElectronVideo.TickAlignedClock(int32) | 0,03 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.get_Portable6502Mode() | 0,02 % |
@@ -93,9 +93,9 @@ Thread 8704 : 19896 echantillons dans la fenetre Go/Measured. Thread selectionne
 
 | Fonction et descendants | Part |
 |---|---:|
-| AcornElectronFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine,int32) | 99,95 % |
+| AcornElectronFpsReference.Frames(class RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine,int32) | 99,95 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Step() | 99,95 % |
-| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Common.Services.ElectronMachine.RunFrame() | 99,95 % |
+| RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.AcornElectron.Services.ElectronMachine.RunFrame() | 99,95 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.Clock() | 99,95 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.RunClockCycle() | 99,94 % |
 | RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Services.Cpu6502.RunPortableClockPhase() | 99,94 % |

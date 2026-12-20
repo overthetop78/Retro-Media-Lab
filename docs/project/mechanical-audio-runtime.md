@@ -4,7 +4,7 @@
 
 Le lecteur émulé possède sa rotation, ses positions et ses signaux matériels. Les appels `SetMotor`, `SetActivity` et `Seek` transmettent leurs conséquences à la mécanique commune. Dans System5, `SystemFloppyDrive.AdvanceTo` produit les flux et index à leurs dates ; `UpdateMechanics` transmet les commandes lors des changements de lignes, sans générer de PCM à chaque clock.
 
-`EmulatorCore.Disks.cs` crée les mécaniques avec `hostAudio:true`, les configure dans `EmulatorCore.FloppySound.cs` et les fournit aux images. Le pont `EmulationMediaProcessingService.Drives.cs` relaie les appels vers `MediaDriveMechanics`. `MediaRuntimePreparationService` transmet `AudioAvailable` au contrôleur commun de l’application.
+`Emulator.Core.Disks.cs` crée les mécaniques avec `hostAudio:true`, les configure dans `Emulator.Core.Floppy.Sound.cs` et les fournit aux images. Le pont `EmulationMediaProcessingService.Drives.cs` relaie les appels vers `MediaDriveMechanics`. `MediaRuntimePreparationService` transmet `AudioAvailable` au contrôleur commun de l’application.
 
 `src/RetroMediaLab.App/Services/Audio/MediaDriveAudioController.cs` démarre un worker par `Task.Run(PumpAsync)` ; ce worker appelle `RenderAudio`, mélange puis remet les blocs à la sortie WASAPI. `MediaDriveAudioConstants` fixe44100 Hz mono et882 échantillons par bloc20 ms. Le déclenchement du worker ne fait pas attendre sa tâche au cœur. Les ressources de sortie sont fermées dans finally et le propriétaire attend le worker à sa destruction.
 

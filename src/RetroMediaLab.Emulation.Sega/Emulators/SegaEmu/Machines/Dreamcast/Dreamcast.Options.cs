@@ -74,11 +74,11 @@ internal static class DreamcastOptions
     }
 
     internal static readonly Option<bool> DynarecEnabled = new(true, value => DreamcastBoard.Instance.Sh4.SetDynarecEnabled(value));
-    internal static readonly Option<int> Sh4Clock = new(200, value => DreamcastBoard.Instance.Sh4.SetClock(value));
-    internal static readonly Option<int> Cable = new(3, value => DreamcastBoard.Instance.Sh4.SetCable(value));
-    internal static readonly Option<int> Region = new(1);
-    internal static readonly Option<int> Broadcast = new(0);
-    internal static readonly Option<int> Language = new(1);
+    internal static readonly Option<int> Sh4Clock = new(DreamcastHardwareDescription.CpuClockMegahertz, value => DreamcastBoard.Instance.Sh4.SetClock(value));
+    internal static readonly Option<int> Cable = new(DreamcastConfigurationConstants.CompositeCable, value => DreamcastBoard.Instance.Sh4.SetCable(value));
+    internal static readonly Option<int> Region = new(DreamcastConfigurationConstants.UsaRegion);
+    internal static readonly Option<int> Broadcast = new(DreamcastConfigurationConstants.NtscBroadcast);
+    internal static readonly Option<int> Language = new(DreamcastConfigurationConstants.EnglishLanguage);
     internal static readonly Option<bool> AutoLoadState = new(false);
     internal static readonly Option<bool> AutoSaveState = new(false);
     internal static readonly Option<int> SavestateSlot = new(0);

@@ -1,40 +1,50 @@
-using DreamcastBoard = RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator;
 using RetroMediaLab.Chips.Audio.Yamaha.AICA;
 using RetroMediaLab.Chips.CPU.Hitachi.SH4;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast;
 
-internal static class DreamcastAudioClock
+internal sealed class DreamcastAudioClock
 {
-    // Preserve the existing cadence; the rational clock change is explicitly deferred.
-    internal static int SampleSchedulerId { get; private set; } = -1;
-    internal static int RtcSchedulerId { get; private set; } = -1;
+    private readonly Sh4Machine _cpu;
+    private readonly AicaMachine _aica;
 
-    private static int AicaUpdate(int tag, int cycles, int jitter, nint argument)
+    internal DreamcastAudioClock(Sh4Machine cpu, AicaMachine aica)
     {
-        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.AdvanceArm7(1);
+        ArgumentNullException.ThrowIfNull(cpu);
+        ArgumentNullException.ThrowIfNull(aica);
+        _cpu = cpu;
+        _aica = aica;
+    }
+
+    // Preserve the existing cadence; the rational clock change is explicitly deferred.
+    internal int SampleSchedulerId { get; private set; } = -1;
+    internal int RtcSchedulerId { get; private set; } = -1;
+
+    private int AicaUpdate(int tag, int cycles, int jitter, nint argument)
+    {
+        _aica.AdvanceArm7(1);
         return DreamcastAudioClockConstants.AicaTick;
     }
 
-    private static int DreamcastSecond(int tag, int cycles, int jitter, nint argument)
+    private int DreamcastSecond(int tag, int cycles, int jitter, nint argument)
     {
-        global::RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Dreamcast.DreamcastEmulator.Instance.AicaChip.AdvanceRtcSecond();
+        _aica.AdvanceRtcSecond();
 #if DC_PROFILER
         Sh4Machine.AdvanceProfilingPeriod();
 #endif
         return DreamcastAudioClockConstants.MainClock;
     }
 
-    internal static void Init()
+    internal void Init()
     {
         bool initialized = false;
         try
         {
             // Same registration order as the former AICA lifecycle.
             if (RtcSchedulerId == -1)
-                RtcSchedulerId = DreamcastBoard.Instance.Sh4.RegisterPeripheralEvent(0, DreamcastSecond);
+                RtcSchedulerId = _cpu.RegisterPeripheralEvent(0, DreamcastSecond);
             if (SampleSchedulerId == -1)
-                SampleSchedulerId = DreamcastBoard.Instance.Sh4.RegisterPeripheralEvent(0, AicaUpdate);
+                SampleSchedulerId = _cpu.RegisterPeripheralEvent(0, AicaUpdate);
             initialized = true;
         }
         finally
@@ -43,19 +53,19 @@ internal static class DreamcastAudioClock
         }
     }
 
-    internal static void Reset(bool hard)
+    internal void Reset(bool hard)
     {
         if (!hard) return;
-        DreamcastBoard.Instance.Sh4.RequestPeripheralEvent(SampleSchedulerId, DreamcastAudioClockConstants.AicaTick);
-        DreamcastBoard.Instance.Sh4.RequestPeripheralEvent(RtcSchedulerId, DreamcastAudioClockConstants.MainClock);
+        _cpu.RequestPeripheralEvent(SampleSchedulerId, DreamcastAudioClockConstants.AicaTick);
+        _cpu.RequestPeripheralEvent(RtcSchedulerId, DreamcastAudioClockConstants.MainClock);
     }
 
-    internal static void Term()
+    internal void Term()
     {
         try
         {
             if (SampleSchedulerId != -1)
-                DreamcastBoard.Instance.Sh4.UnregisterPeripheralEvent(SampleSchedulerId);
+                _cpu.UnregisterPeripheralEvent(SampleSchedulerId);
         }
         finally
         {
@@ -63,7 +73,7 @@ internal static class DreamcastAudioClock
             try
             {
                 if (RtcSchedulerId != -1)
-                    DreamcastBoard.Instance.Sh4.UnregisterPeripheralEvent(RtcSchedulerId);
+                    _cpu.UnregisterPeripheralEvent(RtcSchedulerId);
             }
             finally { RtcSchedulerId = -1; }
         }

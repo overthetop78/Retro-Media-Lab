@@ -126,7 +126,7 @@ Architecture réseau : [Moteur réseau commun RML](../../architecture/moteur-res
   - [x] Déplacer les périphériques et leur configuration Dreamcast dans `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/`.
     - [x] Modifier `src/RetroMediaLab.Chips/CPU/Hitachi/SH4/Sh4.HardwareRegisters.cs`, `Sh4.SerialRegisters.cs` et `Sh4Machine.cs` pour exposer le raccordement générique d'un périphérique série.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleMachine.cs` pour exposer la position absolue et les boutons du pointeur.
-    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Hks0100TouchScreen.cs` avec l'encodage série du périphérique.
+    - [x] Créer `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Hks0100.Touch.Screen.cs` avec l'encodage série du périphérique.
     - [x] Modifier `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/Dreamcast/Dreamcast.Emulator.cs` pour raccorder le périphérique au chargement du jeu concerné.
     - [x] Modifier `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleConfiguration.cs` pour retirer l'ancien périphérique et sa condition de montage.
     - [x] Créer `src/RetroMediaLab.Chips/Controllers/Sega/Maple/MapleProtocol.cs` et modifier `MapleDevices.Contracts.cs`, `MapleDevices.cs` et `MapleJvs.cs` pour partager les constantes du protocole.

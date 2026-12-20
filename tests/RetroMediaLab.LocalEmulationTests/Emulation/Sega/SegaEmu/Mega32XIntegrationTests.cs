@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Contracts;
 using System.Buffers.Binary;
 using System.Reflection;
@@ -381,7 +382,7 @@ public sealed class Mega32XIntegrationTests
             Assert.True(board.Load("synthetic.32x", Program()));
             Bus(board).Write16(0xa15100, 3);
             var master = board.Adapter32X!.Master;
-            master.MemoryMode = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums.Sh7095MemoryMode.DirectMapped;
+            master.MemoryMode = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts.Sh7095MemoryMode.DirectMapped;
             master.Cpu.UseCompiledBlocks = true;
             Assert.Equal(0xe011, master.Read16(0x06000200));
 

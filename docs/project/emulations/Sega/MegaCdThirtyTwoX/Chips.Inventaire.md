@@ -153,3 +153,25 @@ Les fichiers concernés sont `Execution/Services/Dynarec/M68000.Dynarec.Lifecycl
 Les deux instances SH7095 possèdent leurs workers distincts lorsque l’option machine active ce raccordement. La boucle propriétaire rend maintenant la main dès que `Execute` annonce `ExecutionStopped` ou retourne zéro cycle, au lieu de recommencer immédiatement une exécution interrompue. Le résultat du worker compte sa tranche matérielle seulement lorsque la cible de temps est atteinte et transmet l’arrêt de la puce. Le mode mono conserve le même appel à l’API du SH7095.
 
 Modification écrite dans les sources, sans compilation ni exécution.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+68000 et Z80 : leurs frontends restent distincts et utilisent le même moteur natif commun. Le sous-CPU 68000 possède son propre contexte et son propre frontend. Les deux SH7095 passent chacun par le frontend SH2/Common de leur cœur interne. Le SSP1601 est atteint par SVP quand la cartouche SVP est présente.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/MegaCdThirtyTwoX.Board.cs`
+
+### Propriétaires et workers
+
+La configuration du montage distingue le worker du sous-CPU Mega-CD et les deux propriétaires SH7095 du 32X. Les budgets, commandes et rendez-vous de mémoire partagée restent dans ces raccordements de machine. Chaque propriétaire conserve son contexte natif.
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.Cpu.Worker.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/ThirtyTwoX/Hardware/Mega32X.Cpu.Workers.cs`
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/ThirtyTwoX/Hardware/Mega32X.Cpu.Arbitration.cs`
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

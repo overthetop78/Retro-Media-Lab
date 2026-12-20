@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Common;
 using System.Reflection;
 using System.Runtime.InteropServices;

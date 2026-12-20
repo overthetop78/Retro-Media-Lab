@@ -85,3 +85,23 @@ L’instance du CPU secondaire n’est plus exposée par `Scd.Cpu`. `ConfigureSu
 Le worker secondaire appelle désormais `Cpu68000.RequestExecutionExit()` au lieu d’une demande vide. La demande appartient à chaque instance ; elle est publiée sans prendre le verrou d’exécution du CPU. La boucle observe cette demande avant son entrée puis après une instruction complète, avec la même frontière pour l’interpréteur et la traduction native. Elle ne modifie pas les cycles restants pour simuler leur consommation et ne coupe pas un helper au milieu de ses effets. Les appels imbriqués conservent la demande jusqu’au retour extérieur. Le reset la remet à zéro ; elle ne fait pas partie du contexte matériel sauvegardé.
 
 Les fichiers concernés sont `Execution/Services/Dynarec/M68000.Dynarec.Lifecycle.cs`, `Execution/Services/Cpu68000.cs` et `MegaCd/Hardware/Scd.Cpu.Worker.cs`. Le raccordement est écrit dans les sources ; aucune exécution ou mesure ne permet encore de valider la pause et la fermeture. Le transfert secondaire reste séquentiel avec le travail hôte, comme décrit précédemment.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+68000 et Z80 : leurs frontends restent distincts et utilisent le même moteur natif commun. Le sous-CPU 68000 possède son propre contexte et son propre frontend. Le SSP1601 est atteint par SVP quand la cartouche SVP est présente.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/MegaCdII.Board.cs`
+
+### Propriétaires et workers
+
+La configuration `UseMegaCdSubCpuThread` choisit le propriétaire du sous-CPU 68000. Le montage Mega-CD fournit les budgets et traite les requêtes entre propriétaires ; le choix du frontend natif est distinct du choix de worker.
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MegaCd/Hardware/Scd.Cpu.Worker.cs`
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

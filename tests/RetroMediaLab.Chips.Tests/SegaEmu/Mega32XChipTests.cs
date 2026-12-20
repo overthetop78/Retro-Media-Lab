@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Contracts;
 using RetroMediaLab.Chips.Tests.CPU.Hitachi;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;

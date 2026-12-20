@@ -66,3 +66,21 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 
 - Le raccordement source du 6502 utilise `RegionBuilder` et `NativeRuntime`, avec quinze services typés, sa table NMOS/CMOS mappée et ses fenêtres de lecture propriétaires. Les instructions, les lectures et écritures de bus, les interruptions et les routines d’horloge existantes sont conservées. Un défaut de lecture directe marque l’instruction concernée pour le chemin précis et retire les régions qui en dépendent.
 - Les fichiers correspondants suivent les noms `Mos.6502.Compilation.*` et `Mos.6502.Dynarec.*`. L’instance et ses ressources natives restent attachées à leur thread propriétaire. La board appelle `RunInstructionsWhile()` par l’API publique du 6502 et son contrat `ICpu6502`, avec la même frontière d’instruction que `Step()`. Le raccordement aux workers reste à effectuer. Aucune compilation, aucun test ni gain de performance validé.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+MOS/65Cxx : frontend 6502 commun ; sélection par l’API UseDynarec du CPU.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/BbcMicro.ModelA.Board.cs`
+
+### Propriétaires et workers
+
+Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent leur état d’instance ; la présence d’un frontend natif ne crée pas de worker. Les possibilités de travail parallèle indiquées dans le tableau d’intérêt restent distinctes des workers effectivement raccordés.
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

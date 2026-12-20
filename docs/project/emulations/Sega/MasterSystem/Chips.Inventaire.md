@@ -63,3 +63,21 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 
 - Le raccordement source de CpuZ80<TBus> utilise RegionBuilder et NativeRuntime, avec seize services typés et les tables de flags mappées. Les opérations Z80, les entrées/sorties et USE_CYCLES sont conservés. Les continuations natives s'enchaînent jusqu'à la frontière de budget ; la demande de fermeture termine l'instruction en cours.
 - Les fenêtres mémoire sont possédées par le frontend et les changements de mapping sont adoptés hors exécution native. Les fichiers suivent les noms Z80.Compilation.* et Z80.Dynarec.*. Les compteurs d'entrée sont incrémentés par le code natif ; le temps d'exécution comprend aussi le dispatch et les services. Aucune compilation, aucun test ni gain de performance validé.
+
+## État source du raccordement dynarec et des propriétaires
+
+### Unités programmables
+
+Z80 Instruction : la board transmet le choix natif à CpuConfigurationFunctions.CreateZ80, qui renseigne UseDynarec.
+
+### Boards
+
+- `src/RetroMediaLab.Emulation.Sega/Emulators/SegaEmu/Machines/MasterSystem/MasterSystem.Board.cs`
+
+### Propriétaires et workers
+
+Ce montage conserve son exécution sur le thread appelant. Ses puces possèdent leur état d’instance ; la présence d’un frontend natif ne crée pas de worker. Les possibilités de travail parallèle indiquées dans le tableau d’intérêt restent distinctes des workers effectivement raccordés.
+
+Les puces à logique fixe et les périphériques demeurent routés par la board. Leurs modules intégrés restent accessibles par l’API de la puce propriétaire. Les champs invités d’une instance ne sont pas un état partagé entre deux instances. Toute commande, restauration ou destruction d’une instance ayant un propriétaire worker est exécutée sur ce propriétaire ; les ressources empruntées gardent leur propriétaire initial.
+
+État vérifié par lecture des sources ; aucune compilation, exécution ou mesure de performances de ce lot. Ce relevé ne constitue pas une validation des comportements ou du parallélisme en exécution.

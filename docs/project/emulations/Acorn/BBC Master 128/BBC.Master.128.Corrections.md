@@ -934,7 +934,7 @@ internal static class BbcMicroStateConstants
 ```
 
 
-### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Constants/UserPortPointerConstants.cs`
+### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Constants/User.Port.Pointer.Constants.cs`
 
 Code à remplacer :
 
@@ -998,7 +998,7 @@ internal sealed record UserPortPointerState(int Version, byte XMask, byte YMask,
 ```
 
 
-### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/UserPortPointer.cs`
+### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Services/User.Port.Pointer.cs`
 
 Code à remplacer :
 
@@ -1297,7 +1297,7 @@ internal sealed partial class UserPortPointer
 ```
 
 
-### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Contracts/BbcMicro.State.cs`
+### Raccordement état : `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMicro/Common/Contracts/Bbc.Micro.State.cs`
 
 Code à remplacer :
 
