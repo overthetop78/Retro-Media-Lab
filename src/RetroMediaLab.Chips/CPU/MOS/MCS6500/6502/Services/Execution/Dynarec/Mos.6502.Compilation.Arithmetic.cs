@@ -9,22 +9,22 @@ public partial class Cpu6502
     {
         internal readonly record struct Result(Dynarec.Value Value, Dynarec.Value Status);
 
-        private static Dynarec.Value Op(Dynarec.Builder b, Dynarec.IrOp op, Dynarec.Value left, Dynarec.Value right)
+        private static Dynarec.Value Op(Dynarec.RegionBuilder b, Dynarec.IrOp op, Dynarec.Value left, Dynarec.Value right)
             => b.Binary(op, left, right, Dynarec.DataType.I32);
-        private static Dynarec.Value Add(Dynarec.Builder b, Dynarec.Value left, Dynarec.Value right)
+        private static Dynarec.Value Add(Dynarec.RegionBuilder b, Dynarec.Value left, Dynarec.Value right)
             => Op(b, Dynarec.IrOp.Add, left, right);
-        private static Dynarec.Value Sub(Dynarec.Builder b, Dynarec.Value left, Dynarec.Value right)
+        private static Dynarec.Value Sub(Dynarec.RegionBuilder b, Dynarec.Value left, Dynarec.Value right)
             => Op(b, Dynarec.IrOp.Subtract, left, right);
-        private static Dynarec.Value And(Dynarec.Builder b, Dynarec.Value value, uint mask)
+        private static Dynarec.Value And(Dynarec.RegionBuilder b, Dynarec.Value value, uint mask)
             => Op(b, Dynarec.IrOp.And, value, b.Constant(mask));
-        private static Dynarec.Value InvertBool(Dynarec.Builder b, Dynarec.Value value)
+        private static Dynarec.Value InvertBool(Dynarec.RegionBuilder b, Dynarec.Value value)
             => Op(b, Dynarec.IrOp.Xor, value, b.Constant(1u));
-        private static Dynarec.Value NonZero(Dynarec.Builder b, Dynarec.Value value)
+        private static Dynarec.Value NonZero(Dynarec.RegionBuilder b, Dynarec.Value value)
             => InvertBool(b, Op(b, Dynarec.IrOp.Equal, value, b.Constant(0u)));
-        private static Dynarec.Value NegativeValue(Dynarec.Builder b, Dynarec.Value value)
+        private static Dynarec.Value NegativeValue(Dynarec.RegionBuilder b, Dynarec.Value value)
             => Op(b, Dynarec.IrOp.LessSigned, value, b.Constant(0u));
 
-        internal static Dynarec.Value Nz(Dynarec.Builder b, Dynarec.Value status, Dynarec.Value value)
+        internal static Dynarec.Value Nz(Dynarec.RegionBuilder b, Dynarec.Value status, Dynarec.Value value)
         {
             Dynarec.Value octet = And(b, value, Cpu6502CompilationConstants.ByteMask);
             Dynarec.Value zero = b.Choose(Op(b, Dynarec.IrOp.Equal, octet, b.Constant(0u)),
@@ -34,7 +34,7 @@ public partial class Cpu6502
                     And(b, octet, Negative)), zero);
         }
 
-        private static Dynarec.Value Flags(Dynarec.Builder b, Dynarec.Value status,
+        private static Dynarec.Value Flags(Dynarec.RegionBuilder b, Dynarec.Value status,
             Dynarec.Value nzValue, Dynarec.Value carry, Dynarec.Value overflow)
         {
             Dynarec.Value clean = And(b, status, unchecked((uint)~(Carry | Overflow)));
@@ -45,7 +45,7 @@ public partial class Cpu6502
             return Nz(b, clean, nzValue);
         }
 
-        internal static Result Adc(Dynarec.Builder b, Dynarec.Value accumulator,
+        internal static Result Adc(Dynarec.RegionBuilder b, Dynarec.Value accumulator,
             Dynarec.Value operand, Dynarec.Value status, bool decimalMode, bool cmos)
         {
             Dynarec.Value carryIn = And(b, status, Carry);
@@ -87,7 +87,7 @@ public partial class Cpu6502
             return new(And(b, corrected, Cpu6502CompilationConstants.ByteMask), resultStatus);
         }
 
-        internal static Result Sbc(Dynarec.Builder b, Dynarec.Value accumulator,
+        internal static Result Sbc(Dynarec.RegionBuilder b, Dynarec.Value accumulator,
             Dynarec.Value operand, Dynarec.Value status, bool decimalMode, bool cmos)
         {
             Dynarec.Value borrow = InvertBool(b, And(b, status, Carry));
@@ -128,7 +128,7 @@ public partial class Cpu6502
             return new(And(b, corrected, Cpu6502CompilationConstants.ByteMask), Flags(b, status, nz, carry, overflow));
         }
 
-        internal static Dynarec.Value Compare(Dynarec.Builder b, Dynarec.Value left,
+        internal static Dynarec.Value Compare(Dynarec.RegionBuilder b, Dynarec.Value left,
             Dynarec.Value right, Dynarec.Value status)
         {
             Dynarec.Value carry = InvertBool(b, Op(b, Dynarec.IrOp.LessUnsigned, left, right));

@@ -11,6 +11,8 @@
 7. Mesurer un seul passage pour Debug Interpreter, Debug Dynarec, DebugOptimized Interpreter, DebugOptimized Dynarec, Release Interpreter et Release Dynarec. Répéter uniquement une mesure anormale ou incohérente. Vérifier le moteur réellement sélectionné et son activité ; signaler les replis et coprocesseurs non recompilés.
 8. Écrire le résultat dans le tableau et son journal **immédiatement après chaque passage**, avant le suivant. `—` signifie non mesuré, `N/A` signifie effectivement non pris en charge ; un échec technique ne devient pas artificiellement `N/A`.
 9. Pour la campagne MAJ 2, conserver la ligne Référence et remplacer la ligne `MAJ 1` par `MAJ 2` portant le commit courant. Renseigner chaque case immédiatement après son passage, dans l’ordre des colonnes. Commencer uniquement par la première machine affichée ; les suivantes attendent la décision utilisateur. Ne comparer que des protocoles et scénarios identiques.
+Pour la campagne `MultiThread`, ajouter une ligne portant ce nom et le commit courant ; conserver les lignes historiques et écrire chaque résultat avant le passage suivant.
+
 10. Fermer et libérer chaque cœur, processus et ressource possédés dans `finally`, et attendre leur arrêt effectif. Aucun commit sans autorisation.
 
 ## Hôte et version
@@ -35,6 +37,7 @@ Scénario : **Elite (Acornsoft, 1984)**, BBC Micro Model A avec extension RAM 32
 |---|---|---:|---:|---:|---:|---:|---:|
 | Référence | 36107b1f9 + worktree | 53.299 | 16.206 | 318.795 | 73.374 | 304.410 | 59.704 |
 | MAJ 2 | 973acc91b | 54.324 | 21.653 | 313.658 | 138.495 | 324.398 | 132.031 |
+| MultiThread | f933fe0268 | — | — | — | — | — | — |
 
 ### BbcMicroModelB
 

@@ -7,7 +7,7 @@ namespace RetroMediaLab.Chips.CPU.Motorola.M68000.Execution;
 
 public sealed partial class Cpu68000<TBus> where TBus : class, ICpu68000Bus
 {
-    private sealed unsafe partial class PortableFrontend : Dynarec.IRegionFrontend, IDisposable
+    private sealed unsafe partial class PortableFrontend : Dynarec.IRegionFrontend, IM68000NativeServices, IDisposable
     {
         private readonly Cpu68000<TBus> _cpu;
         private readonly int _ownerThread = Environment.CurrentManagedThreadId;

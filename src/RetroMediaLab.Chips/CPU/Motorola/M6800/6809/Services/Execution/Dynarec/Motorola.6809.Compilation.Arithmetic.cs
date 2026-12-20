@@ -8,22 +8,22 @@ internal static class Cpu6809Ir
 {
     internal readonly record struct Result(Dynarec.Value Value, Dynarec.Value ConditionCode);
 
-    private static Dynarec.Value Binary(Dynarec.Builder b, Dynarec.IrOp op, Dynarec.Value left, Dynarec.Value right)
+    private static Dynarec.Value Binary(Dynarec.RegionBuilder b, Dynarec.IrOp op, Dynarec.Value left, Dynarec.Value right)
         => b.Binary(op, left, right, Dynarec.DataType.I32);
-    private static Dynarec.Value And(Dynarec.Builder b, Dynarec.Value value, uint mask)
+    private static Dynarec.Value And(Dynarec.RegionBuilder b, Dynarec.Value value, uint mask)
         => Binary(b, Dynarec.IrOp.And, value, b.Constant(mask));
-    private static Dynarec.Value Or(Dynarec.Builder b, Dynarec.Value left, Dynarec.Value right)
+    private static Dynarec.Value Or(Dynarec.RegionBuilder b, Dynarec.Value left, Dynarec.Value right)
         => Binary(b, Dynarec.IrOp.Or, left, right);
-    private static Dynarec.Value NotBool(Dynarec.Builder b, Dynarec.Value value)
+    private static Dynarec.Value NotBool(Dynarec.RegionBuilder b, Dynarec.Value value)
         => Binary(b, Dynarec.IrOp.Xor, value, b.Constant(1u));
-    private static Dynarec.Value NonZero(Dynarec.Builder b, Dynarec.Value value)
+    private static Dynarec.Value NonZero(Dynarec.RegionBuilder b, Dynarec.Value value)
         => NotBool(b, Binary(b, Dynarec.IrOp.Equal, value, b.Constant(0u)));
 
-    internal static Dynarec.Value Flag(Dynarec.Builder b, Dynarec.Value cc, byte flag, Dynarec.Value asserted)
+    internal static Dynarec.Value Flag(Dynarec.RegionBuilder b, Dynarec.Value cc, byte flag, Dynarec.Value asserted)
         => Or(b, And(b, cc, unchecked((uint)~flag)),
             b.Choose(asserted, b.Constant((uint)flag), b.Constant(0u)));
 
-    internal static Dynarec.Value Nz(Dynarec.Builder b, Dynarec.Value cc, Dynarec.Value value, bool word)
+    internal static Dynarec.Value Nz(Dynarec.RegionBuilder b, Dynarec.Value cc, Dynarec.Value value, bool word)
     {
         uint mask = word ? Cpu6809NativeConstants.WordMask : Cpu6809NativeConstants.ByteMask;
         uint sign = word ? (uint)Cpu6809Constants.WordSign : (uint)Cpu6809Constants.ByteSign;
@@ -36,20 +36,20 @@ internal static class Cpu6809Ir
             b.Choose(negative, b.Constant((uint)Cpu6809Constants.Negative), b.Constant(0u)));
     }
 
-    internal static Result Load(Dynarec.Builder b, Dynarec.Value value, Dynarec.Value cc, bool word)
+    internal static Result Load(Dynarec.RegionBuilder b, Dynarec.Value value, Dynarec.Value cc, bool word)
     {
         value = And(b, value, word ? Cpu6809NativeConstants.WordMask : Cpu6809NativeConstants.ByteMask);
         cc = And(b, cc, unchecked((uint)~Cpu6809Constants.Overflow));
         return new(value, Nz(b, cc, value, word));
     }
 
-    internal static Result AddByte(Dynarec.Builder b, Dynarec.Value value,
+    internal static Result AddByte(Dynarec.RegionBuilder b, Dynarec.Value value,
         Dynarec.Value operand, Dynarec.Value carry, Dynarec.Value cc)
         => Add(b, value, operand, carry, cc, false);
-    internal static Result AddWord(Dynarec.Builder b, Dynarec.Value value, Dynarec.Value operand, Dynarec.Value cc)
+    internal static Result AddWord(Dynarec.RegionBuilder b, Dynarec.Value value, Dynarec.Value operand, Dynarec.Value cc)
         => Add(b, value, operand, b.Constant(0u), cc, true);
 
-    private static Result Add(Dynarec.Builder b, Dynarec.Value value,
+    private static Result Add(Dynarec.RegionBuilder b, Dynarec.Value value,
         Dynarec.Value operand, Dynarec.Value carry, Dynarec.Value cc, bool word)
     {
         Dynarec.Value sum = Binary(b, Dynarec.IrOp.Add,
@@ -75,13 +75,13 @@ internal static class Cpu6809Ir
         return new(result, Nz(b, cc, result, word));
     }
 
-    internal static Result SubtractByte(Dynarec.Builder b, Dynarec.Value value,
+    internal static Result SubtractByte(Dynarec.RegionBuilder b, Dynarec.Value value,
         Dynarec.Value operand, Dynarec.Value borrow, Dynarec.Value cc)
         => Subtract(b, value, operand, borrow, cc, false);
-    internal static Result SubtractWord(Dynarec.Builder b, Dynarec.Value value, Dynarec.Value operand, Dynarec.Value cc)
+    internal static Result SubtractWord(Dynarec.RegionBuilder b, Dynarec.Value value, Dynarec.Value operand, Dynarec.Value cc)
         => Subtract(b, value, operand, b.Constant(0u), cc, true);
 
-    private static Result Subtract(Dynarec.Builder b, Dynarec.Value value,
+    private static Result Subtract(Dynarec.RegionBuilder b, Dynarec.Value value,
         Dynarec.Value operand, Dynarec.Value borrow, Dynarec.Value cc, bool word)
     {
         Dynarec.Value difference = Binary(b, Dynarec.IrOp.Subtract,
@@ -97,7 +97,7 @@ internal static class Cpu6809Ir
         return new(result, Nz(b, cc, result, word));
     }
 
-    internal static Dynarec.Value Condition(Dynarec.Builder b, int condition, Dynarec.Value cc)
+    internal static Dynarec.Value Condition(Dynarec.RegionBuilder b, int condition, Dynarec.Value cc)
     {
         if ((uint)condition > Cpu6809Constants.NibbleMask)
             throw new ArgumentOutOfRangeException(nameof(condition));
@@ -127,7 +127,7 @@ internal static class Cpu6809Ir
         };
     }
 
-    internal static Result DecimalAdjust(Dynarec.Builder b, Dynarec.Value accumulator, Dynarec.Value cc)
+    internal static Result DecimalAdjust(Dynarec.RegionBuilder b, Dynarec.Value accumulator, Dynarec.Value cc)
     {
         Dynarec.Value oldCarry = NonZero(b, And(b, cc, Cpu6809Constants.Carry));
         Dynarec.Value low = Or(b,
