@@ -4,7 +4,7 @@ using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
-public sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEnabled, bool isSlave = false)
+internal sealed partial class Sh2Core(bool cacheEmulationEnabled, bool dmaTimingEnabled, bool isSlave = false)
 {
     private readonly uint[] _addressArray = new uint[0x100];
     private readonly byte[] _dataArray = new byte[0x1000];

@@ -1,6 +1,6 @@
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
-public sealed partial class Sh2Core
+internal sealed partial class Sh2Core
 {
     public uint ProgramCounter { get => State.PC; set => State.PC = value; }
     public uint GlobalBase { get => State.GBR; set => State.GBR = value; }

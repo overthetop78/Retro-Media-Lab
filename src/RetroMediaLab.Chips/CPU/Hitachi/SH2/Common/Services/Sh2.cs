@@ -8,6 +8,7 @@ namespace RetroMediaLab.Chips.CPU.Hitachi.SH2.Common;
 internal partial class Sh2<TBus> where TBus : ISh2Bus
 {
     private readonly TBus _bus;
+    private readonly ISh2ReadWaitBus? _readWaitBus;
     public uint[] R { get; } = GC.AllocateArray<uint>(16, pinned: true);
     private uint PC, PPC, GBR, VBR, PR, ID, ET;
     private long MAC;
@@ -45,7 +46,7 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
     /// <summary>May be requested from another thread; the owner stops after a complete instruction.</summary>
     public void RequestExecutionExit() => Interlocked.Or(ref _executionRequests, Sh2ExecutionConstants.Stop);
     public void Idle(int clocks) { if (clocks > 0) step(clocks); SynchronizeBusClock(); }
-    public Sh2(TBus bus) { ArgumentNullException.ThrowIfNull(bus); _bus = bus; _instructionObserver = bus as ISh2InstructionObserver; _deferClockUpdates = bus.DeferClockUpdates; _busDeadline = bus.NextEventCycle; }
+    public Sh2(TBus bus) { ArgumentNullException.ThrowIfNull(bus); _bus = bus; _readWaitBus = bus is ISh2ReadWaitBus wait && wait.ReadWaitEnabled ? wait : null; _instructionObserver = bus as ISh2InstructionObserver; _deferClockUpdates = bus.DeferClockUpdates; _busDeadline = bus.NextEventCycle; }
     public void Reset(bool warm = false) => Reset(warm, 0);
     /// <summary>Reset architectural state while preserving the SoC's clock domain when requested by its owner.</summary>
     public void Reset(bool warm, ulong clock)
@@ -93,7 +94,13 @@ internal partial class Sh2<TBus> where TBus : ISh2Bus
                 fetchWait = mappedWait;
             }
             else opcode = _bus.Fetch16(instructionAddress, out fetchWait);
-            step(fetchWait + 1); ExecuteOpcode(opcode);
+            step(fetchWait + 1);
+            if (_readWaitBus is not null && WaitForRead(opcode))
+            {
+                if (ConsumeExecutionStop()) break;
+                continue;
+            }
+            ExecuteOpcode(opcode);
             bool completed = CompleteInstruction();
             if (ObserveInstructions) _instructionObserver!.AfterInstruction(instructionAddress, unchecked(PC - 4));
             if (!completed) break;

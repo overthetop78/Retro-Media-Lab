@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Contracts;
-using C = RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Constants.Crtc6845Constants;
+using Crtc6845Constants = RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Constants.Crtc6845Constants;
 
 namespace RetroMediaLab.Chips.Video.Motorola.M6845.Chip6845.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Crtc6845
     /// <summary>Capture sans avancer CLK, E, les sorties retardées ou le stylo optique.</summary>
     public Crtc6845State CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Crtc6845Constants.StateFormatVersion,
         Model = Model,
         Registers = (byte[])_registers.Clone(),
         BusSelected = _busSelected,
@@ -79,7 +79,7 @@ public sealed partial class Crtc6845
     public void RestoreState(Crtc6845State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.Model != Model || state.Registers?.Length != C.RegisterCount)
+        if (state.FormatVersion != Crtc6845Constants.StateFormatVersion || state.Model != Model || state.Registers?.Length != Crtc6845Constants.RegisterCount)
             throw new ArgumentException(nameof(state));
         state.Registers.CopyTo(_registers, 0);
         _busSelected = state.BusSelected;

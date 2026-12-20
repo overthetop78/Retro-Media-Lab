@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Contracts;
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums;
-using K = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
+using Tms9918VramSlotKind = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -76,7 +76,7 @@ public sealed partial class Tms9918A
         _vramStep = bus.Step; _vramActive = bus.Active; _vramWrite = bus.Write;
         _vramAddressKnown = bus.AddressKnown; _vramRow = bus.Row; _vramColumn = bus.Column;
         _vramWriteData = bus.WriteData; _refreshRow = bus.RefreshRow;
-        _vramSlot = new((K)bus.SlotKind, bus.SlotIndex); _ramSlot = new((K)bus.RamSlotKind, bus.RamSlotIndex);
+        _vramSlot = new((Tms9918VramSlotKind)bus.SlotKind, bus.SlotIndex); _ramSlot = new((Tms9918VramSlotKind)bus.RamSlotKind, bus.RamSlotIndex);
         _ramLoadActive = bus.RamLoadActive; _ramDataKnown = bus.RamDataKnown;
         _ramCpuWrite = bus.RamCpuWrite; _ramData = bus.RamData;
         _ramLoadHalfEdge = bus.RamLoadHalfEdge; _cpuVramInService = bus.CpuInService;
@@ -162,12 +162,12 @@ public sealed partial class Tms9918A
 
     private static void ValidateSlot(int kind, int index)
     {
-        if (kind is < 0 or > byte.MaxValue || !Enum.IsDefined((K)kind))
+        if (kind is < 0 or > byte.MaxValue || !Enum.IsDefined((Tms9918VramSlotKind)kind))
             throw new ArgumentException("Invalid VDP RAM destination.");
-        int maximum = (K)kind switch
+        int maximum = (Tms9918VramSlotKind)kind switch
         {
-            K.Cpu => 0, K.Refresh => 63, K.BackgroundName or K.BackgroundColour or K.BackgroundPattern => 39,
-            K.SpriteVisibility => 31, _ => 3,
+            Tms9918VramSlotKind.Cpu => 0, Tms9918VramSlotKind.Refresh => 63, Tms9918VramSlotKind.BackgroundName or Tms9918VramSlotKind.BackgroundColour or Tms9918VramSlotKind.BackgroundPattern => 39,
+            Tms9918VramSlotKind.SpriteVisibility => 31, _ => 3,
         };
         if (index < 0 || index > maximum) throw new ArgumentException("Invalid VDP RAM destination index.");
     }

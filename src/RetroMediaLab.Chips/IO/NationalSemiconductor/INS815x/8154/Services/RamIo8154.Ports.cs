@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Enums;
-using C = RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Constants.RamIoConstants;
+using RamIoConstants = RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Constants.RamIoConstants;
 
 namespace RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Services;
 
@@ -28,7 +28,7 @@ public sealed partial class RamIo8154
         if (_strobeHigh == high) return;
         _strobeHigh = high;
         if (!_resetHigh || _operatingMode == RamIoMode.Basic) return;
-        if (!high) _outputB |= C.BufferFlag;
+        if (!high) _outputB |= RamIoConstants.BufferFlag;
         else
         {
             if (_operatingMode == RamIoMode.StrobedInput) _inputA = PinsA();
@@ -43,19 +43,19 @@ public sealed partial class RamIo8154
         || _operatingMode == RamIoMode.StrobedOutputThreeState && _strobeHigh ? 0 : _directionA))
         & (ReadPortA?.Invoke() ?? byte.MaxValue));
     private byte PinsB() => (byte)((_outputB | ~(_resetHigh ? _directionB : 0))
-        & (ReadPortB?.Invoke() ?? (_strobeHigh ? byte.MaxValue : C.StrobeLowInputs)));
+        & (ReadPortB?.Invoke() ?? (_strobeHigh ? byte.MaxValue : RamIoConstants.StrobeLowInputs)));
     private byte ReadA() => _operatingMode == RamIoMode.StrobedInput && _strobeHigh ? _inputA : PinsA();
     private byte ReadB()
     {
         var pins = PinsB();
         return _operatingMode == RamIoMode.Basic ? pins
-            : (byte)((pins & ~C.InterruptEnable) | (_irq ? C.InterruptEnable : 0));
+            : (byte)((pins & ~RamIoConstants.InterruptEnable) | (_irq ? RamIoConstants.InterruptEnable : 0));
     }
 
     private void PublishOutputs(bool observeA = false, bool observeB = false)
     {
         var previousIrq = _irq;
-        _irq = _resetHigh && _operatingMode != RamIoMode.Basic && _request && (_outputB & C.InterruptEnable) != 0;
+        _irq = _resetHigh && _operatingMode != RamIoMode.Basic && _request && (_outputB & RamIoConstants.InterruptEnable) != 0;
         PublishPortA(observeA);
         PublishPortB(observeB);
         if (previousIrq != _irq) InterruptChanged?.Invoke(_irq);

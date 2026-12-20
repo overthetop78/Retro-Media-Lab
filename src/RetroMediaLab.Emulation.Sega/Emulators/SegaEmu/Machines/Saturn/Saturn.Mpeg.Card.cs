@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Video.Sega.VDP2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using System.Diagnostics;
 using RetroMediaLab.Chips.Controllers.Sega;
@@ -116,7 +117,7 @@ public sealed class SaturnMpegCard(Action<int>? assertTioca = null, Action<int>?
         0xFE00, 0xFC00, 0xF800, 0xF000, 0xE000, 0xC000, 0x8000, 0xFFFF
     ];
 
-    private void Render(in Vdp2Registers registers, IVdp2Video video)
+    private void Render(in Vdp2Registers registers, ISaturnVideoOutput video)
     {
         int priority = (registers.PRINA >> 8) & 7;
         int windowX = (_registers.WindowOffsetX - 0x96) >> 1;
@@ -157,14 +158,14 @@ public sealed class SaturnMpegCard(Action<int>? assertTioca = null, Action<int>?
         }
     }
 
-    public void SetVideoInterrupt(in Vdp2Registers registers, IVdp2Video video)
+    public void SetVideoInterrupt(in Vdp2Registers registers, ISaturnVideoOutput video)
     {
         assertTiocb?.Invoke(2);
         if ((registers.EXTEN & 1) != 0)
             Render(registers, video);
     }
 
-    public void SetAllInterrupts(in Vdp2Registers registers, IVdp2Video video)
+    public void SetAllInterrupts(in Vdp2Registers registers, ISaturnVideoOutput video)
     {
         SetAudioDataTransferInterrupt();
         SetVideoDataTransferInterrupt();

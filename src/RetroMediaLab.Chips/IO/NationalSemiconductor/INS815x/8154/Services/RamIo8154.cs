@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Enums;
 using RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Interfaces;
-using C = RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Constants.RamIoConstants;
+using RamIoConstants = RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Constants.RamIoConstants;
 
 namespace RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Services;
 
@@ -8,7 +8,7 @@ namespace RetroMediaLab.Chips.IO.NationalSemiconductor.INS815x.Chip8154.Services
 /// Board address decoding, external pulls and interrupt polarity conversion belong to the caller.</summary>
 public sealed partial class RamIo8154 : IRamIo8154
 {
-    private readonly byte[] _ram = new byte[C.RamBytes];
+    private readonly byte[] _ram = new byte[RamIoConstants.RamBytes];
     private byte _outputA;
     private byte _outputB;
     private byte _directionA;
@@ -23,7 +23,7 @@ public sealed partial class RamIo8154 : IRamIo8154
     public Action<byte, byte>? PortADriveChanged { get; set; }
     public Action<byte, byte>? PortBDriveChanged { get; set; }
     public Action<bool>? InterruptChanged { get; set; }
-    public byte Mode { get; private set; } = C.BasicMode;
+    public byte Mode { get; private set; } = RamIoConstants.BasicMode;
     public byte OutputA => _outputA;
     public byte OutputB => _outputB;
     public RamIoMode OperatingMode => _operatingMode;
@@ -35,7 +35,7 @@ public sealed partial class RamIo8154 : IRamIo8154
         _inputA = 0;
         _request = false;
         _readActive = _writeActive = false;
-        Mode = C.BasicMode;
+        Mode = RamIoConstants.BasicMode;
         _operatingMode = RamIoMode.Basic;
         PublishOutputs();
     }
@@ -48,50 +48,50 @@ public sealed partial class RamIo8154 : IRamIo8154
         if (!high) Reset();
     }
 
-    public byte ReadRam(int address) => _resetHigh ? _ram[address & C.RamAddressMask] : byte.MaxValue;
+    public byte ReadRam(int address) => _resetHigh ? _ram[address & RamIoConstants.RamAddressMask] : byte.MaxValue;
 
     public void WriteRam(int address, byte value)
     {
-        if (_resetHigh) _ram[address & C.RamAddressMask] = value;
+        if (_resetHigh) _ram[address & RamIoConstants.RamAddressMask] = value;
     }
 
     /// <summary>Atomic bus read; released data lines are resolved to high by this convenience API.</summary>
     public byte ReadIo(int address)
     {
-        address &= C.RamAddressMask;
+        address &= RamIoConstants.RamAddressMask;
         if (!_resetHigh) return byte.MaxValue;
-        if (address == C.PortA)
+        if (address == RamIoConstants.PortA)
         {
             var data = ReadA();
             if (_operatingMode == RamIoMode.StrobedInput) EndReadIo(address);
             return data;
         }
-        if (address == C.PortB) return ReadB();
+        if (address == RamIoConstants.PortB) return ReadB();
         var value = BeginReadIo(address) ?? byte.MaxValue;
         return value;
     }
 
     public void WriteIo(int address, byte value)
     {
-        address &= C.RamAddressMask;
+        address &= RamIoConstants.RamAddressMask;
         BeginWriteIo(address, value);
-        if (address == C.PortA && IsStrobedOutput) EndWriteIo(address);
+        if (address == RamIoConstants.PortA && IsStrobedOutput) EndWriteIo(address);
     }
 
     private byte? BeginReadIo(int address)
     {
         if (!_resetHigh) return null;
-        if (address == C.PortA) return ReadA();
-        if (address == C.PortB) return ReadB();
-        if (address >= C.FirstRegister) return null; // ODR/MDR are write-only, not zero-valued registers.
-        var pins = (address & C.PortSelection) == 0 ? ReadA() : ReadB();
-        return (pins & (1 << (address & C.BitAddressMask))) != 0 ? C.BitReadHigh : (byte)0;
+        if (address == RamIoConstants.PortA) return ReadA();
+        if (address == RamIoConstants.PortB) return ReadB();
+        if (address >= RamIoConstants.FirstRegister) return null; // ODR/MDR are write-only, not zero-valued registers.
+        var pins = (address & RamIoConstants.PortSelection) == 0 ? ReadA() : ReadB();
+        return (pins & (1 << (address & RamIoConstants.BitAddressMask))) != 0 ? RamIoConstants.BitReadHigh : (byte)0;
     }
 
     private void EndReadIo(int address)
     {
-        if (!_resetHigh || address != C.PortA || _operatingMode != RamIoMode.StrobedInput) return;
-        _outputB &= unchecked((byte)~C.BufferFlag);
+        if (!_resetHigh || address != RamIoConstants.PortA || _operatingMode != RamIoMode.StrobedInput) return;
+        _outputB &= unchecked((byte)~RamIoConstants.BufferFlag);
         _request = false;
         PublishOutputs();
     }
@@ -101,34 +101,34 @@ public sealed partial class RamIo8154 : IRamIo8154
         if (!_resetHigh) return;
         switch (address)
         {
-            case C.PortA:
+            case RamIoConstants.PortA:
                 _outputA = value;
                 PublishPortA(true);
                 return;
-            case C.PortB:
+            case RamIoConstants.PortB:
                 _outputB = _operatingMode == RamIoMode.Basic ? value
-                    : (byte)((_outputB & C.HandshakeBits) | (value & ~C.HandshakeBits));
+                    : (byte)((_outputB & RamIoConstants.HandshakeBits) | (value & ~RamIoConstants.HandshakeBits));
                 break;
-            case C.DirectionA:
+            case RamIoConstants.DirectionA:
                 _directionA = value;
                 PublishPortA(true);
                 return;
-            case C.DirectionB: _directionB = value; break;
-            case C.Mode:
+            case RamIoConstants.DirectionB: _directionB = value; break;
+            case RamIoConstants.Mode:
                 Mode = value;
-                _operatingMode = (value & C.StrobedMode) == 0 ? RamIoMode.Basic
-                    : (value & C.OutputMode) == 0 ? RamIoMode.StrobedInput
-                    : (value & C.ThreeStateMode) != 0 ? RamIoMode.StrobedOutputThreeState : RamIoMode.StrobedOutput;
+                _operatingMode = (value & RamIoConstants.StrobedMode) == 0 ? RamIoMode.Basic
+                    : (value & RamIoConstants.OutputMode) == 0 ? RamIoMode.StrobedInput
+                    : (value & RamIoConstants.ThreeStateMode) != 0 ? RamIoMode.StrobedOutputThreeState : RamIoMode.StrobedOutput;
                 _request = IsStrobedOutput;
                 if (_operatingMode != RamIoMode.Basic)
-                    _outputB = IsStrobedOutput ? (byte)(_outputB | C.BufferFlag)
-                        : (byte)(_outputB & ~C.BufferFlag);
+                    _outputB = IsStrobedOutput ? (byte)(_outputB | RamIoConstants.BufferFlag)
+                        : (byte)(_outputB & ~RamIoConstants.BufferFlag);
                 break;
             default:
-                if (address >= C.FirstRegister) return;
-                var bit = (byte)(1 << (address & C.BitAddressMask));
-                var set = (address & C.SetBit) != 0;
-                if ((address & C.PortSelection) == 0)
+                if (address >= RamIoConstants.FirstRegister) return;
+                var bit = (byte)(1 << (address & RamIoConstants.BitAddressMask));
+                var set = (address & RamIoConstants.SetBit) != 0;
+                if ((address & RamIoConstants.PortSelection) == 0)
                 {
                     _outputA = set ? (byte)(_outputA | bit) : (byte)(_outputA & ~bit);
                     PublishPortA(true);
@@ -137,13 +137,13 @@ public sealed partial class RamIo8154 : IRamIo8154
                 _outputB = set ? (byte)(_outputB | bit) : (byte)(_outputB & ~bit);
                 break;
         }
-        PublishOutputs(observeB: address != C.Mode);
+        PublishOutputs(observeB: address != RamIoConstants.Mode);
     }
 
     private void EndWriteIo(int address)
     {
-        if (!_resetHigh || address != C.PortA || !IsStrobedOutput) return;
-        _outputB &= unchecked((byte)~C.BufferFlag);
+        if (!_resetHigh || address != RamIoConstants.PortA || !IsStrobedOutput) return;
+        _outputB &= unchecked((byte)~RamIoConstants.BufferFlag);
         _request = false;
         PublishOutputs();
     }

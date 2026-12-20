@@ -1,6 +1,6 @@
 using System.IO;
 using RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Enums;
-using C = RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Constants.ArchimedesKeyboardConstants;
+using ArchimedesKeyboardConstants = RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Constants.ArchimedesKeyboardConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Services;
 
@@ -53,7 +53,7 @@ public sealed partial class ArchimedesKeyboard
 
     private static ArchimedesKeyboard? ParseContext(ReadOnlySpan<byte> state)
     {
-        const int fixedSize = 4 + C.MatrixKeys * 2 + 8 + 1 + 16 + 5 + 1 + 4;
+        const int fixedSize = 4 + ArchimedesKeyboardConstants.MatrixKeys * 2 + 8 + 1 + 16 + 5 + 1 + 4;
         if (state.Length < fixedSize) return null;
         try
         {
@@ -61,8 +61,8 @@ public sealed partial class ArchimedesKeyboard
             using var reader = new BinaryReader(stream);
             if (reader.ReadUInt32() != 0x4b424401u) return null;
             var parsed = new ArchimedesKeyboard();
-            for (int i = 0; i < C.MatrixKeys; i++) parsed._wanted[i] = ReadContextFlag(reader);
-            for (int i = 0; i < C.MatrixKeys; i++) parsed._reported[i] = ReadContextFlag(reader);
+            for (int i = 0; i < ArchimedesKeyboardConstants.MatrixKeys; i++) parsed._wanted[i] = ReadContextFlag(reader);
+            for (int i = 0; i < ArchimedesKeyboardConstants.MatrixKeys; i++) parsed._reported[i] = ReadContextFlag(reader);
             int protocol = reader.ReadInt32(), outgoing = reader.ReadInt32();
             if (protocol < 0 || protocol > (int)ArchimedesKeyboardState.Idle || outgoing < -1 || outgoing > byte.MaxValue) return null;
             parsed._state = (ArchimedesKeyboardState)protocol;
@@ -78,10 +78,10 @@ public sealed partial class ArchimedesKeyboard
             parsed.MouseEnabled = ReadContextFlag(reader);
             parsed.Break = ReadContextFlag(reader);
             parsed.Leds = reader.ReadByte();
-            if (parsed._replyTicks < 0 || parsed._replyTicks > C.ReplyTicks
-                || parsed._pollTicks <= 0 || parsed._pollTicks > C.PollTicks
-                || parsed._mouseX < C.MouseMinimum || parsed._mouseX > C.MouseMaximum
-                || parsed._mouseY < C.MouseMinimum || parsed._mouseY > C.MouseMaximum || parsed.Leds > C.LedMask) return null;
+            if (parsed._replyTicks < 0 || parsed._replyTicks > ArchimedesKeyboardConstants.ReplyTicks
+                || parsed._pollTicks <= 0 || parsed._pollTicks > ArchimedesKeyboardConstants.PollTicks
+                || parsed._mouseX < ArchimedesKeyboardConstants.MouseMinimum || parsed._mouseX > ArchimedesKeyboardConstants.MouseMaximum
+                || parsed._mouseY < ArchimedesKeyboardConstants.MouseMinimum || parsed._mouseY > ArchimedesKeyboardConstants.MouseMaximum || parsed.Leds > ArchimedesKeyboardConstants.LedMask) return null;
             int count = reader.ReadInt32();
             if (count < 0 || count != stream.Length - stream.Position) return null;
             for (int i = 0; i < count; i++) parsed._commandResponses.Enqueue(reader.ReadByte());

@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.Memory;
 
 /// <summary>Board-owned external routes; the connected chip owns cache and on-chip registers.</summary>
-internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBus
+internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBus, ISh2ReadWaitBus
 {
     private const int PageCount = 0x1000;
     private const int PageShift = 16;
@@ -25,6 +25,8 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
     private readonly Func<uint, long> _codeVersion;
     private readonly Action<uint, int> _markCode;
     private readonly Func<uint, bool> _unhandledInstruction;
+    private readonly Action<int, int> _acknowledgeInterrupt;
+    private readonly Func<uint, int, bool>? _readWait;
 
     internal SaturnCpuExternalBus(
         Func<uint, ushort> fetch,
@@ -36,7 +38,9 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
         Func<int> cyclesUntilEvent,
         Func<uint, long> codeVersion,
         Action<uint, int> markCode,
-        Func<uint, bool> unhandledInstruction)
+        Func<uint, bool> unhandledInstruction,
+        Action<int, int> acknowledgeInterrupt,
+        Func<uint, int, bool>? readWait)
     {
         ArgumentNullException.ThrowIfNull(fetch);
         ArgumentNullException.ThrowIfNull(refill);
@@ -48,6 +52,7 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
         ArgumentNullException.ThrowIfNull(codeVersion);
         ArgumentNullException.ThrowIfNull(markCode);
         ArgumentNullException.ThrowIfNull(unhandledInstruction);
+        ArgumentNullException.ThrowIfNull(acknowledgeInterrupt);
         _fetch = fetch;
         _refill = refill;
         _dma = dma;
@@ -58,6 +63,8 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
         _codeVersion = codeVersion;
         _markCode = markCode;
         _unhandledInstruction = unhandledInstruction;
+        _acknowledgeInterrupt = acknowledgeInterrupt;
+        _readWait = readWait;
     }
 
     internal void FillMemoryArea(int start, int end, Sh2MemoryHandlers handlers)
@@ -90,9 +97,21 @@ internal sealed class SaturnCpuExternalBus : ISh2Bus, ISh2UnhandledInstructionBu
     public void Write32(uint address, uint value) => _writeLong[(address >> PageShift) & PageMask](address, value);
     public ushort Fetch16(uint address) => _fetch(address);
     public uint Fetch32(uint address) => _refill(address);
+    internal uint AccessDma(uint address, uint data, bool read, int size)
+        => _dma(address, data, read, size);
     public byte ReadDma8(uint address) => unchecked((byte)_dma(address, 0, true, 0));
     public ushort ReadDma16(uint address) => unchecked((ushort)_dma(address, 0, true, 1));
     public uint ReadDma32(uint address) => _dma(address, 0, true, 2);
+    public bool ReadWaitEnabled => _readWait is not null;
+    public bool ShouldWaitForRead(uint address, int bytes)
+        => _readWait is not null && (address & 0x0ff00000) == 0x05800000 && _readWait(address, bytes switch
+        {
+            sizeof(byte) => 0,
+            sizeof(ushort) => 1,
+            sizeof(uint) => 2,
+            _ => throw new ArgumentOutOfRangeException(nameof(bytes))
+        });
+    public void AcknowledgeInterrupt(int level, int vector) => _acknowledgeInterrupt(level, vector);
     public int WaitStates(uint address, bool write) => _waitStates(address, write);
     public void AdvanceCycles(int cycles) => _advance(cycles);
     public ulong NextEventCycle => _nextEvent();

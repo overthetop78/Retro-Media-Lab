@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Contracts;
-using C = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
+using Acia6850Constants = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
 
 namespace RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Services;
 
@@ -8,7 +8,7 @@ public sealed partial class Acia6850
     /// <summary>Conserve les bits partiellement transférés et les acquittements modem différés.</summary>
     public Acia6850State CaptureState() => new()
     {
-        FormatVersion = C.StateFormatVersion,
+        FormatVersion = Acia6850Constants.StateFormatVersion,
         TicksPerSecond = _ticksPerSecond,
         SerialClock = _serialClock,
         RtsHigh = RtsHigh,
@@ -60,7 +60,7 @@ public sealed partial class Acia6850
     public void RestoreState(Acia6850State state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.FormatVersion != C.StateFormatVersion || state.TicksPerSecond != _ticksPerSecond || state.SerialClock != _serialClock
+        if (state.FormatVersion != Acia6850Constants.StateFormatVersion || state.TicksPerSecond != _ticksPerSecond || state.SerialClock != _serialClock
             || !Enum.IsDefined(state.WordFormat) || !Enum.IsDefined(state.TransmitControl) || !Enum.IsDefined(state.TransmitState))
             throw new ArgumentException(nameof(state));
         RtsHigh = state.RtsHigh;

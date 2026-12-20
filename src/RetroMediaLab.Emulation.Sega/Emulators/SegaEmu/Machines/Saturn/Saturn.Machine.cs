@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Video.Sega.VDP1;
+using RetroMediaLab.Chips.Video.Sega.VDP2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
@@ -18,7 +20,8 @@ using System.Runtime.InteropServices;
 using RetroMediaLab.Chips.Audio.Yamaha.SCSP;
 using RetroMediaLab.Chips.Controllers.Sega;
 using RetroMediaLab.Chips.CPU.Hitachi.SH1;
-using RetroMediaLab.Chips.CPU.Hitachi.SH2;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
@@ -63,16 +66,16 @@ internal sealed partial class SaturnMachine : IDisposable
 
     private readonly Connections _connections;
     private readonly SaturnMemory _memory;
-    private readonly Sh2Core _master;
-    private readonly Sh2Core _slave;
-    private readonly Sh2Bus _masterMemory;
-    private readonly Sh2Bus _slaveMemory;
+    private readonly Sh7095 _master;
+    private readonly Sh7095 _slave;
+    private readonly SaturnCpuExternalBus _masterMemory;
+    private readonly SaturnCpuExternalBus _slaveMemory;
     private readonly ISh7034? _sh7034;
     private readonly SaturnCdDrive? _cdDrive;
     private readonly Ygr019a? _ygr;
     private readonly SaturnCdAudio _cdAudio;
     private readonly SaturnScspHost _scspHost;
-    private readonly SaturnBios<SaturnLegacyBiosCpu, SaturnLegacyBiosMemory>? _biosEmulator;
+    private readonly SaturnBios<SaturnChipBiosCpu, SaturnChipBiosMemory>? _biosEmulator;
     private readonly bool _emulateBios;
     private readonly bool _useCdBlockLle;
     private readonly bool _useNewScsp;
@@ -129,22 +132,17 @@ internal sealed partial class SaturnMachine : IDisposable
         _useNewScsp = engine != ScspEngine.Legacy;
         _useScsp2 = useScsp2;
         _useQuickLoad = useQuickLoad;
-        _master = new Sh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming);
-        _slave = new Sh2Core(useCdBlockLle || useSh2Cache, useCdBlockLle || useSh2DmaTiming, isSlave: true);
-        _master.UseDynarec = useCpuDynarec;
-        _slave.UseDynarec = useCpuDynarec;
-        _masterMemory = new Sh2Bus(_master, connections.NotifySh2Write);
-        _slaveMemory = new Sh2Bus(_slave, connections.NotifySh2Write);
         if (!_memory.LoadBackupRam(backupRam))
             _memory.FormatBackupRam();
         _memory.BackupRamWritten = false;
 
         Scu = new Scu(
             new SaturnScuBus(new Sh2MemoryHandlers(
-                _masterMemory.MappedMemoryReadByteNocache, _masterMemory.MappedMemoryWriteByteNocache,
-                _masterMemory.MappedMemoryReadWordNocache, _masterMemory.MappedMemoryWriteWordNocache,
-                _masterMemory.MappedMemoryReadLongNocache, _masterMemory.MappedMemoryWriteLongNocache),
-                _masterMemory.CheckWait, connections.NotifySh2Write, SendMasterInterrupt),
+                address => _masterMemory.Read8(address), (address, value) => _masterMemory.Write8(address, value),
+                address => _masterMemory.Read16(address), (address, value) => _masterMemory.Write16(address, value),
+                address => _masterMemory.Read32(address), (address, value) => _masterMemory.Write32(address, value)),
+                (address, size) => _masterMemory.ShouldWaitForRead(address, 1 << size),
+                connections.NotifySh2Write, SendMasterInterrupt),
             useCdBlockLle || useScuDmaTiming);
 
         CdInitialization cd = connections.Cd;
@@ -218,9 +216,8 @@ internal sealed partial class SaturnMachine : IDisposable
             Video = new SaturnVideoSoftware();
             Vdp1 = new Vdp1(Video, Scu.SendDrawEnd);
             Vdp2 = new Vdp2(new Vdp2.Connections(
-                () => LineCount, Video, Vdp1,
-                Scu.SendVBlankIn, Scu.SendHBlankIn, Scu.SendVBlankOut,
-                () => _slaveRunning, SendSlaveInterrupt));
+                () => LineCount, CompleteVideoFrame, BeginVideoFrame,
+                SendVideoVBlankIn, SendVideoHBlankIn, Scu.SendVBlankOut));
 
             _smpcRegion = region;
             DateTime rtcTime = connections.MovieActive()
@@ -238,9 +235,8 @@ internal sealed partial class SaturnMachine : IDisposable
                 SetCdRunning, () => _smpcResetRequested = true,
                 connections.Peripheral.Port1, connections.Peripheral.Port2), region, rtcTime);
 
-            _memory.MappedMemoryInit(
-                _masterMemory, _slaveMemory,
-                CreateCartridgeHandlers(memory.Cartridge), new SaturnMemory.Peripherals(
+            var cartridgeHandlers = CreateCartridgeHandlers(memory.Cartridge);
+            var peripherals = new SaturnMemory.Peripherals(
                     Smpc, CdBlock, ygr,
                     new Sh2MemoryHandlers(
                         _scspHost.SoundRamReadByte, _scspHost.SoundRamWriteByte,
@@ -249,22 +245,46 @@ internal sealed partial class SaturnMachine : IDisposable
                     new Sh2MemoryHandlers(
                         _scspHost.ReadByte, _scspHost.WriteByte, _scspHost.ReadWord, _scspHost.WriteWord,
                         _scspHost.ReadLong, _scspHost.WriteLong),
-                    Vdp1, Vdp2, Scu, Scsp, _scspHost.SynchronizeSoundCpu),
-                CaptureMasterCpu, CaptureSlaveCpu, _sh7034, connections.NotifySh2Write,
-                cpuBusGate: _cpuBusGate);
-            SetVideoFormat(pal ?? (((byte)region & 0x08) != 0));
-            ChangeTiming(0);
+                    Vdp1, Vdp2, Scu, Scsp, _scspHost.SynchronizeSoundCpu);
+            _masterMemory = _memory.CreateExternalCpuBus(cartridgeHandlers, peripherals,
+                CaptureMasterCpu, CaptureSlaveCpu, static (_, _) => 0, static _ => { },
+                static () => ulong.MaxValue, static () => int.MaxValue,
+                static _ => -1, static (_, _) => { },
+                _ => HandleCpuBios(_master, false), AcknowledgeMasterInterrupt, _cpuBusGate);
+            _slaveMemory = _memory.CreateExternalCpuBus(cartridgeHandlers, peripherals,
+                CaptureMasterCpu, CaptureSlaveCpu, static (_, _) => 0, static _ => { },
+                static () => ulong.MaxValue, static () => int.MaxValue,
+                static _ => -1, static (_, _) => { },
+                _ => HandleCpuBios(_slave, true), AcknowledgeSlaveInterrupt, _cpuBusGate);
             if (bios is not null && !_memory.LoadBios(bios))
                 throw new InvalidDataException("Failed to load the Saturn BIOS.");
+            _master = new Sh7095(_masterMemory, false)
+            {
+                UseDynarec = useCpuDynarec,
+                UseDmaTiming = useCdBlockLle || useSh2DmaTiming,
+                MemoryMode = useCdBlockLle || useSh2Cache ? Sh7095MemoryMode.Cached : Sh7095MemoryMode.DirectMapped,
+                DmaWriteCompleted = connections.NotifySh2Write,
+            };
+            _slave = new Sh7095(_slaveMemory, true)
+            {
+                UseDynarec = useCpuDynarec,
+                UseDmaTiming = useCdBlockLle || useSh2DmaTiming,
+                MemoryMode = useCdBlockLle || useSh2Cache ? Sh7095MemoryMode.Cached : Sh7095MemoryMode.DirectMapped,
+                DmaWriteCompleted = connections.NotifySh2Write,
+            };
+            _memory.InitializeExternalCpuPeripherals(_masterMemory, peripherals, _sh7034,
+                connections.NotifySh2Write, () => _master.DivisionInterruptPriority);
+            PublishMasterInterrupt();
+            PublishSlaveInterrupt();
+            SetVideoFormat(pal ?? (((byte)region & 0x08) != 0));
+            ChangeTiming(0);
             if (_emulateBios && _useCdBlockLle)
                 throw new InvalidOperationException("The Saturn CD block LLE requires a real BIOS.");
 
             if (_emulateBios)
             {
-                _biosEmulator = new SaturnBios<SaturnLegacyBiosCpu, SaturnLegacyBiosMemory>(_memory, () => memory.Cartridge.CartridgeId,
+                _biosEmulator = new SaturnBios<SaturnChipBiosCpu, SaturnChipBiosMemory>(_memory, () => memory.Cartridge.CartridgeId,
                     memory.Cartridge.FormatBackup, Smpc, connections.FlushBackups);
-                _masterMemory.SetEmulatedBios(HandleCpuBios, isSlave: false);
-                _slaveMemory.SetEmulatedBios(HandleCpuBios, isSlave: true);
             }
 
             Reset();
@@ -307,10 +327,10 @@ internal sealed partial class SaturnMachine : IDisposable
     {
         try
         {
-            try { _master.Dispose(); }
+            try { _master?.Dispose(); }
             finally
             {
-                try { _slave.Dispose(); }
+                try { _slave?.Dispose(); }
                 finally { _sh7034?.Dispose(); }
             }
         }
@@ -422,42 +442,42 @@ internal sealed partial class SaturnMachine : IDisposable
     private void SpeedySetup()
     {
         if (_biosEmulator is { } biosEmulator)
-            biosEmulator.Initialize(_masterMemory);
+            biosEmulator.Initialize(new SaturnChipBiosMemory(_master));
         else
         {
             for (uint i = 0; i < 0x210; i += 4)
-                _masterMemory.MappedMemoryWriteLongNocache(0x06000000 + i,
-                    _masterMemory.MappedMemoryReadLongNocache(0x00000600 + i));
+                _masterMemory.Write32(0x06000000 + i,
+                    _masterMemory.Read32(0x00000600 + i));
             for (uint i = 0; i < 0x8E0; i += 4)
-                _masterMemory.MappedMemoryWriteLongNocache(0x06000220 + i,
-                    _masterMemory.MappedMemoryReadLongNocache(0x00000820 + i));
+                _masterMemory.Write32(0x06000220 + i,
+                    _masterMemory.Read32(0x00000820 + i));
             for (uint i = 0; i < 0x700; i += 4)
-                _masterMemory.MappedMemoryWriteLongNocache(0x06001100 + i,
-                    _masterMemory.MappedMemoryReadLongNocache(0x00001100 + i));
+                _masterMemory.Write32(0x06001100 + i,
+                    _masterMemory.Read32(0x00001100 + i));
 
-            _masterMemory.MappedMemoryWriteLongNocache(0x06000234, 0x000002AC);
-            _masterMemory.MappedMemoryWriteLongNocache(0x06000238, 0x000002BC);
-            _masterMemory.MappedMemoryWriteLongNocache(0x0600023C, 0x00000350);
-            _masterMemory.MappedMemoryWriteLongNocache(0x06000240, 0x32524459);
-            _masterMemory.MappedMemoryWriteLongNocache(0x0600024C, 0);
-            _masterMemory.MappedMemoryWriteLongNocache(0x06000268, _masterMemory.MappedMemoryReadLongNocache(0x00001344));
-            _masterMemory.MappedMemoryWriteLongNocache(0x0600026C, _masterMemory.MappedMemoryReadLongNocache(0x00001348));
-            _masterMemory.MappedMemoryWriteLongNocache(0x0600029C, _masterMemory.MappedMemoryReadLongNocache(0x00001354));
-            _masterMemory.MappedMemoryWriteLongNocache(0x060002C4, _masterMemory.MappedMemoryReadLongNocache(0x00001104));
-            _masterMemory.MappedMemoryWriteLongNocache(0x060002C8, _masterMemory.MappedMemoryReadLongNocache(0x00001108));
-            _masterMemory.MappedMemoryWriteLongNocache(0x060002CC, _masterMemory.MappedMemoryReadLongNocache(0x0000110C));
-            _masterMemory.MappedMemoryWriteLongNocache(0x060002D0, _masterMemory.MappedMemoryReadLongNocache(0x00001110));
-            _masterMemory.MappedMemoryWriteLongNocache(0x060002D4, _masterMemory.MappedMemoryReadLongNocache(0x00001114));
-            _masterMemory.MappedMemoryWriteLongNocache(0x060002D8, _masterMemory.MappedMemoryReadLongNocache(0x00001118));
-            _masterMemory.MappedMemoryWriteLongNocache(0x060002DC, _masterMemory.MappedMemoryReadLongNocache(0x0000111C));
-            _masterMemory.MappedMemoryWriteLongNocache(0x06000328, 0x000004C8);
-            _masterMemory.MappedMemoryWriteLongNocache(0x0600032C, 0x00001800);
+            _masterMemory.Write32(0x06000234, 0x000002AC);
+            _masterMemory.Write32(0x06000238, 0x000002BC);
+            _masterMemory.Write32(0x0600023C, 0x00000350);
+            _masterMemory.Write32(0x06000240, 0x32524459);
+            _masterMemory.Write32(0x0600024C, 0);
+            _masterMemory.Write32(0x06000268, _masterMemory.Read32(0x00001344));
+            _masterMemory.Write32(0x0600026C, _masterMemory.Read32(0x00001348));
+            _masterMemory.Write32(0x0600029C, _masterMemory.Read32(0x00001354));
+            _masterMemory.Write32(0x060002C4, _masterMemory.Read32(0x00001104));
+            _masterMemory.Write32(0x060002C8, _masterMemory.Read32(0x00001108));
+            _masterMemory.Write32(0x060002CC, _masterMemory.Read32(0x0000110C));
+            _masterMemory.Write32(0x060002D0, _masterMemory.Read32(0x00001110));
+            _masterMemory.Write32(0x060002D4, _masterMemory.Read32(0x00001114));
+            _masterMemory.Write32(0x060002D8, _masterMemory.Read32(0x00001118));
+            _masterMemory.Write32(0x060002DC, _masterMemory.Read32(0x0000111C));
+            _masterMemory.Write32(0x06000328, 0x000004C8);
+            _masterMemory.Write32(0x0600032C, 0x00001800);
             for (uint i = 0; i < 0x80; i += 4)
-                _masterMemory.MappedMemoryWriteLongNocache(0x06000A00 + i, 0x0600083C);
+                _masterMemory.Write32(0x06000A00 + i, 0x0600083C);
         }
 
         CdBlock.SetupQuickLoad();
-        SaturnLegacyBiosCpu registers = new(_master);
+        SaturnChipBiosCpu registers = new(_master);
         for (int i = 0; i < 15; i++)
             registers[i] = 0;
         registers[15] = 0x06002000;
@@ -537,7 +557,7 @@ internal sealed partial class SaturnMachine : IDisposable
             {
                 uint length = Math.Min(size, 2048u);
                 for (uint j = 0; j < length; j++)
-                    _masterMemory.MappedMemoryWriteByteNocache(0x06002000 + i * 0x800 + j, buffer[(int)j]);
+                    _masterMemory.Write8(0x06002000 + i * 0x800 + j, buffer[(int)j]);
                 size = unchecked(size - 2048);
             }
             finally
@@ -586,7 +606,7 @@ internal sealed partial class SaturnMachine : IDisposable
             {
                 uint length = Math.Min(size, 2048u);
                 for (uint j = 0; j < length; j++)
-                    _masterMemory.MappedMemoryWriteByteNocache(address + i * 0x800 + j, buffer[(int)j]);
+                    _masterMemory.Write8(address + i * 0x800 + j, buffer[(int)j]);
                 size = unchecked(size - 2048);
             }
             finally
@@ -605,6 +625,8 @@ internal sealed partial class SaturnMachine : IDisposable
     {
         CloseCpuWorkers();
         _masterSignals.Clear();
+        _masterPendingInterrupts.Clear();
+        _masterCpuBudget.Reset();
         _master.Reset();
         StopSlave();
         _memory.ClearWorkRam();
@@ -620,7 +642,7 @@ internal sealed partial class SaturnMachine : IDisposable
         Smpc.Reset();
         _smpcCdRunning = true;
 
-        _master.PowerOn(_masterMemory);
+        _master.Reset();
         if (_useCdBlockLle)
         {
             _sh7034!.Initialize();
@@ -652,25 +674,25 @@ internal sealed partial class SaturnMachine : IDisposable
     {
         if (_emulateBios)
         {
-            _slaveMemory.Write32(0xFFFFFFE0, 0xA55A03F1);
-            _slaveMemory.Write32(0xFFFFFFE4, 0xA55A00FC);
-            _slaveMemory.Write32(0xFFFFFFE8, 0xA55A5555);
-            _slaveMemory.Write32(0xFFFFFFEC, 0xA55A0070);
+            _slave.Write32(0xFFFFFFE0, 0xA55A03F1);
+            _slave.Write32(0xFFFFFFE4, 0xA55A00FC);
+            _slave.Write32(0xFFFFFFE8, 0xA55A5555);
+            _slave.Write32(0xFFFFFFEC, 0xA55A0070);
 
-            _slaveMemory.Write16(0xFFFFFEE0, 0x0000);
-            _slaveMemory.Write16(0xFFFFFEE2, 0x0000);
-            _slaveMemory.Write16(0xFFFFFE60, 0x0F00);
-            _slaveMemory.Write16(0xFFFFFE62, 0x6061);
-            _slaveMemory.Write16(0xFFFFFE64, 0x6263);
-            _slaveMemory.Write16(0xFFFFFE66, 0x6465);
-            _slaveMemory.Write16(0xFFFFFE68, 0x6600);
-            _slaveMemory.Write16(0xFFFFFEE4, 0x6869);
-            _slaveMemory.Write32(0xFFFFFFA8, 0x0000006C);
-            _slaveMemory.Write32(0xFFFFFFA0, 0x0000006D);
-            _slaveMemory.Write32(0xFFFFFF0C, 0x0000006E);
-            _slaveMemory.Write32(0xFFFFFE10, 0x00000081);
+            _slave.Write16(0xFFFFFEE0, 0x0000);
+            _slave.Write16(0xFFFFFEE2, 0x0000);
+            _slave.Write16(0xFFFFFE60, 0x0F00);
+            _slave.Write16(0xFFFFFE62, 0x6061);
+            _slave.Write16(0xFFFFFE64, 0x6263);
+            _slave.Write16(0xFFFFFE66, 0x6465);
+            _slave.Write16(0xFFFFFE68, 0x6600);
+            _slave.Write16(0xFFFFFEE4, 0x6869);
+            _slave.Write32(0xFFFFFFA8, 0x0000006C);
+            _slave.Write32(0xFFFFFFA0, 0x0000006D);
+            _slave.Write32(0xFFFFFF0C, 0x0000006E);
+            _slave.Write32(0xFFFFFE10, 0x00000081);
 
-            SaturnLegacyBiosCpu registers = new(_slave);
+            SaturnChipBiosCpu registers = new(_slave);
             registers[15] = CdBlock.GetSlaveStackAddress();
             registers.VBR = 0x06000400;
             registers.PC = _masterMemory.Read32(0x06000250);
@@ -679,7 +701,7 @@ internal sealed partial class SaturnMachine : IDisposable
         }
         else
         {
-            _slave.PowerOn(_slaveMemory);
+            _slave.Reset();
         }
 
         _slaveRunning = true;
@@ -694,6 +716,8 @@ internal sealed partial class SaturnMachine : IDisposable
     private void StopSlaveCore()
     {
         _slaveSignals.Clear();
+        _slavePendingInterrupts.Clear();
+        _slaveCpuBudget.Reset();
         _slave.Reset();
         _slaveRunning = false;
     }

@@ -1,7 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using RetroMediaLab.Chips.Common.Multithreading;
-using RetroMediaLab.Chips.CPU.Hitachi.SH2;
+using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
@@ -17,7 +17,7 @@ internal sealed partial class SaturnMachine
         return new ManagedExecution((budget, _) =>
         {
             ExecuteMasterCpu(checked((uint)budget));
-            return new(_master.LastExecutedClocks, _master.ExecutionStopped);
+            return new(_masterLastExecutedClocks, _masterExecutionStopped);
         }, _master.RequestExecutionExit, _master.ReleaseExecutionResources);
     }
 
@@ -27,7 +27,7 @@ internal sealed partial class SaturnMachine
         return new ManagedExecution((budget, _) =>
         {
             ExecuteSlaveCpu(checked((uint)budget));
-            return new(_slave.LastExecutedClocks, _slave.ExecutionStopped);
+            return new(_slaveLastExecutedClocks, _slaveExecutionStopped);
         }, _slave.RequestExecutionExit, _slave.ReleaseExecutionResources);
     }
 
@@ -109,9 +109,10 @@ internal sealed partial class SaturnMachine
         if (failure is not null) ExceptionDispatchInfo.Throw(failure);
     }
 
-    private bool HandleCpuBios(Sh2Core cpu, Sh2Bus bus, bool slave)
+    private bool HandleCpuBios(Sh7095 cpu, bool slave)
     {
-        if (_cpuBusGate is null) return _biosEmulator!.HandleFunction(new SaturnLegacyBiosCpu(cpu), new SaturnLegacyBiosMemory(bus), slave);
-        lock (_cpuBusGate) return _biosEmulator!.HandleFunction(new SaturnLegacyBiosCpu(cpu), new SaturnLegacyBiosMemory(bus), slave);
+        if (_biosEmulator is null) return false;
+        if (_cpuBusGate is null) return _biosEmulator.HandleFunction(new SaturnChipBiosCpu(cpu), new SaturnChipBiosMemory(cpu), slave);
+        lock (_cpuBusGate) return _biosEmulator.HandleFunction(new SaturnChipBiosCpu(cpu), new SaturnChipBiosMemory(cpu), slave);
     }
 }

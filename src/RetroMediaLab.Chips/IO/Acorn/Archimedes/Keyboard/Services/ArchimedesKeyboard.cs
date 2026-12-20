@@ -1,13 +1,13 @@
 using RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Enums;
-using C = RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Constants.ArchimedesKeyboardConstants;
+using ArchimedesKeyboardConstants = RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Constants.ArchimedesKeyboardConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Services;
 
 /// <summary>Protocole série du clavier et de la souris, sans modifier la mémoire RISC OS.</summary>
 public sealed partial class ArchimedesKeyboard
 :RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Interfaces.IArchimedesKeyboard{
-    private readonly bool[] _wanted = new bool[C.MatrixKeys];
-    private readonly bool[] _reported = new bool[C.MatrixKeys];
+    private readonly bool[] _wanted = new bool[ArchimedesKeyboardConstants.MatrixKeys];
+    private readonly bool[] _reported = new bool[ArchimedesKeyboardConstants.MatrixKeys];
     private readonly Queue<byte> _commandResponses = new();
     private ArchimedesKeyboardState _state;
     private byte? _outgoing;
@@ -33,8 +33,8 @@ public sealed partial class ArchimedesKeyboard
         _mouseLocked = _mouseRequested = false;
         ScanEnabled = MouseEnabled = false;
         _state = ArchimedesKeyboardState.AwaitReset;
-        _pollTicks = C.PollTicks;
-        Send(C.HardReset);
+        _pollTicks = ArchimedesKeyboardConstants.PollTicks;
+        Send(ArchimedesKeyboardConstants.HardReset);
     }
 
     public void SetInput(ReadOnlySpan<int> keys, bool breakPressed, bool left, bool middle, bool right, int deltaX, int deltaY)
@@ -42,34 +42,34 @@ public sealed partial class ArchimedesKeyboard
         Array.Clear(_wanted);
         foreach (var key in keys) _wanted[key] = true;
         Break = breakPressed;
-        _wanted[C.MouseLeftKey] = left;
-        _wanted[C.MouseMenuKey] = middle;
-        _wanted[C.MouseRightKey] = right;
+        _wanted[ArchimedesKeyboardConstants.MouseLeftKey] = left;
+        _wanted[ArchimedesKeyboardConstants.MouseMenuKey] = middle;
+        _wanted[ArchimedesKeyboardConstants.MouseRightKey] = right;
         if (_mouseLocked) return;
         var x = (long)_mouseX + deltaX;
         var y = (long)_mouseY - deltaY;
-        _mouseX = (int)Math.Clamp(x, C.MouseMinimum, C.MouseMaximum);
-        _mouseY = (int)Math.Clamp(y, C.MouseMinimum, C.MouseMaximum);
-        _mouseLocked = x <= C.MouseMinimum || x >= C.MouseMaximum || y <= C.MouseMinimum || y >= C.MouseMaximum;
+        _mouseX = (int)Math.Clamp(x, ArchimedesKeyboardConstants.MouseMinimum, ArchimedesKeyboardConstants.MouseMaximum);
+        _mouseY = (int)Math.Clamp(y, ArchimedesKeyboardConstants.MouseMinimum, ArchimedesKeyboardConstants.MouseMaximum);
+        _mouseLocked = x <= ArchimedesKeyboardConstants.MouseMinimum || x >= ArchimedesKeyboardConstants.MouseMaximum || y <= ArchimedesKeyboardConstants.MouseMinimum || y >= ArchimedesKeyboardConstants.MouseMaximum;
     }
 
     public void Write(byte command)
     {
-        if (command == C.HardReset)
+        if (command == ArchimedesKeyboardConstants.HardReset)
         {
             Reset();
             _state = ArchimedesKeyboardState.AwaitResetAckOne;
             return;
         }
-        if (_state == ArchimedesKeyboardState.AwaitResetAckOne && command == C.ResetAckOne)
+        if (_state == ArchimedesKeyboardState.AwaitResetAckOne && command == ArchimedesKeyboardConstants.ResetAckOne)
         {
-            Send(C.ResetAckOne);
+            Send(ArchimedesKeyboardConstants.ResetAckOne);
             _state = ArchimedesKeyboardState.AwaitResetAckTwo;
             return;
         }
-        if (_state == ArchimedesKeyboardState.AwaitResetAckTwo && command == C.ResetAckTwo)
+        if (_state == ArchimedesKeyboardState.AwaitResetAckTwo && command == ArchimedesKeyboardConstants.ResetAckTwo)
         {
-            Send(C.ResetAckTwo);
+            Send(ArchimedesKeyboardConstants.ResetAckTwo);
             _state = ArchimedesKeyboardState.AwaitFinalAck;
             return;
         }
@@ -79,31 +79,31 @@ public sealed partial class ArchimedesKeyboard
             return;
         }
         // Les commandes peuvent être intercalées entre les acquittements d'un paquet.
-        if (command <= C.LedMask) { Leds = command; return; }
-        if (command == C.RequestReset) return;
-        if (command == C.RequestMouse) { _mouseRequested = true; return; }
-        if (command == C.RequestId)
+        if (command <= ArchimedesKeyboardConstants.LedMask) { Leds = command; return; }
+        if (command == ArchimedesKeyboardConstants.RequestReset) return;
+        if (command == ArchimedesKeyboardConstants.RequestMouse) { _mouseRequested = true; return; }
+        if (command == ArchimedesKeyboardConstants.RequestId)
         {
-            _commandResponses.Enqueue(C.BritishKeyboardId);
+            _commandResponses.Enqueue(ArchimedesKeyboardConstants.BritishKeyboardId);
             DispatchResponse();
             return;
         }
-        if ((command & C.RequestDataMask) == C.RequestDataBase)
+        if ((command & ArchimedesKeyboardConstants.RequestDataMask) == ArchimedesKeyboardConstants.RequestDataBase)
         {
-            _commandResponses.Enqueue((byte)(C.DataResponseBase | (command & C.ColumnMask)));
+            _commandResponses.Enqueue((byte)(ArchimedesKeyboardConstants.DataResponseBase | (command & ArchimedesKeyboardConstants.ColumnMask)));
             DispatchResponse();
             return;
         }
-        if (_state == ArchimedesKeyboardState.AwaitFirstByteAck && command == C.ByteAck)
+        if (_state == ArchimedesKeyboardState.AwaitFirstByteAck && command == ArchimedesKeyboardConstants.ByteAck)
         {
             Send(_secondByte);
             _state = ArchimedesKeyboardState.AwaitFinalAck;
             return;
         }
-        if (_state == ArchimedesKeyboardState.AwaitFinalAck && (command & C.ScanAckMask) == C.ScanAckBase)
+        if (_state == ArchimedesKeyboardState.AwaitFinalAck && (command & ArchimedesKeyboardConstants.ScanAckMask) == ArchimedesKeyboardConstants.ScanAckBase)
         {
-            ScanEnabled = (command & C.ScanEnable) != 0;
-            MouseEnabled = (command & C.MouseEnable) != 0;
+            ScanEnabled = (command & ArchimedesKeyboardConstants.ScanEnable) != 0;
+            MouseEnabled = (command & ArchimedesKeyboardConstants.MouseEnable) != 0;
             _state = ArchimedesKeyboardState.Idle;
             DispatchResponse();
             return;
@@ -121,7 +121,7 @@ public sealed partial class ArchimedesKeyboard
     private void Send(byte value)
     {
         _outgoing = value;
-        _replyTicks = C.ReplyTicks;
+        _replyTicks = ArchimedesKeyboardConstants.ReplyTicks;
     }
 
     private void SendPair(byte first, byte second)
@@ -146,17 +146,17 @@ public sealed partial class ArchimedesKeyboard
         _replyTicks = Math.Max(0, _replyTicks - iocTicks);
         _pollTicks -= iocTicks;
         if (_pollTicks > 0) return;
-        _pollTicks = C.PollTicks - (-_pollTicks % C.PollTicks);
+        _pollTicks = ArchimedesKeyboardConstants.PollTicks - (-_pollTicks % ArchimedesKeyboardConstants.PollTicks);
         if (_state != ArchimedesKeyboardState.Idle || _outgoing.HasValue) return;
         if (_mouseRequested || (_mouseLocked && MouseEnabled)) { SendMouse(); return; }
         if (ScanEnabled)
         {
-            for (var matrix = 0; matrix < C.MatrixKeys; matrix++)
+            for (var matrix = 0; matrix < ArchimedesKeyboardConstants.MatrixKeys; matrix++)
             {
                 if (_wanted[matrix] == _reported[matrix]) continue;
                 _reported[matrix] = _wanted[matrix];
-                var prefix = _reported[matrix] ? C.KeyDownBase : C.KeyUpBase;
-                SendPair((byte)(prefix | (matrix >> C.RowShift)), (byte)(prefix | (matrix & C.ColumnMask)));
+                var prefix = _reported[matrix] ? ArchimedesKeyboardConstants.KeyDownBase : ArchimedesKeyboardConstants.KeyUpBase;
+                SendPair((byte)(prefix | (matrix >> ArchimedesKeyboardConstants.RowShift)), (byte)(prefix | (matrix & ArchimedesKeyboardConstants.ColumnMask)));
                 return;
             }
         }
@@ -165,7 +165,7 @@ public sealed partial class ArchimedesKeyboard
 
     private void SendMouse()
     {
-        SendPair((byte)(_mouseX & C.MouseMask), (byte)(_mouseY & C.MouseMask));
+        SendPair((byte)(_mouseX & ArchimedesKeyboardConstants.MouseMask), (byte)(_mouseY & ArchimedesKeyboardConstants.MouseMask));
         _mouseX = _mouseY = 0;
         _mouseLocked = _mouseRequested = false;
     }

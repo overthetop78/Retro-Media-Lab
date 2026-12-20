@@ -1,6 +1,6 @@
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Chips.Video.Sega.VDP1;
 
 public sealed class Vdp1(IVdp1Video video, Action sendDrawEnd)
 {
@@ -86,6 +86,19 @@ public sealed class Vdp1(IVdp1Video video, Action sendDrawEnd)
         }
 
         WriteLongBigEndian(_frameBuffer, address, value);
+    }
+
+    public void VBlankIn()
+    {
+        _registers.COPR = 0;
+        if (ManualFrameBufferChange) _registers.EDSR >>= 1;
+    }
+
+    public void VBlankOut()
+    {
+        if (_registers.PTMR == 2) Draw();
+        if ((_registers.FBCR & 2) != 0 && (_registers.TVMR & 8) != 0)
+            ManualFrameBufferErase = true;
     }
 
     public void Reset()

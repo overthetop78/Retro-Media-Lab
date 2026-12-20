@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Enums;
-using C = RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Constants.Ppi8255Constants;
+using Ppi8255Constants = RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Constants.Ppi8255Constants;
 
 namespace RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Services;
 
@@ -19,23 +19,23 @@ public sealed partial class Ppi8255
         var value = 0;
         if (_modeA != PpiMode.Basic)
         {
-            if (_intrA) value |= C.InterruptA;
-            if (IsInputHandshake(C.PortA))
+            if (_intrA) value |= Ppi8255Constants.InterruptA;
+            if (IsInputHandshake(Ppi8255Constants.PortA))
             {
-                if (_ibfA) value |= C.InputBufferA;
-                if (includeEnables && _inteInputA) value |= C.InputStrobeA;
+                if (_ibfA) value |= Ppi8255Constants.InputBufferA;
+                if (includeEnables && _inteInputA) value |= Ppi8255Constants.InputStrobeA;
             }
-            if (IsOutputHandshake(C.PortA))
+            if (IsOutputHandshake(Ppi8255Constants.PortA))
             {
-                if (_obfA) value |= C.OutputBufferA;
-                if (includeEnables && _inteOutputA) value |= C.OutputAcknowledgeA;
+                if (_obfA) value |= Ppi8255Constants.OutputBufferA;
+                if (includeEnables && _inteOutputA) value |= Ppi8255Constants.OutputAcknowledgeA;
             }
         }
         if (_modeB == PpiMode.Strobed)
         {
-            if (_intrB) value |= C.InterruptB;
-            if (_bInput ? _ibfB : _obfB) value |= C.BufferB;
-            if (includeEnables && _inteB) value |= C.HandshakeB;
+            if (_intrB) value |= Ppi8255Constants.InterruptB;
+            if (_bInput ? _ibfB : _obfB) value |= Ppi8255Constants.BufferB;
+            if (includeEnables && _inteB) value |= Ppi8255Constants.HandshakeB;
         }
         return (byte)value;
     }
@@ -101,9 +101,9 @@ public sealed partial class Ppi8255
         if (changedA) PortADriveChanged?.Invoke(valueA, maskA);
         if (changedB) PortBDriveChanged?.Invoke(valueB, maskB);
         if (changedC) PortCDriveChanged?.Invoke(valueC, maskC);
-        if (changedA || (observe & C.ObserveA) != 0) PortAPinsChanged?.Invoke(valueA);
-        if (changedB || (observe & C.ObserveB) != 0) PortBPinsChanged?.Invoke(valueB);
-        if (changedC || (observe & C.ObserveC) != 0) PortCPinsChanged?.Invoke(valueC);
+        if (changedA || (observe & Ppi8255Constants.ObserveA) != 0) PortAPinsChanged?.Invoke(valueA);
+        if (changedB || (observe & Ppi8255Constants.ObserveB) != 0) PortBPinsChanged?.Invoke(valueB);
+        if (changedC || (observe & Ppi8255Constants.ObserveC) != 0) PortCPinsChanged?.Invoke(valueC);
         if (interruptAChanged) InterruptAChanged?.Invoke(_intrA);
         if (interruptBChanged) InterruptBChanged?.Invoke(_intrB);
     }

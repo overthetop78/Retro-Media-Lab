@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
+using Cpu6809Constants = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
 
@@ -6,13 +6,13 @@ public sealed partial class Cpu6809
 {
     private int Execute(byte opcode, int page)
     {
-        if (opcode == C.FreeRunOpcode) { _freeRun = true; return page == 0 ? 1 : 2; }
+        if (opcode == Cpu6809Constants.FreeRunOpcode) { _freeRun = true; return page == 0 ? 1 : 2; }
         if (opcode == 0x3f) return SoftwareInterrupt(page);
         if (opcode == 0x3e) return UndocumentedInterrupt(page);
         if (page == 0x10 && opcode is >= 0x20 and <= 0x2f)
         {
             var displacement = (short)FetchWord();
-            var taken = Condition(opcode & C.NibbleMask);
+            var taken = Condition(opcode & Cpu6809Constants.NibbleMask);
             if (taken) PC = (ushort)(PC + displacement);
             return taken && opcode != 0x20 ? 6 : 5;
         }
@@ -22,7 +22,7 @@ public sealed partial class Cpu6809
         if (opcode is >= 0x20 and <= 0x2f)
         {
             var displacement = (sbyte)Fetch();
-            if (Condition(opcode & C.NibbleMask)) PC = (ushort)(PC + displacement);
+            if (Condition(opcode & Cpu6809Constants.NibbleMask)) PC = (ushort)(PC + displacement);
             return 3;
         }
         switch (opcode)
@@ -37,15 +37,15 @@ public sealed partial class Cpu6809
             case 0x17:
                 var call = (short)FetchWord(); Idle(4); PushPc(); PC = (ushort)(PC + call); return 9;
             case 0x18:
-                CC = (byte)(((CC & Read(PC)) << 1) | ((CC & C.Zero) >> 1)); return 3;
+                CC = (byte)(((CC & Read(PC)) << 1) | ((CC & Cpu6809Constants.Zero) >> 1)); return 3;
             case 0x19: Read(PC); DecimalAdjust(); return 2;
             case 0x1a: CC |= Fetch(); return 3;
             case 0x1c: CC &= Fetch(); return 3;
-            case 0x1d: Read(PC); A = (B & C.ByteSign) != 0 ? byte.MaxValue : (byte)0; Nz(D); return 2;
+            case 0x1d: Read(PC); A = (B & Cpu6809Constants.ByteSign) != 0 ? byte.MaxValue : (byte)0; Nz(D); return 2;
             case 0x1e: Transfer(true); return 8;
             case 0x1f: Transfer(false); return 6;
-            case 0x30: X = Indexed(); Flag(C.Zero, X == 0); return 4;
-            case 0x31: Y = Indexed(); Flag(C.Zero, Y == 0); return 4;
+            case 0x30: X = Indexed(); Flag(Cpu6809Constants.Zero, X == 0); return 4;
+            case 0x31: Y = Indexed(); Flag(Cpu6809Constants.Zero, Y == 0); return 4;
             case 0x32: S = Indexed(); _stackInitialized = true; return 4;
             case 0x33: U = Indexed(); return 4;
             case 0x34: return StackInstruction(false, false);
@@ -57,18 +57,18 @@ public sealed partial class Cpu6809
             case 0x3a: Read(PC); X = (ushort)(X + B); return 3;
             case 0x3b: return ReturnInterrupt();
             case 0x3c:
-                CC &= Fetch(); Read(PC); Idle(); Flag(C.EntireState, true);
+                CC &= Fetch(); Read(PC); Idle(); Flag(Cpu6809Constants.EntireState, true);
                 // CWAI minimum 20 includes the four vector cycles after waiting.
                 PushRegisters(byte.MaxValue, false); _cwai = true; return 16;
             case 0x3d:
-                Read(PC); D = (ushort)(A * B); Flag(C.Zero, D == 0); Flag(C.Carry, (B & C.ByteSign) != 0); return 11;
+                Read(PC); D = (ushort)(A * B); Flag(Cpu6809Constants.Zero, D == 0); Flag(Cpu6809Constants.Carry, (B & Cpu6809Constants.ByteSign) != 0); return 11;
             default: throw Illegal(opcode);
         }
     }
 
     private int UnaryInstruction(byte opcode)
     {
-        var operation = opcode & C.NibbleMask;
+        var operation = opcode & Cpu6809Constants.NibbleMask;
         var accumulator = opcode is >= 0x40 and <= 0x5f;
         if (operation == 0x01) operation = 0x00;
         if (operation == 0x05) operation = 0x04;
@@ -84,29 +84,29 @@ public sealed partial class Cpu6809
         {
             case 0x00: result = Subtract(value: 0, operand: value); break;
             case 0x02:
-                if (IsSet(C.Carry)) { result = Load((byte)~value); Flag(C.Carry, true); }
+                if (IsSet(Cpu6809Constants.Carry)) { result = Load((byte)~value); Flag(Cpu6809Constants.Carry, true); }
                 else result = Subtract(value: 0, operand: value);
                 break;
-            case 0x03: result = Nz((byte)~value); Flag(C.Overflow, false); Flag(C.Carry, true); break;
-            case 0x04: Flag(C.Carry, (value & 1) != 0); result = Nz((byte)(value >> 1)); break;
+            case 0x03: result = Nz((byte)~value); Flag(Cpu6809Constants.Overflow, false); Flag(Cpu6809Constants.Carry, true); break;
+            case 0x04: Flag(Cpu6809Constants.Carry, (value & 1) != 0); result = Nz((byte)(value >> 1)); break;
             case 0x06:
-                var carry = IsSet(C.Carry) ? C.ByteSign : 0;
-                Flag(C.Carry, (value & 1) != 0); result = Nz((byte)(value >> 1 | carry)); break;
-            case 0x07: Flag(C.Carry, (value & 1) != 0); result = Nz((byte)((sbyte)value >> 1)); break;
+                var carry = IsSet(Cpu6809Constants.Carry) ? Cpu6809Constants.ByteSign : 0;
+                Flag(Cpu6809Constants.Carry, (value & 1) != 0); result = Nz((byte)(value >> 1 | carry)); break;
+            case 0x07: Flag(Cpu6809Constants.Carry, (value & 1) != 0); result = Nz((byte)((sbyte)value >> 1)); break;
             case 0x08:
-                result = Nz((byte)(value << 1)); Flag(C.Carry, (value & C.ByteSign) != 0);
-                Flag(C.Overflow, ((value ^ result) & C.ByteSign) != 0); break;
+                result = Nz((byte)(value << 1)); Flag(Cpu6809Constants.Carry, (value & Cpu6809Constants.ByteSign) != 0);
+                Flag(Cpu6809Constants.Overflow, ((value ^ result) & Cpu6809Constants.ByteSign) != 0); break;
             case 0x09:
-                var low = IsSet(C.Carry) ? 1 : 0;
-                result = Nz((byte)(value << 1 | low)); Flag(C.Carry, (value & C.ByteSign) != 0);
-                Flag(C.Overflow, ((value ^ result) & C.ByteSign) != 0); break;
-            case 0x0a: result = Nz((byte)(value - 1)); Flag(C.Overflow, value == C.ByteSign); break;
+                var low = IsSet(Cpu6809Constants.Carry) ? 1 : 0;
+                result = Nz((byte)(value << 1 | low)); Flag(Cpu6809Constants.Carry, (value & Cpu6809Constants.ByteSign) != 0);
+                Flag(Cpu6809Constants.Overflow, ((value ^ result) & Cpu6809Constants.ByteSign) != 0); break;
+            case 0x0a: result = Nz((byte)(value - 1)); Flag(Cpu6809Constants.Overflow, value == Cpu6809Constants.ByteSign); break;
             case 0x0b:
-                result = Nz((byte)(value - 1)); Flag(C.Overflow, value == C.ByteSign); Flag(C.Carry, value != 0); break;
-            case 0x0c: result = Nz((byte)(value + 1)); Flag(C.Overflow, value == C.ByteSign - 1); break;
+                result = Nz((byte)(value - 1)); Flag(Cpu6809Constants.Overflow, value == Cpu6809Constants.ByteSign); Flag(Cpu6809Constants.Carry, value != 0); break;
+            case 0x0c: result = Nz((byte)(value + 1)); Flag(Cpu6809Constants.Overflow, value == Cpu6809Constants.ByteSign - 1); break;
             case 0x0d: Read(PC); Load(value); return accumulator ? 2 : opcode >= 0x70 ? 7 : 6;
             case 0x0e: result = Load((byte)0); break;
-            case 0x0f: result = Load((byte)0); Flag(C.Carry, false); break;
+            case 0x0f: result = Load((byte)0); Flag(Cpu6809Constants.Carry, false); break;
             default: throw Illegal(opcode);
         }
         if (accumulator) { Read(PC); if (opcode < 0x50) A = result; else B = result; }
@@ -116,8 +116,8 @@ public sealed partial class Cpu6809
 
     private int DataInstruction(byte opcode, int page)
     {
-        var mode = opcode >> 4 & C.RegisterMask;
-        var operation = opcode & C.NibbleMask;
+        var mode = opcode >> 4 & Cpu6809Constants.RegisterMask;
+        var operation = opcode & Cpu6809Constants.NibbleMask;
         var second = opcode >= 0xc0;
         if (page != 0) return PrefixedData(opcode, page, mode, operation, second);
         if (!second && operation == 0x0d)
@@ -162,12 +162,12 @@ public sealed partial class Cpu6809
         {
             case 0: result = Subtract(value, data); break;
             case 1: Subtract(value, data); return cycles;
-            case 2: result = Subtract(value, data, IsSet(C.Carry) ? 1 : 0); break;
+            case 2: result = Subtract(value, data, IsSet(Cpu6809Constants.Carry) ? 1 : 0); break;
             case 4: result = Load((byte)(value & data)); break;
             case 5: Load((byte)(value & data)); return cycles;
             case 6: result = Load(data); break;
             case 8: result = Load((byte)(value ^ data)); break;
-            case 9: result = Add(value, data, IsSet(C.Carry) ? 1 : 0); break;
+            case 9: result = Add(value, data, IsSet(Cpu6809Constants.Carry) ? 1 : 0); break;
             case 0x0a: result = Load((byte)(value | data)); break;
             case 0x0b: result = Add(value, data); break;
             default: throw Illegal(opcode);
@@ -190,7 +190,7 @@ public sealed partial class Cpu6809
         var operand = mode == 0 ? FetchWord() : ReadWord(address);
         if (addCompare)
         {
-            AddWord(page == C.FirstPrefix ? D : (ushort)(U | C.WordHighByte), operand);
+            AddWord(page == Cpu6809Constants.FirstPrefix ? D : (ushort)(U | Cpu6809Constants.WordHighByte), operand);
             Read(PC);
             return cycles + 1;
         }
@@ -209,25 +209,25 @@ public sealed partial class Cpu6809
     private byte Add(byte value, byte operand, int carry = 0)
     {
         var sum = value + operand + carry;
-        Flag(C.HalfCarry, ((value & C.NibbleMask) + (operand & C.NibbleMask) + carry) > C.NibbleMask);
-        Flag(C.Carry, sum > byte.MaxValue);
-        Flag(C.Overflow, (~(value ^ operand) & (value ^ sum) & C.ByteSign) != 0);
+        Flag(Cpu6809Constants.HalfCarry, ((value & Cpu6809Constants.NibbleMask) + (operand & Cpu6809Constants.NibbleMask) + carry) > Cpu6809Constants.NibbleMask);
+        Flag(Cpu6809Constants.Carry, sum > byte.MaxValue);
+        Flag(Cpu6809Constants.Overflow, (~(value ^ operand) & (value ^ sum) & Cpu6809Constants.ByteSign) != 0);
         return Nz((byte)sum);
     }
 
     private byte Subtract(byte value, byte operand, int carry = 0)
     {
         var difference = value - operand - carry;
-        Flag(C.Carry, difference < 0);
-        Flag(C.Overflow, ((value ^ operand) & (value ^ difference) & C.ByteSign) != 0);
+        Flag(Cpu6809Constants.Carry, difference < 0);
+        Flag(Cpu6809Constants.Overflow, ((value ^ operand) & (value ^ difference) & Cpu6809Constants.ByteSign) != 0);
         return Nz((byte)difference);
     }
 
     private ushort AddWord(ushort value, ushort operand)
     {
         var sum = value + operand;
-        Flag(C.Carry, sum > ushort.MaxValue);
-        Flag(C.Overflow, (~(value ^ operand) & (value ^ sum) & C.WordSign) != 0);
+        Flag(Cpu6809Constants.Carry, sum > ushort.MaxValue);
+        Flag(Cpu6809Constants.Overflow, (~(value ^ operand) & (value ^ sum) & Cpu6809Constants.WordSign) != 0);
         _wordResult = (ushort)sum;
         return Nz(_wordResult);
     }
@@ -235,21 +235,21 @@ public sealed partial class Cpu6809
     private ushort SubtractWord(ushort value, ushort operand)
     {
         var difference = value - operand;
-        Flag(C.Carry, difference < 0);
-        Flag(C.Overflow, ((value ^ operand) & (value ^ difference) & C.WordSign) != 0);
+        Flag(Cpu6809Constants.Carry, difference < 0);
+        Flag(Cpu6809Constants.Overflow, ((value ^ operand) & (value ^ difference) & Cpu6809Constants.WordSign) != 0);
         _wordResult = (ushort)difference;
         return Nz(_wordResult);
     }
 
     private bool Condition(int condition)
     {
-        var signed = IsSet(C.Negative) != IsSet(C.Overflow);
+        var signed = IsSet(Cpu6809Constants.Negative) != IsSet(Cpu6809Constants.Overflow);
         return condition switch
         {
-            0 => true, 1 => false, 2 => !IsSet(C.Carry) && !IsSet(C.Zero), 3 => IsSet(C.Carry) || IsSet(C.Zero),
-            4 => !IsSet(C.Carry), 5 => IsSet(C.Carry), 6 => !IsSet(C.Zero), 7 => IsSet(C.Zero),
-            8 => !IsSet(C.Overflow), 9 => IsSet(C.Overflow), 10 => !IsSet(C.Negative), 11 => IsSet(C.Negative),
-            12 => !signed, 13 => signed, 14 => !signed && !IsSet(C.Zero), _ => signed || IsSet(C.Zero)
+            0 => true, 1 => false, 2 => !IsSet(Cpu6809Constants.Carry) && !IsSet(Cpu6809Constants.Zero), 3 => IsSet(Cpu6809Constants.Carry) || IsSet(Cpu6809Constants.Zero),
+            4 => !IsSet(Cpu6809Constants.Carry), 5 => IsSet(Cpu6809Constants.Carry), 6 => !IsSet(Cpu6809Constants.Zero), 7 => IsSet(Cpu6809Constants.Zero),
+            8 => !IsSet(Cpu6809Constants.Overflow), 9 => IsSet(Cpu6809Constants.Overflow), 10 => !IsSet(Cpu6809Constants.Negative), 11 => IsSet(Cpu6809Constants.Negative),
+            12 => !signed, 13 => signed, 14 => !signed && !IsSet(Cpu6809Constants.Zero), _ => signed || IsSet(Cpu6809Constants.Zero)
         };
     }
 
@@ -259,20 +259,20 @@ public sealed partial class Cpu6809
     private void DecimalAdjust()
     {
         var correction = 0;
-        if ((A & C.NibbleMask) > 9 || IsSet(C.HalfCarry)) correction |= 0x06;
-        if (A > 0x99 || IsSet(C.Carry)) correction |= 0x60;
+        if ((A & Cpu6809Constants.NibbleMask) > 9 || IsSet(Cpu6809Constants.HalfCarry)) correction |= 0x06;
+        if (A > 0x99 || IsSet(Cpu6809Constants.Carry)) correction |= 0x60;
         var sum = A + correction;
-        Flag(C.Carry, IsSet(C.Carry) || sum > byte.MaxValue);
+        Flag(Cpu6809Constants.Carry, IsSet(Cpu6809Constants.Carry) || sum > byte.MaxValue);
         A = Nz((byte)sum);
-        Flag(C.Overflow, IsSet(C.Carry) != ((A & C.ByteSign) != 0));
+        Flag(Cpu6809Constants.Overflow, IsSet(Cpu6809Constants.Carry) != ((A & Cpu6809Constants.ByteSign) != 0));
     }
 
     private ushort ReadTransferRegister(int register, bool exchangeFromWord = false) => register switch
     {
         0 => D, 1 => X, 2 => Y, 3 => U, 4 => S, 5 => PC,
-        8 => (ushort)(C.WordHighByte | A), 9 => (ushort)(C.WordHighByte | B),
-        10 => (ushort)(exchangeFromWord ? C.WordHighByte | CC : CC << C.ByteBits | CC),
-        11 => (ushort)(exchangeFromWord ? C.WordHighByte | DP : DP << C.ByteBits | DP),
+        8 => (ushort)(Cpu6809Constants.WordHighByte | A), 9 => (ushort)(Cpu6809Constants.WordHighByte | B),
+        10 => (ushort)(exchangeFromWord ? Cpu6809Constants.WordHighByte | CC : CC << Cpu6809Constants.ByteBits | CC),
+        11 => (ushort)(exchangeFromWord ? Cpu6809Constants.WordHighByte | DP : DP << Cpu6809Constants.ByteBits | DP),
         _ => ushort.MaxValue
     };
 
@@ -297,8 +297,8 @@ public sealed partial class Cpu6809
     {
         var post = Fetch();
         var source = post >> 4;
-        var destination = post & C.NibbleMask;
-        var exchangeFromWord = exchange && (source & C.ByteRegisterMask) == 0;
+        var destination = post & Cpu6809Constants.NibbleMask;
+        var exchangeFromWord = exchange && (source & Cpu6809Constants.ByteRegisterMask) == 0;
         var first = ReadTransferRegister(source, exchangeFromWord);
         var second = ReadTransferRegister(destination, exchangeFromWord);
         WriteTransferRegister(destination, first);

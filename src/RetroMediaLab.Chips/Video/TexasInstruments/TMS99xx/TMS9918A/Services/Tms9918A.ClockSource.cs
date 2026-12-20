@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Logic.Common.Contracts;
 using RetroMediaLab.Chips.Logic.Common.Services;
-using T = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Models.Tms9918Timing;
+using Tms9918Timing = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Models.Tms9918Timing;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -47,7 +47,7 @@ public sealed partial class Tms9918A
             if (_framePredictionNumber != _raster.Frame)
             {
                 _framePredictionTime = _masterInput.TimeAfterEdges(HalfEdgesToPixel - 1
-                    + 4 * (T.DotsPerLine * (T.LinesPerFrame - _raster.Line) - _raster.Dot - 1));
+                    + 4 * (Tms9918Timing.DotsPerLine * (Tms9918Timing.LinesPerFrame - _raster.Line) - _raster.Dot - 1));
                 _framePredictionNumber = _raster.Frame;
             }
             return _framePredictionTime;
@@ -67,8 +67,8 @@ public sealed partial class Tms9918A
             else
             {
                 if (_irqPrediction is { } cached) return Earliest(next, cached);
-                pixels = T.ActiveLines * T.DotsPerLine - (_raster.Line * T.DotsPerLine + _raster.Dot);
-                if (pixels < 0) pixels += T.LinesPerFrame * T.DotsPerLine;
+                pixels = Tms9918Timing.ActiveLines * Tms9918Timing.DotsPerLine - (_raster.Line * Tms9918Timing.DotsPerLine + _raster.Dot);
+                if (pixels < 0) pixels += Tms9918Timing.LinesPerFrame * Tms9918Timing.DotsPerLine;
             }
             long date = _masterInput.TimeAfterEdges(HalfEdgesToPixel - 1 + 4 * pixels);
             if (!_externalVideo.SyncActive) _irqPrediction = date;

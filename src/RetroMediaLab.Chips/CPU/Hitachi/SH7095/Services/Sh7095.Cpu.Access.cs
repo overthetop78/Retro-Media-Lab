@@ -43,6 +43,8 @@ public sealed partial class Sh7095
     }
     public uint PollingEpoch => Cpu.PollingEpoch;
     public bool InterruptReady => Cpu.InterruptReady;
+    public int DivisionInterruptPriority => _io[0xe2] >> 4;
+    public bool ExecutionStopped => Cpu.ExecutionStopped;
     public bool UseDynarec { get => Cpu.UseDynarec; set => Cpu.UseDynarec = value; }
     public int CompiledBlockCacheCapacity
     {

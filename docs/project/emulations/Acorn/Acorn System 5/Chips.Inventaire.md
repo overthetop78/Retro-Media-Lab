@@ -52,7 +52,7 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Acorn.System5.Board.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/System5/Hardware/Video/Services/Acorn.System5.Video.cs`
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/AcornSystem/Dictionaries/ModelCatalog.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/AcornSystem/Dictionaries/Model.Catalog.cs`
 
 
 ## Corrections effectuées

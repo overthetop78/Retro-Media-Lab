@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Memory.NationalSemiconductor.MM52116.Interfaces;
-using C = RetroMediaLab.Chips.Memory.NationalSemiconductor.MM52116.Constants.Mm52116Constants;
+using Mm52116Constants = RetroMediaLab.Chips.Memory.NationalSemiconductor.MM52116.Constants.Mm52116Constants;
 
 namespace RetroMediaLab.Chips.Memory.NationalSemiconductor.MM52116.Services;
 
@@ -26,11 +26,11 @@ public sealed class Mm52116 : IMm52116
     public Mm52116(ReadOnlySpan<byte> contents, byte activeSelectLevels,
         long addressAccessNanoseconds, long selectAccessNanoseconds, long outputDisableNanoseconds)
     {
-        if (contents.Length != C.Words) throw new ArgumentException(nameof(contents));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(activeSelectLevels, C.SelectMask);
-        ValidateDelay(addressAccessNanoseconds, C.MaximumAddressAccessNanoseconds);
-        ValidateDelay(selectAccessNanoseconds, C.MaximumSelectAccessNanoseconds);
-        ValidateDelay(outputDisableNanoseconds, C.MaximumOutputDisableNanoseconds);
+        if (contents.Length != Mm52116Constants.Words) throw new ArgumentException(nameof(contents));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(activeSelectLevels, Mm52116Constants.SelectMask);
+        ValidateDelay(addressAccessNanoseconds, Mm52116Constants.MaximumAddressAccessNanoseconds);
+        ValidateDelay(selectAccessNanoseconds, Mm52116Constants.MaximumSelectAccessNanoseconds);
+        ValidateDelay(outputDisableNanoseconds, Mm52116Constants.MaximumOutputDisableNanoseconds);
         _contents = contents.ToArray();
         ActiveSelectLevels = activeSelectLevels;
         AddressAccessNanoseconds = addressAccessNanoseconds;
@@ -61,7 +61,7 @@ public sealed class Mm52116 : IMm52116
 
     public void SetAddress(ushort address)
     {
-        address = (ushort)(address & C.AddressMask);
+        address = (ushort)(address & Mm52116Constants.AddressMask);
         if (_address == address) return;
         _address = address;
         _dataReadyAt = checked(_timeNanoseconds + AddressAccessNanoseconds);
@@ -70,7 +70,7 @@ public sealed class Mm52116 : IMm52116
 
     public void SetChipSelects(byte levels)
     {
-        levels &= C.SelectMask;
+        levels &= Mm52116Constants.SelectMask;
         if (_chipSelectLevels == levels) return;
         var selected = ChipSelected;
         _chipSelectLevels = levels;

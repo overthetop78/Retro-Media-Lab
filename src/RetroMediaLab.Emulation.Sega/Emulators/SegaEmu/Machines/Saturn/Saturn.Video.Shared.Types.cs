@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Video.Sega.VDP2;
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
 using RetroMediaLab.Chips.Controllers.Sega;

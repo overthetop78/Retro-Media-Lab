@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Video.Sega.VDP1;
+using RetroMediaLab.Chips.Video.Sega.VDP2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Chips.Controllers.Sega;

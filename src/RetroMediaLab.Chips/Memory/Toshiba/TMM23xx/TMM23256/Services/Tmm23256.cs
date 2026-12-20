@@ -3,7 +3,7 @@ using RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Enums;
 using RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Contracts;
 using RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Interfaces;
 using RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Models;
-using C = RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Constants.Tmm23256Constants;
+using Tmm23256Constants = RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Constants.Tmm23256Constants;
 
 namespace RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Services;
 
@@ -196,7 +196,7 @@ public sealed partial class Tmm23256 : ITmm23256
     public Tmm23256State CaptureState()
     {
         if (_publishing) throw new InvalidOperationException("Cannot snapshot a partial ROM publication.");
-        return new(C.StateVersion, _hash, _timing, _time, new(_address, _addressKnown, _ceHigh, _oeHigh), _latchedAddress,
+        return new(Tmm23256Constants.StateVersion, _hash, _timing, _time, new(_address, _addressKnown, _ceHigh, _oeHigh), _latchedAddress,
             _latchedKnown, _initialized, _initialCeHigh, _qualified, _ceFall, _ceRise, _oeFall,
             _accessReady, _outputDue < 0 ? null : _outputDue,
             new((byte)_target, (_target & Known) != 0, (_target & Driven) != 0), Output,
@@ -206,7 +206,7 @@ public sealed partial class Tmm23256 : ITmm23256
     {
         ArgumentNullException.ThrowIfNull(state);
         if (_publishing) throw new InvalidOperationException("Cannot restore during ROM publication.");
-        if (state.Version != C.StateVersion || state.RomHash != _hash || state.Timing != _timing
+        if (state.Version != Tmm23256Constants.StateVersion || state.RomHash != _hash || state.Timing != _timing
             || state.Time < 0 || state.Pins.Address >= _timing.Capacity || state.LatchedAddress >= _timing.Capacity
             || state.CeFall < -1 || state.CeFall > state.Time || state.CeRise < -1 || state.CeRise > state.Time
             || state.OeFall < -1 || state.OeFall > state.Time || state.AccessReady < 0

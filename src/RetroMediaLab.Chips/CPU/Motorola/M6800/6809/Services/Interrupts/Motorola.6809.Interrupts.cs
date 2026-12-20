@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
+using Cpu6809Constants = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
 
@@ -20,11 +20,11 @@ public sealed partial class Cpu6809
         if (nmi)
         {
             _nmiPending = false;
-            Interrupt(C.NmiVector, false, C.IrqMask | C.FirqMask);
+            Interrupt(Cpu6809Constants.NmiVector, false, Cpu6809Constants.IrqMask | Cpu6809Constants.FirqMask);
             return true;
         }
-        if (fast && !IsSet(C.FirqMask)) { Interrupt(C.FirqVector, true, C.IrqMask | C.FirqMask); return true; }
-        if (irq && !IsSet(C.IrqMask)) { Interrupt(C.IrqVector, false, C.IrqMask); return true; }
+        if (fast && !IsSet(Cpu6809Constants.FirqMask)) { Interrupt(Cpu6809Constants.FirqVector, true, Cpu6809Constants.IrqMask | Cpu6809Constants.FirqMask); return true; }
+        if (irq && !IsSet(Cpu6809Constants.IrqMask)) { Interrupt(Cpu6809Constants.IrqVector, false, Cpu6809Constants.IrqMask); return true; }
         return false;
     }
 
@@ -37,7 +37,7 @@ public sealed partial class Cpu6809
             Read(PC);
             Read(PC);
             Idle();
-            Flag(C.EntireState, !fast);
+            Flag(Cpu6809Constants.EntireState, !fast);
             PushRegisters(fast ? (byte)0x81 : byte.MaxValue, false);
         }
 
@@ -52,11 +52,11 @@ public sealed partial class Cpu6809
     {
         Read(PC);
         Idle();
-        Flag(C.EntireState, true);
+        Flag(Cpu6809Constants.EntireState, true);
         PushRegisters(byte.MaxValue, false);
-        if (page == 0) CC |= C.IrqMask | C.FirqMask;
+        if (page == 0) CC |= Cpu6809Constants.IrqMask | Cpu6809Constants.FirqMask;
         Idle();
-        PC = ReadVector(page == 0x10 ? C.SwiTwoVector : page == 0x11 ? C.SwiThreeVector : C.SwiVector);
+        PC = ReadVector(page == 0x10 ? Cpu6809Constants.SwiTwoVector : page == 0x11 ? Cpu6809Constants.SwiThreeVector : Cpu6809Constants.SwiVector);
         return page == 0 ? 19 : 20;
     }
 
@@ -64,7 +64,7 @@ public sealed partial class Cpu6809
     {
         Read(PC);
         PullRegisters(0x01, false);
-        var entire = IsSet(C.EntireState);
+        var entire = IsSet(Cpu6809Constants.EntireState);
         PullRegisters(entire ? (byte)0xfe : (byte)0x80, false);
         Read(S);
         return entire ? 15 : 6;

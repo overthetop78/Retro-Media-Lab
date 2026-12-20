@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Acorn.Tube.ULA.Contracts;
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Contracts;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Turbo.Coprocessor.Contracts;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Common.Contracts;
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Contracts;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMicro.ModelBPlus.Contracts;

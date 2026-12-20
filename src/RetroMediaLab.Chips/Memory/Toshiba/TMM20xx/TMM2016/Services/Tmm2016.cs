@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Contracts;
 using RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Interfaces;
 using RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Models;
-using C = RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Constants.Tmm2016Constants;
+using Tmm2016Constants = RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Constants.Tmm2016Constants;
 
 namespace RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Services;
 
@@ -12,9 +12,9 @@ public sealed partial class Tmm2016 : ITmm2016
     private readonly long _maximumDelay;
     private readonly byte[] _cells, _known;
     private readonly ulong _selectMask, _selectValue, _readMask, _readValue, _controlsMask;
-    private int _supplyMillivolts = C.DefaultSupplyMillivolts;
+    private int _supplyMillivolts = Tmm2016Constants.DefaultSupplyMillivolts;
     private long _supplyRecoveryEnd;
-    private ulong _pins = C.ControlsMask | C.Cs2Mask;
+    private ulong _pins = Tmm2016Constants.ControlsMask | Tmm2016Constants.Cs2Mask;
     private long _addressChanged, _dataChanged, _csStarted = -1, _oeStarted = -1, _writeStarted = -1;
     private ushort _writeAddress, _lastWriteAddress;
     private bool _writeAddressKnown, _lastWriteAddressKnown, _writing, _qualified = true, _postWriteUnknown;
@@ -31,10 +31,10 @@ public sealed partial class Tmm2016 : ITmm2016
         ArgumentNullException.ThrowIfNull(timing);
         _maximumDelay = timing.Validate(); _timing = timing;
         _cells = new byte[timing.Capacity]; _known = new byte[timing.Capacity];
-        _selectMask = C.CsMask | (timing.HasSecondChipSelect ? C.Cs2Mask : 0);
-        _selectValue = timing.HasSecondChipSelect ? C.Cs2Mask : 0;
-        _readMask = _selectMask | C.OeMask | C.WeMask; _readValue = _selectValue | C.WeMask;
-        _controlsMask = C.ControlsMask | (timing.HasSecondChipSelect ? C.Cs2Mask : 0);
+        _selectMask = Tmm2016Constants.CsMask | (timing.HasSecondChipSelect ? Tmm2016Constants.Cs2Mask : 0);
+        _selectValue = timing.HasSecondChipSelect ? Tmm2016Constants.Cs2Mask : 0;
+        _readMask = _selectMask | Tmm2016Constants.OeMask | Tmm2016Constants.WeMask; _readValue = _selectValue | Tmm2016Constants.WeMask;
+        _controlsMask = Tmm2016Constants.ControlsMask | (timing.HasSecondChipSelect ? Tmm2016Constants.Cs2Mask : 0);
     }
     private long _time;
     public long TimeNanoseconds => _time;
@@ -45,16 +45,16 @@ public sealed partial class Tmm2016 : ITmm2016
     public Action<long?>? NextEventNanosecondsChanged { get; set; }
 
     private uint OutputBits => _driven
-        ? (uint)(_readData & _readKnown) | ((uint)_readKnown << C.OutputKnownShift) | C.OutputDrivenMask : 0;
+        ? (uint)(_readData & _readKnown) | ((uint)_readKnown << Tmm2016Constants.OutputKnownShift) | Tmm2016Constants.OutputDrivenMask : 0;
 
     private static ulong PackPins(Tmm2016Pins pins) => (ulong)pins.Address
-        | (pins.AddressKnown ? C.AddressKnownMask : 0) | (pins.CsHigh ? C.CsMask : 0)
-        | (pins.OeHigh ? C.OeMask : 0) | (pins.WeHigh ? C.WeMask : 0)
-        | (pins.Cs2High ? C.Cs2Mask : 0)
-        | ((ulong)(pins.Data & pins.DataKnown) << C.DataShift) | ((ulong)pins.DataKnown << C.DataKnownShift);
-    private static Tmm2016Pins UnpackPins(ulong pins) => new((ushort)(pins & C.AddressMask),
-        (pins & C.AddressKnownMask) != 0,(pins & C.CsMask) != 0,(pins & C.OeMask) != 0,
-        (pins & C.WeMask) != 0,(byte)(pins >> C.DataShift),(byte)(pins >> C.DataKnownShift),(pins & C.Cs2Mask) != 0);
+        | (pins.AddressKnown ? Tmm2016Constants.AddressKnownMask : 0) | (pins.CsHigh ? Tmm2016Constants.CsMask : 0)
+        | (pins.OeHigh ? Tmm2016Constants.OeMask : 0) | (pins.WeHigh ? Tmm2016Constants.WeMask : 0)
+        | (pins.Cs2High ? Tmm2016Constants.Cs2Mask : 0)
+        | ((ulong)(pins.Data & pins.DataKnown) << Tmm2016Constants.DataShift) | ((ulong)pins.DataKnown << Tmm2016Constants.DataKnownShift);
+    private static Tmm2016Pins UnpackPins(ulong pins) => new((ushort)(pins & Tmm2016Constants.AddressMask),
+        (pins & Tmm2016Constants.AddressKnownMask) != 0,(pins & Tmm2016Constants.CsMask) != 0,(pins & Tmm2016Constants.OeMask) != 0,
+        (pins & Tmm2016Constants.WeMask) != 0,(byte)(pins >> Tmm2016Constants.DataShift),(byte)(pins >> Tmm2016Constants.DataKnownShift),(pins & Tmm2016Constants.Cs2Mask) != 0);
 
     private bool IsSelected(ulong pins) => (pins & _selectMask) == _selectValue;
     private bool IsNormalSupply => _supplyMillivolts >= _timing.MinimumOperatingMillivolts
@@ -105,10 +105,10 @@ public sealed partial class Tmm2016 : ITmm2016
         GuardRetention(received);
         var old = _pins;
         bool selected = IsSelected(received), oldSelected = IsSelected(old);
-        bool address = ((received ^ old) & (C.AddressMask | C.AddressKnownMask)) != 0;
-        bool data = ((received ^ old) & C.DataBitsMask) != 0;
-        bool csFall = !oldSelected && selected, oeFall = ((old & C.OeMask) != 0) && (received & C.OeMask) == 0;
-        bool writing = selected && (received & C.WeMask) == 0;
+        bool address = ((received ^ old) & (Tmm2016Constants.AddressMask | Tmm2016Constants.AddressKnownMask)) != 0;
+        bool data = ((received ^ old) & Tmm2016Constants.DataBitsMask) != 0;
+        bool csFall = !oldSelected && selected, oeFall = ((old & Tmm2016Constants.OeMask) != 0) && (received & Tmm2016Constants.OeMask) == 0;
+        bool writing = selected && (received & Tmm2016Constants.WeMask) == 0;
         bool ended = _writing && !writing;
 
         if (ended) CommitWrite(timeNanoseconds, old);
@@ -119,13 +119,13 @@ public sealed partial class Tmm2016 : ITmm2016
         { _known[_lastWriteAddress] = 0; _qualified = false; }
         if (address)
         {
-            if (oldSelected && ((old & C.WeMask) != 0) && timeNanoseconds - _addressChanged < _timing.Access)
+            if (oldSelected && ((old & Tmm2016Constants.WeMask) != 0) && timeNanoseconds - _addressChanged < _timing.Access)
                 _qualified = false;
             if (_writing && writing)
             {
                 _qualified = false;
                 if (_writeAddressKnown) _known[_writeAddress] = 0;
-                if ((received & C.AddressKnownMask) != 0) _known[(ushort)(received & C.AddressMask)] = 0;
+                if ((received & Tmm2016Constants.AddressKnownMask) != 0) _known[(ushort)(received & Tmm2016Constants.AddressMask)] = 0;
                 _writeAddressKnown = false;
             }
             _addressChanged = timeNanoseconds;
@@ -135,9 +135,9 @@ public sealed partial class Tmm2016 : ITmm2016
         if (oeFall) _oeStarted = timeNanoseconds;
         if (writing && !_writing)
         {
-            _writeStarted = timeNanoseconds; _writeAddress = (ushort)(received & C.AddressMask);
-            _writeOutputSelected = oldSelected && (old & C.OeMask) == 0;
-            _writeAddressKnown = ((received & C.AddressKnownMask) != 0);
+            _writeStarted = timeNanoseconds; _writeAddress = (ushort)(received & Tmm2016Constants.AddressMask);
+            _writeOutputSelected = oldSelected && (old & Tmm2016Constants.OeMask) == 0;
+            _writeAddressKnown = ((received & Tmm2016Constants.AddressKnownMask) != 0);
             if (timeNanoseconds - _addressChanged < _timing.AddressSetup) _qualified = false;
         }
         _writing = writing;
@@ -147,7 +147,7 @@ public sealed partial class Tmm2016 : ITmm2016
         {
             _postWriteUnknown = true; _dataDue = -1; _invalidateDue = -1;
         }
-        else if (((received & C.WeMask) != 0) && (address || csFall))
+        else if (((received & Tmm2016Constants.WeMask) != 0) && (address || csFall))
         {
             _postWriteUnknown = false;
             if (csFall && !_driven) _readData = _readKnown = 0;
@@ -161,7 +161,7 @@ public sealed partial class Tmm2016 : ITmm2016
             _postWriteUnknown = true; _targetData = _targetKnown = 0;
             _dataDue = -1; _invalidateDue = timeNanoseconds;
         }
-        else if (oeFall && selected && ((received & C.WeMask) != 0) && !_postWriteUnknown)
+        else if (oeFall && selected && ((received & Tmm2016Constants.WeMask) != 0) && !_postWriteUnknown)
         {
             if (!_driven) { _readData = _readKnown = 0; }
             PrepareRead(timeNanoseconds);
@@ -169,13 +169,13 @@ public sealed partial class Tmm2016 : ITmm2016
         bool controlsChanged = ((received ^ old) & _controlsMask) != 0;
         if (controlsChanged)
         {
-            if (!selected || (received & (C.OeMask | C.WeMask)) != 0)
+            if (!selected || (received & (Tmm2016Constants.OeMask | Tmm2016Constants.WeMask)) != 0)
             {
                 _writeEnableDue = -1;
                 if (!_driven || (received & _readMask) == _readValue) _writeDisableDue = -1;
             }
             UpdateDrive(timeNanoseconds, old, received);
-            if (csFall && writing && (received & C.OeMask) == 0 && _timing.SelectionDuringWriteCanDrive
+            if (csFall && writing && (received & Tmm2016Constants.OeMask) == 0 && _timing.SelectionDuringWriteCanDrive
                 && _timing.CsEnable < _timing.WeDisable)
             {
                 // Explicit profile difference: NEC's CS-controlled write shows a low-Z,
@@ -190,7 +190,7 @@ public sealed partial class Tmm2016 : ITmm2016
 
     private void CommitWrite(long time, ulong previous)
     {
-        bool valid = IsSupplyReady && _writeAddressKnown && ((previous & C.AddressKnownMask) != 0) && (ushort)(previous & C.AddressMask) == _writeAddress
+        bool valid = IsSupplyReady && _writeAddressKnown && ((previous & Tmm2016Constants.AddressKnownMask) != 0) && (ushort)(previous & Tmm2016Constants.AddressMask) == _writeAddress
             && _writeStarted - _addressChanged >= _timing.AddressSetup
             && time - _addressChanged >= _timing.AddressToWriteEnd
             && time - _writeStarted >= _timing.WritePulse
@@ -198,11 +198,11 @@ public sealed partial class Tmm2016 : ITmm2016
                 || time - _writeStarted >= _timing.WeDisable + _timing.DataSetup)
             && time - _csStarted >= _timing.CsWrite && time - _dataChanged >= _timing.DataSetup;
         _qualified &= valid;
-        if (!_writeAddressKnown || (previous & C.AddressKnownMask) == 0) Array.Clear(_known);
+        if (!_writeAddressKnown || (previous & Tmm2016Constants.AddressKnownMask) == 0) Array.Clear(_known);
         else
         {
-            _cells[_writeAddress] = (byte)(previous >> C.DataShift);
-            _known[_writeAddress] = valid ? (byte)(previous >> C.DataKnownShift) : (byte)0;
+            _cells[_writeAddress] = (byte)(previous >> Tmm2016Constants.DataShift);
+            _known[_writeAddress] = valid ? (byte)(previous >> Tmm2016Constants.DataKnownShift) : (byte)0;
         }
         _lastWrite = time; _lastWriteAddress = _writeAddress;
         _lastWriteAddressStarted = _addressChanged; _lastWriteAddressKnown = _writeAddressKnown;
@@ -210,11 +210,11 @@ public sealed partial class Tmm2016 : ITmm2016
 
     private void PrepareRead(long time)
     {
-        _targetKnown = (IsSupplyReady && (_pins & C.AddressKnownMask) != 0) ? _known[(ushort)(_pins & C.AddressMask)] : (byte)0;
-        _targetData = (byte)(((_pins & C.AddressKnownMask) != 0) ? _cells[(ushort)(_pins & C.AddressMask)] & _targetKnown : 0);
+        _targetKnown = (IsSupplyReady && (_pins & Tmm2016Constants.AddressKnownMask) != 0) ? _known[(ushort)(_pins & Tmm2016Constants.AddressMask)] : (byte)0;
+        _targetData = (byte)(((_pins & Tmm2016Constants.AddressKnownMask) != 0) ? _cells[(ushort)(_pins & Tmm2016Constants.AddressMask)] & _targetKnown : 0);
         long ready = checked(_addressChanged + _timing.Access);
         if (IsSelected(_pins)) ready = Math.Max(ready, checked(_csStarted + _timing.Access));
-        if ((_pins & C.OeMask) == 0) ready = Math.Max(ready, checked(_oeStarted + _timing.OeAccess));
+        if ((_pins & Tmm2016Constants.OeMask) == 0) ready = Math.Max(ready, checked(_oeStarted + _timing.OeAccess));
         _dataDue = Math.Max(time,ready);
         if (_invalidateDue >= 0 && _invalidateDue >= _dataDue) _invalidateDue = -1;
     }
@@ -229,14 +229,14 @@ public sealed partial class Tmm2016 : ITmm2016
         if (target)
         {
             if (!IsSelected(old)) delay = Math.Max(delay,_timing.CsEnable);
-            if (((old & C.OeMask) != 0)) delay = Math.Max(delay,_timing.OeEnable);
-            if ((old & C.WeMask) == 0) delay = Math.Max(delay,_timing.WeEnable);
+            if (((old & Tmm2016Constants.OeMask) != 0)) delay = Math.Max(delay,_timing.OeEnable);
+            if ((old & Tmm2016Constants.WeMask) == 0) delay = Math.Max(delay,_timing.WeEnable);
         }
         else
         {
             if (!IsSelected(pins) && IsSelected(old)) delay = Math.Min(delay,_timing.CsDisable);
-            if (((pins & C.OeMask) != 0) && (old & C.OeMask) == 0) delay = Math.Min(delay,_timing.OeDisable);
-            if ((pins & C.WeMask) == 0 && ((old & C.WeMask) != 0)) delay = Math.Min(delay,_timing.WeDisable);
+            if (((pins & Tmm2016Constants.OeMask) != 0) && (old & Tmm2016Constants.OeMask) == 0) delay = Math.Min(delay,_timing.OeDisable);
+            if ((pins & Tmm2016Constants.WeMask) == 0 && ((old & Tmm2016Constants.WeMask) != 0)) delay = Math.Min(delay,_timing.WeDisable);
         }
         _driveDue = checked(time + delay);
     }

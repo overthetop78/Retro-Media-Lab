@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 
-namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Services;
+namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Turbo.Coprocessor.Services;
 
-internal sealed partial class Master512Board
+internal sealed partial class TurboBoard
 {
     private sealed class TubeRequest(bool read, int register, byte value) : IDisposable
     {

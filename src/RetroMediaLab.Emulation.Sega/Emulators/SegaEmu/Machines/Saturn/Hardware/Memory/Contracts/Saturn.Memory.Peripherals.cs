@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Video.Sega.VDP1;
+using RetroMediaLab.Chips.Video.Sega.VDP2;
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn.Hardware.YGR;

@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Contracts;
-using T = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Constants.Tms9918VramTimingRequirements;
+using Tms9918VramTimingRequirements = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Constants.Tms9918VramTimingRequirements;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -62,7 +62,7 @@ internal sealed class Tms9918VramBus
         var previous = _pins;
         bool read = !previous.CasHigh && pins.CasHigh && previous.ReadWriteHigh;
         Tms9918VramRead? captured = read ? new(timeNanoseconds, _inputData,
-            _inputKnown && timeNanoseconds - _inputChanged >= T.ReadDataSetup) : null;
+            _inputKnown && timeNanoseconds - _inputChanged >= Tms9918VramTimingRequirements.ReadDataSetup) : null;
         _time = timeNanoseconds;
         _pins = pins;
         if (captured is { } valueRead) _lastRead = valueRead;

@@ -131,6 +131,11 @@ internal partial class Sh2<TBus> : IDisposable where TBus : Contracts.ISh2Bus
             }
             else opcode = _bus.Fetch16(instructionAddress, out fetchWait);
             step(fetchWait + 1);
+            if (_readWaitBus is not null && WaitForRead(opcode))
+            {
+                if (ConsumeExecutionStop()) break;
+                continue;
+            }
             _portableFrontend!.ExecuteBody(opcode, instructionAddress);
             if (_portableDisposePending) break;
             bool completed = CompleteInstruction();

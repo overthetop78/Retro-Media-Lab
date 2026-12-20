@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Enums;
-using C = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
+using Acia6850Constants = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
 
 namespace RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Services;
 
@@ -27,7 +27,7 @@ public sealed partial class Acia6850
             bool nextLine;
             if (_transmitStep < _dataBits)
             {
-                nextLine = (_transmitShift & (C.LeastSignificantBit << _transmitStep)) != 0;
+                nextLine = (_transmitShift & (Acia6850Constants.LeastSignificantBit << _transmitStep)) != 0;
                 _transmitParity ^= nextLine;
                 ++_transmitStep;
             }
@@ -39,7 +39,7 @@ public sealed partial class Acia6850
             else
             {
                 nextLine = true;
-                _transmitStopCount = C.OneStopBit;
+                _transmitStopCount = Acia6850Constants.OneStopBit;
                 _transmitState = Acia6850TransmitState.Stop;
             }
             SetTransmitLine(nextLine);
@@ -64,7 +64,7 @@ public sealed partial class Acia6850
         _transmitState = Acia6850TransmitState.Data;
         var lineChanged = _transmitLine;
         _transmitLine = false;
-        _status |= C.TransmitDataEmpty;
+        _status |= Acia6850Constants.TransmitDataEmpty;
         UpdateIrq();
         if (lineChanged) TransmitPinsChanged?.Invoke(false, RtsHigh);
     }

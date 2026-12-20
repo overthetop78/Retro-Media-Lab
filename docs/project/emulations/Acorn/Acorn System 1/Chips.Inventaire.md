@@ -42,7 +42,7 @@ Analyse statique du montage et des responsabilités des unités. « Potentiel »
 ## Sources du montage
 
 - `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/AcornSystem/Acorn.System1.Board.cs`
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/AcornSystem/Dictionaries/ModelCatalog.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/AcornSystem/Dictionaries/Model.Catalog.cs`
 
 
 - Le System 1 conserve son afficheur à segments. Le champ vidéo toujours nul et les routes inaccessibles vers l’ancien SystemVideo sont retirés ; le même intervalle de présentation reste utilisé.

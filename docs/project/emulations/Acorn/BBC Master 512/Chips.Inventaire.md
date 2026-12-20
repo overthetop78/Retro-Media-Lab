@@ -95,3 +95,13 @@ La board accepte acornemu.coprocessor-threading et crée son worker seulement lo
 La machine termine les demandes en attente et rejoint le worker avant reset, changement de mode du coprocesseur ou destruction. Le propriétaire libère les ressources natives dans sa fermeture ; l'ULA reste appelée par le thread hôte. Sur le Turbo, capture et restauration ferment aussi le worker avant les opérations sur l'état. Le Master 512 conserve son absence actuelle de sauvegarde machine complète : ce raccordement ne la remplace pas.
 
 L'option est raccordée au catalogue CPU, à la configuration initiale et aux changements de réglage AcornEmu pour les cartes Turbo et 512. Elle est désactivée par défaut, indépendante du mode interpréteur/dynarec et présentée avec un libellé traduit dans tous les catalogues Acorn. Sources non compilées et non testées ; compatibilité et performances non validées.
+
+### Propriété de la carte coprocesseur
+
+La carte coprocesseur 80186 et ses fichiers de signaux, de routage Tube, de constantes et de contexte sont rangés sous `Machines/BbcMaster/Master512/Coprocessor/`, avec les noms `BbcMaster.512.Coprocessor.*.cs`. Elle appartient à cette machine. Les consommateurs utilisent ses nouveaux namespaces ; les algorithmes et le raccordement des workers restent identiques. Les anciens dossiers partagés Tube/Services, Tube/Contracts et Tube/Constants devenus vides sont supprimés.
+
+Déplacements appliqués sans compilation ni exécution.
+
+### Nomenclature des fichiers 80186
+
+Les fichiers du processeur utilisent désormais le préfixe `Cpu.80186`, notamment `CPU/Intel/MCS80x86/80186/Services/Cpu.80186.cs`, comme les fichiers `Execution/Dynarec/Cpu.80186.*.cs`. Les types et l’API du processeur restent identiques ; ces renommages conservent le contenu des fichiers.

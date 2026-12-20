@@ -1,10 +1,10 @@
-using C = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
+using Acia6850Constants = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
 
 namespace RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Services;
 
 public sealed partial class Acia6850
 {
-    private int _receiveStep = C.IdleReceiveStep;
+    private int _receiveStep = Acia6850Constants.IdleReceiveStep;
     private int _receiveValue;
     private int _receiveClockCounter;
     private bool _receiveParity;
@@ -12,7 +12,7 @@ public sealed partial class Acia6850
     private bool _receiveDiscard;
     private bool _receiveWaitMark;
 
-    public bool Receiving => _receiveStep != C.IdleReceiveStep;
+    public bool Receiving => _receiveStep != Acia6850Constants.IdleReceiveStep;
 
     /// <summary>Le proprietaire a deja reconnu le start ; les prochains appels donnent les centres des bits utiles.</summary>
     public void BeginReceive()
@@ -30,7 +30,7 @@ public sealed partial class Acia6850
 
     public void CancelReceive()
     {
-        _receiveStep = C.IdleReceiveStep;
+        _receiveStep = Acia6850Constants.IdleReceiveStep;
         _receiveClockCounter = 0;
     }
 
@@ -48,7 +48,7 @@ public sealed partial class Acia6850
             }
             else if (value)
                 _receiveClockCounter = 0;
-            else if (++_receiveClockCounter >= Math.Max(C.DirectClockDivider, _divider / C.HalfBitDivisor))
+            else if (++_receiveClockCounter >= Math.Max(Acia6850Constants.DirectClockDivider, _divider / Acia6850Constants.HalfBitDivisor))
                 BeginReceive();
             return;
         }
@@ -62,10 +62,10 @@ public sealed partial class Acia6850
     {
         SampleDcd();
         if (_masterReset || _dcdObserved || !Receiving) return;
-        var payloadBits = _dataBits + (_hasParity ? C.LeastSignificantBit : 0);
+        var payloadBits = _dataBits + (_hasParity ? Acia6850Constants.LeastSignificantBit : 0);
         if (_receiveStep < _dataBits)
         {
-            if (value) _receiveValue |= C.LeastSignificantBit << _receiveStep;
+            if (value) _receiveValue |= Acia6850Constants.LeastSignificantBit << _receiveStep;
             _receiveParity ^= value;
         }
         else if (_hasParity && _receiveStep == _dataBits)
@@ -74,7 +74,7 @@ public sealed partial class Acia6850
             _receiveFraming = !value; // Only the first stop bit determines FE.
 
         // The loss starts at the midpoint of the final payload bit, before the stop interval.
-        if (_receiveStep == payloadBits - C.LeastSignificantBit && (_status & C.ReceiveDataFull) != 0)
+        if (_receiveStep == payloadBits - Acia6850Constants.LeastSignificantBit && (_status & Acia6850Constants.ReceiveDataFull) != 0)
         {
             _receiveDiscard = true;
             _overrunPending = true;
@@ -82,15 +82,15 @@ public sealed partial class Acia6850
         }
         ++_receiveStep;
         if (_receiveStep < payloadBits + _stopBits && !_receiveFraming) return;
-        _receiveStep = C.IdleReceiveStep;
+        _receiveStep = Acia6850Constants.IdleReceiveStep;
         _receiveWaitMark = _receiveFraming;
-        if (!_receiveDiscard && (_status & C.ReceiveDataFull) == 0)
+        if (!_receiveDiscard && (_status & Acia6850Constants.ReceiveDataFull) == 0)
         {
-            _data = (byte)(_receiveValue & ((C.LeastSignificantBit << _dataBits) - C.LeastSignificantBit));
-            _status &= unchecked((byte)~C.ReceiveErrors);
-            _status |= C.ReceiveDataFull;
-            if (_receiveFraming) _status |= C.FramingError;
-            if (_hasParity && _receiveParity != _oddParity) _status |= C.ParityError;
+            _data = (byte)(_receiveValue & ((Acia6850Constants.LeastSignificantBit << _dataBits) - Acia6850Constants.LeastSignificantBit));
+            _status &= unchecked((byte)~Acia6850Constants.ReceiveErrors);
+            _status |= Acia6850Constants.ReceiveDataFull;
+            if (_receiveFraming) _status |= Acia6850Constants.FramingError;
+            if (_hasParity && _receiveParity != _oddParity) _status |= Acia6850Constants.ParityError;
         }
         else if (!_receiveDiscard)
             _overrunPending = true;
@@ -104,7 +104,7 @@ public sealed partial class Acia6850
         if (_dcdObserved)
         {
             CancelReceive();
-            _status &= unchecked((byte)~C.ReceiveDataFull);
+            _status &= unchecked((byte)~Acia6850Constants.ReceiveDataFull);
             if (!_masterReset)
             {
                 _dcdPending = true;

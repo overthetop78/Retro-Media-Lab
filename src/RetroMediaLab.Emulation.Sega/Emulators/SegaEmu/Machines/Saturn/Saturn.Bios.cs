@@ -34,35 +34,35 @@ internal sealed class SaturnBios<TCpu, TMemory>(
 
     private readonly uint[][] _interruptList = [new uint[0x80], new uint[0x80]];
 
-    public void Initialize(MemoryMap master)
+    public void Initialize(TMemory master)
     {
-        master.MappedMemoryWriteLongNocache(0x06000600, 0x002B0009);
-        master.MappedMemoryWriteLongNocache(0x06000604, 0xE0F0600C);
-        master.MappedMemoryWriteLongNocache(0x06000608, 0x400E8BFE);
-        master.MappedMemoryWriteLongNocache(0x0600060C, 0x00090009);
-        master.MappedMemoryWriteLongNocache(0x06000610, 0x000B0009);
+        master.Write32(0x06000600, 0x002B0009);
+        master.Write32(0x06000604, 0xE0F0600C);
+        master.Write32(0x06000608, 0x400E8BFE);
+        master.Write32(0x0600060C, 0x00090009);
+        master.Write32(0x06000610, 0x000B0009);
 
         for (uint i = 0; i < 0x200; i += 4)
         {
-            master.MappedMemoryWriteLongNocache(0x06000000 + i, 0x06000600);
-            master.MappedMemoryWriteLongNocache(0x06000400 + i, 0x06000600);
+            master.Write32(0x06000000 + i, 0x06000600);
+            master.Write32(0x06000400 + i, 0x06000600);
             _interruptList[0][i >> 2] = 0x06000600;
             _interruptList[1][i >> 2] = 0x06000600;
         }
 
-        master.MappedMemoryWriteLongNocache(0x06000010, 0x06000604);
-        master.MappedMemoryWriteLongNocache(0x06000018, 0x06000604);
-        master.MappedMemoryWriteLongNocache(0x06000024, 0x06000604);
-        master.MappedMemoryWriteLongNocache(0x06000028, 0x06000604);
+        master.Write32(0x06000010, 0x06000604);
+        master.Write32(0x06000018, 0x06000604);
+        master.Write32(0x06000024, 0x06000604);
+        master.Write32(0x06000028, 0x06000604);
         _interruptList[0][4] = 0x06000604;
         _interruptList[0][6] = 0x06000604;
         _interruptList[0][9] = 0x06000604;
         _interruptList[0][10] = 0x06000604;
 
-        master.MappedMemoryWriteLongNocache(0x06000410, 0x06000604);
-        master.MappedMemoryWriteLongNocache(0x06000418, 0x06000604);
-        master.MappedMemoryWriteLongNocache(0x06000424, 0x06000604);
-        master.MappedMemoryWriteLongNocache(0x06000428, 0x06000604);
+        master.Write32(0x06000410, 0x06000604);
+        master.Write32(0x06000418, 0x06000604);
+        master.Write32(0x06000424, 0x06000604);
+        master.Write32(0x06000428, 0x06000604);
         _interruptList[1][4] = 0x06000604;
         _interruptList[1][6] = 0x06000604;
         _interruptList[1][9] = 0x06000604;
@@ -70,36 +70,36 @@ internal sealed class SaturnBios<TCpu, TMemory>(
 
         for (uint i = 0; i < 0x38; i += 4)
         {
-            master.MappedMemoryWriteLongNocache(0x06000100 + i, 0x00000400 + i);
+            master.Write32(0x06000100 + i, 0x00000400 + i);
             _interruptList[0][0x40 + (i >> 2)] = 0x00000400 + i;
         }
         for (uint i = 0; i < 0x40; i += 4)
         {
-            master.MappedMemoryWriteLongNocache(0x06000140 + i, 0x00000440 + i);
+            master.Write32(0x06000140 + i, 0x00000440 + i);
             _interruptList[0][0x50 + (i >> 2)] = 0x00000440 + i;
         }
         for (uint i = 0; i < 0x100; i += 4)
-            master.MappedMemoryWriteLongNocache(0x06000A00 + i, 0x06000610);
+            master.Write32(0x06000A00 + i, 0x06000610);
 
-        master.MappedMemoryWriteLongNocache(0x06000210, 0x00000210);
-        master.MappedMemoryWriteLongNocache(0x0600026C, 0x0000026C);
-        master.MappedMemoryWriteLongNocache(0x06000274, 0x00000274);
-        master.MappedMemoryWriteLongNocache(0x06000280, 0x00000280);
-        master.MappedMemoryWriteLongNocache(0x0600029C, 0x0000029C);
-        master.MappedMemoryWriteLongNocache(0x060002DC, 0x000002DC);
-        master.MappedMemoryWriteLongNocache(0x06000300, 0x00000300);
-        master.MappedMemoryWriteLongNocache(0x06000304, 0x00000304);
-        master.MappedMemoryWriteLongNocache(0x06000310, 0x00000310);
-        master.MappedMemoryWriteLongNocache(0x06000314, 0x00000314);
-        master.MappedMemoryWriteLongNocache(0x06000320, 0x00000320);
-        master.MappedMemoryWriteLongNocache(0x06000324, 0x00000000);
-        master.MappedMemoryWriteLongNocache(0x06000330, 0x00000330);
-        master.MappedMemoryWriteLongNocache(0x06000334, 0x00000334);
-        master.MappedMemoryWriteLongNocache(0x06000340, 0x00000340);
-        master.MappedMemoryWriteLongNocache(0x06000344, 0x00000344);
-        master.MappedMemoryWriteLongNocache(0x06000348, 0xFFFFFFFF);
-        master.MappedMemoryWriteLongNocache(0x06000354, 0x00000000);
-        master.MappedMemoryWriteLongNocache(0x06000358, 0x00000358);
+        master.Write32(0x06000210, 0x00000210);
+        master.Write32(0x0600026C, 0x0000026C);
+        master.Write32(0x06000274, 0x00000274);
+        master.Write32(0x06000280, 0x00000280);
+        master.Write32(0x0600029C, 0x0000029C);
+        master.Write32(0x060002DC, 0x000002DC);
+        master.Write32(0x06000300, 0x00000300);
+        master.Write32(0x06000304, 0x00000304);
+        master.Write32(0x06000310, 0x00000310);
+        master.Write32(0x06000314, 0x00000314);
+        master.Write32(0x06000320, 0x00000320);
+        master.Write32(0x06000324, 0x00000000);
+        master.Write32(0x06000330, 0x00000330);
+        master.Write32(0x06000334, 0x00000334);
+        master.Write32(0x06000340, 0x00000340);
+        master.Write32(0x06000344, 0x00000344);
+        master.Write32(0x06000348, 0xFFFFFFFF);
+        master.Write32(0x06000354, 0x00000000);
+        master.Write32(0x06000358, 0x00000358);
     }
 
     private static void SetScuInterrupt(TCpu sh, TMemory memory)

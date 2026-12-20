@@ -1,7 +1,7 @@
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Contracts;
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums;
-using V = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Models.Tms9918VramTiming;
-using K = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
+using Tms9918VramTiming = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Models.Tms9918VramTiming;
+using Tms9918VramSlotKind = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -48,17 +48,17 @@ public sealed partial class Tms9918A
     public long ProjectedReadCycles => _projectedReadCycles;
     public long ReadPhaseVisitsEliminated => _readPhaseVisitsEliminated;
 
-    private int ProjectedReadStep => _time - _vramStarted < V.RasAssert ? 1
-        : _time - _vramStarted < V.CasAssert ? 2
-        : _time - _vramStarted < V.RasRelease ? 6 : 7;
+    private int ProjectedReadStep => _time - _vramStarted < Tms9918VramTiming.RasAssert ? 1
+        : _time - _vramStarted < Tms9918VramTiming.CasAssert ? 2
+        : _time - _vramStarted < Tms9918VramTiming.RasRelease ? 6 : 7;
     private long ObservedVramDue => !_projectedRead ? _vramDue : checked(_vramStarted
-        + (ProjectedReadStep switch { 1 => V.RasAssert, 2 => V.CasAssert, 6 => V.RasRelease, _ => V.CasRelease }));
+        + (ProjectedReadStep switch { 1 => Tms9918VramTiming.RasAssert, 2 => Tms9918VramTiming.CasAssert, 6 => Tms9918VramTiming.RasRelease, _ => Tms9918VramTiming.CasRelease }));
 
     private void MaterializeProjectedReadPins()
     {
         if (!_projectedRead) return;
         int step = ProjectedReadStep;
-        int offset = step switch { 1 => 0, 2 => V.RasAssert, 6 => V.CasAssert, _ => V.RasRelease };
+        int offset = step switch { 1 => 0, 2 => Tms9918VramTiming.RasAssert, 6 => Tms9918VramTiming.CasAssert, _ => Tms9918VramTiming.RasRelease };
         _vramStep = step;
         _vramBus.MaterializeReadPrefix(checked(_vramStarted + offset), new(
             step < 6 ? _vramRow : _vramColumn, _vramAddressKnown,
@@ -161,7 +161,7 @@ public sealed partial class Tms9918A
         _vramBus.SetInputData(timeNanoseconds, data, known, intermediateTransition);
     }
 
-    private void ArmCpuVramRequest() => _cpuReadyHalfEdge = checked(_clock.HalfEdges + V.CpuPreparationHalfEdges);
+    private void ArmCpuVramRequest() => _cpuReadyHalfEdge = checked(_clock.HalfEdges + Tms9918VramTiming.CpuPreparationHalfEdges);
 
     private void SelectVramSlot(int dot, int line)
     {
@@ -171,8 +171,8 @@ public sealed partial class Tms9918A
         // deux lignes avant la sortie, puis les quatre canaux sont chargés.
         // Garder le calendrier existant ; la phase verticale est nominale,
         // pas une nouvelle caractérisation des broches pendant la bordure.
-        bool spritePreparation = line == 261 && slot.Kind is >= K.SpriteVisibility and <= K.SpritePatternRight
-            || line == 260 && dot >= 316 && slot.Kind == K.SpriteVisibility;
+        bool spritePreparation = line == 261 && slot.Kind is >= Tms9918VramSlotKind.SpriteVisibility and <= Tms9918VramSlotKind.SpritePatternRight
+            || line == 260 && dot >= 316 && slot.Kind == Tms9918VramSlotKind.SpriteVisibility;
         bool refresh = !_registers.DisplayEnabled || (line >= 192
             && !spritePreparation && !(nextLine == 0 && dot >= 332));
         if (refresh) slot = Tms9918VramSchedule.At(dot, _registers.Mode, true);
@@ -182,26 +182,26 @@ public sealed partial class Tms9918A
         int targetLine = dot >= (_registers.UsesTextTiming ? 338 : 332) ? nextLine : line;
         switch (slot.Kind)
         {
-            case K.Cpu:
+            case Tms9918VramSlotKind.Cpu:
                 if (!_memory.HasPendingRequest || _cpuVramInService || _clock.HalfEdges < _cpuReadyHalfEdge) return;
                 var request = _memory.CurrentRequest;
                 address = new(request.Address ?? 0, request.Address.HasValue && request.Qualified);
                 write = request.Operation == Tms9918CpuVramOperation.Write;
                 data = request.Data;
                 break;
-            case K.Refresh:
+            case Tms9918VramSlotKind.Refresh:
                 address = new(_refreshRow, true);
                 _refreshRow = (byte)((_refreshRow + 1) & 127);
                 break;
-            case K.BackgroundName:
+            case Tms9918VramSlotKind.BackgroundName:
                 if (targetLine >= 192) return;
                 address = Tms9918BackgroundAddresses.Name(_registers, targetLine, slot.Index);
                 break;
-            case K.BackgroundColour:
+            case Tms9918VramSlotKind.BackgroundColour:
                 if (targetLine >= 192) return;
                 address = Tms9918BackgroundAddresses.Colour(_registers, targetLine, _background.Name, _background.NameKnown);
                 break;
-            case K.BackgroundPattern:
+            case Tms9918VramSlotKind.BackgroundPattern:
                 if (targetLine >= 192) return;
                 address = Tms9918BackgroundAddresses.Pattern(_registers, targetLine, _background.Name, _background.NameKnown);
                 break;
@@ -221,7 +221,7 @@ public sealed partial class Tms9918A
         else
         { _vramRow = (byte)((value & 63) | ((value >> 6) & 64)); _vramColumn = (byte)(((value >> 6) & 63) | ((value >> 7) & 64)); }
         _vramSlot = slot;
-        if (slot.Kind == K.Cpu) _cpuVramInService = true;
+        if (slot.Kind == Tms9918VramSlotKind.Cpu) _cpuVramInService = true;
         _vramAddressKnown = address.Qualified;
         _vramWrite = write;
         _vramWriteData = data;
@@ -229,14 +229,14 @@ public sealed partial class Tms9918A
         _vramStarted = _time;
         _vramStartedHalfEdge = _clock.HalfEdges;
         _vramStep = 1;
-        SetVramDeadline(checked(_time + V.RasAssert));
+        SetVramDeadline(checked(_time + Tms9918VramTiming.RasAssert));
         _vramReadWaveRouted = false;
         if (!write && _vramWriteEnd < 0 && VramPins.RasHigh && VramPins.CasHigh && VramPins.ReadWriteHigh
             && VramReadCycleProduced is { } receiver)
         {
-            var cycle = new Tms9918VramReadCycle(_time, checked(_time + V.RasAssert),
-                checked(_time + V.CasAssert), checked(_time + V.RasRelease),
-                checked(_time + V.CasRelease), _vramRow, _vramColumn, address.Qualified);
+            var cycle = new Tms9918VramReadCycle(_time, checked(_time + Tms9918VramTiming.RasAssert),
+                checked(_time + Tms9918VramTiming.CasAssert), checked(_time + Tms9918VramTiming.RasRelease),
+                checked(_time + Tms9918VramTiming.CasRelease), _vramRow, _vramColumn, address.Qualified);
             bool wasPublishing = _publishing;
             _publishing = true;
             try { _vramReadWaveRouted = receiver(in cycle); }
@@ -249,7 +249,7 @@ public sealed partial class Tms9918A
         {
             _projectedRead = true;
             _projectedReadCycles++;
-            SetVramDeadline(checked(_vramStarted + V.CasRelease));
+            SetVramDeadline(checked(_vramStarted + Tms9918VramTiming.CasRelease));
         }
         PublishDeadline();
     }
@@ -269,42 +269,42 @@ public sealed partial class Tms9918A
         {
             case 1:
                 pins = pins with { RasHigh = false };
-                nextOffset = V.CasAssert;
+                nextOffset = Tms9918VramTiming.CasAssert;
                 break;
             case 2:
                 pins = pins with { CasHigh = false, AddressData = _vramColumn, AddressDataKnown = _vramAddressKnown };
-                nextOffset = V.Column;
+                nextOffset = Tms9918VramTiming.Column;
                 break;
             case 3:
                 pins = pins with { AddressData = _vramColumn, AddressDataKnown = _vramAddressKnown };
-                nextOffset = _vramWrite ? V.WriteData : V.RasRelease;
+                nextOffset = _vramWrite ? Tms9918VramTiming.WriteData : Tms9918VramTiming.RasRelease;
                 if (!_vramWrite) _vramStep = 6;
                 break;
             case 4:
                 // Pas de second bufferCPU capturé à la sélection d'adresse :
                 // présenter le registre partagé à la vraie phase de données.
-                if (_vramSlot.Kind == K.Cpu)
+                if (_vramSlot.Kind == Tms9918VramSlotKind.Cpu)
                 {
                     _vramWriteData = _memory.Data;
                     _vramAddressKnown &= _memory.CurrentRequest.Qualified && _memory.DataKnown;
                 }
                 pins = pins with { AddressData = _vramWriteData, AddressDataKnown = _vramAddressKnown };
-                nextOffset = V.WriteAssert;
+                nextOffset = Tms9918VramTiming.WriteAssert;
                 break;
             case 5:
                 pins = pins with { ReadWriteHigh = false };
-                nextOffset = V.RasRelease;
+                nextOffset = Tms9918VramTiming.RasRelease;
                 break;
             case 6:
                 pins = pins with { RasHigh = true };
-                nextOffset = V.CasRelease;
+                nextOffset = Tms9918VramTiming.CasRelease;
                 break;
             case 7:
                 _vramDue = -1;
                 if (_vramWrite)
                 {
                     QueueRamLoad(0, _vramAddressKnown, true);
-                    _vramWriteEnd = checked(_vramStarted + V.WriteRelease);
+                    _vramWriteEnd = checked(_vramStarted + Tms9918VramTiming.WriteRelease);
                 }
                 RefreshNextDeadline();
                 _vramBus.ApplyOutputs(_time, pins with { CasHigh = true });
@@ -320,7 +320,7 @@ public sealed partial class Tms9918A
 
     private void CaptureVramRead(Tms9918VramRead read)
     {
-        if (!_vramActive || _vramWrite || _vramSlot.Kind == K.Refresh) return;
+        if (!_vramActive || _vramWrite || _vramSlot.Kind == Tms9918VramSlotKind.Refresh) return;
         QueueRamLoad(read.Data, read.DataKnown && _vramAddressKnown, false);
     }
 
@@ -328,7 +328,7 @@ public sealed partial class Tms9918A
     {
         if (_ramLoadActive) throw new InvalidOperationException("VDP RAM latch was not consumed at its phase.");
         _ramSlot = _vramSlot; _ramData = data; _ramDataKnown = known; _ramCpuWrite = cpuWrite;
-        _ramLoadHalfEdge = checked(_vramStartedHalfEdge + V.RamLatchHalfEdges);
+        _ramLoadHalfEdge = checked(_vramStartedHalfEdge + Tms9918VramTiming.RamLatchHalfEdges);
         _ramLoadActive = true;
     }
 
@@ -337,14 +337,14 @@ public sealed partial class Tms9918A
         _ramLoadActive = false;
         switch (_ramSlot.Kind)
         {
-            case K.Cpu:
+            case Tms9918VramSlotKind.Cpu:
                 _cpuVramInService = false;
                 if (_ramCpuWrite) _memory.CompleteWrite();
                 else _memory.CompleteRead(_ramData, _ramDataKnown);
                 break;
-            case K.BackgroundName: _background.LoadName(_ramData, _ramDataKnown); break;
-            case K.BackgroundColour: _background.LoadColour(_ramData, _ramDataKnown); break;
-            case K.BackgroundPattern: _background.LoadPattern(_ramData, _ramDataKnown); break;
+            case Tms9918VramSlotKind.BackgroundName: _background.LoadName(_ramData, _ramDataKnown); break;
+            case Tms9918VramSlotKind.BackgroundColour: _background.LoadColour(_ramData, _ramDataKnown); break;
+            case Tms9918VramSlotKind.BackgroundPattern: _background.LoadPattern(_ramData, _ramDataKnown); break;
             default: LoadSpriteByte(_ramSlot, _ramData, _ramDataKnown); break;
         }
     }

@@ -1,4 +1,4 @@
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Chips.Video.Sega.VDP1;
 
 public struct Vdp1Registers
 {

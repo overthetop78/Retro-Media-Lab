@@ -8,18 +8,18 @@ Modèles énumérés/référencés : `BbcMaster128`, `BbcMicroModelA`, `BbcMicro
 
 Catalogues sources :
 
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/ModelCatalog.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/Model.Catalog.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Common/Machines/Common/Dictionaries/HardwareModelCatalog.cs`
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/Common/Dictionaries/ModelCatalog.cs`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/Common/Dictionaries/Model.Catalog.cs`
 - `src/RetroMediaLab.Emulation.Acorn/Common/Machines/Common/Enums/MachineEnums.cs`
 
 Déclarations matérielles de stockage à relier aux références de lecteurs :
 
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/ModelCatalog.cs:16` : `HardwareModelFunctions.Values(HardwareStorageCapability.Tape),`
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/ModelCatalog.cs:22` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape),`
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/ModelCatalog.cs:28` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape),`
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/ModelCatalog.cs:34` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape),`
-- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/ModelCatalog.cs:40` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape, HardwareStorageCapability.Cartridge),`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/Model.Catalog.cs:16` : `HardwareModelFunctions.Values(HardwareStorageCapability.Tape),`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/Model.Catalog.cs:22` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape),`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/Model.Catalog.cs:28` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape),`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/Model.Catalog.cs:34` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape),`
+- `src/RetroMediaLab.Emulation.Acorn/Common/Machines/BbcMicro/Dictionaries/Model.Catalog.cs:40` : `HardwareModelFunctions.Values(HardwareStorageCapability.Floppy, HardwareStorageCapability.Tape, HardwareStorageCapability.Cartridge),`
 
 Références acoustiques commerciales : à établir à partir des lecteurs intégrés et extensions déclarés ; ne pas attribuer un son PC générique à une machine différente.
 

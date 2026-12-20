@@ -3,7 +3,7 @@ using MemoryHandlers = RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts.Sh2MemoryHa
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
-    public sealed class Sh2Bus(
+    internal sealed class Sh2Bus(
         Sh2Core core,
         Action<int> addCycles,
         Action<int, int> sendInterrupt,

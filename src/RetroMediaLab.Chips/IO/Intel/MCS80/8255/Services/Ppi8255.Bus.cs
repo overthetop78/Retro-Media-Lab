@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Constants.Ppi8255Constants;
+using Ppi8255Constants = RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Constants.Ppi8255Constants;
 
 namespace RetroMediaLab.Chips.IO.Intel.MCS80.Chip8255.Services;
 
@@ -38,7 +38,7 @@ public sealed partial class Ppi8255
         {
             if (!_writeActive)
             {
-                _writeRegister = register & C.RegisterMask;
+                _writeRegister = register & Ppi8255Constants.RegisterMask;
                 _writeActive = true;
                 BeginWrite(_writeRegister);
             }
@@ -47,12 +47,12 @@ public sealed partial class Ppi8255
         if (!reading) return null;
         if (!_readActive)
         {
-            _readRegister = register & C.RegisterMask;
+            _readRegister = register & Ppi8255Constants.RegisterMask;
             _readActive = true;
             BeginRead(_readRegister);
         }
-        if (_resetHigh || _readRegister == C.Control) return null;
-        var sampled = _readRegister == C.PortC ? ReadC() : ReadData(_readRegister);
+        if (_resetHigh || _readRegister == Ppi8255Constants.Control) return null;
+        var sampled = _readRegister == Ppi8255Constants.PortC ? ReadC() : ReadData(_readRegister);
         return _resetHigh ? null : sampled;
     }
 }

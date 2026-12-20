@@ -147,3 +147,9 @@ La fermeture demande l’arrêt des deux workers SH7095 avant de rejoindre le pr
 Le worker secondaire appelle désormais `Cpu68000.RequestExecutionExit()` au lieu d’une demande vide. La demande appartient à chaque instance ; elle est publiée sans prendre le verrou d’exécution du CPU. La boucle observe cette demande avant son entrée puis après une instruction complète, avec la même frontière pour l’interpréteur et la traduction native. Elle ne modifie pas les cycles restants pour simuler leur consommation et ne coupe pas un helper au milieu de ses effets. Les appels imbriqués conservent la demande jusqu’au retour extérieur. Le reset la remet à zéro ; elle ne fait pas partie du contexte matériel sauvegardé.
 
 Les fichiers concernés sont `Execution/Services/Dynarec/M68000.Dynarec.Lifecycle.cs`, `Execution/Services/Cpu68000.cs` et `MegaCd/Hardware/Scd.Cpu.Worker.cs`. Le raccordement est écrit dans les sources ; aucune exécution ou mesure ne permet encore de valider la pause et la fermeture. Le transfert secondaire reste séquentiel avec le travail hôte, comme décrit précédemment.
+
+### Retour des propriétaires SH7095
+
+Les deux instances SH7095 possèdent leurs workers distincts lorsque l’option machine active ce raccordement. La boucle propriétaire rend maintenant la main dès que `Execute` annonce `ExecutionStopped` ou retourne zéro cycle, au lieu de recommencer immédiatement une exécution interrompue. Le résultat du worker compte sa tranche matérielle seulement lorsque la cible de temps est atteinte et transmet l’arrêt de la puce. Le mode mono conserve le même appel à l’API du SH7095.
+
+Modification écrite dans les sources, sans compilation ni exécution.

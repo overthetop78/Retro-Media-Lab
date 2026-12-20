@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Enums;
-using C = RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Constants.ArchimedesKeyboardConstants;
+using ArchimedesKeyboardConstants = RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Constants.ArchimedesKeyboardConstants;
 
 namespace RetroMediaLab.Chips.IO.Acorn.Archimedes.Keyboard.Interfaces;
 /// <summary>Contrat matériel du composant ArchimedesKeyboard ; aucune ressource hôte n'est possédée par ce contrat.</summary>

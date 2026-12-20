@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using System.Globalization;
-using C = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
+using Cpu6809Constants = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
 
@@ -45,19 +45,19 @@ public sealed partial class Cpu6809
     {
         if (_irqInput == active) return;
         _irqInput = active;
-        _interruptClockStages = C.InterruptClockStages;
+        _interruptClockStages = Cpu6809Constants.InterruptClockStages;
     }
     public void SetFirq(bool active)
     {
         if (_firqInput == active) return;
         _firqInput = active;
-        _interruptClockStages = C.InterruptClockStages;
+        _interruptClockStages = Cpu6809Constants.InterruptClockStages;
     }
     public void SetNmi(bool active)
     {
         if (_nmiInput == active) return;
         _nmiInput = active;
-        _interruptClockStages = C.InterruptClockStages;
+        _interruptClockStages = Cpu6809Constants.InterruptClockStages;
     }
     private bool _nmiLevel;
     private bool _nmiPending;
@@ -68,8 +68,8 @@ public sealed partial class Cpu6809
     private int _indexedCycles;
     private int _pendingPage;
     private ushort _wordResult;
-    private byte _immediateStoreFlags = C.Negative;
-    private ushort D { get => (ushort)(A << C.ByteBits | B); set { A = (byte)(value >> C.ByteBits); B = (byte)value; } }
+    private byte _immediateStoreFlags = Cpu6809Constants.Negative;
+    private ushort D { get => (ushort)(A << Cpu6809Constants.ByteBits | B); set { A = (byte)(value >> Cpu6809Constants.ByteBits); B = (byte)value; } }
 
     public void Reset()
     {
@@ -86,11 +86,11 @@ public sealed partial class Cpu6809
     {
         // A retained physical RESET has already spent its assertion cycle.
         // Figure 6, note 3: three FFFE cycles remain after its release.
-        var internalCycles = _resetLatched ? C.ResetReleaseInternalCycles : C.ResetInternalCycles;
+        var internalCycles = _resetLatched ? Cpu6809Constants.ResetReleaseInternalCycles : Cpu6809Constants.ResetInternalCycles;
         _resetLatched = _haltAcknowledged = false;
         _interruptsInhibited = true;
         SetBusStatus(false, false);
-        CC |= C.IrqMask | C.FirqMask;
+        CC |= Cpu6809Constants.IrqMask | Cpu6809Constants.FirqMask;
         DP = 0;
         _nmiPending = _stackInitialized = _sync = _cwai = _freeRun = false;
         _nmiLevel = _nmiInput;
@@ -99,12 +99,12 @@ public sealed partial class Cpu6809
         _firqClocked = _firqSampled = false;
         _interruptClockStages = 0;
         _pendingPage = 0;
-        _immediateStoreFlags = C.Negative;
+        _immediateStoreFlags = Cpu6809Constants.Negative;
         var start = _processorCycles;
         for (var cycle = 0; cycle < internalCycles; cycle++)
-            ProcessorCycle(address: C.ResetVector);
-        PC = ReadVector(C.ResetVector);
-        Pad(start, internalCycles + C.ResetVectorAndRecoveryCycles);
+            ProcessorCycle(address: Cpu6809Constants.ResetVector);
+        PC = ReadVector(Cpu6809Constants.ResetVector);
+        Pad(start, internalCycles + Cpu6809Constants.ResetVectorAndRecoveryCycles);
     }
 
     public void Step()
@@ -135,10 +135,10 @@ public sealed partial class Cpu6809
         var opcode = Fetch();
         var page = _pendingPage;
         var prefixes = 0;
-        while (opcode is C.FirstPrefix or C.SecondPrefix)
+        while (opcode is Cpu6809Constants.FirstPrefix or Cpu6809Constants.SecondPrefix)
         {
             if (page == 0) page = opcode;
-            if (++prefixes == C.AddressSpaceSize) { _pendingPage = page; return; }
+            if (++prefixes == Cpu6809Constants.AddressSpaceSize) { _pendingPage = page; return; }
             opcode = Fetch();
         }
         _pendingPage = 0;
@@ -162,16 +162,16 @@ public sealed partial class Cpu6809
         }
         return Read(PC++);
     }
-    private ushort FetchWord() { var high = Fetch(); return (ushort)(high << C.ByteBits | Fetch()); }
-    private ushort ReadWord(ushort address) { var high = Read(address); return (ushort)(high << C.ByteBits | Read((ushort)(address + 1))); }
+    private ushort FetchWord() { var high = Fetch(); return (ushort)(high << Cpu6809Constants.ByteBits | Fetch()); }
+    private ushort ReadWord(ushort address) { var high = Read(address); return (ushort)(high << Cpu6809Constants.ByteBits | Read((ushort)(address + 1))); }
     private ushort ReadVector(ushort address)
     {
-        if (_resetSequence && address == C.ResetVector)
+        if (_resetSequence && address == Cpu6809Constants.ResetVector)
         {
             // Figure 9: no interrupt is latched before RESET acknowledge (BS high).
             // A pre-existing NMI level is not a fresh edge after this acknowledge.
             _nmiClocked = _nmiLevel = _nmiInput;
-            _interruptClockStages = C.InterruptClockStages;
+            _interruptClockStages = Cpu6809Constants.InterruptClockStages;
             _interruptsInhibited = false;
         }
         SetBusStatus(false, true);
@@ -179,14 +179,14 @@ public sealed partial class Cpu6809
         SetBusStatus(false, false);
         return value;
     }
-    private void WriteWord(ushort address, ushort value) { Write(address, (byte)(value >> C.ByteBits)); Write((ushort)(address + 1), (byte)value); }
+    private void WriteWord(ushort address, ushort value) { Write(address, (byte)(value >> Cpu6809Constants.ByteBits)); Write((ushort)(address + 1), (byte)value); }
     private void Pad(long start, int cycles) { while (_processorCycles - start < cycles) Tick(); }
     private void Idle(int cycles = 1) { for (var cycle = 0; cycle < cycles; cycle++) Tick(); }
     private bool IsSet(byte flag) => (CC & flag) != 0;
     private void Flag(byte flag, bool set) => CC = set ? (byte)(CC | flag) : (byte)(CC & ~flag);
-    private byte Nz(byte value) { Flag(C.Negative, (value & C.ByteSign) != 0); Flag(C.Zero, value == 0); return value; }
-    private ushort Nz(ushort value) { Flag(C.Negative, (value & C.WordSign) != 0); Flag(C.Zero, value == 0); return value; }
-    private byte Load(byte value) { Flag(C.Overflow, false); return Nz(value); }
-    private ushort Load(ushort value) { Flag(C.Overflow, false); return Nz(value); }
-    private static Exception Illegal(byte opcode) => new NotSupportedException(opcode.ToString(C.OpcodeFormat, CultureInfo.InvariantCulture));
+    private byte Nz(byte value) { Flag(Cpu6809Constants.Negative, (value & Cpu6809Constants.ByteSign) != 0); Flag(Cpu6809Constants.Zero, value == 0); return value; }
+    private ushort Nz(ushort value) { Flag(Cpu6809Constants.Negative, (value & Cpu6809Constants.WordSign) != 0); Flag(Cpu6809Constants.Zero, value == 0); return value; }
+    private byte Load(byte value) { Flag(Cpu6809Constants.Overflow, false); return Nz(value); }
+    private ushort Load(ushort value) { Flag(Cpu6809Constants.Overflow, false); return Nz(value); }
+    private static Exception Illegal(byte opcode) => new NotSupportedException(opcode.ToString(Cpu6809Constants.OpcodeFormat, CultureInfo.InvariantCulture));
 }

@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Contracts;
-using T = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Constants.Tms9918CpuTimingRequirements;
+using Tms9918CpuTimingRequirements = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Constants.Tms9918CpuTimingRequirements;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -45,9 +45,9 @@ internal sealed class Tms9918CpuWriteBus
         bool dataChanged = previous.Pins.Data != pins.Data || previous.Pins.DataKnown != pins.DataKnown;
         bool modeQualified = previous.ModeQualified;
         bool qualificationLost = previous.QualificationLost;
-        if (modeChanged && !previous.Pins.CswHigh && timeNanoseconds - previous.WriteStart < T.ModeHold)
+        if (modeChanged && !previous.Pins.CswHigh && timeNanoseconds - previous.WriteStart < Tms9918CpuTimingRequirements.ModeHold)
         { modeQualified = false; qualificationLost = true; }
-        if (dataChanged && previous.LastCapture is { } last && timeNanoseconds - last < T.DataHold)
+        if (dataChanged && previous.LastCapture is { } last && timeNanoseconds - last < Tms9918CpuTimingRequirements.DataHold)
             qualificationLost = true;
 
         long modeChange = modeChanged ? timeNanoseconds : previous.ModeChanged;
@@ -59,14 +59,14 @@ internal sealed class Tms9918CpuWriteBus
         if (falling)
         {
             writeStart = timeNanoseconds; writeMode = pins.Mode;
-            modeQualified = timeNanoseconds - modeChange >= T.ModeSetup;
+            modeQualified = timeNanoseconds - modeChange >= Tms9918CpuTimingRequirements.ModeSetup;
             qualificationLost |= !modeQualified;
         }
         if (!pins.CswHigh && !pins.CsrHigh)
         { modeQualified = false; qualificationLost = true; }
         bool qualified = modeQualified && pins.CsrHigh && previous.Pins.CsrHigh && pins.DataKnown
-            && timeNanoseconds - dataChange >= T.DataSetup
-            && timeNanoseconds - writeStart >= T.WriteLow;
+            && timeNanoseconds - dataChange >= Tms9918CpuTimingRequirements.DataSetup
+            && timeNanoseconds - writeStart >= Tms9918CpuTimingRequirements.WriteLow;
         if (rising && !qualified) qualificationLost = true;
         _state = new(timeNanoseconds, pins, writeMode, modeQualified, writeStart, modeChange, dataChange,
             rising ? timeNanoseconds : previous.LastCapture, qualificationLost);

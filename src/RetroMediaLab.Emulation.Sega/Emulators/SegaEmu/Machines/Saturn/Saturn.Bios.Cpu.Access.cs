@@ -1,4 +1,3 @@
-using RetroMediaLab.Chips.CPU.Hitachi.SH2;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
@@ -14,20 +13,6 @@ internal interface ISaturnBiosCpu
     uint MultiplyAccumulatorHigh { get; set; }
     uint MultiplyAccumulatorLow { get; set; }
     void AddCycles(int cycles);
-}
-
-// Borrows the CPU API; no guest state or register array is exposed.
-internal readonly struct SaturnLegacyBiosCpu(Sh2Core cpu) : ISaturnBiosCpu
-{
-    public uint this[int register] { get => cpu[register]; set => cpu[register] = value; }
-    public uint PC { get => cpu.ProgramCounter; set => cpu.ProgramCounter = value; }
-    public uint PR { get => cpu.ProcedureRegister; set => cpu.ProcedureRegister = value; }
-    public uint GBR { get => cpu.GlobalBase; set => cpu.GlobalBase = value; }
-    public uint VBR { get => cpu.VectorBase; set => cpu.VectorBase = value; }
-    public uint StatusRegister { get => cpu.StatusRegister; set => cpu.StatusRegister = value; }
-    public uint MultiplyAccumulatorHigh { get => cpu.MultiplyAccumulatorHigh; set => cpu.MultiplyAccumulatorHigh = value; }
-    public uint MultiplyAccumulatorLow { get => cpu.MultiplyAccumulatorLow; set => cpu.MultiplyAccumulatorLow = value; }
-    public void AddCycles(int cycles) => cpu.AddCycles(unchecked((uint)cycles));
 }
 
 internal readonly struct SaturnChipBiosCpu(Sh7095 chip) : ISaturnBiosCpu

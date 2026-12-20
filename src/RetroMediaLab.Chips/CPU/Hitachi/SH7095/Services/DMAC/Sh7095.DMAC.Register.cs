@@ -1,3 +1,5 @@
+using Sh7095Constants = RetroMediaLab.Chips.CPU.Hitachi.SH7095.Constants.Sh7095Constants;
+
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
 
 public sealed partial class Sh7095
@@ -12,6 +14,13 @@ public sealed partial class Sh7095
 
     private void WriteDmaOperation(uint value)
     {
+        if (!UseDmaTiming)
+        {
+            SetIo32(Sh7095Constants.DmaOperationRegisterOffset, value & 15);
+            CompleteImmediateDma();
+            return;
+        }
+
         // AE/NMIF can only be cleared after reading them set (manual 9.2.7).
         byte flags = (byte)((_io[0x1b3] & 6) & ~(~value & _dmaStatusRead));
         _io[0x1b3] = (byte)(flags | (value & 9));
@@ -34,6 +43,15 @@ public sealed partial class Sh7095
     private void WriteDmaChannelRegister(uint address, uint value)
     {
         int offset = (int)(address & 511);
+        if (!UseDmaTiming)
+        {
+            if ((offset & 15) == 8) value &= 0x00ffffff;
+            else if ((offset & 15) == 12) value &= 0xffff;
+            SetIo32(offset, value);
+            if ((offset & 15) == 12 && (value & 3) == 1) CompleteImmediateDma();
+            UpdateInterrupt();
+            return;
+        }
         if ((offset & 15) == 8) value &= 0x00ffffff;
         else if ((offset & 15) == 12)
         {

@@ -1,15 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
-
-public interface IVdp2Video
-{
-    void StartVdp2Draw(Vdp2 vdp2);
-    void DrawVdp2Screens(Vdp2 vdp2, Vdp1 vdp1);
-    void EndVdp2Draw(Vdp2 vdp2, Vdp1 vdp1);
-    void DisplayVdp2Off();
-    void PutExternalBackgroundPixel(int priority, int x, int y, uint pixel);
-}
+namespace RetroMediaLab.Chips.Video.Sega.VDP2;
 
 public struct Vdp2Registers
 {

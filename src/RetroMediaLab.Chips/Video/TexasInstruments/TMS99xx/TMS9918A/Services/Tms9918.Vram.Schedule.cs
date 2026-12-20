@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Contracts;
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums;
-using K = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
+using Tms9918VramSlotKind = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -36,15 +36,15 @@ internal static class Tms9918VramSchedule
         var slots = new Tms9918VramSlot[Slots]; // zéro = CPU
         for (int column = 0, sprite = 8; column < 32; column++)
         {
-            Put(slots, 53 + 8 * column, K.BackgroundName, column);
-            Put(slots, 57 + 8 * column, K.BackgroundColour, column);
-            Put(slots, 59 + 8 * column, K.BackgroundPattern, column);
-            if ((column & 3) != 0) Put(slots, 55 + 8 * column, K.SpriteVisibility, sprite++);
+            Put(slots, 53 + 8 * column, Tms9918VramSlotKind.BackgroundName, column);
+            Put(slots, 57 + 8 * column, Tms9918VramSlotKind.BackgroundColour, column);
+            Put(slots, 59 + 8 * column, Tms9918VramSlotKind.BackgroundPattern, column);
+            if ((column & 3) != 0) Put(slots, 55 + 8 * column, Tms9918VramSlotKind.SpriteVisibility, sprite++);
         }
-        for (int sprite = 0; sprite < 8; sprite++) Put(slots, 37 + 2 * sprite, K.SpriteVisibility, sprite);
+        for (int sprite = 0; sprite < 8; sprite++) Put(slots, 37 + 2 * sprite, Tms9918VramSlotKind.SpriteVisibility, sprite);
         ReadOnlySpan<int> spriteCoordinates = [313, 325, 337, 17];
-        ReadOnlySpan<K> kinds = [K.SpriteY, K.SpriteX, K.SpriteName, K.SpriteColour,
-            K.SpritePatternLeft, K.SpritePatternRight];
+        ReadOnlySpan<Tms9918VramSlotKind> kinds = [Tms9918VramSlotKind.SpriteY, Tms9918VramSlotKind.SpriteX, Tms9918VramSlotKind.SpriteName, Tms9918VramSlotKind.SpriteColour,
+            Tms9918VramSlotKind.SpritePatternLeft, Tms9918VramSlotKind.SpritePatternRight];
         for (int sprite = 0; sprite < 4; sprite++)
             for (int part = 0; part < kinds.Length; part++)
             {
@@ -60,8 +60,8 @@ internal static class Tms9918VramSchedule
         var slots = new Tms9918VramSlot[Slots];
         for (int column = 0; column < 40; column++)
         {
-            Put(slots, 59 + 6 * column, K.BackgroundName, column);
-            Put(slots, 63 + 6 * column, K.BackgroundPattern, column);
+            Put(slots, 59 + 6 * column, Tms9918VramSlotKind.BackgroundName, column);
+            Put(slots, 63 + 6 * column, Tms9918VramSlotKind.BackgroundPattern, column);
         }
         return slots;
     }
@@ -70,7 +70,7 @@ internal static class Tms9918VramSchedule
     {
         var slots = (Tms9918VramSlot[])Graphics.Clone();
         for (int index = 0; index < slots.Length; index++)
-            if (slots[index].Kind == K.BackgroundColour) slots[index] = default;
+            if (slots[index].Kind == Tms9918VramSlotKind.BackgroundColour) slots[index] = default;
         return slots;
     }
 
@@ -78,16 +78,16 @@ internal static class Tms9918VramSchedule
     {
         var slots = new Tms9918VramSlot[Slots];
         for (int coordinate = 53; coordinate <= 305; coordinate += 4)
-            Put(slots, coordinate, K.Refresh, (coordinate - 53) / 4);
+            Put(slots, coordinate, Tms9918VramSlotKind.Refresh, (coordinate - 53) / 4);
         return slots;
     }
 
-    private static void Put(Tms9918VramSlot[] slots, int coordinate, K kind, int index)
+    private static void Put(Tms9918VramSlot[] slots, int coordinate, Tms9918VramSlotKind kind, int index)
     {
         int dot = (coordinate + 342 - CoordinateOrigin) % 342;
         if ((dot & 1) != 0) throw new InvalidOperationException("Invalid VRAM selection phase.");
         int slot = dot >> 1;
-        if (slots[slot].Kind != K.Cpu) throw new InvalidOperationException("Overlapping VRAM selections.");
+        if (slots[slot].Kind != Tms9918VramSlotKind.Cpu) throw new InvalidOperationException("Overlapping VRAM selections.");
         slots[slot] = new(kind, index);
     }
 }

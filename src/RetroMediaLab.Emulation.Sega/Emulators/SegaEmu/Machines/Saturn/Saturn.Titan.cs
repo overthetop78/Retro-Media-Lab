@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.Video.Sega.VDP2;
 using System.Runtime.ExceptionServices;
 using RetroMediaLab.Chips.Common.Multithreading;
 

@@ -283,7 +283,7 @@ public sealed partial class TubeUla
 }
 ```
 
-### `src\RetroMediaLab.Emulation.Acorn\Emulators\AcornEmu\Machines\BbcMaster\Tube\Contracts\Turbo.Board.State.cs`
+### `src\RetroMediaLab.Emulation.Acorn\Emulators\AcornEmu\Machines\BbcMaster\Turbo\Coprocessor\Contracts\BbcMaster.Turbo.Coprocessor.State.cs`
 
 Créer le fichier.
 
@@ -499,7 +499,7 @@ internal sealed partial class TurboBoard : ICpuBus, IDisposable
 }
 ```
 
-### `src\RetroMediaLab.Emulation.Acorn\Emulators\AcornEmu\Machines\BbcMaster\Tube\Services\Turbo.Board.State.cs`
+### `src\RetroMediaLab.Emulation.Acorn\Emulators\AcornEmu\Machines\BbcMaster\Turbo\Coprocessor\Services\BbcMaster.Turbo.Coprocessor.Board.State.cs`
 
 Créer le fichier.
 

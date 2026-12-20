@@ -38,7 +38,9 @@ internal sealed partial class Mega32X
             try
             {
                 RunProcessorCore(cpu, _cpuOwnerTargets[cpu], cancellationToken);
-                return new(1, cancellationToken.IsCancellationRequested);
+                var chip = _cpus[cpu]!;
+                return new(chip.Cycles >= _cpuOwnerTargets[cpu] ? 1UL : 0UL,
+                    cancellationToken.IsCancellationRequested || chip.ExecutionStopped);
             }
             catch (Exception error) { failure = error; throw; }
             finally { CompleteParallelCpu(cpu, failure); }

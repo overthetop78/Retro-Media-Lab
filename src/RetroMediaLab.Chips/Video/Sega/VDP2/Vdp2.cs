@@ -1,18 +1,16 @@
 using static RetroMediaLab.Chips.Common.Memory.MemoryAccess;
 
-namespace RetroMediaLab.Chips.Controllers.Sega;
+namespace RetroMediaLab.Chips.Video.Sega.VDP2;
 
 public sealed class Vdp2
 {
     public sealed record Connections(
         Func<int> LineCount,
-        IVdp2Video Video,
-        Vdp1 Vdp1,
+        Action CompleteFrame,
+        Action<bool> BeginFrame,
         Action SendVBlankIn,
         Action SendHBlankIn,
-        Action SendVBlankOut,
-        Func<bool> SlaveRunning,
-        Action<int, int> SendSlaveInterrupt);
+        Action SendVBlankOut);
 
     private readonly Connections _connections;
     private readonly byte[] _ram = new byte[0x80000];
@@ -148,25 +146,16 @@ public sealed class Vdp2
 
     public void VBlankIn()
     {
-        _connections.Video.EndVdp2Draw(this, _connections.Vdp1);
-        _connections.Vdp1.Registers.COPR = 0;
-        if (_connections.Vdp1.ManualFrameBufferChange)
-            _connections.Vdp1.Registers.EDSR >>= 1;
+        _connections.CompleteFrame();
 
         _registers.TVSTAT |= 0x0008;
         _connections.SendVBlankIn();
-
-        if (_connections.SlaveRunning())
-            _connections.SendSlaveInterrupt(0x43, 6);
     }
 
     public void HBlankIn()
     {
         _registers.TVSTAT |= 0x0004;
         _connections.SendHBlankIn();
-
-        if (_connections.SlaveRunning())
-            _connections.SendSlaveInterrupt(0x41, 2);
     }
 
     public void HBlankOut()
@@ -189,17 +178,7 @@ public sealed class Vdp2
         bool displayOn = (_registers.TVMD & 0x8000) != 0;
         _registers.TVSTAT = (ushort)((_registers.TVSTAT & ~0x000A) | (_oddFrame ? 2 : 0));
 
-        _connections.Video.StartVdp2Draw(this);
-        if (displayOn)
-            _connections.Video.DrawVdp2Screens(this, _connections.Vdp1);
-        else
-            _connections.Video.DisplayVdp2Off();
-
-        if (_connections.Vdp1.Registers.PTMR == 2)
-            _connections.Vdp1.Draw();
-
-        if ((_connections.Vdp1.Registers.FBCR & 2) != 0 && (_connections.Vdp1.Registers.TVMR & 8) != 0)
-            _connections.Vdp1.ManualFrameBufferErase = true;
+        _connections.BeginFrame(displayOn);
 
         _connections.SendVBlankOut();
 

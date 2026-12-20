@@ -1,3 +1,4 @@
+using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH7095.Enums;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH7095.Services;
@@ -70,6 +71,14 @@ public sealed partial class Sh7095
                         else
                         {
                             if (t.NextEvent > Ticks) return;
+                            if (_dmaAccess == Sh7095DmaAccess.Logical && _external is ISh2ReadWaitBus wait
+                                && wait.ReadWaitEnabled && wait.ShouldWaitForRead(
+                                    t.Source + (t.Size == 16 ? (uint)t.WordsRead * 4 : 0),
+                                    t.Size == 16 ? sizeof(uint) : t.Size))
+                            {
+                                t.NextEvent = Ticks + 1;
+                                return;
+                            }
                             uint generation = _signalGeneration;
                             uint data = _dmaAccess == Sh7095DmaAccess.Internal ? ReadInternalDmaData() : ReadLogicalDmaData();
                             if (generation != _signalGeneration) return;

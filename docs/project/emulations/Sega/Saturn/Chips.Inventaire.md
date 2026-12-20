@@ -185,66 +185,40 @@ La correspondance de types est reprise du décodeur Common existant. L’équiva
 Le module SH1 intégré à SH7034 utilise également la classification commune avec le profil SH1. Son enum possédait les mêmes 143 membres et son décodeur les mêmes neuf exclusions ; le fichier dupliqué `SH7034/Modules/SH1/Services/Dynarec/Sh1.Instruction.Kind.cs` est supprimé. Seules la définition des instructions et leur classification sont partagées : les registres, handlers, périphériques et ressources de SH7034 restent dans cette puce, accessibles extérieurement par son API. Aucune instance SH2 n’est créée dans SH7034 par ce changement. Les limites de validation du nouveau classement des encodages restent celles décrites ci-dessus.
 
 
-Les six callbacks mémoire auparavant définis dans `Sh2Bus.MemoryHandlers` sont déplacés sans changement dans le contrat public `SH2/Contracts/Sh2.Memory.Handlers.cs` (`Sh2MemoryHandlers`). Les raccordements Saturn utilisent ce contrat ; ils ne dépendent plus d’un type imbriqué dans l’implémentation du bus CPU. Le bus existant consomme le même contrat. Les fonctions, tailles et adresses d’accès ne changent pas avec ce déplacement ; le remplacement effectif du bus Saturn reste à effectuer.
+## Composition CPU et routes de la carte
 
+`Saturn.Machine.cs` crée deux `Sh7095`, chacun avec son état, ses modules internes et ses ressources natives. `SaturnCpuExternalBus` appartient à la carte ; il contient les routes mémoire, fetch, refill et DMA externes. La machine accède aux registres et fonctions internes exclusivement par l’API publique du SH7095. Les contrats `Sh2MemoryHandlers` décrivent les six accès matériels ; ils ne publient aucun module CPU.
 
-`Saturn.Cpu.External.Bus.cs` contient le nouveau bus externe destiné à `Sh7095`. Il appartient à la machine et ne contient ni cœur CPU, ni cache, ni registres internes de puce. Ses routes réutilisent les six callbacks de `Sh2MemoryHandlers` et le découpage de pages existant. Fetch, remplissage de ligne, lecture DMA, attentes, avance temporelle, échéances et version du code sont fournis explicitement par la machine ; le bus n’invente pas leur cadence ou leur politique. L’interception des instructions non décodées est également fournie par la machine.
+Les mappings et la ROM BIOS sont installés avant les lectures des vecteurs effectuées par les constructeurs CPU. Les réglages cache, DMA temporisé et dynarec sont transmis à chaque instance. Le CD LLE conserve l’activation du cache et du DMA temporisé. Le nettoyage de construction partielle ferme les instances déjà créées.
 
-Ce type est écrit mais pas encore instancié par Saturn : la composition des deux puces, le raccordement des échéances, le BIOS HLE et les contextes doivent être migrés ensemble. Les anciennes instances `Sh2Core` restent actives à cette étape. Ce fichier seul ne constitue donc pas une migration fonctionnelle ni une preuve de performance.
+### BIOS et chargement rapide
 
+`SaturnBios<SaturnChipBiosCpu, SaturnChipBiosMemory>` utilise l’indexeur et les registres architecturaux publics. Aucun état invité ni tableau de registres n’est exposé. Les routines et les valeurs de démarrage restent dans la machine ; les cycles de leurs services sont transmis par `Sh7095.Idle`. Les anciennes vues `SaturnLegacyBiosCpu` et `SaturnLegacyBiosMemory` sont supprimées. Les anciens fichiers `Saturn.Memory.Mapping.SH2.cs` et `Saturn.Memory.Mapping.Instruction.cs`, ainsi que `CoordinateCpuFetch`, sont supprimés après remplacement de leurs consommateurs. Les opérations du chargement rapide qui accèdent à la RAM externe restent routées par le bus de la carte.
 
-La cartographie externe n’est pas recopiée : les routes de l’ancien `MappedMemoryInit()` sont déplacées, dans le même ordre, dans `Saturn.Memory.Mapping.External.Cpu.cs` (`MapCpuMemory`). L’ancien raccordement SH2 appelle cette méthode ; `MapExternalCpuMemory()` la rend utilisable par le nouveau bus externe. Les wrappers de coordination des accès conservent leur emplacement lors du remplissage des pages. La liste des périphériques, les intervalles d’adresses et les callbacks routés sont repris de la carte existante. Le nouveau bus n’est toujours pas instancié tant que la composition CPU et le BIOS ne sont pas migrés.
+### Exécution et propriétaires
 
+Les workers maître et esclave exécutent leur propre instance. Chaque propriétaire utilise le `SaturnCpuExecutionBudget` existant : les cycles réellement retournés par `Execute` sont comptabilisés, un dépassement reste un crédit et une exécution partielle conserve son reste. Le résultat du worker ne compte pas les cycles encore dus comme exécutés. Les demandes d’arrêt appellent `RequestExecutionExit` ; les ressources natives sont relâchées par leur propriétaire avant la terminaison du worker. Les interruptions et captures reçues d’un autre propriétaire sont mises en file par la machine.
 
-L’indexeur `Sh7095[registre]` reprend les méthodes de lecture/écriture des registres généraux, avec leur contrôle d’index. Il permet de conserver les écritures composées utilisées par le BIOS sans publier le tableau du moteur. `MultiplyAccumulatorHigh` (MACH) et `MultiplyAccumulatorLow` (MACL) permettent d’accéder séparément aux deux moitiés de l’accumulateur ; chaque écriture conserve l’autre moitié. Ces points d’entrée n’imposent aucun traitement BIOS à la puce et ne modifient pas son format de contexte. Le BIOS Saturn actuel n’est pas encore basculé sur cette API.
+La machine conserve les interruptions externes jusqu’à leur acquittement par la puce, avec la déduplication par vecteur et l’ordre de priorité précédents. L’INTC du SH7095 conserve les interruptions de ses modules internes. Les NMI et captures passent par les entrées publiques de la puce.
 
+### DMA et attente A-bus
 
-Le BIOS HLE ne dépend plus de `SaturnCartridge<Sh2Core>` : la machine lui fournit la lecture de l’identifiant courant et le formatage de la cartouche par deux callbacks vers la même instance existante. Les routines et l’instant de lecture de l’identifiant sont conservés. Le BIOS reste encore lié à `Sh2State` et à l’ancien bus pour ses opérations CPU ; cette suppression de dépendance cartouche ne réalise pas leur migration.
+Le SH7095 reçoit `UseDmaTiming` à la construction. Le mode immédiat reprend les boucles de transfert existantes et la notification de plage écrite avant TE. Le DMA et l’INTC restent dans la puce. Le chemin immédiat termine aussi la transition CPU différée demandée depuis un transfert hors exécution CPU.
 
+Le contrat facultatif `ISh2ReadWaitBus` transmet la disponibilité du YGR pour la plage `0x05800000` sous le masque `0x0ff00000`. Le cœur SH2 vérifie cette disponibilité avant `MOV.W @Rm,Rn` et `MOV.L @Rm,Rn`, dans les boucles interprétée et native. Une tentative bloquée conserve PC, delay slot et registres et charge le cycle de tentative existant. Sans ce contrat actif à la création, aucune requête de disponibilité n’est exécutée.
 
-Les routines HLE sont maintenant regroupées dans `SaturnBios<TCpu, TMemory>`. Elles utilisent un accès architectural aux registres et un accès mémoire fournis par la machine. Les corps des routines et leurs charges de cycles sont conservés ; `sh.R[index]` devient `sh[index]` et `sh.SR.All` devient `sh.StatusRegister`.
+Le DMA temporisé diffère ses lectures logiques lorsque le YGR est indisponible, avant tout effet de lecture ou mise à jour des compteurs. Les codes YGR 0/1/2 correspondent aux largeurs 1/2/4 octets. Le SH7034 reçoit les mêmes routes externes et la priorité DIVU publique du SH7095 (nibble haut d’IPRA, comme son INTC) ; le SCU utilise les accès externes de la carte, sans consulter le cache CPU.
 
-`Saturn.Bios.Cpu.Access.cs` et `Saturn.Bios.Memory.Access.cs` contiennent les accès par valeur : le raccordement actuel emprunte les registres et le bus existants, sans créer un autre CPU ni copier ses registres. Le raccordement Sh7095 utilise uniquement ses points d’entrée publics et ses lectures/écritures mémoire, afin de conserver le cache dans la puce. Les accès historiques sont transitoires et devront être supprimés avec l’ancienne composition CPU. Le choix n’est pas un repli à l’exécution après erreur : le type de raccordement est fixé lors de la composition de la machine.
+Cette migration est écrite dans les sources. Aucune compilation, exécution ni mesure de performance n’a été effectuée. L’identité de comportement entre l’ancien cœur et le modèle SH7095, notamment pour l’INTC et les périphériques internes, reste à valider.
 
-La composition actuelle conserve encore `Sh2Core` et utilise les accès historiques. Les deux vues sont des structs passées aux paramètres génériques ; leur création à l’appel du BIOS ne crée pas d’instance de classe. Leur coût, la compilation et le comportement des routines après ce changement ne sont pas mesurés ni exécutés.
+### Routes entre VDP1 et VDP2
 
+VDP2 ne détient plus d’instance VDP1 et ne modifie plus ses registres. Les sorties de début/fin de trame sont raccordées dans `Saturn.Video.Signals.cs`. La carte appelle les entrées publiques `Vdp1.VBlankIn` et `Vdp1.VBlankOut`, qui conservent dans VDP1 les opérations COPR, EDSR, PTMR et d’effacement. Les notifications au SCU et au CPU esclave sont également routées par la carte. Leur ordre relatif est repris des appels précédents.
 
-La cartouche Saturn, ses sélections CS0/CS1/CS2 et les réponses du modem japonais ne transportent plus un paramètre CPU inutilisé. Les paramètres génériques `TSh2` et les arguments `sh`, qui étaient seulement retransmis jusqu’aux handlers sans être consultés, sont retirés. `SaturnCartridge` ne dépend donc plus de `Sh2Core` comme paramètre de type. Les wrappers d’accès byte du bloc CD et la composition du module sont actualisés.
+Le rendu composé VDP1/VDP2 reste dans `SaturnVideoSoftware`. L’ancien contrat `IVdp2Video`, qui mélangeait les deux puces et le rendu MPEG, est retiré de Chips. La sortie de pixels MPEG appartient au contrat machine `ISaturnVideoOutput`. Les algorithmes de rendu et de dessin restent identiques. Modifications non compilées et non exécutées.
 
-La machine construit une seule liste des handlers de cartouche, par méthodes directement raccordées, puis la fournit aux deux bus. La cartographie n’a plus besoin de recevoir les deux contextes CPU pour construire ces routes. Le contenu des réponses ROM/RAM/modem, les registres et les opérations de sauvegarde sont conservés dans leurs handlers. La suppression des paramètres et des closures est structurelle ; aucun gain de performances n’est mesuré et aucune exécution n’est effectuée.
+### API physique CPU
 
+Les machines utilisent les instances publiques `Sh7095`. Les anciennes classes `Sh2Core` et `Sh2Bus`, qui n’ont plus de consommateur machine, sont rendues internes. Les deux fixtures existantes de l’ancien interpréteur continuent d’y accéder dans l’assembly de tests autorisé ; aucun de leurs comportements ni de leurs attendus n’est modifié. Le cœur partagé réellement utilisé par SH7095 reste interne sous `SH2/Common`.
 
-Les routes DMA de la carte reçoivent désormais les captures maître/esclave comme callbacks machine, plutôt qu’une instance `Sh2Bus`. Les adresses, tailles et opérations DMA restent dans la même méthode `AccessDma` ; les deux bus existants fournissent les mêmes signaux propriétaires.
-
-`SaturnScuBus` reçoit les six accès mémoire non cachés et la vérification d’attente par contrats de callbacks. La machine lui fournit exactement les anciennes méthodes `MappedMemory* Nocache` : le SCU ne passe donc pas par les lectures CPU qui pourraient consulter son cache. Ce découplage prépare l’usage du nouveau bus externe sans modifier la logique de la puce SCU ni du moteur Dynarec commun.
-
-
-`CreateExternalCpuBus()` assemble maintenant le bus externe avec les routes `ReadCacheRefill()` et `AccessDma()` déjà utilisées par la carte. Le fetch externe reprend les régions de l’ancien fetch sans cache : BIOS, RAM basse, CS0, VRAM VDP1 et RAM haute, avec 0xFFFF pour les autres régions. Le cache reste à la charge de Sh7095, avant ces accès externes.
-
-La méthode reçoit explicitement les attentes, l’avance temporelle, les prochaines échéances, la version du code, les observations de code et le traitement HLE. Elle n’installe ni attente nulle arbitraire, ni cadence par défaut pour satisfaire la construction. En mode coordonné, les transactions mémoire, le refill, le DMA et les métadonnées de code utilisent le même verrou machine ; le chemin sans coordination conserve ses callbacks directs. La composition des deux puces doit encore fournir les politiques temporelles et les propriétaires correspondants.
-
-
-Le raccordement d’interception ajouté pendant cette migration est complété : `illegalInstruction()` publie les cycles différés par `SynchronizeBusClock()` avant de demander le traitement externe. Le bus de SH7095 vérifie ensuite `_cpuTransition`, comme ses autres accès externes, et appelle `AbortCpuTransition()` si une transition a été demandée. Ainsi, l’ancien chemin d’instruction ne réécrit pas son PC de reprise après une réinitialisation demandée par le callback. Ces garanties concernent le raccordement nouvellement ajouté ; elles ne sont pas présentées comme un défaut reproduit de l’ancienne Saturn. Le moteur Dynarec commun est inchangé.
-
-
-`Saturn.Cpu.Execution.Budget.cs` prépare la comptabilité de chaque propriétaire Sh7095 : la machine ajoute les cycles demandés, puis comptabilise ceux effectivement retournés par `Execute()`. Un dépassement d’instruction reste un crédit pour la tranche suivante. Une exécution partielle ou sans progression laisse au contraire un reste explicite ; elle n’est pas assimilée à une tranche terminée. Les appels int sont bornés par la capacité du type, sans ajouter de quantum matériel.
-
-Cette comptabilité utilise les cycles consommés retournés par la puce, plutôt que son compteur de registres susceptible d’être remis à zéro. Elle appartient à la machine et ne choisit ni cadence ni événements. Elle n’est pas encore branchée : l’ancien `Sh2Core.ExecuteSelected()` continue actuellement de retrancher lui-même la tranche dans `State.Cycles`. La bascule devra utiliser un budget distinct pour chaque CPU et supprimer le double comptage avec cet ancien mécanisme.
-
-### Registres du chargement rapide
-
-Le chargement rapide utilise le contrat architectural CPU déjà employé par le BIOS HLE pour les registres généraux, SR, GBR, VBR, PR et MAC. Les deux moitiés MAC sont raccordées aux accès existants du SH7095. Les valeurs initialisées et leur ordre sont conservés. Les instances Saturn restent provisoirement reliées à leur état antérieur par l’adaptateur existant ; leur remplacement complet reste à effectuer. Le traitement DMA n’est pas modifié.
-
-La fin du chargement rapide (PC/SP) et le démarrage du second CPU (SP/VBR/PC) utilisent également cet accès architectural. Les lectures des vecteurs et les valeurs de démarrage sont conservées. La liaison à l’état de l’ancienne composition reste limitée à la construction des vues ; elle sera remplacée avec les instances CPU. Aucune modification du DMA dans cette étape.
-
-### Arrêt coopératif des workers CPU
-
-Les callbacks d’arrêt des deux workers Saturn sont raccordés à une demande hôte atomique propre à chaque instance CPU. L’interpréteur consulte cette demande entre instructions, y compris dans la détection des boucles d’attente. Le frontend natif rend la main après l’instruction complète et son éventuel delay slot. La sortie conserve le frontend et son cache.
-
-Une tranche interrompue comptabilise seulement les clocks consommées ; les périphériques reçoivent ce même avancement. Le résultat du worker indique cette consommation et l’interruption. La demande n’appartient pas au contexte invité sauvegardé. Le traitement DMA et le moteur Common/Dynarec ne sont pas modifiés. Modification non compilée et non exécutée.
-
-La demande d’arrêt utilise une génération capturée au début de la tranche. Une demande reçue au repos ne supprime donc pas la première tranche après reprise ; les demandes survenues pendant une exécution sont observées entre instructions. Aucun effacement concurrent d’une demande n’est nécessaire à la sortie.
-
-### État CPU interne
-
-`Sh2State` et la propriété qui le détient sont internes au composant. Les callbacks du BIOS HLE et les vues de démarrage reçoivent l’API CPU, avec des accès architecturaux scalaires et un indexeur contrôlé ; aucun tableau de registres ni objet d’état n’est transmis à Saturn. Les accès natifs et les routines d’interprétation continuent d’utiliser leur état interne existant. La composition physique SH7095 reste à terminer ; cette étape ne modifie ni les opcodes, ni les formats sauvegardés, ni le DMA.
+Les API vidéo sont déclarées sous `RetroMediaLab.Chips.Video.Sega.VDP1` et `RetroMediaLab.Chips.Video.Sega.VDP2`, conformément à leurs dossiers.

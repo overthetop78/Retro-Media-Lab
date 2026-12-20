@@ -1,5 +1,5 @@
 using RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Contracts;
-using C = RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Constants.Tmm2016Constants;
+using Tmm2016Constants = RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Constants.Tmm2016Constants;
 
 namespace RetroMediaLab.Chips.Memory.Toshiba.TMM20xx.TMM2016.Services;
 
@@ -10,7 +10,7 @@ public sealed partial class Tmm2016
     public Tmm2016State CaptureState()
     {
         if (_publishing) throw new InvalidOperationException("Cannot snapshot a partial SRAM publication.");
-        return new(C.StateVersion,_timing,_time,(byte[])_cells.Clone(),(byte[])_known.Clone(),
+        return new(Tmm2016Constants.StateVersion,_timing,_time,(byte[])_cells.Clone(),(byte[])_known.Clone(),
             UnpackPins(_pins),_addressChanged,_dataChanged,_csStarted,_oeStarted,_writeStarted,_writeAddress,
             _writeAddressKnown,_writing,_qualified,_postWriteUnknown,_lastWrite,_lastWriteAddress,
             _lastWriteAddressStarted,_lastWriteAddressKnown,_readData,_readKnown,_targetData,_targetKnown,
@@ -21,7 +21,7 @@ public sealed partial class Tmm2016
     {
         ArgumentNullException.ThrowIfNull(state);
         if (_publishing) throw new InvalidOperationException("Cannot restore during SRAM publication.");
-        if (state.Version != C.StateVersion || state.Timing != _timing || state.Time < 0
+        if (state.Version != Tmm2016Constants.StateVersion || state.Timing != _timing || state.Time < 0
             || state.Cells?.Length != _timing.Capacity || state.Known?.Length != _timing.Capacity
             || state.Pins.Address >= _timing.Capacity || state.WriteAddress >= _timing.Capacity || state.LastWriteAddress >= _timing.Capacity
             || state.AddressChanged < 0 || state.AddressChanged > state.Time || state.DataChanged < 0 || state.DataChanged > state.Time
@@ -39,7 +39,7 @@ public sealed partial class Tmm2016
                 && !(state.WriteDisableDue is not null && !state.DriveTarget))
             || state.SupplyMillivolts < 0 || state.SupplyRecoveryEnd < 0
             || state.SupplyRecoveryEnd > (Int128)state.Time + _timing.Access
-            || (_timing.MinimumRetentionMillivolts == 0 && (state.SupplyMillivolts != C.DefaultSupplyMillivolts || state.SupplyRecoveryEnd != 0))
+            || (_timing.MinimumRetentionMillivolts == 0 && (state.SupplyMillivolts != Tmm2016Constants.DefaultSupplyMillivolts || state.SupplyRecoveryEnd != 0))
             || (_timing.MinimumRetentionMillivolts > 0 && state.SupplyMillivolts < _timing.MinimumRetentionMillivolts
                 && state.Known!.Any(value => value != 0))
             || (state.ReadData & ~state.ReadKnown) != 0 || (state.TargetData & ~state.TargetKnown) != 0

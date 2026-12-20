@@ -1,9 +1,9 @@
-using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Constants;
+using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Master512.Coprocessor.Constants;
 using RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Contracts;
 using RetroMediaLab.Chips.CPU.Intel.MCS80x86.Chip80186.Services;
 using RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Services;
 
-namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Services;
+namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Master512.Coprocessor.Services;
 
 /// <summary>Carte 80186 à 10 MHz : RAM 512 Kio, BIOS 16 Kio, Tube en E/S et DMA du processeur.</summary>
 internal sealed partial class Master512Board : IDisposable

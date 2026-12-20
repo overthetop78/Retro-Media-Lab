@@ -1,14 +1,15 @@
 using System.Collections.Concurrent;
 using System.Threading;
 
-namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Services;
+namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Turbo.Coprocessor.Services;
 
-internal sealed partial class Master512Board
+internal sealed partial class TurboBoard
 {
-    private enum TubeSignalKind { Reset, Dma, Irq, CardReset }
+    private enum TubeSignalKind { Irq, Nmi, Reset, CardReset }
     private readonly record struct TubeSignal(TubeSignalKind Kind, bool Asserted);
     private ConcurrentQueue<TubeSignal>? _pendingSignals;
     private int _executionOwner = Environment.CurrentManagedThreadId;
+    private bool _irqLevel, _nmiLevel;
 
     internal void BindExecutionOwner()
     {
@@ -48,9 +49,9 @@ internal sealed partial class Master512Board
     {
         switch (signal.Kind)
         {
-            case TubeSignalKind.Reset: _cpu.SetReset(signal.Asserted); break;
-            case TubeSignalKind.Dma: _cpu.SetDmaRequest(TubeDmaChannel, signal.Asserted); break;
-            case TubeSignalKind.Irq: _cpu.SetExternalInterrupt(TubeInterruptPin, signal.Asserted); break;
+            case TubeSignalKind.Irq: _irqLevel = signal.Asserted; _cpu.SetIrq(signal.Asserted); break;
+            case TubeSignalKind.Nmi: _nmiLevel = signal.Asserted; _cpu.SetNmi(signal.Asserted); break;
+            case TubeSignalKind.Reset: _resetHeld = signal.Asserted; _cpu.SetReset(signal.Asserted); break;
             case TubeSignalKind.CardReset: ResetCore(); break;
         }
     }

@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Contracts;
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums;
-using T = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Models.Tms9918Timing;
+using Tms9918Timing = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Models.Tms9918Timing;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -13,15 +13,15 @@ public sealed partial class Tms9918A
         if (dot == 0) BeginSpriteLine(line);
         if ((dot & 1) == 0) SelectVramSlot(dot, line);
         bool text = _registers.UsesTextTiming;
-        int activeLeft = text ? T.TextLeft : 0;
-        int activeWidth = text ? T.TextWidth : T.ActiveWidth;
-        bool active = line < T.ActiveLines && dot >= activeLeft && dot < activeLeft + activeWidth;
-        bool verticalBlank = line is >= T.VerticalBlankStart and < T.VerticalBlankEnd;
-        bool horizontalBlank = dot is >= T.HorizontalBlankStart and < T.HorizontalBlankEnd;
+        int activeLeft = text ? Tms9918Timing.TextLeft : 0;
+        int activeWidth = text ? Tms9918Timing.TextWidth : Tms9918Timing.ActiveWidth;
+        bool active = line < Tms9918Timing.ActiveLines && dot >= activeLeft && dot < activeLeft + activeWidth;
+        bool verticalBlank = line is >= Tms9918Timing.VerticalBlankStart and < Tms9918Timing.VerticalBlankEnd;
+        bool horizontalBlank = dot is >= Tms9918Timing.HorizontalBlankStart and < Tms9918Timing.HorizontalBlankEnd;
         bool blank = verticalBlank || horizontalBlank;
-        bool verticalSync = line is >= T.VerticalSyncStart and < T.VerticalSyncEnd;
-        bool horizontalSync = dot is >= T.HorizontalSyncStart and < T.HorizontalSyncEnd;
-        bool burst = !verticalSync && dot is >= T.ColorBurstStart and < T.ColorBurstEnd;
+        bool verticalSync = line is >= Tms9918Timing.VerticalSyncStart and < Tms9918Timing.VerticalSyncEnd;
+        bool horizontalSync = dot is >= Tms9918Timing.HorizontalSyncStart and < Tms9918Timing.HorizontalSyncEnd;
+        bool burst = !verticalSync && dot is >= Tms9918Timing.ColorBurstStart and < Tms9918Timing.ColorBurstEnd;
         byte colour = blank ? (byte)0 : _registers.BackdropColor;
         bool known = blank || !active || !_registers.DisplayEnabled;
         if (active && _registers.DisplayEnabled)
@@ -47,15 +47,15 @@ public sealed partial class Tms9918A
 
         int nextDot = dot + 1, nextLine = line;
         long frame = current.Frame;
-        if (nextDot == T.DotsPerLine)
+        if (nextDot == Tms9918Timing.DotsPerLine)
         {
             nextDot = 0;
-            if (++nextLine == T.LinesPerFrame) { nextLine = 0; frame = checked(frame + 1); }
+            if (++nextLine == Tms9918Timing.LinesPerFrame) { nextLine = 0; frame = checked(frame + 1); }
         }
         _raster = new(nextDot, nextLine, frame);
         // Le premier pixel qui suit la zone active matérialise sa fin ; F
         // n'attend pas la fin de la présentation de l'image par l'application.
-        if (dot == 0 && line == T.ActiveLines) EndOfActiveDisplay();
+        if (dot == 0 && line == Tms9918Timing.ActiveLines) EndOfActiveDisplay();
         bool wasPublishing = _publishing;
         _publishing = true;
         try

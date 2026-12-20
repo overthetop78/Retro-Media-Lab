@@ -78,7 +78,12 @@ internal sealed partial class Mega32X
                 DrainCpuSignals(cpu);
                 if (core.InterruptReady) WakePolling(cpu);
                 int clocks = (int)Math.Min(252UL, target - core.Cycles);
-                if (CpuIsPolling(cpu)) core.Idle(clocks); else core.Execute(clocks);
+                if (CpuIsPolling(cpu)) core.Idle(clocks);
+                else
+                {
+                    int consumed = core.Execute(clocks);
+                    if (core.ExecutionStopped || consumed == 0) break;
+                }
             }
         }
         finally { System.Threading.Volatile.Write(ref _running[cpu], false); }

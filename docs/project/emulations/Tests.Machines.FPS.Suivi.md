@@ -1750,7 +1750,7 @@ Turbo : six passages depuis sauvegarde terminés ; trois builds et capture conse
 
 ### Diagnostic temporaire de la première interruption 6
 
-- [x] Modifier `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Cpu80186.cs` : callback interne temporaire au début de Interrupt, avant modification des registres, avec documentation avant/après.
+- [x] Modifier `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Cpu.80186.cs` : callback interne temporaire au début de Interrupt, avant modification des registres, avec documentation avant/après.
 
 - [x] Modifier `artifacts/Tests_Machines/Acorn/BBC Master 512/Benchmarks/Bbc.Master.512.Fps.Reference.cs` : option --trace-first-fault, relevé CS:IP/octets/registres et RAM au premier vecteur 6, arrêt immédiat du passage et libération dans finally.
 
@@ -1760,7 +1760,7 @@ Turbo : six passages depuis sauvegarde terminés ; trois builds et capture conse
 
 
 
-- [ ] Modifier temporairement `Cpu80186.cs` et le banc Master 512 : tampon circulaire des 4096 derniers pas CPU avec registres, code et pile ; écrire `Results/Bbc.Master.512.FirstFault.History.json` avant le premier vecteur 6, puis supprimer les deux callbacks après diagnostic.
+- [ ] Modifier temporairement `Cpu.80186.cs` et le banc Master 512 : tampon circulaire des 4096 derniers pas CPU avec registres, code et pile ; écrire `Results/Bbc.Master.512.FirstFault.History.json` avant le premier vecteur 6, puis supprimer les deux callbacks après diagnostic.
 
 
 
@@ -1772,7 +1772,7 @@ Turbo : six passages depuis sauvegarde terminés ; trois builds et capture conse
 
 - [x] Retirer les sondes temporaires après consolidation du diagnostic.
 
-  - [x] Modifier `Cpu80186.cs` : retirer InstructionDiagnostic et InterruptDiagnostic et leurs appels, sans modifier l’exécution CPU.
+  - [x] Modifier `Cpu.80186.cs` : retirer InstructionDiagnostic et InterruptDiagnostic et leurs appels, sans modifier l’exécution CPU.
 
   - [x] Modifier `Master512Board.cs` : retirer WriteDiagnostic sans changer la cartographie matérielle.
 

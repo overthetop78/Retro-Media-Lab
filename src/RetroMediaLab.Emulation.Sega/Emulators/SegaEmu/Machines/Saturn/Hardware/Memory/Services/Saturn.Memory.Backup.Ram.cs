@@ -28,7 +28,7 @@ public sealed partial class SaturnMemory
 
     public void BupRamMemoryWriteLong(uint address, uint value) { }
 
-    // Each CPU owns the six tables populated by MappedMemoryInit.
+    // Each board-owned external CPU bus has its own six mapping tables.
     public bool LoadBackupRam(Stream? image) => Load(_backupRam, 1, image);
 
     public bool SaveBackupRam(Stream output) => Save(_backupRam, 1, output);

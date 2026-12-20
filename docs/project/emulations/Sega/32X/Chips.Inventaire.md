@@ -124,3 +124,9 @@ L’exécution et la pause/fermeture de ce raccordement ne sont pas encore valid
 
 
 La fermeture demande l’arrêt des deux workers SH7095 avant de rejoindre le premier. Chaque demande et chaque libération est tentée même si une autre échoue ; les exceptions sont conservées ensemble. Chaque worker conserve la libération de ses ressources natives sur son propriétaire avant sa terminaison. Cet ordre de fermeture est écrit dans `Mega32X.Cpu.Workers.cs` ; son comportement en exécution reste à valider.
+
+### Retour des propriétaires SH7095
+
+Les deux instances SH7095 possèdent leurs workers distincts lorsque l’option machine active ce raccordement. La boucle propriétaire rend maintenant la main dès que `Execute` annonce `ExecutionStopped` ou retourne zéro cycle, au lieu de recommencer immédiatement une exécution interrompue. Le résultat du worker compte sa tranche matérielle seulement lorsque la cible de temps est atteinte et transmet l’arrêt de la puce. Le mode mono conserve le même appel à l’API du SH7095.
+
+Modification écrite dans les sources, sans compilation ni exécution.

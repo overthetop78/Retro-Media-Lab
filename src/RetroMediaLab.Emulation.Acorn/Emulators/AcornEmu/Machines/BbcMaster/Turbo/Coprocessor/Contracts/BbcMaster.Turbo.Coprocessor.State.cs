@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.CPU.MOS.MCS6500.Chip6502.Contracts;
 
-namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Tube.Contracts;
+namespace RetroMediaLab.Emulation.Acorn.Emulators.AcornEmu.Machines.BbcMaster.Turbo.Coprocessor.Contracts;
 
 internal sealed record TurboBoardState
 {

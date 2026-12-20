@@ -1,3 +1,5 @@
+using RetroMediaLab.Chips.Video.Sega.VDP1;
+using RetroMediaLab.Chips.Video.Sega.VDP2;
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
@@ -10,7 +12,7 @@ using RetroMediaLab.Chips.Controllers.Sega;
 
 namespace RetroMediaLab.Emulation.Sega.Emulators.SegaEmu.Machines.Saturn;
 
-public sealed unsafe class SaturnVideoSoftware : IVdp1Video, IVdp2Video, IDisposable
+public sealed unsafe class SaturnVideoSoftware : IVdp1Video, ISaturnVideoOutput, IDisposable
 {
     private byte[] _backFrameBuffer = new byte[0x40000];
     private byte[] _frontFrameBuffer = new byte[0x40000];

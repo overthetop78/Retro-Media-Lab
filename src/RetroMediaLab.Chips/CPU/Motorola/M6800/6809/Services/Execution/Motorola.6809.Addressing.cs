@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
+using Cpu6809Constants = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
 
@@ -9,7 +9,7 @@ public sealed partial class Cpu6809
         if (mode == 2) return Indexed();
         var address = mode switch
         {
-            1 => (ushort)(DP << C.ByteBits | Fetch()),
+            1 => (ushort)(DP << Cpu6809Constants.ByteBits | Fetch()),
             3 => FetchWord(),
             _ => throw new InvalidOperationException()
         };
@@ -26,20 +26,20 @@ public sealed partial class Cpu6809
     private ushort Indexed()
     {
         var post = Fetch();
-        var register = post >> C.RegisterShift & C.RegisterMask;
+        var register = post >> Cpu6809Constants.RegisterShift & Cpu6809Constants.RegisterMask;
         var basis = IndexRegister(register);
-        if ((post & C.IndexedForm) == 0)
+        if ((post & Cpu6809Constants.IndexedForm) == 0)
         {
-            var offset = post & C.IndexedSmallMask;
-            if ((offset & C.IndexedSmallSign) != 0) offset -= C.IndexedSmallMask + 1;
+            var offset = post & Cpu6809Constants.IndexedSmallMask;
+            if ((offset & Cpu6809Constants.IndexedSmallSign) != 0) offset -= Cpu6809Constants.IndexedSmallMask + 1;
             _indexedCycles++;
             Read(PC);
             Idle();
             return (ushort)(basis + offset);
         }
-        var indirect = (post & C.IndexedIndirect) != 0;
+        var indirect = (post & Cpu6809Constants.IndexedIndirect) != 0;
         ushort address;
-        switch (post & C.NibbleMask)
+        switch (post & Cpu6809Constants.NibbleMask)
         {
             case 0:
                 address = basis; SetIndexRegister(register, (ushort)(basis + 1)); _indexedCycles += 2; Read(PC); Idle(2); break;
@@ -68,9 +68,9 @@ public sealed partial class Cpu6809
     }
 
     private void PushByte(ref ushort stack, byte value) => Write(--stack, value);
-    private void PushWord(ref ushort stack, ushort value) { PushByte(ref stack, (byte)value); PushByte(ref stack, (byte)(value >> C.ByteBits)); }
+    private void PushWord(ref ushort stack, ushort value) { PushByte(ref stack, (byte)value); PushByte(ref stack, (byte)(value >> Cpu6809Constants.ByteBits)); }
     private byte PullByte(ref ushort stack) => Read(stack++);
-    private ushort PullWord(ref ushort stack) { var high = PullByte(ref stack); return (ushort)(high << C.ByteBits | PullByte(ref stack)); }
+    private ushort PullWord(ref ushort stack) { var high = PullByte(ref stack); return (ushort)(high << Cpu6809Constants.ByteBits | PullByte(ref stack)); }
 
     private int PushRegisters(byte mask, bool user)
     {
@@ -91,7 +91,7 @@ public sealed partial class Cpu6809
     private int StackInstruction(bool pull, bool user)
     {
         var mask = Fetch();
-        Idle(C.StackAddressCycles);
+        Idle(Cpu6809Constants.StackAddressCycles);
         int count;
         if (pull)
         {
@@ -103,7 +103,7 @@ public sealed partial class Cpu6809
             Read(user ? U : S);
             count = PushRegisters(mask, user);
         }
-        return C.StackInstructionBaseCycles + count;
+        return Cpu6809Constants.StackInstructionBaseCycles + count;
     }
 
     private int PullRegisters(byte mask, bool user)

@@ -1,13 +1,13 @@
 using System.Text.Json.Serialization;
 using RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Enums;
-using C = RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Constants.Tmm23256Constants;
+using Tmm23256Constants = RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Constants.Tmm23256Constants;
 
 namespace RetroMediaLab.Chips.Memory.Toshiba.TMM23xx.TMM23256.Models;
 
 /// <summary>Immutable manufacturer profile for a parallel ROM peripheral; delays in nanoseconds.</summary>
 public sealed record Tmm23256Timing
 {
-    public static Tmm23256Timing SpecifiedMaximum { get; } = new(C.MaximumAccess, C.MaximumOutputEnable, C.MaximumOutputDisable);
+    public static Tmm23256Timing SpecifiedMaximum { get; } = new(Tmm23256Constants.MaximumAccess, Tmm23256Constants.MaximumOutputEnable, Tmm23256Constants.MaximumOutputDisable);
     public long Access { get; }
     public long OutputEnable { get; }
     public long OutputDisable { get; }
@@ -26,19 +26,19 @@ public sealed record Tmm23256Timing
     /// <summary>False for a logical geometry without manufacturer timing evidence.</summary>
     public bool ElectricallyCharacterized { get; }
     public Tmm23256Timing(long access, long outputEnable, long outputDisable)
-        : this("TMM23256P",access,outputEnable,outputDisable,C.Cycle,C.CePulse,C.CeOff,
-            C.AddressHold,C.Startup,0,Tmm23256OutputEnableMode.ActiveLow)
+        : this("TMM23256P",access,outputEnable,outputDisable,Tmm23256Constants.Cycle,Tmm23256Constants.CePulse,Tmm23256Constants.CeOff,
+            Tmm23256Constants.AddressHold,Tmm23256Constants.Startup,0,Tmm23256OutputEnableMode.ActiveLow)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(access, C.MaximumAccess);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(outputEnable, C.MaximumOutputEnable);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(outputDisable, C.MaximumOutputDisable);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(access, Tmm23256Constants.MaximumAccess);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(outputEnable, Tmm23256Constants.MaximumOutputEnable);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(outputDisable, Tmm23256Constants.MaximumOutputDisable);
     }
 
     /// <summary>Shared peripheral mechanism; manufacturer values belong to the selected hardware profile.</summary>
     [JsonConstructor]
     public Tmm23256Timing(string id,long access,long outputEnable,long outputDisable,long cycle,
         long cePulse,long ceOff,long addressHold,long startup,long precharge,Tmm23256OutputEnableMode oeMode,
-        bool latchesAddress = true,long outputHold = 0,int capacity = C.Capacity,
+        bool latchesAddress = true,long outputHold = 0,int capacity = Tmm23256Constants.Capacity,
         bool electricallyCharacterized = true)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);

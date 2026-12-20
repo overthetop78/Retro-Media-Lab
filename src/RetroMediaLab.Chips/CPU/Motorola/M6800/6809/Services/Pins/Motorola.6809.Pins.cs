@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.CPU.Common.Interfaces;
 using RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Interfaces;
-using C = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
+using Cpu6809Constants = RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Constants.Cpu6809Constants;
 
 namespace RetroMediaLab.Chips.CPU.Motorola.M6800.Chip6809.Services;
 
@@ -15,7 +15,7 @@ public sealed partial class Cpu6809
     private bool _dmaPending;
     private bool _memoryReady = true;
     private int _dmaRefreshCounter;
-    private int _dmaInactiveCycles = C.DmaCounterClearCycles;
+    private int _dmaInactiveCycles = Cpu6809Constants.DmaCounterClearCycles;
     private long _processorCycles;
     private readonly ICpu6809ClockBus? _clockBus;
     private readonly ICpuBusCyclePins? _cyclePins;
@@ -139,7 +139,7 @@ public sealed partial class Cpu6809
     private void AdvanceSourceClock()
     {
         InputClockCount++;
-        if (++_sourceClockPhase == C.InputClockDivider)
+        if (++_sourceClockPhase == Cpu6809Constants.InputClockDivider)
         {
             _sourceClockPhase = 0;
             if (_clockBus is null) _bus.Tick();
@@ -150,7 +150,7 @@ public sealed partial class Cpu6809
 
     private void QualifyReset()
     {
-        if (_resetInput && InputClockCount - _resetStarted > C.InputClockDivider)
+        if (_resetInput && InputClockCount - _resetStarted > Cpu6809Constants.InputClockDivider)
             _resetLatched = true;
     }
 
@@ -207,9 +207,9 @@ public sealed partial class Cpu6809
         Cycles++;
         _dmaPending = _dmaInput;
         if (_dmaInput) _dmaInactiveCycles = 0;
-        else if (_dmaInactiveCycles < C.DmaCounterClearCycles) _dmaInactiveCycles++;
-        if (_dmaInactiveCycles == C.DmaCounterClearCycles) _dmaRefreshCounter = 0;
-        else if (dmaCycle) _dmaRefreshCounter = (_dmaRefreshCounter + 1) & C.DmaRefreshMask;
+        else if (_dmaInactiveCycles < Cpu6809Constants.DmaCounterClearCycles) _dmaInactiveCycles++;
+        if (_dmaInactiveCycles == Cpu6809Constants.DmaCounterClearCycles) _dmaRefreshCounter = 0;
+        else if (dmaCycle) _dmaRefreshCounter = (_dmaRefreshCounter + 1) & Cpu6809Constants.DmaRefreshMask;
     }
 
     private void SampleInterruptInputs()
@@ -243,12 +243,12 @@ public sealed partial class Cpu6809
 
     private void GrantDma()
     {
-        if (!_dmaPending || _dmaRefreshCounter == C.DmaRefreshMask) return;
+        if (!_dmaPending || _dmaRefreshCounter == Cpu6809Constants.DmaRefreshMask) return;
         var available = _nextBusAvailable;
         var status = _nextBusStatus;
         SetBusStatus(true, true);
         ClockBusCycle(dmaCycle: true); // Dead cycle: CPU drivers are released before the grant.
-        while (_dmaPending && _dmaRefreshCounter != C.DmaRefreshMask && !_resetLatched)
+        while (_dmaPending && _dmaRefreshCounter != Cpu6809Constants.DmaRefreshMask && !_resetLatched)
             ClockBusCycle(dmaCycle: true);
         SetBusStatus(false, false);
         ClockBusCycle(dmaCycle: true); // Dead cycle before the CPU may drive the bus again.
@@ -277,7 +277,7 @@ public sealed partial class Cpu6809
             if (_haltInput) _haltAcknowledged = true;
             SetBusStatus(_haltInput, _haltInput);
             if (!_haltInput) _busDriversReleased = false;
-            ClockBusCycle(idleAddress: C.ResetVector);
+            ClockBusCycle(idleAddress: Cpu6809Constants.ResetVector);
         }
         else Reset();
         return true;

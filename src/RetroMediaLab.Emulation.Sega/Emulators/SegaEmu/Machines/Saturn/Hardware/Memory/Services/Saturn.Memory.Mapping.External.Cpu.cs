@@ -1,3 +1,7 @@
+using RetroMediaLab.Chips.Video.Sega.VDP1;
+using RetroMediaLab.Chips.Video.Sega.VDP2;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Interfaces;
+using RetroMediaLab.Chips.CPU.Hitachi.SH1.SH7034.Contracts;
 using RetroMediaLab.Chips.CPU.Hitachi.SH2.Contracts;
 using RetroMediaLab.Chips.Controllers.Hitachi.SMPC;
 using RetroMediaLab.Chips.Controllers.Yamaha.SCU;
@@ -15,12 +19,16 @@ public sealed partial class SaturnMemory
         Func<uint, bool, int> waitStates, Action<int> advance,
         Func<ulong> nextEvent, Func<int> cyclesUntilEvent,
         Func<uint, long> codeVersion, Action<uint, int> markCode,
-        Func<uint, bool> unhandledInstruction, object? cpuBusGate)
+        Func<uint, bool> unhandledInstruction, Action<int, int> acknowledgeInterrupt,
+        object? cpuBusGate)
     {
         Func<uint, ushort> fetch = address => ReadExternalInstruction(address, cartridge, peripherals);
         Func<uint, uint> refill = address => ReadCacheRefill(peripherals, cartridge, address);
         Func<uint, uint, bool, int, uint> dma = (address, data, read, size) =>
             AccessDma(captureMaster, captureSlave, peripherals, cartridge, address, data, read, size);
+
+        Func<uint, int, bool>? readWait = peripherals.Ygr is SaturnYgrBus ygr
+            ? ygr.CheckABusWait : null;
 
         if (cpuBusGate is not null)
         {
@@ -30,6 +38,8 @@ public sealed partial class SaturnMemory
             var queryWait = waitStates;
             var queryVersion = codeVersion;
             var observeCode = markCode;
+            if (readWait is { } queryReadWait)
+                readWait = (address, size) => { lock (cpuBusGate) return queryReadWait(address, size); };
             fetch = address => { lock (cpuBusGate) return readFetch(address); };
             refill = address => { lock (cpuBusGate) return readRefill(address); };
             dma = (address, data, read, size) =>
@@ -42,9 +52,21 @@ public sealed partial class SaturnMemory
         }
 
         var bus = new SaturnCpuExternalBus(fetch, refill, dma, waitStates, advance,
-            nextEvent, cyclesUntilEvent, codeVersion, markCode, unhandledInstruction);
+            nextEvent, cyclesUntilEvent, codeVersion, markCode, unhandledInstruction, acknowledgeInterrupt, readWait);
         MapExternalCpuMemory(bus, cartridge, peripherals, captureMaster, captureSlave, cpuBusGate);
         return bus;
+    }
+
+    internal void InitializeExternalCpuPeripherals(SaturnCpuExternalBus master, Peripherals peripherals,
+        ISh7034? sh1, Action<uint, uint> notifySh1Write, Func<int> readDivisionInterruptPriority)
+    {
+        peripherals.Scu.DmaMemory = CreateScuDmaMemory(peripherals);
+        if (peripherals.Ygr is null) return;
+        ArgumentNullException.ThrowIfNull(sh1);
+        Func<uint, int, bool> checkWait = (address, size) => master.ShouldWaitForRead(address, 1 << size);
+        sh1.ConfigureCpu(new Sh7034CpuConnections(CreateSh1FetchList(), notifySh1Write,
+            master.Fetch32, master.AccessDma, checkWait, readDivisionInterruptPriority,
+            0x0ff00000, 0x05800000));
     }
 
     private ushort ReadExternalInstruction(uint address,

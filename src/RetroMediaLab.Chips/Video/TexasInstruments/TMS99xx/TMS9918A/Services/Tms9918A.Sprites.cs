@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Contracts;
 using RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums;
-using K = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
+using Tms9918VramSlotKind = RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Enums.Tms9918VramSlotKind;
 
 namespace RetroMediaLab.Chips.Video.TexasInstruments.TMS99xx.TMS9918A.Services;
 
@@ -20,7 +20,7 @@ public sealed partial class Tms9918A
     private bool SelectSpriteAddress(Tms9918VramSlot slot, int line, out Tms9918FetchAddress address)
     {
         address = default;
-        if (slot.Kind == K.SpriteVisibility)
+        if (slot.Kind == Tms9918VramSlotKind.SpriteVisibility)
         {
             if (slot.Index == 0)
             {
@@ -34,7 +34,7 @@ public sealed partial class Tms9918A
             return true;
         }
         int channel = slot.Index;
-        if (slot.Kind == K.SpriteY && channel == 0)
+        if (slot.Kind == Tms9918VramSlotKind.SpriteY && channel == 0)
         {
             _preparingSpriteLine = _spriteScanLine;
             _preparingSpritesKnown = _spriteScanKnown;
@@ -44,18 +44,18 @@ public sealed partial class Tms9918A
         }
         if (!_preparingSprites[channel].Selected) return false;
         var sprite = _preparingSprites[channel];
-        if (slot.Kind is K.SpritePatternLeft or K.SpritePatternRight)
+        if (slot.Kind is Tms9918VramSlotKind.SpritePatternLeft or Tms9918VramSlotKind.SpritePatternRight)
         {
-            if (slot.Kind == K.SpritePatternRight && !_registers.LargeSprites) return false;
+            if (slot.Kind == Tms9918VramSlotKind.SpritePatternRight && !_registers.LargeSprites) return false;
             int name = _registers.LargeSprites ? sprite.Name & 0xfc : sprite.Name;
             int row = sprite.PatternRow & (_registers.LargeSprites ? 15 : 7);
             int offset = (name << 3) | row;
-            if (slot.Kind == K.SpritePatternRight) offset |= 16;
+            if (slot.Kind == Tms9918VramSlotKind.SpritePatternRight) offset |= 16;
             address = new((ushort)(_registers.SpritePatternBase | offset), (sprite.KnownMask & 5) == 5);
         }
         else
         {
-            int attribute = slot.Kind switch { K.SpriteY => 0, K.SpriteX => 1, K.SpriteName => 2, K.SpriteColour => 3,
+            int attribute = slot.Kind switch { Tms9918VramSlotKind.SpriteY => 0, Tms9918VramSlotKind.SpriteX => 1, Tms9918VramSlotKind.SpriteName => 2, Tms9918VramSlotKind.SpriteColour => 3,
                 _ => throw new InvalidOperationException("Invalid sprite VRAM destination.") };
             address = new((ushort)(_registers.SpriteAttributeBase | _selectedSprites[channel] << 2 | attribute), true);
         }
@@ -64,7 +64,7 @@ public sealed partial class Tms9918A
 
     private void LoadSpriteByte(Tms9918VramSlot slot, byte value, bool known)
     {
-        if (slot.Kind == K.SpriteVisibility)
+        if (slot.Kind == Tms9918VramSlotKind.SpriteVisibility)
         {
             if (_spriteScanTerminated) return;
             if (_spriteScanLine is >= 0 and <= 192) _status.SpriteCounterAdvanced(slot.Index);
@@ -88,16 +88,16 @@ public sealed partial class Tms9918A
         int bit;
         switch (slot.Kind)
         {
-            case K.SpriteY:
+            case Tms9918VramSlotKind.SpriteY:
                 int height = (_registers.LargeSprites ? 16 : 8) * (_registers.MagnifiedSprites ? 2 : 1);
                 int range = _registers.SpriteRows.Offset(_selectedSprites[index], _preparingSpriteLine, value, height);
                 int row = (range >> (_registers.MagnifiedSprites ? 1 : 0)) & (_registers.LargeSprites ? 15 : 7);
                 sprite = sprite with { Y = value, PatternRow = row }; bit = 1; break;
-            case K.SpriteX: sprite = sprite with { X = value }; bit = 2; break;
-            case K.SpriteName: sprite = sprite with { Name = value }; bit = 4; break;
-            case K.SpriteColour: sprite = sprite with { Tag = value }; bit = 8; break;
-            case K.SpritePatternLeft: sprite = sprite with { Left = value }; bit = 16; break;
-            case K.SpritePatternRight: sprite = sprite with { Right = value }; bit = 32; break;
+            case Tms9918VramSlotKind.SpriteX: sprite = sprite with { X = value }; bit = 2; break;
+            case Tms9918VramSlotKind.SpriteName: sprite = sprite with { Name = value }; bit = 4; break;
+            case Tms9918VramSlotKind.SpriteColour: sprite = sprite with { Tag = value }; bit = 8; break;
+            case Tms9918VramSlotKind.SpritePatternLeft: sprite = sprite with { Left = value }; bit = 16; break;
+            case Tms9918VramSlotKind.SpritePatternRight: sprite = sprite with { Right = value }; bit = 32; break;
             default: throw new InvalidOperationException("Invalid sprite RAM load.");
         }
         _preparingSprites[index] = sprite with

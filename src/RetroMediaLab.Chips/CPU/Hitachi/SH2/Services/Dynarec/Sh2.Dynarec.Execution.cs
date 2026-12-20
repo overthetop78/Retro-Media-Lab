@@ -3,7 +3,7 @@ using Dynarec = RetroMediaLab.Chips.Common.Dynarec.Dynarec;
 
 namespace RetroMediaLab.Chips.CPU.Hitachi.SH2;
 
-public sealed partial class Sh2Core : IDisposable
+internal sealed partial class Sh2Core : IDisposable
 {
     private readonly object _portableGate = new();
     private Sh2PortableFrontend? _portableFrontend;

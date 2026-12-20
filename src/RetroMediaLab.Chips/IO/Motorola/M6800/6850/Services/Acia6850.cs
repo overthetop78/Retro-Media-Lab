@@ -1,6 +1,6 @@
 using RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Enums;
 using RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Interfaces;
-using C = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
+using Acia6850Constants = RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Constants.Acia6850Constants;
 
 namespace RetroMediaLab.Chips.IO.Motorola.M6800.Chip6850.Services;
 
@@ -78,7 +78,7 @@ public sealed partial class Acia6850 : IAcia6850
         _data = 0;
         _clockPhase = 0;
         _firstMasterReset = true;
-        _control = C.MasterResetSelection;
+        _control = Acia6850Constants.MasterResetSelection;
         DecodeControl();
         ClearTransfers();
         RtsHigh = true;
@@ -91,22 +91,22 @@ public sealed partial class Acia6850 : IAcia6850
         {
             _dcdStatusRead = _dcdPending;
             var status = _status;
-            if (_ctsBlocked) status |= C.ClearToSendBlocked;
-            if (_dcdObserved || _dcdPending) status |= C.CarrierAbsent;
-            if (_masterReset || _ctsBlocked) status &= unchecked((byte)~C.TransmitDataEmpty);
-            if (_masterReset || _dcdObserved) status &= unchecked((byte)~C.ReceiveDataFull);
-            if (_irq) status |= C.InterruptRequest;
+            if (_ctsBlocked) status |= Acia6850Constants.ClearToSendBlocked;
+            if (_dcdObserved || _dcdPending) status |= Acia6850Constants.CarrierAbsent;
+            if (_masterReset || _ctsBlocked) status &= unchecked((byte)~Acia6850Constants.TransmitDataEmpty);
+            if (_masterReset || _dcdObserved) status &= unchecked((byte)~Acia6850Constants.ReceiveDataFull);
+            if (_irq) status |= Acia6850Constants.InterruptRequest;
             return status;
         }
 
         // The unread byte survives an overrun; only this read exposes the pending loss.
         if (_overrunPending)
         {
-            _status |= C.Overrun | C.ReceiveDataFull;
+            _status |= Acia6850Constants.Overrun | Acia6850Constants.ReceiveDataFull;
             _overrunPending = false;
         }
         else
-            _status &= unchecked((byte)~(C.Overrun | C.ReceiveDataFull));
+            _status &= unchecked((byte)~(Acia6850Constants.Overrun | Acia6850Constants.ReceiveDataFull));
         if (_dcdStatusRead)
         {
             _dcdPending = false;
@@ -123,7 +123,7 @@ public sealed partial class Acia6850 : IAcia6850
             if (_masterReset) return;
             _transmitData = value;
             _transmitPending = true;
-            _status &= unchecked((byte)~C.TransmitDataEmpty);
+            _status &= unchecked((byte)~Acia6850Constants.TransmitDataEmpty);
         }
         else
         {
@@ -156,39 +156,39 @@ public sealed partial class Acia6850 : IAcia6850
 
     private void DecodeControl()
     {
-        _divider = (_control & C.DividerMask) switch
+        _divider = (_control & Acia6850Constants.DividerMask) switch
         {
-            0 => C.DirectClockDivider,
-            1 => C.ClockDivider16,
-            2 => C.ClockDivider64,
-            _ => C.ResetClockDivider
+            0 => Acia6850Constants.DirectClockDivider,
+            1 => Acia6850Constants.ClockDivider16,
+            2 => Acia6850Constants.ClockDivider64,
+            _ => Acia6850Constants.ResetClockDivider
         };
-        _masterReset = _divider == C.ResetClockDivider;
-        WordFormat = (Acia6850WordFormat)((_control >> C.WordFormatShift) & C.WordFormatMask);
-        _dataBits = (int)WordFormat < C.FirstEightBitFormat ? C.SevenDataBits : C.EightDataBits;
+        _masterReset = _divider == Acia6850Constants.ResetClockDivider;
+        WordFormat = (Acia6850WordFormat)((_control >> Acia6850Constants.WordFormatShift) & Acia6850Constants.WordFormatMask);
+        _dataBits = (int)WordFormat < Acia6850Constants.FirstEightBitFormat ? Acia6850Constants.SevenDataBits : Acia6850Constants.EightDataBits;
         _hasParity = WordFormat is not (Acia6850WordFormat.EightNoParityOneStop or Acia6850WordFormat.EightNoParityTwoStops);
-        _oddParity = ((int)WordFormat & C.LeastSignificantBit) != 0;
+        _oddParity = ((int)WordFormat & Acia6850Constants.LeastSignificantBit) != 0;
         _stopBits = WordFormat is Acia6850WordFormat.SevenEvenTwoStops or Acia6850WordFormat.SevenOddTwoStops
-            or Acia6850WordFormat.EightNoParityTwoStops ? C.TwoStopBits : C.OneStopBit;
-        TransmitControl = (Acia6850TransmitControl)((_control >> C.TransmitControlShift) & C.TransmitControlMask);
+            or Acia6850WordFormat.EightNoParityTwoStops ? Acia6850Constants.TwoStopBits : Acia6850Constants.OneStopBit;
+        TransmitControl = (Acia6850TransmitControl)((_control >> Acia6850Constants.TransmitControlShift) & Acia6850Constants.TransmitControlMask);
         _break = TransmitControl == Acia6850TransmitControl.SendBreak;
         RtsHigh = TransmitControl == Acia6850TransmitControl.ReleaseRequestToSend;
         _transmitIrqEnabled = TransmitControl == Acia6850TransmitControl.RequestToSendWithInterrupt;
-        _receiveIrqEnabled = (_control & C.ReceiveInterruptEnable) != 0;
+        _receiveIrqEnabled = (_control & Acia6850Constants.ReceiveInterruptEnable) != 0;
         UpdateClockRate();
     }
 
     private void UpdateClockRate()
     {
-        _baudRate = _masterReset ? 0 : _baudRateOverride > C.FollowProgrammedBaudRate
+        _baudRate = _masterReset ? 0 : _baudRateOverride > Acia6850Constants.FollowProgrammedBaudRate
             ? _baudRateOverride : _serialClock / _divider;
-        _inputClockRate = _baudRateOverride > C.FollowProgrammedBaudRate && !_masterReset
+        _inputClockRate = _baudRateOverride > Acia6850Constants.FollowProgrammedBaudRate && !_masterReset
             ? (long)_baudRateOverride * _divider : _serialClock;
     }
 
     private void ClearTransfers()
     {
-        _status = C.TransmitDataEmpty;
+        _status = Acia6850Constants.TransmitDataEmpty;
         _dcdObserved = _dcdInput;
         _dcdPending = false;
         _dcdStatusRead = false;
@@ -204,8 +204,8 @@ public sealed partial class Acia6850 : IAcia6850
     }
 
     private void UpdateIrq() => SetIrq(!_masterReset
-        && ((_receiveIrqEnabled && ((_status & C.ReceiveDataFull) != 0 || _overrunPending || _dcdPending))
-            || (_transmitIrqEnabled && (_status & C.TransmitDataEmpty) != 0 && !_ctsBlocked)));
+        && ((_receiveIrqEnabled && ((_status & Acia6850Constants.ReceiveDataFull) != 0 || _overrunPending || _dcdPending))
+            || (_transmitIrqEnabled && (_status & Acia6850Constants.TransmitDataEmpty) != 0 && !_ctsBlocked)));
 
     private void SetIrq(bool asserted)
     {

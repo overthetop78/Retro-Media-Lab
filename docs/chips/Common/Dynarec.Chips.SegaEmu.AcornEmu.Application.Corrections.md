@@ -140,7 +140,7 @@ Ce fichier contient le suivi des modifications réellement appliquées et les co
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Execution/Dynarec/Cpu.80186.IR.Control.cs` avec le contenu et les changements du point 21.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Execution/Dynarec/Cpu.80186.IR.Compiler.cs` avec le contenu et les changements du point 21.
     - [x] Créer `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Execution/Dynarec/Cpu.80186.Jit.Control.cs` avec le contenu et les changements du point 21.
-    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Cpu80186.cs` avec le contenu et les changements du point 21.
+    - [x] Modifier `src/RetroMediaLab.Chips/CPU/Intel/MCS80x86/80186/Services/Cpu.80186.cs` avec le contenu et les changements du point 21.
   - [x] Appliquer le point 22.
     - [x] Créer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Constants/Intel.80186.Execution.Constants.cs` avec le contenu et les changements du point 22.
     - [x] Remplacer `src/RetroMediaLab.Emulation.Acorn/Emulators/AcornEmu/Machines/BbcMaster/Tube/Services/Master512Board.cs` avec le contenu et les changements du point 22.

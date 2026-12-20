@@ -1,4 +1,4 @@
-using C = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornElectron.Constants.ElectronModelConstants;
+using ElectronModelConstants = RetroMediaLab.Emulation.Acorn.Common.Machines.AcornElectron.Constants.ElectronModelConstants;
 
 namespace RetroMediaLab.Emulation.Acorn.Common.Machines.AcornElectron.Dictionaries;
 
@@ -7,10 +7,10 @@ public static class ElectronModelCatalog
     public static IReadOnlyList<HardwareModelDefinition> All { get; } =
     [
         HardwareModelFunctions.Create(MachineModel.AcornElectron, nameof(MachineModel.AcornElectron),
-            C.ResourcePrefix + nameof(MachineModel.AcornElectron), Emulator.AcornEmu, C.CpuClock, C.MemoryBytes,
+            ElectronModelConstants.ResourcePrefix + nameof(MachineModel.AcornElectron), Emulator.AcornEmu, ElectronModelConstants.CpuClock, ElectronModelConstants.MemoryBytes,
             [HardwareCpu.Mos6502A], [HardwareRegion.Pal], [HardwareVideoCapability.VideoUla],
             [HardwareAudioCapability.Buzzer], [HardwareStorageCapability.Tape],
-            [new(HardwarePortCapability.Keyboard, C.KeyboardPorts)],
+            [new(HardwarePortCapability.Keyboard, ElectronModelConstants.KeyboardPorts)],
             [FirmwareCategory.OperatingSystem, FirmwareCategory.Basic], [MediaCategory.Tape])
     ];
 }
